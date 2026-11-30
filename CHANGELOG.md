@@ -5,6 +5,38 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## v5.0.0
+
+Convoy 5 is released, with the same code as 5.0.0-beta.1. It is ready for production panels. The installer picks up
+this release by default:
+
+```bash
+curl -fsSL https://install.convoypanel.com/5 | sudo bash
+```
+
+To upgrade a v4 install (v4.6.2 or later), rehearse the import on a copy of its data first, then run it for real:
+
+```bash
+curl -fsSL https://install.convoypanel.com/5 | sudo bash -s -- --import /var/www/convoy --dry-run
+convoy import-v4 /var/www/convoy
+```
+
+[Upgrading from v4](https://convoypanel.com/docs/panel/v5/upgrading-from-v4) walks through it. What Convoy 5 changes
+from v4 is listed under v5.0.0-alpha.1 and the alphas after it.
+
+### Updating from a beta or alpha
+
+A pre-release install stays pinned to the release it names. Point it at `5` so it follows 5.x releases from now on,
+and upgrade:
+
+```bash
+sed -i 's/^CONVOY_VERSION=.*/CONVOY_VERSION=5/' /opt/convoy/.env
+convoy upgrade
+```
+
+On 5.0.0-alpha.1, replace the `convoy` command first, as
+[Updating the Panel](https://convoypanel.com/docs/panel/v5/updating-the-panel) shows.
+
 ## v5.0.0-beta.1
 
 The first beta of Convoy 5, with the same code as 5.0.0-alpha.7. Use it for test installs and to rehearse the upgrade
