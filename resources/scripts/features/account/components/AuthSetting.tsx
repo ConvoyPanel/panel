@@ -1,48 +1,39 @@
-import { cn } from '@/utils'
-import { IconChevronRight } from '@tabler/icons-react'
-import { forwardRef } from 'react'
+import { ReactNode } from 'react'
+
+import { CardRow } from '@/components/ui/Card'
 
 interface Props {
     title: string
-    description: string
-    onClick?: () => void
-    /**
-     * Renders the row as a statement rather than a control: no chevron, no
-     * hover, nothing to press. Used when the operator has taken this change
-     * away — the value is still worth showing, the way in is not.
-     */
-    disabled?: boolean
+    /** A short hint under the title, only when it says something to act on. */
+    description?: ReactNode
+    /** Where it stands, in muted text before the action ("On", "Off"). */
+    status?: ReactNode
+    /** The 28px button that opens this method's dialog. */
+    action?: ReactNode
 }
 
-const AuthSetting = forwardRef<HTMLButtonElement, Props>(
-    ({ title, description, onClick, disabled }, ref) => {
-        return (
-            <button
-                ref={ref}
-                type={'button'}
-                disabled={disabled}
-                className={cn(
-                    'flex w-full items-center justify-between gap-4 rounded-md bg-muted/50 p-4 text-left outline-none',
-                    !disabled &&
-                        'transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    disabled && 'cursor-default'
-                )}
-                onClick={onClick}
-            >
-                <div className='space-y-0.5'>
-                    <p className='text-sm font-medium leading-snug'>{title}</p>
-                    <p className='text-sm text-muted-foreground'>
-                        {description}
-                    </p>
-                </div>
-                {!disabled && (
-                    <IconChevronRight
-                        className={'h-4 w-4 shrink-0 text-muted-foreground'}
-                    />
-                )}
-            </button>
-        )
-    }
+/**
+ * One way of signing in, as a row of the Sign-in card: its name on the left,
+ * its state and the button that manages it on the right. Rows are divided by
+ * the card's hairlines (`CardContent variant='rows'`).
+ */
+const AuthSetting = ({ title, description, status, action }: Props) => (
+    <CardRow>
+        <div className={'flex min-w-0 flex-col'}>
+            <span className={'text-foreground font-medium'}>{title}</span>
+            {description && (
+                <span className={'text-hint text-muted-foreground'}>
+                    {description}
+                </span>
+            )}
+        </div>
+        <div className={'flex shrink-0 items-center gap-3'}>
+            {status && (
+                <span className={'text-muted-foreground'}>{status}</span>
+            )}
+            {action}
+        </div>
+    </CardRow>
 )
 
 export default AuthSetting

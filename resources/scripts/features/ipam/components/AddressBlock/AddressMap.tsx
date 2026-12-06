@@ -7,6 +7,7 @@ import { cn } from '@/utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { Toggle } from '@/components/ui/Toggle'
 
 /** Cells per row. 32 divides every v4 block into whole rows and keeps a /24 to eight lines. */
 const COLUMNS = 32
@@ -38,7 +39,7 @@ const CELL_TONES: Record<AddressMapState, string> = {
 const STATE_LABELS: Record<AddressMapState, string> = {
     assigned: 'Assigned',
     reserved: 'Reserved',
-    system: 'System reserved',
+    system: 'System',
     migrating: 'Migrating',
     conflict: 'Conflict',
     available: 'Free',
@@ -56,7 +57,7 @@ const FILTERS: AddressMapState[] = [
 const describe = (unit: AddressMapUnit) =>
     [unit.ip ?? `Unit ${unit.index}`, STATE_LABELS[unit.state], unit.serverName]
         .filter(Boolean)
-        .join(' — ')
+        .join(' · ')
 
 interface Props {
     map: AddressMapPayload
@@ -199,40 +200,30 @@ const AddressMap = ({
 
     return (
         <div className={'flex flex-col gap-3'}>
-            <div className={'flex flex-wrap items-center gap-2'}>
-                {FILTERS.map(state => {
-                    const active = stateFilter.includes(state)
-
-                    return (
-                        <button
-                            key={state}
-                            type={'button'}
-                            aria-pressed={active}
-                            onClick={() => toggleFilter(state)}
+            {/* The key doubles as the state filter, shared with the list's,
+                so it is a row of toggles rather than a static legend. */}
+            <div className={'-ml-2.5 flex flex-wrap items-center gap-1'}>
+                {FILTERS.map(state => (
+                    <Toggle
+                        key={state}
+                        size={'sm'}
+                        pressed={stateFilter.includes(state)}
+                        onPressedChange={() => toggleFilter(state)}
+                        className={'gap-2'}
+                    >
+                        <span
+                            aria-hidden
                             className={cn(
-                                'inline-flex h-7 items-center gap-2 rounded-md border border-dashed px-2.5 text-[0.8rem] font-medium transition-colors',
-                                'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-none',
-                                active
-                                    ? 'border-primary bg-primary/5 border-solid'
-                                    : 'hover:bg-accent'
+                                'size-[7px] rounded-[2px]',
+                                CELL_TONES[state]
                             )}
-                        >
-                            <span
-                                aria-hidden
-                                className={cn(
-                                    'size-2 rounded-xs',
-                                    CELL_TONES[state]
-                                )}
-                            />
-                            {STATE_LABELS[state]}
-                            <span
-                                className={'text-muted-foreground tabular-nums'}
-                            >
-                                {(counts[state] ?? 0).toLocaleString()}
-                            </span>
-                        </button>
-                    )
-                })}
+                        />
+                        {STATE_LABELS[state]}
+                        <span className={'text-faint tabular-nums'}>
+                            {(counts[state] ?? 0).toLocaleString()}
+                        </span>
+                    </Toggle>
+                ))}
                 {filtering && (
                     <Button
                         variant={'ghost'}
@@ -260,7 +251,7 @@ const AddressMap = ({
                         >
                             <span
                                 className={
-                                    'text-muted-foreground w-24 shrink-0 truncate font-mono text-[0.6875rem]'
+                                    'text-meta text-muted-foreground w-24 shrink-0 truncate tabular-nums'
                                 }
                             >
                                 {row[0]?.ip ?? `#${row[0]?.index ?? 0}`}
@@ -342,12 +333,6 @@ const AddressMap = ({
                     ))}
                 </div>
             </div>
-
-            <p className={'text-muted-foreground text-xs'}>
-                Click an address to select it, drag across a run, or shift-click
-                to extend from the last one. Selected addresses can be reserved,
-                released or deleted together.
-            </p>
         </div>
     )
 }

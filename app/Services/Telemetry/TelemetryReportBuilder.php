@@ -13,7 +13,6 @@ use App\Models\Cluster;
 use App\Models\ImageDefinition;
 use App\Models\ImageVersion;
 use App\Models\ISO;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
@@ -202,7 +201,7 @@ class TelemetryReportBuilder
             'image_versions' => ImageVersion::query()->count(),
             'invites.pending' => UserInvite::query()->where('expires_at', '>', $until)->count(),
             'isos' => ISO::query()->count(),
-            'locations' => Location::query()->count(),
+            'node_tags' => (int) DB::selectOne('SELECT COUNT(DISTINCT tag) AS n FROM nodes, jsonb_array_elements_text(nodes.tags) AS tag')->n,
             'passkeys' => Passkey::query()->count(),
             'relays' => Relay::query()->whereNotNull('enrolled_at')->count(),
             'server_presets' => ServerPreset::query()->count(),

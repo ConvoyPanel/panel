@@ -18,7 +18,8 @@ class NodeData extends Data
 {
     public function __construct(
         public int $id,
-        public int $locationId,
+        /** @var list<string> */
+        public array $tags,
         public string $displayName,
         public string $name,
         /**
@@ -44,7 +45,7 @@ class NodeData extends Data
         public ?ClusterFlagReason $clusterFlagReason,
         /** @var array<string, mixed>|null */
         public ?array $clusterFlagProperties,
-        public bool $verifyTls,
+        public bool $shouldVerifyTls,
         public string $fqdn,
         public int $port,
         public int $socketCount,
@@ -95,7 +96,7 @@ class NodeData extends Data
     {
         return new self(
             id: $node->id,
-            locationId: $node->location_id,
+            tags: $node->tags ?? [],
             displayName: $node->display_name,
             name: $node->name,
             clusterName: $node->cluster?->name,
@@ -103,7 +104,7 @@ class NodeData extends Data
             clusterFlaggedAt: $node->cluster?->flagged_at?->toIso8601String(),
             clusterFlagReason: $node->cluster?->flag_reason,
             clusterFlagProperties: $node->cluster?->flag_properties,
-            verifyTls: $node->verify_tls,
+            shouldVerifyTls: $node->should_verify_tls,
             fqdn: $node->fqdn,
             port: $node->port,
             socketCount: $node->socket_count,

@@ -1,19 +1,17 @@
 <?php
 
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
-    $this->location = Location::factory()->create();
+    $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
 it('lists every storage across every node', function () {
-    $one = Node::factory()->for($this->location)->create(['display_name' => 'pve-1']);
-    $two = Node::factory()->for($this->location)->create(['display_name' => 'pve-2']);
+    $one = Node::factory()->create(['display_name' => 'pve-1']);
+    $two = Node::factory()->create(['display_name' => 'pve-2']);
 
     $shared = Storage::factory()->create(['name' => 'ceph-vm']);
     $local = Storage::factory()->create(['name' => 'local-lvm']);
@@ -41,7 +39,7 @@ it('reads recorded capacity without calling Proxmox', function () {
     // among them would stall the whole list for a full connect timeout.
     Http::preventStrayRequests();
 
-    $node = Node::factory()->for($this->location)->create();
+    $node = Node::factory()->create();
     $storage = Storage::factory()->create(['name' => 'local']);
     $storage->forceFill(['pve_type' => 'dir'])->save();
     $node->storages()->attach($storage, [
@@ -62,7 +60,7 @@ it('reads recorded capacity without calling Proxmox', function () {
 });
 
 it('omits a storage no node reaches', function () {
-    $node = Node::factory()->for($this->location)->create();
+    $node = Node::factory()->create();
     $attached = Storage::factory()->create(['name' => 'local']);
     Storage::factory()->create(['name' => 'orphan']);
     $node->storages()->attach($attached);
@@ -78,7 +76,7 @@ it('omits a storage no node reaches', function () {
 });
 
 it('requires an admin user', function () {
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/storages')
         ->assertForbidden();
 });

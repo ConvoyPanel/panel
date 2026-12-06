@@ -274,7 +274,6 @@ Resource keys are the first path segment under `api/admin/`, matching
 | --- | --- |
 | `overview.read` | `GET /overview`, `GET /version`, `POST /version/check` |
 | `audit-logs.read` | `GET /audit-logs` |
-| `locations.read` / `locations.manage` | `/locations/**` |
 | `nodes.read` / `nodes.manage` | `/nodes/**`, `/storages`, `/storages/{storage}/consumers`, `/clusters/{cluster}/unflag` |
 | `servers.read` / `servers.manage` | `/servers/**`, `/server-presets/**`, `DELETE /backups/{backup}` |
 | `servers.power` | `POST /servers/{server}/power` |
@@ -317,9 +316,9 @@ Seeded as `is_system` (renameable, not deletable, permissions not editable):
 | Role | Permissions |
 | --- | --- |
 | **Superadmin** | everything (`is_superadmin`) |
-| **Support** | `overview.read`, `audit-logs.read`, `nodes.read`, `servers.read`, `servers.power`, `users.read`, `isos.read`, `image-groups.read`, `locations.read`, `address-block-groups.read` |
+| **Support** | `overview.read`, `audit-logs.read`, `nodes.read`, `servers.read`, `servers.power`, `users.read`, `isos.read`, `image-groups.read`, `address-block-groups.read` |
 | **Billing** | `overview.read`, `users.read`, `users.manage`, `servers.read`, `audit-logs.read` |
-| **Network** | `overview.read`, `nodes.read`, `nodes.manage`, `address-block-groups.read`, `address-block-groups.manage`, `locations.read`, `locations.manage`, `anchors.read` |
+| **Network** | `overview.read`, `nodes.read`, `nodes.manage`, `address-block-groups.read`, `address-block-groups.manage`, `anchors.read` |
 
 Custom roles are created from the same catalog, and the usual way to make one is to **duplicate**
 the closest built-in role and edit the copy: an operator who needs Support plus Network does it in

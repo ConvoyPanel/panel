@@ -13,7 +13,10 @@ const BreadcrumbLink = forwardRef<
     return (
         <Comp
             ref={ref}
-            className={cn('transition-colors hover:text-foreground', className)}
+            className={cn(
+                'hover:text-foreground focus-visible:shadow-focus rounded-[4px] transition-colors outline-none',
+                className
+            )}
             {...props}
         />
     )

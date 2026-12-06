@@ -4,7 +4,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AddressBlockGroupToInterface;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Storage;
@@ -13,7 +12,7 @@ use App\Services\Servers\ServerCreationService;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
-    $this->node = Node::factory()->for(Location::factory())->create();
+    $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
     $this->node->storages()->attach($this->storage);
 
@@ -43,7 +42,7 @@ it('records the allocated addresses as the server primaries', function () {
         'description' => null,
         'deferred_os_selection' => true,
         'should_create_vm' => false,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'account_password' => null,
         'template_uuid' => null,
         'limits' => [

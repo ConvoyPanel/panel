@@ -28,9 +28,6 @@ enum AdminPermission: string
     case OVERVIEW_READ = 'overview.read';
     case AUDIT_LOGS_READ = 'audit-logs.read';
 
-    case LOCATIONS_READ = 'locations.read';
-    case LOCATIONS_MANAGE = 'locations.manage';
-
     case NODES_READ = 'nodes.read';
     case NODES_MANAGE = 'nodes.manage';
 

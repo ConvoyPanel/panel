@@ -9,12 +9,12 @@ import {
 } from '@/features/servers/admin/migration.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
-import byteSize from 'byte-size'
 import {
     IconArrowRight,
     IconExclamationCircle,
     IconServer2,
 } from '@tabler/icons-react'
+import byteSize from 'byte-size'
 import { useEffect, useId, useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -120,7 +120,7 @@ const NodeChoice = ({ candidate }: { candidate: MigrationCandidate }) => {
                     <FieldDescription>
                         {candidate.blockedReason ??
                             [
-                                candidate.locationName,
+                                candidate.nodeTags.join(', '),
                                 candidate.bridgeName,
                                 cost(candidate),
                             ]
@@ -257,6 +257,7 @@ const MigrateServerModal = ({ server }: Props) => {
                         <SimpleEmptyState
                             className={'py-6'}
                             icon={IconServer2}
+                            illustration={'migrate'}
                             title={'Nowhere to migrate to'}
                             description={plan.emptyReason}
                         />
@@ -352,12 +353,11 @@ const MigrateServerModal = ({ server }: Props) => {
                             )}
                         </div>
                     )}
-
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
                         render={
-                            <Button variant={'outline'} type={'button'}>
+                            <Button variant={'ghost'} type={'button'}>
                                 Cancel
                             </Button>
                         }

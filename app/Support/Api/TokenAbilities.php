@@ -21,7 +21,6 @@ final class TokenAbilities extends ScopedTokenAbilities
         'overview',
         'version',
         'audit-logs',
-        'locations',
         'nodes',
         'clusters',
         'storages',

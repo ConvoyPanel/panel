@@ -24,6 +24,8 @@ class AnchorEnrollmentKeyData extends Data
         /** Null means the key admits either an agent or a relay. */
         public ?AnchorMode $mode,
         public ?int $maxUses,
+        /** @var list<string> Given to every node that enrolls with the key. */
+        public array $tags,
         public int $uses,
         public EnrollmentKeyStatus $status,
         public ?string $expiresAt,
@@ -51,6 +53,7 @@ class AnchorEnrollmentKeyData extends Data
             name: $key->name,
             mode: $key->mode,
             maxUses: $key->max_uses,
+            tags: $key->tags ?? [],
             uses: $key->uses,
             status: $key->status(),
             expiresAt: $key->expires_at?->toIso8601String(),

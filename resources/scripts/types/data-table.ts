@@ -54,6 +54,8 @@ export interface DataTableProps<TData> extends Omit<
     skeletonRows?: number
     toolbar?: boolean
     searchable?: boolean
+    /** The search box's placeholder, naming what it searches: "Search servers". @default 'Search' */
+    searchPlaceholder?: string
     query?: string
     setQuery?: (query: string) => void
     paginated?: boolean
@@ -65,6 +67,13 @@ export interface DataTableProps<TData> extends Omit<
     showPerPageOptions?: boolean
 
     rightActions?: ReactNode
+
+    /**
+     * An inline notice about the list (an `Alert`), drawn inside the tray
+     * above the rows: "pve-fra-01 couldn't be reached". Notices sit in the
+     * card they are about, never as a banner over the page.
+     */
+    notice?: ReactNode
 
     /**
      * Contextual empty state for a collection that holds no records at all.
@@ -151,6 +160,15 @@ export interface DataTableFilterField<TData> {
     label: string
     placeholder?: string
     options?: Option[]
+    /**
+     * `faceted` (the default) is a secondary button opening a multi-select
+     * list. `segmented` is a segmented control for a few mutually exclusive
+     * values, with an All segment first (the Servers board's status filter);
+     * each option's `count` follows its label.
+     */
+    variant?: 'faceted' | 'segmented'
+    /** The All segment's count, for `segmented`. */
+    count?: number
 }
 
 export interface Option {

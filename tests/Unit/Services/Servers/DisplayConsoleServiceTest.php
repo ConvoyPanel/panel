@@ -11,7 +11,7 @@ function fakePending(array $rows): void
 
 it('reports a display for a VM with no vga key, which is PVE default', function () {
     fakePending([['key' => 'cores', 'value' => 2]]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $status = app(DisplayConsoleService::class)->status($server);
 
@@ -22,7 +22,7 @@ it('reports a display for a VM with no vga key, which is PVE default', function 
 
 it('reports no display for a VM whose display is a serial terminal', function () {
     fakePending([['key' => 'vga', 'value' => 'serial0']]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $status = app(DisplayConsoleService::class)->status($server);
 
@@ -34,21 +34,21 @@ it('reports no display for a VM whose display is a serial terminal', function ()
 
 it('reports no display for a VM whose display is switched off', function () {
     fakePending([['key' => 'vga', 'value' => 'none']]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     expect(app(DisplayConsoleService::class)->status($server)->enabled)->toBeFalse();
 });
 
 it('judges the display type, not the options it carries', function () {
     fakePending([['key' => 'vga', 'value' => 'std,memory=32']]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     expect(app(DisplayConsoleService::class)->status($server)->enabled)->toBeTrue();
 });
 
 it('asks for a restart when the display is changed but the guest still runs', function () {
     fakePending([['key' => 'vga', 'value' => 'serial0', 'pending' => 'std']]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $status = app(DisplayConsoleService::class)->status($server);
 
@@ -58,7 +58,7 @@ it('asks for a restart when the display is changed but the guest still runs', fu
 
 it('sets the display to PVE default when enabling it', function () {
     fakePending([['key' => 'vga', 'value' => 'serial0']]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DisplayConsoleService::class)->enable($server);
 
@@ -69,7 +69,7 @@ it('sets the display to PVE default when enabling it', function () {
 
 it('does not rewrite the display of a VM that already has one', function () {
     fakePending([['key' => 'vga', 'value' => 'std']]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DisplayConsoleService::class)->enable($server);
 

@@ -346,15 +346,13 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'created an Anchor enrollment key',
         // How many machines the key admits is the part worth reading at a
         // glance; an unlimited key is the one you want to notice in a feed.
+        // The key's name is the entry's subject, so it is not repeated here.
         detail: p => {
             const maxUses = p.max_uses
-            const limit =
-                typeof maxUses === 'number'
-                    ? `${maxUses} use${maxUses === 1 ? '' : 's'}`
-                    : 'unlimited uses'
-            const name = pick(p, 'name')
 
-            return name ? `${name} — ${limit}` : limit
+            return typeof maxUses === 'number'
+                ? `${maxUses} use${maxUses === 1 ? '' : 's'}`
+                : 'unlimited uses'
         },
     },
     'admin.anchor.enrollment-key-revoked': {
@@ -363,10 +361,14 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.anchor.enrollment-key-deleted': {
         verb: 'deleted an Anchor enrollment key',
     },
+    'admin.anchor.enrollment-key-updated': {
+        verb: 'changed the tags on an Anchor enrollment key',
+        detail: p => (Array.isArray(p.tags) ? p.tags.join(', ') || null : null),
+    },
     // No actor on these rows -- a machine presented a key and the panel acted.
     // The feed renders that as the panel itself, which is what happened.
     'admin.anchor.self-enrolled': {
-        verb: 'enrolled itself with an Anchor key',
+        verb: 'enrolled a node with an Anchor key',
         detail: p => pick(p, 'hostname', 'name'),
     },
     'admin.anchor.approved': {

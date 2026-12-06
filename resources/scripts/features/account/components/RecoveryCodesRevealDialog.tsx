@@ -45,12 +45,11 @@ const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Save your recovery codes
+                        Save these recovery codes
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Each of these one-time codes signs you in if you lose
-                        access to your other methods. Store them somewhere safe
-                        — this is the only time they are shown.
+                        Each code signs you in once if you lose your other ways
+                        of signing in. They aren't shown again.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody>
@@ -58,13 +57,13 @@ const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => {
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter>
                     <Button
-                        variant={'outline'}
+                        variant={'ghost'}
                         onClick={() => codes && copy(codes.join('\n'))}
                     >
                         Copy codes
                     </Button>
                     <ResponsiveDialogClose
-                        render={<Button>I saved my codes</Button>}
+                        render={<Button>I saved them</Button>}
                     />
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

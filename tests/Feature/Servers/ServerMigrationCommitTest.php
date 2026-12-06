@@ -13,7 +13,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -25,9 +24,8 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
-    $location = Location::factory()->create();
-    $this->source = Node::factory()->for($location)->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
-    $this->target = Node::factory()->for($location)->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
+    $this->source = Node::factory()->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
+    $this->target = Node::factory()->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
 
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')
@@ -211,7 +209,7 @@ it('frees the reservation when the rebind fails for good', function () {
 it('refuses to stack a migration on a server that is already busy', function () {
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $this->server->forceFill(['lifecycle' => ServerLifecycle::INSTALLING])->save();
 
     $this->actingAs($admin)
@@ -224,7 +222,7 @@ it('refuses to migrate a server whose placement is flagged', function () {
     // the panel saying it is not sure that column is true.
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $this->server->forceFill([
         'flagged_at' => now(),
         'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
@@ -277,7 +275,7 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
 it('serves the plan and the preview over the admin API', function () {
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // Nested data collections are wrapped by spatie/laravel-data the same way
     // a deployment's steps are (`data.steps.data.0`); the client unwraps it.

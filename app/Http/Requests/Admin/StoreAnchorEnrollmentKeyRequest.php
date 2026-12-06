@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Enums\Anchor\AnchorMode;
 use App\Http\Requests\BaseApiRequest;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
+use App\Support\NodeTags;
 use Illuminate\Validation\Rules\Enum;
 
 class StoreAnchorEnrollmentKeyRequest extends BaseApiRequest
@@ -22,7 +23,22 @@ class StoreAnchorEnrollmentKeyRequest extends BaseApiRequest
             'max_uses' => ['sometimes', 'nullable', 'integer', 'min:1'],
             // Explicit null means it never expires. See expiresInMinutes().
             'expires_in_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.self::MAX_TTL_MINUTES],
+            // Every node that enrolls with the key gets these.
+            ...NodeTags::rules(),
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('tags')) {
+            $this->merge(['tags' => NodeTags::normalize($this->input('tags'))]);
+        }
+    }
+
+    /** @return list<string> */
+    public function tags(): array
+    {
+        return $this->validated('tags') ?? [];
     }
 
     public function mode(): ?AnchorMode

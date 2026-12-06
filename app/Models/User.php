@@ -36,7 +36,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
  * @property UserType $type
  * @property ?int $admin_role_id
  * @property ?AdminRole $adminRole
- * @property bool $root_admin
+ * @property bool $is_root_admin
  * @property Carbon|null $last_active_at
  *
  * @mixin Eloquent
@@ -57,9 +57,9 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         'type',
         'admin_role_id',
         'external_id',
-        // Not a column. See the root_admin attribute below: it reads and writes the Superadmin
-        // role, so `create(['root_admin' => true])` still means what it always meant.
-        'root_admin',
+        // Not a column. See the is_root_admin attribute below: it reads and writes the Superadmin
+        // role, so `create(['is_root_admin' => true])` makes a Superadmin.
+        'is_root_admin',
     ];
 
     /**
@@ -72,7 +72,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         'password' => ['sometimes', 'min:8', 'max:191', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#\$%\^&\*])(?=.{8,})/u', 'string'],
         'type' => 'sometimes|string|in:standard,guest',
         'admin_role_id' => 'sometimes|nullable|integer|exists:admin_roles,id',
-        'root_admin' => 'boolean',
+        'is_root_admin' => 'boolean',
     ];
 
     /**
@@ -123,15 +123,15 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     /**
      * Full administrator, expressed as the Superadmin role.
      *
-     * The `root_admin` column is gone; this keeps the name working for the call sites that mean
+     * Not a column. It stands in for the old `root_admin` column, for the call sites that mean
      * "unrestricted admin" (Horizon's gate, staff-only fields in the audit payloads) and for the
-     * provisioning paths that write it -- `p:make-user`, the seeders, the OAuth service and the
-     * admin user form all still say `root_admin`, and still mean the same thing.
+     * provisioning paths that write it: `p:make-user`, the seeders, the OAuth service and the
+     * admin user form.
      *
      * Query builders cannot see this. Anything filtering or sorting on admin status goes through
      * `admin_role_id`.
      */
-    protected function rootAdmin(): Attribute
+    protected function isRootAdmin(): Attribute
     {
         return Attribute::make(
             // Compared against the cached id rather than loading the relation, so reading this in
@@ -149,7 +149,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     /**
      * The Superadmin role's id, resolved once per process.
      *
-     * Memoized because `root_admin` is read per row on listing payloads. {@see forgetRoleCache()}
+     * Memoized because `is_root_admin` is read per row on listing payloads. {@see forgetRoleCache()}
      * clears it, which the test suite needs after a database refresh.
      */
     public static function superadminRoleId(): ?int

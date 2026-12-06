@@ -102,7 +102,7 @@ class ProvisioningService
 
         $this->configClient->setServer($server)->update(['cicustom' => 'vendor='.$run->volume()]);
 
-        if ($deployment->start_on_completion) {
+        if ($deployment->should_start_on_completion) {
             ProvisioningRun::startClockFor($server);
         }
 

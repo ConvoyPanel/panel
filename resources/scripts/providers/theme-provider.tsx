@@ -1,4 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+
+import { startViewTransition } from '@/lib/view-transitions.ts'
 
 type Theme = 'dark' | 'light' | 'system'
 
@@ -30,7 +33,10 @@ export function ThemeProvider({
         () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
     )
 
-    useEffect(() => {
+    // A layout effect, so the class is on <html> by the time the render that
+    // changed the theme returns: the theme switch below snapshots the page
+    // right after it.
+    useLayoutEffect(() => {
         const root = window.document.documentElement
 
         root.classList.remove('light', 'dark')
@@ -53,7 +59,15 @@ export function ThemeProvider({
         theme,
         setTheme: (theme: Theme) => {
             localStorage.setItem(storageKey, theme)
-            setTheme(theme)
+
+            // Crossfade to the new theme where the browser can.
+            if (
+                !startViewTransition('theme', () =>
+                    flushSync(() => setTheme(theme))
+                )
+            ) {
+                setTheme(theme)
+            }
         },
     }
 

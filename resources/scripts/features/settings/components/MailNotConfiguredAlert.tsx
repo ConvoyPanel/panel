@@ -3,6 +3,50 @@ import { IconAlertTriangle } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
+import { Button } from '@/components/ui/Button'
+import { CardFooter } from '@/components/ui/Card'
+import { StatusDot } from '@/components/ui/Status'
+
+/**
+ * Whether mail is set up, or `undefined` while that is still loading, so a
+ * screen does not reflow around a warning that then turns out not to apply.
+ */
+export const useMailConfigured = () => {
+    const { data: settings } = useMailSettings()
+
+    return settings?.configured
+}
+
+/**
+ * "Mail not set up" as a state in a tray's header (`CardAction`): a warning
+ * dot and the short label (Settings board, Emails). Nothing once mail works.
+ */
+export const MailNotSetUpStatus = () => {
+    const configured = useMailConfigured()
+
+    return configured === false ? (
+        <StatusDot tone={'warning'} strong>
+            Mail not set up
+        </StatusDot>
+    ) : null
+}
+
+/**
+ * The same tray's footer: what is not sent, and the way to set mail up. No
+ * footer at all once mail works (Settings board, Emails).
+ */
+export const MailNotSetUpFooter = () => {
+    const configured = useMailConfigured()
+
+    return configured === false ? (
+        <CardFooter>
+            <span>Nothing is sent until mail is set up</span>
+            <Button asChild variant={'outline'}>
+                <Link to={'/admin/settings/mail'}>Set up mail</Link>
+            </Button>
+        </CardFooter>
+    ) : null
+}
 
 interface Props {
     /** What this screen loses without mail. One short sentence; the component supplies the rest. */
@@ -10,26 +54,22 @@ interface Props {
 }
 
 /**
- * Warns that mail is not set up, on the screen where that costs someone something.
+ * Warns that mail is not set up, on a screen where that costs someone
+ * something and there is no tray header to carry the state (a dialog). A
+ * settings tray uses `MailNotSetUpStatus` and `MailNotSetUpFooter` instead.
  *
- * Deliberately not on the mail settings screen itself. Nobody is harmed by unconfigured mail
- * while they are looking at the form that configures it — an empty host already says so, and
- * the warning there would just restate the field below it. The place it earns its weight is
- * where an action silently does less than the operator expects, so the consequence is passed
- * in rather than baked in: this component knows mail is off, and the caller knows what that
- * means for the thing it is about to do.
- *
- * Renders nothing while the query is in flight, so a dialog does not visibly reflow around a
- * warning that then turns out not to apply.
+ * Deliberately not on the mail settings screen itself: the form that sets
+ * mail up already shows that it isn't. The consequence is passed in, because
+ * this component knows mail is off and the caller knows what that means for
+ * the thing it is about to do.
  */
 const MailNotConfiguredAlert = ({ children }: Props) => {
-    const { data: settings } = useMailSettings()
+    const configured = useMailConfigured()
 
-    if (!settings || settings.configured) return null
+    if (configured !== false) return null
 
     return (
-        <Alert>
-            <IconAlertTriangle className={'size-4'} />
+        <Alert icon={<IconAlertTriangle />}>
             <AlertDescription>
                 Mail isn't set up. {children}{' '}
                 <Link

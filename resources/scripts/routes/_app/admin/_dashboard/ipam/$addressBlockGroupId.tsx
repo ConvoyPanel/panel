@@ -1,11 +1,21 @@
+import {
+    preloadAddressBlockGroup,
+    useAddressBlockGroup,
+} from '@/features/ipam/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError } from '@/utils/http.ts'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
-import {
-    useAddressBlockGroup,
-    preloadAddressBlockGroup,
-} from '@/features/ipam/api.ts'
+import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
+
+const BlockGroupLayout = () => {
+    const { data: group } = useAddressBlockGroup()
+
+    useTitle(group?.name)
+    useCrumbTitle(group?.name)
+
+    return <Outlet />
+}
 
 export const Route = createFileRoute(
     '/_app/admin/_dashboard/ipam/$addressBlockGroupId'
@@ -14,20 +24,8 @@ export const Route = createFileRoute(
         preloadAddressBlockGroup(Number(addressBlockGroupId)).catch(
             processAxiosError
         ),
-    component: BlockGroupsLayout,
+    component: BlockGroupLayout,
     staticData: {
-        title: 'IP Block Group',
-    }
+        title: 'Block group',
+    },
 })
-
-function BlockGroupsLayout() {
-    const { data: group } = useAddressBlockGroup()
-
-    useTitle(group?.name)
-
-    return (
-        <>
-            <Outlet />
-        </>
-    )
-}

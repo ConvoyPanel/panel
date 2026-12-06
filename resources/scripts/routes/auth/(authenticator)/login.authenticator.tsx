@@ -6,6 +6,6 @@ export const Route = createFileRoute(
 )({
     validateSearch: searchSchema,
     staticData: {
-        title: '2FA Required',
+        title: 'Two-factor authentication',
     },
 })

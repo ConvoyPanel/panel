@@ -6,20 +6,20 @@ use App\Models\AdminRole;
 use App\Models\User;
 
 /**
- * Fine-grained admin permissions, in place of the single `root_admin` bit.
+ * Fine-grained admin permissions, in place of the single `is_root_admin` bit.
  */
 beforeEach(function () {
     fakeProxmox();
 });
 
 it('migrates an existing root admin onto the unrestricted role', function () {
-    // `root_admin` is no longer a column; the accessor over `admin_role_id` is what keeps the
+    // `is_root_admin` is no longer a column; the accessor over `admin_role_id` is what keeps the
     // provisioning paths that say it -- p:make-user, the seeders, the Application API -- meaning
     // what they always meant.
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     expect($admin->admin_role_id)->toBe(AdminRole::superadmin()->id)
-        ->and($admin->root_admin)->toBeTrue()
+        ->and($admin->is_root_admin)->toBeTrue()
         ->and($admin->isAdmin())->toBeTrue();
 
     foreach (AdminPermission::cases() as $permission) {
@@ -33,7 +33,6 @@ it('keeps an existing root admin able to reach everything', function () {
     foreach ([
         '/api/admin/overview',
         '/api/admin/audit-logs',
-        '/api/admin/locations',
         '/api/admin/nodes',
         '/api/admin/servers',
         '/api/admin/users',
@@ -73,8 +72,8 @@ it('treats manage as implying read on the same resource', function () {
 });
 
 it('does not let read imply write', function () {
-    $this->actingAs(operator([AdminPermission::LOCATIONS_READ]))
-        ->postJson('/api/admin/locations', [])
+    $this->actingAs(operator([AdminPermission::ISOS_READ]))
+        ->postJson('/api/admin/isos', [])
         ->assertForbidden();
 });
 
@@ -90,7 +89,7 @@ it('folds a resource\'s siblings in with it', function () {
 
 describe('the support carve-out', function () {
     it('lets a power-only role restart a server it cannot otherwise change', function () {
-        [, , , $server] = createServerModel();
+        [, , $server] = createServerModel();
         $support = operator([AdminPermission::SERVERS_READ, AdminPermission::SERVERS_POWER]);
 
         expect($this->actingAs($support)
@@ -103,7 +102,7 @@ describe('the support carve-out', function () {
     });
 
     it('does not hand power out with plain read access', function () {
-        [, , , $server] = createServerModel();
+        [, , $server] = createServerModel();
 
         $this->actingAs(operator([AdminPermission::SERVERS_READ]))
             ->postJson("/api/admin/servers/{$server->id}/power", ['command' => 'restart'])
@@ -244,14 +243,14 @@ describe('assigning a role', function () {
         expect($self->fresh()->isAdmin())->toBeTrue();
     });
 
-    it('still accepts the root_admin field the Application API has always taken', function () {
+    it('still accepts the is_root_admin field the Application API has always taken', function () {
         $target = User::factory()->create();
 
         $this->actingAs(admin())
             ->patchJson("/api/admin/users/{$target->id}", [
                 'name' => $target->name,
                 'email' => $target->email,
-                'root_admin' => true,
+                'is_root_admin' => true,
             ])
             ->assertSuccessful();
 
@@ -275,11 +274,11 @@ describe('assigning a role', function () {
 
 it('intersects a token\'s abilities with its owner\'s role', function () {
     // Two gates, both enforced: the token scopes the credential, the role scopes the account.
-    $operator = operator([AdminPermission::LOCATIONS_READ]);
+    $operator = operator([AdminPermission::ISOS_READ]);
     $token = $operator->createToken('scoped', ApiKeyType::ACCOUNT, ['*']);
 
     $this->withHeader('Authorization', "Bearer {$token->plainTextToken}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertOk();
 
     // The wildcard ability does not widen what the account may do.

@@ -1,7 +1,6 @@
 import RebuildForm from '@/features/servers/components/client/Rebuild/RebuildForm'
 import { useServer } from '@/features/servers/detail/api.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
-import byteSize from 'byte-size'
 
 import Skeleton from '@/components/ui/Skeleton'
 import { Heading } from '@/components/ui/Typography'
@@ -18,18 +17,11 @@ const RebuildServerPage = () => {
         <div
             className={'mx-auto flex w-full max-w-3xl flex-col gap-2 @md:gap-4'}
         >
-            <div>
-                <Heading>
-                    {server ? `Rebuild ${server.name}` : 'Rebuild Server'}
-                </Heading>
-                <p className={'text-muted-foreground mt-1.5 text-sm'}>
-                    Erases the server's{' '}
-                    {server
-                        ? byteSize(server.disk, { units: 'iec' }).toString()
-                        : ''}{' '}
-                    disk. Backups, ISOs and network settings are kept.
-                </p>
-            </div>
+            {/* What a rebuild erases is stated beside its button and in the
+                confirmation, not under the heading. */}
+            <Heading>
+                {server ? `Rebuild ${server.name}` : 'Rebuild server'}
+            </Heading>
 
             {server ? (
                 <RebuildForm server={server} />

@@ -5,14 +5,13 @@ use App\Enums\Network\AddressStateReason;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
     $this->block = AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '192.0.2.0',
@@ -52,7 +51,7 @@ it('reserves a run of addresses in one request', function () {
 
 it('skips what an action cannot touch instead of failing the batch', function () {
     $server = Server::factory()
-        ->for(Node::factory()->for(Location::factory()))
+        ->for(Node::factory())
         ->for(Storage::factory())
         ->create();
 
@@ -101,7 +100,7 @@ it('never releases a system reservation', function () {
 
 it('leaves an assigned address alone when deleting a selection', function () {
     $server = Server::factory()
-        ->for(Node::factory()->for(Location::factory()))
+        ->for(Node::factory())
         ->for(Storage::factory())
         ->create();
 

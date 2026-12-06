@@ -35,10 +35,10 @@ it('derives the action from the method', function () {
         Request::create("/api/admin/{$uri}", $method),
     )?->value;
 
-    expect($required('GET', 'locations'))->toBe('locations.read')
-        ->and($required('POST', 'locations'))->toBe('locations.manage')
-        ->and($required('PUT', 'locations/1'))->toBe('locations.manage')
-        ->and($required('DELETE', 'locations/1'))->toBe('locations.manage');
+    expect($required('GET', 'isos'))->toBe('isos.read')
+        ->and($required('POST', 'isos'))->toBe('isos.manage')
+        ->and($required('PUT', 'isos/1'))->toBe('isos.manage')
+        ->and($required('DELETE', 'isos/1'))->toBe('isos.manage');
 });
 
 it('carves out the two permissions that are not their resource', function () {

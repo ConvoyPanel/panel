@@ -9,7 +9,7 @@ const CommandSeparator = forwardRef<
     <CommandPrimitive.Separator
         ref={ref}
         data-slot={'command-separator'}
-        className={cn('bg-border -mx-1 h-px', className)}
+        className={cn('bg-hairline mx-1.5 my-1 h-px', className)}
         {...props}
     />
 ))

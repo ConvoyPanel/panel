@@ -12,7 +12,8 @@ import {
 } from '.'
 
 export interface ConfirmDialogButtonProps
-    extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    extends
+        React.ButtonHTMLAttributes<HTMLButtonElement>,
         VariantProps<typeof buttonVariants> {}
 
 export type ConfirmOptions = {
@@ -37,6 +38,15 @@ export type ConfirmOptions = {
         typeof AlertDialogDescription
     >
     alertDialogFooter?: React.ComponentPropsWithoutRef<typeof AlertDialogFooter>
+    /**
+     * Where the confirmation opens. `auto` grows it out of the button that
+     * asked (`TriggerConfirm`) when that button is still on screen and not in
+     * a menu, popover or dialog, and centres it otherwise. `center` always
+     * centres it, for a description too long for the small card. `trigger`
+     * grows it out of the last pressed control whenever one is on screen.
+     * `customActions` are always centred.
+     */
+    placement?: 'auto' | 'trigger' | 'center'
 }
 
 export type ConfirmationType = (options: ConfirmOptions) => Promise<boolean>

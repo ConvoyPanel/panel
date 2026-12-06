@@ -31,7 +31,7 @@ import {
     FormLabel,
     FormMessage,
 } from '@/components/ui/Form'
-import { InputForm, SwitchForm } from '@/components/ui/Forms'
+import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -55,7 +55,7 @@ const valuesFor = (webhook: Webhook | null): WebhookInput => ({
     description: webhook?.description ?? '',
     allEvents: webhook ? webhook.events.includes(ALL_EVENTS) : false,
     events: webhook?.events.filter(entry => entry !== ALL_EVENTS) ?? [],
-    enabled: webhook?.enabled ?? true,
+    isEnabled: webhook?.isEnabled ?? true,
 })
 
 /**
@@ -101,7 +101,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
             close()
         } catch (error) {
             handleFormErrors(error, form.setError)
-            toast.add({ title: 'Failed to save webhook', type: 'error' })
+            toast.add({ title: "Couldn't save the webhook", type: 'error' })
         }
     }
 
@@ -146,9 +146,12 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <Form {...form}>
-                            <form onSubmit={form.handleSubmit(submit)}>
+                            <form
+                                onSubmit={form.handleSubmit(submit)}
+                                className={'contents'}
+                            >
                                 <ResponsiveDialogBody
-                                    className={'flex flex-col gap-5'}
+                                    className={'flex flex-col gap-4'}
                                 >
                                     <InputForm
                                         name={'url'}
@@ -164,14 +167,20 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                         label={'Description'}
                                         autoComplete={'off'}
                                     />
-                                    <SwitchForm
-                                        name={'enabled'}
-                                        label={'Enabled'}
-                                    />
-                                    <SwitchForm
-                                        name={'allEvents'}
-                                        label={'All events'}
-                                    />
+                                    <div
+                                        className={
+                                            'grid gap-2 @md:grid-cols-2'
+                                        }
+                                    >
+                                        <CheckboxForm
+                                            name={'isEnabled'}
+                                            label={'Enabled'}
+                                        />
+                                        <CheckboxForm
+                                            name={'allEvents'}
+                                            label={'All events'}
+                                        />
+                                    </div>
                                     {!allEvents && (
                                         <FormField
                                             name={'events'}
@@ -197,11 +206,11 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                         />
                                     )}
                                 </ResponsiveDialogBody>
-                                <ResponsiveDialogFooter className={'mt-4'}>
+                                <ResponsiveDialogFooter>
                                     <ResponsiveDialogClose
                                         render={
                                             <Button
-                                                variant={'outline'}
+                                                variant={'ghost'}
                                                 type={'button'}
                                             >
                                                 Cancel

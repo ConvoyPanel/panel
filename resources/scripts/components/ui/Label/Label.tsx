@@ -5,7 +5,6 @@ import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
 
 import labelVariants from './Label.variants'
 
-
 const Label = forwardRef<
     ElementRef<typeof LabelPrimitive.Root>,
     ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
@@ -13,6 +12,7 @@ const Label = forwardRef<
 >(({ className, ...props }, ref) => (
     <LabelPrimitive.Root
         ref={ref}
+        data-slot={'label'}
         className={cn(labelVariants(), className)}
         {...props}
     />

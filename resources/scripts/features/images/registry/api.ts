@@ -1,6 +1,11 @@
 import { RegistryCatalog, RegistryImportResult } from '@/types/image.ts'
 import ImageRegistryController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageRegistryController'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import {
+    queryOptions,
+    useMutation,
+    useQuery,
+    useQueryClient,
+} from '@tanstack/react-query'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
 
@@ -38,6 +43,21 @@ export const registryQueries = {
 }
 
 export const useRegistryCatalog = () => useQuery(registryQueries.catalog())
+
+/**
+ * Reads the catalogue again from its publisher. A plain refetch is answered
+ * from the panel's server-side cache, so it cannot show a build published
+ * since the panel last looked.
+ */
+export const useRefreshRegistryCatalog = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: () => getRegistryCatalog(true),
+        onSuccess: catalog =>
+            queryClient.setQueryData(registryQueries.all(), catalog),
+    })
+}
 
 export const importRegistryTemplates = async (
     slugs: string[]

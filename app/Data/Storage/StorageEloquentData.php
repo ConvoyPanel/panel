@@ -45,7 +45,7 @@ class StorageEloquentData extends Data
         // What Proxmox says this storage is, recorded by the poll. Null until a
         // node has reported it at least once.
         public ?string $pveType,
-        public ?bool $pveShared,
+        public ?bool $isPveShared,
         public ?string $pveContent,
         /**
          * Whether committed may legitimately exceed physical usage — thin
@@ -152,7 +152,7 @@ class StorageEloquentData extends Data
                     ->all()
                 : [],
             pveType: $storage->pve_type,
-            pveShared: $storage->pve_shared,
+            isPveShared: $storage->is_pve_shared,
             pveContent: $storage->pve_content,
             isThin: $isThin,
             serverUsage: $serverUsage,

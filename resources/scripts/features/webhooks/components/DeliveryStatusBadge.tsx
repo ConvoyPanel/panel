@@ -3,18 +3,26 @@ import {
     deliveryStatusLabels,
 } from '@/features/webhooks/types.ts'
 
-import { Badge, type BadgeProps } from '@/components/ui/Badge.tsx'
+import { Badge } from '@/components/ui/Badge.tsx'
 
-const variants: Record<WebhookDeliveryStatus, BadgeProps['variant']> = {
-    pending: 'outline',
-    succeeded: 'secondary',
-    failed: 'destructive',
-}
-
-const DeliveryStatusBadge = ({ status }: { status: WebhookDeliveryStatus }) => (
-    <Badge variant={variants[status]} className={'whitespace-nowrap'}>
-        {deliveryStatusLabels[status]}
-    </Badge>
-)
+/**
+ * A delivery's outcome, the way the Servers board shows a server's status: a
+ * delivery that arrived reads quietly, one still going out is an info pill
+ * and one that failed a danger pill, so a failure stands out in a column of
+ * successes.
+ */
+const DeliveryStatusBadge = ({ status }: { status: WebhookDeliveryStatus }) =>
+    status === 'succeeded' ? (
+        <span className={'text-faint whitespace-nowrap'}>
+            {deliveryStatusLabels[status]}
+        </span>
+    ) : (
+        <Badge
+            variant={status === 'failed' ? 'danger' : 'info'}
+            className={'whitespace-nowrap'}
+        >
+            {deliveryStatusLabels[status]}
+        </Badge>
+    )
 
 export default DeliveryStatusBadge

@@ -7,32 +7,26 @@ import { parseAsString, useQueryState } from 'nuqs'
 
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/Select'
+    SegmentedControl,
+    SegmentedControlItem,
+} from '@/components/ui/ToggleGroup'
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/users/$userId/activity')({
-    component: UserActivity,
-})
-
 /**
- * Two different questions, and the same account answers them differently: what this person did,
- * and what was done to their account (by an admin, or by the panel). Filtering on `actor_id` gets
- * the first; `subject_id` plus the morph type gets the second.
+ * Two different questions, and the same account answers them differently:
+ * what this person did, and what was done to their account (by an admin, or
+ * by the panel). Filtering on `actor_id` gets the first; `subject_id` plus the
+ * morph type gets the second.
  */
 const VIEWS = [
-    { value: 'by', label: 'Actions by this user' },
-    { value: 'to', label: 'Changes to this account' },
+    { value: 'by', label: 'By this user' },
+    { value: 'to', label: 'To this account' },
 ] as const
 
-/** The morph value Eloquent stores for a User subject — no morph map is registered. */
+/** The morph value Eloquent stores for a User subject: no morph map is registered. */
 const USER_SUBJECT_TYPE = 'App\\Models\\User'
 
-function UserActivity() {
+const UserActivity = () => {
     const { userId } = Route.useParams()
     const numericUserId = Number(userId)
     const { page, setPage } = usePagination()
@@ -54,38 +48,31 @@ function UserActivity() {
         })
     )
 
+    // One column of events, narrower than the content area (Audit board).
     return (
-        <>
+        <div className={'mx-auto flex w-full max-w-[880px] flex-col gap-5'}>
             <Heading>Activity</Heading>
             <PageToolbar>
-                <Select
+                <SegmentedControl
                     value={view}
                     onValueChange={value => {
                         setView(value)
-                        // A narrower view can otherwise land the reader on a page that no longer
-                        // exists, showing an empty list over a non-empty result.
+                        // A narrower view can otherwise land the reader on a
+                        // page that no longer exists, showing an empty list
+                        // over a non-empty result.
                         setPage(1)
                     }}
+                    aria-label={'Activity'}
                 >
-                    <SelectTrigger
-                        className={'w-64'}
-                        aria-label={'Filter activity'}
-                    >
-                        <SelectValue>
-                            {(value: string) =>
-                                VIEWS.find(option => option.value === value)
-                                    ?.label ?? value
-                            }
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {VIEWS.map(option => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                    {VIEWS.map(option => (
+                        <SegmentedControlItem
+                            key={option.value}
+                            value={option.value}
+                        >
+                            {option.label}
+                        </SegmentedControlItem>
+                    ))}
+                </SegmentedControl>
             </PageToolbar>
 
             <AuditFeed
@@ -96,8 +83,12 @@ function UserActivity() {
                 page={page}
                 onPageChange={setPage}
                 showSubject={view === 'by'}
-                emptyTitle={'No activity yet'}
+                emptyTitle={'No activity'}
             />
-        </>
+        </div>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/users/$userId/activity')({
+    component: UserActivity,
+})

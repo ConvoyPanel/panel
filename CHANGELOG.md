@@ -40,7 +40,9 @@ running throughout. Only the panel is offline.
 | SSO | `generate-sso-token` returns `token`, redeemed at `consume-token` | Returns `link`, a single-use signed URL that expires after `sso.link_ttl`. `consume-token` is gone. Each use is audited. |
 | IP pools | `/api/application/address-pools` | Address block groups |
 | Nodes | `POST /api/application/nodes` | Removed. Nodes join through Anchor enrollment. |
+| Locations | `/api/application/locations`, and `location_id` on nodes | Removed. Nodes have `tags`. Each node's location short code becomes a tag on upgrade. |
 | Templates | `/api/application/nodes/{node}/template-groups` | Removed. Servers are built from images. |
+| Yes-or-no fields | `root_admin` on users, `verify_tls` on nodes, `hidden` on ISOs, `start_on_completion` on server builds | `is_root_admin`, `should_verify_tls`, `is_admin_only` and `should_start_on_completion`. Responses spell them `isRootAdmin`, `shouldVerifyTls`, `isAdminOnly` and `shouldStartOnCompletion`. |
 
 ### Added
 
@@ -79,6 +81,8 @@ running throughout. Only the panel is offline.
   records each guest's power state.
   - An unreachable node says why: powered off, firewalled, untrusted TLS certificate and so on.
   - A status the poll hasn't refreshed reads Unknown, so a stopped scheduler or queue shows up.
+- **Tags.** Nodes have optional tags, such as `fra` or `nvme`, set in node settings. They replace locations and their
+  page. The node list filters by tag.
 - **Connection test.** Node settings can test the saved connection and fill in sockets, cores, CPUs and memory from the
   host.
 - **Network interfaces.** Create, edit and delete them, and see each node's bridges and VLANs in a topology view.
@@ -200,8 +204,8 @@ running throughout. Only the panel is offline.
 - **`tokens:create`.** Creates an application token on the command line, so a new install can be set up without a
   browser.
 - **External IDs** on servers and users, unique, and usable as a list filter.
-- **Placement on create.** A server can be created with a `location_id` and the panel picks the node, storage and
-  bridge. With a `node_id` alone it picks the storage and bridge. `server_preset_uuid` fills in a saved preset.
+- **Placement on create.** A server can be created with `node_tags` and the panel picks a node that has those tags,
+  then its storage and bridge. With a `node_id` alone it picks the storage and bridge. `server_preset_uuid` fills in a saved preset.
 - **SSH keys on create and rebuild,** in place of a password.
 - **Safe config writes.** Writes carry Proxmox's config digest, so a change made on the node in between gets a 409
   instead of being overwritten.
@@ -220,12 +224,18 @@ running throughout. Only the panel is offline.
 
 - **Anchor replaces Coterm**, and nodes join by enrolling instead of being added by hand. Anchor is an agent on each
   Proxmox host that carries the browser consoles and reports on its host.
-  - To add a node, run the install command from the panel on the host as root. Then approve it and pick its location,
-    oversubscription and, for now, its Proxmox API token.
+  - To add a node, run the install command from the panel on the host as root. The node is created when the host
+    enrolls, from the hardware it reports and a Proxmox API token Anchor creates on it. Tags entered on the enroll
+    page are added to the node. Oversubscription starts at none and, like the relay, is set in node settings.
+  - If the panel can't reach the host's Proxmox API when it enrolls, the node is still created and shows as
+    unreachable with the reason. Correct its address in node settings.
+  - TLS to an enrolled node is verified against its cluster's CA, so Proxmox's own certificate works without turning
+    verification off.
   - Enrollment keys are single-use and expire by default, and can be revoked.
-  - The installation secret rotates on every enrollment, so a leaked `anchor.toml` stops working.
+  - The installation secret rotates on every enrollment, so a leaked `anchor.toml` stops working. Re-enrolling a node
+    also replaces its API token.
   - An Anchor can reach the panel at a URL other than `APP_URL`.
-  - The Anchors screen lists each agent with its endpoint, version and when it was last heard from.
+  - Relays have their own screen. Add one with its public URL, then run the install command it shows.
 
 #### Servers
 

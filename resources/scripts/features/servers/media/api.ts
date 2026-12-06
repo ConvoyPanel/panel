@@ -7,7 +7,7 @@ export interface ServerMedia {
     uuid: string
     name: string
     size: number
-    hidden: boolean
+    isAdminOnly: boolean
     mounted: boolean
 }
 

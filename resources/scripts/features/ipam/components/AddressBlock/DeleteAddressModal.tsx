@@ -54,7 +54,10 @@ const DeleteAddressModal = ({ mutate }: Props) => {
                 toast.add({ title: 'Address deleted', type: 'success' })
             },
             onError: () => {
-                toast.add({ title: 'Failed to delete address', type: 'error' })
+                toast.add({
+                    title: "Couldn't delete the address",
+                    type: 'error',
+                })
             },
         }
     )
@@ -64,17 +67,18 @@ const DeleteAddressModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {address?.ip}
+                        Delete {address?.ip}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this address? This
-                        action cannot be undone.
+                        {address?.serverId
+                            ? `Deleting this address takes it away from ${address.server?.name ?? 'its server'} and removes it from the block.`
+                            : 'Deleting this address removes it from the block.'}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
                         render={
-                            <Button variant={'outline'} type={'button'}>
+                            <Button variant={'ghost'} type={'button'}>
                                 Cancel
                             </Button>
                         }

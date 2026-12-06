@@ -1,11 +1,11 @@
 import useTitle from '@/hooks/use-title.ts'
 import {
+    IconAdjustmentsHorizontal,
     IconAnchor,
     IconChartBar,
     IconGauge,
     IconMail,
     IconRefresh,
-    IconSettings,
     IconUserCog,
     IconUsersGroup,
 } from '@tabler/icons-react'
@@ -15,7 +15,6 @@ import AppLayout from '@/components/layouts/AppLayout.tsx'
 
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
-
 // One route per section, drilled in from the admin console. Only add an item
 // here once its route file exists — a nav that points at nothing is how the
 // client server tabs ended up declared-but-missing.
@@ -24,8 +23,8 @@ const nav: SidebarNav = {
     back: { label: 'Admin', to: '/admin' },
     context: {
         title: 'Settings',
-        subtitle: 'Panel-wide defaults',
-        icon: IconSettings,
+        icon: IconAdjustmentsHorizontal,
+        to: '/admin/settings',
     },
     groups: [
         {

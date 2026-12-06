@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
@@ -24,8 +23,7 @@ class ServerSeeder extends Seeder
     public function run(ServerCreationService $service): void
     {
         $user = $this->resolveUser();
-        $location = Location::query()->first() ?? Location::factory()->create();
-        $node = Node::query()->first() ?? Node::factory()->for($location)->create();
+        $node = Node::query()->first() ?? Node::factory()->create();
 
         $count = (int) (env('SEED_SERVER_COUNT') ?: 10);
 

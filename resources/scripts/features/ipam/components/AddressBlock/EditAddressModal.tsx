@@ -48,6 +48,8 @@ const EditAddressModal = ({ mutate }: Props) => {
         },
     })
 
+    const serverId = form.watch('serverId')
+
     useEffect(() => {
         if (!address) return
 
@@ -84,7 +86,7 @@ const EditAddressModal = ({ mutate }: Props) => {
             toast.add({ title: 'Address updated', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({ title: "Couldn't save changes", type: 'error' })
             throw e
         }
     }
@@ -94,7 +96,7 @@ const EditAddressModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Editing Address {address?.ip}
+                        Edit {address?.ip}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -105,19 +107,28 @@ const EditAddressModal = ({ mutate }: Props) => {
                                     addressBlockGroupId
                                 )}
                             />
-                            <Button
-                                variant={'link'}
-                                className={'ml-auto block px-0'}
-                                onClick={() => form.setValue('serverId', '')}
-                                type='button'
-                            >
-                                Clear
-                            </Button>
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
+                        <ResponsiveDialogFooter
+                            className={'mt-4'}
+                            secondary={
+                                serverId && (
+                                    <Button
+                                        variant={'ghost'}
+                                        type={'button'}
+                                        onClick={() =>
+                                            form.setValue('serverId', '', {
+                                                shouldDirty: true,
+                                            })
+                                        }
+                                    >
+                                        Clear server
+                                    </Button>
+                                )
+                            }
+                        >
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

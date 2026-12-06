@@ -21,7 +21,7 @@ const DiskUploadField = ({ onUploaded }: Props) => {
     const upload = useImageDiskUpload({ onComplete: onUploaded })
 
     return (
-        <div className={'space-y-2'}>
+        <div className={'flex flex-col gap-2'}>
             <Input
                 type={'file'}
                 accept={'.qcow2,.img,.raw'}
@@ -36,7 +36,11 @@ const DiskUploadField = ({ onUploaded }: Props) => {
                 <>
                     <LinearProgressBar value={upload.percent} />
                     <div className={'flex items-center gap-2'}>
-                        <p className={'text-muted-foreground grow text-xs'}>
+                        <p
+                            className={
+                                'text-hint text-muted-foreground grow tabular-nums'
+                            }
+                        >
                             {upload.status === 'finalizing'
                                 ? 'Checking the file'
                                 : `${formatBytes(upload.sent)} of ${formatBytes(upload.total)}`}
@@ -44,7 +48,7 @@ const DiskUploadField = ({ onUploaded }: Props) => {
                         {upload.status === 'interrupted' && (
                             <Button
                                 type={'button'}
-                                variant={'secondary'}
+                                variant={'outline'}
                                 size={'sm'}
                                 onClick={() => void upload.resume()}
                             >
@@ -64,7 +68,7 @@ const DiskUploadField = ({ onUploaded }: Props) => {
             )}
 
             {upload.error && (
-                <p className={'text-destructive text-xs'}>{upload.error}</p>
+                <p className={'text-hint text-danger-text'}>{upload.error}</p>
             )}
         </div>
     )

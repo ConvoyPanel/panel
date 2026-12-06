@@ -5,7 +5,6 @@ use App\Enums\Server\ServerPermission;
 use App\Models\AdminRole;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Passkey;
 use App\Models\Server;
@@ -79,7 +78,7 @@ uses(
  */
 function admin(): User
 {
-    return User::factory()->create(['root_admin' => true]);
+    return User::factory()->create(['is_root_admin' => true]);
 }
 
 /**
@@ -171,11 +170,10 @@ function secondFactorPasskey(User $user): Passkey
 
 function createServerModel(): array
 {
-    $location = Location::factory()->create();
     /** @var User $user */
     $user = User::factory()->create();
     /** @var Node $node */
-    $node = Node::factory()->for($location)->create();
+    $node = Node::factory()->create();
     $service = app(ServerCreationService::class);
     /** @var Server $server */
     $server = Server::factory()->create(function () use ($user, $node, $service) {
@@ -195,7 +193,6 @@ function createServerModel(): array
 
     return [
         $user,
-        $location,
         $node,
         $server,
     ];

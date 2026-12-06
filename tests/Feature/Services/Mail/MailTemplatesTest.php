@@ -112,7 +112,7 @@ it('renders the reset link with the address it belongs to', function () {
 });
 
 it('renders the server notice with where to reach it', function () {
-    [$owner, , , $server] = createServerModel();
+    [$owner, , $server] = createServerModel();
     $address = Address::factory()->create(['server_id' => $server->id, 'ip' => '203.0.113.10']);
     $server->update([
         'name' => 'web-01',
@@ -132,7 +132,7 @@ it('renders the server notice with where to reach it', function () {
 });
 
 it('leaves out the address rows a server does not have', function () {
-    [$owner, , , $server] = createServerModel();
+    [$owner, , $server] = createServerModel();
 
     $html = (new ServerReady($server->fresh()))->toMail($owner)->render();
 

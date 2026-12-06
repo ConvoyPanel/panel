@@ -1,32 +1,80 @@
 import { cva } from 'class-variance-authority'
 
-// Values from the shadcn create-page default (base + style "nova"): h-8 base,
-// rounded-lg, no shadow, ring-3 focus, active press. NOT new-york-v4.
+/*
+ * Buttons from the Components board. Every surface draws its edge with a
+ * box-shadow ring rather than a border, so a 34px button is 34px of content
+ * with the ring outside it, the same as the fields beside it.
+ *
+ * Variants, by what they are for:
+ *
+ * - `default` (primary): ink with a faint top highlight. One per screen.
+ * - `outline` (the board's "secondary"; `secondary` is the same button): white
+ *   with the 20% ring and a 1px drop.
+ * - `ghost`: secondary-colour text, no surface until hovered. Cancel, and
+ *   icon-only buttons such as a row's menu, which never get an outline.
+ * - `destructiveOutline`: red text on the white button. Anything that *opens*
+ *   the confirmation of a destructive action: Delete, Kill, Shut down.
+ * - `destructive`: solid red. Only the button that *confirms* it, inside the
+ *   confirming dialog.
+ * - `link`: inline text action, ink with an underline on hover.
+ *
+ * Sizes: `default` is 34px (on the page), `sm` 28px (inside a tray, a tray
+ * footer, a table row), `lg` 36px (beside a 36px field). `icon` and `icon-sm`
+ * are the square 34px and 28px icon-only buttons.
+ *
+ * Disabled is one look for every filled variant: the tray grey with a hairline
+ * and placeholder text. A button that is busy (`aria-busy`, from `loading`) is
+ * disabled for clicks but keeps its own colours, so the press reads as
+ * acknowledged rather than refused.
+ */
 const buttonVariants = cva(
-    "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    [
+        'group/button relative inline-flex shrink-0 items-center justify-center rounded-control font-medium whitespace-nowrap outline-none select-none',
+        'transition-[color,background-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none',
+        // Press: 0.97 (Motion board). Not on menu triggers, whose popup is
+        // anchored to the button and would visibly jump.
+        'motion-safe:active:not-aria-[haspopup]:scale-[0.97]',
+        'focus-visible:shadow-focus',
+        'disabled:pointer-events-none disabled:cursor-not-allowed aria-disabled:pointer-events-none',
+        'disabled:not-aria-busy:bg-tray disabled:not-aria-busy:text-placeholder disabled:not-aria-busy:shadow-[inset_0_0_0_1px_var(--hairline)]',
+        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    ],
     {
         variants: {
             variant: {
                 default:
-                    'bg-primary text-primary-foreground hover:bg-primary/80',
-                destructive:
-                    'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
-                destructiveOutline:
-                    'border-destructive/40 text-destructive bg-background hover:bg-destructive/10',
+                    'bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(0,0,0,0.3)] hover:bg-primary/88 aria-expanded:bg-primary/88',
                 outline:
-                    'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
+                    'bg-card text-foreground shadow-card hover:bg-hover aria-expanded:bg-hover',
                 secondary:
-                    'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
-                ghost: 'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
-                link: 'text-primary underline-offset-4 hover:underline',
+                    'bg-card text-foreground shadow-card hover:bg-hover aria-expanded:bg-hover',
+                ghost: 'text-muted-foreground hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground disabled:not-aria-busy:bg-transparent disabled:not-aria-busy:shadow-none',
+                destructiveOutline:
+                    'bg-card text-danger-text shadow-card hover:bg-danger-tint aria-expanded:bg-danger-tint',
+                destructive:
+                    'bg-danger text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.25)] hover:bg-danger/90',
+                link: 'text-foreground underline-offset-4 hover:underline disabled:not-aria-busy:bg-transparent disabled:not-aria-busy:shadow-none',
             },
             size: {
-                default: 'h-8 gap-1.5 px-2.5',
-                sm: 'h-7 gap-1 rounded-md px-2.5 text-[0.8rem]',
-                lg: 'h-9 gap-1.5 px-3',
-                icon: 'size-8',
+                // The leading-icon padding is optical: an icon's box carries
+                // its own side bearing, so 11px beside it reads as the 14px
+                // beside text (Components board, "New server").
+                'default':
+                    'h-[34px] gap-2 px-3.5 text-sm data-icon-start:pl-[11px]',
+                'sm': 'h-7 gap-1.5 px-3 text-hint data-icon-start:pl-[9px] [&_svg:not([class*=size-])]:size-3.5',
+                'lg': 'h-9 gap-2 px-4 text-sm data-icon-start:pl-[13px]',
+                'icon': 'size-[34px] p-0',
+                'icon-sm':
+                    'size-7 rounded-[7px] p-0 [&_svg:not([class*=size-])]:size-3.5',
             },
         },
+        compoundVariants: [
+            // A link is text in a line, not a box: no height or padding.
+            {
+                variant: 'link',
+                class: 'h-auto px-0 data-icon-start:pl-0',
+            },
+        ],
         defaultVariants: {
             variant: 'default',
             size: 'default',

@@ -11,6 +11,8 @@ use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\Node;
 use App\Services\Anchor\AnchorEnrollmentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -26,8 +28,16 @@ class NodeController
                 AllowedFilter::exact('id'),
                 'display_name',
                 'fqdn',
-                AllowedFilter::exact('location_id'),
+                // Nodes carrying every tag given: `filter[tags]=fra,nvme`.
+                AllowedFilter::callback('tags', function ($query, $value) {
+                    foreach ((array) $value as $tag) {
+                        $query->whereJsonContains('tags', Str::lower((string) $tag));
+                    }
+                }),
                 AllowedFilter::exact('relay_id')->nullable(),
+                // The node a host became by enrolling with this key, which is
+                // how the enroll page sees it arrive.
+                AllowedFilter::exact('agent_enrollment_key_id'),
                 // Nodes with no agent installed -- the v4 shape, and the thing
                 // the nodes list nudges an operator to finish.
                 AllowedFilter::callback(
@@ -42,6 +52,19 @@ class NodeController
             );
 
         return PaginationMeta::paginate($nodes, NodeData::class);
+    }
+
+    /**
+     * Every tag in use, for suggesting one while tagging a node.
+     */
+    public function tags()
+    {
+        return [
+            'data' => DB::table('nodes')
+                ->selectRaw('DISTINCT jsonb_array_elements_text(tags) AS tag')
+                ->orderBy('tag')
+                ->pluck('tag'),
+        ];
     }
 
     public function show(Node $node)

@@ -13,7 +13,7 @@ beforeEach(function () {
 });
 
 it('falls back to the global settings default', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $penalty = app(OveragePenaltyResolver::class)->for($server);
 
@@ -22,7 +22,7 @@ it('falls back to the global settings default', function () {
 });
 
 it('prefers the node override over the global default', function () {
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $node->update(['overage_penalty' => OveragePenaltyData::disconnect()]);
 
     $penalty = app(OveragePenaltyResolver::class)->for($server->load('node'));
@@ -31,7 +31,7 @@ it('prefers the node override over the global default', function () {
 });
 
 it('prefers the server override over node and global', function () {
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $node->update(['overage_penalty' => OveragePenaltyData::disconnect()]);
     $server->update(['overage_penalty' => OveragePenaltyData::throttle(5_000_000)]);
 

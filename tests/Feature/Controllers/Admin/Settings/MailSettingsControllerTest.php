@@ -9,7 +9,7 @@ use App\Settings\MailSettings;
 use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
 /**
@@ -303,7 +303,7 @@ it('tests the submitted settings without saving them', function () {
 });
 
 it('is closed to a non-admin', function () {
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/settings/mail')
         ->assertForbidden();
 });

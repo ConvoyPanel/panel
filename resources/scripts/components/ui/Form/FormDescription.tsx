@@ -3,7 +3,6 @@ import { HTMLAttributes, forwardRef } from 'react'
 
 import useFormField from './use-form-field.ts'
 
-
 const FormDescription = forwardRef<
     HTMLParagraphElement,
     HTMLAttributes<HTMLParagraphElement>
@@ -16,7 +15,7 @@ const FormDescription = forwardRef<
             id={formDescriptionId}
             data-slot='field-description'
             className={cn(
-                'text-sm leading-normal font-normal text-muted-foreground',
+                'text-hint text-muted-foreground font-normal',
                 className
             )}
             {...props}

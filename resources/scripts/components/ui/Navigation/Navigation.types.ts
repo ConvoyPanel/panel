@@ -1,4 +1,5 @@
 import { LinkOptions } from '@tanstack/react-router'
+import { ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
@@ -15,7 +16,7 @@ export interface Route {
 
 /** A titled (or untitled) block of nav links. */
 export interface NavGroup {
-    /** Muted caps section header. Omit for the top, header-less group. */
+    /** Sentence-case group label. Omit it and the group takes no height for one. */
     label?: string
     items: Route[]
 }
@@ -27,11 +28,26 @@ export interface SidebarBack {
     to: string
 }
 
-/** Entity context header shown when drilled into an entity (e.g. a server). */
+/**
+ * The resource a drilled-in nav belongs to (a server, a node, a user): its mark
+ * on a neutral tile, its name, and one identifying line under it (an IP, an
+ * FQDN, an email).
+ */
 export interface SidebarContext {
     title: string
     subtitle?: string
+    /** Drawn at 21px on a 32px neutral tile. */
     icon?: TablerIcon
+    /**
+     * A 32px mark that replaces the tile, for a resource with a picture of its
+     * own: a user's avatar.
+     */
+    mark?: ReactNode
+    /**
+     * The resource's own page. The breadcrumb links its name here, and pages
+     * below it add their own title after it.
+     */
+    to?: string
 }
 
 /**
@@ -49,7 +65,7 @@ export interface SidebarNav {
 /** Callers may still pass a flat list; it becomes a single header-less group. */
 export type SidebarNavInput = SidebarNav | Route[]
 
-export function normalizeNav(input: SidebarNavInput): SidebarNav {
+export const normalizeNav = (input: SidebarNavInput): SidebarNav => {
     if (Array.isArray(input)) {
         return { key: 'default', groups: [{ items: input }] }
     }
@@ -58,6 +74,5 @@ export function normalizeNav(input: SidebarNavInput): SidebarNav {
 }
 
 /** Flatten every link across groups (mobile sheet, breadcrumb lookups, …). */
-export function flattenNav(nav: SidebarNav): Route[] {
-    return nav.groups.flatMap(group => group.items)
-}
+export const flattenNav = (nav: SidebarNav): Route[] =>
+    nav.groups.flatMap(group => group.items)

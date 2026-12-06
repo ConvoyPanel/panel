@@ -15,7 +15,7 @@ function upgradeMigration(string $path): object
 }
 
 it('points a 5.x token at its owner under App\\Models', function () {
-    $user = User::factory()->create(['root_admin' => true]);
+    $user = User::factory()->create(['is_root_admin' => true]);
     $token = $user->createToken('billing', ApiKeyType::APPLICATION);
 
     DB::table('personal_access_tokens')
@@ -28,7 +28,7 @@ it('points a 5.x token at its owner under App\\Models', function () {
         ->toBe(User::class);
 
     $this->withHeader('Authorization', "Bearer {$token->plainTextToken}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertOk();
 });
 

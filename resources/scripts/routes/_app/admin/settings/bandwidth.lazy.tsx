@@ -9,7 +9,6 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -22,11 +21,7 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/settings/bandwidth')({
-    component: BandwidthSettingsPage,
-})
-
-function BandwidthSettingsPage() {
+const BandwidthSettingsPage = () => {
     const { data: settings, isLoading } = useBandwidthSettings()
     const mutateSettings = useQueryMutator(settingsQueries.bandwidth().queryKey)
 
@@ -61,43 +56,43 @@ function BandwidthSettingsPage() {
         } catch (e) {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: 'Failed to update bandwidth settings',
+                title: "Couldn't update bandwidth settings",
                 type: 'error',
             })
             console.error(e)
         }
     }
 
-    if (isLoading || !settings) {
-        return (
-            <>
-                <Heading>Bandwidth</Heading>
-                <Skeleton className={'h-64'} />
-            </>
-        )
-    }
-
     return (
-        <div className={'@container space-y-4'}>
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <Heading>Bandwidth</Heading>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit as any)}>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Overage penalty</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <PenaltyActionFields />
-                        </CardContent>
-                    </Card>
+            {isLoading || !settings ? (
+                <Skeleton className={'rounded-tray h-64'} />
+            ) : (
+                <Form {...form}>
+                    <form
+                        onSubmit={form.handleSubmit(submit as any)}
+                        className={'flex flex-col gap-5'}
+                    >
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Overage penalty</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <PenaltyActionFields />
+                            </CardContent>
+                        </Card>
 
-                    <div className={'mt-4 flex justify-end'}>
-                        <FormButton className={'flex'}>
-                            Save changes <IconCheck className={'size-4'} />
-                        </FormButton>
-                    </div>
-                </form>
-            </Form>
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
+                    </form>
+                </Form>
+            )}
         </div>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/settings/bandwidth')({
+    component: BandwidthSettingsPage,
+})

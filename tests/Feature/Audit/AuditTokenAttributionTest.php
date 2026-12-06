@@ -84,7 +84,7 @@ it('puts the token in webhook payloads', function () {
 });
 
 it('shows a customer the token on their own changes only', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
 
     $own = Audit::record(AuditEvent::SERVER_RENAMED, subject: $server, actor: $user);
     $own->forceFill(['api_token_name' => 'Laptop script'])->save();
@@ -114,7 +114,7 @@ it('shows a customer the token on their own changes only', function () {
 });
 
 it('records a personal token the same way', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     $key = app(CreateAccountTokenService::class)->handle($user, 'Laptop script');
 
     $this->actingAs($user->withAccessToken($key->accessToken));
@@ -128,7 +128,7 @@ it('records a personal token the same way', function () {
 });
 
 it('leaves the token empty for a browser session', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
 
     $this->actingAs($user);
     Audit::record(AuditEvent::SERVER_RENAMED, subject: $server);

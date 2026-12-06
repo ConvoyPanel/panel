@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
 import {
-    CheckboxItemForm,
+    CheckboxForm,
     InputForm,
     SelectForm,
     TextareaForm,
@@ -61,47 +61,48 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
 
             onClose()
         } catch (e) {
-            if (handleFormErrors(e, form.setError)) {
-                toast.add({ title: 'Failed to create image', type: 'error' })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: 'Couldn’t add the image.', type: 'error' })
             }
         }
     }
 
     return (
-        <div className={'border-b py-2'}>
-            <Form {...form}>
-                <form
-                    className={'space-y-2'}
-                    onSubmit={form.handleSubmit(submit as any)}
-                >
-                    <InputForm name={'name'} label={'Name'} />
-                    <TextareaForm name={'description'} label={'Description'} />
-                    <SelectForm
-                        name={'ostype'}
-                        label={'Operating system'}
-                        description={
-                            'Everything else about the hardware follows from this. Change it later only if the guest changes.'
-                        }
-                        items={OSTYPE_ITEMS}
-                    />
-                    <CheckboxItemForm
-                        name={'isAdminOnly'}
-                        label={'Admin Only'}
-                    />
+        <Form {...form}>
+            <form
+                className={'flex flex-col gap-4 p-4'}
+                onSubmit={form.handleSubmit(submit as any)}
+            >
+                <InputForm name={'name'} label={'Name'} />
+                <TextareaForm
+                    name={'description'}
+                    label={'Description'}
+                    description={'Customers see this.'}
+                />
+                <SelectForm
+                    name={'ostype'}
+                    label={'Operating system'}
+                    description={'Must match the guest.'}
+                    items={OSTYPE_ITEMS}
+                />
+                <CheckboxForm
+                    name={'isAdminOnly'}
+                    label={'Admin only'}
+                    description={'Hidden from customers.'}
+                />
 
-                    <div className={'flex justify-end gap-2'}>
-                        <Button
-                            variant={'secondary'}
-                            onClick={() => onClose()}
-                            type={'button'}
-                        >
-                            Cancel
-                        </Button>
-                        <FormButton>Create image</FormButton>
-                    </div>
-                </form>
-            </Form>
-        </div>
+                <div className={'flex justify-end gap-2'}>
+                    <Button
+                        variant={'ghost'}
+                        onClick={() => onClose()}
+                        type={'button'}
+                    >
+                        Cancel
+                    </Button>
+                    <FormButton>Add image</FormButton>
+                </div>
+            </form>
+        </Form>
     )
 }
 

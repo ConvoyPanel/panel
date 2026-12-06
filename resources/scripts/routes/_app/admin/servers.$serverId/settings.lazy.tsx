@@ -23,7 +23,7 @@ import { z } from 'zod'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm } from '@/components/ui/Forms'
+import { InputForm, LimitField } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
@@ -44,8 +44,9 @@ const defaultsFromServer = (
         server.bandwidth.limit === -1 ? -1 : server.bandwidth.limit / MEBIBYTE
     ),
     bandwidthUsage: String(server.bandwidth.usage / MEBIBYTE),
-    // A null column is uncapped, which the form spells -1 so the field is
-    // never blank — the same sentinel the quota and backup limits use.
+    // A null column is uncapped, which the form holds as -1 (the speed
+    // limit's switch is off) — the same sentinel the quota and backup limits
+    // use.
     speedLimit:
         server.bandwidth.speedLimit == null
             ? '-1'
@@ -94,7 +95,7 @@ const ServerBuildSettings = () => {
                 'overage_penalty.rate': 'overagePenaltyRate',
             })
             toast.add({
-                title: 'Failed to update server limits',
+                title: "Couldn't update the server limits",
                 type: 'error',
             })
             console.error(error)
@@ -137,20 +138,22 @@ const ServerBuildSettings = () => {
                                 />
                                 <div
                                     className={
-                                        'grid grid-cols-1 gap-3 @md:grid-cols-2'
+                                        'grid grid-cols-1 gap-4 @md:grid-cols-2'
                                     }
                                 >
                                     <InputForm
                                         name={'memory'}
-                                        label={'Memory (MiB)'}
+                                        label={'Memory'}
                                         type={'number'}
                                         min={16}
+                                        suffix={'MiB'}
                                     />
                                     <InputForm
                                         name={'disk'}
-                                        label={'Primary Disk (MiB)'}
+                                        label={'Primary disk'}
                                         type={'number'}
                                         min={1}
+                                        suffix={'MiB'}
                                     />
                                 </div>
                             </CardContent>
@@ -160,24 +163,19 @@ const ServerBuildSettings = () => {
                             <CardHeader>
                                 <CardTitle>Backups</CardTitle>
                             </CardHeader>
-                            <CardContent
-                                className={
-                                    'grid grid-cols-1 gap-3 @md:grid-cols-2'
-                                }
-                            >
-                                <InputForm
+                            <CardContent variant={'flush'}>
+                                <LimitField
                                     name={'backupCountLimit'}
-                                    label={'Backup Count'}
-                                    type={'number'}
-                                    min={-1}
-                                    description={'Use -1 for unlimited.'}
+                                    label={'Backups'}
+                                    offLabel={'Unlimited'}
+                                    min={0}
                                 />
-                                <InputForm
+                                <LimitField
                                     name={'backupSizeLimit'}
-                                    label={'Storage Limit (MiB)'}
-                                    type={'number'}
-                                    min={-1}
-                                    description={'Use -1 for unlimited.'}
+                                    label={'Backup storage'}
+                                    suffix={'MiB'}
+                                    offLabel={'Unlimited'}
+                                    min={0}
                                 />
                             </CardContent>
                         </Card>
@@ -186,38 +184,37 @@ const ServerBuildSettings = () => {
                             <CardHeader>
                                 <CardTitle>Bandwidth</CardTitle>
                             </CardHeader>
-                            <CardContent className={'space-y-4'}>
-                                <div
-                                    className={
-                                        'grid grid-cols-1 gap-3 @md:grid-cols-3'
-                                    }
-                                >
-                                    <InputForm
-                                        name={'bandwidthLimit'}
-                                        label={'Monthly Quota (MiB)'}
-                                        type={'number'}
-                                        min={-1}
-                                        description={'Use -1 for unlimited.'}
-                                    />
-                                    <InputForm
-                                        name={'bandwidthUsage'}
-                                        label={'Current Usage (MiB)'}
-                                        type={'number'}
-                                        min={0}
-                                    />
-                                    <InputForm
-                                        name={'speedLimit'}
-                                        label={'Speed Limit (MB/s)'}
-                                        type={'number'}
-                                        min={-1}
-                                        step={'any'}
-                                        description={
-                                            'Caps every NIC. Use -1 for uncapped.'
+                            <CardContent variant={'flush'}>
+                                <LimitField
+                                    name={'bandwidthLimit'}
+                                    label={'Monthly quota'}
+                                    suffix={'MiB'}
+                                    offLabel={'Unmetered'}
+                                    min={0}
+                                />
+                                <LimitField
+                                    name={'speedLimit'}
+                                    label={'Speed limit'}
+                                    description={'Caps every NIC.'}
+                                    suffix={'MB/s'}
+                                    offLabel={'Uncapped'}
+                                    min={1}
+                                    step={'any'}
+                                />
+                                <div className={'space-y-4 border-t p-4'}>
+                                    <div
+                                        className={
+                                            'grid grid-cols-1 gap-4 @md:grid-cols-2'
                                         }
-                                    />
-                                </div>
-
-                                <div className={'border-t pt-4'}>
+                                    >
+                                        <InputForm
+                                            name={'bandwidthUsage'}
+                                            label={'Current usage'}
+                                            type={'number'}
+                                            min={0}
+                                            suffix={'MiB'}
+                                        />
+                                    </div>
                                     <OveragePenaltyFields
                                         inheritedFrom={inheritedPenalty}
                                         inheritedLabel={'node'}

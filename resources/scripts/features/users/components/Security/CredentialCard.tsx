@@ -1,89 +1,162 @@
-import { cn } from '@/utils'
-import { ReactNode } from 'react'
+import { Key, ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
-import {
-    Card,
-    CardAction,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardRow, CardTitle } from '@/components/ui/Card'
+import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
+import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import { OverflowItemGroup } from '@/components/ui/Item'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import Actions from '@/components/ui/Table/Actions.tsx'
 
-interface Props {
+/** The credential's mark: its glyph on a neutral tile, like the node glyph. */
+export const CredentialGlyph = ({ icon: Icon }: { icon: TablerIcon }) => (
+    <span
+        aria-hidden
+        className={
+            'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+        }
+    >
+        <Icon className={'size-4'} stroke={1.75} />
+    </span>
+)
+
+interface Props<T> {
+    /** Names what the rows are, in the tray's title row. */
     title: string
-    description: string
+    /**
+     * Column labels instead of the title row, for a page whose heading
+     * already names the list: the first labels the name, the rest the
+     * details in order. A tray gets one or the other, never both.
+     */
+    labels?: string[]
     icon: TablerIcon
     isLoading: boolean
     isError: boolean
     onRetry: () => void
     emptyTitle: string
-    emptyDescription: string
-    /** One node per credential; the card handles overflow into a sheet past the third. */
-    rows: ReactNode[] | undefined
-    action?: ReactNode
+    items: T[] | undefined
+    rowKey: (item: T) => Key
+    name: (item: T) => ReactNode
+    /**
+     * The facts after the name, each its own muted column on a wide screen
+     * and folded under the name on a phone.
+     */
+    details: ((item: T) => ReactNode)[]
+    /** The one destructive action, last in the row's menu. */
+    revokeLabel: string
+    onRevoke: (item: T) => void
 }
 
 /**
- * The shell every credential list on this page shares: header, the four states a fetched list can
- * be in, and the overflow behaviour.
- *
- * Same shape as the account's own `/security` cards (KeychainCard and friends) — an operator
- * looking at someone else's keys should not be looking at a different design from the one they use
- * on their own account. `flex-1` plus the `min-h` on the empty state is what stops a short card in
- * a stretched grid row from floating its content against the header.
+ * The shell every credential list on a user's Security page shares: the
+ * title row, then one 48px row per credential in the white card, each with
+ * its glyph, name, facts and a ⋯ menu (the account's own security page uses
+ * the same rows). An admin can take a credential away but not add one, so
+ * the menu holds the revoke alone.
  */
-const CredentialCard = ({
+const CredentialCard = <T,>({
     title,
-    description,
+    labels,
     icon,
     isLoading,
     isError,
     onRetry,
     emptyTitle,
-    emptyDescription,
-    rows,
-    action,
-}: Props) => {
-    const isEmpty = rows?.length === 0
+    items,
+    rowKey,
+    name,
+    details,
+    revokeLabel,
+    onRevoke,
+}: Props<T>) => {
+    const columns: CardTableColumn<T>[] = [
+        {
+            key: 'name',
+            header: labels?.[0],
+            fill: true,
+            // `max-w-0` lets the name truncate instead of widening the table.
+            className: 'max-w-0',
+            cell: item => (
+                <span className={'flex min-w-0 items-center gap-3'}>
+                    <CredentialGlyph icon={icon} />
+                    <span className={'flex min-w-0 flex-col'}>
+                        <span className={'text-foreground truncate font-medium'}>
+                            {name(item)}
+                        </span>
+                        <span
+                            className={
+                                'text-hint text-muted-foreground flex min-w-0 flex-wrap gap-x-2 sm:hidden'
+                            }
+                        >
+                            {details.map((detail, index) => (
+                                <span key={index}>{detail(item)}</span>
+                            ))}
+                        </span>
+                    </span>
+                </span>
+            ),
+        },
+        ...details.map(
+            (detail, index): CardTableColumn<T> => ({
+                key: `detail-${index}`,
+                header: labels?.[index + 1],
+                headerClassName: 'max-sm:hidden',
+                className:
+                    'text-muted-foreground whitespace-nowrap tabular-nums max-sm:hidden',
+                cell: detail,
+            })
+        ),
+        {
+            key: 'actions',
+            cell: item => (
+                <Actions>
+                    <DropdownMenuItem
+                        variant={'destructive'}
+                        onClick={() => onRevoke(item)}
+                    >
+                        {revokeLabel}
+                    </DropdownMenuItem>
+                </Actions>
+            ),
+        },
+    ]
 
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>{title}</CardTitle>
-                <CardDescription>{description}</CardDescription>
-                {action && <CardAction>{action}</CardAction>}
-            </CardHeader>
-            <CardContent
-                className={cn(
-                    'flex-1',
-                    isLoading || isError || isEmpty
-                        ? 'grid min-h-[12rem] place-items-center'
-                        : 'flex flex-col'
-                )}
-            >
-                {isError && !rows ? (
+            {!labels && (
+                <CardHeader>
+                    <CardTitle>{title}</CardTitle>
+                </CardHeader>
+            )}
+            {isError && !items ? (
+                <CardContent>
                     <CollectionErrorState onRetry={onRetry} />
-                ) : isLoading || !rows ? (
-                    <Skeleton className={'h-40 w-full'} />
-                ) : isEmpty ? (
-                    <SimpleEmptyState
-                        icon={icon}
-                        title={emptyTitle}
-                        description={emptyDescription}
-                    />
-                ) : (
-                    <OverflowItemGroup title={title} rows={rows} />
-                )}
-            </CardContent>
+                </CardContent>
+            ) : isLoading || !items ? (
+                <CardContent variant={'rows'}>
+                    <CardRow className={'min-h-12'}>
+                        <Skeleton className={'h-5 w-full'} />
+                    </CardRow>
+                </CardContent>
+            ) : (
+                <CardTable
+                    caption={title}
+                    rows={items}
+                    rowKey={rowKey}
+                    columns={columns}
+                    empty={
+                        <SimpleEmptyState
+                            illustration={'none'}
+                            icon={icon}
+                            title={emptyTitle}
+                        />
+                    }
+                />
+            )}
         </Card>
     )
 }

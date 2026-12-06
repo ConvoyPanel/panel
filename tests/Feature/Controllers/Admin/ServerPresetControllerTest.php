@@ -11,7 +11,7 @@ use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
 });
 
 it('can fetch presets', function () {
@@ -147,7 +147,7 @@ it('can delete a preset', function () {
 });
 
 it('denies a non-admin', function () {
-    $user = User::factory()->create(['root_admin' => false]);
+    $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)->getJson('/api/admin/server-presets')->assertForbidden();
 });

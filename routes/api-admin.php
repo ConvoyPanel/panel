@@ -47,26 +47,6 @@ Route::post('/version/check', [Admin\VersionController::class, 'check'])
 
 /*
 |--------------------------------------------------------------------------
-| Location Controller Routes
-|--------------------------------------------------------------------------
-|
-| Endpoint: /api/admin/locations
-|
-*/
-Route::prefix('/locations')->group(function () {
-    Route::get('/', [Admin\LocationController::class, 'index']);
-    Route::post('/', [Admin\LocationController::class, 'store']);
-
-    Route::prefix('/{location}')->group(function () {
-        Route::get('/', [Admin\LocationController::class, 'show']);
-        Route::get('/nodes', [Admin\LocationController::class, 'showAttachedNodes']);
-        Route::put('/', [Admin\LocationController::class, 'update']);
-        Route::delete('/', [Admin\LocationController::class, 'destroy']);
-    });
-});
-
-/*
-|--------------------------------------------------------------------------
 | Node Controller Routes
 |--------------------------------------------------------------------------
 |
@@ -85,6 +65,7 @@ Route::post('/clusters/{cluster}/unflag', [Admin\ClusterController::class, 'unfl
 
 Route::prefix('/nodes')->group(function () {
     Route::get('/', [Admin\Nodes\NodeController::class, 'index']);
+    Route::get('/tags', [Admin\Nodes\NodeController::class, 'tags']);
     Route::post('/test-connection', Admin\Nodes\NodeConnectionTestController::class);
 
     Route::prefix('/{node}')->group(function () {
@@ -544,19 +525,9 @@ Route::prefix('/anchors')->group(function () {
     Route::prefix('/enrollment-keys')->group(function () {
         Route::get('/', [Admin\AnchorEnrollmentKeyController::class, 'index']);
         Route::post('/', [Admin\AnchorEnrollmentKeyController::class, 'store']);
+        Route::patch('/{enrollment_key}', [Admin\AnchorEnrollmentKeyController::class, 'update']);
         Route::post('/{enrollment_key}/revoke', [Admin\AnchorEnrollmentKeyController::class, 'revoke']);
         Route::delete('/{enrollment_key}', [Admin\AnchorEnrollmentKeyController::class, 'destroy']);
-    });
-
-    /*
-     * Machines that have introduced themselves and are waiting to be let in.
-     * Approving one is what creates a node; there is no other supported way.
-     */
-    Route::prefix('/enrollments')->group(function () {
-        Route::get('/', [Admin\AnchorEnrollmentController::class, 'index']);
-        Route::get('/{anchor_enrollment}', [Admin\AnchorEnrollmentController::class, 'show']);
-        Route::post('/{anchor_enrollment}/approve', [Admin\AnchorEnrollmentController::class, 'approve']);
-        Route::delete('/{anchor_enrollment}', [Admin\AnchorEnrollmentController::class, 'destroy']);
     });
 });
 

@@ -2,6 +2,6 @@ import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_app/admin/_dashboard/audit-log')({
     staticData: {
-        title: 'Audit Log',
+        title: 'Audit log',
     },
 })

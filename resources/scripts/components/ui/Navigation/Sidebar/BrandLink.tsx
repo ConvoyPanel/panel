@@ -1,12 +1,17 @@
 import { cn } from '@/utils'
 import { Link, useLocation } from '@tanstack/react-router'
 
-import Logo from '@/components/ui/Branding/Logo.tsx'
+import LogoWithName from '@/components/ui/Branding/LogoWithName.tsx'
 
 interface Props {
     collapsed?: boolean
 }
 
+/**
+ * The mark and wordmark at the top of the sidebar, linking to the workspace's
+ * home. Collapsed, the padding goes from 8 to 7 so the 18px mark sits centred
+ * in the 32px column of the 52px rail.
+ */
 const BrandLink = ({ collapsed }: Props) => {
     const pathname = useLocation({ select: l => l.pathname })
     const isAdmin = pathname.startsWith('/admin')
@@ -14,28 +19,13 @@ const BrandLink = ({ collapsed }: Props) => {
     return (
         <Link
             to={isAdmin ? '/admin' : '/'}
-            className='flex h-9 items-center overflow-hidden rounded-md'
+            aria-label={'Convoy'}
+            className={cn(
+                'ease-drawer focus-visible:shadow-focus flex shrink-0 rounded-[7px] transition-[padding] duration-240 outline-none motion-reduce:transition-none',
+                collapsed ? 'px-[7px]' : 'px-2'
+            )}
         >
-            <span className='grid h-9 w-10 shrink-0 place-items-center'>
-                <span className='grid h-7 w-7 place-items-center rounded-md bg-primary text-primary-foreground'>
-                    <Logo className='h-4 w-4' />
-                </span>
-            </span>
-            <span
-                className={cn(
-                    'items-center gap-2 pr-2',
-                    collapsed ? 'hidden' : 'flex'
-                )}
-            >
-                <span className='truncate text-sm font-semibold text-sidebar-foreground'>
-                    Convoy
-                </span>
-                {isAdmin ? (
-                    <span className='rounded-full bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-wide text-primary'>
-                        Admin
-                    </span>
-                ) : null}
-            </span>
+            <LogoWithName nameHidden={collapsed} />
         </Link>
     )
 }

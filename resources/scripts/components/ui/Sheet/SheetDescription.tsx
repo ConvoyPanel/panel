@@ -7,7 +7,7 @@ const SheetDescription = ({
 }: SheetPrimitive.Description.Props) => (
     <SheetPrimitive.Description
         data-slot={'sheet-description'}
-        className={cn('text-sm text-muted-foreground', className)}
+        className={cn('text-muted-foreground text-sm', className)}
         {...props}
     />
 )

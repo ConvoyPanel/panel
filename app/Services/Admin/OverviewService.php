@@ -20,7 +20,6 @@ use App\Models\AddressBlockGroup;
 use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\ISO;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -69,7 +68,6 @@ class OverviewService
             'convoy_overview_servers' => $m->summary->servers,
             'convoy_overview_nodes' => $m->summary->nodes,
             'convoy_overview_users' => $m->summary->users,
-            'convoy_overview_locations' => $m->summary->locations,
             'convoy_overview_failed_servers' => $m->summary->failedServers,
             'convoy_overview_memory_percent' => $m->memory->percent,
             'convoy_overview_storage_percent' => $m->storage->percent,
@@ -207,7 +205,6 @@ class OverviewService
             nodes: $nodes->count(),
             users: User::query()->where('type', '=', UserType::STANDARD)->count(),
             guests: User::query()->where('type', '=', UserType::GUEST)->count(),
-            locations: Location::query()->count(),
             failedServers: $this->failedServers($lifecycles),
             flaggedClusters: Cluster::query()->whereNotNull('flagged_at')->count(),
         );

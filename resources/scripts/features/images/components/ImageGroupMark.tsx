@@ -1,0 +1,23 @@
+import ImageIconDisplay from '@/features/images/components/ImageIconDisplay.tsx'
+import { ImageIcon } from '@/types/image.ts'
+import { IconStack2 } from '@tabler/icons-react'
+
+/**
+ * An image group's mark: its OS glyph on a neutral 24px tile, the way a node
+ * carries its server glyph in the nodes list. A group with no icon gets a
+ * plain stack.
+ */
+const ImageGroupMark = ({ icon }: { icon: ImageIcon | null }) => (
+    <span
+        aria-hidden
+        className='bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+    >
+        <ImageIconDisplay
+            icon={icon}
+            defaultIcon={IconStack2}
+            className='size-4'
+        />
+    </span>
+)
+
+export default ImageGroupMark

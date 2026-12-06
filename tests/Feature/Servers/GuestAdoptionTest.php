@@ -11,7 +11,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -50,7 +49,7 @@ function fakeAdoptionReads(array $guests, array $configExtra = []): void
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
-    $this->node = Node::factory()->for(Location::factory())
+    $this->node = Node::factory()
         ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
 
     $this->storage = Storage::factory()->create(['name' => 'local-lvm', 'cluster_id' => $this->cluster->id]);
@@ -102,7 +101,7 @@ it('never offers a template for adoption', function () {
 it('does not warn about a cluster whose second member answered', function () {
     // Saying the list may be incomplete when it is not teaches an operator to
     // ignore the warning, which is the one thing it must never be.
-    $second = Node::factory()->for(Location::factory())
+    $second = Node::factory()
         ->create(['name' => 'pve0', 'cluster_id' => $this->cluster->id]);
 
     // Ordered by name, so pve0 is asked first and fails; pve1 answers for the
@@ -344,7 +343,7 @@ it('refuses a vmid the cluster already holds', function () {
 
 it('serves the list and adopts over the admin API', function () {
     fakeAdoptionReads([clusterGuest(101, 'pve1')]);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson('/api/admin/adoptable-guests')

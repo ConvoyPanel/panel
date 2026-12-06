@@ -1,23 +1,23 @@
 import { useUser } from '@/features/auth/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import {
-    IconBoxMargin,
+    IconAdjustmentsHorizontal,
+    IconArrowsRightLeft,
+    IconBolt,
+    IconBox,
+    IconCirclePlus,
+    IconCopy,
     IconDatabase,
     IconDisc,
-    IconHistory,
-    IconHome,
     IconKey,
-    IconMapPin,
-    IconMapPins,
+    IconLayoutGrid,
+    IconList,
+    IconScan,
     IconServer,
-    IconServer2,
-    IconSettings,
-    IconShieldLock,
-    IconStack2,
+    IconShield,
     IconTerminal2,
-    IconTransform,
     IconUsers,
-    IconWebhook,
+    IconWorld,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
@@ -32,7 +32,8 @@ import {
 type Permission = App.Enums.Admin.AdminPermission
 
 /**
- * Every admin section, with the permission that opens it.
+ * Every admin section, with the permission that opens it, in the order and with
+ * the icons of the redesign's admin nav (the Servers and Dashboard boards).
  *
  * Kept beside the item rather than resolved in the component, so the two cannot drift: a section
  * listed without a permission would be offered to a role that gets a 403 on it, which is worse
@@ -51,7 +52,7 @@ const sections: GatedGroup[] = [
     {
         items: [
             {
-                icon: IconHome,
+                icon: IconLayoutGrid,
                 label: 'Dashboard',
                 path: '/admin',
                 activeOptions: { exact: true },
@@ -63,21 +64,15 @@ const sections: GatedGroup[] = [
         label: 'Infrastructure',
         items: [
             {
-                icon: IconMapPin,
-                label: 'Locations',
-                path: '/admin/locations',
-                permission: 'locations.read',
-            },
-            {
-                icon: IconServer,
+                icon: IconBox,
                 label: 'Nodes',
                 path: '/admin/nodes',
                 permission: 'nodes.read',
             },
             {
-                icon: IconTransform,
-                label: 'Anchors',
-                path: '/admin/anchors',
+                icon: IconArrowsRightLeft,
+                label: 'Relays',
+                path: '/admin/relays',
                 permission: 'anchors.read',
             },
             {
@@ -87,8 +82,8 @@ const sections: GatedGroup[] = [
                 permission: 'servers.read',
             },
             {
-                icon: IconServer2,
-                label: 'Unmanaged Guests',
+                icon: IconScan,
+                label: 'Unmanaged guests',
                 path: '/admin/adoptable-guests',
                 // Adoption is the only thing this screen does, so it is gated on
                 // the permission that can act rather than the one that can look.
@@ -100,7 +95,7 @@ const sections: GatedGroup[] = [
         label: 'Provisioning',
         items: [
             {
-                icon: IconMapPins,
+                icon: IconWorld,
                 label: 'IPAM',
                 path: '/admin/ipam',
                 permission: 'address-block-groups.read',
@@ -112,7 +107,7 @@ const sections: GatedGroup[] = [
                 permission: 'nodes.read',
             },
             {
-                icon: IconBoxMargin,
+                icon: IconDisc,
                 label: 'Images',
                 path: '/admin/images',
                 permission: 'image-groups.read',
@@ -124,14 +119,14 @@ const sections: GatedGroup[] = [
                 permission: 'image-groups.read',
             },
             {
-                icon: IconDisc,
+                icon: IconCirclePlus,
                 label: 'ISOs',
                 path: '/admin/isos',
                 permission: 'isos.read',
             },
             {
-                icon: IconStack2,
-                label: 'Server Presets',
+                icon: IconCopy,
+                label: 'Server presets',
                 path: '/admin/server-presets',
                 permission: 'servers.read',
             },
@@ -147,19 +142,19 @@ const sections: GatedGroup[] = [
                 permission: 'users.read',
             },
             {
-                icon: IconShieldLock,
+                icon: IconShield,
                 label: 'Roles',
                 path: '/admin/roles',
                 permission: 'users.read',
             },
             {
                 icon: IconKey,
-                label: 'API Tokens',
+                label: 'API tokens',
                 path: '/admin/tokens',
                 permission: 'tokens.manage',
             },
             {
-                icon: IconWebhook,
+                icon: IconBolt,
                 label: 'Webhooks',
                 path: '/admin/webhooks',
                 // Webhooks are panel configuration: the API gates them on the
@@ -167,13 +162,13 @@ const sections: GatedGroup[] = [
                 permission: 'settings.read',
             },
             {
-                icon: IconHistory,
-                label: 'Audit Log',
+                icon: IconList,
+                label: 'Audit log',
                 path: '/admin/audit-log',
                 permission: 'audit-logs.read',
             },
             {
-                icon: IconSettings,
+                icon: IconAdjustmentsHorizontal,
                 label: 'Settings',
                 path: '/admin/settings',
                 permission: 'settings.read',

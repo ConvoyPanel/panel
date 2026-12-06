@@ -1,60 +1,200 @@
-import ConsoleButton from '@/features/servers/components/client/Overview/ConsoleButton.tsx'
-import PowerActionsDropdown from '@/features/servers/components/client/Overview/PowerActionsDropdown.tsx'
-import PowerActionsExpanded from '@/features/servers/components/client/Overview/PowerActionsExpanded.tsx'
+import {
+    ConsolePicker,
+    consoleLink,
+    useConsoleLauncher,
+} from '@/features/servers/components/client/Overview/ConsolePicker.tsx'
+import PowerButtons, {
+    KillMenuItem,
+    type PowerAction,
+    PowerMenuItems,
+    phonePowerActions,
+    powerConfirmation,
+} from '@/features/servers/components/client/Overview/PowerButtons.tsx'
+import {
+    sendPowerCommand,
+    useServer,
+    useServerState,
+} from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
+import {
+    IconDots,
+    IconExternalLink,
+    IconSettings,
+    IconTerminal2,
+} from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 
-export const actions = {
-    start: {
-        buttonText: 'Start server',
-        toastText: 'Server queued to start',
-        title: 'Start server?',
-        description: 'This action will start your server',
-    },
-    restart: {
-        buttonText: 'Restart server',
-        toastText: 'Server queued to restart',
-        title: 'Restart server?',
-        description:
-            'Please save your work and close out of any running processes. Any unsaved changes will be lost, and active sessions may be interrupted. Proceed only when it is safe to restart',
-    },
-    kill: {
-        buttonText: 'Kill server',
-        toastText: 'Server queued to be killed',
-        title: 'Kill server?',
-        description:
-            'This action will immediately stop all processes, resulting in loss of any unsaved data. Ensure that all critical tasks are saved and completed before proceeding',
-    },
-    shutdown: {
-        buttonText: 'Shutdown server',
-        toastText: 'Server queued to be shutdown',
-        title: 'Shutdown server?',
-        description:
-            'This will power off all services and processes, potentially causing data loss if there are unsaved changes. Please ensure all work is saved and close any active connections before proceeding',
-    },
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Button } from '@/components/ui/Button'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/DropdownMenu'
+import { PageToolbar } from '@/components/ui/PageToolbar'
+import { toast } from '@/components/ui/Toast'
+
+const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
+    start: 'power.start',
+    restart: 'power.restart',
+    shutdown: 'power.stop',
+    kill: 'power.kill',
 }
 
-interface Props {
-    className?: string
-}
-
-const Toolbar = ({ className }: Props) => {
-    // Surfaces the in-progress / success / failure toast for power actions on
-    // this server; dismissed automatically when the overview unmounts.
+/**
+ * The overview's actions, on the row under the heading: Open console (the
+ * page's one primary), Restart and Shut down (Start once it has stopped), and
+ * a ⋯ menu with the other ways into the console and Kill. On a phone Restart
+ * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
+ * may not do on this server is left out rather than disabled.
+ */
+const Toolbar = () => {
+    // The in-progress, success and failure toast for power actions on this
+    // server; dismissed when the overview unmounts.
     usePowerActionToast()
+
+    const { data: server } = useServer()
+    const { data: state, isUnknown } = useServerState()
+    const confirm = useConfirmationStore(store => store.confirm)
+    const launcher = useConsoleLauncher(server)
+    const [sending, setSending] = useState<PowerAction | null>(null)
+
+    const can = (permission: App.Enums.Server.ServerPermission) =>
+        !server || server.permissions.includes(permission)
+    const allowed = (action: PowerAction) => can(permissions[action])
+
+    const onAction = async (action: PowerAction) => {
+        if (!server) return
+
+        if (!(await confirm(powerConfirmation(action, server.name)))) return
+
+        setSending(action)
+        try {
+            await sendPowerCommand(server.uuid, action)
+        } catch {
+            toast.add({ title: 'Power action failed', type: 'error' })
+        } finally {
+            setSending(null)
+        }
+    }
+
+    const powerState = isUnknown ? undefined : state?.powerState
+    const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
+    const canConsole = can('console.session') && !!server
+    const canKill = allowed('kill')
+    const phonePower = phonePowerActions(powerState, allowed).length > 0
+    // Wider than a phone the menu holds only the console links and Kill.
+    const desktopMenu = canConsole || canKill
 
     return (
         <>
-            <div
-                className={cn(
-                    'grid grid-cols-2 justify-end gap-2 @sm:flex',
-                    className
-                )}
-            >
-                <ConsoleButton />
-                <PowerActionsDropdown />
-                <PowerActionsExpanded />
-            </div>
+            <PageToolbar
+                actions={
+                    <>
+                        {can('console.session') && (
+                            <Button disabled={!server} onClick={launcher.open}>
+                                <IconTerminal2 />
+                                Open console
+                            </Button>
+                        )}
+                        <PowerButtons
+                            powerState={powerState}
+                            busy={busy}
+                            allowed={allowed}
+                            onAction={onAction}
+                        />
+                        {(desktopMenu || phonePower) && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant={'ghost'}
+                                        size={'icon'}
+                                        className={cn(
+                                            !desktopMenu && 'sm:hidden'
+                                        )}
+                                        aria-label={'More actions'}
+                                    >
+                                        <IconDots />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                    align={'end'}
+                                    className={'w-56'}
+                                >
+                                    {canConsole && server && (
+                                        <>
+                                            <DropdownMenuItem asChild>
+                                                <Link
+                                                    {...consoleLink(
+                                                        server.uuid,
+                                                        launcher.lastUsed ??
+                                                            'novnc'
+                                                    )}
+                                                    target={'_blank'}
+                                                    rel={'noopener noreferrer'}
+                                                    onClick={launcher.launched(
+                                                        launcher.lastUsed ??
+                                                            'novnc'
+                                                    )}
+                                                >
+                                                    <IconExternalLink />
+                                                    Open console in new window
+                                                </Link>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                onClick={() =>
+                                                    launcher.setPicking(true)
+                                                }
+                                            >
+                                                <IconSettings />
+                                                Console options…
+                                            </DropdownMenuItem>
+                                        </>
+                                    )}
+                                    {canConsole && phonePower && (
+                                        <DropdownMenuSeparator
+                                            className={'sm:hidden'}
+                                        />
+                                    )}
+                                    <PowerMenuItems
+                                        powerState={powerState}
+                                        busy={busy}
+                                        allowed={allowed}
+                                        onAction={onAction}
+                                    />
+                                    {canKill && (canConsole || phonePower) && (
+                                        <DropdownMenuSeparator
+                                            className={cn(
+                                                !canConsole && 'sm:hidden'
+                                            )}
+                                        />
+                                    )}
+                                    {canKill && (
+                                        <KillMenuItem
+                                            powerState={powerState}
+                                            busy={busy}
+                                            onAction={onAction}
+                                        />
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
+                    </>
+                }
+            />
+            {server && (
+                <ConsolePicker
+                    server={server}
+                    open={launcher.picking}
+                    onOpenChange={launcher.setPicking}
+                    lastUsed={launcher.lastUsed}
+                    launched={launcher.launched}
+                />
+            )}
         </>
     )
 }

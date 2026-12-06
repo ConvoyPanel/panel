@@ -17,6 +17,6 @@ class UpdateISORequest extends BaseApiRequest
 {
     public function rules(): array
     {
-        return Arr::only(ISO::getRules(), ['name', 'hidden']);
+        return Arr::only(ISO::getRules(), ['name', 'is_admin_only']);
     }
 }

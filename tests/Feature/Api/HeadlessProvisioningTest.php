@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Models\Relay;
 use App\Models\Server;
 use App\Models\ServerPreset;
 use App\Models\Storage;
@@ -26,7 +26,7 @@ beforeEach(function () {
     ]);
     Bus::fake();
 
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $this->token = app(CreateApplicationTokenService::class)->handle($admin, 'billing')->plainTextToken;
     $this->owner = User::factory()->create();
 });
@@ -39,7 +39,7 @@ function provisioningPayload(array $overrides = [], array $limits = []): array
         'name' => 'Web 1',
         'deferred_os_selection' => true,
         'should_create_vm' => false,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'limits' => array_replace([
             'cpu' => 2,
             'memory' => 2 * 1024 * 1024 * 1024,
@@ -52,9 +52,9 @@ function provisioningPayload(array $overrides = [], array $limits = []): array
     ], $overrides);
 }
 
-function nodeWithParts(Location $location, array $attributes = []): Node
+function nodeWithParts(array $attributes = []): Node
 {
-    $node = Node::factory()->for($location)->create($attributes);
+    $node = Node::factory()->create($attributes);
     $node->storages()->attach(Storage::factory()->create());
     NetworkInterface::factory()->for($node)->create();
 
@@ -63,8 +63,7 @@ function nodeWithParts(Location $location, array $attributes = []): Node
 
 describe('external ids', function () {
     it('stores a server external id and finds the server by it', function () {
-        $location = Location::factory()->create();
-        $node = nodeWithParts($location);
+        $node = nodeWithParts();
 
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id, 'external_id' => 'whmcs-42']))
@@ -79,8 +78,7 @@ describe('external ids', function () {
     });
 
     it('refuses a second server with the same external id', function () {
-        $location = Location::factory()->create();
-        $node = nodeWithParts($location);
+        $node = nodeWithParts();
         Server::factory()->for($node)->create(['external_id' => 'whmcs-42']);
 
         $this->withToken($this->token)
@@ -89,8 +87,7 @@ describe('external ids', function () {
     });
 
     it('hides a server external id from its owner', function () {
-        $location = Location::factory()->create();
-        $node = nodeWithParts($location);
+        $node = nodeWithParts();
         $server = Server::factory()->for($node)->for($this->owner)->create(['external_id' => 'whmcs-42']);
 
         $this->actingAs($this->owner)
@@ -134,27 +131,27 @@ describe('idempotency keys', function () {
         $key = (string) Str::uuid();
 
         $first = $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/locations', ['short_code' => 'fra', 'description' => 'Frankfurt'])
+            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated();
 
         $second = $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/locations', ['short_code' => 'fra', 'description' => 'Frankfurt'])
+            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated()
             ->assertHeader('Idempotent-Replayed', 'true');
 
         expect($second->json())->toBe($first->json())
-            ->and(Location::query()->where('short_code', 'fra')->count())->toBe(1);
+            ->and(Relay::query()->where('name', 'fra')->count())->toBe(1);
     });
 
     it('refuses a key reused for a different request', function () {
         $key = (string) Str::uuid();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/locations', ['short_code' => 'fra'])
+            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/locations', ['short_code' => 'ams'])
+            ->postJson('/api/application/relays', ['name' => 'ams', 'public_url' => 'https://ams.example.com'])
             ->assertUnprocessable()
             ->assertJsonPath('code', 'idempotency_key_reused');
     });
@@ -163,43 +160,43 @@ describe('idempotency keys', function () {
         $key = (string) Str::uuid();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/locations', [])
+            ->postJson('/api/application/relays', [])
             ->assertUnprocessable();
 
         // Same key, corrected body: the failed attempt did nothing, so this one runs.
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/locations', ['short_code' => 'fra'])
+            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated()
             ->assertHeaderMissing('Idempotent-Replayed');
     });
 
     it('keeps keys apart between tokens', function () {
-        $admin = User::factory()->create(['root_admin' => true]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
         $other = app(CreateApplicationTokenService::class)->handle($admin, 'other')->plainTextToken;
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', 'shared')
-            ->postJson('/api/application/locations', ['short_code' => 'fra'])
+            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated();
 
         // The test client keeps the first request's resolved user; a real second client would not.
         $this->app['auth']->forgetGuards();
 
         $this->withToken($other)->withHeader('Idempotency-Key', 'shared')
-            ->postJson('/api/application/locations', ['short_code' => 'ams'])
+            ->postJson('/api/application/relays', ['name' => 'ams', 'public_url' => 'https://ams.example.com'])
             ->assertCreated()
             ->assertHeaderMissing('Idempotent-Replayed');
     });
 });
 
 describe('placement', function () {
-    it('picks the emptiest node in a location, with its storage and bridge', function () {
-        $location = Location::factory()->create();
-        $busy = nodeWithParts($location);
+    it('picks the emptiest node carrying the tags, with its storage and bridge', function () {
+        $busy = nodeWithParts(['tags' => ['fra', 'nvme']]);
         Server::factory()->for($busy)->create(['memory' => 60 * 1024 * 1024 * 1024]);
-        $idle = nodeWithParts($location);
+        $idle = nodeWithParts(['tags' => ['fra', 'nvme']]);
+        nodeWithParts(['tags' => ['ams', 'nvme']]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['location_id' => $location->id]))
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['FRA', 'nvme']]))
             ->assertCreated()
             ->assertJsonPath('data.nodeId', $idle->id);
 
@@ -208,18 +205,27 @@ describe('placement', function () {
             ->and($server->network_interface_id)->toBe($idle->networkInterfaces()->first()->id);
     });
 
-    it('says so when no node in the location has room', function () {
-        $location = Location::factory()->create();
-        nodeWithParts($location, ['cpu_count' => 1]);
+    it('picks from every node when the tag list is empty', function () {
+        $node = nodeWithParts();
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['location_id' => $location->id]))
-            ->assertJsonValidationErrors(['location_id' => 'No node in this location has room for this server.'])
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => []]))
+            ->assertCreated()
+            ->assertJsonPath('data.nodeId', $node->id);
+    });
+
+    it('says so when no node with the tags has room', function () {
+        nodeWithParts(['tags' => ['fra'], 'cpu_count' => 1]);
+        nodeWithParts(['tags' => ['ams']]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->assertJsonValidationErrors(['node_tags' => 'No node with these tags has room for this server.'])
             ->assertJsonMissingValidationErrors(['node_id', 'storage_id', 'limits.network_interface_id']);
     });
 
     it('fills in the storage and bridge for a named node', function () {
-        $node = nodeWithParts(Location::factory()->create());
+        $node = nodeWithParts();
 
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id]))
@@ -231,7 +237,7 @@ describe('placement', function () {
 
 describe('presets', function () {
     it('fills in the limits a create leaves out, converting the form units', function () {
-        $node = nodeWithParts(Location::factory()->create());
+        $node = nodeWithParts();
         $preset = ServerPreset::factory()->create([
             'settings' => [
                 'node_id' => $node->id,
@@ -265,7 +271,7 @@ describe('presets', function () {
 });
 
 it('installs ssh keys with the build and lets them stand in for a password', function () {
-    $node = nodeWithParts(Location::factory()->create());
+    $node = nodeWithParts();
     $image = installableImage();
     $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH');
 
@@ -287,7 +293,7 @@ it('installs ssh keys with the build and lets them stand in for a password', fun
 });
 
 it('rejects something that is not an ssh key', function () {
-    $node = nodeWithParts(Location::factory()->create());
+    $node = nodeWithParts();
 
     $this->withToken($this->token)
         ->postJson('/api/application/servers', provisioningPayload([

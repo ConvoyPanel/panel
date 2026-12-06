@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Anchor;
 
 use App\Http\Requests\Anchor\HeartbeatRequest;
-use App\Models\AnchorEnrollment;
 use App\Models\Node;
 use App\Models\Relay;
 use Illuminate\Validation\ValidationException;
@@ -12,7 +11,7 @@ class HeartbeatController
 {
     public function __invoke(HeartbeatRequest $request)
     {
-        /** @var Node|Relay|AnchorEnrollment $installation */
+        /** @var Node|Relay $installation */
         $installation = $request->attributes->get('anchor');
 
         // A mismatch means this credential is being presented by something

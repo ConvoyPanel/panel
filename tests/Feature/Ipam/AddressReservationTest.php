@@ -6,14 +6,13 @@ use App\Enums\Network\AddressStateReason;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
     $this->block = AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '192.0.2.0',
@@ -53,7 +52,7 @@ it('refuses to unreserve a system-reserved address', function () {
 });
 
 it('refuses to reserve an assigned address', function () {
-    $server = Server::factory()->for(Node::factory()->for(Location::factory()))->for(Storage::factory())->create();
+    $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
     $address = Address::factory()->for($this->block)->create([
         'ip' => '192.0.2.51',
         'server_id' => $server->id,
@@ -75,7 +74,7 @@ it('refuses to unreserve an address that is not reserved', function () {
 });
 
 it('rejects assigning a reserved address to a server', function () {
-    $server = Server::factory()->for(Node::factory()->for(Location::factory()))->for(Storage::factory())->create();
+    $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
     $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.53', 'state' => AddressState::Reserved]);
 
     $this->actingAs($this->admin)

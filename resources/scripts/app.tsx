@@ -5,7 +5,6 @@ import { ThemeProvider } from '@/providers/theme-provider.tsx'
 import '@fontsource/geist-sans/400.css'
 import '@fontsource/geist-sans/500.css'
 import '@fontsource/geist-sans/600.css'
-import '@fontsource/geist-sans/700.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
@@ -13,6 +12,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 
 import { queryClient } from '@/lib/query-client.ts'
+import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
 import { routeTree } from './routeTree.gen'
 
@@ -31,6 +31,7 @@ const router = createRouter({
 })
 
 trackPageViews(router)
+installRouteTransitions(router, queryClient)
 
 declare module '@tanstack/react-router' {
     interface Register {

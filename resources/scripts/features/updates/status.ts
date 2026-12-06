@@ -24,11 +24,11 @@ const relative = (value: string) =>
 export const lastChecked = (status: UpdateStatus) =>
     status.checkedAt ? relative(status.checkedAt) : 'Never'
 
-/** "4.6.1 · 9 August 2026" — the release, dated, on one line. */
+/** "4.6.1 · Aug 9, 2026": the release, dated the way the rest of the app dates things. */
 export const releaseLine = (status: UpdateStatus) =>
     [
         status.latestVersion,
-        status.releasedAt && format(new Date(status.releasedAt), 'd MMMM yyyy'),
+        status.releasedAt && format(new Date(status.releasedAt), 'MMM d, yyyy'),
     ]
         .filter(Boolean)
         .join(' · ')

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Artisan;
 
 describe('expiry', function () {
     it('mints an application token that expires', function () {
-        $admin = User::factory()->create(['root_admin' => true]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
         $expires = now()->addDays(30)->startOfSecond();
 
         $response = $this->actingAs($admin)
@@ -77,7 +77,7 @@ describe('the tokens:create command', function () {
         Artisan::call('tokens:create', ['--name' => 'bootstrap', '--plain' => true]);
 
         $this->withToken(trim(Artisan::output()))
-            ->getJson('/api/application/locations')
+            ->getJson('/api/application/isos')
             ->assertOk();
     });
 

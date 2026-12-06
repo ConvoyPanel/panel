@@ -47,7 +47,7 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             void refresh(webhook)
         },
         onError: () =>
-            toast.add({ title: 'Failed to send test', type: 'error' }),
+            toast.add({ title: "Couldn't send the test", type: 'error' }),
     })
 
     const { mutate: rotate } = useMutation({
@@ -57,7 +57,10 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             void refresh(webhook)
         },
         onError: () =>
-            toast.add({ title: 'Failed to rotate secret', type: 'error' }),
+            toast.add({
+                title: "Couldn't rotate the secret",
+                type: 'error',
+            }),
     })
 
     const { mutate: remove } = useMutation({
@@ -71,7 +74,7 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             onDeleted?.()
         },
         onError: () =>
-            toast.add({ title: 'Failed to delete webhook', type: 'error' }),
+            toast.add({ title: "Couldn't delete the webhook", type: 'error' }),
     })
 
     const confirmRotate = async (webhook: Webhook) => {

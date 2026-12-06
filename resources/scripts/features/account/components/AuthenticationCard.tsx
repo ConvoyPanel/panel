@@ -11,16 +11,17 @@ const AuthenticationCard = () => {
 
     // Dropped rather than shown disabled, unlike the profile fields: the row is
     // only ever a way in to the dialog, so a version of it that opens nothing
-    // has nothing left to say. The rest of the card still stands — a locked
+    // has nothing left to say. The rest of the card still stands: a locked
     // password does not mean a locked second factor.
-    const canChangePassword = user?.accountCapabilities.canChangePassword ?? true
+    const canChangePassword =
+        user?.accountCapabilities.canChangePassword ?? true
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Authentication</CardTitle>
+                <CardTitle>Sign-in</CardTitle>
             </CardHeader>
-            <CardContent className={'flex flex-col gap-3'}>
+            <CardContent variant={'rows'}>
                 {canChangePassword && <PasswordChangeDialog />}
                 <AuthenticatorContainer />
                 <PasskeysContainer />

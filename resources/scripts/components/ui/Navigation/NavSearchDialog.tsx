@@ -6,16 +6,15 @@ import { cn } from '@/utils'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
     IconBoxMargin,
+    IconBroadcast,
     IconChevronLeft,
     IconHome,
     IconKey,
     IconLock,
-    IconMapPin,
     IconMapPins,
     IconPlus,
     IconSearch,
     IconServer,
-    IconTransform,
     IconUser,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -81,19 +80,14 @@ const adminGroups: NavGroup[] = [
                 activeOptions: { exact: true },
             },
             {
-                icon: IconMapPin,
-                label: 'Locations',
-                path: '/admin/locations',
-            },
-            {
                 icon: IconServer,
                 label: 'Nodes',
                 path: '/admin/nodes',
             },
             {
-                icon: IconTransform,
-                label: 'Anchors',
-                path: '/admin/anchors',
+                icon: IconBroadcast,
+                label: 'Relays',
+                path: '/admin/relays',
             },
             {
                 icon: IconServer,
@@ -112,7 +106,7 @@ const adminGroups: NavGroup[] = [
             },
             {
                 icon: IconKey,
-                label: 'API Tokens',
+                label: 'API tokens',
                 path: '/admin/tokens',
             },
         ],
@@ -194,7 +188,8 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
      * that opens those endpoints rather than on being an unrestricted admin -- a Support role can
      * read both and would otherwise search only its own servers.
      */
-    const canSearchFleet = user?.adminPermissions?.includes('servers.read') === true
+    const canSearchFleet =
+        user?.adminPermissions?.includes('servers.read') === true
     const canReachAdmin = (user?.adminPermissions?.length ?? 0) > 0
 
     const clientServers = useQuery({
@@ -229,7 +224,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             ...(currentItems.length > 0
                 ? [
                       {
-                          label: nav.context?.title ?? 'Current View',
+                          label: nav.context?.title ?? 'Current view',
                           items: uniqueItems(currentItems).map(item =>
                               routeToEntry(item, 'current')
                           ),
@@ -283,7 +278,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                       {
                           id: 'action:switch-admin',
                           icon: IconHome,
-                          label: 'Switch to Admin Console',
+                          label: 'Switch to admin console',
                           path: '/admin',
                           detail: 'Workspace',
                           keywords: ['workspace', 'console'],
@@ -293,7 +288,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             {
                 id: 'action:switch-client',
                 icon: IconServer,
-                label: 'Switch to Client Area',
+                label: 'Switch to client area',
                 path: '/',
                 detail: 'Workspace',
                 keywords: ['workspace', 'servers'],
@@ -347,7 +342,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
 
         if (clientServers.data?.items.length) {
             result.push({
-                label: 'My Servers',
+                label: 'My servers',
                 items: clientServers.data.items.map(server => ({
                     id: `client-server:${server.uuid}`,
                     icon: IconServer,
@@ -366,7 +361,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
 
         if (adminServers.data?.items.length) {
             result.push({
-                label: 'Admin Servers',
+                label: 'Admin servers',
                 items: adminServers.data.items.map(server => ({
                     id: `admin-server:${server.id}`,
                     icon: IconServer,
@@ -429,10 +424,15 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             <CommandInput
                 value={search}
                 onValueChange={setSearch}
-                placeholder='Search navigation, servers, nodes...'
+                placeholder='Search pages, servers and nodes'
+                trailing={
+                    <kbd className='text-meta text-muted-foreground ring-edge/70 rounded-[5px] px-1.5 py-px font-sans ring-1 max-sm:hidden'>
+                        esc
+                    </kbd>
+                }
             />
-            <CommandList className='max-h-[420px]'>
-                <CommandEmpty>No commands or entities found.</CommandEmpty>
+            <CommandList className='max-h-[min(420px,60dvh)]'>
+                <CommandEmpty>No results</CommandEmpty>
                 {[...entityGroups, ...groups].map((group, index) => (
                     <CommandGroup
                         key={group.label ?? `group-${index}`}
@@ -445,14 +445,14 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                                 keywords={item.keywords}
                                 onSelect={() => selectItem(item)}
                             >
-                                <item.icon className='h-4 w-4' />
-                                <span className='min-w-0 flex-1 truncate'>
+                                <EntryTile icon={item.icon} />
+                                <span className='min-w-0 flex-1 truncate font-medium'>
                                     {item.label}
                                 </span>
                                 {item.detail ? (
                                     <span
                                         className={cn(
-                                            'text-muted-foreground ml-auto truncate text-xs',
+                                            'text-meta text-muted-foreground ml-auto truncate tabular-nums',
                                             item.detail.length > 24
                                                 ? 'max-w-48'
                                                 : null
@@ -468,8 +468,10 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                 {isSearchingEntities ? (
                     <CommandGroup heading='Search'>
                         <CommandItem disabled value='searching entities'>
-                            <IconSearch className='h-4 w-4' />
-                            <span>Searching entities...</span>
+                            <EntryTile icon={IconSearch} />
+                            <span className='text-muted-foreground'>
+                                Searching…
+                            </span>
                         </CommandItem>
                     </CommandGroup>
                 ) : null}
@@ -477,5 +479,15 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
         </CommandDialog>
     )
 }
+
+// The 24px tile each row leads with (Frost board's command bar).
+const EntryTile = ({ icon: Icon }: { icon: Route['icon'] }) => (
+    <span
+        aria-hidden
+        className='bg-hover text-muted-foreground rounded-tile flex size-6 shrink-0 items-center justify-center'
+    >
+        <Icon className='size-3.5' stroke={2} />
+    </span>
+)
 
 export default NavSearchDialog

@@ -1,9 +1,9 @@
-import { Node } from '@/types/node.ts'
-import { cn } from '@/utils'
-
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
+import { Node } from '@/types/node.ts'
+
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
+import { StatusDot, type StatusTone } from '@/components/ui/Status'
 import {
     Tooltip,
     TooltipContent,
@@ -12,15 +12,14 @@ import {
 } from '@/components/ui/Tooltip'
 
 /**
- * A node's reachability, as of the last time `nodes:poll` checked.
- *
- * Dot tones follow the admin overview's existing convention (emerald / muted /
- * destructive) rather than introducing a second status vocabulary.
+ * A node's reachability, as of the last time `nodes:poll` checked: live
+ * state, so the same dot as a server's power state. Unreachable colours its
+ * label too, since someone has to act on it (Nodes board).
  */
-const TONE: Record<Node['status'], string> = {
-    online: 'bg-emerald-500',
-    unreachable: 'bg-destructive',
-    unknown: 'bg-muted-foreground/60',
+const TONE: Record<Node['status'], StatusTone> = {
+    online: 'success',
+    unreachable: 'danger',
+    unknown: 'unknown',
 }
 
 const LABEL: Record<Node['status'], string> = {
@@ -55,15 +54,13 @@ const NodeStatusIndicator = ({ node }: { node: Node }) => (
     // there is no global one to rely on.
     <TooltipProvider>
         <Tooltip>
-            <TooltipTrigger className='flex cursor-default items-center gap-2 text-sm'>
-                <span
-                    aria-hidden
-                    className={cn(
-                        'size-2 shrink-0 rounded-full',
-                        TONE[node.status]
-                    )}
-                />
-                {LABEL[node.status]}
+            <TooltipTrigger className='flex cursor-default items-center'>
+                <StatusDot
+                    tone={TONE[node.status]}
+                    strong={node.status === 'unreachable'}
+                >
+                    {LABEL[node.status]}
+                </StatusDot>
             </TooltipTrigger>
             <TooltipContent className='max-w-64'>
                 {reasonFor(node)}

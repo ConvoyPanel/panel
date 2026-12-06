@@ -18,7 +18,7 @@ use phpseclib3\Crypt\EC;
  */
 function serverOpsToken(array $abilities = ['*']): string
 {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)
         ->handle($admin, 'billing', $abilities)
@@ -31,7 +31,7 @@ beforeEach(function () {
 });
 
 it('takes a backup of a customer server with an application token', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken())
         ->postJson("/api/application/servers/{$server->uuid}/backups", [
@@ -48,7 +48,7 @@ it('takes a backup of a customer server with an application token', function () 
 });
 
 it('resets a root password without an identity confirmation', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken())
         ->putJson("/api/application/servers/{$server->uuid}/settings/auth", [
@@ -59,7 +59,7 @@ it('resets a root password without an identity confirmation', function () {
 });
 
 it('sets ssh keys and counts them', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $keys = collect([1, 2])
         ->map(fn () => EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH'))
         ->implode("\n");
@@ -76,14 +76,14 @@ it('sets ssh keys and counts them', function () {
 });
 
 it('rebuilds a server without an identity confirmation', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $image = installableImage();
 
     $this->withToken(serverOpsToken())
         ->postJson("/api/application/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => $image->uuid,
             'account_password' => 'Correct-Horse-9',
-            'start_on_completion' => true,
+            'should_start_on_completion' => true,
         ])
         ->assertNoContent();
 
@@ -91,7 +91,7 @@ it('rebuilds a server without an identity confirmation', function () {
 });
 
 it('reports install progress', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken(['servers:read']))
         ->getJson("/api/application/servers/{$server->uuid}/deployment")
@@ -99,7 +99,7 @@ it('reports install progress', function () {
 });
 
 it('opens a console session for the panel rather than a person', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     // The factory node has no agent, so this stops at the agent check. Getting that far means
     // the session service took the system actor, which it used to refuse by type.
@@ -110,7 +110,7 @@ it('opens a console session for the panel rather than a person', function () {
 });
 
 it('holds a read-only token to reads', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $token = serverOpsToken(['servers:read']);
 
     $this->withToken($token)
@@ -127,7 +127,7 @@ it('holds a read-only token to reads', function () {
 });
 
 it('refuses a token scoped to another resource', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken(['nodes:*']))
         ->getJson("/api/application/servers/{$server->uuid}/backups")
@@ -135,8 +135,8 @@ it('refuses a token scoped to another resource', function () {
 });
 
 it('does not reach a backup through a server that does not own it', function () {
-    [, , , $server] = createServerModel();
-    [, , , $other] = createServerModel();
+    [, , $server] = createServerModel();
+    [, , $other] = createServerModel();
     $backup = Backup::factory()->for($other)->create();
 
     $this->withToken(serverOpsToken())
@@ -145,7 +145,7 @@ it('does not reach a backup through a server that does not own it', function () 
 });
 
 it('refuses operations on a server that is still installing', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
     $this->withToken(serverOpsToken())
@@ -154,7 +154,7 @@ it('refuses operations on a server that is still installing', function () {
 });
 
 it('still operates on a suspended server', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->forceFill(['suspended_at' => now()])->save();
 
     $this->withToken(serverOpsToken())
@@ -163,7 +163,7 @@ it('still operates on a suspended server', function () {
 });
 
 it('lets a personal token set a root password on its own server', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:*'])->plainTextToken;
 
     $this->withToken($token)
@@ -175,7 +175,7 @@ it('lets a personal token set a root password on its own server', function () {
 });
 
 it('still asks a browser session to confirm identity', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
 
     $this->actingAs($user)
         ->putJson("/api/client/servers/{$server->uuid}/settings/auth", [

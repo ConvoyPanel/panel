@@ -6,29 +6,48 @@ import {
 import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
+import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
+import { cn } from '@/utils'
 import { getApiErrorCode } from '@/utils/http.ts'
-import { IconAlertTriangle } from '@tabler/icons-react'
 import byteSize from 'byte-size'
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
+import {
+    Alert,
+    AlertAction,
+    AlertDescription,
+    AlertTitle,
+} from '@/components/ui/Alert'
+import { Tag } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardContent,
+    CardDetail,
+    CardHeader,
+    CardTitle,
+    cardContentVariants,
+} from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-interface NodeOverviewProps {
-    nodeId: number
+type NodeStatus = NodeStatusData
+
+/** `10.5 GiB` as its number and unit, so the unit can be set smaller. */
+const sizeParts = (bytes: number) => {
+    const { value, unit } = byteSize(bytes, { units: 'iec', precision: 1 })
+
+    return { value: String(value), unit }
 }
 
 const formatBytes = (bytes: number) => {
-    const size = byteSize(bytes, { units: 'iec', precision: 2 })
+    const { value, unit } = sizeParts(bytes)
 
-    return `${size.value} ${size.unit}`
+    return `${value} ${unit}`
 }
 
 const formatDuration = (seconds: number) => {
@@ -46,9 +65,298 @@ const usagePercent = (used: number, total: number) =>
 
 const formatPveVersion = (version: string) => version.split('/')[1] ?? version
 
+const count = (n: number, one: string, many = `${one}s`) =>
+    `${n} ${n === 1 ? one : many}`
+
+/*
+ * Hairlines between the cells of a two-column grid of figures: left of the
+ * right-hand cells, above the second row.
+ */
+const quadrantRules = [
+    '[&>*:nth-child(2)]:shadow-[inset_1px_0_0_var(--hairline)]',
+    '[&>*:nth-child(3)]:shadow-[inset_0_1px_0_var(--hairline)]',
+    '[&>*:nth-child(4)]:shadow-[inset_1px_0_0_var(--hairline),inset_0_1px_0_var(--hairline)]',
+].join(' ')
+
+/**
+ * One live figure (Node board): a 13px label, the value at the figure size
+ * with its unit set small after it, and a meter under it when the value is a
+ * share of something.
+ */
+const Figure = ({
+    label,
+    value,
+    unit,
+    of,
+    meter,
+}: {
+    label: string
+    value: ReactNode
+    unit?: string
+    /** The total, after the unit: `/ 256 GiB`. */
+    of?: string
+    meter?: ReactNode
+}) => (
+    <div className={'flex min-w-0 flex-col gap-2 px-4 pt-3 pb-3.5'}>
+        <span className={'text-hint text-muted-foreground'}>{label}</span>
+        <span className={'text-figure text-foreground tabular-nums'}>
+            {value}
+            {unit && (
+                <span
+                    className={
+                        'text-hint text-muted-foreground ml-[3px] font-normal tracking-normal'
+                    }
+                >
+                    {unit}
+                </span>
+            )}
+            {of && (
+                <span
+                    className={
+                        'text-hint text-muted-foreground ml-1.5 font-normal tracking-normal whitespace-nowrap'
+                    }
+                >
+                    {of}
+                </span>
+            )}
+        </span>
+        {meter}
+    </div>
+)
+
+const LiveFigures = ({ status }: { status: NodeStatus }) => {
+    const used = sizeParts(status.memory.used)
+
+    return (
+        <CardContent
+            variant={'flush'}
+            className={cn(
+                '@container/figures grid grid-cols-2 overflow-hidden',
+                quadrantRules
+            )}
+        >
+            <Figure
+                label={'CPU'}
+                value={(status.cpuUsage * 100).toFixed(1)}
+                unit={'%'}
+                meter={
+                    <LinearProgressBar
+                        value={status.cpuUsage * 100}
+                        aria-label={'CPU usage'}
+                        indicatorClassName={'bg-chart-cpu'}
+                    />
+                }
+            />
+            <Figure
+                label={'Memory'}
+                value={used.value}
+                unit={used.unit}
+                of={`/ ${formatBytes(status.memory.total)}`}
+                meter={
+                    <LinearProgressBar
+                        value={usagePercent(
+                            status.memory.used,
+                            status.memory.total
+                        )}
+                        aria-label={'Memory usage'}
+                        indicatorClassName={'bg-chart-memory'}
+                    />
+                }
+            />
+            <Figure
+                label={'Load average'}
+                value={
+                    // One line at any width: in a phone's half-width tile the
+                    // three numbers step down a size instead of wrapping.
+                    <span
+                        className={
+                            'whitespace-nowrap @max-[28rem]/figures:text-base'
+                        }
+                    >
+                        {status.loadAverage
+                            .map(value => value.toFixed(2))
+                            .join(' / ')}
+                    </span>
+                }
+            />
+            <Figure
+                label={'Uptime'}
+                value={formatDuration(status.uptimeSeconds)}
+            />
+        </CardContent>
+    )
+}
+
+const Allocation = ({ node }: { node: Node }) => {
+    const limit = node.memory * (1 + node.memoryOverallocate / 100)
+
+    return (
+        <CardContent variant={'flush'} className={'overflow-hidden'}>
+            <div className={'flex flex-col gap-2 px-4 pt-3 pb-3.5'}>
+                <div className={'flex items-baseline justify-between gap-3'}>
+                    <span className={'text-muted-foreground'}>
+                        Memory committed
+                    </span>
+                    <span className={'text-right tabular-nums'}>
+                        <span className={'text-foreground font-medium'}>
+                            {formatBytes(node.memoryAllocated)}
+                        </span>{' '}
+                        <span className={'text-hint text-muted-foreground'}>
+                            / {formatBytes(limit)}
+                        </span>
+                    </span>
+                </div>
+                <LinearProgressBar
+                    value={usagePercent(node.memoryAllocated, limit)}
+                    aria-label={'Committed memory'}
+                    indicatorClassName={'bg-chart-memory'}
+                />
+            </div>
+            <dl
+                className={
+                    'grid grid-cols-3 shadow-[inset_0_1px_0_var(--hairline)] [&>*+*]:shadow-[inset_1px_0_0_var(--hairline)]'
+                }
+            >
+                {[
+                    ['Physical memory', formatBytes(node.memory)],
+                    ['Overallocation', `${node.memoryOverallocate}%`],
+                    ['Servers', node.serversCount],
+                ].map(([label, value]) => (
+                    <div
+                        key={label}
+                        className={'flex min-w-0 flex-col gap-0.5 px-4 py-3'}
+                    >
+                        <dt className={'text-hint text-muted-foreground'}>
+                            {label}
+                        </dt>
+                        <dd
+                            className={
+                                'text-foreground font-medium tabular-nums'
+                            }
+                        >
+                            {value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </CardContent>
+    )
+}
+
+/** The System tray's rows are 40px, as on the Node board. */
+const SystemRow = ({
+    label,
+    children,
+}: {
+    label: string
+    children: ReactNode
+}) => (
+    <CardDetail label={label} className={'min-h-10'}>
+        {children}
+    </CardDetail>
+)
+
+const SystemRows = ({
+    node,
+    status,
+}: {
+    node: Node
+    status: NodeStatus | undefined
+}) => {
+    const tls = node.shouldVerifyTls ? 'Enabled' : 'Disabled'
+    // Standalone is an answer, not a blank. It also explains an empty
+    // "Attach existing" list: a host in no cluster shares no storage.
+    const cluster = node.clusterName ?? 'Standalone'
+
+    if (!status) {
+        return (
+            <>
+                <SystemRow label={'Proxmox name'}>{node.name}</SystemRow>
+                <SystemRow label={'Cluster'}>{cluster}</SystemRow>
+                <SystemRow label={'TLS verification'}>{tls}</SystemRow>
+            </>
+        )
+    }
+
+    return (
+        <>
+            <SystemRow label={'Processor'}>{status.cpu.model}</SystemRow>
+            <SystemRow label={'Topology'}>
+                {count(status.cpu.socketCount, 'socket')} /{' '}
+                {count(status.cpu.coreCount, 'core')} /{' '}
+                {count(status.cpu.cpuCount, 'thread')}
+            </SystemRow>
+            <SystemRow label={'Root filesystem'}>
+                {formatBytes(status.rootFilesystem.used)} /{' '}
+                {formatBytes(status.rootFilesystem.total)}
+            </SystemRow>
+            <SystemRow label={'Cluster'}>{cluster}</SystemRow>
+            <SystemRow label={'Proxmox VE'}>
+                {formatPveVersion(status.pveVersion)}
+            </SystemRow>
+            <SystemRow label={'Kernel'}>{status.kernel.release}</SystemRow>
+            <SystemRow label={'Boot mode'}>
+                {status.boot.mode === 'efi' ? 'EFI' : 'Legacy BIOS'}
+                {status.boot.secureBoot ? ' · Secure Boot' : ''}
+            </SystemRow>
+            <SystemRow label={'TLS verification'}>{tls}</SystemRow>
+        </>
+    )
+}
+
+/**
+ * The cluster identity flag, inside the card it is about: System holds the
+ * node's cluster. While it stands, storage adoption and placement checks for
+ * the whole cluster are on hold, so the way to confirm it sits right on it.
+ * Confirming adopts the members Proxmox reports.
+ */
+const ClusterFlagNotice = ({ node }: { node: Node }) => {
+    const unflagCluster = useUnflagCluster()
+
+    return (
+        <Alert variant={'destructive'}>
+            <AlertTitle>Cluster identity flagged</AlertTitle>
+            <AlertDescription>
+                {node.clusterFlagReason &&
+                    describeClusterFlag(
+                        node.clusterFlagReason,
+                        node.clusterFlagProperties
+                    )}
+            </AlertDescription>
+            <AlertAction>
+                <Button
+                    variant={'outline'}
+                    size={'sm'}
+                    loading={unflagCluster.isPending}
+                    onClick={() =>
+                        node.clusterId !== null &&
+                        unflagCluster.mutate(node.clusterId, {
+                            onSuccess: () =>
+                                toast.add({
+                                    title: 'Members confirmed',
+                                    type: 'success',
+                                }),
+                            onError: () =>
+                                toast.add({
+                                    title: "Couldn't confirm the members",
+                                    type: 'error',
+                                }),
+                        })
+                    }
+                >
+                    Confirm members
+                </Button>
+            </AlertAction>
+        </Alert>
+    )
+}
+
+interface NodeOverviewProps {
+    nodeId: number
+}
+
 const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
     const { data: node } = useNode(nodeId)
-    const unflagCluster = useUnflagCluster()
 
     /*
      * The poller already knows this node does not answer, and it wrote that to
@@ -90,330 +398,141 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
             )
           : null
 
-    const allocationLimit = node
-        ? node.memory * (1 + node.memoryOverallocate / 100)
-        : 0
-    const allocationPercent = node
-        ? usagePercent(node.memoryAllocated, allocationLimit)
-        : 0
-
     return (
         <>
-            <div className='space-y-1'>
-                {node ? (
-                    <>
-                        <div className='flex flex-wrap items-center gap-3'>
-                            <Heading>{node.displayName}</Heading>
-                            {/*
-                             * The node's reachability lives here, in space the
-                             * header already reserves, rather than in a banner
-                             * that shoves the whole page down when it arrives.
-                             *
-                             * Read from the stored status via the same indicator
-                             * the Nodes table uses, not from whether this page's
-                             * own request happened to succeed. Inferring it here
-                             * was a second status vocabulary: it had no way to
-                             * say `unknown`, so a node reading "Unknown" on the
-                             * list read "Unreachable" on its own detail page.
-                             */}
-                            <NodeStatusIndicator node={node} />
-                        </div>
-                        <p className='text-muted-foreground text-sm'>
+            {node ? (
+                <div className={'flex min-w-0 flex-col gap-1.5'}>
+                    <Heading className={'break-words'}>
+                        {node.displayName}
+                    </Heading>
+                    {/* Reachability is the stored status, through the same
+                        indicator the Nodes table uses, not whether this
+                        page's own request happened to succeed. */}
+                    <div
+                        className={
+                            'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+                        }
+                    >
+                        <NodeStatusIndicator node={node} />
+                        <span
+                            aria-hidden
+                            className={'bg-placeholder size-[3px] rounded-full'}
+                        />
+                        <span className={'min-w-0 break-all'}>
                             {node.fqdn}:{node.port}
-                        </p>
-                    </>
-                ) : (
-                    <Skeleton className='h-8 w-48' />
-                )}
-            </div>
-
-            {node?.clusterFlagReason && (
-                <Alert variant='destructive'>
-                    <IconAlertTriangle className='size-4' />
-                    <AlertTitle>Cluster identity needs review</AlertTitle>
-                    <AlertDescription>
-                        <p>
-                            {describeClusterFlag(
-                                node.clusterFlagReason,
-                                node.clusterFlagProperties
-                            )}
-                        </p>
-                        <Button
-                            variant='outline'
-                            size='sm'
-                            className='mt-2'
-                            disabled={unflagCluster.isPending}
-                            onClick={() =>
-                                node.clusterId !== null &&
-                                unflagCluster.mutate(node.clusterId, {
-                                    onSuccess: () =>
-                                        toast.add({
-                                            title: 'Members confirmed',
-                                            type: 'success',
-                                        }),
-                                    onError: () =>
-                                        toast.add({
-                                            title: "Couldn't confirm the members",
-                                            type: 'error',
-                                        }),
-                                })
-                            }
-                        >
-                            Confirm members
-                        </Button>
-                    </AlertDescription>
-                </Alert>
+                        </span>
+                        {node.tags.length > 0 && (
+                            <span className={'flex flex-wrap gap-1'}>
+                                {node.tags.map(tag => (
+                                    <Tag key={tag}>{tag}</Tag>
+                                ))}
+                            </span>
+                        )}
+                    </div>
+                </div>
+            ) : (
+                <div className={'flex flex-col gap-1.5'}>
+                    <Skeleton className={'h-8 w-48'} />
+                    <Skeleton className={'h-5 w-72'} />
+                </div>
             )}
 
-            <div className='grid grid-cols-1 gap-4 @md:grid-cols-2 @xl:grid-cols-3'>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Live resources</CardTitle>
-                    </CardHeader>
-                    <CardContent>
+            <div
+                className={
+                    'grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]'
+                }
+            >
+                <div className={'flex min-w-0 flex-col gap-5'}>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Live resources</CardTitle>
+                        </CardHeader>
                         {liveStatus ? (
-                            <div className='space-y-4'>
-                                <div className='space-y-2'>
-                                    <div className='flex justify-between gap-4 text-sm'>
-                                        <span className='text-muted-foreground'>
-                                            CPU
-                                        </span>
-                                        <span>
-                                            {(
-                                                liveStatus.cpuUsage * 100
-                                            ).toFixed(1)}
-                                            %
-                                        </span>
-                                    </div>
-                                    <LinearProgressBar
-                                        value={liveStatus.cpuUsage * 100}
-                                        aria-label='CPU usage'
-                                    />
-                                </div>
-                                <div className='space-y-2'>
-                                    <div className='flex justify-between gap-4 text-sm'>
-                                        <span className='text-muted-foreground'>
-                                            Memory
-                                        </span>
-                                        <span className='text-right'>
-                                            {formatBytes(
-                                                liveStatus.memory.used
-                                            )}{' '}
-                                            /{' '}
-                                            {formatBytes(
-                                                liveStatus.memory.total
-                                            )}
-                                        </span>
-                                    </div>
-                                    <LinearProgressBar
-                                        value={usagePercent(
-                                            liveStatus.memory.used,
-                                            liveStatus.memory.total
-                                        )}
-                                        aria-label='Memory usage'
-                                    />
-                                </div>
-                                <dl className='grid grid-cols-2 gap-y-3 text-sm'>
-                                    <dt className='text-muted-foreground'>
-                                        Load average
-                                    </dt>
-                                    <dd className='text-right'>
-                                        {liveStatus.loadAverage
-                                            .map(value => value.toFixed(2))
-                                            .join(' / ')}
-                                    </dd>
-                                    <dt className='text-muted-foreground'>
-                                        Uptime
-                                    </dt>
-                                    <dd className='text-right'>
-                                        {formatDuration(
-                                            liveStatus.uptimeSeconds
-                                        )}
-                                    </dd>
-                                </dl>
-                            </div>
+                            <LiveFigures status={liveStatus} />
                         ) : failure ? (
-                            /*
-                             * The card that lost its data is the one that
-                             * explains why, in the space it already occupies.
-                             */
-                            <div className='flex flex-col items-start gap-2'>
-                                <p className='text-sm font-medium'>
-                                    {failure.title}
-                                </p>
-                                <p className='text-muted-foreground text-sm'>
-                                    {failure.description}
-                                </p>
-                                <Button
-                                    variant='outline'
-                                    size='sm'
-                                    loading={isStatusFetching}
-                                    onClick={() =>
-                                        shouldCheck
-                                            ? refetchStatus()
-                                            : setCheckRequested(true)
-                                    }
-                                >
-                                    {/*
-                                     * Suppressed, this is the only thing that
-                                     * asks the node -- so it says what it does.
-                                     * "Retry" would imply something had already
-                                     * been tried and failed here.
-                                     */}
-                                    {shouldCheck ? 'Retry' : 'Check anyway'}
-                                </Button>
-                            </div>
+                            // The card that lost its data says why, in the
+                            // space it already has.
+                            <CardContent variant={'field'}>
+                                <Alert variant={'destructive'}>
+                                    <AlertTitle>{failure.title}</AlertTitle>
+                                    <AlertDescription>
+                                        {failure.description}
+                                    </AlertDescription>
+                                    <AlertAction>
+                                        <Button
+                                            variant={'outline'}
+                                            size={'sm'}
+                                            loading={isStatusFetching}
+                                            onClick={() =>
+                                                shouldCheck
+                                                    ? refetchStatus()
+                                                    : setCheckRequested(true)
+                                            }
+                                        >
+                                            {/* Suppressed, this is the only
+                                                thing that asks the node, so it
+                                                says what it does. "Retry"
+                                                would imply something had been
+                                                tried here and failed. */}
+                                            {shouldCheck
+                                                ? 'Retry'
+                                                : 'Check anyway'}
+                                        </Button>
+                                    </AlertAction>
+                                </Alert>
+                            </CardContent>
                         ) : (
-                            <Skeleton className='h-36 w-full' />
+                            <CardContent>
+                                <Skeleton className={'h-36 w-full'} />
+                            </CardContent>
                         )}
-                    </CardContent>
-                </Card>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Allocation</CardTitle>
+                        </CardHeader>
+                        {node ? (
+                            <Allocation node={node} />
+                        ) : (
+                            <CardContent>
+                                <Skeleton className={'h-24 w-full'} />
+                            </CardContent>
+                        )}
+                    </Card>
+                </div>
 
                 <Card>
-                    <CardHeader>
-                        <CardTitle>Allocation</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {node ? (
-                            <div className='space-y-4'>
-                                <div className='space-y-2'>
-                                    <div className='flex justify-between gap-4 text-sm'>
-                                        <span className='text-muted-foreground'>
-                                            Memory committed
-                                        </span>
-                                        <span className='text-right'>
-                                            {formatBytes(node.memoryAllocated)}{' '}
-                                            / {formatBytes(allocationLimit)}
-                                        </span>
-                                    </div>
-                                    <LinearProgressBar
-                                        value={allocationPercent}
-                                        aria-label='Committed memory allocation'
-                                    />
-                                </div>
-                                <dl className='grid grid-cols-2 gap-y-3 text-sm'>
-                                    <dt className='text-muted-foreground'>
-                                        Physical memory
-                                    </dt>
-                                    <dd className='text-right'>
-                                        {formatBytes(node.memory)}
-                                    </dd>
-                                    <dt className='text-muted-foreground'>
-                                        Overallocation
-                                    </dt>
-                                    <dd className='text-right'>
-                                        {node.memoryOverallocate}%
-                                    </dd>
-                                    <dt className='text-muted-foreground'>
-                                        Servers
-                                    </dt>
-                                    <dd className='text-right'>
-                                        {node.serversCount}
-                                    </dd>
-                                </dl>
-                            </div>
-                        ) : (
-                            <Skeleton className='h-32 w-full' />
-                        )}
-                    </CardContent>
-                </Card>
-
-                <Card className='@md:col-span-2 @xl:col-span-1'>
                     <CardHeader>
                         <CardTitle>System</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        {liveStatus && node ? (
-                            <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm'>
-                                <dt className='text-muted-foreground'>CPU</dt>
-                                <dd className='text-right'>
-                                    {liveStatus.cpu.model}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Topology
-                                </dt>
-                                <dd className='text-right'>
-                                    {liveStatus.cpu.socketCount} socket /{' '}
-                                    {liveStatus.cpu.coreCount} cores /{' '}
-                                    {liveStatus.cpu.cpuCount} threads
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Root filesystem
-                                </dt>
-                                <dd className='text-right'>
-                                    {formatBytes(
-                                        liveStatus.rootFilesystem.used
-                                    )}{' '}
-                                    /{' '}
-                                    {formatBytes(
-                                        liveStatus.rootFilesystem.total
-                                    )}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Cluster
-                                </dt>
-                                <dd className='text-right'>
-                                    {/*
-                                     * Standalone is an answer, not a blank. It is
-                                     * also what explains an empty "Attach
-                                     * existing" list: a host in no cluster shares
-                                     * no storage with anything.
-                                     */}
-                                    {node.clusterName ?? 'Standalone'}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Proxmox VE
-                                </dt>
-                                <dd className='text-right'>
-                                    {formatPveVersion(liveStatus.pveVersion)}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Kernel
-                                </dt>
-                                <dd className='text-right'>
-                                    {liveStatus.kernel.release}
-                                </dd>
-                                <dt className='text-muted-foreground'>Boot</dt>
-                                <dd className='text-right'>
-                                    {liveStatus.boot.mode === 'efi'
-                                        ? 'EFI'
-                                        : 'Legacy BIOS'}
-                                    {liveStatus.boot.secureBoot
-                                        ? ' · Secure Boot'
-                                        : ''}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    TLS verification
-                                </dt>
-                                <dd className='text-right'>
-                                    {node.verifyTls ? 'Enabled' : 'Disabled'}
-                                </dd>
+                    {node && (liveStatus || failure) ? (
+                        <CardContent
+                            variant={'flush'}
+                            className={'flex flex-col overflow-clip'}
+                        >
+                            {node.clusterFlaggedAt && (
+                                <div
+                                    className={
+                                        'p-3 shadow-[inset_0_-1px_0_var(--hairline)]'
+                                    }
+                                >
+                                    <ClusterFlagNotice node={node} />
+                                </div>
+                            )}
+                            <dl
+                                className={cardContentVariants({
+                                    variant: 'rows',
+                                })}
+                            >
+                                <SystemRows node={node} status={liveStatus} />
                             </dl>
-                        ) : !failure ? (
-                            <Skeleton className='h-40 w-full' />
-                        ) : node ? (
-                            <dl className='grid grid-cols-2 gap-y-3 text-sm'>
-                                <dt className='text-muted-foreground'>
-                                    Proxmox name
-                                </dt>
-                                <dd className='text-right'>{node.name}</dd>
-                                <dt className='text-muted-foreground'>
-                                    Cluster
-                                </dt>
-                                <dd className='text-right'>
-                                    {node.clusterName ?? 'Standalone'}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    TLS verification
-                                </dt>
-                                <dd className='text-right'>
-                                    {node.verifyTls ? 'Enabled' : 'Disabled'}
-                                </dd>
-                            </dl>
-                        ) : (
-                            <Skeleton className='h-24 w-full' />
-                        )}
-                    </CardContent>
+                        </CardContent>
+                    ) : (
+                        <CardContent>
+                            <Skeleton className={'h-40 w-full'} />
+                        </CardContent>
+                    )}
                 </Card>
             </div>
         </>

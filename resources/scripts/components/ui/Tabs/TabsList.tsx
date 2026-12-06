@@ -14,12 +14,10 @@ const TabsList = forwardRef<HTMLDivElement, Tabs.List.Props>(
         <Tabs.List
             ref={ref}
             className={cn(
-                // Values from the create-page default (base + style "nova"):
-                // h-8 with a p-[3px] inset. Upstream expresses the resting
-                // colours through its cn-* CSS layer, which this repo does not
-                // adopt, so bg-muted/text-muted-foreground stay as the local
-                // equivalent. `relative` anchors the indicator slab.
-                'relative inline-flex h-8 w-fit items-center justify-center rounded-lg bg-muted p-[3px] text-muted-foreground',
+                // The segmented track: segment grey, 2px around 30px tabs, so
+                // the list is 34px like the buttons beside it (the same
+                // control as SegmentedControl). `relative` anchors the slab.
+                'rounded-control bg-segment text-muted-foreground relative inline-flex h-[34px] w-fit items-center justify-center p-0.5',
                 className
             )}
             {...props}

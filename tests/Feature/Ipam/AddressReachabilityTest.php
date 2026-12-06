@@ -3,14 +3,13 @@
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Addresses\AddressReachabilityService;
 
 beforeEach(function () {
-    $this->node = Node::factory()->for(Location::factory())->create();
+    $this->node = Node::factory()->create();
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create();
     $this->address = Address::factory()->for($this->block)->create();
@@ -28,7 +27,7 @@ it('reaches an address through any interface on the node carrying its pool', fun
 it('does not reach an address whose pool is on no interface of the node', function () {
     NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
 
-    $elsewhere = Node::factory()->for(Location::factory())->create();
+    $elsewhere = Node::factory()->create();
     NetworkInterface::factory()->create(['node_id' => $elsewhere->id])
         ->addressBlockGroups()->attach($this->pool->id);
 

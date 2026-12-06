@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Http;
 it('can rename servers', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/settings/rename",
@@ -24,7 +24,7 @@ it('can rename servers', function () {
 it('can change nameservers', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->putJson(
         "/api/client/servers/{$server->uuid}/settings/network",
@@ -39,7 +39,7 @@ it('can change nameservers', function () {
 it('can fetch sshkeys', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/auth",
@@ -51,7 +51,7 @@ it('can fetch sshkeys', function () {
 it('can change server passwords', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->withSession(confirmedSession())->putJson(
         "/api/client/servers/{$server->uuid}/settings/auth",
@@ -67,7 +67,7 @@ it('can change server passwords', function () {
 it('cannot change server passwords without a confirmed identity', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->putJson(
         "/api/client/servers/{$server->uuid}/settings/auth",
@@ -83,7 +83,7 @@ it('cannot change server passwords without a confirmed identity', function () {
 it('does not gate ssh keys behind identity confirmation', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->putJson(
         "/api/client/servers/{$server->uuid}/settings/auth",
@@ -99,7 +99,7 @@ it('does not gate ssh keys behind identity confirmation', function () {
 it('rejects passwords the guest OS policy would not accept', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->withSession(confirmedSession())->putJson(
         "/api/client/servers/{$server->uuid}/settings/auth",
@@ -118,9 +118,9 @@ it('rejects passwords the guest OS policy would not accept', function () {
 it('can fetch available ISOs', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
-    ISO::factory()->count(10)->create(['hidden' => false]);
+    ISO::factory()->count(10)->create(['is_admin_only' => false]);
 
     $response = $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/isos",
@@ -132,9 +132,9 @@ it('can fetch available ISOs', function () {
 it('can mount visible ISOs', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
-    $iso = ISO::factory()->create(['hidden' => false]);
+    $iso = ISO::factory()->create(['is_admin_only' => false]);
 
     $response = $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
@@ -144,9 +144,9 @@ it('can mount visible ISOs', function () {
 });
 
 it('can\'t mount hidden ISOs as non-admin user', function () {
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
-    $iso = ISO::factory()->create(['hidden' => true]);
+    $iso = ISO::factory()->create(['is_admin_only' => true]);
 
     $response = $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
@@ -158,12 +158,12 @@ it('can\'t mount hidden ISOs as non-admin user', function () {
 it('mounts an ISO no node has fetched yet', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     // The library is panel-wide: an ISO is offerable everywhere, and whether
     // this node happens to hold the file is settled by fetching it, not by
     // refusing. There is no such thing as an ISO "from another node" any more.
-    $iso = ISO::factory()->create(['hidden' => false]);
+    $iso = ISO::factory()->create(['is_admin_only' => false]);
 
     $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
@@ -173,9 +173,9 @@ it('mounts an ISO no node has fetched yet', function () {
 it('can\'t unmount a hidden ISO as a non-admin user', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
-    $iso = ISO::factory()->create(['hidden' => true]);
+    $iso = ISO::factory()->create(['is_admin_only' => true]);
 
     $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/unmount",
@@ -187,7 +187,7 @@ it('returns every device with the boot ordering over them', function () {
     // client {"data": [...]} where it expects a list to iterate over.
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",
@@ -215,7 +215,7 @@ it('reads back every device in a multi-device boot order', function () {
         '*/config' => Http::response(serverConfigFixture(['boot' => 'order=ide0;sata0']), 200),
     ]);
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",
@@ -229,7 +229,7 @@ it('keeps the boot order when a legacy entry precedes it', function () {
         '*/config' => Http::response(serverConfigFixture(['boot' => 'legacy=dc,order=sata0;ide0']), 200),
     ]);
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",
@@ -241,7 +241,7 @@ it('keeps the boot order when a legacy entry precedes it', function () {
 it('narrows a device down to the fields the client can act on', function () {
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",
@@ -265,7 +265,7 @@ it('marks the cloud-init drive rather than calling it a CD-ROM', function () {
     // device that shows up unexplained on nearly every server.
     fakeProxmox();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",

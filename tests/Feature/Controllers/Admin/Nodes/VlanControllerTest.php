@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Models\Vlan;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
     $this->node = Node::factory()->create();
     $this->trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create();
 

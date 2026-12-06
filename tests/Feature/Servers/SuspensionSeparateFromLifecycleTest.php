@@ -12,7 +12,7 @@ beforeEach(fn () => Cache::flush());
 
 it('suspends without disturbing the lifecycle', function () {
     fakeProxmox();
-    [$_owner, $_location, $_node, $server] = createServerModel();
+    [$_owner, $_node, $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
     app(ServerSuspensionService::class)->toggle($server);
@@ -25,7 +25,7 @@ it('suspends without disturbing the lifecycle', function () {
 
 it('unsuspends without disturbing the lifecycle', function () {
     fakeProxmox();
-    [$_owner, $_location, $_node, $server] = createServerModel();
+    [$_owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::INSTALL_FAILED,
         'suspended_at' => now(),
@@ -39,7 +39,7 @@ it('unsuspends without disturbing the lifecycle', function () {
 
 it('restores the original suspension time when unsuspending fails', function () {
     Http::fake(['*' => Http::response(['errors' => ['boom']], 500)]);
-    [$_owner, $_location, $_node, $server] = createServerModel();
+    [$_owner, $_node, $server] = createServerModel();
     $suspendedAt = now()->subDays(3)->startOfSecond();
     $server->update(['suspended_at' => $suspendedAt]);
 
@@ -51,7 +51,7 @@ it('restores the original suspension time when unsuspending fails', function () 
 });
 
 it('blocks client API access to a suspended server that is otherwise ready', function () {
-    [$owner, $_location, $_node, $server] = createServerModel();
+    [$owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
         'suspended_at' => now(),
@@ -65,7 +65,7 @@ it('blocks client API access to a suspended server that is otherwise ready', fun
 });
 
 it('blocks reinstalling a suspended server', function () {
-    [$owner, $_location, $_node, $server] = createServerModel();
+    [$owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
         'suspended_at' => now(),
@@ -78,7 +78,7 @@ it('blocks reinstalling a suspended server', function () {
 });
 
 it('blocks retrying installation on a suspended server', function () {
-    [$owner, $_location, $_node, $server] = createServerModel();
+    [$owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::INSTALL_FAILED,
         'suspended_at' => now(),
@@ -90,8 +90,8 @@ it('blocks retrying installation on a suspended server', function () {
 });
 
 it('exposes lifecycle and suspension as separate fields', function () {
-    [$_owner, $_location, $_node, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    [$_owner, $_node, $server] = createServerModel();
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
         'suspended_at' => now(),
@@ -105,8 +105,8 @@ it('exposes lifecycle and suspension as separate fields', function () {
 });
 
 it('counts suspended servers alongside their lifecycle rather than instead of it', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    [$_owner, $_location, $node, $server] = createServerModel();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    [$_owner, $node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
         'suspended_at' => now(),

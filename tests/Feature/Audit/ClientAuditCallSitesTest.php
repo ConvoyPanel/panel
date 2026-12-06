@@ -23,7 +23,7 @@ function auditRowFor(AuditEvent $event): AuditLog
 }
 
 it('records a power command with the signal that was sent', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     fakeProxmox();
 
     $this->actingAs($user)
@@ -39,7 +39,7 @@ it('records a power command with the signal that was sent', function () {
 });
 
 it('records a rename against the server', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     fakeProxmox();
 
     $this->actingAs($user)
@@ -56,7 +56,7 @@ it('records a rename against the server', function () {
 });
 
 it('never records the password when server auth settings change', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     fakeProxmox();
 
     // The password branch sits behind an identity gate; the key branch does not.

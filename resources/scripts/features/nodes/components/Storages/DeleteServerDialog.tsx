@@ -1,8 +1,9 @@
+import { formatBytes } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import type { StorageConsumer } from '@/features/nodes/storages/api.ts'
-import byteSize from 'byte-size'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { CardContent, CardDetail } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
 import {
@@ -15,12 +16,6 @@ import {
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
-
-const fmt = (bytes: number) => {
-    const { value, unit } = byteSize(bytes, { units: 'iec', precision: 2 })
-
-    return `${value} ${unit}`
-}
 
 interface Props {
     server: StorageConsumer | null
@@ -66,26 +61,30 @@ const DeleteServerDialog = ({
                         Delete {server?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        This destroys the server and everything on it. It cannot
-                        be undone.
+                        Deleting this server destroys it and everything on its
+                        disks. This can’t be undone.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                    <dl className={'grid grid-cols-2 gap-y-2 text-sm'}>
-                        <dt className={'text-muted-foreground'}>Owner</dt>
-                        <dd className={'text-right'}>{server?.owner ?? '—'}</dd>
-                        <dt className={'text-muted-foreground'}>
-                            Reclaimed here
-                        </dt>
-                        <dd className={'text-right font-mono tabular-nums'}>
-                            {server ? fmt(server.size) : '—'}
-                        </dd>
-                    </dl>
+                    <CardContent variant={'rows'} as={'dl'} className={'flex-none'}>
+                        {server?.owner && (
+                            <CardDetail label={'Owner'}>{server.owner}</CardDetail>
+                        )}
+                        <CardDetail label={'Frees on this storage'}>
+                            {server ? formatBytes(server.size) : null}
+                        </CardDetail>
+                    </CardContent>
 
                     <div className={'flex flex-col gap-2'}>
                         <Label htmlFor={'confirm-server-name'}>
-                            Type <b>{server?.name}</b> to confirm
+                            {/* One span: the label is a flex row, and loose
+                                words would each become a flex item. */}
+                            <span>
+                                Type{' '}
+                                <b className={'font-medium'}>{server?.name}</b>{' '}
+                                to confirm
+                            </span>
                         </Label>
                         <Input
                             id={'confirm-server-name'}
@@ -98,7 +97,7 @@ const DeleteServerDialog = ({
 
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         variant={'destructive'}

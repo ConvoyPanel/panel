@@ -31,7 +31,7 @@ class UserData extends Data
          */
         public UserType $type,
         /** Holds the unrestricted Superadmin role. Narrower roles answer false. */
-        public bool $rootAdmin,
+        public bool $isRootAdmin,
         /** The admin role, or null for an account with no admin access at all. */
         public ?AdminRoleData $adminRole,
         public int|Optional $serversCount,
@@ -77,7 +77,7 @@ class UserData extends Data
             externalId: $user->external_id,
             avatarUrl: $user->avatarUrl(),
             type: $user->type,
-            rootAdmin: (bool) $user->root_admin,
+            isRootAdmin: (bool) $user->is_root_admin,
             adminRole: $user->admin_role_id === null || $user->adminRole === null
                 ? null
                 : AdminRoleData::from($user->adminRole),

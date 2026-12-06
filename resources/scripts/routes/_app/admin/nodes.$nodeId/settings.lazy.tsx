@@ -14,7 +14,6 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Node } from '@/types/node.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -28,20 +27,16 @@ import FormToolbar from '@/components/ui/FormToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
-export const Route = createLazyFileRoute('/_app/admin/nodes/$nodeId/settings')({
-    component: NodeSettings,
-})
-
 const mebibytes = 1024 * 1024
 
 const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
     ({
         displayName: node.displayName,
-        locationId: String(node.locationId),
+        tags: node.tags,
         fqdn: node.fqdn,
         port: String(node.port),
         name: node.name,
-        verifyTls: node.verifyTls,
+        shouldVerifyTls: node.shouldVerifyTls,
         tokenId: '',
         tokenSecret: '',
         socketCount: String(node.socketCount),
@@ -50,10 +45,31 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         memory: String(Math.round(node.memory / mebibytes)),
         memoryOverallocate: String(node.memoryOverallocate),
         ...overagePenaltyDefaults(node.overagePenalty),
-        anchorId: node.anchorId?.toString() ?? 'none',
+        relayId: node.relayId?.toString() ?? 'none',
     }) as unknown as z.input<typeof nodeUpdateSchema>
 
-function NodeSettings() {
+/**
+ * The line under the heading: whether Convoy can reach the node, and the
+ * address it reaches it at.
+ */
+const IdentityLine = ({ node }: { node: Node }) => (
+    <div
+        className={
+            'text-muted-foreground -mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+        }
+    >
+        {/* Reads `node.status`, already on the record this page loads, so the
+            connection test below reads as confirmation rather than the only
+            signal on the page. */}
+        <NodeStatusIndicator node={node} />
+        <span aria-hidden className={'bg-placeholder size-[3px] rounded-full'} />
+        <span className={'min-w-0 truncate'}>
+            {node.fqdn}:{node.port}
+        </span>
+    </div>
+)
+
+const NodeSettings = () => {
     const { nodeId } = Route.useParams()
     const numericNodeId = Number(nodeId)
     const { data: node, isLoading } = useNode(numericNodeId)
@@ -76,7 +92,7 @@ function NodeSettings() {
         onSuccess: async updatedNode => {
             await mutateNode(() => updatedNode)
             await mutateNodeLists()
-            toast.add({ title: 'Node updated', type: 'success' })
+            toast.add({ title: 'Node saved', type: 'success' })
         },
     })
 
@@ -91,16 +107,16 @@ function NodeSettings() {
             })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to update node', type: 'error' })
+            toast.add({ title: 'Couldn’t save the node.', type: 'error' })
             console.error(e)
         }
     }
 
     if (isLoading || !node) {
         return (
-            <div className={'mx-auto w-full max-w-4xl space-y-4'}>
-                <Skeleton className={'h-14'} />
-                <Skeleton className={'h-96'} />
+            <div className={'mx-auto flex w-full max-w-4xl flex-col gap-4'}>
+                <Skeleton className={'h-12'} />
+                <Skeleton className={'rounded-tray h-96'} />
             </div>
         )
     }
@@ -116,18 +132,6 @@ function NodeSettings() {
                 <div className={'mx-auto w-full max-w-4xl'}>
                     <FormToolbar
                         title={'Settings'}
-                        subtitle={
-                            <span className={'flex items-center gap-3'}>
-                                <span className={'truncate'}>
-                                    {node.fqdn}:{node.port}
-                                </span>
-                                {/* Reads `node.status`, already on the record
-                                    this page loads — no extra request — so the
-                                    connection test below reads as confirmation
-                                    rather than the only signal on the page. */}
-                                <NodeStatusIndicator node={node} />
-                            </span>
-                        }
                         actions={
                             <>
                                 {/* Only offered once there is something to
@@ -143,18 +147,15 @@ function NodeSettings() {
                                         Discard
                                     </Button>
                                 )}
-                                <FormButton
-                                    className={'flex'}
-                                    disabled={!isDirty}
-                                >
-                                    Save changes{' '}
-                                    <IconCheck className={'size-4'} />
+                                <FormButton disabled={!isDirty}>
+                                    Save changes
                                 </FormButton>
                             </>
                         }
                     />
+                    <IdentityLine node={node} />
 
-                    <div className={'space-y-4 pt-4'}>
+                    <div className={'flex flex-col gap-4 pt-5'}>
                         <GeneralSection />
                         <ConnectionSection
                             mode={'edit'}
@@ -179,3 +180,7 @@ function NodeSettings() {
         </Form>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/nodes/$nodeId/settings')({
+    component: NodeSettings,
+})

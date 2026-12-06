@@ -30,19 +30,34 @@ import {
 } from '@/lib/transformers/node.ts'
 
 export type NodeQueryParams = QueryBuilderParams<
-    '*' | 'id' | 'display_name' | 'fqdn' | 'location_id' | 'anchor_id'
+    | '*'
+    | 'id'
+    | 'display_name'
+    | 'fqdn'
+    | 'tags'
+    | 'relay_id'
+    | 'agent_enrollment_key_id'
 >
+
+/** Lowercase letters, digits and hyphens, as the panel stores them. */
+export const tagsSchema = z
+    .array(z.string())
+    .max(32, 'A node can have up to 32 tags')
+    .refine(
+        tags => tags.every(tag => /^[a-z0-9][a-z0-9-]{0,62}$/.test(tag)),
+        'Tags can only use lowercase letters, digits and hyphens'
+    )
 
 export const nodeSchema = z.object({
     displayName: z
         .string()
         .min(1, 'Display name is required')
         .max(50, "Display name can't exceed 50 characters"),
-    locationId: z.coerce.number().positive('Location is required'),
+    tags: tagsSchema,
     fqdn: hostname().min(1).max(191),
     port: z.coerce.number().int().min(1, 'Invalid').max(65535, 'Invalid'),
     name: z.string().min(1).max(191),
-    verifyTls: z.boolean(),
+    shouldVerifyTls: z.boolean(),
     tokenId: z.string().min(1).max(191),
     tokenSecret: z.string().min(1).max(191),
     rootPrivileges: z.literal(true),
@@ -52,7 +67,7 @@ export const nodeSchema = z.object({
     cpuCount: z.coerce.number().int().min(1, 'Invalid'),
     memory: z.coerce.number().int().min(1, 'Invalid'),
     memoryOverallocate: z.coerce.number().int().min(0, 'Invalid'),
-    anchorId: z.string().default('none'),
+    relayId: z.string().default('none'),
 })
 
 // NodeController is served under both the panel (`/api/admin`) and Application
@@ -62,6 +77,7 @@ const indexRoute = NodeController.index['/api/admin/nodes']
 const showRoute = NodeController.show['/api/admin/nodes/{node}']
 const statusRoute = NodeStatusController['/api/admin/nodes/{node}/status']
 const updateRoute = NodeController.update['/api/admin/nodes/{node}']
+const tagsRoute = NodeController.tags['/api/admin/nodes/tags']
 const testConnectionRoute =
     NodeConnectionTestController['/api/admin/nodes/test-connection']
 const testSavedConnectionRoute =
@@ -146,6 +162,16 @@ export const nodeQueries = {
         }),
 }
 
+const getNodeTags = async (): Promise<string[]> =>
+    (await apiFetch<DataResponse<string[]>>(tagsRoute())).data
+
+/** Every tag in use across nodes, for suggesting one while tagging. */
+export const useNodeTags = () =>
+    useQuery({
+        queryKey: [...nodeQueries.all(), 'tags'] as const,
+        queryFn: getNodeTags,
+    })
+
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))
 
@@ -172,11 +198,11 @@ export const updateNode = async (
 ): Promise<Node> => {
     const {
         displayName,
-        locationId,
+        tags,
         fqdn,
         port,
         name,
-        verifyTls,
+        shouldVerifyTls,
         tokenId,
         tokenSecret,
         socketCount,
@@ -184,22 +210,22 @@ export const updateNode = async (
         cpuCount,
         memory,
         memoryOverallocate,
-        anchorId,
+        relayId,
     } = payload
 
     const body: Record<string, unknown> = {
         display_name: displayName,
-        location_id: locationId,
+        tags,
         fqdn,
         port,
         name,
-        verify_tls: verifyTls,
+        should_verify_tls: shouldVerifyTls,
         socket_count: socketCount,
         core_count: coreCount,
         cpu_count: cpuCount,
         memory,
         memory_overallocate: memoryOverallocate,
-        anchor_id: anchorId === 'none' ? null : Number(anchorId),
+        relay_id: relayId === 'none' ? null : Number(relayId),
         // Always sent: null is meaningful here (it clears the override back to
         // "inherit"), so this must not be omitted the way the token fields are.
         overage_penalty: overagePenaltyPayload(payload),
@@ -218,7 +244,7 @@ const connectionTestSchema = nodeSchema
         name: true,
         fqdn: true,
         port: true,
-        verifyTls: true,
+        shouldVerifyTls: true,
     })
     .extend({
         tokenId: optionalCredential,
@@ -233,7 +259,14 @@ export type ConnectionTestForm = ConnectionTestInput &
     >
 
 export const testConnection = async (
-    { name, fqdn, port, verifyTls, tokenId, tokenSecret }: ConnectionTestInput,
+    {
+        name,
+        fqdn,
+        port,
+        shouldVerifyTls,
+        tokenId,
+        tokenSecret,
+    }: ConnectionTestInput,
     nodeId?: number
 ) => {
     const { data } = await apiFetch<DataResponse<unknown>>(
@@ -245,7 +278,7 @@ export const testConnection = async (
                 name,
                 fqdn,
                 port,
-                verify_tls: verifyTls,
+                should_verify_tls: shouldVerifyTls,
                 token_id: tokenId || undefined,
                 token_secret: tokenSecret || undefined,
             },

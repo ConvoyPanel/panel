@@ -174,6 +174,9 @@ abstract class Model extends IlluminateModel
             // properly be validated.
             $this->addCastAttributesToArray(
                 $this->getAttributes(),
+                // Laravel 13 documents this as a keyed array, but it is the list
+                // getMutatedAttributes() returns and is only searched with in_array().
+                // @phpstan-ignore argument.type
                 $this->getMutatedAttributes(),
             ),
         );

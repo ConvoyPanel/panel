@@ -6,7 +6,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -19,7 +18,7 @@ it('records only the fields an address update changed', function () {
         'prefix_length_from' => 24,
         'prefix_length_to' => 32,
     ]);
-    $server = Server::factory()->for(Node::factory()->for(Location::factory()))->for(Storage::factory())->create();
+    $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
     $address = Address::factory()->for($block)->create([
         'ip' => '192.0.2.50',
         'server_id' => $server->id,

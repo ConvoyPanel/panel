@@ -2,12 +2,12 @@ import { preloadNode, useNode } from '@/features/nodes/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError } from '@/utils/http.ts'
 import {
+    IconAdjustmentsHorizontal,
     IconDatabase,
     IconLayoutGrid,
-    IconMapPins,
+    IconNetwork,
     IconServer,
-    IconSettings,
-    IconWifi,
+    IconWorld,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
@@ -15,16 +15,7 @@ import AppLayout from '@/components/layouts/AppLayout.tsx'
 
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
-export const Route = createFileRoute('/_app/admin/nodes/$nodeId')({
-    loader: ({ params: { nodeId } }) =>
-        preloadNode(Number(nodeId)).catch(processAxiosError),
-    component: NodeLayout,
-    staticData: {
-        title: 'Dashboard',
-    },
-})
-
-function NodeLayout() {
+const NodeLayout = () => {
     const { nodeId } = Route.useParams()
     const { data: node } = useNode(Number(nodeId))
     useTitle(node?.displayName)
@@ -36,6 +27,7 @@ function NodeLayout() {
             title: node?.displayName ?? 'Node',
             subtitle: node?.fqdn,
             icon: IconServer,
+            to: `/admin/nodes/${nodeId}`,
         },
         groups: [
             {
@@ -64,12 +56,12 @@ function NodeLayout() {
                         path: `/admin/nodes/${nodeId}/storages`,
                     },
                     {
-                        icon: IconWifi,
+                        icon: IconNetwork,
                         label: 'Network',
                         path: `/admin/nodes/${nodeId}/network`,
                     },
                     {
-                        icon: IconMapPins,
+                        icon: IconWorld,
                         label: 'IPAM',
                         path: `/admin/nodes/${nodeId}/ipam`,
                     },
@@ -79,7 +71,7 @@ function NodeLayout() {
                 label: 'Configuration',
                 items: [
                     {
-                        icon: IconSettings,
+                        icon: IconAdjustmentsHorizontal,
                         label: 'Settings',
                         path: `/admin/nodes/${nodeId}/settings`,
                     },
@@ -94,3 +86,12 @@ function NodeLayout() {
         </AppLayout>
     )
 }
+
+export const Route = createFileRoute('/_app/admin/nodes/$nodeId')({
+    loader: ({ params: { nodeId } }) =>
+        preloadNode(Number(nodeId)).catch(processAxiosError),
+    component: NodeLayout,
+    staticData: {
+        title: 'Dashboard',
+    },
+})

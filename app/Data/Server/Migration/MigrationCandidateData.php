@@ -14,7 +14,8 @@ class MigrationCandidateData extends Data
     public function __construct(
         public readonly int $nodeId,
         public readonly string $nodeName,
-        public readonly string $locationName,
+        /** @var list<string> */
+        public readonly array $nodeTags,
         public readonly MigrationDisposition $disposition,
         /**
          * How the guest would get there. Settled by where the node sits, not

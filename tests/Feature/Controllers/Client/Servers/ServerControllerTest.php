@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 beforeEach(fn () => Cache::flush());
 
 it('only lists servers the authenticated user owns', function () {
-    [$owner, $_, $_, $server] = createServerModel();
+    [$owner, $_, $server] = createServerModel();
 
     $otherUser = User::factory()->create();
 
@@ -38,9 +38,9 @@ it('only lists servers the authenticated user owns', function () {
 it('does not list other users servers for root admins', function () {
     // The client area is owner-scoped even for admins; they must not see
     // servers they do not own here (the admin area is for that).
-    [$_owner, $_, $_, $_server] = createServerModel();
+    [$_owner, $_, $_server] = createServerModel();
 
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson('/api/client/servers')
@@ -51,7 +51,7 @@ it('does not list other users servers for root admins', function () {
 it('lets a server owner send a power command', function () {
     fakeProxmox();
 
-    [$owner, $_, $_, $server] = createServerModel();
+    [$owner, $_, $server] = createServerModel();
 
     $this->actingAs($owner)
         ->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'shutdown'])
@@ -64,7 +64,7 @@ it('writes a live state read back into the guest state cache', function () {
     // The server list reads the cache and never PVE, so without this the badge
     // there stays stale for up to a poll interval after a power action. The
     // detail page has just paid for a live read; recording it is free.
-    [$owner, $_, $node, $server] = createServerModel();
+    [$owner, $node, $server] = createServerModel();
 
     app(GuestStateCache::class)->put($node, [$server->vmid => PowerState::STOPPED->value]);
     $this->travel(1)->seconds();
@@ -93,7 +93,7 @@ it('writes a live state read back into the guest state cache', function () {
 it('does not let a non-owner send a power command', function () {
     fakeProxmox();
 
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
     $other = User::factory()->create();
 
     $this->actingAs($other)
@@ -104,7 +104,7 @@ it('does not let a non-owner send a power command', function () {
 });
 
 it('can generate noVNC authorization token', function () {
-    [$user, $_, $node, $server] = createServerModel();
+    [$user, $node, $server] = createServerModel();
     $node->update([
         ...Node::factory()->withAgent()->raw(),
         'agent_public_url' => 'https://agent.example.com/anchor',
@@ -140,7 +140,7 @@ it('can generate noVNC authorization token', function () {
 });
 
 it('nests the agent session inside a relay session', function () {
-    [$user, $_, $node, $server] = createServerModel();
+    [$user, $node, $server] = createServerModel();
     $relay = Relay::factory()->enrolled()->create([
         'public_url' => 'https://relay.example.com',
     ]);
@@ -171,7 +171,7 @@ it('nests the agent session inside a relay session', function () {
 
 it('fails clearly when the node has no Anchor agent installed', function () {
     // The v4 shape: a node that works for everything except the console.
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/create-console-session",
@@ -184,7 +184,7 @@ it('probes a stale Anchor before refusing the session', function () {
     // The Anchor is enrolled but its heartbeat has not landed in a while --
     // which can mean it cannot reach us, not that it is down. It must still be
     // reachable the other way round.
-    [$user, $_, $node, $server] = createServerModel();
+    [$user, $node, $server] = createServerModel();
     $node->update([
         ...Node::factory()->withAgent()->raw(),
         'agent_public_url' => 'https://agent.example.com',
@@ -214,7 +214,7 @@ it('probes a stale Anchor before refusing the session', function () {
 });
 
 it('still refuses the session when a stale Anchor cannot be reached either', function () {
-    [$user, $_, $node, $server] = createServerModel();
+    [$user, $node, $server] = createServerModel();
     $node->update([
         ...Node::factory()->withAgent()->raw(),
         'agent_public_url' => 'https://agent.example.com',
@@ -234,7 +234,7 @@ it('still refuses the session when a stale Anchor cannot be reached either', fun
 it('does not probe an agent that was never enrolled', function () {
     // An unenrolled agent has no shared secret we could trust, so reaching
     // something at its URL proves nothing. Only a stale heartbeat is probed.
-    [$user, $_, $node, $server] = createServerModel();
+    [$user, $node, $server] = createServerModel();
     $node->update([
         'agent_uuid' => (string) Str::uuid(),
         'agent_secret' => Str::random(64),
@@ -255,7 +255,7 @@ it('serves the latest deployment with its image and steps', function () {
     // Regression: this endpoint eager-loaded a `template` relation that stopped existing when
     // templates became images, so every call threw RelationNotFoundException. The progress
     // screen is its only caller and nothing covered it, which is how it stayed broken.
-    [$owner, , , $server] = createServerModel();
+    [$owner, , $server] = createServerModel();
 
     $group = ImageGroup::create(['uuid' => (string) Str::uuid(), 'name' => 'grp']);
     $definition = ImageDefinition::create([
@@ -270,7 +270,7 @@ it('serves the latest deployment with its image and steps', function () {
         'image_version_id' => null,
         'type' => DeploymentType::INSTALL,
         'status' => DeploymentStatus::RUNNING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
     $deployment->steps()->create(['name' => 'configure', 'status' => DeploymentStatus::PENDING]);
@@ -286,7 +286,7 @@ it('serves the latest deployment with its image and steps', function () {
 });
 
 it('answers no content when the server has never been deployed', function () {
-    [$owner, , , $server] = createServerModel();
+    [$owner, , $server] = createServerModel();
 
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}/deployment")

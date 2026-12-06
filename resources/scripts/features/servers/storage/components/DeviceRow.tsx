@@ -41,7 +41,7 @@ const DeviceCells = ({
         <>
             <TableCell className={'w-9 pl-4'}>{handle}</TableCell>
 
-            <TableCell className={'w-8 font-mono tabular-nums'}>
+            <TableCell className={'w-8 tabular-nums'}>
                 {/* Blank rather than a dash: the switch beside it already says
                     the device has no place in the order, and a column of
                     dashes reads as a rank of its own. Kept for screen readers,
@@ -80,7 +80,9 @@ const DeviceCells = ({
                 {backing ?? <span className={'font-sans italic'}>Empty</span>}
             </TableCell>
 
-            <TableCell className={'w-24 text-right font-mono tabular-nums'}>
+            <TableCell
+                className={'w-24 text-right whitespace-nowrap tabular-nums'}
+            >
                 {device.size > 0 ? formatBytes(device.size) : '—'}
             </TableCell>
 

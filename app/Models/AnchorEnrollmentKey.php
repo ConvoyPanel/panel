@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $revoked_at
  * @property Carbon|null $last_used_at
  * @property int|null $created_by
+ * @property list<string> $tags
  * @property ?User $createdBy
  */
 class AnchorEnrollmentKey extends Model
@@ -40,6 +41,11 @@ class AnchorEnrollmentKey extends Model
      * only thing standing between a leaked API response and a usable key.
      */
     protected $hidden = ['token_hash'];
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'tags' => '[]',
+    ];
 
     public static array $validationRules = [
         'uuid' => 'required|uuid',
@@ -63,6 +69,7 @@ class AnchorEnrollmentKey extends Model
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
             'last_used_at' => 'datetime',
+            'tags' => 'array',
         ];
     }
 

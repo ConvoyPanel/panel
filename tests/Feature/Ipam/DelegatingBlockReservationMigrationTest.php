@@ -4,7 +4,6 @@ use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Models\Address;
 use App\Models\AddressBlock;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -78,7 +77,7 @@ it('leaves an assigned address alone even if it should now be system-reserved', 
     ]);
 
     $server = Server::factory()
-        ->for(Node::factory()->for(Location::factory()))
+        ->for(Node::factory())
         ->for(Storage::factory())
         ->create();
 

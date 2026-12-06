@@ -4,20 +4,28 @@ import {
     updateAccountSettings,
     useAccountSettings,
 } from '@/features/settings/api.ts'
-import MailNotConfiguredAlert from '@/features/settings/components/MailNotConfiguredAlert.tsx'
+import {
+    MailNotSetUpFooter,
+    MailNotSetUpStatus,
+} from '@/features/settings/components/MailNotConfiguredAlert.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
-import { SwitchForm } from '@/components/ui/Forms'
+import { SwitchRow } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
@@ -65,122 +73,96 @@ const AccountSettingsPage = () => {
         } catch (e) {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: 'Failed to update account settings',
+                title: "Couldn't update account settings",
                 type: 'error',
             })
             console.error(e)
         }
     }
 
-    if (isLoading) {
-        return (
-            <>
-                <Heading>Accounts</Heading>
-                <Skeleton className={'h-64'} />
-            </>
-        )
-    }
-
     return (
-        <div className={'@container space-y-4'}>
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <Heading>Accounts</Heading>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>What users can change</CardTitle>
-                        </CardHeader>
-                        {/* Divided rows rather than a box per switch: four
-                            bordered cards nested inside a bordered card spend
-                            a full content column on one word each. Each row
-                            carries what turning it off costs, which is the
-                            question the switch raises. */}
-                        <CardContent className={'divide-y'}>
-                            <SwitchForm
-                                name={'allowNameChange'}
-                                label={'Display name'}
-                                description={
-                                    'Shown on their account and beside their actions in the audit log.'
-                                }
-                                formItemProps={{
-                                    className: 'py-3.5 first:pt-0 last:pb-0',
-                                }}
-                            />
-                            <SwitchForm
-                                name={'allowEmailChange'}
-                                label={'Email address'}
-                                description={
-                                    'The address they sign in with. Changing it always requires confirming their identity first.'
-                                }
-                                formItemProps={{
-                                    className: 'py-3.5 first:pt-0 last:pb-0',
-                                }}
-                            />
-                            <SwitchForm
-                                name={'allowAvatarChange'}
-                                label={'Profile picture'}
-                                description={
-                                    'Shown beside their name. Turning this off also stops them removing one they already have.'
-                                }
-                                formItemProps={{
-                                    className: 'py-3.5 first:pt-0 last:pb-0',
-                                }}
-                            />
-                            <SwitchForm
-                                name={'allowPasswordChange'}
-                                label={'Password'}
-                                description={
-                                    "Users who can't change their password can't reset it either."
-                                }
-                                formItemProps={{
-                                    className: 'py-3.5 first:pt-0 last:pb-0',
-                                }}
-                            />
-                        </CardContent>
-                    </Card>
+            {isLoading ? (
+                <Skeleton className={'rounded-tray h-64'} />
+            ) : (
+                <Form {...form}>
+                    {/* One form across both trays: a single save, on the page
+                        under them (Settings board). */}
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'flex flex-col gap-5'}
+                    >
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>What users can change</CardTitle>
+                            </CardHeader>
+                            {/* Each row says what turning it off costs, which
+                                is the question the switch raises. */}
+                            <CardContent variant={'flush'}>
+                                <SwitchRow
+                                    name={'allowNameChange'}
+                                    label={'Display name'}
+                                    description={
+                                        'Shown on their account and beside their actions in the audit log.'
+                                    }
+                                />
+                                <SwitchRow
+                                    name={'allowEmailChange'}
+                                    label={'Email address'}
+                                    description={
+                                        'The address they sign in with. Changing it always requires confirming their identity first.'
+                                    }
+                                />
+                                <SwitchRow
+                                    name={'allowAvatarChange'}
+                                    label={'Profile picture'}
+                                    description={
+                                        'Shown beside their name. Turning this off also stops them removing one they already have.'
+                                    }
+                                />
+                                <SwitchRow
+                                    name={'allowPasswordChange'}
+                                    label={'Password'}
+                                    description={
+                                        "Users who can't change their password can't reset it either."
+                                    }
+                                />
+                            </CardContent>
+                        </Card>
 
-                    <Card className={'mt-4'}>
-                        <CardHeader>
-                            <CardTitle>Emails</CardTitle>
-                        </CardHeader>
-                        <CardContent className={'space-y-3.5'}>
-                            <MailNotConfiguredAlert>
-                                These emails can't be sent until it is.
-                            </MailNotConfiguredAlert>
-                            <div className={'divide-y'}>
-                                <SwitchForm
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Emails</CardTitle>
+                                <CardAction>
+                                    <MailNotSetUpStatus />
+                                </CardAction>
+                            </CardHeader>
+                            <CardContent variant={'flush'}>
+                                <SwitchRow
                                     name={'allowPasswordReset'}
                                     label={'Password reset'}
                                     description={
                                         'Adds “Forgot password?” to the sign-in page, which emails the user a link to choose a new password.'
                                     }
-                                    formItemProps={{
-                                        className:
-                                            'py-3.5 first:pt-0 last:pb-0',
-                                    }}
                                 />
-                                <SwitchForm
+                                <SwitchRow
                                     name={'sendServerReadyEmail'}
                                     label={'Server ready'}
                                     description={
                                         'Emails the owner when a new server finishes installing.'
                                     }
-                                    formItemProps={{
-                                        className:
-                                            'py-3.5 first:pt-0 last:pb-0',
-                                    }}
                                 />
-                            </div>
-                        </CardContent>
-                    </Card>
+                            </CardContent>
+                            <MailNotSetUpFooter />
+                        </Card>
 
-                    <div className={'mt-4 flex justify-end'}>
-                        <FormButton className={'flex'}>
-                            Save changes <IconCheck className={'size-4'} />
-                        </FormButton>
-                    </div>
-                </form>
-            </Form>
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
+                    </form>
+                </Form>
+            )}
         </div>
     )
 }

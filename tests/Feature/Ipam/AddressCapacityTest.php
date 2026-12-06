@@ -4,14 +4,13 @@ use App\Enums\Network\AddressState;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 
     // A /24 handing out individual addresses: 256 units, of which .0, .255 and the gateway are
@@ -24,7 +23,7 @@ beforeEach(function () {
     ]);
 
     $server = Server::factory()
-        ->for(Node::factory()->for(Location::factory()))
+        ->for(Node::factory())
         ->for(Storage::factory())
         ->create();
 

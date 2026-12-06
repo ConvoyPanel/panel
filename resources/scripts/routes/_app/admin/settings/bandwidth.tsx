@@ -6,6 +6,6 @@ import { queryClient } from '@/lib/query-client.ts'
 export const Route = createFileRoute('/_app/admin/settings/bandwidth')({
     loader: () => queryClient.ensureQueryData(settingsQueries.bandwidth()),
     staticData: {
-        title: 'Bandwidth Settings',
+        title: 'Bandwidth',
     },
 })

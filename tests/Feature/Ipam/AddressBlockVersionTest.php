@@ -13,7 +13,7 @@ use Illuminate\Testing\TestResponse;
  * always tracks base_ip, and a caller cannot set it to something base_ip contradicts.
  */
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 });
 

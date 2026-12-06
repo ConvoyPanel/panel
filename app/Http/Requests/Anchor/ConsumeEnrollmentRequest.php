@@ -4,6 +4,7 @@ namespace App\Http\Requests\Anchor;
 
 use App\Enums\Anchor\AnchorMode;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rules\Enum;
 
 class ConsumeEnrollmentRequest extends FormRequest
@@ -32,9 +33,8 @@ class ConsumeEnrollmentRequest extends FormRequest
              * the shape, so that a garbage report cannot be stored as though it
              * were evidence.
              *
-             * Nothing here may grant privilege -- no location, no relay, no
-             * approval. Those are decisions, and a decision cannot arrive in
-             * the same envelope as the request for it.
+             * Nothing here may grant privilege. Tags come from the key, and
+             * everything else an operator decides is edited on the node.
              */
             'report' => ['sometimes', 'array'],
             'report.hostname' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -55,7 +55,37 @@ class ConsumeEnrollmentRequest extends FormRequest
             'report.protocol.max' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'report.capabilities' => ['sometimes', 'nullable', 'array', 'max:32'],
             'report.capabilities.*' => ['string', 'max:191'],
+
+            /*
+             * The API token the agent created on the host for the panel, and
+             * the cluster CA that signs the host's certificate. Agents only;
+             * kept out of the stored report. See proxmoxToken().
+             */
+            'report.proxmox_token' => ['sometimes', 'nullable', 'array'],
+            'report.proxmox_token.id' => ['required_with:report.proxmox_token', 'string', 'max:191', 'regex:/^[^\s!]+@[^\s!]+![A-Za-z0-9_.-]+$/'],
+            'report.proxmox_token.secret' => ['required_with:report.proxmox_token', 'string', 'max:191'],
+            'report.proxmox_ca' => ['sometimes', 'nullable', 'string', 'max:65536'],
         ];
+    }
+
+    /**
+     * The token the agent created on the host, or null when it could not.
+     *
+     * @return array{id: string, secret: string}|null
+     */
+    public function proxmoxToken(): ?array
+    {
+        $token = $this->validated()['report']['proxmox_token'] ?? null;
+
+        return is_array($token) ? ['id' => $token['id'], 'secret' => $token['secret']] : null;
+    }
+
+    public function proxmoxCa(): ?string
+    {
+        $ca = $this->validated()['report']['proxmox_ca'] ?? null;
+
+        // Input trimming takes the PEM's final newline; a PEM file ends in one.
+        return is_string($ca) && str_contains($ca, '-----BEGIN CERTIFICATE-----') ? trim($ca)."\n" : null;
     }
 
     /** Defaults to an agent: the mode that has to be installed on a host to be useful. */
@@ -69,14 +99,14 @@ class ConsumeEnrollmentRequest extends FormRequest
      *
      * The source address is recorded because it is the one reachability claim
      * the machine cannot overstate -- it is where the request actually came
-     * from. Approval uses it as a candidate; nothing dials it unverified.
+     * from. Enrollment tries it as an address for the Proxmox API.
      *
      * @return array<string, mixed>
      */
     public function report(): array
     {
         /** @var array<string, mixed> $report */
-        $report = $this->validated()['report'] ?? [];
+        $report = Arr::except($this->validated()['report'] ?? [], ['proxmox_token', 'proxmox_ca']);
 
         return [
             ...$report,

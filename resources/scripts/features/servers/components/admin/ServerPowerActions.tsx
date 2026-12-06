@@ -1,3 +1,4 @@
+import { powerConfirmation } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import {
     type PowerAction,
     serverStateQueries,
@@ -12,34 +13,27 @@ import { toast } from '@/components/ui/Toast'
 
 const actions: Record<
     PowerAction,
-    { label: string; toastText: string; title: string; description: string }
+    { label: string; pending: string; toastText: string }
 > = {
     start: {
         label: 'Start',
+        pending: 'Starting…',
         toastText: 'Server queued to start',
-        title: 'Start server?',
-        description: 'This action will start the server.',
     },
     restart: {
         label: 'Restart',
+        pending: 'Restarting…',
         toastText: 'Server queued to restart',
-        title: 'Restart server?',
-        description:
-            'This will restart the server. Any unsaved work on the guest may be lost.',
     },
     shutdown: {
-        label: 'Shutdown',
+        label: 'Shut down',
+        pending: 'Shutting down…',
         toastText: 'Server queued to shut down',
-        title: 'Shutdown server?',
-        description:
-            'This will gracefully power off the server. Unsaved work on the guest may be lost.',
     },
     kill: {
         label: 'Kill',
+        pending: 'Stopping…',
         toastText: 'Server queued to be killed',
-        title: 'Kill server?',
-        description:
-            'This immediately stops the server without a graceful shutdown, which can cause data loss.',
     },
 }
 
@@ -68,10 +62,8 @@ const ServerPowerActions = ({ server }: Props) => {
     }
 
     const handlePowerAction = async (action: PowerAction) => {
-        const confirmed = await confirm({
-            title: actions[action].title,
-            description: actions[action].description,
-        })
+        // The same confirmation the server's own overview asks.
+        const confirmed = await confirm(powerConfirmation(action, server.name))
         if (!confirmed) return
 
         try {
@@ -87,9 +79,8 @@ const ServerPowerActions = ({ server }: Props) => {
         <>
             {pending && (
                 <DropdownMenuItem disabled>
-                    {actions[pending.command as PowerAction]?.label ??
-                        'Power action'}{' '}
-                    in progress…
+                    {actions[pending.command as PowerAction]?.pending ??
+                        'Power action in progress…'}
                 </DropdownMenuItem>
             )}
             {(Object.keys(actions) as PowerAction[]).map(action => (

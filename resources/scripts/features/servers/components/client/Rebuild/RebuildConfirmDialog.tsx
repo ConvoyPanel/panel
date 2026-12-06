@@ -111,7 +111,7 @@ const RebuildConfirmDialog = ({
                     <ResponsiveDialogClose
                         render={
                             <Button
-                                variant={'outline'}
+                                variant={'ghost'}
                                 type={'button'}
                                 disabled={isPending}
                             >

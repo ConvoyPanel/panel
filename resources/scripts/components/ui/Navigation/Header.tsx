@@ -8,16 +8,24 @@ interface Props {
     nav: SidebarNav
 }
 
+/**
+ * The top bar: breadcrumbs on the left, search and the account avatar on the
+ * right. From `sm` up it is 52px, sits on the page's white with no border, and
+ * scrolls away with the page.
+ *
+ * Below `sm` it stays what it was: a 56px bar pinned to the top, opaque and
+ * ruled off, holding the drawer button. `FormToolbar` pins itself at `top-14`
+ * under it there, so the height is load-bearing.
+ */
 const Header = ({ nav }: Props) => {
     // shrink-0: as a flex child of AppLayout's column, this would otherwise give
-    // up a pixel or two of its h-14 whenever the content below it cannot shrink
-    // — leaving a sliver between it and any sticky bar pinned to top-14, which
-    // the page then visibly scrolls through.
+    // up a pixel or two of its height whenever the content below it cannot
+    // shrink, leaving a sliver between it and any sticky bar pinned under it.
     return (
-        <header className='bg-background sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6'>
+        <header className='bg-background sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b px-4 sm:static sm:h-13 sm:border-0 sm:pr-2 sm:pl-3'>
             <SidebarToggle nav={nav} />
-            <Breadcrumbs />
-            <div className='ml-auto flex items-center gap-2'>
+            <Breadcrumbs nav={nav} />
+            <div className='ml-auto flex items-center gap-3'>
                 <NavSearch nav={nav} />
                 <AccountMenu />
             </div>

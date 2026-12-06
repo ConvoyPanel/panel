@@ -10,13 +10,18 @@ import {
 } from '@/components/ui/Form'
 import { Switch, SwitchProps } from '@/components/ui/Switch'
 
-interface Props extends SwitchProps {
+export interface SwitchFormProps extends SwitchProps {
     name: string
     label?: string
     description?: ReactNode
     formItemProps?: HTMLAttributes<HTMLDivElement>
 }
 
+/**
+ * A switch with its label and optional hint on the left and the switch on the
+ * right, with no chrome of its own. In a settings card reach for `SwitchRow`,
+ * which is this with the row's padding and the hairline between rows.
+ */
 const SwitchForm = ({
     name,
     label,
@@ -24,7 +29,7 @@ const SwitchForm = ({
     formItemProps,
     disabled,
     ...props
-}: Props) => {
+}: SwitchFormProps) => {
     return (
         <FormField
             name={name}
@@ -32,12 +37,14 @@ const SwitchForm = ({
                 <FormItem
                     {...formItemProps}
                     className={cn(
-                        'flex-row items-center justify-between gap-4',
+                        'flex-row items-center justify-between gap-6',
                         formItemProps?.className
                     )}
                 >
-                    <div className={'flex flex-col gap-0.5 leading-none'}>
-                        {label && <FormLabel>{label}</FormLabel>}
+                    <div className={'flex min-w-0 flex-col gap-0.5'}>
+                        {label && (
+                            <FormLabel className={'text-sm'}>{label}</FormLabel>
+                        )}
                         {description && (
                             <FormDescription>{description}</FormDescription>
                         )}

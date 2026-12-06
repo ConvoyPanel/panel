@@ -2,7 +2,6 @@
 
 use App\Models\Backup;
 use App\Models\ISO;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerDisk;
@@ -10,8 +9,8 @@ use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
-    $this->node = Node::factory()->for(Location::factory())->create();
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
+    $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create(['pve_content' => 'images']);
     $this->node->storages()->attach($this->storage);
 });
@@ -77,7 +76,7 @@ it('does not attribute ISOs to a storage', function () {
 });
 
 it('requires an admin user', function () {
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson("/api/admin/storages/{$this->storage->id}/consumers")
         ->assertForbidden();
 });

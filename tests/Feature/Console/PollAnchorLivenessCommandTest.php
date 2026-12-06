@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AnchorEnrollment;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Support\Anchor\AnchorProtocol;
@@ -9,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 /** A node whose agent last reported in an hour ago. */
 function staleNode(string $host, array $attributes = []): Node
 {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
 
     $node->update([
         ...Node::factory()->withAgent()->raw(),
@@ -75,18 +74,6 @@ it('leaves installations alone while their heartbeat is still fresh', function (
 it('never probes a node with no agent installed on it', function () {
     // The v4 shape. There is no secret to trust and nothing listening.
     createServerModel();
-
-    Http::fake();
-
-    $this->artisan('anchors:poll')->assertSuccessful();
-
-    Http::assertNothingSent();
-});
-
-it('never probes a machine still waiting to be approved', function () {
-    // Nobody has told us an address to probe it at; that is what approval
-    // establishes. A probe here could only fail.
-    AnchorEnrollment::factory()->create(['last_seen_at' => now()->subHour()]);
 
     Http::fake();
 

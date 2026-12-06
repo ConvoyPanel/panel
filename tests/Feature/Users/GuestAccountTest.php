@@ -20,13 +20,13 @@ beforeEach(function () {
     // feature is switched on at all. The switch's own behaviour has its own block below.
     app(PermissionSettings::class)->fill(['allow_guest_accounts' => true])->save();
 
-    [$this->owner, , , $this->server] = createServerModel();
+    [$this->owner, , $this->server] = createServerModel();
     $this->guest = subuser($this->server, [ServerPermission::POWER_START]);
     $this->guest->update(['type' => UserType::GUEST]);
 });
 
 it('keeps a guest out of every server but the shared one', function () {
-    [, , , $other] = createServerModel();
+    [, , $other] = createServerModel();
 
     $this->actingAs($this->guest)
         ->getJson('/api/client/servers')

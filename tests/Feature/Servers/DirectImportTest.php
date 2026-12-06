@@ -78,7 +78,7 @@ function capturedCreatePayload(callable $build): array
 }
 
 it('assembles the guest from the stored profile instead of cloning', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion();
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -95,7 +95,7 @@ it('assembles the guest from the stored profile instead of cloning', function ()
 });
 
 it('imports the system disk at the source size and lets the resize grow it', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion();
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -109,7 +109,7 @@ it('imports the system disk at the source size and lets the resize grow it', fun
 });
 
 it('ships the varstore verbatim for an OVMF image', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion(ostype: 'win11', withVarstore: true);
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -126,7 +126,7 @@ it('ships the varstore verbatim for an OVMF image', function () {
 });
 
 it('omits the varstore entirely when the image has none', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion();
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -137,7 +137,7 @@ it('omits the varstore entirely when the image has none', function () {
 });
 
 it('gives the guest a cloud-init drive on the slot the profile names', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion(['cloudinit_slot' => 'ide2']);
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -152,7 +152,7 @@ it('gives the guest a cloud-init drive on the slot the profile names', function 
 });
 
 it('lets a definition override a default it disagrees with', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion(['scsihw' => 'virtio-scsi-pci', 'boot_disk_slot' => 'virtio0']);
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -165,7 +165,7 @@ it('lets a definition override a default it disagrees with', function () {
 });
 
 it('refuses to build a version with no system disk', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion();
 
     Http::fake(['*' => Http::response(['data' => 'UPID:create'])]);
@@ -175,7 +175,7 @@ it('refuses to build a version with no system disk', function () {
 });
 
 it('passes on the settings the image itself was built with', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion(
         ostype: 'win11',
         withVarstore: true,
@@ -213,7 +213,7 @@ it('passes on the settings the image itself was built with', function () {
  * power-on, long after the import that caused it.
  */
 it('allocates a fresh tpmstate volume when the profile asks for a TPM', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion(['tpm' => 'v2.0'], ostype: 'win11');
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)
@@ -228,7 +228,7 @@ it('allocates a fresh tpmstate volume when the profile asks for a TPM', function
 });
 
 it('gives a guest no tpmstate when the profile does not ask for one', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $version = makeImageVersion();
 
     $payload = capturedCreatePayload(fn () => app(ProxmoxServerClient::class)

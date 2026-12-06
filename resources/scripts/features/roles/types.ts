@@ -14,8 +14,6 @@ export type AdminPermission = App.Enums.Admin.AdminPermission
 export const adminPermissionLabels: Record<AdminPermission, string> = {
     'overview.read': 'Dashboard and updates',
     'audit-logs.read': 'Audit log',
-    'locations.read': 'View locations',
-    'locations.manage': 'Manage locations',
     'nodes.read': 'View nodes and storage',
     'nodes.manage': 'Manage nodes and storage',
     'servers.read': 'View servers',
@@ -64,8 +62,6 @@ export const adminPermissionGroups: AdminPermissionGroup[] = [
     {
         label: 'Infrastructure',
         permissions: [
-            'locations.read',
-            'locations.manage',
             'nodes.read',
             'nodes.manage',
             'anchors.read',

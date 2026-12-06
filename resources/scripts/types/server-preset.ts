@@ -41,7 +41,7 @@ export interface ServerPresetSettings {
      */
     imageGroupUuid: string | null
     imageUuid: string | null
-    startOnCompletion: boolean | null
+    shouldStartOnCompletion: boolean | null
 }
 
 export interface ServerPresetDisk {

@@ -16,6 +16,6 @@ export const Route = createFileRoute('/auth/(invite)/invite/$token')({
             .ensureQueryData(inviteQuery(params.token))
             .catch(() => null),
     staticData: {
-        title: 'Set up your account',
+        title: 'Accept invitation',
     },
 })

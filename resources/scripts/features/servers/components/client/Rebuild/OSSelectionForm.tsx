@@ -18,12 +18,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 
-import {
-    Field,
-    FieldDescription,
-    FieldGroup,
-    FieldTitle,
-} from '@/components/ui/Field'
+import { Field, FieldGroup, FieldTitle } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import { toast } from '@/components/ui/Toast'
@@ -37,7 +32,7 @@ const defaultValues: ReinstallServerInput = {
     imageUuid: '',
     accountPassword: '',
     accountPasswordConfirmation: '',
-    startOnCompletion: true,
+    shouldStartOnCompletion: true,
     provisionerFields: {},
 }
 
@@ -85,7 +80,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             reinstallServer(server.uuid, {
                 imageUuid: data.imageUuid,
                 accountPassword: data.accountPassword,
-                startOnCompletion: data.startOnCompletion,
+                shouldStartOnCompletion: data.shouldStartOnCompletion,
                 provisionerFields: data.provisionerFields,
             }),
         onSuccess: () => {
@@ -116,7 +111,10 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             const mapping = provisionerFieldErrorMapping(e)
             if (handleFormErrors(e, form.setError, mapping)) return
 
-            toast.add({ title: 'Failed to start installation.', type: 'error' })
+            toast.add({
+                title: "Couldn't start the installation.",
+                type: 'error',
+            })
         },
     })
 
@@ -163,7 +161,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         autoComplete={'new-password'}
                     />
                     <CheckboxForm
-                        name={'startOnCompletion'}
+                        name={'shouldStartOnCompletion'}
                         label={'Start the server when the install finishes'}
                         description={
                             'Leave it off to attach an ISO or change settings before the first boot.'
@@ -171,11 +169,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                     />
                 </FieldGroup>
 
-                <FieldDescription>
-                    Installation progress replaces this screen once it starts.
-                </FieldDescription>
-
-                <FormButton className={'w-full'}>
+                <FormButton className={'self-end'}>
                     Install operating system
                 </FormButton>
             </form>

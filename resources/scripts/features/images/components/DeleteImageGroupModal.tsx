@@ -44,7 +44,7 @@ const DeleteImageGroupModal = () => {
         },
         onError: () => {
             toast.add({
-                title: 'Failed to delete image group',
+                title: 'Couldn’t delete the image group.',
                 type: 'error',
             })
         },
@@ -60,18 +60,19 @@ const DeleteImageGroupModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete image group
+                        Delete {modalData?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this image group? This
-                        action cannot be undone.
+                        Deleting this image group also deletes its images and
+                        their versions. Servers already built from them keep
+                        running. This can’t be undone.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
                         render={
                             <Button
-                                variant={'outline'}
+                                variant={'ghost'}
                                 type={'button'}
                                 disabled={isMutating}
                             >
@@ -84,7 +85,7 @@ const DeleteImageGroupModal = () => {
                         loading={isMutating}
                         variant={'destructive'}
                     >
-                        Delete
+                        Delete image group
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

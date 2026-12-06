@@ -3,30 +3,30 @@ import {
     quotaBlockedReason,
     useBackupQuota,
 } from '@/features/servers/backups/api.ts'
-import BackupCard from '@/features/servers/components/client/Backups/BackupCard.tsx'
+import BackupQuota from '@/features/servers/components/client/Backups/BackupQuota.tsx'
+import BackupTable from '@/features/servers/components/client/Backups/BackupTable.tsx'
 import CreateBackupModal from '@/features/servers/components/client/Backups/CreateBackupModal.tsx'
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { IconCopy } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 
-import { Card } from '@/components/ui/Card'
-import {
-    CollectionErrorState,
-    SimpleEmptyState,
-} from '@/components/ui/EmptyStates'
-import { ItemGroup } from '@/components/ui/Item'
-import LengthAwarePaginator from '@/components/ui/Pagination/LengthAwarePaginator.tsx'
-import Skeleton from '@/components/ui/Skeleton.tsx'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import { PageToolbar } from '@/components/ui/PageToolbar'
+import { Heading } from '@/components/ui/Typography'
 
+/**
+ * The Backups tab. With backups: the title, the quota meters beside Create
+ * backup, and the table (Backups board). With none, the empty state is the
+ * whole page and has no title over it (Empty board).
+ */
 const BackupView = () => {
     const { page, setPage } = usePagination()
     const { serverUuid } = useParams({ strict: false }) as {
         serverUuid: string
     }
-    const { data, isLoading, isError, refetch } = useQuery(
+    const { data, isPlaceholderData, isError, refetch } = useQuery(
         backupQueries.list(serverUuid, { page })
     )
     const mutate = useQueryMutator<PaginatedBackups>(
@@ -34,73 +34,67 @@ const BackupView = () => {
     )
     const quota = useBackupQuota()
 
-    if (isLoading) {
-        return <Skeleton className={'h-96 w-full'} />
-    }
+    const create = (
+        <CreateBackupModal
+            serverUuid={serverUuid}
+            mutate={mutate}
+            blockedReason={quotaBlockedReason(quota)}
+        />
+    )
 
-    if (isError && !data) {
-        return (
-            <Card className={'py-6'}>
-                <CollectionErrorState onRetry={refetch} />
-            </Card>
-        )
-    }
-
-    if (!data || data?.items.length === 0) {
-        // An empty list means three different things, and the reason a server
-        // can't take a backup is exactly what an empty screen has to say. Only
-        // the last of these is an invitation, so only the last gets the action.
-        const state = quota?.isUnavailable
-            ? {
-                  title: 'Backups are not enabled',
-                  description:
-                      'This server has no backup slots allocated to it. Your administrator can add them.',
-              }
-            : quota?.hasNoStorage
-              ? {
-                    title: 'Backups are unavailable',
-                    description:
-                        'The node this server runs on has no storage configured for backups. Your administrator will need to add one.',
-                }
-              : {
-                    title: 'Backups',
-                    description:
-                        'Backups ensure the safety and availability of your server data by creating copies that can be easily restored in case of data loss or system failures.',
-                    canCreate: true,
-                }
-
-        return (
-            <Card className={'py-6'}>
+    if (data && data.pagination.total === 0) {
+        // An empty list means three different things, and why a server can't
+        // take a backup is what the empty page has to say. Only the last is
+        // an invitation, so only the last gets the action; a disabled button
+        // would imply a door that isn't there.
+        if (quota?.isUnavailable) {
+            return (
                 <SimpleEmptyState
-                    icon={IconCopy}
-                    title={state.title}
-                    description={state.description}
-                    action={
-                        // A disabled button implies a door that isn't there, so
-                        // the states nothing can be done about carry no action.
-                        state.canCreate && (
-                            <CreateBackupModal
-                                serverUuid={serverUuid}
-                                mutate={mutate}
-                                blockedReason={quotaBlockedReason(quota)}
-                            />
-                        )
-                    }
+                    page
+                    illustration={'backup'}
+                    title='Backups aren’t enabled'
+                    description='Your administrator can add backup slots to this server.'
                 />
-            </Card>
+            )
+        }
+
+        if (quota?.hasNoStorage) {
+            return (
+                <SimpleEmptyState
+                    page
+                    illustration={'backup'}
+                    title='Backups are unavailable'
+                    description='This server’s node has no backup storage. Your administrator can add one.'
+                />
+            )
+        }
+
+        return (
+            <SimpleEmptyState
+                page
+                illustration={'backup'}
+                title='No backups'
+                description='Create a backup of this server.'
+                action={create}
+            />
         )
     }
 
     return (
-        <LengthAwarePaginator page={page} data={data} onPageChange={setPage}>
-            {({ items }) => (
-                <ItemGroup className={'gap-3'}>
-                    {items.map(backup => (
-                        <BackupCard backup={backup} key={backup.uuid} />
-                    ))}
-                </ItemGroup>
-            )}
-        </LengthAwarePaginator>
+        <>
+            <Heading>Backups</Heading>
+            <PageToolbar actions={quota && !quota.isUnavailable && create}>
+                <BackupQuota />
+            </PageToolbar>
+            <BackupTable
+                data={data}
+                page={page}
+                onPageChange={setPage}
+                isPlaceholderData={isPlaceholderData}
+                isError={isError}
+                onRetry={refetch}
+            />
+        </>
     )
 }
 

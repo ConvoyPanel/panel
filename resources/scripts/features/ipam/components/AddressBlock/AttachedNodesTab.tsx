@@ -12,24 +12,40 @@ import {
     PaginatedNetworkInterfaces,
 } from '@/types/network-interface.ts'
 import { Node } from '@/types/node.ts'
-import { cn } from '@/utils'
+import { IconServer } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 
-import { Badge } from '@/components/ui/Badge.tsx'
-import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { TabsContent } from '@/components/ui/Tabs'
+
+/** The node's mark and name, as the Nodes list draws them. */
+const NodeName = ({ node }: { node: Node | undefined }) => (
+    <span className={'flex min-w-0 items-center gap-2.5'}>
+        <span
+            aria-hidden
+            className={
+                'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+            }
+        >
+            <IconServer className={'size-4'} stroke={1.75} />
+        </span>
+        {node && (
+            <Link
+                className={
+                    'text-foreground truncate font-medium underline-offset-4 hover:underline'
+                }
+                to='/admin/nodes/$nodeId'
+                params={{ nodeId: String(node.id) }}
+            >
+                {node.displayName}
+            </Link>
+        )}
+    </span>
+)
 
 const AttachedNodesTab = () => {
     const { queryParams, tableProps } = useDataTable()
@@ -56,35 +72,31 @@ const AttachedNodesTab = () => {
 
     const columns: ColumnDef<NetworkInterface>[] = [
         {
-            header: 'Interface',
-            accessorKey: 'name',
-            meta: {
-                skeletonWidth: '5rem',
-            },
-        },
-        {
             header: 'Node',
             accessorKey: 'node.displayName',
             enableHiding: false,
-            meta: {
-                skeletonWidth: '5rem',
-            },
-            cell: ({ row }) => (
-                <Link
-                    className={cn(buttonVariants({ variant: 'link' }), 'px-0')}
-                    to='/admin/nodes/$nodeId'
-                    params={{ nodeId: String(row.original.node?.id) }}
-                >
-                    {row.original.node?.displayName}
-                </Link>
-            ),
+            meta: { skeletonWidth: '6rem' },
+            cell: ({ row }) => <NodeName node={row.original.node} />,
         },
         {
             header: 'FQDN',
             accessorKey: 'node.fqdn',
-            meta: {
-                skeletonWidth: '7rem',
-            },
+            meta: { skeletonWidth: '8rem' },
+            cell: ({ row }) => (
+                <span className={'text-muted-foreground'}>
+                    {row.original.node?.fqdn}
+                </span>
+            ),
+        },
+        {
+            header: 'Interface',
+            accessorKey: 'name',
+            meta: { skeletonWidth: '3rem' },
+            cell: ({ row }) => (
+                <span className={'text-muted-foreground'}>
+                    {row.original.name}
+                </span>
+            ),
         },
         actionsColumn<NetworkInterface>(({ row }) =>
             renderActions(row.original)
@@ -96,6 +108,7 @@ const AttachedNodesTab = () => {
             <DataTable
                 paginated
                 searchable
+                searchPlaceholder={'Search nodes'}
                 toolbar
                 data={data}
                 columns={columns}
@@ -104,47 +117,31 @@ const AttachedNodesTab = () => {
                 onRetry={refetch}
                 mobileRow={row => {
                     const networkInterface = row.original
-                    const node = networkInterface.node
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemContent className={'min-w-0'}>
-                                <ItemTitle className={'w-full min-w-0'}>
-                                    {/* buttonVariants is inline-flex shrink-0, so
-                                        `truncate` on the link itself neither shrinks
-                                        nor ellipsises — the text has to truncate in
-                                        an inner span. */}
-                                    <Link
-                                        className={cn(
-                                            buttonVariants({ variant: 'link' }),
-                                            'h-auto max-w-full min-w-0 shrink p-0'
-                                        )}
-                                        to='/admin/nodes/$nodeId'
-                                        params={{ nodeId: String(node?.id) }}
-                                    >
-                                        <span className={'truncate'}>
-                                            {node?.displayName}
-                                        </span>
-                                    </Link>
-                                </ItemTitle>
-                                <ItemDescription
-                                    className={'block truncate text-nowrap'}
+                        <div
+                            role={'listitem'}
+                            className={'flex items-center gap-3 py-3 pr-2 pl-4'}
+                        >
+                            <div
+                                className={'flex min-w-0 flex-1 flex-col gap-1'}
+                            >
+                                <NodeName node={networkInterface.node} />
+                                <span
+                                    className={
+                                        'text-hint text-muted-foreground truncate'
+                                    }
                                 >
-                                    {node?.fqdn}
-                                </ItemDescription>
-                                <Badge
-                                    variant={'secondary'}
-                                    className={'w-fit font-mono'}
-                                >
-                                    {networkInterface.name}
-                                </Badge>
-                            </ItemContent>
-                            <ItemActions>
-                                <Actions>
-                                    {renderActions(networkInterface)}
-                                </Actions>
-                            </ItemActions>
-                        </Item>
+                                    {[
+                                        networkInterface.node?.fqdn,
+                                        networkInterface.name,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </span>
+                            </div>
+                            <Actions>{renderActions(networkInterface)}</Actions>
+                        </div>
                     )
                 }}
                 rightActions={<AttachNodeModal mutate={mutate} />}

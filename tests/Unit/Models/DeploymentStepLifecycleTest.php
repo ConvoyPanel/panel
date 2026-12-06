@@ -11,13 +11,13 @@ use App\Models\DeploymentStep;
  */
 function makeStep(DeploymentStatus $status = DeploymentStatus::PENDING): DeploymentStep
 {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $deployment = Deployment::create([
         'server_id' => $server->id,
         'type' => DeploymentType::INSTALL,
         'status' => DeploymentStatus::PENDING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
 

@@ -22,7 +22,7 @@ class ISOEloquentData extends Data
         public bool $isHosted,
         public ?string $sha256,
         public ?int $size,
-        public bool $hidden,
+        public bool $isAdminOnly,
         public CarbonImmutable $createdAt,
     ) {}
 
@@ -36,7 +36,7 @@ class ISOEloquentData extends Data
             isHosted: $iso->isHosted(),
             sha256: $iso->sha256,
             size: $iso->getRawOriginal('size') !== null ? (int) $iso->size : null,
-            hidden: (bool) $iso->hidden,
+            isAdminOnly: (bool) $iso->is_admin_only,
             createdAt: CarbonImmutable::parse($iso->created_at),
         );
     }

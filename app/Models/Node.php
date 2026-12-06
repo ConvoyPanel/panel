@@ -10,6 +10,7 @@ use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
 use App\Support\Anchor\AnchorSnippetProtocol;
+use App\Support\NodeTags;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -20,10 +21,11 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
 /**
  * @property int $id
- * @property int $location_id
+ * @property list<string> $tags
  * @property string $display_name
  * @property string $name
- * @property bool $verify_tls
+ * @property bool $should_verify_tls
+ * @property string|null $tls_ca
  * @property NodeStatus $status
  * @property ConnectionErrorCode|null $status_code
  * @property string|null $status_message
@@ -81,11 +83,16 @@ class Node extends Model
      */
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'tags' => '[]',
+    ];
+
     public static array $validationRules = [
-        'location_id' => 'required|integer|exists:locations,id',
         'display_name' => 'required|string|max:191',
         'name' => 'required|string|max:191',
-        'verify_tls' => 'sometimes|boolean',
+        'should_verify_tls' => 'sometimes|boolean',
+        'tls_ca' => 'sometimes|nullable|string|max:65536',
         'fqdn' => 'required|string|max:191',
         'token_id' => 'required|string|max:191',
         'token_secret' => 'required|string|max:191',
@@ -115,10 +122,15 @@ class Node extends Model
      *
      * @return array<string, string>
      */
+    public static function getRules(): array
+    {
+        return [...parent::getRules(), ...NodeTags::rules()];
+    }
+
     protected function casts(): array
     {
         return [
-            'verify_tls' => 'boolean',
+            'should_verify_tls' => 'boolean',
             'agent_secret' => 'encrypted',
             'agent_enrollment_expires_at' => 'datetime',
             'agent_enrolled_at' => 'datetime',
@@ -126,6 +138,7 @@ class Node extends Model
             'agent_protocol_min' => 'integer',
             'agent_protocol_max' => 'integer',
             'agent_capabilities' => 'array',
+            'tags' => 'array',
             'agent_reported_facts' => 'array',
             'memory' => 'integer',
             'token_secret' => 'encrypted',
@@ -203,17 +216,6 @@ class Node extends Model
                 'id',                     // address_blocks.id
             ],
         );
-    }
-
-    /**
-     * Gets the location associated with a node.
-     */
-    /**
-     * @return BelongsTo<Location, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(Location::class);
     }
 
     /**

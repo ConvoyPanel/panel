@@ -3,7 +3,6 @@ import { useFormContext } from 'react-hook-form'
 
 import {
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -45,9 +44,17 @@ const VlanPicker = ({ networkInterface }: Props) => {
     const isTrunk = networkInterface?.isVlanAware ?? false
     const disabled = !isTrunk || vlans.length === 0
 
+    // What the server gets when no VLAN is picked: the bridge's own tag.
     const inheritLabel = networkInterface?.vlanTag
-        ? `Inherit bridge default (VLAN ${networkInterface.vlanTag})`
-        : 'No VLAN'
+        ? `Bridge default (VLAN ${networkInterface.vlanTag})`
+        : 'Untagged'
+
+    // Shown in place of a choice when there is none to make.
+    const placeholder = !networkInterface
+        ? 'No VLAN'
+        : isTrunk && vlans.length === 0
+          ? 'No VLANs declared'
+          : inheritLabel
 
     // Passed to `Select` as well as rendered: Base UI resolves the trigger's
     // label from this list, and without it the raw value (the sentinel) shows.
@@ -55,28 +62,10 @@ const VlanPicker = ({ networkInterface }: Props) => {
         { value: INHERIT, label: inheritLabel },
         ...vlans.map(vlan => ({
             value: String(vlan.tag),
-            label: (
-                <span
-                    className={'flex w-full items-center justify-between gap-2'}
-                >
-                    <span>VLAN {vlan.tag}</span>
-                    <span className={'text-muted-foreground text-xs'}>
-                        {vlan.name ?? 'Unnamed'}
-                    </span>
-                </span>
-            ),
+            label: `VLAN ${vlan.tag}`,
         })),
     ]
-
-    const description = !networkInterface
-        ? 'Select a network interface first.'
-        : !isTrunk
-          ? `${networkInterface.name} is not VLAN-aware, so servers on it are untagged.`
-          : vlans.length === 0
-            ? // The dead end the strict rule creates: a freshly configured trunk
-              // has nothing to choose from until someone declares a VLAN.
-              `No VLANs declared on ${networkInterface.name}. Declare one on the node's Network page first.`
-            : 'Optional. Leave on the default to inherit the bridge.'
+    const names = new Map(vlans.map(vlan => [String(vlan.tag), vlan.name]))
 
     return (
         <FormField
@@ -91,26 +80,43 @@ const VlanPicker = ({ networkInterface }: Props) => {
                             field.onChange(value === INHERIT ? '' : value)
                         }
                         value={
-                            field.value === '' || field.value == null
-                                ? INHERIT
-                                : String(field.value)
+                            disabled
+                                ? null
+                                : field.value === '' || field.value == null
+                                  ? INHERIT
+                                  : String(field.value)
                         }
                         disabled={disabled}
                     >
                         <FormControl>
                             <SelectTrigger className={'w-full'}>
-                                <SelectValue placeholder={inheritLabel} />
+                                <SelectValue placeholder={placeholder} />
                             </SelectTrigger>
                         </FormControl>
                         <SelectContent>
                             {items.map(item => (
                                 <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
+                                    <span
+                                        className={
+                                            'flex w-full items-center justify-between gap-2'
+                                        }
+                                    >
+                                        <span>{item.label}</span>
+                                        {item.value !== INHERIT && (
+                                            <span
+                                                className={
+                                                    'text-hint text-muted-foreground'
+                                                }
+                                            >
+                                                {names.get(item.value) ??
+                                                    'Unnamed'}
+                                            </span>
+                                        )}
+                                    </span>
                                 </SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
-                    <FormDescription>{description}</FormDescription>
                     <FormMessage />
                 </FormItem>
             )}

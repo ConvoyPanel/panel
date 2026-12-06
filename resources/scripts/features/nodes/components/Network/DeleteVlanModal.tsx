@@ -46,7 +46,7 @@ const DeleteVlanModal = () => {
                 toast.add({ title: 'VLAN deleted', type: 'success' })
                 close()
             } catch (e) {
-                let message = 'Deletion failed'
+                let message = 'Couldn’t delete the VLAN.'
 
                 if (e instanceof AxiosError && e.response?.data.message) {
                     message = e.response.data.message
@@ -62,14 +62,14 @@ const DeleteVlanModal = () => {
     const servers = vlan?.serversCount ?? 0
     const inUse = servers > 0
     const subject =
-        servers === 1 ? 'The 1 server keeps' : `All ${servers} servers keep`
+        servers === 1 ? 'Its server keeps' : `Its ${servers} servers keep`
 
     return (
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete VLAN {vlan?.tag}
+                        Delete VLAN {vlan?.tag}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {inUse
@@ -77,13 +77,13 @@ const DeleteVlanModal = () => {
                                  losing connectivity: the tag lives on the
                                  servers, so nothing about their networking
                                  changes. Only the name goes away. */
-                              `This only removes the name. ${subject} tag ${vlan?.tag}, and the VLAN stays listed as undeclared.`
-                            : 'Nothing is using this VLAN. It will disappear from the list.'}
+                              `Deleting this VLAN only removes its name. ${subject} tag ${vlan?.tag}, and the VLAN stays listed as undeclared.`
+                            : 'Deleting this VLAN removes it from Convoy. No servers use it.'}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogFooter className={'mt-4'}>
+                <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         autoFocus
@@ -95,7 +95,7 @@ const DeleteVlanModal = () => {
                             submit(networkInterface.id, vlan)
                         }
                     >
-                        Delete
+                        Delete VLAN
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

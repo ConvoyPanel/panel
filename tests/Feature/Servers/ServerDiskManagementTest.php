@@ -17,7 +17,7 @@ function fakeProxmoxWithStorage(array $overrides = []): void
 }
 
 it('lists a server\'s disks ordered by index', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0]);
     ServerDisk::factory()->for($server)->secondary()->create(['disk_index' => 1]);
 
@@ -31,7 +31,7 @@ it('lists a server\'s disks ordered by index', function () {
 
 it('adds a secondary disk and allocates it on Proxmox', function () {
     fakeProxmoxWithStorage();
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $storage = Storage::factory()->create(['name' => 'fast-nvme']);
     $node->storages()->attach($storage);
 
@@ -59,7 +59,7 @@ it('grows a secondary disk that is already on the VM', function () {
         serverConfigFixture(['scsi1' => 'nvme:vm-1-disk-1,size=10G']),
         200,
     )]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $storage = Storage::factory()->create(['name' => 'nvme']);
     $disk = ServerDisk::factory()->for($server)->for($storage)->secondary()->create([
         'size' => 10 * BYTES_PER_GIB,
@@ -80,7 +80,7 @@ it('grows a secondary disk that is already on the VM', function () {
 
 it('updates only the row when a pending (unbuilt) disk is resized', function () {
     fakeProxmoxWithStorage();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->secondary()->create([
         'size' => 10 * BYTES_PER_GIB,
         'interface' => null,
@@ -98,7 +98,7 @@ it('updates only the row when a pending (unbuilt) disk is resized', function () 
 
 it('rejects shrinking a disk', function () {
     fakeProxmoxWithStorage();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->secondary()->create([
         'size' => 20 * BYTES_PER_GIB,
         'interface' => 'scsi1',
@@ -114,7 +114,7 @@ it('rejects shrinking a disk', function () {
 
 it('rejects resizing the primary disk', function () {
     fakeProxmoxWithStorage();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->create([
         'is_primary' => true,
         'size' => 20 * BYTES_PER_GIB,
@@ -151,7 +151,7 @@ it('removes a secondary disk, detaching and purging its volume', function () {
         },
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $storage = Storage::factory()->create(['name' => 'nvme']);
     $disk = ServerDisk::factory()->for($server)->for($storage)->secondary()->create([
         'size' => 10 * BYTES_PER_GIB,
@@ -172,7 +172,7 @@ it('removes a secondary disk, detaching and purging its volume', function () {
 
 it('removes an unbuilt secondary disk without touching Proxmox', function () {
     fakeProxmox();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->secondary()->create([
         'interface' => null,
     ]);
@@ -187,7 +187,7 @@ it('removes an unbuilt secondary disk without touching Proxmox', function () {
 
 it('rejects removing the primary disk', function () {
     fakeProxmox();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->create([
         'is_primary' => true,
         'interface' => 'scsi0',
@@ -203,8 +203,8 @@ it('rejects removing the primary disk', function () {
 
 it('scopes the disk to its server (cross-server is a 404)', function () {
     fakeProxmoxWithStorage();
-    [, , , $serverA] = createServerModel();
-    [, , , $serverB] = createServerModel();
+    [, , $serverA] = createServerModel();
+    [, , $serverB] = createServerModel();
     $diskB = ServerDisk::factory()->for($serverB)->secondary()->create([
         'size' => 10 * BYTES_PER_GIB,
         'interface' => 'scsi1',
@@ -218,7 +218,7 @@ it('scopes the disk to its server (cross-server is a 404)', function () {
 });
 
 it('forbids a non-admin from managing disks', function () {
-    [$owner, , , $server] = createServerModel();
+    [$owner, , $server] = createServerModel();
     $storage = Storage::factory()->create();
 
     $this->actingAs($owner)

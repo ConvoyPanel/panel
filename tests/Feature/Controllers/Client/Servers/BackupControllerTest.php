@@ -29,11 +29,11 @@ function testCreateBackup(
             '*' => Http::response(['data' => 'upid'], 200),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
             $user = User::factory()->create([
-                'root_admin' => $secondUserIsAdmin,
+                'is_root_admin' => $secondUserIsAdmin,
             ]);
         }
 
@@ -68,11 +68,11 @@ function testRestoreBackups(
     return function () use ($useSecondUser, $secondUserIsAdmin) {
         fakeStoppedServer();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
             $user = User::factory()->create([
-                'root_admin' => $secondUserIsAdmin,
+                'is_root_admin' => $secondUserIsAdmin,
             ]);
         }
 
@@ -106,11 +106,11 @@ function testDeleteBackups(
             '*' => Http::response(['data' => 'dummy-upid'], 200),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
             $user = User::factory()->create([
-                'root_admin' => $secondUserIsAdmin,
+                'is_root_admin' => $secondUserIsAdmin,
             ]);
         }
 
@@ -140,7 +140,7 @@ it('persists the requested backup lock', function () {
         '*' => Http::response(['data' => 'upid'], 200),
     ]);
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/backups",
@@ -176,7 +176,7 @@ it('can delete backups', testDeleteBackups());
  */
 describe('other servers', function () {
     beforeEach(function () {
-        [$_, $_, $_, $server] = createServerModel();
+        [$_, $_, $server] = createServerModel();
 
         // Restorable and unlocked, so a passing test can only mean the request
         // was rejected on ownership rather than on the backup's own state.
@@ -190,7 +190,7 @@ describe('other servers', function () {
     it("can't restore another's backup", function () {
         fakeStoppedServer();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $response = $this->actingAs($user)->postJson(
             "/api/client/servers/{$server->uuid}/backups/{$this->backup->uuid}/restore",
@@ -208,7 +208,7 @@ describe('other servers', function () {
             '*' => Http::response(['data' => 'upid'], 200),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $response = $this->actingAs($user)->deleteJson(
             "/api/client/servers/{$server->uuid}/backups/{$this->backup->uuid}",
@@ -228,7 +228,7 @@ describe('other servers', function () {
  */
 describe('another server owned by the same user', function () {
     beforeEach(function () {
-        [$user, $_, $node, $server] = createServerModel();
+        [$user, $node, $server] = createServerModel();
 
         $this->user = $user;
         $this->server = $server;
@@ -294,7 +294,7 @@ describe('unauthorized users', function () {
 
 describe('index quota totals', function () {
     it('reports count and size across every non-failed backup, not just the page', function () {
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         Backup::factory()->count(2)->create([
             'server_id' => $server->id,

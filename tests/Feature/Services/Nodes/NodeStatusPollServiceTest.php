@@ -6,7 +6,6 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -28,7 +27,7 @@ beforeEach(function () {
     // never polls anything reads the last test's guests.
     Cache::flush();
 
-    $this->node = Node::factory()->for(Location::factory())->create();
+    $this->node = Node::factory()->create();
     $this->service = app(NodeStatusPollService::class);
 
     /*
@@ -515,7 +514,7 @@ it('records what Proxmox says about a registered storage', function () {
     // this node's link, because capacity is observed per mount.
     expect($storage->refresh())
         ->pve_type->toBe('lvmthin')
-        ->pve_shared->toBeFalse()
+        ->is_pve_shared->toBeFalse()
         ->pve_content->toBe('images,rootdir');
 
     $link = linkFor($this->node, $storage);
@@ -611,7 +610,7 @@ it('identifies a Proxmox Backup Server datastore by its type alone', function ()
 
     expect($storage->refresh())
         ->pve_type->toBe('pbs')
-        ->pve_shared->toBeTrue()
+        ->is_pve_shared->toBeTrue()
         ->pve_content->toBe('backup');
 });
 
@@ -649,7 +648,7 @@ it('keeps the last known capacity when a storage stops reporting', function () {
 it('leaves storages registered on another node alone', function () {
     $mine = Storage::factory()->create(['name' => 'shared-name']);
     $theirs = Storage::factory()->create(['name' => 'shared-name']);
-    $otherNode = Node::factory()->for(Location::factory())->create();
+    $otherNode = Node::factory()->create();
     $this->node->storages()->attach($mine);
     $otherNode->storages()->attach($theirs);
 
@@ -776,7 +775,7 @@ it('attaches a shared pool to every clustered node Proxmox reports it on', funct
         'fingerprint' => 'FF:00',
         'member_names' => [$this->node->name, 'pve-2'],
     ]);
-    $peer = Node::factory()->for(Location::factory())->create([
+    $peer = Node::factory()->create([
         'name' => 'pve-2',
         'cluster_id' => $cluster->id,
     ]);
@@ -808,7 +807,7 @@ it('never links a local storage that merely shares a name', function () {
         'fingerprint' => 'FF:00',
         'member_names' => [$this->node->name, 'pve-2'],
     ]);
-    $peer = Node::factory()->for(Location::factory())->create([
+    $peer = Node::factory()->create([
         'name' => 'pve-2',
         'cluster_id' => $cluster->id,
     ]);
@@ -838,7 +837,7 @@ it('does not link a shared pool onto a node in another cluster', function () {
     // A stranger whose node name collides with a member of this cluster --
     // the strongest version of the trap, and why peers are resolved through
     // the scope rather than by name alone.
-    $stranger = Node::factory()->for(Location::factory())->create([
+    $stranger = Node::factory()->create([
         'name' => 'pve-2',
         'cluster_id' => Cluster::factory()->create([
             'name' => 'somewhere-else',
@@ -890,7 +889,7 @@ it('folds per-node rows into one definition when the cluster is discovered', fun
     $myScope = Cluster::factory()->standalone()->create();
     $peerScope = Cluster::factory()->standalone()->create();
     $this->node->forceFill(['cluster_id' => $myScope->id])->save();
-    $peer = Node::factory()->for(Location::factory())->create([
+    $peer = Node::factory()->create([
         'name' => 'pve-2',
         'cluster_id' => $peerScope->id,
     ]);
@@ -1000,7 +999,7 @@ it('severs a confirmed link the cluster no longer reports', function () {
         'member_names' => [$this->node->name, 'pve-2'],
     ]);
     $this->node->forceFill(['cluster_id' => $cluster->id])->save();
-    $peer = Node::factory()->for(Location::factory())->create([
+    $peer = Node::factory()->create([
         'name' => 'pve-2',
         'cluster_id' => $cluster->id,
     ]);
@@ -1029,8 +1028,8 @@ it('leaves links alone when unconfirmed or when the member is not vouched for', 
         'member_names' => [$this->node->name, 'pve-2', 'pve-3'],
     ]);
     $this->node->forceFill(['cluster_id' => $cluster->id])->save();
-    $fresh = Node::factory()->for(Location::factory())->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
-    $down = Node::factory()->for(Location::factory())->create(['name' => 'pve-3', 'cluster_id' => $cluster->id]);
+    $fresh = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
+    $down = Node::factory()->create(['name' => 'pve-3', 'cluster_id' => $cluster->id]);
 
     $storage = Storage::factory()->create(['name' => 'nfs-a', 'cluster_id' => $cluster->id]);
     // An operator's fresh registration PVE has not acknowledged yet: their

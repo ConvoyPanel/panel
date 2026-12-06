@@ -1,5 +1,3 @@
-import { IconSearch } from '@tabler/icons-react'
-
 import { Button } from '@/components/ui/Button'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 
@@ -15,9 +13,9 @@ interface Props {
  */
 const DataTableFilteredEmpty = ({ onClear }: Props) => (
     <SimpleEmptyState
-        icon={IconSearch}
+        illustration={'search'}
         title={'No matching results'}
-        description={'No records match your current search or filters.'}
+        description={'Change the search or clear the filters.'}
         action={
             <Button variant={'outline'} onClick={onClear}>
                 Clear filters

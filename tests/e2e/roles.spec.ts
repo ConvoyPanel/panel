@@ -5,27 +5,29 @@ import { ROLE_PREFIX, storageState, users } from './support/users'
 
 test.describe.configure({ mode: 'serial' })
 
-/** What the limited role grants, and the admin nav items that should follow from it. */
-const PERMISSIONS = [
-    'overview.read',
-    'image-groups.read',
-    'users.read',
-    'users.manage',
-]
+/**
+ * What the limited role grants, each with the label of its checkbox in the role
+ * dialog, and the admin nav items that should follow from it.
+ */
+const PERMISSIONS: Record<string, string> = {
+    'overview.read': 'Dashboard and updates',
+    'image-groups.read': 'View images',
+    'users.read': 'View accounts',
+    'users.manage': 'Manage accounts and roles',
+}
 const VISIBLE = ['Dashboard', 'Images', 'Users', 'Roles']
 const HIDDEN = [
-    'Locations',
     'Nodes',
     'Servers',
     'ISOs',
-    'API Tokens',
-    'Audit Log',
+    'API tokens',
+    'Audit log',
     'Settings',
 ]
 
 const ROLE_NAME = `${ROLE_PREFIX}Image support ${Date.now()}`
 
-const adminNav = (page: Page) => page.getByRole('navigation').first()
+const adminNav = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 
 test.describe('as the superadmin', () => {
     test.use({ storageState: storageState('superadmin') })
@@ -36,12 +38,12 @@ test.describe('as the superadmin', () => {
         await page.goto('/admin/roles')
         await page.getByRole('button', { name: 'Add role' }).click()
 
-        const dialog = page.getByRole('dialog')
+        const dialog = page.getByRole('dialog', { name: 'Add role' })
         await dialog.getByLabel('Name').fill(ROLE_NAME)
-        for (const permission of PERMISSIONS) {
+        for (const label of Object.values(PERMISSIONS)) {
             await dialog
-                .locator(`label[for="permission-${permission}"]`)
-                .click()
+                .getByRole('checkbox', { name: label, exact: true })
+                .check()
         }
 
         const created = page.waitForResponse(
@@ -55,6 +57,9 @@ test.describe('as the superadmin', () => {
         expect(response.status()).toBe(201)
         const body = await response.json()
         const role = body.data ?? body
+        expect([...role.permissions].sort()).toEqual(
+            Object.keys(PERMISSIONS).sort()
+        )
         await expect(page.getByText('Role created')).toBeVisible()
 
         const assigned = await assignRole(page, users.user, role.id)
@@ -67,7 +72,10 @@ test.describe('as the superadmin', () => {
         await page.goto('/admin/roles')
         await page.getByRole('button', { name: 'Add role' }).click()
 
-        const popup = page.locator('[data-slot="dialog-content"]')
+        // The popup is the dialog's scroll container.
+        const popup = page.getByRole('dialog', { name: 'Add role' })
+        // The label, not the checkbox: a label click focuses the control it
+        // points at, which is what used to scroll the dialog.
         const label = popup.locator(
             'label[for="permission-image-groups.manage"]'
         )
@@ -94,7 +102,7 @@ test.describe('as the superadmin', () => {
         await label.click()
 
         await expect(
-            popup.getByRole('checkbox', { name: 'Manage images' })
+            popup.getByRole('checkbox', { name: 'Manage images', exact: true })
         ).toBeChecked()
         await nextFrame()
         expect(await scrolls.jsonValue()).toEqual([])
@@ -132,7 +140,7 @@ test.describe('as the plain user holding the limited role', () => {
 
         for (const url of [
             '/api/admin/nodes',
-            '/api/admin/locations',
+            '/api/admin/isos',
             '/api/admin/servers',
             '/api/admin/settings/permissions',
         ]) {

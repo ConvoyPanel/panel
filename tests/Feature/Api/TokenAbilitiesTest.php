@@ -12,7 +12,7 @@ use App\Services\Api\CreateApplicationTokenService;
  */
 function scopedToken(array $abilities): string
 {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)->handle($admin, 'scoped', $abilities)->plainTextToken;
 }
@@ -23,16 +23,16 @@ function callApp(string $token, string $method, string $uri)
 }
 
 it('allows a read-scoped token to read its resource', function () {
-    callApp(scopedToken(['locations:read']), 'GET', '/api/application/locations')->assertOk();
+    callApp(scopedToken(['isos:read']), 'GET', '/api/application/isos')->assertOk();
 });
 
 it('denies a read-scoped token from writing its resource', function () {
     // Ability is checked before validation, so the empty POST 403s on the ability, not the body.
-    callApp(scopedToken(['locations:read']), 'POST', '/api/application/locations')->assertForbidden();
+    callApp(scopedToken(['isos:read']), 'POST', '/api/application/isos')->assertForbidden();
 });
 
 it('denies a token from a resource it has no ability for', function () {
-    callApp(scopedToken(['locations:read']), 'GET', '/api/application/nodes')->assertForbidden();
+    callApp(scopedToken(['isos:read']), 'GET', '/api/application/nodes')->assertForbidden();
 });
 
 it('treats write as implying read for the same resource', function () {
@@ -41,12 +41,12 @@ it('treats write as implying read for the same resource', function () {
 
 it('lets a wildcard token reach everything', function () {
     $token = scopedToken(['*']);
-    callApp($token, 'GET', '/api/application/locations')->assertOk();
+    callApp($token, 'GET', '/api/application/isos')->assertOk();
     callApp($token, 'GET', '/api/application/nodes')->assertOk();
 });
 
 it('stores the requested abilities when minting a token', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson('/api/admin/tokens', ['name' => 'scoped', 'abilities' => ['servers:read', 'nodes:write']])
@@ -57,7 +57,7 @@ it('stores the requested abilities when minting a token', function () {
 });
 
 it('rejects an unknown ability at mint time', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson('/api/admin/tokens', ['name' => 'bad', 'abilities' => ['bogus:read']])

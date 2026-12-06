@@ -26,7 +26,7 @@ class MediaRequest extends BaseApiRequest
             return false;
         }
 
-        return ! $iso->hidden || $this->user()->isAdmin();
+        return ! $iso->is_admin_only || $this->user()->isAdmin();
     }
 
     public function rules(): array

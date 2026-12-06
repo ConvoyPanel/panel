@@ -5,6 +5,10 @@ import type { UseFormSetValue } from 'react-hook-form'
  * The create form's shape as far as presets are concerned. Ids are strings
  * because that is what the pickers bind to; `imageGroupId` exists only to
  * filter the image list and is not part of the create payload.
+ *
+ * The form holds memory, disk, bandwidth and backup storage in GiB; a preset
+ * stores them in MiB (ServerPresetSettingsData), so both directions convert.
+ * -1 (no limit) passes through either way.
  */
 export interface PresetFormValues {
     nodeId?: string
@@ -25,7 +29,7 @@ export interface PresetFormValues {
     shouldCreateVm?: boolean
     imageGroupId?: string
     imageUuid?: string
-    startOnCompletion?: boolean
+    shouldStartOnCompletion?: boolean
 }
 
 /** `''`, null and undefined all mean "the operator left this alone". */
@@ -36,6 +40,17 @@ const numberOrNull = (value: unknown): number | null => {
 
     return Number.isFinite(parsed) ? parsed : null
 }
+
+/** The form's GiB as the preset's MiB. */
+const mibOrNull = (gib: unknown): number | null => {
+    const value = numberOrNull(gib)
+
+    return value == null || value === -1 ? value : Math.round(value * 1024)
+}
+
+/** The preset's MiB as the form's GiB, to the nearest MiB. */
+const toGib = (mib: number | null): number | null =>
+    mib == null || mib === -1 ? mib : Math.round((mib / 1024) * 1000) / 1000
 
 const stringOrNull = (value: unknown): string | null =>
     typeof value === 'string' && value !== '' ? value : null
@@ -72,12 +87,12 @@ export const presetSettingsFromForm = (
         nodeId,
         storageId: nodeId == null ? null : numberOrNull(values.storageId),
         cpu: numberOrNull(values.cpu),
-        memory: numberOrNull(values.memory),
-        disk: numberOrNull(values.disk),
-        bandwidth: numberOrNull(values.bandwidth),
+        memory: mibOrNull(values.memory),
+        disk: mibOrNull(values.disk),
+        bandwidth: mibOrNull(values.bandwidth),
         speedLimit: numberOrNull(values.speedLimit),
         backupCount: numberOrNull(values.backupCount),
-        backupSize: numberOrNull(values.backupSize),
+        backupSize: mibOrNull(values.backupSize),
         disks: disks && disks.length > 0 ? disks : null,
         networkInterfaceId:
             nodeId == null ? null : numberOrNull(values.networkInterfaceId),
@@ -88,7 +103,7 @@ export const presetSettingsFromForm = (
         shouldCreateVm: values.shouldCreateVm ?? null,
         imageGroupUuid: stringOrNull(values.imageGroupId),
         imageUuid: stringOrNull(values.imageUuid),
-        startOnCompletion: values.startOnCompletion ?? null,
+        shouldStartOnCompletion: values.shouldStartOnCompletion ?? null,
     }
 }
 
@@ -119,12 +134,12 @@ export const applyPresetSettings = (
     set('storageId', settings.storageId?.toString())
 
     set('cpu', settings.cpu)
-    set('memory', settings.memory)
-    set('disk', settings.disk)
-    set('bandwidth', settings.bandwidth)
+    set('memory', toGib(settings.memory))
+    set('disk', toGib(settings.disk))
+    set('bandwidth', toGib(settings.bandwidth))
     set('speedLimit', settings.speedLimit)
     set('backupCount', settings.backupCount)
-    set('backupSize', settings.backupSize)
+    set('backupSize', toGib(settings.backupSize))
 
     set(
         'disks',
@@ -143,7 +158,7 @@ export const applyPresetSettings = (
     set('shouldCreateVm', settings.shouldCreateVm)
     set('imageGroupId', settings.imageGroupUuid)
     set('imageUuid', settings.imageUuid)
-    set('startOnCompletion', settings.startOnCompletion)
+    set('shouldStartOnCompletion', settings.shouldStartOnCompletion)
 }
 
 /**

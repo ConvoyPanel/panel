@@ -6,8 +6,10 @@ const AlertDialogFooter = ({
     ...props
 }: HTMLAttributes<HTMLDivElement>) => (
     <div
+        data-slot={'alert-dialog-footer'}
+        // DialogFooter's row: Cancel, then the confirming action.
         className={cn(
-            'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
+            'flex flex-wrap items-center justify-end gap-2 pt-1',
             className
         )}
         {...props}

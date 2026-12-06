@@ -1,6 +1,5 @@
 import type { Passkey } from '@/features/account/types.ts'
 import CredentialCard from '@/features/users/components/Security/CredentialCard.tsx'
-import CredentialRow from '@/features/users/components/Security/CredentialRow.tsx'
 import {
     revokeUserPasskey,
     useUserPasskeys,
@@ -15,50 +14,44 @@ interface Props {
 }
 
 const PasskeysCard = ({ userId }: Props) => {
-    const { data: passkeys, isLoading, isError, refetch } = useUserPasskeys(userId)
+    const {
+        data: passkeys,
+        isLoading,
+        isError,
+        refetch,
+    } = useUserPasskeys(userId)
 
     const revoke = useCredentialRevocation<Passkey>({
         queryKey: userCredentialQueries.passkeys(userId).queryKey,
         remove: passkey => revokeUserPasskey(userId, passkey.id),
-        question: 'Revoke passkey?',
+        question: passkey => `Revoke ${passkey.name}?`,
         successTitle: 'Passkey revoked',
-        errorTitle: 'Failed to revoke passkey',
-        nameOf: passkey => `The passkey “${passkey.name}”`,
+        errorTitle: "Couldn't revoke the passkey",
+        nameOf: () => 'This passkey',
         consequence:
-            'Only the account holder can enrol a replacement, from their own device.',
+            'Only the account holder can add a replacement, from their own device.',
     })
 
     return (
         <CredentialCard
             title={'Passkeys'}
-            description={'Devices that can sign in without a password.'}
             icon={IconFingerprint}
             isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={'No passkeys'}
-            emptyDescription={'This account signs in with a password.'}
-            rows={passkeys?.map(passkey => (
-                <CredentialRow
-                    key={passkey.id}
-                    icon={IconFingerprint}
-                    name={passkey.name}
-                    revokeLabel={`Revoke passkey ${passkey.name}`}
-                    onRevoke={() => revoke(passkey)}
-                    meta={
-                        <span
-                            className={
-                                'text-muted-foreground text-xs whitespace-nowrap'
-                            }
-                        >
-                            Added {format(passkey.createdAt, 'MMMM do, yyyy')}
-                            {passkey.lastUsedAt
-                                ? ` · used ${formatDistanceToNow(passkey.lastUsedAt, { addSuffix: true })}`
-                                : ' · never used'}
-                        </span>
-                    }
-                />
-            ))}
+            items={passkeys}
+            rowKey={passkey => passkey.id}
+            name={passkey => passkey.name}
+            details={[
+                passkey => `Added ${format(passkey.createdAt, 'MMM d, yyyy')}`,
+                passkey =>
+                    passkey.lastUsedAt
+                        ? `Used ${formatDistanceToNow(passkey.lastUsedAt, { addSuffix: true })}`
+                        : 'Never used',
+            ]}
+            revokeLabel={'Revoke'}
+            onRevoke={revoke}
         />
     )
 }

@@ -6,8 +6,9 @@ const SheetFooter = ({
     ...props
 }: HTMLAttributes<HTMLDivElement>) => (
     <div
+        data-slot={'sheet-footer'}
         className={cn(
-            'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
+            'flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end',
             className
         )}
         {...props}

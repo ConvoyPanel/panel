@@ -5,14 +5,13 @@ use App\Enums\Network\AddressState;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 });
 
@@ -85,7 +84,7 @@ it('places an address by its address, not by its row order', function () {
 it('names the server on an assigned cell', function () {
     $block = mapTestBlock($this->group);
     $server = Server::factory()
-        ->for(Node::factory()->for(Location::factory()))
+        ->for(Node::factory())
         ->for(Storage::factory())
         ->create(['name' => 'web-fra-01']);
 

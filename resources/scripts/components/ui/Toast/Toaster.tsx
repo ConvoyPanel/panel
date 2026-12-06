@@ -2,7 +2,6 @@ import { Toast as ToastPrimitive } from '@base-ui/react/toast'
 
 import Toast from './Toast'
 import ToastAction from './ToastAction'
-import ToastClose from './ToastClose'
 import ToastContent from './ToastContent'
 import ToastDescription from './ToastDescription'
 import ToastIcon from './ToastIcon'
@@ -10,6 +9,12 @@ import ToastTitle from './ToastTitle'
 import ToastViewport from './ToastViewport'
 import toast from './toast-manager'
 
+/*
+ * No close button: a toast leaves on its own timer, on Escape, or with a
+ * swipe, and the Frost board's card has room for one action only.
+ * `ToastClose` is still exported for a toast that has to stay until it is
+ * dismissed.
+ */
 const ToastList = () => {
     const { toasts } = ToastPrimitive.useToastManager()
 
@@ -17,12 +22,11 @@ const ToastList = () => {
         <Toast key={item.id} toast={item}>
             <ToastContent>
                 <ToastIcon type={item.type} />
-                <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                <div className={'mr-1.5 flex min-w-0 flex-1 flex-col'}>
                     <ToastTitle />
                     <ToastDescription />
                 </div>
                 <ToastAction />
-                <ToastClose />
             </ToastContent>
         </Toast>
     ))

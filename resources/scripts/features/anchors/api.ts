@@ -2,7 +2,6 @@ import {
     type QueryBuilderParams,
     withQueryBuilderParams,
 } from '@/utils/http.ts'
-import AnchorEnrollmentController from '@/wayfinder/actions/App/Http/Controllers/Admin/AnchorEnrollmentController'
 import AnchorEnrollmentKeyController from '@/wayfinder/actions/App/Http/Controllers/Admin/AnchorEnrollmentKeyController'
 import NodeController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeController'
 import RelayController from '@/wayfinder/actions/App/Http/Controllers/Admin/RelayController'
@@ -13,10 +12,8 @@ import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
 
 import type {
     AnchorEnrollment,
-    AnchorEnrollmentQueueItem,
     EnrollmentKey,
     PaginatedEnrollmentKeys,
-    PaginatedEnrollments,
     PaginatedRelays,
     Relay,
     enrollmentKeySchema,
@@ -24,34 +21,21 @@ import type {
 } from './types'
 
 /*
- * Three resources, one module, because they are one workflow: cut a key, watch
- * the machine arrive, let it in. Relays ride along because they are the same
- * daemon in its other role.
+ * Enrollment keys and relays: the two ways an Anchor reaches the panel. A key
+ * enrolls a host as a node; a relay is added first and then enrolled.
  *
  * NodeController is served under both /api/admin and /api/application, so
  * Wayfinder emits URI-keyed dicts -- reference the admin URI explicitly.
  */
-const enrollments = {
-    index: AnchorEnrollmentController.index['/api/admin/anchors/enrollments'],
-    show: AnchorEnrollmentController.show[
-        '/api/admin/anchors/enrollments/{anchor_enrollment}'
-    ],
-    approve:
-        AnchorEnrollmentController.approve[
-            '/api/admin/anchors/enrollments/{anchor_enrollment}/approve'
-        ],
-    destroy:
-        AnchorEnrollmentController.destroy[
-            '/api/admin/anchors/enrollments/{anchor_enrollment}'
-        ],
-}
-
 const keys = {
     index: AnchorEnrollmentKeyController.index[
         '/api/admin/anchors/enrollment-keys'
     ],
     store: AnchorEnrollmentKeyController.store[
         '/api/admin/anchors/enrollment-keys'
+    ],
+    update: AnchorEnrollmentKeyController.update[
+        '/api/admin/anchors/enrollment-keys/{enrollment_key}'
     ],
     revoke: AnchorEnrollmentKeyController.revoke[
         '/api/admin/anchors/enrollment-keys/{enrollment_key}/revoke'
@@ -62,62 +46,7 @@ const keys = {
         ],
 }
 
-export type EnrollmentQueryParams = QueryBuilderParams<'name' | 'mode'>
 export type RelayQueryParams = QueryBuilderParams<'name'>
-
-export const getEnrollments = async (
-    params: EnrollmentQueryParams
-): Promise<PaginatedEnrollments> => {
-    const response = await apiFetch<
-        PaginatedResponse<AnchorEnrollmentQueueItem>
-    >(enrollments.index(), { params: withQueryBuilderParams(params) })
-
-    return { items: response.items, pagination: response.pagination }
-}
-
-export const getEnrollment = async (
-    id: number
-): Promise<AnchorEnrollmentQueueItem> =>
-    (
-        await apiFetch<DataResponse<AnchorEnrollmentQueueItem>>(
-            enrollments.show(id)
-        )
-    ).data
-
-export const enrollmentQueries = {
-    all: () => ['admin', 'anchor-enrollments'] as const,
-    detail: (id: number) =>
-        queryOptions({
-            queryKey: [...enrollmentQueries.all(), 'detail', id] as const,
-            queryFn: () => getEnrollment(id),
-        }),
-    list: (params: EnrollmentQueryParams) =>
-        queryOptions({
-            queryKey: [...enrollmentQueries.all(), params] as const,
-            queryFn: () => getEnrollments(params),
-            placeholderData: keepPreviousData,
-            // The whole point of this screen is watching for an arrival, so it
-            // polls faster than a roster nobody is waiting on.
-            refetchInterval: 5_000,
-        }),
-}
-
-export const useEnrollments = (params: EnrollmentQueryParams) =>
-    useQuery(enrollmentQueries.list(params))
-
-export const useEnrollment = (id: number) =>
-    useQuery(enrollmentQueries.detail(id))
-
-export const approveEnrollment = async (
-    id: number,
-    body: Record<string, unknown>
-): Promise<{ id: number }> =>
-    (await apiFetch<DataResponse<{ id: number }>>(enrollments.approve(id), { body }))
-        .data
-
-export const rejectEnrollment = async (id: number): Promise<void> => {
-    await apiFetch(enrollments.destroy(id))
-}
 
 /* Enrollment keys ------------------------------------------------------- */
 
@@ -158,13 +87,23 @@ export const createEnrollmentKey = async (
                 mode: data.mode === 'any' ? null : data.mode,
                 max_uses: optionalNumber(data.maxUses),
                 expires_in_minutes: optionalNumber(data.expiresInMinutes),
+                tags: data.tags ?? [],
             },
         })
     ).data
 
-export const revokeEnrollmentKey = async (
-    id: number
+/** Changes the tags nodes get when they enroll with this key from now on. */
+export const updateEnrollmentKeyTags = async (
+    id: number,
+    tags: string[]
 ): Promise<EnrollmentKey> =>
+    (
+        await apiFetch<DataResponse<EnrollmentKey>>(keys.update(id), {
+            body: { tags },
+        })
+    ).data
+
+export const revokeEnrollmentKey = async (id: number): Promise<EnrollmentKey> =>
     (await apiFetch<DataResponse<EnrollmentKey>>(keys.revoke(id))).data
 
 export const deleteEnrollmentKey = async (id: number): Promise<void> => {

@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
  * @property ?string $sha256
  * @property string $file_name The name this takes on a node's ISO storage
  * @property ?int $size
- * @property bool $hidden
+ * @property bool $is_admin_only
  */
 class ISO extends Model
 {
@@ -40,14 +40,14 @@ class ISO extends Model
         'sha256' => 'nullable|string|size:64',
         'file_name' => 'required|string|ends_with:.iso|max:191',
         'size' => 'sometimes|numeric|min:0',
-        'hidden' => 'sometimes|boolean',
+        'is_admin_only' => 'sometimes|boolean',
     ];
 
     protected function casts(): array
     {
         return [
             'size' => 'integer',
-            'hidden' => 'boolean',
+            'is_admin_only' => 'boolean',
         ];
     }
 

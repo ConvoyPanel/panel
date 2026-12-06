@@ -8,7 +8,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\Backup;
 use App\Models\ISO;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -22,9 +21,8 @@ beforeEach(function () {
 });
 
 it('returns overview metrics for admins', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $location = Location::factory()->create();
-    $node = Node::factory()->for($location)->create(['memory' => 64 * 1024 * 1024 * 1024]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $node = Node::factory()->create(['memory' => 64 * 1024 * 1024 * 1024]);
     app(NodeResourceSnapshotCache::class)->put($node, new NodeResourceData(
         nodeName: $node->name,
         status: 'online',
@@ -113,8 +111,8 @@ it('returns overview metrics for admins', function () {
 });
 
 it('counts servers restoring from a backup', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $node = Node::factory()->for(Location::factory())->create();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $node = Node::factory()->create();
 
     Server::factory()->for($node)->for($admin)->create([
         'lifecycle' => ServerLifecycle::RESTORING_BACKUP->value,
@@ -126,8 +124,8 @@ it('counts servers restoring from a backup', function () {
 });
 
 it('exposes each node datastore the poller recorded', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $node = Node::factory()->for(Location::factory())->create();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $node = Node::factory()->create();
 
     app(NodeResourceSnapshotCache::class)->put(
         $node,
@@ -173,15 +171,15 @@ it('exposes each node datastore the poller recorded', function () {
 });
 
 it('requires an admin user', function () {
-    $user = User::factory()->create(['root_admin' => false]);
+    $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)->getJson('/api/admin/overview')
         ->assertForbidden();
 });
 
 it('counts fleet storage from what the poll observed, not what was typed', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $node = Node::factory()->for(Location::factory())->create();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $node = Node::factory()->create();
 
     // Declared 100 GiB, actually 250 GiB. Every other page reads the observed
     // figure; the dashboard disagreeing with them would be the bug.
@@ -211,15 +209,14 @@ it('counts fleet storage from what the poll observed, not what was typed', funct
 });
 
 it('counts a shared pool once however many nodes mount it', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $location = Location::factory()->create();
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $shared = Storage::factory()->create([
         'size' => 200 * 1024 * 1024 * 1024,
         'pve_content' => 'images',
     ]);
 
     foreach (range(1, 3) as $ignored) {
-        Node::factory()->for($location)->create()->storages()->attach($shared);
+        Node::factory()->create()->storages()->attach($shared);
     }
 
     $this->actingAs($admin)->getJson('/api/admin/overview')

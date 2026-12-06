@@ -6,7 +6,6 @@ use App\Enums\Anchor\AnchorMode;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Anchor\ConsumeEnrollmentRequest;
-use App\Models\AnchorEnrollment;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
@@ -36,18 +35,20 @@ class EnrollmentController
          */
         $installation = Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX)
             ? $this->selfRegister($request, $token)
-            : $this->rotate($token);
+            : $this->rotate($token, $request->proxmoxToken(), $request->proxmoxCa());
 
         return response()->json(['config' => $this->config($installation)]);
     }
 
-    /** A machine the panel has never seen, holding a valid enrollment key. */
-    private function selfRegister(ConsumeEnrollmentRequest $request, string $token): AnchorEnrollment
+    /** A host the panel has never seen, holding a valid enrollment key. */
+    private function selfRegister(ConsumeEnrollmentRequest $request, string $token): Node
     {
-        $enrollment = $this->selfRegistration->register(
+        $node = $this->selfRegistration->register(
             token: $token,
             mode: $request->mode(),
             report: $request->report(),
+            proxmoxToken: $request->proxmoxToken(),
+            ca: $request->proxmoxCa(),
         );
 
         /*
@@ -58,17 +59,18 @@ class EnrollmentController
          */
         Audit::record(
             AuditEvent::ADMIN_ANCHOR_SELF_ENROLLED,
-            subject: $enrollment,
+            subject: $node,
             properties: [
-                'name' => $enrollment->name,
-                'mode' => $enrollment->mode->value,
-                'enrollment_key' => $enrollment->enrollmentKey?->name,
-                'hostname' => $enrollment->reported('hostname'),
-                'source_ip' => $enrollment->reported('observed_source_ip'),
+                'name' => $node->name,
+                'mode' => AnchorMode::AGENT->value,
+                'enrollment_key' => $node->agentEnrollmentKey?->name,
+                'tags' => $node->tags,
+                'hostname' => $node->agent_reported_facts['hostname'] ?? null,
+                'source_ip' => $node->agent_reported_facts['observed_source_ip'] ?? null,
             ],
         );
 
-        return $enrollment;
+        return $node;
     }
 
     /**
@@ -77,10 +79,15 @@ class EnrollmentController
      * Looks in both tables that can hold one. A node's columns are prefixed and
      * a relay's are not, which is the price of the node and its agent being one
      * record -- paid here, in one place, rather than by every reader.
+     *
+     * A node also takes the API token the agent just created, which replaced
+     * the old one on the host, and the cluster CA if it sent one.
+     *
+     * @param  array{id: string, secret: string}|null  $proxmoxToken
      */
-    private function rotate(string $token): Node|Relay
+    private function rotate(string $token, ?array $proxmoxToken, ?string $ca): Node|Relay
     {
-        return DB::transaction(function () use ($token) {
+        return DB::transaction(function () use ($token, $proxmoxToken, $ca) {
             $hash = hash('sha256', $token);
 
             $node = Node::where('agent_enrollment_token_hash', $hash)->lockForUpdate()->first();
@@ -117,6 +124,14 @@ class EnrollmentController
                 $prefix.'secret' => Str::random(64),
             ]);
 
+            if ($node !== null && $proxmoxToken !== null) {
+                $node->update(array_filter([
+                    'token_id' => $proxmoxToken['id'],
+                    'token_secret' => $proxmoxToken['secret'],
+                    'tls_ca' => $node->tls_ca !== null ? $ca : null,
+                ], fn ($value) => $value !== null));
+            }
+
             return $installation;
         });
     }
@@ -131,7 +146,7 @@ class EnrollmentController
      *
      * @return array<string, mixed>
      */
-    private function config(Node|Relay|AnchorEnrollment $installation): array
+    private function config(Node|Relay $installation): array
     {
         $mode = $installation->anchorMode();
 

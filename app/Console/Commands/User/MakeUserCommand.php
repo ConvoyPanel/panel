@@ -49,9 +49,9 @@ class MakeUserCommand extends Command
      */
     public function handle(): int
     {
-        $rootAdmin = $this->rootAdmin();
+        $isRootAdmin = $this->isRootAdmin();
 
-        if ($rootAdmin === null) {
+        if ($isRootAdmin === null) {
             $this->components->error('The --admin option must be a boolean value: true, false, 1, or 0.');
 
             return self::FAILURE;
@@ -72,7 +72,7 @@ class MakeUserCommand extends Command
                 label: 'Password',
                 required: true,
             ),
-            'root_admin' => $rootAdmin,
+            'is_root_admin' => $isRootAdmin,
         ];
 
         $validator = Validator::make($data, $this->rules());
@@ -89,7 +89,7 @@ class MakeUserCommand extends Command
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
-                'root_admin' => $data['root_admin'],
+                'is_root_admin' => $data['is_root_admin'],
                 'password' => $data['password'],
             ]);
         } catch (DataValidationException $exception) {
@@ -104,13 +104,13 @@ class MakeUserCommand extends Command
             ['Internal ID', $user->id],
             ['Email', $user->email],
             ['Name', $user->name],
-            ['Admin', $user->root_admin ? 'Yes' : 'No'],
+            ['Admin', $user->is_root_admin ? 'Yes' : 'No'],
         ]);
 
         return self::SUCCESS;
     }
 
-    private function rootAdmin(): ?bool
+    private function isRootAdmin(): ?bool
     {
         $admin = $this->option('admin');
 
@@ -136,7 +136,7 @@ class MakeUserCommand extends Command
             'email' => $rules['email'],
             'name' => $rules['name'],
             'password' => ['required', 'string'],
-            'root_admin' => $rules['root_admin'],
+            'is_root_admin' => $rules['is_root_admin'],
         ];
     }
 

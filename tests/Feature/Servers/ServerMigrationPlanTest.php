@@ -7,7 +7,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -18,10 +17,9 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
-    $this->location = Location::factory()->create();
-    $this->source = Node::factory()->for($this->location)
+    $this->source = Node::factory()
         ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
-    $this->target = Node::factory()->for($this->location)
+    $this->target = Node::factory()
         ->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
 
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);

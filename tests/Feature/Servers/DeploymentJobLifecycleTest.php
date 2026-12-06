@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
  */
 function makeStepFor(string $name): array
 {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     // The import job reads deployment->imageVersion; the others don't need one.
     $definitionId = null;
@@ -63,7 +63,7 @@ function makeStepFor(string $name): array
         'image_version_id' => $versionId,
         'type' => DeploymentType::INSTALL,
         'status' => DeploymentStatus::PENDING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
 

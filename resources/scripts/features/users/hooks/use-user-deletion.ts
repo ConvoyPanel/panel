@@ -39,30 +39,34 @@ const useUserDeletion = ({ onDeleted }: Options = {}) => {
             onDeleted?.()
         },
         onError: () =>
-            toast.add({ title: 'Failed to delete user', type: 'error' }),
+            toast.add({ title: "Couldn't delete the user", type: 'error' }),
     })
 
     const confirmAndDelete = async (user: AdminUser) => {
         const isSelf = user.id === currentUser?.id
         const owns = user.serversCount > 0
+        const blocked = isSelf || owns
 
         const confirmed = await confirm({
             title: isSelf
                 ? 'You are signed in as this account'
                 : owns
                   ? `${user.name} still owns servers`
-                  : 'Delete user',
+                  : `Delete ${user.name}?`,
             description: isSelf
                 ? 'An account cannot delete itself. Another administrator can remove it for you.'
                 : owns
                   ? `${countOf(user.serversCount, 'server')} still belong to this account. Transfer or delete ${user.serversCount === 1 ? 'it' : 'them'} first.`
-                  : `Delete ${user.name} (${user.email})? Their API tokens, SSH keys and sessions go with them. This cannot be undone.`,
+                  : "Their API tokens, SSH keys and sessions go with them. This can't be undone.",
             confirmText: 'Delete',
-            cancelText: isSelf || owns ? 'Close' : 'Cancel',
+            cancelText: blocked ? 'Close' : 'Cancel',
             confirmButton: {
                 variant: 'destructive',
-                disabled: isSelf || owns,
+                disabled: blocked,
             },
+            // A refusal has nothing to confirm, so it gets the dialog's Close
+            // rather than a card with a disabled button.
+            placement: blocked ? 'center' : 'auto',
         })
 
         if (confirmed) remove(user)

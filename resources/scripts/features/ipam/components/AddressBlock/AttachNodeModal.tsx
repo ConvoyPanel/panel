@@ -12,6 +12,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import {
     ResponsiveDialog,
@@ -26,8 +27,8 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const schema = z.object({
-    nodeId: z.string().min(1, 'A node is required'),
-    networkInterfaceId: z.string().min(1, 'A network interface is required'),
+    nodeId: z.string().min(1, 'Required'),
+    networkInterfaceId: z.string().min(1, 'Required'),
 })
 
 interface Props {
@@ -57,10 +58,10 @@ const AttachNodeModal = ({ mutate }: Props) => {
             await mutate()
             form.reset()
             setOpen(false)
-            toast.add({ title: 'Node attached successfully', type: 'success' })
+            toast.add({ title: 'Node attached', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to attach node', type: 'error' })
+            toast.add({ title: "Couldn't attach the node", type: 'error' })
         }
     }
 
@@ -69,31 +70,33 @@ const AttachNodeModal = ({ mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className='size-4' /> Attach Node
+                        <IconPlus className='size-4' /> Attach node
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Attach Node</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Attach node</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className='space-y-4'>
-                            <NodePicker />
-                            <NetworkInterfacePicker
-                                nodeId={nodeId ? Number(nodeId) : null}
-                            />
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <NodePicker />
+                                <NetworkInterfacePicker
+                                    nodeId={nodeId ? Number(nodeId) : null}
+                                />
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className='mt-4'>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant='outline' type='button'>
+                                    <Button variant='ghost' type='button'>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Attach</FormButton>
+                            <FormButton>Attach node</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -50,7 +50,10 @@ final class WebhookEvents
     {
         return [
             ...self::lifecycle(),
-            ...array_map(fn (AuditEvent $event) => $event->value, AuditEvent::cases()),
+            ...array_map(
+                fn (AuditEvent $event) => $event->value,
+                array_filter(AuditEvent::cases(), fn (AuditEvent $event) => ! $event->isRetired()),
+            ),
         ];
     }
 

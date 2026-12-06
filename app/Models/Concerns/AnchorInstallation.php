@@ -4,7 +4,6 @@ namespace App\Models\Concerns;
 
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Anchor\AnchorMode;
-use App\Models\AnchorEnrollment;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Settings\AnchorSettings;
@@ -14,15 +13,14 @@ use Illuminate\Support\Carbon;
 /**
  * The half of a record that is an Anchor installation.
  *
- * Three tables carry one: a {@see Node} (whose agent columns are
- * `agent_`-prefixed, because a node has a Proxmox liveness of its own), a
- * {@see Relay}, and an {@see AnchorEnrollment} still
- * waiting to become one of the other two.
+ * Two tables carry one: a {@see Node} (whose agent columns are
+ * `agent_`-prefixed, because a node has a Proxmox liveness of its own) and a
+ * {@see Relay}.
  *
  * The column names differ, so the shared logic reaches them through the small
  * accessors each model implements rather than by naming columns. That keeps
- * "is this thing usable" in exactly one place — three copies of a version
- * comparison is how two of them end up disagreeing.
+ * "is this thing usable" in exactly one place — two copies of a version
+ * comparison is how they end up disagreeing.
  */
 trait AnchorInstallation
 {

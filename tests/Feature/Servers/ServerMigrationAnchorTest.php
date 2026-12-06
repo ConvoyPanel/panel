@@ -15,7 +15,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -50,21 +49,19 @@ beforeEach(function () {
     Queue::clearResolvedInstance('queue');
     config()->set('queue.default', 'sync');
 
-    $location = Location::factory()->create();
-
     // Two clusters, not one. That is what selects this transport, and a test
     // that put both nodes in one cluster would be exercising `qm migrate`.
     $this->sourceCluster = Cluster::factory()->create();
     $this->destinationCluster = Cluster::factory()->create();
 
-    $this->source = Node::factory()->for($location)->create([
+    $this->source = Node::factory()->create([
         'name' => 'pve1',
         'fqdn' => 'pve1.example.com',
         'cluster_id' => $this->sourceCluster->id,
         ...anchorColumns('pve1'),
     ]);
 
-    $this->target = Node::factory()->for($location)->create([
+    $this->target = Node::factory()->create([
         'name' => 'pve2',
         'fqdn' => 'pve2.example.com',
         'cluster_id' => $this->destinationCluster->id,
@@ -648,7 +645,7 @@ it('keeps polling through a phase it has never seen', function () {
     $deployment = $this->server->deployments()->create([
         'type' => DeploymentType::MIGRATE,
         'status' => DeploymentStatus::PENDING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
 
