@@ -1,37 +1,23 @@
-import {
-    IconAlertTriangle,
-    IconServer2,
-    IconServerBolt,
-} from '@tabler/icons-react'
+import { IconServer2 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 
-import { buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { CardTable, CardTableColumn } from '@/components/ui/CardTable'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import { StatusDot } from '@/components/ui/Status'
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/Tooltip'
 
-import {
-    bytes,
-    capacityTone,
-    meterIndicatorClass,
-    num,
-} from './overview-helpers'
+import { bytes, meterFill, num } from './overview-helpers'
 
 type NodeSummary = App.Data.Admin.Overview.NodeSummaryData
 type ResourceUsage = App.Data.Admin.Overview.ResourceUsageData
 
 /**
- * A meter and its figure on one line (Dashboard board, Nodes card). The fill
- * is the resource's series colour until it runs hot, then the capacity tone.
- * The exact figures are on hover: the cell has room for the bar and the
- * percentage, not for "5.1 GiB / 8 GiB" as well.
+ * A meter and its percentage on one line (Dashboard board, Nodes card), in
+ * the resource's series colour until it runs hot. The cell has room for the
+ * bar and the percentage, not for "5.1 GiB of 8 GiB" as well, so the exact
+ * figures are in the tooltip.
  */
 const Usage = ({
     usage,
@@ -43,194 +29,161 @@ const Usage = ({
     label: string
     series: string
     detail?: string
-}) => {
-    const tone = capacityTone(usage.percent)
-
-    return (
-        <div
-            className='flex min-w-28 items-center gap-2.5'
-            title={[`${bytes(usage.used)} of ${bytes(usage.total)}`, detail]
-                .filter(Boolean)
-                .join(', ')}
-        >
-            <LinearProgressBar
-                value={Math.min(usage.percent, 100)}
-                aria-label={`${label}: ${Math.round(usage.percent)}%`}
-                className='flex-1'
-                indicatorClassName={
-                    tone === 'normal' ? series : meterIndicatorClass[tone]
-                }
-            />
-            <span className='text-hint w-[34px] shrink-0 text-right tabular-nums'>
-                {Math.round(usage.percent)}%
-            </span>
-        </div>
-    )
-}
-
-/**
- * A metric we couldn't poll gets the conventional table dash rather than an
- * empty meter: a zeroed bar reads as "nothing is in use", which is a very
- * different claim from "we don't know". The row's single warning marker
- * carries the explanation, so the cells themselves stay quiet.
- */
-const NoMetric = () => (
-    <span className='text-muted-foreground'>
-        <span aria-hidden>—</span>
-        <span className='sr-only'>Unavailable</span>
+}) => (
+    <span
+        className={'flex min-w-28 items-center gap-2.5'}
+        title={[`${bytes(usage.used)} of ${bytes(usage.total)}`, detail]
+            .filter(Boolean)
+            .join(', ')}
+    >
+        <LinearProgressBar
+            value={Math.min(usage.percent, 100)}
+            aria-label={`${label}: ${Math.round(usage.percent)}%`}
+            className={'flex-1'}
+            indicatorClassName={meterFill(usage.percent, series)}
+        />
+        <span className={'text-hint w-[34px] shrink-0 text-right tabular-nums'}>
+            {Math.round(usage.percent)}%
+        </span>
     </span>
 )
 
 /**
- * Every datastore on the node as one figure.
- *
- * A meter per store would make this cell grow without bound, and the card is
- * meant to be read at a glance across a fleet. The per-store breakdown lives
- * on the node's Storages tab.
- *
- * A node with no datastores falls back to the host's root filesystem rather
- * than an empty cell.
+ * Every datastore on the node as one figure; the per-store breakdown is on
+ * the node's Storages tab. A node with no datastores falls back to the
+ * host's root filesystem.
  */
-const NodeStorage = ({ node }: { node: NodeSummary }) => {
-    if (!node.resources) {
-        return <NoMetric />
-    }
-
-    const { storage, datastoreCount, unreadableDatastores } = node.resources
+const storageUsage = (resources: NonNullable<NodeSummary['resources']>) => {
+    const { storage, disk, datastoreCount, unreadableDatastores } = resources
 
     if (datastoreCount === 0) {
-        return (
-            <Usage
-                usage={node.resources.disk}
-                label={`Root filesystem used on ${node.displayName}`}
-                series='bg-chart-disk'
-                detail='root filesystem, no datastores reported'
-            />
-        )
+        return { usage: disk, detail: 'root filesystem, no datastores' }
     }
 
-    return (
-        <Usage
-            usage={storage}
-            label={`Storage used on ${node.displayName}`}
-            series='bg-chart-disk'
-            detail={
-                `across ${num(datastoreCount)} datastore${datastoreCount === 1 ? '' : 's'}` +
-                (unreadableDatastores > 0
-                    ? `, ${num(unreadableDatastores)} unreadable`
-                    : '')
-            }
-        />
-    )
+    return {
+        usage: storage,
+        detail:
+            `${num(datastoreCount)} ${datastoreCount === 1 ? 'datastore' : 'datastores'}` +
+            (unreadableDatastores > 0
+                ? `, ${num(unreadableDatastores)} unreadable`
+                : ''),
+    }
 }
-
-/**
- * When the poll failed, a single warning that explains every dash in the row
- * at once, instead of a marker in each metric cell.
- */
-const SnapshotMeta = () => (
-    <Tooltip>
-        {/* A real trigger element (not `asChild` over a span) so the
-            explanation is reachable by keyboard. */}
-        <TooltipTrigger className='text-warning flex shrink-0 cursor-help items-center'>
-            <IconAlertTriangle className='size-3.5' aria-hidden />
-            <span className='sr-only'>Metrics unavailable</span>
-        </TooltipTrigger>
-        <TooltipContent className='max-w-64'>
-            Couldn&apos;t fetch resource usage from this node. Memory and
-            storage figures are unknown until it reports again.
-        </TooltipContent>
-    </Tooltip>
-)
 
 const columns: CardTableColumn<NodeSummary>[] = [
     {
         key: 'node',
-        className: 'w-[40%]',
-        headerClassName: 'w-[40%]',
+        // The board's 1.1fr / 64px / 1fr / 1fr, as shares of the table.
+        // Storage is `w-auto` rather than the default `w-full` so these
+        // shares hold and it takes what is left. Beside another card, `max-w-0`
+        // stops a long name widening the column: the name truncates instead.
+        // On its own (phone) the table scrolls and the name shows in full.
+        className: 'w-[31.3%] @4xl:max-w-0',
+        headerClassName: 'w-[31.3%]',
         cell: node => (
-            <span className='flex min-w-0 items-center gap-2'>
+            <span className={'flex min-w-0 items-center gap-2'}>
                 <span
                     aria-hidden
-                    className='bg-hover text-muted-foreground grid size-5 shrink-0 place-items-center rounded-[5px]'
+                    className={
+                        'bg-hover text-muted-foreground grid size-5 shrink-0 place-items-center rounded-[5px]'
+                    }
                 >
-                    <IconServer2 className='size-[13px]' stroke={1.75} />
+                    <IconServer2 className={'size-[13px]'} stroke={1.75} />
                 </span>
-                <span className='text-foreground truncate font-medium'>
+                <Link
+                    to={'/admin/nodes/$nodeId'}
+                    params={{ nodeId: String(node.id) }}
+                    className={
+                        'text-foreground truncate font-medium hover:underline hover:underline-offset-4'
+                    }
+                >
                     {node.displayName}
-                </span>
-                {/* A healthy host is marked by the absence of a marker: the
-                    card exists to find the one node in trouble. */}
-                {node.status !== 'online' && (
-                    <StatusDot
-                        tone={
-                            node.status === 'unreachable' ? 'danger' : 'unknown'
-                        }
-                        strong={node.status === 'unreachable'}
-                        className='text-hint'
-                    >
-                        {node.status === 'unreachable'
-                            ? 'Unreachable'
-                            : 'Unknown'}
+                </Link>
+                {/* Only a node in trouble carries a marker. One that hasn't
+                    been checked yet shows "Metrics unavailable" instead. */}
+                {node.status === 'unreachable' && (
+                    <StatusDot tone={'danger'} strong className={'text-hint'}>
+                        Unreachable
                     </StatusDot>
                 )}
-                {!node.resources && <SnapshotMeta />}
             </span>
         ),
     },
     {
         key: 'servers',
         header: 'Servers',
-        className: 'tabular-nums',
+        className: 'w-20 text-muted-foreground tabular-nums',
+        headerClassName: 'w-20',
         cell: node => num(node.servers),
     },
     {
         key: 'memory',
         header: 'Memory',
-        className: 'w-[30%]',
-        headerClassName: 'w-[30%]',
+        className: 'w-[27.6%]',
+        headerClassName: 'w-[27.6%]',
         cell: node =>
             node.resources ? (
                 <Usage
                     usage={node.resources.memory}
                     label={`Memory used on ${node.displayName}`}
-                    series='bg-chart-memory'
-                    detail={`${bytes(node.memory.allocated)} committed`}
+                    series={'bg-chart-memory'}
+                    detail={`${bytes(node.memory.allocated)} allocated`}
                 />
             ) : (
-                <NoMetric />
+                // One note for the row rather than a dash in each cell.
+                <span className={'text-hint text-faint whitespace-nowrap'}>
+                    Metrics unavailable
+                </span>
             ),
     },
     {
         key: 'storage',
         header: 'Storage',
-        className: 'w-[30%]',
-        headerClassName: 'w-[30%]',
-        cell: node => <NodeStorage node={node} />,
+        className: 'w-auto',
+        headerClassName: 'w-auto',
+        cell: node => {
+            if (!node.resources) return null
+
+            const { usage, detail } = storageUsage(node.resources)
+
+            return (
+                <Usage
+                    usage={usage}
+                    label={`Storage used on ${node.displayName}`}
+                    series={'bg-chart-disk'}
+                    detail={detail}
+                />
+            )
+        },
     },
 ]
 
 /**
  * The fleet's nodes as a titled table: the title takes the first column's
- * label, the other labels sit on the same line (Dashboard board).
+ * label, the other labels sit on the same line (Dashboard board). Its rows
+ * share out the height of the card beside it.
  */
 const NodesCard = ({ nodes }: { nodes: NodeSummary[] }) => (
     <Card>
         <CardTable
-            title='Nodes'
-            caption='Nodes and their memory and storage use'
+            title={'Nodes'}
+            caption={'Nodes and their memory and storage use'}
             rows={nodes}
             rowKey={node => node.id}
             columns={columns}
+            stretch
             empty={
                 <SimpleEmptyState
-                    icon={IconServerBolt}
-                    title='No nodes'
-                    description='Add a node to start provisioning servers.'
+                    illustration={'none'}
+                    icon={IconServer2}
+                    title={'No nodes'}
+                    description={'Enroll a node to start creating servers.'}
                     action={
-                        <Link className={buttonVariants()} to='/admin/nodes'>
-                            Add node
-                        </Link>
+                        <Button asChild>
+                            <Link to={'/admin/nodes/create'}>
+                                Enroll a node
+                            </Link>
+                        </Button>
                     }
                 />
             }

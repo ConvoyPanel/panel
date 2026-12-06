@@ -10,6 +10,11 @@ const cardContentVariants = cva('', {
             /** Content that meets the card's edges and pads itself. */
             flush: 'p-0',
             /**
+             * A card that holds one field, value box or notice on its own:
+             * 12px round it, the field padding (Enroll board).
+             */
+            field: 'p-3',
+            /**
              * A stack of rows (`CardRow`, `CardDetail`) divided by hairlines.
              * When the tray is stretched beside a taller one, the rows split
              * the extra height evenly instead of leaving it under the last.

@@ -16,6 +16,7 @@ import type { z } from 'zod'
 import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import {
@@ -132,13 +133,17 @@ const RelayInstall = ({ relayId }: { relayId: number }) => {
 
     return (
         <>
-            <EnrollmentPanel
-                subject={`${relayId}:${issuedAt}`}
-                done={enrolled}
-                version={relay?.version}
-                issueToken={() => createRelayEnrollment(relayId)}
-                refresh={refreshRelays}
-            />
+            {/* The panel is a tray's body: the command in the card, its
+                countdown in the footer. */}
+            <Card>
+                <EnrollmentPanel
+                    subject={`${relayId}:${issuedAt}`}
+                    done={enrolled}
+                    version={relay?.version}
+                    issueToken={() => createRelayEnrollment(relayId)}
+                    refresh={refreshRelays}
+                />
+            </Card>
             <ResponsiveDialogFooter className={'mt-2'}>
                 <ResponsiveDialogClose
                     render={

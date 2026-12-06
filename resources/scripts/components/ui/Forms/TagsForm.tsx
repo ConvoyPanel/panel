@@ -96,24 +96,29 @@ const TagsForm = ({
                             {tags.map(tag => (
                                 <span
                                     key={tag}
-                                    className={
-                                        'rounded-tile bg-hover text-hint text-foreground inline-flex h-6 items-center gap-1.5 pr-1.5 pl-2'
-                                    }
+                                    className={cn(
+                                        'rounded-tile bg-hover text-hint text-foreground inline-flex h-6 items-center gap-1.5 pl-2',
+                                        // A field that can't change shows its
+                                        // tags without a remove button.
+                                        isDisabled ? 'pr-2' : 'pr-1.5'
+                                    )}
                                 >
                                     {tag}
-                                    <button
-                                        type={'button'}
-                                        aria-label={`Remove ${tag}`}
-                                        className={
-                                            'text-faint hover:text-foreground focus-visible:shadow-focus rounded-sm outline-none'
-                                        }
-                                        onClick={() => remove(tag)}
-                                    >
-                                        <IconX
-                                            className={'size-[11px]'}
-                                            stroke={2.4}
-                                        />
-                                    </button>
+                                    {!isDisabled && (
+                                        <button
+                                            type={'button'}
+                                            aria-label={`Remove ${tag}`}
+                                            className={
+                                                'text-faint hover:text-foreground focus-visible:shadow-focus rounded-sm outline-none'
+                                            }
+                                            onClick={() => remove(tag)}
+                                        >
+                                            <IconX
+                                                className={'size-[11px]'}
+                                                stroke={2.4}
+                                            />
+                                        </button>
+                                    )}
                                 </span>
                             ))}
                             <FormControl>

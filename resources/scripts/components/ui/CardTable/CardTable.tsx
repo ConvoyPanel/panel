@@ -93,6 +93,12 @@ interface Props<T> {
      * should cut the list instead and link out.
      */
     maxHeight?: string
+    /**
+     * Fill the tray's height when a grid row stretches it beside a taller
+     * card: the rows share out the spare height, as `CardContent
+     * variant='rows'` does, instead of leaving grey under the table.
+     */
+    stretch?: boolean
     className?: string
 }
 
@@ -105,6 +111,7 @@ const CardTable = <T,>({
     empty,
     footer,
     maxHeight,
+    stretch = false,
     className,
 }: Props<T>) => {
     const declaredFill = columns.findIndex(column => column.fill)
@@ -146,12 +153,16 @@ const CardTable = <T,>({
                 variant={'tray'}
                 // A title row is the tray's 36px title row: 8px above the
                 // title rather than the label row's 6px.
-                className={cn(title !== undefined && '[&>thead>tr>th]:pt-2')}
+                className={cn(
+                    title !== undefined && '[&>thead>tr>th]:pt-2',
+                    stretch && 'h-full'
+                )}
                 containerClassName={cn(
                     maxHeight && [
                         'overflow-y-auto overscroll-contain',
                         maxHeight,
                     ],
+                    stretch && 'flex-1',
                     className
                 )}
             >
