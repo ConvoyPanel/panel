@@ -7,9 +7,9 @@ use App\Http\Middleware\EnforceGuestAccess;
 use App\Http\Middleware\EnforceTokenAbilities;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;
 use App\Http\Middleware\HandleIdempotencyKeys;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
 use App\Http\Middleware\StatelessTokenRequests;
-use App\Http\Middleware\ValidateCsrfToken;
 use App\Support\Api\AccountTokenAbilities;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -101,7 +101,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // keeping full CSRF protection for the session-cookie SPA. CSRF verification lives in the
         // web group, not the global stack, so `$middleware->replace()` would never reach it.
         $middleware->web(replace: [
-            Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class => ValidateCsrfToken::class,
+            Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => PreventRequestForgery::class,
         ]);
 
         // Track active web sessions (for the account "active sessions" list). Appended to the web
