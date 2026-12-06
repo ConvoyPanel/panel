@@ -173,23 +173,35 @@ const slideDirection = (from: string, to: string): RouteTransition | null => {
     return target > source ? 'slide-fwd' : 'slide-back'
 }
 
-/** The row a click came from, when that click is what opens `to`. */
-const expandSource = (anchor: HTMLAnchorElement, to: string) => {
-    const row = anchor.closest(ROW_SELECTOR)
-
-    if (
-        !row ||
-        !anchor.isConnected ||
-        !document.querySelector('main')?.contains(row) ||
-        row.querySelector('a[href]') !== anchor
-    ) {
-        return null
-    }
-
-    const path = pathOf(anchor)
-
-    return to === path || isWithin(to, path) ? row : null
+interface RowClick {
+    row: Element
+    path: string
 }
+
+/**
+ * A click on the first link of a table row, read at the click itself. By the
+ * time the route commits the link may be a different element: a table whose
+ * columns are declared inside its component remounts every cell when it
+ * re-renders. The row is keyed by its record, so the row is what is kept.
+ */
+const rowClick = (target: EventTarget | null): RowClick | null => {
+    if (!(target instanceof Element)) return null
+
+    const anchor = target.closest<HTMLAnchorElement>('a[href]')
+    const row = anchor?.closest(ROW_SELECTOR)
+
+    if (!anchor || !row || row.querySelector('a[href]') !== anchor) return null
+
+    return { row, path: pathOf(anchor) }
+}
+
+/** The row a click came from, when that click is what opens `to`. */
+const expandSource = (click: RowClick, to: string) =>
+    click.row.isConnected &&
+    document.querySelector('main')?.contains(click.row) &&
+    (to === click.path || isWithin(to, click.path))
+        ? click.row
+        : null
 
 /** The row of the new page that opens the page being left, if it is in view. */
 const collapseTarget = (from: string) => {
@@ -249,15 +261,20 @@ export const installRouteTransitions = (
     router: AnyRouter,
     queryClient: QueryClient
 ) => {
-    let clicked: HTMLAnchorElement | null = null
+    let clicked: RowClick | null = null
 
     document.addEventListener(
         'click',
         event => {
-            clicked =
-                event.target instanceof Element
-                    ? event.target.closest<HTMLAnchorElement>('a[href]')
-                    : null
+            // A click that opens the link somewhere else navigates nothing here.
+            const opensHere =
+                event.button === 0 &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey
+
+            clicked = opensHere ? rowClick(event.target) : null
         },
         true
     )
@@ -272,7 +289,7 @@ export const installRouteTransitions = (
     router.startViewTransition = commit => {
         const from = router.state.resolvedLocation?.pathname
         const to = router.latestLocation.pathname
-        const anchor = clicked
+        const click = clicked
         clicked = null
 
         // Not on the first load, and not when only the search changed: paging,
@@ -298,7 +315,7 @@ export const installRouteTransitions = (
 
         finishActive()
 
-        const source = anchor ? expandSource(anchor, to) : null
+        const source = click ? expandSource(click, to) : null
         const kind = source ? 'expand' : (slideDirection(from, to) ?? 'rise')
 
         name(source ?? document.querySelector('main'), 'page')
