@@ -47,8 +47,8 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>Paste a one-off key</ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Added to this server only — it isn’t saved to your
-                        keychain. One key per line.
+                        Added to this server only, not saved to your keychain.
+                        One key per line.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'space-y-2'}>

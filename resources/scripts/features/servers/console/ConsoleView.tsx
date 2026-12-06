@@ -610,7 +610,7 @@ const ConsoleView = ({
     const closeNote = failure?.code !== undefined && (
         <p className='font-mono text-xs text-zinc-500'>
             Close code {failure.code}
-            {closeCodes[failure.code] ? ` — ${closeCodes[failure.code]}` : ''}
+            {closeCodes[failure.code] ? `: ${closeCodes[failure.code]}` : ''}
         </p>
     )
 

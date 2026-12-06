@@ -38,7 +38,7 @@ const AddressesCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>IP Addresses</CardTitle>
+                <CardTitle>IP addresses</CardTitle>
                 {/* The count line the list used to draw above itself. A card
                     header states what the card holds; it does not repeat the
                     title in a sentence. */}

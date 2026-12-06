@@ -103,7 +103,7 @@ const AttachedMediaCard = ({ uuid }: Props) => {
                             </ItemActions>
                         </Item>
                         <p className={'text-muted-foreground text-xs'}>
-                            Switch the drive on above to boot from it — an
+                            Switch the drive on above to boot from it. An
                             attached image the boot order skips is never read.
                         </p>
                     </div>

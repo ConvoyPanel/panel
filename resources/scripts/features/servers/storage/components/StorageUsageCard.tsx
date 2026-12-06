@@ -70,7 +70,7 @@ const StorageUsageCard = ({ uuid }: Props) => {
                             <p className={'flex items-baseline gap-2'}>
                                 <span
                                     className={
-                                        'text-2xl font-semibold tracking-tight tabular-nums'
+                                        'text-figure text-foreground tabular-nums'
                                     }
                                 >
                                     {formatBytes(usage.usedBytes)}
@@ -85,6 +85,11 @@ const StorageUsageCard = ({ uuid }: Props) => {
                             </p>
                             <LinearProgressBar
                                 value={percent}
+                                indicatorClassName={
+                                    percent >= 90
+                                        ? 'bg-danger'
+                                        : 'bg-chart-disk'
+                                }
                                 aria-label={`${percent}% of the filesystem is used`}
                             />
                         </div>
@@ -124,7 +129,7 @@ const Row = ({ label, value }: { label: string; value: string }) => (
         }
     >
         <span className={'text-muted-foreground'}>{label}</span>
-        <span className={'font-mono tabular-nums'}>{value}</span>
+        <span className={'tabular-nums'}>{value}</span>
     </div>
 )
 

@@ -219,7 +219,7 @@ const DevicesCard = ({ uuid }: Props) => {
                 <CardTitle>Devices</CardTitle>
                 <CardDescription>
                     Everything attached to this server. The firmware tries the
-                    switched-on devices from the top down — drag to change the
+                    switched-on devices from the top down. Drag to change the
                     order.
                 </CardDescription>
             </CardHeader>
@@ -264,7 +264,7 @@ const DevicesCard = ({ uuid }: Props) => {
                                 <AlertDescription>
                                     Only the cloud-init drive is switched on. It
                                     holds no operating system, so this server
-                                    will stop at its firmware — switch on a disk
+                                    will stop at its firmware. Switch on a disk
                                     to boot from.
                                 </AlertDescription>
                             </Alert>
@@ -442,7 +442,7 @@ const DevicesCard = ({ uuid }: Props) => {
 
             {/* Always mounted, so touching a switch cannot resize the card
                 underneath the pointer that touched it. */}
-            <CardFooter className={'text-muted-foreground gap-3 text-xs'}>
+            <CardFooter className={'gap-3'}>
                 <span className={'flex-1'}>
                     {isDirty
                         ? 'Takes effect the next time this server powers on.'

@@ -72,7 +72,7 @@ const NameserversCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>DNS Nameservers</CardTitle>
+                <CardTitle>DNS nameservers</CardTitle>
                 <CardDescription>
                     Resolvers applied to the server via cloud-init.
                 </CardDescription>

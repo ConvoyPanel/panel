@@ -4,15 +4,7 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Heading from '@/components/ui/Typography/Heading.tsx'
 
-export const Route = createLazyFileRoute(
-    '/_app/servers/$serverUuid/networking'
-)({
-    component: ServerNetworking,
-    // @ts-ignore
-    meta: () => [{ title: 'Networking' }],
-})
-
-function ServerNetworking() {
+const ServerNetworking = () => {
     const { serverUuid } = Route.useParams()
 
     return (
@@ -29,9 +21,7 @@ function ServerNetworking() {
                 column just relocates the emptiness to the right of the cards.
                 Below `@4xl` they stack, which is the same layout as before. */}
             <div
-                className={
-                    'grid grid-cols-1 items-start gap-2 @md:gap-4 @4xl:grid-cols-2'
-                }
+                className={'grid grid-cols-1 gap-2 @md:gap-4 @4xl:grid-cols-2'}
             >
                 <AddressesCard uuid={serverUuid} />
                 <NameserversCard uuid={serverUuid} />
@@ -39,3 +29,11 @@ function ServerNetworking() {
         </>
     )
 }
+
+export const Route = createLazyFileRoute(
+    '/_app/servers/$serverUuid/networking'
+)({
+    component: ServerNetworking,
+    // @ts-ignore
+    meta: () => [{ title: 'Networking' }],
+})

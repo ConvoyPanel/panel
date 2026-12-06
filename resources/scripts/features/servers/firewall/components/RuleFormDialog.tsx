@@ -126,11 +126,11 @@ const RuleFormDialog = ({
             // Second, above the presets: it is the other general answer, not a
             // footnote to the list. It is still not the *initial* value, which
             // is what used to open the form in its most complex state.
-            { value: CUSTOM_MACRO, label: 'Custom — set protocol and port' },
+            { value: CUSTOM_MACRO, label: 'Custom protocol and port' },
             ...(macros ?? []).map(item => ({
                 value: item.name,
                 label: item.description
-                    ? `${item.name} — ${item.description}`
+                    ? `${item.name}: ${item.description}`
                     : item.name,
             })),
         ],

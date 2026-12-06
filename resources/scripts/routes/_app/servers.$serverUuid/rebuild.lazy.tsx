@@ -20,7 +20,7 @@ const RebuildServerPage = () => {
         >
             <div>
                 <Heading>
-                    {server ? `Rebuild ${server.name}` : 'Rebuild Server'}
+                    {server ? `Rebuild ${server.name}` : 'Rebuild server'}
                 </Heading>
                 <p className={'text-muted-foreground mt-1.5 text-sm'}>
                     Erases the server's{' '}

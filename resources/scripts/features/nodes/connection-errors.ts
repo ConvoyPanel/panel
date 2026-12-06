@@ -23,12 +23,12 @@ const CONNECTION_ERROR_COPY: Record<ConnectionErrorType, ConnectionErrorCopy> = 
     [ConnectionErrorType.TlsError]: {
         title: "Couldn't verify the TLS certificate",
         description:
-            'Convoy reached the host but could not verify its certificate. Proxmox generates a self-signed certificate when it installs, which is normal on a private network — switch off “Verify TLS certificate” and try again. On a host that faces the internet, install a trusted certificate instead.',
+            'Convoy reached the host but could not verify its certificate. Proxmox generates a self-signed certificate when it installs, which is normal on a private network. Switch off “Verify TLS certificate” and try again. On a host that faces the internet, install a trusted certificate instead.',
     },
     [ConnectionErrorType.ConnectionRefused]: {
         title: 'The host refused the connection',
         description:
-            'Convoy reached the host, but nothing was listening on that port. Check the port is right — Proxmox uses 8006 by default — and that the host’s firewall allows connections from Convoy.',
+            'Convoy reached the host, but nothing was listening on that port. Check the port is right (Proxmox uses 8006 by default) and that the host’s firewall allows connections from Convoy.',
     },
     [ConnectionErrorType.Timeout]: {
         title: 'The host did not respond in time',
@@ -38,17 +38,17 @@ const CONNECTION_ERROR_COPY: Record<ConnectionErrorType, ConnectionErrorCopy> = 
     [ConnectionErrorType.DnsError]: {
         title: "That hostname doesn't resolve",
         description:
-            'Convoy could not look up the FQDN, so it never reached a host. Check it for typos, and make sure the name resolves from wherever Convoy runs — an internal-only name will not resolve from outside your network.',
+            'Convoy could not look up the FQDN, so it never reached a host. Check it for typos, and make sure the name resolves from wherever Convoy runs. An internal-only name will not resolve from outside your network.',
     },
     [ConnectionErrorType.TokenInvalid]: {
         title: 'Proxmox rejected the API token',
         description:
-            'The host answered, but it does not recognise this token. Check the Token ID and Token Secret. Proxmox shows the secret only once, when the token is created, so if it was not saved you will need to generate a new one.',
+            'The host answered, but it does not recognise this token. Check the token ID and token secret. Proxmox shows the secret only once, when the token is created, so if it was not saved you will need to generate a new one.',
     },
     [ConnectionErrorType.TokenMissingPermissions]: {
         title: 'The token lacks the required permissions',
         description:
-            'The token is valid, but Proxmox will not let it manage this node. Convoy needs a token with root privileges and privilege separation disabled — set that on the token in Proxmox, then try again.',
+            'The token is valid, but Proxmox will not let it manage this node. Convoy needs a token with root privileges and privilege separation disabled. Set that on the token in Proxmox, then try again.',
     },
     [ConnectionErrorType.Other]: {
         title: 'Convoy could not connect to this host',

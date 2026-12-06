@@ -125,7 +125,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>SSH Keys</CardTitle>
+                    <CardTitle>SSH keys</CardTitle>
                     <CardDescription>
                         Public keys allowed to sign in to this server. Add from
                         your keychain, or paste a one-off key.
@@ -139,7 +139,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     ) : keys.length > 0 ? (
                         <OverflowItemGroup
                             max={4}
-                            title={'SSH Keys'}
+                            title={'SSH keys'}
                             rows={keys.map(key => {
                                 const { algorithm, comment } =
                                     describeSSHKey(key)
