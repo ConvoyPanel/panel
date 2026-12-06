@@ -514,10 +514,14 @@ const IsoArt = ({ scene, scale = 1, className, ...props }: IsoArtProps) => (
 )
 
 /*
- * The scenes empty states use: one object each, told apart by its shape or by
- * what is cut into or raised on its top. Built once at module load; they are
- * static. All are drawn at the board's 1.15 and kept to about the footprint
- * of `stack`, so empty states stay the same size from page to page.
+ * The scenes empty states use. Each is one object, told apart by its shape or
+ * by what is cut into or raised on its top. Where the empty state asks you to
+ * add something, a ghost shows the thing to add, placed differently in each
+ * scene: on top, beside, in a free slot, at the end of an arrow.
+ *
+ * Built once at module load; they are static. All are drawn at the board's
+ * 1.15 and kept to about the footprint of `stack` (up to about 140 wide with
+ * a ghost beside), so empty states stay the same size from page to page.
  */
 
 const K = 1.15
