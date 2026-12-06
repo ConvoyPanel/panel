@@ -10,6 +10,12 @@ type LinearProgressBarProps = Omit<Progress.Root.Props, 'value'> & {
      * (`bg-warning`, `bg-danger`) when it runs hot.
      */
     indicatorClassName?: string
+    /**
+     * Where the value is headed, drawn behind the fill at 35%: what is
+     * allocated now, then what a new server adds (NewServerQuick board,
+     * Placement). Leave out for a plain meter.
+     */
+    projectedValue?: number | null
 }
 
 /**
@@ -25,8 +31,23 @@ type LinearProgressBarProps = Omit<Progress.Root.Props, 'value'> & {
  * progressbar role and aria values. With no value the track stays empty.
  */
 const LinearProgressBar = forwardRef<HTMLDivElement, LinearProgressBarProps>(
-    ({ className, indicatorClassName, value = null, ...props }, ref) => {
-        const percent = value === null ? 0 : Math.min(100, Math.max(0, value))
+    (
+        {
+            className,
+            indicatorClassName,
+            value = null,
+            projectedValue = null,
+            ...props
+        },
+        ref
+    ) => {
+        const clamp = (n: number) => Math.min(100, Math.max(0, n))
+        const percent = value === null ? 0 : clamp(value)
+        const fill = cn(
+            'bg-foreground absolute inset-0 rounded-[2px]',
+            'transition-transform duration-500 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none',
+            indicatorClassName
+        )
 
         return (
             <Progress.Root
@@ -38,13 +59,18 @@ const LinearProgressBar = forwardRef<HTMLDivElement, LinearProgressBarProps>(
                 )}
                 {...props}
             >
+                {projectedValue !== null && (
+                    <div
+                        data-slot='progress-projected'
+                        className={cn(fill, 'opacity-35')}
+                        style={{
+                            transform: `translateX(${clamp(projectedValue) - 100}%)`,
+                        }}
+                    />
+                )}
                 <div
                     data-slot='progress-fill'
-                    className={cn(
-                        'bg-foreground absolute inset-0 rounded-[2px]',
-                        'transition-transform duration-500 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none',
-                        indicatorClassName
-                    )}
+                    className={fill}
                     style={{ transform: `translateX(${percent - 100}%)` }}
                 />
             </Progress.Root>

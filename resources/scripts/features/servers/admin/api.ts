@@ -39,7 +39,11 @@ const speedLimitSchema = z.coerce
 
 const optionalAccountPasswordSchema = z.preprocess(
     value => (value === '' || value == null ? undefined : value),
-    z.string().min(8).max(191).optional()
+    z
+        .string()
+        .min(8, 'Must be at least 8 characters')
+        .max(191, 'Must be at most 191 characters')
+        .optional()
 )
 
 const unlimitedOrNonNegative = z.coerce
@@ -66,48 +70,113 @@ export const serverGeneralSchema = z.object({
     externalId: z.string().trim().max(191, 'Must be at most 191 characters'),
 })
 
+/**
+ * Gibibytes in the create form, converted to bytes at submit; -1 is "no
+ * limit" (the limit's switch is off). Not an integer: half a GiB is a size.
+ */
+const required = 'Required'
+
+/**
+ * A number field where 0 is a real answer (no backups, no addresses): left
+ * empty it is "Required", not the 0 that `Number('')` would quietly make.
+ */
+const filledNumber = (schema: z.ZodNumber) =>
+    z.preprocess(
+        value => (value === '' || value == null ? Number.NaN : Number(value)),
+        schema
+    )
+
+const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
+    value => value === -1 || value >= 0,
+    'Must be 0 or more'
+)
+
+/**
+ * The admin create form: the quick dialog and the stepped page share it.
+ *
+ * Memory, disks, bandwidth and backup storage are held in GiB, the unit the
+ * fields show, and converted to bytes at submit (see `toCreateValues` in
+ * `components/admin/Create/form.ts`).
+ */
 export const serverSchema = z
     .object({
-        name: z.string().min(1, 'Name is required.').max(191),
-        hostname: z.string().min(1, 'Hostname is required.').max(191),
-        nodeId: z.string({ error: 'Node is required.' }).min(1),
-        storageId: z.string({ error: 'Storage is required.' }).min(1),
-        userId: z.string({ error: 'User is required.' }).min(1),
-        vmid: z.string().optional(),
+        name: z
+            .string()
+            .trim()
+            .min(1, required)
+            .max(40, 'Must be at most 40 characters'),
+        hostname: z
+            .string()
+            .trim()
+            .min(1, required)
+            .max(191, 'Must be at most 191 characters'),
+        nodeId: z.string({ error: required }).min(1, required),
+        // Left out, the panel picks the node's KVM storage with the most room
+        // (ServerPlacementResolver). The stepped page asks for it.
+        storageId: z.string().optional(),
+        userId: z.string({ error: required }).min(1, required),
+        vmid: z
+            .string()
+            .optional()
+            .refine(
+                value => !value || Number(value) >= 100,
+                'Must be 100 or more'
+            ),
 
         // limits
-        cpu: z.coerce.number().min(1).max(100000),
-        memory: z.coerce.number().min(128).max(1048576),
-        disk: z.coerce.number().min(1).max(10485760),
-        // Mebibytes, converted to bytes at submit; -1 is unmetered.
-        bandwidth: unlimitedOrNonNegative,
+        cpu: z.coerce
+            .number()
+            .int('Must be a whole number')
+            .min(1, 'Must be at least 1')
+            .max(100000),
+        memory: z.coerce
+            .number()
+            .min(0.125, 'Must be at least 128 MiB')
+            .max(1024, 'Must be at most 1024 GiB'),
+        disk: z.coerce
+            .number()
+            .min(1, 'Must be at least 1 GiB')
+            .max(10240, 'Must be at most 10240 GiB'),
+        bandwidth: gibOrUnlimited,
         speedLimit: speedLimitSchema,
 
         // Optional secondary/data disks, each on its own storage. The primary
         // OS disk is `storageId` + `disk` above; these become `limits.disks[]`.
-        // `size` is entered in GiB and converted to bytes at submit time.
         disks: z
             .array(
                 z.object({
-                    storageId: z
-                        .string({ error: 'Storage is required.' })
-                        .min(1),
-                    size: z.coerce.number().min(1),
+                    storageId: z.string({ error: required }).min(1, required),
+                    size: z.coerce.number().min(1, 'Must be at least 1 GiB'),
                 })
             )
             .optional(),
 
         // backup limits
-        backupCount: z.coerce.number().min(-1),
-        backupSize: z.coerce.number().min(-1),
+        backupCount: filledNumber(
+            z
+                .number({ error: required })
+                .int('Must be a whole number')
+                .min(-1, 'Must be 0 or more')
+        ),
+        backupSize: gibOrUnlimited,
 
-        // IP addresses
-        networkInterfaceId: z
-            .string({ error: 'Network Interface is required.' })
-            .min(1),
+        // IP addresses. Left out, the bridge is picked with the storage.
+        networkInterfaceId: z.string().optional(),
         vlanTag: vlanTagSchema,
-        addressesIpv4Count: z.coerce.number().min(0).max(100).optional(),
-        addressesIpv6Count: z.coerce.number().min(0).max(100).optional(),
+        addressesIpv4Count: filledNumber(
+            z
+                .number({ error: required })
+                .int('Must be a whole number')
+                .min(0, 'Must be 0 or more')
+                .max(100, 'Must be at most 100')
+        ),
+        addressesIpv6Count: filledNumber(
+            z
+                .number({ error: required })
+                .int('Must be a whole number')
+                .min(0, 'Must be 0 or more')
+                .max(100, 'Must be at most 100')
+        ),
         addresses: z.array(z.string()).optional(),
 
         // Server creation options
@@ -120,26 +189,30 @@ export const serverSchema = z
             .record(z.string(), z.string().optional())
             .optional(),
         startOnCompletion: z.boolean(),
+
+        // Form state only, never sent: the image picker's group, the preset
+        // the sizes came from, and whether the node is the panel's own pick.
+        imageGroupId: z.string().optional(),
+        presetUuid: z.string().optional(),
+        nodeAuto: z.boolean().optional(),
     })
     .superRefine((data, ctx) => {
         if (data.shouldCreateVm && !data.deferredOsSelection) {
             if (!data.accountPassword) {
                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
+                    code: 'custom',
                     path: ['accountPassword'],
-                    message: 'Password is required.',
+                    message: required,
                 })
             }
             if (!data.imageUuid) {
                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
+                    code: 'custom',
                     path: ['imageUuid'],
-                    message: 'An operating system is required.',
+                    message: required,
                 })
             }
         }
-
-        // Allow zero addresses; no additional validation required here.
     })
 
 // The admin ServerController is served under both the panel (`/api/admin`) and
@@ -246,7 +319,9 @@ export const createServer = async ({
                     name,
                     hostname,
                     node_id: Number(nodeId),
-                    storage_id: Number(storageId),
+                    // Left out (not 0) so the panel picks the node's storage
+                    // and bridge itself; see ServerPlacementResolver.
+                    storage_id: storageId ? Number(storageId) : undefined,
                     user_id: Number(userId),
                     vmid: vmid ? Number(vmid) : undefined,
                     limits: {
@@ -267,7 +342,9 @@ export const createServer = async ({
                             count: backupCount,
                             size: backupSize,
                         },
-                        network_interface_id: Number(networkInterfaceId),
+                        network_interface_id: networkInterfaceId
+                            ? Number(networkInterfaceId)
+                            : undefined,
                         vlan_tag: vlanTag,
                         addresses_ipv4_count: addressesIpv4Count,
                         addresses_ipv6_count: addressesIpv6Count,

@@ -1,14 +1,34 @@
-import { buttonVariants } from '@/components/ui/Button'
 import { IconPlus } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 
-// Seam for the New server flow: the list renders this, and the flow owns
-// what it opens.
-const NewServerButton = () => (
-    <Link className={buttonVariants()} to='/admin/servers/create'>
-        <IconPlus className={'size-4'} />
-        New server
-    </Link>
-)
+import { Button } from '@/components/ui/Button'
+import {
+    ResponsiveDialog,
+    ResponsiveDialogTrigger,
+} from '@/components/ui/ResponsiveDialog'
+
+import NewServerDialog from './NewServerDialog'
+
+/**
+ * New server on the servers list and its empty state. It opens the quick
+ * dialog; the dialog's More options leads on to the stepped page.
+ */
+const NewServerButton = () => {
+    const [open, setOpen] = useState(false)
+
+    return (
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+            <ResponsiveDialogTrigger
+                render={
+                    <Button>
+                        <IconPlus className={'size-4'} />
+                        New server
+                    </Button>
+                }
+            />
+            <NewServerDialog onDone={() => setOpen(false)} />
+        </ResponsiveDialog>
+    )
+}
 
 export default NewServerButton
