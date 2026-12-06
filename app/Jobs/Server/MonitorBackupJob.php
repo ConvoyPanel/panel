@@ -6,6 +6,8 @@ use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\Backup\BackupErrorCode;
+use App\Enums\Server\Backup\BackupTrigger;
+use App\Jobs\Backup\PruneScheduledBackupsJob;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\Backup;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -73,6 +75,10 @@ class MonitorBackupJob implements ShouldQueue
                 'size' => $archiveSize,
                 'completed_at' => Carbon::now(),
             ]);
+
+            if ($this->backup->trigger !== BackupTrigger::MANUAL) {
+                PruneScheduledBackupsJob::dispatch($this->backup);
+            }
         } else {
             $errorMessage = $this->extractErrorMessage($logs) ?? $task->exitStatus->value;
 

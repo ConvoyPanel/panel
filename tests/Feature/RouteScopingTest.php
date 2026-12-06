@@ -25,6 +25,11 @@ use Illuminate\Support\Facades\Route;
  * and what gates those two endpoints instead is the hidden flag, checked by
  * MediaRequest and covered in SettingsControllerTest.
  *
+ * The backup policy routes qualify the same way: a policy is the admin's and
+ * belongs to no server, so there is no relationship to scope through. What
+ * keeps a client to the policies that reach them is the coverage check in
+ * BackupPolicyOverrideController, covered in BackupScheduleApiTest.
+ *
  * Adding an entry means a child resource is once again addressable through a
  * parent that has no claim to it, so it should be a deliberate decision with
  * the reasoning written down, not a way to quiet a failing test.
@@ -32,6 +37,8 @@ use Illuminate\Support\Facades\Route;
 $deliberateOptOuts = [
     'api/client/servers/{server}/settings/hardware/isos/{iso}/mount',
     'api/client/servers/{server}/settings/hardware/isos/{iso}/unmount',
+    'api/client/servers/{server}/backup-policies/{backupPolicy}',
+    'api/client/servers/{server}/backup-policies/{backupPolicy}/reset',
 ];
 
 it('scopes every nested client route to its parent', function () use ($deliberateOptOuts) {

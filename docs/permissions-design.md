@@ -85,10 +85,11 @@ support, because a screen that cannot read its own state is not a usable grant.
 | `power.kill` | `sendPowerCommand` (`kill`, `reset`) | `POST /power` |
 | `console.session` | `createConsoleSession` | `POST /create-console-session` |
 | `console.configure` | `configureConsole` | `GET`/`POST /settings/hardware/serial-console`, `GET`/`POST /settings/hardware/display-console` |
-| `backup.read` | `viewBackups` | `GET /backups` |
+| `backup.read` | `viewBackups` | `GET /backups`, `GET /backup-schedules` |
 | `backup.create` | `createBackup` | `POST /backups` |
 | `backup.restore` | `restoreBackup` | `POST /backups/{backup}/restore` |
 | `backup.delete` | `deleteBackup` | `DELETE /backups/{backup}` |
+| `backup.schedule` | `manageBackupSchedules` | `POST /backup-schedules`, `PUT`/`DELETE /backup-schedules/{schedule}`, `PUT /backup-policies/{policy}`, `POST /backup-policies/{policy}/reset` |
 | `firewall.read` | `viewFirewall` | `GET /firewall/options`, `/rules`, `/refs`, `/macros`, `/log` |
 | `firewall.update` | `manageFirewall` | `PUT /firewall/options`, `POST /firewall/rules`, `PUT /firewall/rules/{position}`, `PUT /firewall/rules/{position}/move`, `DELETE /firewall/rules/{position}` |
 | `settings.rename` | `rename` | `POST /settings/rename` |
@@ -275,7 +276,7 @@ Resource keys are the first path segment under `api/admin/`, matching
 | `overview.read` | `GET /overview`, `GET /version`, `POST /version/check` |
 | `audit-logs.read` | `GET /audit-logs` |
 | `nodes.read` / `nodes.manage` | `/nodes/**`, `/storages`, `/storages/{storage}/consumers`, `/clusters/{cluster}/unflag` |
-| `servers.read` / `servers.manage` | `/servers/**`, `/server-presets/**`, `DELETE /backups/{backup}` |
+| `servers.read` / `servers.manage` | `/servers/**`, `/server-presets/**`, `/backup-policies/**`, `DELETE /backups/{backup}` |
 | `servers.power` | `POST /servers/{server}/power` |
 | `address-block-groups.read` / `.manage` | `/address-block-groups/**` |
 | `image-groups.read` / `image-groups.manage` | `/image-groups/**`, `/images/**` |

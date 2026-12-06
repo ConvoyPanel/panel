@@ -175,6 +175,27 @@ Route::prefix('/servers/{server}')->middleware(
         );
     });
 
+    // Reading them rides with listing backups; anything that changes one needs
+    // backup.schedule. A policy is the admin's, so it is reached by uuid rather
+    // than through the server, and the controller checks it covers this one.
+    Route::prefix('/backup-schedules')->group(function () {
+        Route::get('/', [Client\Servers\BackupScheduleController::class, 'index'])
+            ->middleware('can:viewBackups,server');
+        Route::post('/', [Client\Servers\BackupScheduleController::class, 'store']);
+        Route::put('/{backupSchedule}', [Client\Servers\BackupScheduleController::class, 'update']);
+        Route::delete('/{backupSchedule}', [Client\Servers\BackupScheduleController::class, 'destroy'])
+            ->middleware('can:manageBackupSchedules,server');
+    });
+
+    // Opted out route by route: on the group, the file-wide scopeBindings() wins.
+    Route::prefix('/backup-policies/{backupPolicy}')->group(function () {
+        Route::put('/', [Client\Servers\BackupPolicyOverrideController::class, 'update'])
+            ->withoutScopedBindings();
+        Route::post('/reset', [Client\Servers\BackupPolicyOverrideController::class, 'reset'])
+            ->middleware('can:manageBackupSchedules,server')
+            ->withoutScopedBindings();
+    });
+
     // Read and written straight through to Proxmox -- a rule's position is an
     // index into the remote ruleset, not a Convoy model, so nothing here can
     // be scope-bound to the server.

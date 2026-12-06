@@ -271,6 +271,24 @@ class Server extends Model
     }
 
     /**
+     * @return HasMany<BackupSchedule, $this>
+     */
+    public function backupSchedules(): HasMany
+    {
+        return $this->hasMany(BackupSchedule::class);
+    }
+
+    /**
+     * What this server's owner changed about the admin's backup policies.
+     *
+     * @return HasMany<BackupPolicyOverride, $this>
+     */
+    public function backupPolicyOverrides(): HasMany
+    {
+        return $this->hasMany(BackupPolicyOverride::class);
+    }
+
+    /**
      * @return HasMany<Deployment, $this>
      */
     public function deployments(): HasMany

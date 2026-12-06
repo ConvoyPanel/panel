@@ -39,6 +39,8 @@ final class AdminPermissions
         // build, so it is administering servers rather than a surface of its own.
         'adoptable-guests' => 'servers',
         'backups' => 'servers',
+        // A policy decides what happens to servers, on every node it covers.
+        'backup-policies' => 'servers',
         'address-block-groups' => 'address-block-groups',
         'images' => 'image-groups',
         'image-groups' => 'image-groups',

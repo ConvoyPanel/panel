@@ -1,0 +1,331 @@
+<?php
+
+use App\Enums\Server\Backup\BackupErrorCode;
+use App\Enums\Server\Backup\BackupTrigger;
+use App\Jobs\Backup\PruneScheduledBackupsJob;
+use App\Jobs\Backup\RunScheduledBackupJob;
+use App\Jobs\Server\MonitorBackupJob;
+use App\Models\Backup;
+use App\Models\BackupPolicy;
+use App\Models\BackupPolicyOverride;
+use App\Models\BackupSchedule;
+use App\Models\Node;
+use App\Services\Backups\BackupRetentionService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+
+beforeEach(function () {
+    // The task log and storage listing are what MonitorBackupJob reads once a vzdump task ends.
+    fakeProxmox([
+        '*/tasks/*/log*' => Http::response(['data' => [
+            ['n' => 1, 't' => "INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_07-03_00_00.vma.zst'"],
+        ]], 200),
+        '*/content?*' => Http::response(['data' => []], 200),
+    ]);
+    CarbonImmutable::setTestNow('2026-12-07 03:00:20');
+
+    [$this->owner, $this->node, $server] = createServerModel();
+    // As a worker would load it, with the column defaults the factory leaves out.
+    $this->server = $server->fresh();
+});
+
+afterEach(fn () => CarbonImmutable::setTestNow());
+
+/** Run one queued RunScheduledBackupJob in-process, the way a worker would. */
+function runScheduledJob(RunScheduledBackupJob $job): void
+{
+    app()->call([$job, 'handle']);
+}
+
+describe('the minute runner', function () {
+    it('starts a due schedule and moves it to its next run', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['time' => '03:00']);
+        $schedule->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+
+        Queue::assertPushed(RunScheduledBackupJob::class, fn (RunScheduledBackupJob $job) => $job->server->is($this->server)
+            && $job->trigger === BackupTrigger::SCHEDULE
+            && $job->sourceId === $schedule->id
+            && $job->scheduledFor->toDateTimeString() === '2026-12-07 03:00:00');
+
+        expect($schedule->fresh()->next_run_at->toDateTimeString())->toBe('2026-12-08 03:00:00')
+            ->and($schedule->fresh()->last_run_at->toDateTimeString())->toBe('2026-12-07 03:00:00');
+    });
+
+    it('leaves a schedule that is off, or not yet due', function () {
+        $off = BackupSchedule::factory()->for($this->server)->create(['is_enabled' => false]);
+        $off->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+        BackupSchedule::factory()->for($this->server)->create(['time' => '03:01']);
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+
+        Queue::assertNotPushed(RunScheduledBackupJob::class);
+    });
+
+    it('runs a missed schedule once, then carries on from now', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['time' => '03:00']);
+        $schedule->forceFill(['next_run_at' => '2026-12-01 03:00:00'])->save();
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+
+        Queue::assertPushed(RunScheduledBackupJob::class, 1);
+        expect($schedule->fresh()->next_run_at->toDateTimeString())->toBe('2026-12-08 03:00:00');
+    });
+
+    it('does not fire a schedule the moment it is switched back on', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['time' => '03:00', 'is_enabled' => false]);
+        $schedule->forceFill(['next_run_at' => '2026-12-01 03:00:00'])->save();
+
+        $schedule->update(['is_enabled' => true]);
+
+        expect($schedule->fresh()->next_run_at->toDateTimeString())->toBe('2026-12-08 03:00:00');
+    });
+
+    it('runs a panel-wide policy on every server', function () {
+        [, , $other] = createServerModel();
+        $policy = BackupPolicy::factory()->create(['time' => '03:00']);
+        $policy->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+
+        Queue::assertPushed(RunScheduledBackupJob::class, 2);
+        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($other)
+            && $job->trigger === BackupTrigger::POLICY);
+    });
+
+    it('runs a node policy only on the nodes it names', function () {
+        [, $otherNode] = createServerModel();
+        $policy = BackupPolicy::factory()->create(['applies_to_all_nodes' => false, 'time' => '03:00']);
+        $policy->nodes()->attach($otherNode);
+        $policy->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+
+        Queue::assertPushed(RunScheduledBackupJob::class, 1);
+        Queue::assertNotPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($this->server));
+    });
+
+    it('skips a server whose client turned the policy off, when the admin allows that', function (bool $allowed) {
+        $policy = BackupPolicy::factory()->create(['time' => '03:00', 'clients_can_disable' => $allowed]);
+        $policy->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+        BackupPolicyOverride::create([
+            'backup_policy_id' => $policy->id,
+            'server_id' => $this->server->id,
+            'is_enabled' => false,
+        ]);
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+
+        Queue::assertPushed(RunScheduledBackupJob::class, $allowed ? 0 : 1);
+    })->with(['allowed' => true, 'not allowed' => false]);
+
+    it('runs a changed policy on the client clock instead of the policy one', function () {
+        $policy = BackupPolicy::factory()->create(['time' => '03:00', 'clients_can_change' => true]);
+        $policy->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+        $override = BackupPolicyOverride::create([
+            'backup_policy_id' => $policy->id,
+            'server_id' => $this->server->id,
+            'frequency' => 'daily',
+            'time' => '05:00',
+            'keep' => 2,
+        ]);
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+        Queue::assertNotPushed(RunScheduledBackupJob::class);
+        expect($override->fresh()->next_run_at->toDateTimeString())->toBe('2026-12-07 05:00:00');
+
+        CarbonImmutable::setTestNow('2026-12-07 05:00:05');
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($this->server)
+            && $job->sourceId === $policy->id);
+    });
+});
+
+describe('one server run', function () {
+    it('takes a backup tagged with its schedule, past the click throttle', function () {
+        config(['backups.throttles.limit' => 1, 'backups.throttles.period' => 600]);
+        Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'is_locked' => false]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['name' => 'Nightly']);
+
+        runScheduledJob(new RunScheduledBackupJob(
+            $this->server,
+            BackupTrigger::SCHEDULE,
+            $schedule->id,
+            CarbonImmutable::parse('2026-12-07 03:00'),
+        ));
+
+        $backup = Backup::query()->where('backup_schedule_id', $schedule->id)->sole();
+        expect($backup->trigger)->toBe(BackupTrigger::SCHEDULE)
+            ->and($backup->name)->toBe('Nightly 2026-12-07 03:00')
+            ->and($backup->error_code)->toBeNull();
+        Queue::assertPushed(MonitorBackupJob::class);
+    });
+
+    it('does nothing for a schedule switched off since it was queued', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['is_enabled' => false]);
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $schedule->id, CarbonImmutable::now()));
+
+        expect(Backup::query()->count())->toBe(0);
+    });
+
+    it('waits while another backup of the server is running', function () {
+        Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'completed_at' => null,
+        ]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $schedule->id, CarbonImmutable::now()));
+
+        expect($schedule->backups()->count())->toBe(0);
+    });
+
+    it('writes the run off once it has waited too long', function () {
+        Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'completed_at' => null,
+        ]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+
+        runScheduledJob(new RunScheduledBackupJob(
+            $this->server,
+            BackupTrigger::SCHEDULE,
+            $schedule->id,
+            CarbonImmutable::now()->subMinutes(RunScheduledBackupJob::MAX_WAIT_MINUTES),
+        ));
+
+        expect($schedule->backups()->sole()->error_code)->toBe(BackupErrorCode::TIMEOUT);
+    });
+
+    it('rotates out its own oldest backup when the server is at its limit', function () {
+        $this->server->update(['backup_count_limit' => 2]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        [$oldest, $newer] = collect(['2026-12-05', '2026-12-06'])->map(fn ($day) => Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'backup_schedule_id' => $schedule->id,
+            'trigger' => 'schedule',
+            'is_locked' => false,
+            'completed_at' => "{$day} 03:05",
+        ]));
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $schedule->id, CarbonImmutable::now()));
+
+        expect(Backup::query()->find($oldest->id))->toBeNull()
+            ->and(Backup::query()->find($newer->id))->not->toBeNull()
+            ->and($schedule->backups()->whereNull('completed_at')->count())->toBe(1);
+    });
+
+    it('records a refusal when the slots at the limit are not its own', function () {
+        $this->server->update(['backup_count_limit' => 1]);
+        Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 1]);
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $schedule->id, CarbonImmutable::now()));
+
+        $failed = $schedule->backups()->sole();
+        expect($failed->error_code)->toBe(BackupErrorCode::LIMIT_REACHED)
+            ->and($failed->completed_at)->not->toBeNull();
+        Queue::assertNotPushed(MonitorBackupJob::class);
+    });
+
+    it('skips a server that is suspended', function () {
+        $this->server->update(['suspended_at' => now()]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $schedule->id, CarbonImmutable::now()));
+
+        expect(Backup::query()->count())->toBe(0);
+    });
+
+    it('skips a server whose backups are switched off', function () {
+        $this->server->update(['backup_count_limit' => 0]);
+        $policy = BackupPolicy::factory()->create();
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::POLICY, $policy->id, CarbonImmutable::now()));
+
+        expect(Backup::query()->count())->toBe(0);
+    });
+
+    it('does not run a policy on a server that moved off its nodes', function () {
+        $policy = BackupPolicy::factory()->create(['applies_to_all_nodes' => false]);
+        $policy->nodes()->attach(Node::factory()->create());
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::POLICY, $policy->id, CarbonImmutable::now()));
+
+        expect(Backup::query()->count())->toBe(0);
+    });
+});
+
+describe('retention', function () {
+    it('keeps the newest backups of a schedule and drops the rest', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        $make = fn (string $at, array $extra = []) => Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'backup_schedule_id' => $schedule->id,
+            'trigger' => 'schedule',
+            'is_locked' => false,
+            'error_code' => null,
+            'completed_at' => $at,
+            ...$extra,
+        ]);
+
+        $oldest = $make('2026-12-01 03:05');
+        $locked = $make('2026-12-02 03:05', ['is_locked' => true]);
+        $failed = $make('2026-12-03 03:05', ['error_code' => 'other']);
+        $middle = $make('2026-12-04 03:05');
+        $newest = $make('2026-12-05 03:05');
+        $manual = Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'is_locked' => false,
+            'completed_at' => '2026-11-01 00:00',
+        ]);
+
+        app(BackupRetentionService::class)->prune($newest);
+
+        expect(Backup::query()->pluck('id')->sort()->values()->all())
+            ->toBe(collect([$locked->id, $middle->id, $newest->id, $manual->id])->sort()->values()->all());
+    });
+
+    it('uses the client keep count on a changed policy', function () {
+        $policy = BackupPolicy::factory()->create(['keep' => 5, 'clients_can_change' => true]);
+        BackupPolicyOverride::create([
+            'backup_policy_id' => $policy->id,
+            'server_id' => $this->server->id,
+            'frequency' => 'daily',
+            'time' => '05:00',
+            'keep' => 1,
+        ]);
+        $backups = collect(['2026-12-01', '2026-12-02'])->map(fn ($day) => Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'backup_policy_id' => $policy->id,
+            'trigger' => 'policy',
+            'is_locked' => false,
+            'completed_at' => "{$day} 05:05",
+        ]));
+
+        app(BackupRetentionService::class)->prune($backups->last());
+
+        expect($policy->backups()->pluck('id')->all())->toBe([$backups->last()->id]);
+    });
+
+    it('is queued once a scheduled backup finishes, and not for a manual one', function (string $trigger, bool $queued) {
+        $backup = Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'trigger' => $trigger,
+            'completed_at' => null,
+        ]);
+
+        app()->call([new MonitorBackupJob($backup, 'dummy-upid'), 'handle']);
+
+        expect($backup->fresh()->completed_at)->not->toBeNull();
+        $queued
+            ? Queue::assertPushed(PruneScheduledBackupsJob::class)
+            : Queue::assertNotPushed(PruneScheduledBackupsJob::class);
+    })->with([
+        'scheduled' => ['schedule', true],
+        'manual' => ['manual', false],
+    ]);
+});

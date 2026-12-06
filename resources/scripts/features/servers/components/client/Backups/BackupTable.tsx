@@ -4,6 +4,7 @@ import { IconLock } from '@tabler/icons-react'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 import { format, isThisYear, isToday, isYesterday } from 'date-fns'
+import type { ReactNode } from 'react'
 
 import { DataTable } from '@/components/ui/DataTable'
 
@@ -25,13 +26,13 @@ const formatCreated = (date: Date) => {
 }
 
 // The board's columns plus each cell's 16px of padding, summing to the tray's
-// 1120px so they land where the board puts them. Created also takes the room
+// 1120px so they land where the board puts them (Server backups board). Created also takes the room
 // of the row menu the board shows, which has nothing to offer yet.
 const columns: ColumnDef<Backup>[] = [
     {
         id: 'name',
         header: 'Name',
-        size: 455,
+        size: 300,
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => (
             <span className='flex min-w-0 items-center gap-2'>
@@ -53,6 +54,24 @@ const columns: ColumnDef<Backup>[] = [
         size: 339,
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) => <BackupStatus backup={row.original} />,
+    },
+    {
+        id: 'schedule',
+        header: 'Schedule',
+        size: 155,
+        meta: { skeletonWidth: '4rem' },
+        // A deleted schedule's backups keep their place but lose its name.
+        cell: ({ row }) =>
+            row.original.trigger === 'manual' ? (
+                <span className='text-faint whitespace-nowrap'>Manual</span>
+            ) : (
+                <span className='text-muted-foreground block truncate whitespace-nowrap'>
+                    {row.original.scheduleName ??
+                        (row.original.trigger === 'policy'
+                            ? 'Removed policy'
+                            : 'Removed schedule')}
+                </span>
+            ),
     },
     {
         id: 'size',
@@ -91,6 +110,8 @@ interface Props {
     isPlaceholderData?: boolean
     isError?: boolean
     onRetry?: () => void
+    /** Stands in for the table when the server has no backups yet. */
+    emptyState?: ReactNode
 }
 
 /**
@@ -105,6 +126,7 @@ const BackupTable = ({
     isPlaceholderData,
     isError,
     onRetry,
+    emptyState,
 }: Props) => (
     <DataTable
         paginated
@@ -117,6 +139,7 @@ const BackupTable = ({
         isPlaceholderData={isPlaceholderData}
         isError={isError}
         onRetry={onRetry}
+        emptyState={emptyState}
     />
 )
 

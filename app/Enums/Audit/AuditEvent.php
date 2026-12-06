@@ -72,6 +72,13 @@ enum AuditEvent: string
     case SERVER_BACKUP_CREATED = 'server.backup.created';
     case SERVER_BACKUP_DELETED = 'server.backup.deleted';
     case SERVER_BACKUP_RESTORED = 'server.backup.restored';
+    case SERVER_BACKUP_SCHEDULE_CREATED = 'server.backup-schedule.created';
+    case SERVER_BACKUP_SCHEDULE_UPDATED = 'server.backup-schedule.updated';
+    case SERVER_BACKUP_SCHEDULE_DELETED = 'server.backup-schedule.deleted';
+    // A client changing an admin backup policy on their own server: its timing
+    // and keep count, or whether it runs. Reset puts the timing back.
+    case SERVER_BACKUP_POLICY_UPDATED = 'server.backup-policy.updated';
+    case SERVER_BACKUP_POLICY_RESET = 'server.backup-policy.reset';
     case SERVER_FIREWALL_OPTIONS_UPDATED = 'server.firewall.options-updated';
     case SERVER_FIREWALL_RULE_CREATED = 'server.firewall.rule-created';
     case SERVER_FIREWALL_RULE_UPDATED = 'server.firewall.rule-updated';
@@ -214,6 +221,9 @@ enum AuditEvent: string
     case ADMIN_SERVER_PRESET_CREATED = 'admin.server-preset.created';
     case ADMIN_SERVER_PRESET_UPDATED = 'admin.server-preset.updated';
     case ADMIN_SERVER_PRESET_DELETED = 'admin.server-preset.deleted';
+    case ADMIN_BACKUP_POLICY_CREATED = 'admin.backup-policy.created';
+    case ADMIN_BACKUP_POLICY_UPDATED = 'admin.backup-policy.updated';
+    case ADMIN_BACKUP_POLICY_DELETED = 'admin.backup-policy.deleted';
     case ADMIN_IMAGE_GROUP_CREATED = 'admin.image-group.created';
     case ADMIN_IMAGE_GROUP_UPDATED = 'admin.image-group.updated';
     case ADMIN_IMAGE_GROUP_DELETED = 'admin.image-group.deleted';

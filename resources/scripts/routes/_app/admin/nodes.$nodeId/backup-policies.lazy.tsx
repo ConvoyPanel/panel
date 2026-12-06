@@ -1,0 +1,97 @@
+import { useBackupPolicies } from '@/features/backup-policies/api.ts'
+import PolicyDialog, {
+    type PolicyDialogTarget,
+} from '@/features/backup-policies/components/PolicyDialog.tsx'
+import PolicyTable from '@/features/backup-policies/components/PolicyTable.tsx'
+import { IconPlus } from '@tabler/icons-react'
+import { createLazyFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
+
+import { Button } from '@/components/ui/Button'
+import { Card, CardContent } from '@/components/ui/Card'
+import {
+    CollectionErrorState,
+    SimpleEmptyState,
+} from '@/components/ui/EmptyStates'
+import PageToolbar from '@/components/ui/PageToolbar'
+import Skeleton from '@/components/ui/Skeleton.tsx'
+import { Heading } from '@/components/ui/Typography'
+
+/**
+ * The policies that back up this node's servers: the panel-wide ones, shown
+ * and linked to Backup policies, and the node's own, edited here (Node
+ * policies board).
+ */
+const NodeBackupPolicies = () => {
+    const { nodeId } = Route.useParams()
+    const id = Number(nodeId)
+    const {
+        data: policies,
+        isLoading,
+        isError,
+        refetch,
+    } = useBackupPolicies(id)
+    const [target, setTarget] = useState<PolicyDialogTarget | null>(null)
+
+    const addButton = (
+        <Button onClick={() => setTarget({ mode: 'new', nodeId: id })}>
+            <IconPlus className='size-4' /> New policy
+        </Button>
+    )
+
+    const dialog = (
+        <PolicyDialog target={target} close={() => setTarget(null)} />
+    )
+
+    if (policies && policies.length === 0) {
+        return (
+            <>
+                <SimpleEmptyState
+                    page
+                    illustration='backup'
+                    title='No backup policies'
+                    description='Back up every server on this node on a schedule.'
+                    action={addButton}
+                />
+                {dialog}
+            </>
+        )
+    }
+
+    // Panel-wide first, as servers see them.
+    const sorted = policies && [
+        ...policies.filter(policy => policy.appliesToAllNodes),
+        ...policies.filter(policy => !policy.appliesToAllNodes),
+    ]
+
+    return (
+        <>
+            <Heading>Backup policies</Heading>
+            <PageToolbar actions={addButton} />
+            {isError && !policies ? (
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
+                </Card>
+            ) : isLoading || !sorted ? (
+                <Skeleton className='rounded-tray h-48' />
+            ) : (
+                <Card>
+                    <PolicyTable
+                        policies={sorted}
+                        onEdit={policy => setTarget({ mode: 'edit', policy })}
+                        readOnly={policy => policy.appliesToAllNodes}
+                    />
+                </Card>
+            )}
+            {dialog}
+        </>
+    )
+}
+
+export const Route = createLazyFileRoute(
+    '/_app/admin/nodes/$nodeId/backup-policies'
+)({
+    component: NodeBackupPolicies,
+})

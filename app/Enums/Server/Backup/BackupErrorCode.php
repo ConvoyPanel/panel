@@ -8,6 +8,9 @@ enum BackupErrorCode: string
 {
     case STORAGE_EXCEEDED = 'storage_exceeded';
     case TIMEOUT = 'timeout';
+    // A schedule came due on a server already holding as many backups as it
+    // may, none of them the schedule's own to rotate out.
+    case LIMIT_REACHED = 'limit_reached';
     case OTHER = 'other';
 
     /**

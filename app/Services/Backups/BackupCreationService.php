@@ -28,10 +28,16 @@ class BackupCreationService
         BackupMode $mode,
         BackupCompressionType $compressionType,
         ?bool $isLocked = false,
+        bool $throttle = true,
+        // Extra columns for the row, such as which schedule took it.
+        array $attributes = [],
     ): ?Backup {
+        // The throttle stops a person from hammering the button. A schedule
+        // firing on time is not that, and two of them sharing a minute would
+        // otherwise trip it on their own.
         $limit = config('backups.throttles.limit');
         $period = config('backups.throttles.period');
-        if ($period > 0) {
+        if ($throttle && $period > 0) {
             $previous = $server->backups()
                 ->createdWithinSeconds($period)
                 ->latest('created_at')
@@ -63,8 +69,9 @@ class BackupCreationService
         }
 
         return $this->connection->transaction(
-            function () use ($server, $name, $mode, $compressionType, $isLocked, $storage) {
+            function () use ($server, $name, $mode, $compressionType, $isLocked, $storage, $attributes) {
                 $backup = Backup::create([
+                    ...$attributes,
                     'uuid' => Uuid::uuid4()->toString(),
                     'server_id' => $server->id,
                     'storage_id' => $storage->id,

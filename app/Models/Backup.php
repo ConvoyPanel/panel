@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Server\Backup\BackupErrorCode;
+use App\Enums\Server\Backup\BackupTrigger;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $storage_id
  * @property bool $is_locked
  * @property string $name
+ * @property BackupTrigger $trigger
+ * @property ?int $backup_schedule_id
+ * @property ?int $backup_policy_id
+ * @property ?CarbonImmutable $scheduled_for
  * @property ?string $file_name
  * @property ?int $size
  * @property ?BackupErrorCode $error_code
@@ -23,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $created_at
  * @property Server $server
  * @property Storage $storage
+ * @property ?BackupSchedule $schedule
+ * @property ?BackupPolicy $policy
  */
 class Backup extends Model
 {
@@ -32,12 +39,21 @@ class Backup extends Model
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
+    /** Mirrors the column default, so a backup made in this request already knows it. */
+    protected $attributes = [
+        'trigger' => 'manual',
+    ];
+
     public static array $validationRules = [
         'uuid' => 'required|uuid',
         'server_id' => 'required|integer|exists:servers,id',
         'storage_id' => 'required|integer|exists:storages,id',
         'is_locked' => 'sometimes|boolean',
         'name' => 'required|string|min:1|max:40',
+        'trigger' => 'sometimes|string|in:manual,schedule,policy',
+        'backup_schedule_id' => 'nullable|integer|exists:backup_schedules,id',
+        'backup_policy_id' => 'nullable|integer|exists:backup_policies,id',
+        'scheduled_for' => 'nullable|date',
         'file_name' => 'nullable|string',
         'size' => 'nullable|numeric|min:0',
         'completed_at' => 'nullable|date',
@@ -49,6 +65,8 @@ class Backup extends Model
             'completed_at' => 'datetime',
             'size' => 'integer',
             'error_code' => BackupErrorCode::class,
+            'trigger' => BackupTrigger::class,
+            'scheduled_for' => 'immutable_datetime',
         ];
     }
 
@@ -66,6 +84,26 @@ class Backup extends Model
     public function storage(): BelongsTo
     {
         return $this->belongsTo(Storage::class);
+    }
+
+    /**
+     * The client schedule that took it, while that schedule exists.
+     *
+     * @return BelongsTo<BackupSchedule, $this>
+     */
+    public function schedule(): BelongsTo
+    {
+        return $this->belongsTo(BackupSchedule::class, 'backup_schedule_id');
+    }
+
+    /**
+     * The admin policy that took it, while that policy exists.
+     *
+     * @return BelongsTo<BackupPolicy, $this>
+     */
+    public function policy(): BelongsTo
+    {
+        return $this->belongsTo(BackupPolicy::class, 'backup_policy_id');
     }
 
     public function scopeSuccessful(Builder $query): void
