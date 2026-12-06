@@ -437,6 +437,16 @@ empty_queue_before_new_major() {
 # 5.x's `convoy upgrade` runs the first block itself, then hands over to this
 # command with CONVOY_UPGRADE_UPDATED_SELF set, so everything after it is what
 # upgrading a 5.x install runs.
+# Installs from before the bundled relay have no token for it, so it would
+# stay off. An empty token is how an operator turns it off, so only a missing
+# key is filled in.
+ensure_relay_token() {
+    env_get .env CONVOY_RELAY_TOKEN >/dev/null && return 0
+    info "Turning on the bundled relay"
+    printf '\n# Enrolls the relay container. Set it empty to turn the relay off.\nCONVOY_RELAY_TOKEN=%s\n' \
+        "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env
+}
+
 cmd_upgrade() {
     local old_image
 
@@ -460,6 +470,7 @@ cmd_upgrade() {
     fi
 
     update_compose_file "$old_image"
+    ensure_relay_token
     # A new compose.yml can name new images.
     compose pull --quiet
 

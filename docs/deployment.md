@@ -145,17 +145,10 @@ that is never published on the host. The public site can't serve that role: on
 an IP install its certificate is self-signed, and behind your own proxy it may
 not be reachable from inside the stack at all.
 
-Installs from before this release have no `CONVOY_RELAY_TOKEN`, and the relay
-container waits without enrolling. To turn it on, add a token and recreate the
-containers:
-
-```bash
-echo "CONVOY_RELAY_TOKEN=$(openssl rand -hex 32)" >> /opt/convoy/.env
-convoy up
-```
-
-To turn it off, set `CONVOY_RELAY_TOKEN=` (empty), run `convoy up`, and pick
-another default relay, or none, in Anchor settings.
+`convoy upgrade` adds a token to an install that doesn't have one yet. To turn
+the relay off, set `CONVOY_RELAY_TOKEN=` (empty), run `convoy up`, and pick
+another default relay, or none, in Anchor settings. An empty token stays empty
+across upgrades.
 
 ### Node agents
 
