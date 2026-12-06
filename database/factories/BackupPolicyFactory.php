@@ -25,9 +25,20 @@ class BackupPolicyFactory extends Factory
             'mode' => 'snapshot',
             'compression_type' => 'zstd',
             'applies_to_all_nodes' => true,
+            'node_tags' => [],
             'clients_can_change' => false,
             'clients_can_disable' => false,
             'is_enabled' => true,
         ];
+    }
+
+    /**
+     * Limited to the nodes carrying every one of these tags.
+     *
+     * @param  list<string>  $tags
+     */
+    public function forTags(array $tags): static
+    {
+        return $this->state(['applies_to_all_nodes' => false, 'node_tags' => $tags]);
     }
 }

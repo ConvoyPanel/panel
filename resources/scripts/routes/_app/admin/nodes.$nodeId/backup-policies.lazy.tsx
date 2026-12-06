@@ -3,6 +3,7 @@ import PolicyDialog, {
     type PolicyDialogTarget,
 } from '@/features/backup-policies/components/PolicyDialog.tsx'
 import PolicyTable from '@/features/backup-policies/components/PolicyTable.tsx'
+import { useNode } from '@/features/nodes/api.ts'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -19,12 +20,13 @@ import { Heading } from '@/components/ui/Typography'
 
 /**
  * The policies that back up this node's servers: the panel-wide ones, shown
- * and linked to Backup policies, and the node's own, edited here (Node
- * policies board).
+ * and linked to Backup policies, and the ones whose tags the node carries,
+ * edited here (Node policies board).
  */
 const NodeBackupPolicies = () => {
     const { nodeId } = Route.useParams()
     const id = Number(nodeId)
+    const { data: node } = useNode(id)
     const {
         data: policies,
         isLoading,
@@ -34,7 +36,11 @@ const NodeBackupPolicies = () => {
     const [target, setTarget] = useState<PolicyDialogTarget | null>(null)
 
     const addButton = (
-        <Button onClick={() => setTarget({ mode: 'new', nodeId: id })}>
+        <Button
+            onClick={() =>
+                setTarget({ mode: 'new', nodeTags: node?.tags ?? [] })
+            }
+        >
             <IconPlus className='size-4' /> New policy
         </Button>
     )

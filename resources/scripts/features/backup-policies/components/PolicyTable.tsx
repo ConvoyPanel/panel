@@ -3,7 +3,6 @@ import {
     formatRunTime,
 } from '@/features/backup-schedules/cadence.ts'
 import ScheduleMark from '@/features/backup-schedules/components/ScheduleMark.tsx'
-import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { cn } from '@/utils'
 import { IconChevronRight, IconHexagon, IconLock } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
@@ -30,14 +29,7 @@ import {
 
 const servers = (n: number) => `${n} ${n === 1 ? 'server' : 'servers'}`
 
-const NodeChip = ({ name }: { name: string }) => (
-    <span className='bg-hover text-foreground text-hint inline-flex h-6 items-center gap-1.5 rounded-[6px] pr-2 pl-[3px] whitespace-nowrap'>
-        <NodeMark className='bg-card shadow-card' />
-        {name}
-    </span>
-)
-
-/** All nodes, or the first two chips and how many more. */
+/** All nodes, or the first two tags and how many more. */
 const AppliesTo = ({ policy }: { policy: BackupPolicy }) => {
     if (policy.appliesToAllNodes) {
         return (
@@ -52,13 +44,15 @@ const AppliesTo = ({ policy }: { policy: BackupPolicy }) => {
         )
     }
 
-    const shown = policy.nodes.slice(0, 2)
-    const more = policy.nodes.length - shown.length
+    const shown = policy.nodeTags.slice(0, 2)
+    const more = policy.nodeTags.length - shown.length
 
     return (
         <span className='flex min-w-0 items-center gap-1'>
-            {shown.map(node => (
-                <NodeChip key={node.id} name={node.name} />
+            {shown.map(tag => (
+                <Tag key={tag} className='text-muted-foreground'>
+                    {tag}
+                </Tag>
             ))}
             {more > 0 && (
                 <span className='text-hint text-muted-foreground pl-1 whitespace-nowrap'>

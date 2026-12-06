@@ -46,7 +46,7 @@ final class ServerBackupSchedules
 
         return $this->policies = BackupPolicy::query()
             ->where('is_enabled', true)
-            ->coveringNode($this->server->node_id)
+            ->coveringNode($this->server->node)
             ->orderBy('name')
             ->orderBy('id')
             ->get()

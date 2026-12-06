@@ -8,13 +8,14 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\BackupPolicies\BackupPolicyRequest;
 use App\Models\BackupPolicy;
 use App\Models\BackupPolicyOverride;
+use App\Models\Node;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Panel-wide and node backup policies.
+ * Panel-wide and tagged backup policies.
  *
  * Not paginated: a panel has a handful of these, and the list's filter counts
  * need all of them anyway.
@@ -23,9 +24,10 @@ class BackupPolicyController
 {
     public function index(Request $request)
     {
+        $node = $request->integer('filter.node') ? Node::query()->findOrFail($request->integer('filter.node')) : null;
+
         $policies = BackupPolicy::query()
-            ->with('nodes:id,display_name')
-            ->when($request->integer('filter.node') ?: null, fn ($query, int $nodeId) => $query->coveringNode($nodeId))
+            ->when($node, fn ($query, Node $node) => $query->coveringNode($node))
             ->orderBy('name')
             ->orderBy('id')
             ->get();
@@ -35,12 +37,7 @@ class BackupPolicyController
 
     public function store(BackupPolicyRequest $request)
     {
-        $policy = DB::transaction(function () use ($request) {
-            $policy = BackupPolicy::create($request->attributesForPolicy());
-            $this->syncNodes($policy, $request);
-
-            return $policy;
-        });
+        $policy = BackupPolicy::create($request->attributesForPolicy());
 
         Audit::record(
             AuditEvent::ADMIN_BACKUP_POLICY_CREATED,
@@ -48,12 +45,12 @@ class BackupPolicyController
             properties: ['name' => $policy->name],
         );
 
-        return BackupPolicyData::fromModel($policy->load('nodes:id,display_name'));
+        return BackupPolicyData::fromModel($policy);
     }
 
     public function show(BackupPolicy $backupPolicy)
     {
-        return BackupPolicyData::fromModel($backupPolicy->load('nodes:id,display_name'));
+        return BackupPolicyData::fromModel($backupPolicy);
     }
 
     public function update(BackupPolicyRequest $request, BackupPolicy $backupPolicy)
@@ -62,7 +59,6 @@ class BackupPolicyController
 
         DB::transaction(function () use ($request, $backupPolicy, $allowedChanges) {
             $backupPolicy->update($request->attributesForPolicy());
-            $this->syncNodes($backupPolicy, $request);
 
             // Client times kept from before the permission was taken away have
             // gone stale while nothing honoured them. Count them on from now, or
@@ -83,7 +79,7 @@ class BackupPolicyController
             properties: ['name' => $backupPolicy->name, 'changed' => $backupPolicy->getChangedAttributeNames()],
         );
 
-        return BackupPolicyData::fromModel($backupPolicy->load('nodes:id,display_name'));
+        return BackupPolicyData::fromModel($backupPolicy);
     }
 
     /**
@@ -102,18 +98,5 @@ class BackupPolicyController
         );
 
         return response()->noContent();
-    }
-
-    private function syncNodes(BackupPolicy $policy, BackupPolicyRequest $request): void
-    {
-        if ($policy->applies_to_all_nodes) {
-            $policy->nodes()->detach();
-
-            return;
-        }
-
-        if ($request->has('node_ids')) {
-            $policy->nodes()->sync($request->validated('node_ids'));
-        }
     }
 }

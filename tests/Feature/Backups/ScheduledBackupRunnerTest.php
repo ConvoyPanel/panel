@@ -9,7 +9,6 @@ use App\Models\Backup;
 use App\Models\BackupPolicy;
 use App\Models\BackupPolicyOverride;
 use App\Models\BackupSchedule;
-use App\Models\Node;
 use App\Services\Backups\BackupRetentionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
@@ -95,16 +94,31 @@ describe('the minute runner', function () {
             && $job->trigger === BackupTrigger::POLICY);
     });
 
-    it('runs a node policy only on the nodes it names', function () {
-        [, $otherNode] = createServerModel();
-        $policy = BackupPolicy::factory()->create(['applies_to_all_nodes' => false, 'time' => '03:00']);
-        $policy->nodes()->attach($otherNode);
+    it('runs a tagged policy only on the nodes carrying every one of its tags', function () {
+        [, $otherNode, $other] = createServerModel();
+        $otherNode->update(['tags' => ['fra', 'nvme']]);
+        $this->server->node->update(['tags' => ['fra']]);
+        $policy = BackupPolicy::factory()->forTags(['fra', 'nvme'])->create(['time' => '03:00']);
         $policy->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
 
         $this->artisan('backups:run-schedules')->assertSuccessful();
 
         Queue::assertPushed(RunScheduledBackupJob::class, 1);
-        Queue::assertNotPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($this->server));
+        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($other));
+    });
+
+    it('follows a node into a policy when the node is tagged', function () {
+        $policy = BackupPolicy::factory()->forTags(['fra'])->create(['time' => '03:00']);
+        $policy->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+        Queue::assertNothingPushed();
+
+        $this->server->node->update(['tags' => ['fra']]);
+        $policy->refresh()->forceFill(['next_run_at' => '2026-12-07 03:00:00'])->save();
+
+        $this->artisan('backups:run-schedules')->assertSuccessful();
+        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($this->server));
     });
 
     it('skips a server whose client turned the policy off, when the admin allows that', function (bool $allowed) {
@@ -249,9 +263,9 @@ describe('one server run', function () {
         expect(Backup::query()->count())->toBe(0);
     });
 
-    it('does not run a policy on a server that moved off its nodes', function () {
-        $policy = BackupPolicy::factory()->create(['applies_to_all_nodes' => false]);
-        $policy->nodes()->attach(Node::factory()->create());
+    it('does not run a policy on a server whose node lost the tag', function () {
+        $policy = BackupPolicy::factory()->forTags(['fra'])->create();
+        $this->server->node->update(['tags' => ['nyc']]);
 
         runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::POLICY, $policy->id, CarbonImmutable::now()));
 

@@ -40,8 +40,7 @@ describe('client schedules', function () {
         BackupSchedule::factory()->for($this->server)->create(['name' => 'Nightly', 'keep' => 2]);
         BackupPolicy::factory()->create(['name' => 'Panel safety net', 'keep' => 3]);
         BackupPolicy::factory()->create(['name' => 'Paused', 'is_enabled' => false]);
-        BackupPolicy::factory()->create(['name' => 'Elsewhere', 'applies_to_all_nodes' => false])
-            ->nodes()->attach(Node::factory()->create());
+        BackupPolicy::factory()->forTags(['elsewhere'])->create(['name' => 'Elsewhere']);
         Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id]);
 
         $this->actingAs($this->owner)->getJson("{$this->base}/backup-schedules")
@@ -215,11 +214,8 @@ describe('client changes to a policy', function () {
     ]);
 
     it('hides a policy that does not cover the server', function () {
-        $policy = BackupPolicy::factory()->create([
-            'applies_to_all_nodes' => false,
-            'clients_can_disable' => true,
-        ]);
-        $policy->nodes()->attach(Node::factory()->create());
+        $this->node->update(['tags' => ['fra']]);
+        $policy = BackupPolicy::factory()->forTags(['fra', 'nvme'])->create(['clients_can_disable' => true]);
 
         $this->actingAs($this->owner)
             ->putJson("{$this->base}/backup-policies/{$policy->uuid}", ['is_enabled' => false])
@@ -245,27 +241,49 @@ describe('admin policies', function () {
         expect(AuditLog::query()->where('event', AuditEvent::ADMIN_BACKUP_POLICY_CREATED->value)->exists())->toBeTrue();
     });
 
-    it('needs nodes for a node policy, and lists it on those nodes only', function () {
+    it('needs tags for a tagged policy, and lists it on the nodes carrying all of them', function () {
         $this->actingAs(admin())
             ->postJson('/api/admin/backup-policies', [...scheduleBody(), 'applies_to_all_nodes' => false])
-            ->assertJsonValidationErrors('node_ids');
+            ->assertJsonValidationErrors('node_tags');
+        $this->actingAs(admin())
+            ->postJson('/api/admin/backup-policies', [
+                ...scheduleBody(),
+                'applies_to_all_nodes' => false,
+                'node_tags' => ['not a tag'],
+            ])
+            ->assertJsonValidationErrors('node_tags.0');
+
+        $this->node->update(['tags' => ['fra', 'nvme']]);
+        $fraOnly = Node::factory()->create(['tags' => ['fra']]);
 
         $this->actingAs(admin())
             ->postJson('/api/admin/backup-policies', [
-                ...scheduleBody(['name' => 'Node only']),
+                ...scheduleBody(['name' => 'Frankfurt NVMe']),
                 'applies_to_all_nodes' => false,
-                'node_ids' => [$this->node->id],
+                'node_tags' => ['NVMe ', 'fra', 'fra'],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.nodes.0.id', $this->node->id);
+            ->assertJsonPath('data.nodeTags', ['fra', 'nvme'])
+            ->assertJsonPath('data.serverCount', 1);
         BackupPolicy::factory()->create(['name' => 'Everywhere']);
-        $elsewhere = Node::factory()->create();
 
         $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$this->node->id}")
             ->assertJsonCount(2, 'data');
-        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$elsewhere->id}")
+        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$fraOnly->id}")
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Everywhere');
+    });
+
+    it('drops a policy\'s tags when it is made panel-wide', function () {
+        $policy = BackupPolicy::factory()->forTags(['fra'])->create();
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['applies_to_all_nodes' => true])
+            ->assertOk()
+            ->assertJsonPath('data.appliesToAllNodes', true)
+            ->assertJsonPath('data.nodeTags', []);
+
+        expect($policy->fresh()->node_tags)->toBe([]);
     });
 
     it('switches a policy off from its row without touching the rest', function () {
@@ -276,6 +294,13 @@ describe('admin policies', function () {
             ->assertOk()
             ->assertJsonPath('data.isEnabled', false)
             ->assertJsonPath('data.time', '06:00');
+
+        $tagged = BackupPolicy::factory()->forTags(['fra'])->create();
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/backup-policies/{$tagged->uuid}", ['is_enabled' => false])
+            ->assertOk()
+            ->assertJsonPath('data.nodeTags', ['fra']);
     });
 
     it('counts how the last run went', function () {

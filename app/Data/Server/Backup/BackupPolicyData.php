@@ -6,7 +6,6 @@ use App\Enums\Server\Backup\BackupFrequency;
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
 use App\Models\BackupPolicy;
-use App\Models\Node;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
@@ -18,7 +17,7 @@ class BackupPolicyData extends Data
 {
     /**
      * @param  list<int>  $weekdays
-     * @param  list<array{id: int, name: string}>  $nodes  by display name
+     * @param  list<string>  $nodeTags  empty when it applies to all nodes
      */
     public function __construct(
         public string $uuid,
@@ -32,8 +31,8 @@ class BackupPolicyData extends Data
         public BackupMode $mode,
         public BackupCompressionType $compressionType,
         public bool $appliesToAllNodes,
-        #[LiteralTypeScriptType('{ id: number; name: string }[]')]
-        public array $nodes,
+        #[LiteralTypeScriptType('string[]')]
+        public array $nodeTags,
         public bool $clientsCanChange,
         public bool $clientsCanDisable,
         public bool $isEnabled,
@@ -44,8 +43,8 @@ class BackupPolicyData extends Data
     ) {}
 
     /**
-     * Expects `nodes` loaded and, from the list query, `servers_in_scope_count`
-     * and the last run's counts; falls back to querying for them one at a time.
+     * Takes `servers_in_scope_count` and the last run's counts from the list
+     * query when it has them, and otherwise queries for them one at a time.
      */
     public static function fromModel(BackupPolicy $policy): self
     {
@@ -60,11 +59,7 @@ class BackupPolicyData extends Data
             mode: $policy->mode,
             compressionType: $policy->compression_type,
             appliesToAllNodes: $policy->applies_to_all_nodes,
-            nodes: $policy->applies_to_all_nodes ? [] : $policy->nodes
-                ->sortBy('display_name')
-                ->map(fn (Node $node) => ['id' => $node->id, 'name' => $node->display_name])
-                ->values()
-                ->all(),
+            nodeTags: $policy->applies_to_all_nodes ? [] : $policy->node_tags,
             clientsCanChange: $policy->clients_can_change,
             clientsCanDisable: $policy->clients_can_disable,
             isEnabled: $policy->is_enabled,

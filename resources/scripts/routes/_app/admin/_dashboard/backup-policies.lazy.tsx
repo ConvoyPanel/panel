@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/ToggleGroup'
 import { Heading } from '@/components/ui/Typography'
 
-type Scope = 'all' | 'panel' | 'nodes'
+type Scope = 'all' | 'panel' | 'tagged'
 
 const BackupPolicies = () => {
     const { data: policies, isLoading, isError, refetch } = useBackupPolicies()
@@ -46,7 +46,7 @@ const BackupPolicies = () => {
                     page
                     illustration='backup'
                     title='No backup policies'
-                    description='Back up every server on the panel, or on the nodes you pick.'
+                    description='Back up every server on the panel, or on nodes with a tag.'
                     action={addButton}
                 />
                 {dialog}
@@ -55,9 +55,9 @@ const BackupPolicies = () => {
     }
 
     const panelWide = policies?.filter(policy => policy.appliesToAllNodes) ?? []
-    const onNodes = policies?.filter(policy => !policy.appliesToAllNodes) ?? []
+    const tagged = policies?.filter(policy => !policy.appliesToAllNodes) ?? []
     const shown =
-        scope === 'panel' ? panelWide : scope === 'nodes' ? onNodes : policies
+        scope === 'panel' ? panelWide : scope === 'tagged' ? tagged : policies
 
     return (
         <>
@@ -77,8 +77,8 @@ const BackupPolicies = () => {
                     >
                         All nodes
                     </SegmentedControlItem>
-                    <SegmentedControlItem value='nodes' count={onNodes.length}>
-                        Selected nodes
+                    <SegmentedControlItem value='tagged' count={tagged.length}>
+                        Tagged nodes
                     </SegmentedControlItem>
                 </SegmentedControl>
             </PageToolbar>

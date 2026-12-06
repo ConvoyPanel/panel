@@ -6,6 +6,7 @@ import {
     cadenceDefaults,
     cadenceToForm,
 } from '@/features/backup-schedules/schema.ts'
+import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AxiosError } from 'axios'
@@ -21,7 +22,7 @@ import {
     FormItem,
     FormLabel,
 } from '@/components/ui/Form'
-import { CheckboxForm, InputForm } from '@/components/ui/Forms'
+import { CheckboxForm, InputForm, TagsForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -45,16 +46,16 @@ import {
     refreshPolicies,
     updatePolicy,
 } from '../api.ts'
-import NodesField from './NodesField.tsx'
 
 export type PolicyDialogTarget =
-    /** From a node's page, the new policy starts on that node. */
-    { mode: 'new'; nodeId?: number } | { mode: 'edit'; policy: BackupPolicy }
+    /** From a node's page, the new policy starts with that node's tags. */
+    | { mode: 'new'; nodeTags?: string[] }
+    | { mode: 'edit'; policy: BackupPolicy }
 
-const blank = (nodeId?: number): PolicyForm => ({
+const blank = (nodeTags?: string[]): PolicyForm => ({
     name: '',
-    appliesToAllNodes: nodeId === undefined,
-    nodeIds: nodeId === undefined ? [] : [nodeId],
+    appliesToAllNodes: nodeTags === undefined,
+    nodeTags: nodeTags ?? [],
     ...cadenceDefaults,
     clientsCanChange: false,
     clientsCanDisable: false,
@@ -65,7 +66,7 @@ const blank = (nodeId?: number): PolicyForm => ({
 const toForm = (policy: BackupPolicy): PolicyForm => ({
     name: policy.name,
     appliesToAllNodes: policy.appliesToAllNodes,
-    nodeIds: policy.nodes.map(node => node.id),
+    nodeTags: policy.nodeTags,
     ...cadenceToForm(policy),
     clientsCanChange: policy.clientsCanChange,
     clientsCanDisable: policy.clientsCanDisable,
@@ -73,7 +74,41 @@ const toForm = (policy: BackupPolicy): PolicyForm => ({
     compressionType: policy.compressionType,
 })
 
-const AppliesTo = ({ known }: { known?: BackupPolicy['nodes'] }) => {
+/** How many nodes carry every tag, from the node list. */
+const describeMatches = (count: number, tags: number) => {
+    const these = tags === 1 ? 'this tag' : 'all of these tags'
+
+    if (count === 0) return `No node has ${these}`
+
+    return `${count} ${count === 1 ? 'node has' : 'nodes have'} ${these}`
+}
+
+const TagsField = () => {
+    const tags = useWatch({ name: 'nodeTags' }) as string[]
+    const { data: suggestions } = useNodeTags()
+    const { data: nodes } = useNodes({ perPage: 100 })
+
+    const count = nodes?.items.filter(node =>
+        tags.every(tag => node.tags.includes(tag))
+    ).length
+
+    return (
+        <div className='-mt-2'>
+            <TagsForm
+                name='nodeTags'
+                placeholder='fra, nvme'
+                suggestions={suggestions}
+                description={
+                    tags.length > 0 && count !== undefined
+                        ? describeMatches(count, tags.length)
+                        : undefined
+                }
+            />
+        </div>
+    )
+}
+
+const AppliesTo = () => {
     const allNodes = useWatch({ name: 'appliesToAllNodes' }) as boolean
 
     return (
@@ -86,7 +121,7 @@ const AppliesTo = ({ known }: { known?: BackupPolicy['nodes'] }) => {
                         <FormControl>
                             <SegmentedControl
                                 size='lg'
-                                value={field.value ? 'all' : 'selected'}
+                                value={field.value ? 'all' : 'tagged'}
                                 onValueChange={value =>
                                     field.onChange(value === 'all')
                                 }
@@ -100,17 +135,17 @@ const AppliesTo = ({ known }: { known?: BackupPolicy['nodes'] }) => {
                                     All nodes
                                 </SegmentedControlItem>
                                 <SegmentedControlItem
-                                    value='selected'
+                                    value='tagged'
                                     className='flex-1'
                                 >
-                                    Selected nodes
+                                    Tagged nodes
                                 </SegmentedControlItem>
                             </SegmentedControl>
                         </FormControl>
                     </FormItem>
                 )}
             />
-            {!allNodes && <NodesField known={known} />}
+            {!allNodes && <TagsField />}
         </>
     )
 }
@@ -139,7 +174,7 @@ const PolicyDialog = ({ target, close }: Props) => {
         form.reset(
             target.mode === 'edit'
                 ? toForm(target.policy)
-                : blank(target.nodeId)
+                : blank(target.nodeTags)
         )
     }, [target, form])
 
@@ -194,7 +229,7 @@ const PolicyDialog = ({ target, close }: Props) => {
                                 data-bwignore
                                 data-form-type='other'
                             />
-                            <AppliesTo known={policy?.nodes} />
+                            <AppliesTo />
                             <CadenceFields />
                             <div className='flex flex-col gap-1.5'>
                                 <span className='text-hint text-foreground font-medium'>

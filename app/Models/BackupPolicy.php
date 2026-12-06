@@ -11,14 +11,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
- * A recurring backup an admin set for every server on every node, or on a few.
+ * A recurring backup an admin set for every server on every node, or on the
+ * nodes carrying every one of its tags.
  *
- * A panel-wide policy and a node policy both run on a server they cover: they
+ * A panel-wide policy and a tagged one both run on a server they cover: they
  * stack rather than one shadowing the other, the same way two schedules on one
  * server would. Whether a client may change the timing or turn it off on their
  * own server is the admin's call, and is checked again every time it runs, so
@@ -35,6 +35,7 @@ use Illuminate\Support\Str;
  * @property BackupMode $mode
  * @property BackupCompressionType $compression_type
  * @property bool $applies_to_all_nodes
+ * @property list<string> $node_tags
  * @property bool $clients_can_change
  * @property bool $clients_can_disable
  * @property bool $is_enabled
@@ -42,7 +43,6 @@ use Illuminate\Support\Str;
  * @property ?CarbonImmutable $last_run_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
- * @property Collection<int, Node> $nodes
  * @property Collection<int, BackupPolicyOverride> $overrides
  */
 class BackupPolicy extends Model
@@ -54,6 +54,7 @@ class BackupPolicy extends Model
     /** Mirror the column defaults, so a row made in this request already has them. */
     protected $attributes = [
         'applies_to_all_nodes' => true,
+        'node_tags' => '[]',
         'clients_can_change' => false,
         'clients_can_disable' => false,
         'is_enabled' => true,
@@ -65,6 +66,7 @@ class BackupPolicy extends Model
         'mode' => ['required', 'string', 'in:snapshot,suspend,kill'],
         'compression_type' => ['required', 'string', 'in:none,lzo,gzip,zstd'],
         'applies_to_all_nodes' => ['sometimes', 'boolean'],
+        'node_tags' => ['sometimes', 'array'],
         'clients_can_change' => ['sometimes', 'boolean'],
         'clients_can_disable' => ['sometimes', 'boolean'],
         'is_enabled' => ['sometimes', 'boolean'],
@@ -85,6 +87,7 @@ class BackupPolicy extends Model
             'mode' => BackupMode::class,
             'compression_type' => BackupCompressionType::class,
             'applies_to_all_nodes' => 'boolean',
+            'node_tags' => 'array',
             'clients_can_change' => 'boolean',
             'clients_can_disable' => 'boolean',
             'is_enabled' => 'boolean',
@@ -98,17 +101,6 @@ class BackupPolicy extends Model
         static::creating(function (self $policy) {
             $policy->uuid ??= (string) Str::uuid();
         });
-    }
-
-    /**
-     * The nodes a policy is limited to. Empty, and ignored, when it applies to
-     * all of them.
-     *
-     * @return BelongsToMany<Node, $this>
-     */
-    public function nodes(): BelongsToMany
-    {
-        return $this->belongsToMany(Node::class, 'backup_policy_node');
     }
 
     /**
@@ -128,15 +120,18 @@ class BackupPolicy extends Model
     }
 
     /**
-     * Policies that cover a node: every panel-wide one, and those that name it.
+     * Policies that cover a node: every panel-wide one, and the tagged ones
+     * whose every tag the node carries.
      *
      * @param  Builder<self>  $query
      */
-    public function scopeCoveringNode(Builder $query, int $nodeId): void
+    public function scopeCoveringNode(Builder $query, Node $node): void
     {
         $query->where(fn (Builder $query) => $query
             ->where('applies_to_all_nodes', true)
-            ->orWhereHas('nodes', fn (Builder $query) => $query->whereKey($nodeId)));
+            ->orWhere(fn (Builder $query) => $query
+                ->whereRaw('jsonb_array_length(node_tags) > 0')
+                ->whereRaw('node_tags <@ ?::jsonb', [json_encode($node->tags ?? [])])));
     }
 
     /**
@@ -148,17 +143,28 @@ class BackupPolicy extends Model
     {
         $query = Server::query();
 
-        if (! $this->applies_to_all_nodes) {
-            $query->whereIn('node_id', $this->nodes()->select('nodes.id'));
+        if ($this->applies_to_all_nodes) {
+            return $query;
         }
 
-        return $query;
+        // A policy with no tags left covers nothing, not everything.
+        if ($this->node_tags === []) {
+            return $query->whereRaw('false');
+        }
+
+        return $query->whereIn('node_id', Node::query()
+            ->select('id')
+            ->whereJsonContains('tags', $this->node_tags));
     }
 
     public function covers(Server $server): bool
     {
-        return $this->applies_to_all_nodes
-            || $this->nodes()->whereKey($server->node_id)->exists();
+        if ($this->applies_to_all_nodes) {
+            return true;
+        }
+
+        return $this->node_tags !== []
+            && array_diff($this->node_tags, $server->node->tags ?? []) === [];
     }
 
     /**

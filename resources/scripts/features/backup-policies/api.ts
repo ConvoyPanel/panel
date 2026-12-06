@@ -67,6 +67,8 @@ export const policyQueries = {
 export const useBackupPolicies = (nodeId?: number) =>
     useQuery(policyQueries.list(nodeId))
 
+const tagPattern = /^[a-z0-9][a-z0-9-]{0,62}$/
+
 export const policySchema = z
     .object({
         name: z
@@ -75,7 +77,7 @@ export const policySchema = z
             .min(1, 'Required')
             .max(40, 'Must be at most 40 characters'),
         appliesToAllNodes: z.boolean(),
-        nodeIds: z.array(z.number()),
+        nodeTags: z.array(z.string()),
         ...cadenceShape,
         clientsCanChange: z.boolean(),
         clientsCanDisable: z.boolean(),
@@ -85,12 +87,19 @@ export const policySchema = z
     .superRefine((value, ctx) => {
         refineCadence(value, ctx)
 
-        if (!value.appliesToAllNodes && value.nodeIds.length === 0) {
-            ctx.addIssue({
-                code: 'custom',
-                path: ['nodeIds'],
-                message: 'Pick at least one node',
-            })
+        if (value.appliesToAllNodes) return
+
+        const message =
+            value.nodeTags.length === 0
+                ? 'Add at least one tag'
+                : value.nodeTags.length > 32
+                  ? 'Use at most 32 tags'
+                  : !value.nodeTags.every(tag => tagPattern.test(tag))
+                    ? 'Tags can only use lowercase letters, digits and hyphens'
+                    : null
+
+        if (message) {
+            ctx.addIssue({ code: 'custom', path: ['nodeTags'], message })
         }
     })
 
@@ -100,7 +109,7 @@ const toPayload = (values: PolicyForm) => ({
     name: values.name,
     ...toCadencePayload(values),
     applies_to_all_nodes: values.appliesToAllNodes,
-    ...(!values.appliesToAllNodes && { node_ids: values.nodeIds }),
+    ...(!values.appliesToAllNodes && { node_tags: values.nodeTags }),
     clients_can_change: values.clientsCanChange,
     clients_can_disable: values.clientsCanDisable,
     mode: values.mode,
