@@ -25,6 +25,7 @@ use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
+use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Http;
@@ -567,6 +568,33 @@ it('refuses when an enrolled Anchor cannot do migrations yet', function () {
 
     expect($candidate->disposition)->toBe(MigrationDisposition::Blocked)
         ->and($candidate->blockedReason)->toContain('too old to export');
+});
+
+it('refuses a destination that cannot check the source certificate', function () {
+    fakeAnchorMigration();
+    $this->source->forceFill([
+        'agent_public_url' => null,
+        'should_verify_tls' => true,
+        'tls_ca' => "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+        'agent_capabilities' => [
+            AnchorMigrationProtocol::EXPORT_CAPABILITY,
+            AnchorMigrationProtocol::INSTALL_CAPABILITY,
+            AnchorProtocol::TLS_CAPABILITY,
+        ],
+    ])->save();
+
+    $candidate = $this->service->plan($this->server->fresh())->candidates[0];
+
+    expect($candidate->disposition)->toBe(MigrationDisposition::Blocked)
+        ->and($candidate->blockedReason)->toContain('too old to download from');
+
+    $this->target->forceFill(['agent_capabilities' => [
+        AnchorMigrationProtocol::EXPORT_CAPABILITY,
+        AnchorMigrationProtocol::INSTALL_CAPABILITY,
+        AnchorMigrationProtocol::INSTALL_CA_CAPABILITY,
+    ]])->save();
+
+    expect($this->service->plan($this->server->fresh())->candidates[0]->blockedReason)->toBeNull();
 });
 
 it('refuses when the destination has no storage of that name', function () {

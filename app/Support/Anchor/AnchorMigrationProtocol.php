@@ -73,6 +73,13 @@ final class AnchorMigrationProtocol
     public const INSTALL_CAPABILITY = 'migration.install';
 
     /**
+     * A destination can check the source's certificate against the cluster CA
+     * the panel sends with the install. Without it, a download from an agent
+     * serving its Proxmox certificate fails partway into the migration.
+     */
+    public const INSTALL_CA_CAPABILITY = 'migration.install.ca';
+
+    /**
      * How long an artifact download token is good for.
      *
      * It has to outlive the transfer itself, because the destination holds one

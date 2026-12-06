@@ -28,8 +28,6 @@ class AnchorSelfRegistrationService
 {
     private const PROXMOX_PORT = 8006;
 
-    private const AGENT_PORT = 2115;
-
     public function __construct(private NodeConnectionTestService $connections) {}
 
     /**
@@ -100,7 +98,6 @@ class AnchorSelfRegistrationService
                 'last_seen_at' => $online ? now() : null,
                 'agent_uuid' => (string) Str::uuid(),
                 'agent_secret' => Str::random(64),
-                'agent_public_url' => 'https://'.$connection['fqdn'].':'.self::AGENT_PORT,
                 'agent_enrollment_key_id' => $key->id,
                 'agent_reported_facts' => $report,
                 'agent_enrolled_at' => now(),

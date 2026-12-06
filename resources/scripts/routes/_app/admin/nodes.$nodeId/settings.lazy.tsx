@@ -45,7 +45,6 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         memory: String(Math.round(node.memory / mebibytes)),
         memoryOverallocate: String(node.memoryOverallocate),
         ...overagePenaltyDefaults(node.overagePenalty),
-        relayId: node.relayId?.toString() ?? 'none',
     }) as unknown as z.input<typeof nodeUpdateSchema>
 
 /**
@@ -62,7 +61,10 @@ const IdentityLine = ({ node }: { node: Node }) => (
             connection test below reads as confirmation rather than the only
             signal on the page. */}
         <NodeStatusIndicator node={node} />
-        <span aria-hidden className={'bg-placeholder size-[3px] rounded-full'} />
+        <span
+            aria-hidden
+            className={'bg-placeholder size-[3px] rounded-full'}
+        />
         <span className={'min-w-0 truncate'}>
             {node.fqdn}:{node.port}
         </span>

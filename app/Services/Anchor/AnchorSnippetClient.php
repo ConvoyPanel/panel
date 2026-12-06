@@ -64,7 +64,8 @@ class AnchorSnippetClient
 
         $url = AnchorMigrationProtocol::url((string) $base, AnchorSnippetProtocol::SNIPPET, ['name' => $action['name']]);
 
-        $request = Http::timeout(AnchorSnippetProtocol::TIMEOUT_SECONDS)
+        $request = Http::withOptions($node->anchorHttpOptions())
+            ->timeout(AnchorSnippetProtocol::TIMEOUT_SECONDS)
             ->acceptJson()
             ->withToken($this->token($node, $action));
 

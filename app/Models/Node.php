@@ -9,6 +9,8 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Proxmox\ProxmoxClient;
+use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use App\Support\NodeTags;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -60,6 +62,8 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property int|null $agent_protocol_max
  * @property array<int, string>|null $agent_capabilities
  * @property array<string, mixed>|null $agent_reported_facts
+ * @property string|null $agent_config_revision
+ * @property array{revision: string, message: string}|null $agent_config_error
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?Relay $relay
  * @property-read ?StorageToNode $pivot Present when reached through Storage::nodes().
@@ -140,6 +144,7 @@ class Node extends Model
             'agent_capabilities' => 'array',
             'tags' => 'array',
             'agent_reported_facts' => 'array',
+            'agent_config_error' => 'array',
             'memory' => 'integer',
             'token_secret' => 'encrypted',
             'overage_penalty' => OveragePenaltyCast::class,
@@ -292,9 +297,108 @@ class Node extends Model
         return $this->agent_protocol_max;
     }
 
+    /** The port Anchor serves on when it serves the node's own certificate. */
+    public const AGENT_PORT = 2115;
+
+    /**
+     * Where the panel, a relay and other nodes reach this node's agent.
+     *
+     * The node's own address on Anchor's port unless an override is set. The
+     * agent serves the same certificate Proxmox does, so a node that answers on
+     * 8006 answers here under the same trust, and the address is one setting
+     * rather than two that can disagree. The override is for an agent that sits
+     * behind something else (a reverse proxy with a public certificate).
+     */
     public function anchorPublicUrl(): ?string
     {
-        return $this->agent_public_url;
+        if (filled($this->agent_public_url)) {
+            return $this->agent_public_url;
+        }
+
+        if (! $this->hasAnchor() || blank($this->fqdn)) {
+            return null;
+        }
+
+        return 'https://'.$this->urlHost().':'.self::AGENT_PORT;
+    }
+
+    /** Whether the agent is reached at the node's own address rather than an override. */
+    public function agentUrlIsDerived(): bool
+    {
+        return blank($this->agent_public_url);
+    }
+
+    /**
+     * Guzzle options for requests to this node's agent.
+     *
+     * At the derived address the agent serves the Proxmox certificate, so it is
+     * verified exactly like the Proxmox API. An override points at whatever the
+     * operator put in front of it, which is verified the ordinary way.
+     *
+     * @return array<string, mixed>
+     */
+    public function anchorHttpOptions(): array
+    {
+        return $this->agentUrlIsDerived() ? ProxmoxClient::tlsOptions($this) : [];
+    }
+
+    /**
+     * The cluster CA a relay or another node should trust when it connects to
+     * this agent, or null when ordinary verification applies.
+     */
+    public function agentTrustedCa(): ?string
+    {
+        if (! $this->agentUrlIsDerived() || ! $this->should_verify_tls || blank($this->tls_ca)) {
+            return null;
+        }
+
+        return $this->tls_ca;
+    }
+
+    /**
+     * At its own address the agent is told to serve TLS on every interface.
+     *
+     * Only an agent that reports it can do so: an older build would take the
+     * address and ignore the TLS, which puts plain HTTP on a public interface.
+     * An agent behind an override keeps whatever it listens on today, because
+     * the operator's proxy in front of it depends on that.
+     *
+     * @return array<string, string>
+     */
+    public function anchorDeliveredSettings(): array
+    {
+        $settings = ['panel_url' => $this->anchorPanelUrl().'/'];
+
+        if ($this->agentUrlIsDerived() && $this->anchorCan(AnchorProtocol::REMOTE_CONFIG_CAPABILITY)) {
+            $settings['listen_addr'] = '0.0.0.0:'.self::AGENT_PORT;
+            $settings['tls'] = 'proxmox';
+        }
+
+        return $settings;
+    }
+
+    /** @return list<string> */
+    public function anchorCapabilities(): array
+    {
+        return array_values($this->agent_capabilities ?? []);
+    }
+
+    public function anchorAppliedRevision(): ?string
+    {
+        return $this->agent_config_revision;
+    }
+
+    public function anchorConfigError(): ?array
+    {
+        return $this->agent_config_error;
+    }
+
+    /** `fqdn` as it goes in a URL: an IPv6 literal needs its brackets. */
+    public function urlHost(): string
+    {
+        return filter_var($this->fqdn, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
+            ? '['.$this->fqdn.']'
+            : $this->fqdn;
     }
 
     public function anchorPanelUrlOverride(): ?string
@@ -321,6 +425,12 @@ class Node extends Model
             'agent_protocol_min' => $payload['protocol_min'],
             'agent_protocol_max' => $payload['protocol_max'],
             'agent_capabilities' => $payload['capabilities'],
+            // Only a pushed heartbeat carries these. A liveness probe stands in
+            // for one without them, and must not erase what the last one said.
+            ...(array_key_exists('config_revision', $payload) ? [
+                'agent_config_revision' => $payload['config_revision'],
+                'agent_config_error' => $payload['config_error'] ?? null,
+            ] : []),
         ]);
     }
 

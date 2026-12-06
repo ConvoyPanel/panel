@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -86,10 +87,21 @@ const Relays = () => {
             ),
         },
         {
+            key: 'role',
+            header: '',
+            cell: relay => (
+                <span className={'flex gap-1'}>
+                    {relay.bundled && <Badge>Bundled</Badge>}
+                    {relay.isDefault && <Badge variant={'info'}>Default</Badge>}
+                </span>
+            ),
+        },
+        {
             key: 'url',
             header: 'Public URL',
             fill: true,
-            className: 'text-muted-foreground hidden max-w-0 truncate @2xl:table-cell',
+            className:
+                'text-muted-foreground hidden max-w-0 truncate @2xl:table-cell',
             headerClassName: 'hidden @2xl:table-cell',
             cell: relay => relay.publicUrl,
         },
@@ -125,20 +137,29 @@ const Relays = () => {
                     >
                         Edit
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                        onClick={() =>
-                            setTarget({ mode: 'install', relayId: relay.id })
-                        }
-                    >
-                        Install command
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                        variant={'destructive'}
-                        onClick={() => confirmAndDelete(relay)}
-                    >
-                        Delete
-                    </DropdownMenuItem>
+                    {/* The bundled relay enrolls itself and goes with the
+                        panel's install, so it has neither. */}
+                    {!relay.bundled && (
+                        <>
+                            <DropdownMenuItem
+                                onClick={() =>
+                                    setTarget({
+                                        mode: 'install',
+                                        relayId: relay.id,
+                                    })
+                                }
+                            >
+                                Install command
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                variant={'destructive'}
+                                onClick={() => confirmAndDelete(relay)}
+                            >
+                                Delete
+                            </DropdownMenuItem>
+                        </>
+                    )}
                 </Actions>
             ),
         },

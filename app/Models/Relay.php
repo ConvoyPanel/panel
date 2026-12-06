@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Anchor\AnchorMode;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Anchor\BundledRelayService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +34,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $protocol_max
  * @property array<int, string>|null $capabilities
  * @property array<string, mixed>|null $reported_facts
+ * @property string|null $config_revision
+ * @property array{revision: string, message: string}|null $config_error
+ * @property bool $bundled
  */
 class Relay extends Model
 {
@@ -60,6 +64,11 @@ class Relay extends Model
         'reported_facts' => 'nullable|array',
     ];
 
+    /** The column default, so a relay created in this request reads it too. */
+    protected $attributes = [
+        'bundled' => false,
+    ];
+
     protected function casts(): array
     {
         return [
@@ -71,6 +80,8 @@ class Relay extends Model
             'protocol_max' => 'integer',
             'capabilities' => 'array',
             'reported_facts' => 'array',
+            'config_error' => 'array',
+            'bundled' => 'boolean',
         ];
     }
 
@@ -123,17 +134,33 @@ class Relay extends Model
 
     public function anchorPublicUrl(): ?string
     {
-        return $this->public_url;
+        return $this->bundled ? BundledRelayService::publicUrl() : $this->public_url;
     }
 
     public function anchorPanelUrlOverride(): ?string
     {
-        return $this->panel_url_override;
+        return $this->bundled ? BundledRelayService::panelUrl() : $this->panel_url_override;
     }
 
     public function anchorMode(): AnchorMode
     {
         return AnchorMode::RELAY;
+    }
+
+    /** @return list<string> */
+    public function anchorCapabilities(): array
+    {
+        return array_values($this->capabilities ?? []);
+    }
+
+    public function anchorAppliedRevision(): ?string
+    {
+        return $this->config_revision;
+    }
+
+    public function anchorConfigError(): ?array
+    {
+        return $this->config_error;
     }
 
     /** @param array<string, mixed> $payload */
@@ -145,6 +172,10 @@ class Relay extends Model
             'protocol_min' => $payload['protocol_min'],
             'protocol_max' => $payload['protocol_max'],
             'capabilities' => $payload['capabilities'],
+            ...(array_key_exists('config_revision', $payload) ? [
+                'config_revision' => $payload['config_revision'],
+                'config_error' => $payload['config_error'] ?? null,
+            ] : []),
         ]);
     }
 

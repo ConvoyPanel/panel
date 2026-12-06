@@ -20,4 +20,13 @@ final class AnchorProtocol
 
     /** How long a heartbeat stands for before an installation counts as gone. */
     public const STATUS_TTL_MINUTES = 5;
+
+    /** The installation applies the settings a heartbeat reply hands it, and can serve TLS. */
+    public const REMOTE_CONFIG_CAPABILITY = 'config.remote';
+
+    /** The agent is serving HTTPS with the node's Proxmox certificate right now. */
+    public const TLS_CAPABILITY = 'api.tls';
+
+    /** The relay verifies an agent against the cluster CA a session hands it. */
+    public const RELAY_CA_CAPABILITY = 'console.relay.ca';
 }

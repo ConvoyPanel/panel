@@ -81,6 +81,11 @@ class RelayController
 
     public function destroy(Relay $relay)
     {
+        // It would enroll itself again on the next restart of the stack.
+        if ($relay->bundled) {
+            throw new BadRequestHttpException('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.');
+        }
+
         $relay->loadCount('nodes');
 
         if ($relay->nodes_count > 0) {

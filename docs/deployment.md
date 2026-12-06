@@ -127,9 +127,48 @@ moves to 5.x first, with 5.x's `convoy import-v4`.
 | `scheduler` | `schedule:work`. Runs the entries in `routes/console.php`, including the per-minute node and Anchor liveness polls that drive the status indicators. |
 | `postgres` | Bundled database. |
 | `redis` | Bundled Redis, used for the queue, cache and sessions. |
+| `relay` | The bundled Anchor relay. Browsers open server consoles through it at `https://<panel>/relay`, so consoles work without opening a port on any node. |
 
 The first three are the same image with different commands. All application
 configuration lives in `/opt/convoy/.env` and is read by all three.
+
+### The bundled relay
+
+The `relay` container enrolls itself with `CONVOY_RELAY_TOKEN` from `.env`,
+which the installer generates. On first start it appears on the Relays page as
+"Bundled relay" and becomes the default relay, unless one is already set in
+Anchor settings. Its addresses follow `APP_URL`, so there is nothing to
+configure.
+
+It reaches the panel on `http://web:8081`, a listener inside the Compose network
+that is never published on the host. The public site can't serve that role: on
+an IP install its certificate is self-signed, and behind your own proxy it may
+not be reachable from inside the stack at all.
+
+Installs from before this release have no `CONVOY_RELAY_TOKEN`, and the relay
+container waits without enrolling. To turn it on, add a token and recreate the
+containers:
+
+```bash
+echo "CONVOY_RELAY_TOKEN=$(openssl rand -hex 32)" >> /opt/convoy/.env
+convoy up
+```
+
+To turn it off, set `CONVOY_RELAY_TOKEN=` (empty), run `convoy up`, and pick
+another default relay, or none, in Anchor settings.
+
+### Node agents
+
+Anchor on a node serves HTTPS on port 2115 with the node's own Proxmox
+certificate, and the panel reaches it at the node's address on that port. The
+panel checks the certificate against the cluster CA it stored when the node
+enrolled, so a node reached over a VPN or tailnet address works without a
+certificate for that name. Only the panel and relays connect to port 2115:
+browsers go through a relay.
+
+Nodes send the panel a heartbeat every minute, and the reply carries their
+settings. Change a node's addresses or relay from the Connectivity card on its
+page; the agent picks the change up on its next heartbeat.
 
 Convoy is a control plane: almost every request spends its time waiting on the
 Proxmox API rather than on PHP. The web tier is therefore configured for
@@ -185,6 +224,10 @@ is down. `convoy horizon` tells you; `convoy logs worker` tells you why.
 
 **Status indicators are stale.** The scheduler is down. `convoy logs
 scheduler` should show `nodes:poll` and `anchors:poll` running each minute.
+
+**A console won't open, or a node shows a failing path.** The node's
+Connectivity card checks each connection between the panel, the node and
+browsers, and says which one fails and why.
 
 **Certificate errors.** ACME needs port 80 reachable from the internet and a
 domain that resolves to this host. `convoy logs web` includes Caddy's output,

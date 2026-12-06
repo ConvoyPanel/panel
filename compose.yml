@@ -1,6 +1,6 @@
 # Convoy production stack.
 #
-# Five containers. The first three are the same image running different
+# Six containers. The first three are the same image running different
 # commands, and all of them read their configuration from .env:
 #
 #   web         serves the panel (and terminates TLS)
@@ -10,6 +10,8 @@
 #               per-minute polls behind the node status indicators
 #   postgres    the database
 #   redis       backs the queue, cache and sessions
+#   relay       carries browser consoles to the nodes' Anchor agents, under
+#               /relay on the panel's own domain
 #
 # To use a database or Redis you already run, see "Using your own database and
 # Redis" in docs/deployment.md.
@@ -35,6 +37,12 @@ services:
       CADDY_AUTO_HTTPS: ${CONVOY_AUTO_HTTPS:-on}
       CADDY_HTTP_SERVER_ADDRESS: "http://${APP_DOMAIN:?APP_DOMAIN is not set in .env}"
       CADDY_HTTPS_SERVER_ADDRESS: "https://${APP_DOMAIN:?APP_DOMAIN is not set in .env}"
+      # Consoles: /relay on the panel's domain goes to the relay container,
+      # with the prefix stripped. WebSocket upgrades pass through as-is.
+      CADDY_SERVER_EXTRA_DIRECTIVES: |
+        handle_path /relay/* {
+          reverse_proxy relay:2115
+        }
     ports:
       # The web server runs unprivileged and cannot bind 80/443 inside the
       # container, so the standard ports map to its 8080/8443. The UDP line is
@@ -115,6 +123,36 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  relay:
+    image: ${CONVOY_ANCHOR_IMAGE:-ghcr.io/convoypanel/anchor}:${CONVOY_ANCHOR_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      CONVOY_RELAY_TOKEN: ${CONVOY_RELAY_TOKEN:-}
+    # Enrolls once, through the web container's internal listener (port 8081,
+    # never published), then serves. The volume keeps the enrolled identity
+    # across restarts. The token is what turns it on: without one it waits
+    # rather than restarting in a loop, even if it enrolled before.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$CONVOY_RELAY_TOKEN" ]; then
+          echo "CONVOY_RELAY_TOKEN isn't set in .env, so the bundled relay is off."
+          exec sleep infinity
+        fi
+        if [ ! -f /etc/anchor/anchor.toml ]; then
+          anchor enroll --mode relay --panel-url http://web:8081 --token "$$CONVOY_RELAY_TOKEN" || exit 1
+        fi
+        exec anchor serve
+    volumes:
+      - relay:/etc/anchor
+    depends_on:
+      - web
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -157,6 +195,7 @@ services:
         max-file: "3"
 
 volumes:
+  relay:
   storage:
   postgres:
   redis:

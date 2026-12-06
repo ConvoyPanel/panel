@@ -1,0 +1,514 @@
+<?php
+
+use App\Data\Server\ConsoleSessionData;
+use App\Enums\Server\ConsoleType;
+use App\Models\Node;
+use App\Models\Relay;
+use App\Services\Anchor\AnchorSessionService;
+use App\Services\Api\JWTService;
+use App\Services\Proxmox\ProxmoxClient;
+use App\Settings\AnchorSettings;
+use App\Support\Anchor\AnchorProtocol;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/*
+ * The node's agent is reached at the node's own address, the panel hands every
+ * installation its settings in the heartbeat reply, and a relay ships with the
+ * panel. These cover each of those from the outside: what goes over the wire
+ * to an installation, and what an admin sees and edits.
+ */
+
+beforeEach(function () {
+    // Enrollment is throttled per IP, and the limiter outlives the rollback.
+    Cache::flush();
+});
+
+function networkingCa(): string
+{
+    return "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUbmV0d29ya2luZyB0ZXN0IENBMAoGCCqGSM49BAMC\n-----END CERTIFICATE-----\n";
+}
+
+/** An enrolled agent at its derived address, able to take settings from the panel. */
+function remoteConfigAgent(array $attributes = [], array $capabilities = [AnchorProtocol::REMOTE_CONFIG_CAPABILITY]): Node
+{
+    return Node::factory()->withAgent()->create([
+        'fqdn' => 'pve-01.example.com',
+        'agent_public_url' => null,
+        'agent_capabilities' => ['console.qemu.vnc', 'console.qemu.terminal', ...$capabilities],
+        ...$attributes,
+    ]);
+}
+
+/** @param  Node|Relay  $installation */
+function heartbeat($installation, array $body = []): TestResponse
+{
+    return test()->withToken($installation->anchorUuid().'.'.$installation->anchorSecret())
+        ->postJson('/api/anchor/heartbeat', [
+            'version' => '0.3.0',
+            'mode' => $installation->anchorMode()->value,
+            'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
+            'capabilities' => $installation->anchorCapabilities(),
+            ...$body,
+        ]);
+}
+
+function relayClaim(string $token, Relay $relay): array
+{
+    return app(JWTService::class)->decode($relay->anchorSecret(), $token)->claims()->get('relay');
+}
+
+describe('agent address', function () {
+    it('is the node address on the agent port', function () {
+        expect(remoteConfigAgent()->anchorPublicUrl())->toBe('https://pve-01.example.com:2115');
+    });
+
+    it('brackets an IPv6 node address', function () {
+        expect(remoteConfigAgent(['fqdn' => '2001:db8::7'])->anchorPublicUrl())->toBe('https://[2001:db8::7]:2115');
+    });
+
+    it('uses the override when one is set', function () {
+        $node = remoteConfigAgent(['agent_public_url' => 'https://agent.example.net']);
+
+        expect($node->anchorPublicUrl())->toBe('https://agent.example.net')
+            ->and($node->agentUrlIsDerived())->toBeFalse();
+    });
+
+    it('has none when the node has no agent', function () {
+        expect(Node::factory()->create()->anchorPublicUrl())->toBeNull();
+    });
+});
+
+describe('TLS to the node', function () {
+    it('checks the chain against the cluster CA without the hostname', function () {
+        $node = Node::factory()->create(['should_verify_tls' => true, 'tls_ca' => networkingCa()]);
+
+        $options = ProxmoxClient::tlsOptions($node);
+
+        expect($options['verify'])->toBeString()->toEndWith('.pem')
+            ->and($options['curl'])->toBe([CURLOPT_SSL_VERIFYHOST => 0]);
+    });
+
+    it('keeps the hostname check for a public certificate', function () {
+        $node = Node::factory()->create(['should_verify_tls' => true, 'tls_ca' => null]);
+
+        expect(ProxmoxClient::tlsOptions($node))->toBe(['verify' => true]);
+    });
+
+    it('verifies an overridden agent address the ordinary way', function () {
+        $node = remoteConfigAgent(['tls_ca' => networkingCa(), 'agent_public_url' => 'https://agent.example.net']);
+
+        expect($node->anchorHttpOptions())->toBe([])
+            ->and($node->agentTrustedCa())->toBeNull();
+    });
+});
+
+describe('heartbeat reply', function () {
+    it('tells an agent at its own address to serve TLS on every interface', function () {
+        $node = remoteConfigAgent();
+
+        $config = heartbeat($node)->assertOk()->json('config');
+
+        expect($config)->toMatchArray([
+            'revision' => $node->anchorSettingsRevision(),
+            'listen_addr' => '0.0.0.0:2115',
+            'tls' => 'proxmox',
+        ])->and($config['panel_url'])->toEndWith('/');
+    });
+
+    it('sends an older agent only the panel URL', function () {
+        $node = remoteConfigAgent(capabilities: []);
+
+        expect(heartbeat($node)->assertOk()->json('config'))
+            ->toHaveKeys(['revision', 'panel_url'])
+            ->not->toHaveKeys(['listen_addr', 'tls']);
+    });
+
+    it('leaves an agent behind an override listening where it is', function () {
+        $node = remoteConfigAgent(['agent_public_url' => 'https://agent.example.net']);
+
+        expect(heartbeat($node)->assertOk()->json('config'))->not->toHaveKeys(['listen_addr', 'tls']);
+    });
+
+    it('sends the node its own panel URL override', function () {
+        $node = remoteConfigAgent(['agent_panel_url_override' => 'https://panel.internal']);
+
+        expect(heartbeat($node)->json('config.panel_url'))->toBe('https://panel.internal/');
+    });
+
+    it('changes the revision when a setting changes', function () {
+        $node = remoteConfigAgent();
+        $before = heartbeat($node)->json('config.revision');
+
+        $node->update(['agent_panel_url_override' => 'https://panel.internal']);
+
+        expect(heartbeat($node)->json('config.revision'))->not->toBe($before);
+    });
+
+    it('records the revision the agent applied', function () {
+        $node = remoteConfigAgent();
+
+        heartbeat($node, ['config' => ['revision' => $node->anchorSettingsRevision()]])->assertOk();
+
+        expect($node->refresh()->anchorSettingsApplied())->toBeTrue()
+            ->and($node->anchorConfigError())->toBeNull();
+    });
+
+    it('records settings the agent refused', function () {
+        $node = remoteConfigAgent();
+
+        heartbeat($node, ['config' => [
+            'revision' => 'aaaaaaaaaaaaaaaa',
+            'error' => ['revision' => $node->anchorSettingsRevision(), 'message' => 'address already in use'],
+        ]])->assertOk();
+
+        $node->refresh();
+
+        expect($node->anchorSettingsApplied())->toBeFalse()
+            ->and($node->anchorConfigError())->toBe([
+                'revision' => $node->anchorSettingsRevision(),
+                'message' => 'address already in use',
+            ]);
+    });
+
+    it('keeps the recorded revision when a heartbeat has no config', function () {
+        $node = remoteConfigAgent(['agent_config_revision' => 'bbbbbbbbbbbbbbbb']);
+
+        heartbeat($node)->assertOk();
+
+        expect($node->refresh()->agent_config_revision)->toBe('bbbbbbbbbbbbbbbb');
+    });
+
+    it('cannot say whether an agent without remote settings is current', function () {
+        expect(remoteConfigAgent(capabilities: [])->anchorSettingsApplied())->toBeNull();
+    });
+});
+
+describe('re-enrollment', function () {
+    /** Puts a rotation token on the node, as the admin enrollment endpoint does. */
+    function rotationToken(Node $node): string
+    {
+        $token = Str::random(48);
+        $node->update([
+            'agent_enrollment_token_hash' => hash('sha256', $token),
+            'agent_enrollment_expires_at' => now()->addHour(),
+        ]);
+
+        return $token;
+    }
+
+    it('writes TLS on every interface for an agent that can take it', function () {
+        $node = remoteConfigAgent(capabilities: []);
+
+        $config = $this->postJson('/api/anchor/enroll', [
+            'token' => rotationToken($node),
+            'mode' => 'agent',
+            'report' => ['capabilities' => [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
+        ])->assertOk()->json('config');
+
+        expect($config)->toMatchArray([
+            'listen_addr' => '0.0.0.0:2115',
+            'tls' => 'proxmox',
+            'revision' => $node->refresh()->anchorSettingsRevision(),
+        ])->and($node->anchorCan(AnchorProtocol::TLS_CAPABILITY))->toBeTrue();
+    });
+
+    it('keeps an older agent on loopback without TLS', function () {
+        $node = remoteConfigAgent(capabilities: []);
+
+        $config = $this->postJson('/api/anchor/enroll', [
+            'token' => rotationToken($node),
+            'mode' => 'agent',
+            'report' => ['capabilities' => ['console.qemu.vnc']],
+        ])->assertOk()->json('config');
+
+        expect($config)->toMatchArray(['listen_addr' => '127.0.0.1:2115', 'tls' => 'off']);
+    });
+});
+
+describe('bundled relay', function () {
+    beforeEach(function () {
+        config([
+            'convoy.relay.token' => 'bundled-relay-token',
+            'convoy.relay.panel_url' => 'http://web:8081',
+            'app.url' => 'https://panel.example.com',
+        ]);
+    });
+
+    function enrollBundled(string $mode = 'relay'): TestResponse
+    {
+        return test()->postJson('/api/anchor/enroll', [
+            'token' => 'bundled-relay-token',
+            'mode' => $mode,
+            'report' => [
+                'version' => '0.3.0',
+                'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
+                'capabilities' => ['console.relay', AnchorProtocol::RELAY_CA_CAPABILITY],
+            ],
+        ]);
+    }
+
+    it('enrolls with the token from the panel environment', function () {
+        $config = enrollBundled()->assertOk()->json('config');
+
+        $relay = Relay::where('bundled', true)->sole();
+
+        expect($config)->toMatchArray([
+            'mode' => 'relay',
+            'listen_addr' => '0.0.0.0:2115',
+            'tls' => 'off',
+            'installation_id' => $relay->uuid,
+            'secret' => $relay->secret,
+            'panel_url' => 'http://web:8081/',
+        ])
+            ->and($relay->anchorPublicUrl())->toBe('https://panel.example.com/relay')
+            ->and($relay->anchorCan(AnchorProtocol::RELAY_CA_CAPABILITY))->toBeTrue();
+    });
+
+    it('becomes the default relay when none is set', function () {
+        enrollBundled()->assertOk();
+
+        expect(app(AnchorSettings::class)->defaultRelay()?->bundled)->toBeTrue();
+    });
+
+    it('leaves a default an admin chose', function () {
+        $chosen = Relay::factory()->enrolled()->create();
+        $settings = app(AnchorSettings::class);
+        $settings->default_relay_id = $chosen->id;
+        $settings->save();
+
+        enrollBundled()->assertOk();
+
+        expect(app(AnchorSettings::class)->default_relay_id)->toBe($chosen->id);
+    });
+
+    it('reuses its row and rotates the secret on every enrollment', function () {
+        $first = enrollBundled()->json('config.secret');
+        $second = enrollBundled()->json('config.secret');
+
+        expect(Relay::where('bundled', true)->count())->toBe(1)
+            ->and($second)->not->toBe($first);
+    });
+
+    it('refuses the token for an agent', function () {
+        enrollBundled('agent')->assertUnprocessable();
+
+        expect(Relay::count())->toBe(0);
+    });
+
+    it('is not a way in when no token is configured', function () {
+        config(['convoy.relay.token' => null]);
+
+        enrollBundled()->assertUnprocessable();
+    });
+
+    it('follows the panel address', function () {
+        enrollBundled()->assertOk();
+        config(['app.url' => 'https://new.example.com/']);
+
+        expect(Relay::where('bundled', true)->sole()->anchorPublicUrl())->toBe('https://new.example.com/relay');
+    });
+
+    it('cannot be deleted from the panel', function () {
+        enrollBundled()->assertOk();
+        $relay = Relay::where('bundled', true)->sole();
+
+        $this->actingAs(admin())->deleteJson("/api/admin/relays/{$relay->id}")->assertBadRequest();
+
+        expect($relay->fresh())->not->toBeNull();
+    });
+
+    it('takes only a new name', function () {
+        enrollBundled()->assertOk();
+        $relay = Relay::where('bundled', true)->sole();
+
+        $this->actingAs(admin())->putJson("/api/admin/relays/{$relay->id}", [
+            'name' => 'Panel relay',
+            'public_url' => 'https://elsewhere.example.com',
+        ])->assertOk();
+
+        expect($relay->refresh()->name)->toBe('Panel relay')
+            ->and($relay->public_url)->toBeNull();
+    });
+});
+
+describe('console sessions', function () {
+    function consoleFor(Node $node): ConsoleSessionData
+    {
+        [, , $server] = createServerModel();
+        $server->update(['node_id' => $node->id]);
+
+        return app(AnchorSessionService::class)->create($server->refresh(), admin(), ConsoleType::NOVNC);
+    }
+
+    it('goes through the default relay and hands it the cluster CA', function () {
+        $node = remoteConfigAgent(['tls_ca' => networkingCa()], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
+        $relay = Relay::factory()->enrolled()->create([
+            'capabilities' => ['console.relay', AnchorProtocol::RELAY_CA_CAPABILITY],
+        ]);
+        $settings = app(AnchorSettings::class);
+        $settings->default_relay_id = $relay->id;
+        $settings->save();
+
+        $session = consoleFor($node);
+
+        expect($session->url)->toStartWith(str_replace('https://', 'wss://', $relay->public_url))
+            ->and(relayClaim($session->token, $relay))->toMatchArray([
+                'url' => 'wss://pve-01.example.com:2115/api/v1/console',
+                'ca' => networkingCa(),
+            ]);
+    });
+
+    it('prefers the node relay over the default', function () {
+        $node = remoteConfigAgent();
+        $own = Relay::factory()->enrolled()->create();
+        $default = Relay::factory()->enrolled()->create();
+        $node->update(['relay_id' => $own->id]);
+        $settings = app(AnchorSettings::class);
+        $settings->default_relay_id = $default->id;
+        $settings->save();
+
+        expect(app(AnchorSessionService::class)->relayFor($node->refresh())->id)->toBe($own->id);
+    });
+
+    it('refuses a relay too old to check the node certificate', function () {
+        $node = remoteConfigAgent(['tls_ca' => networkingCa()], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
+        $relay = Relay::factory()->enrolled()->create(['name' => 'Old relay']);
+        $node->update(['relay_id' => $relay->id]);
+
+        expect(fn () => consoleFor($node->refresh()))
+            ->toThrow(ConflictHttpException::class, 'Relay Old relay is too old');
+    });
+});
+
+describe('connectivity card', function () {
+    it('describes each path for a node with an agent', function () {
+        Http::fake(['pve-01.example.com:2115/api/v1/info' => Http::response(['mode' => 'agent'])]);
+        $node = remoteConfigAgent(['agent_config_revision' => null]);
+        $node->update(['agent_config_revision' => $node->anchorSettingsRevision()]);
+
+        $rows = collect($this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->assertOk()
+            ->json('data.rows'))->keyBy('path');
+
+        expect($rows->keys()->all())->toBe(['proxmox', 'agent_to_panel', 'panel_to_agent', 'console'])
+            ->and($rows['agent_to_panel']['state'])->toBe('ok')
+            ->and($rows['panel_to_agent'])->toMatchArray([
+                'state' => 'ok',
+                'address' => 'https://pve-01.example.com:2115',
+                'overridden' => false,
+            ])
+            // No relay, and the agent serves the Proxmox certificate.
+            ->and($rows['console']['state'])->toBe('failed');
+    });
+
+    it('says when something other than the agent answers', function () {
+        Http::fake(['pve-01.example.com:2115/api/v1/info' => Http::response('<html>', 200)]);
+        $node = remoteConfigAgent([], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
+
+        $row = collect($this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->json('data.rows'))->firstWhere('path', 'panel_to_agent');
+
+        expect($row['state'])->toBe('failed')
+            ->and($row['detail'])->toBe('There’s no Anchor agent at this address.');
+    });
+
+    it('shows refused settings on the agent-to-panel row', function () {
+        Http::fake(['*' => Http::response(['mode' => 'agent'])]);
+        $node = remoteConfigAgent();
+        $node->update(['agent_config_error' => [
+            'revision' => $node->anchorSettingsRevision(),
+            'message' => 'address already in use',
+        ]]);
+
+        $row = collect($this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->json('data.rows'))->firstWhere('path', 'agent_to_panel');
+
+        expect($row['state'])->toBe('failed')
+            ->and($row['detail'])->toContain('address already in use');
+    });
+
+    it('turns the agent paths off for a node without one', function () {
+        $node = Node::factory()->create();
+
+        $data = $this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->assertOk()
+            ->json('data');
+
+        expect($data['hasAgent'])->toBeFalse()
+            ->and(collect($data['rows'])->where('state', 'off')->pluck('path')->all())
+            ->toBe(['agent_to_panel', 'panel_to_agent', 'console']);
+    });
+
+    it('sets and clears the overrides', function () {
+        Http::fake(['*' => Http::response(['mode' => 'agent'])]);
+        $node = remoteConfigAgent();
+        $relay = Relay::factory()->enrolled()->create();
+
+        $this->actingAs(admin())->patchJson("/api/admin/nodes/{$node->id}/connectivity", [
+            'agent_public_url' => 'https://agent.example.net',
+            'agent_panel_url_override' => 'https://panel.internal',
+            'relay_id' => $relay->id,
+        ])->assertOk()->assertJsonPath('data.agentUrlOverride', 'https://agent.example.net');
+
+        expect($node->refresh())
+            ->agent_public_url->toBe('https://agent.example.net')
+            ->agent_panel_url_override->toBe('https://panel.internal')
+            ->relay_id->toBe($relay->id);
+
+        $this->actingAs(admin())->patchJson("/api/admin/nodes/{$node->id}/connectivity", [
+            'agent_public_url' => '',
+            'relay_id' => null,
+        ])->assertOk();
+
+        expect($node->refresh())
+            ->agent_public_url->toBeNull()
+            ->agent_panel_url_override->toBe('https://panel.internal')
+            ->relay_id->toBeNull();
+    });
+
+    it('rejects an address that is not a URL', function () {
+        $node = remoteConfigAgent();
+
+        $this->actingAs(admin())->patchJson("/api/admin/nodes/{$node->id}/connectivity", [
+            'agent_public_url' => 'pve-01',
+        ])->assertUnprocessable()->assertJsonValidationErrors('agent_public_url');
+    });
+});
+
+describe('default relay setting', function () {
+    it('is set and cleared from the Anchor settings', function () {
+        $relay = Relay::factory()->enrolled()->create();
+
+        $this->actingAs(admin())
+            ->putJson('/api/admin/settings/anchor', ['default_relay_id' => $relay->id])
+            ->assertOk();
+
+        expect(app(AnchorSettings::class)->default_relay_id)->toBe($relay->id);
+
+        $this->actingAs(admin())
+            ->putJson('/api/admin/settings/anchor', ['default_relay_id' => null])
+            ->assertOk();
+
+        expect(app(AnchorSettings::class)->default_relay_id)->toBeNull();
+    });
+
+    it('does not touch the panel URL when only the relay changes', function () {
+        $settings = app(AnchorSettings::class);
+        $settings->panel_url = 'https://panel.internal';
+        $settings->save();
+
+        $this->actingAs(admin())
+            ->putJson('/api/admin/settings/anchor', ['default_relay_id' => null])
+            ->assertOk();
+
+        expect(app(AnchorSettings::class)->panel_url)->toBe('https://panel.internal');
+    });
+});

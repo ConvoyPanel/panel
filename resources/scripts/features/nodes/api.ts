@@ -67,7 +67,6 @@ export const nodeSchema = z.object({
     cpuCount: z.coerce.number().int().min(1, 'Invalid'),
     memory: z.coerce.number().int().min(1, 'Invalid'),
     memoryOverallocate: z.coerce.number().int().min(0, 'Invalid'),
-    relayId: z.string().default('none'),
 })
 
 // NodeController is served under both the panel (`/api/admin`) and Application
@@ -211,7 +210,6 @@ export const updateNode = async (
         cpuCount,
         memory,
         memoryOverallocate,
-        relayId,
     } = payload
 
     const body: Record<string, unknown> = {
@@ -226,7 +224,6 @@ export const updateNode = async (
         cpu_count: cpuCount,
         memory,
         memory_overallocate: memoryOverallocate,
-        relay_id: relayId === 'none' ? null : Number(relayId),
         // Always sent: null is meaningful here (it clears the override back to
         // "inherit"), so this must not be omitted the way the token fields are.
         overage_penalty: overagePenaltyPayload(payload),

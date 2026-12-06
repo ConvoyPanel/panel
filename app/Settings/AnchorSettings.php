@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Models\Relay;
 use Spatie\LaravelSettings\Settings;
 
 /**
@@ -27,12 +28,26 @@ class AnchorSettings extends Settings
     public string $panel_url = '';
 
     /**
+     * The relay consoles go through for a node that names none of its own.
+     *
+     * Null sends the browser to the agent directly, which only works where
+     * every viewer can reach the node. The relay bundled with the panel sets
+     * itself here when it is created.
+     */
+    public ?int $default_relay_id = null;
+
+    /**
      * The panel address an installation with no override of its own is told to
      * call. The bottom two tiers of the cascade, resolved.
      */
     public function resolvedPanelUrl(): string
     {
         return rtrim($this->panel_url ?: config('app.url'), '/');
+    }
+
+    public function defaultRelay(): ?Relay
+    {
+        return $this->default_relay_id !== null ? Relay::find($this->default_relay_id) : null;
     }
 
     public static function group(): string

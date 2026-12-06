@@ -159,6 +159,7 @@ curl -fsSL "$CONVOY_REPO/$ref/.env.docker.example" -o "$CONVOY_DIR/.env" \
 app_key="base64:$(openssl rand -base64 32)"
 db_password="$(openssl rand -hex 24)"
 admin_password="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
+relay_token="$(openssl rand -hex 32)"
 
 scheme=https
 set_env() {
@@ -186,6 +187,7 @@ set_env APP_URL "$scheme://$DOMAIN"
 set_env CONVOY_AUTO_HTTPS "$AUTO_HTTPS"
 set_env CONVOY_VERSION "$image_tag"
 set_env DB_PASSWORD "$db_password"
+set_env CONVOY_RELAY_TOKEN "$relay_token"
 set_env MAIL_FROM_ADDRESS "convoy@$DOMAIN"
 
 chmod 600 "$CONVOY_DIR/.env"

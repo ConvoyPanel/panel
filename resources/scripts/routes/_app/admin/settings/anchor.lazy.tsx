@@ -1,3 +1,4 @@
+import { useRelays } from '@/features/anchors/api.ts'
 import {
     anchorSettingsQuery,
     anchorSettingsSchema,
@@ -15,24 +16,31 @@ import { z } from 'zod'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm } from '@/components/ui/Forms'
+import { InputForm, SelectForm } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const AnchorSettingsPage = () => {
     const { data: settings, isLoading } = useAnchorSettings()
+    const { data: relays } = useRelays({ perPage: 100 })
     const mutateSettings = useQueryMutator(anchorSettingsQuery().queryKey)
 
     const form = useForm<z.infer<typeof anchorSettingsSchema>>({
         resolver: zodResolver(anchorSettingsSchema),
-        defaultValues: { panelUrl: '' },
+        defaultValues: { panelUrl: '', defaultRelayId: 'none' },
     })
 
     useEffect(() => {
         if (!settings) return
 
-        form.reset({ panelUrl: settings.panelUrl ?? '' })
+        form.reset({
+            panelUrl: settings.panelUrl ?? '',
+            defaultRelayId:
+                settings.defaultRelayId === null
+                    ? 'none'
+                    : String(settings.defaultRelayId),
+        })
     }, [form, settings])
 
     const { mutateAsync: save } = useMutation({
@@ -79,6 +87,25 @@ const AnchorSettingsPage = () => {
                                     description={
                                         "Leave blank to use the panel's own address."
                                     }
+                                />
+                            </CardContent>
+                            <CardContent>
+                                <SelectForm
+                                    name={'defaultRelayId'}
+                                    label={'Default relay'}
+                                    description={
+                                        'Consoles for nodes without a relay of their own go through this one.'
+                                    }
+                                    items={[
+                                        {
+                                            value: 'none',
+                                            label: 'None (browsers connect to the agent)',
+                                        },
+                                        ...(relays?.items ?? []).map(relay => ({
+                                            value: String(relay.id),
+                                            label: relay.name,
+                                        })),
+                                    ]}
                                 />
                             </CardContent>
                         </Card>

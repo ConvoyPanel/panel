@@ -27,8 +27,17 @@ class HeartbeatController
             'protocol_min' => $request->integer('protocol.min'),
             'protocol_max' => $request->integer('protocol.max'),
             'capabilities' => $request->input('capabilities'),
+            ...($request->has('config') ? [
+                'config_revision' => $request->input('config.revision'),
+                'config_error' => $request->filled('config.error') ? [
+                    'revision' => (string) $request->input('config.error.revision'),
+                    'message' => (string) $request->input('config.error.message'),
+                ] : null,
+            ] : []),
         ]);
 
-        return response()->noContent();
+        // The reply is how settings reach an installation: the panel is where
+        // they are edited, and a build that predates this ignores the body.
+        return response()->json(['config' => $installation->anchorConfigPayload()]);
     }
 }

@@ -83,6 +83,83 @@ trait AnchorInstallation
         return $this->anchorUuid() !== null;
     }
 
+    /** @return list<string> what the installation last said it can do */
+    abstract public function anchorCapabilities(): array;
+
+    public function anchorCan(string $capability): bool
+    {
+        return in_array($capability, $this->anchorCapabilities(), true);
+    }
+
+    /**
+     * The settings the panel hands this installation in each heartbeat reply.
+     *
+     * The panel is the one place these are edited. An installation that cannot
+     * reach the panel at its old address never hears about a new one, which is
+     * why the panel URL also keeps its override cascade.
+     *
+     * @return array<string, string>
+     */
+    public function anchorDeliveredSettings(): array
+    {
+        return ['panel_url' => $this->anchorPanelUrl().'/'];
+    }
+
+    /**
+     * A short digest of {@see anchorDeliveredSettings()}.
+     *
+     * The installation echoes the revision it applied, so comparing the two
+     * says whether a change has landed without the panel keeping a history.
+     */
+    public function anchorSettingsRevision(): string
+    {
+        $settings = $this->anchorDeliveredSettings();
+        ksort($settings);
+
+        return substr(hash('sha256', (string) json_encode($settings)), 0, 16);
+    }
+
+    /** @return array<string, string> the `config` object of a heartbeat reply */
+    public function anchorConfigPayload(): array
+    {
+        return ['revision' => $this->anchorSettingsRevision(), ...$this->anchorDeliveredSettings()];
+    }
+
+    /** The revision the installation last reported applying, if it reports one. */
+    abstract public function anchorAppliedRevision(): ?string;
+
+    /** @return array{revision: string, message: string}|null the last revision it refused, and why */
+    abstract public function anchorConfigError(): ?array;
+
+    /**
+     * Whether the installation runs what the panel currently hands out.
+     *
+     * Null when it cannot say: a build that predates delivered settings never
+     * reports a revision, and calling that "out of date" would send an operator
+     * looking for a change that was never made.
+     */
+    public function anchorSettingsApplied(): ?bool
+    {
+        if (! $this->anchorCan(AnchorProtocol::REMOTE_CONFIG_CAPABILITY)) {
+            return null;
+        }
+
+        return $this->anchorAppliedRevision() === $this->anchorSettingsRevision();
+    }
+
+    /**
+     * Guzzle options for requests the panel makes to this installation.
+     *
+     * Empty by default: a relay sits behind a proxy with a public certificate.
+     * A node overrides it, because its agent serves the Proxmox certificate.
+     *
+     * @return array<string, mixed>
+     */
+    public function anchorHttpOptions(): array
+    {
+        return [];
+    }
+
     /**
      * Where this installation should reach the panel.
      *

@@ -76,22 +76,27 @@ class AnchorMigrationClient
         ?int $size,
         int $vmid,
         string $storage,
+        ?string $ca = null,
     ): AnchorJobData {
-        return $this->job($this->send(
-            $destination,
-            'post',
-            AnchorMigrationProtocol::INSTALLS,
-            [
-                'action' => 'install',
-                'name' => $name,
-                'url' => $url,
-                'sha256' => $sha256,
-                'size' => $size,
-                'vmid' => $vmid,
-                'storage' => $storage,
-                'finalize_as_template' => false,
-            ],
-        ));
+        $action = [
+            'action' => 'install',
+            'name' => $name,
+            'url' => $url,
+            'sha256' => $sha256,
+            'size' => $size,
+            'vmid' => $vmid,
+            'storage' => $storage,
+            'finalize_as_template' => false,
+        ];
+
+        // The destination downloads straight from the source agent, which
+        // serves its cluster's certificate. Left out for a source behind an
+        // ordinary public certificate.
+        if ($ca !== null) {
+            $action['ca'] = $ca;
+        }
+
+        return $this->job($this->send($destination, 'post', AnchorMigrationProtocol::INSTALLS, $action));
     }
 
     /** Where an export job has got to. */
@@ -222,7 +227,8 @@ class AnchorMigrationClient
      */
     private function request(Node $node, array $action): PendingRequest
     {
-        return Http::timeout(AnchorMigrationProtocol::TIMEOUT_SECONDS)
+        return Http::withOptions($node->anchorHttpOptions())
+            ->timeout(AnchorMigrationProtocol::TIMEOUT_SECONDS)
             ->acceptJson()
             ->withToken($this->token($node, $action, CarbonImmutable::now()->addMinutes(2)));
     }

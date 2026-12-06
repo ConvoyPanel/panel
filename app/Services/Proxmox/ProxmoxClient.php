@@ -81,6 +81,33 @@ abstract class ProxmoxClient
     }
 
     /**
+     * Guzzle's TLS options for anything served with a node's Proxmox certificate.
+     *
+     * When the node carries its cluster CA, the chain is checked against that CA
+     * alone and the hostname is not. Proxmox issues each node a certificate for
+     * the names and addresses it had at install time, so the address the panel
+     * actually uses -- a tailnet IP, a VPN name, a NAT'd public address -- is
+     * usually not in it. The CA is what identifies the node: it signs only the
+     * members of that one cluster, and every member already holds its key.
+     *
+     * A node verified through the system trust store (a public certificate)
+     * keeps the full hostname check, because there the CA vouches for names, not
+     * for a cluster.
+     *
+     * @return array<string, mixed>
+     */
+    public static function tlsOptions(Node $node): array
+    {
+        $verify = self::tlsVerification($node);
+
+        if (! is_string($verify)) {
+            return ['verify' => $verify];
+        }
+
+        return ['verify' => $verify, 'curl' => [CURLOPT_SSL_VERIFYHOST => 0]];
+    }
+
+    /**
      * Get a pre-configured HTTP client for Proxmox API requests.
      *
      * Note: Operations performed with the returned client are configured to throw
@@ -94,11 +121,11 @@ abstract class ProxmoxClient
         bool $shouldAuthorize = true,
     ): PendingRequest {
         $client = Http::withOptions([
-            'verify' => self::tlsVerification($this->getNode()),
+            ...self::tlsOptions($this->getNode()),
             'timeout' => config('convoy.guzzle.timeout'),
             'connect_timeout' => config('convoy.guzzle.connect_timeout'),
         ])
-            ->baseUrl("https://{$this->node->fqdn}:{$this->node->port}/")
+            ->baseUrl("https://{$this->node->urlHost()}:{$this->node->port}/")
             ->withHeaders([
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',

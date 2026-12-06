@@ -1,0 +1,9 @@
+# An HTTP listener for containers in the same Compose stack, chiefly the
+# bundled relay's enrollment and heartbeats. compose.yml does not publish it.
+#
+# The public site cannot serve them: it redirects HTTP to HTTPS and answers
+# only to APP_DOMAIN, which inside the stack is either the host's public
+# address (a hairpin through NAT) or a self-signed certificate on an IP.
+http://:8081 {
+	import php-app-common
+}

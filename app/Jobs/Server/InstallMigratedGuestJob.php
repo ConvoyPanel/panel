@@ -81,6 +81,7 @@ class InstallMigratedGuestJob implements ShouldQueue
                 size: $transfer->size,
                 vmid: $transfer->destination_vmid,
                 storage: $transfer->destination_storage,
+                ca: $transfer->sourceNode->agentTrustedCa(),
             );
 
             $transfer->forceFill(['install_job_id' => $job->id])->save();

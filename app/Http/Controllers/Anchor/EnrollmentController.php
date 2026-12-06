@@ -10,6 +10,7 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Services\Anchor\AnchorSelfRegistrationService;
+use App\Services\Anchor\BundledRelayService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -18,6 +19,7 @@ class EnrollmentController
 {
     public function __construct(
         private AnchorSelfRegistrationService $selfRegistration,
+        private BundledRelayService $bundledRelay,
     ) {}
 
     public function __invoke(ConsumeEnrollmentRequest $request)
@@ -33,9 +35,15 @@ class EnrollmentController
          * enroll a stranger -- the two paths have very different consequences,
          * so which one a request is on must not depend on a query missing.
          */
-        $installation = Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX)
-            ? $this->selfRegister($request, $token)
-            : $this->rotate($token, $request->proxmoxToken(), $request->proxmoxCa());
+        if ($this->bundledRelay->matches($token) && $request->mode() !== AnchorMode::RELAY) {
+            throw new UnprocessableEntityHttpException('This token enrolls the bundled relay. Run the enrollment with --mode relay.');
+        }
+
+        $installation = match (true) {
+            $this->bundledRelay->matches($token) => $this->bundledRelay->enroll($request->report()),
+            Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX) => $this->selfRegister($request, $token),
+            default => $this->rotate($token, $request->proxmoxToken(), $request->proxmoxCa(), $request->report()),
+        };
 
         return response()->json(['config' => $this->config($installation)]);
     }
@@ -84,10 +92,11 @@ class EnrollmentController
      * the old one on the host, and the cluster CA if it sent one.
      *
      * @param  array{id: string, secret: string}|null  $proxmoxToken
+     * @param  array<string, mixed>  $report
      */
-    private function rotate(string $token, ?array $proxmoxToken, ?string $ca): Node|Relay
+    private function rotate(string $token, ?array $proxmoxToken, ?string $ca, array $report): Node|Relay
     {
-        return DB::transaction(function () use ($token, $proxmoxToken, $ca) {
+        return DB::transaction(function () use ($token, $proxmoxToken, $ca, $report) {
             $hash = hash('sha256', $token);
 
             $node = Node::where('agent_enrollment_token_hash', $hash)->lockForUpdate()->first();
@@ -122,6 +131,14 @@ class EnrollmentController
                  * console sessions, signed with the old secret, die with it.
                  */
                 $prefix.'secret' => Str::random(64),
+                /*
+                 * What the binary running `anchor enroll` can do, which is what
+                 * the config written below has to suit. The stored list is
+                 * whatever the build it replaced last reported.
+                 */
+                ...(is_array($report['capabilities'] ?? null)
+                    ? [$prefix.'capabilities' => array_values($report['capabilities'])]
+                    : []),
             ]);
 
             if ($node !== null && $proxmoxToken !== null) {
@@ -144,18 +161,26 @@ class EnrollmentController
      * regardless), and mirroring it into the TOML meant a correction could not
      * be made without re-enrolling the box.
      *
+     * The settings the panel delivers in heartbeat replies start out here, with
+     * the same revision, so a fresh install does not restart on its first
+     * heartbeat to apply what it was just given.
+     *
      * @return array<string, mixed>
      */
     private function config(Node|Relay $installation): array
     {
         $mode = $installation->anchorMode();
+        $settings = $installation->anchorDeliveredSettings();
 
         return [
             'mode' => $mode->value,
-            'listen_addr' => $mode === AnchorMode::AGENT ? '127.0.0.1:2115' : '0.0.0.0:2115',
+            'listen_addr' => $settings['listen_addr']
+                ?? ($mode === AnchorMode::AGENT ? '127.0.0.1:2115' : '0.0.0.0:2115'),
+            'tls' => $settings['tls'] ?? 'off',
+            'revision' => $installation->anchorSettingsRevision(),
             'installation_id' => $installation->anchorUuid(),
             'secret' => $installation->anchorSecret(),
-            'panel_url' => $installation->anchorPanelUrl().'/',
+            'panel_url' => $settings['panel_url'],
             'agent' => ['qm_path' => '/usr/sbin/qm'],
         ];
     }

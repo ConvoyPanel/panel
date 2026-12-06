@@ -4,6 +4,7 @@ namespace App\Data\Anchor;
 
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Models\Relay;
+use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorProtocol;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -31,6 +32,14 @@ class RelayData extends Data
         public int $panelProtocolVersion,
         public array $capabilities,
         public AnchorCompatibility $compatibility,
+        /** Ships with the panel; its addresses follow the panel's own. */
+        public bool $bundled,
+        /** Whether consoles for nodes without a relay of their own go through this one. */
+        public bool $isDefault,
+        /** Null when the relay predates settings delivered by the panel. */
+        public ?bool $settingsApplied,
+        /** @var array{revision: string, message: string}|null */
+        public ?array $configError,
     ) {}
 
     public static function fromModel(Relay $relay): self
@@ -39,8 +48,8 @@ class RelayData extends Data
             id: $relay->id,
             uuid: $relay->uuid,
             name: $relay->name,
-            publicUrl: $relay->public_url,
-            panelUrlOverride: $relay->panel_url_override,
+            publicUrl: $relay->anchorPublicUrl(),
+            panelUrlOverride: $relay->anchorPanelUrlOverride(),
             panelUrl: $relay->anchorPanelUrl(),
             nodesCount: (int) ($relay->nodes_count ?? 0),
             enrollmentExpiresAt: $relay->enrollment_expires_at?->toIso8601String(),
@@ -52,6 +61,10 @@ class RelayData extends Data
             panelProtocolVersion: AnchorProtocol::VERSION,
             capabilities: $relay->capabilities ?? [],
             compatibility: $relay->anchorCompatibility(),
+            bundled: $relay->bundled,
+            isDefault: app(AnchorSettings::class)->default_relay_id === $relay->id,
+            settingsApplied: $relay->anchorSettingsApplied(),
+            configError: $relay->anchorConfigError(),
         );
     }
 }

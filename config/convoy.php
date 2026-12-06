@@ -127,4 +127,18 @@ return [
         'idempotency_ttl_hours' => (int) env('API_IDEMPOTENCY_TTL_HOURS', 24),
         'docs_public' => (bool) env('API_DOCS_PUBLIC', false),
     ],
+
+    /*
+    | The relay that ships in compose.yml. It carries browser consoles for every
+    | node that names no relay of its own, under `path` on the panel's domain.
+    |
+    | `token` is what the relay container enrolls with. Empty, and the relay
+    | container stays idle. `panel_url` is where the relay reaches the panel from
+    | inside the stack: the web container's unpublished internal listener.
+    */
+    'relay' => [
+        'token' => env('CONVOY_RELAY_TOKEN'),
+        'panel_url' => env('CONVOY_RELAY_PANEL_URL', 'http://web:8081'),
+        'path' => '/relay',
+    ],
 ];
