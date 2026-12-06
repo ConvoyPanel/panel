@@ -116,7 +116,7 @@ const DeploymentStepRow = ({
                 className={cn(
                     'relative flex w-5 justify-center self-stretch',
                     isCompleted && 'text-success',
-                    isRunning && 'text-primary',
+                    isRunning && 'text-info-text',
                     isFailed && 'text-destructive',
                     isPending && 'text-muted-foreground'
                 )}

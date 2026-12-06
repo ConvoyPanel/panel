@@ -23,10 +23,14 @@ const PageToolbar = ({
         className={cn('flex flex-wrap items-center gap-3', className)}
         {...props}
     >
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3'>
+        {/* Hidden when empty, so actions that wrap on a narrow screen do not
+            leave a blank line above them. */}
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden'>
             {children}
         </div>
-        <div className='ml-auto flex items-center gap-2'>{actions}</div>
+        <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2'>
+            {actions}
+        </div>
     </div>
 )
 

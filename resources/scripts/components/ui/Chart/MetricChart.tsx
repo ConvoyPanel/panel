@@ -1,0 +1,496 @@
+import { cn } from '@/utils'
+import {
+    type CSSProperties,
+    type PointerEvent,
+    type ReactNode,
+    memo,
+    useMemo,
+    useState,
+} from 'react'
+
+import Skeleton from '@/components/ui/Skeleton.tsx'
+
+import type { ChartAxis } from './axis.ts'
+
+export interface MetricChartSeries {
+    /** Names the series in the legend and the readout. */
+    label: string
+    /** One value per timestamp. A missing sample breaks the line. */
+    values: number[]
+}
+
+export interface MetricChartProps {
+    label: ReactNode
+    /** The current figure, already formatted ("5.1"). */
+    value?: ReactNode
+    /** Set smaller than the figure, straight after it ("GiB"). */
+    unit?: ReactNode
+    /** What the figure is out of ("of 8 GiB", "Unmetered"). */
+    capacity?: ReactNode
+    /** A series colour, e.g. `var(--chart-cpu)`. */
+    color: string
+    timestamps: Date[]
+    /**
+     * One series, or two for a pair such as read and write. The second is drawn
+     * as a lighter dashed line without a fill, and only a pair gets a legend.
+     */
+    series: MetricChartSeries[]
+    axis: ChartAxis
+    /** A value in the hover readout. */
+    formatValue: (value: number) => string
+    /** The times along the bottom. */
+    formatTime: (time: Date) => string
+    /** The time at the top of the hover readout. Defaults to `formatTime`. */
+    formatStamp?: (time: Date) => string
+    /** `default` is the overview's 88px plot, `lg` the graphs page's 160px. */
+    size?: 'default' | 'lg'
+    /** History still loading: the frame holds its height with a placeholder. */
+    loading?: boolean
+    /** Shown in place of the plot when there is nothing to draw. */
+    message?: ReactNode
+    className?: string
+}
+
+/* The plot is drawn on a fixed viewBox stretched to the box
+   (preserveAspectRatio none); strokes keep their weight through
+   vector-effect. */
+const VIEW_W = 1000
+const VIEW_H = 100
+
+/* Far more points than pixels only makes the path heavy: a day of per-minute
+   samples is 1,440. Buckets keep the highest sample so a spike survives. */
+const MAX_POINTS = 360
+
+const plotHeights = { default: 88, lg: 160 } as const
+
+/* The time row: 8px above 12px labels, 12px below (Main board). */
+const TIME_ROW = 32
+
+interface Prepared {
+    timestamps: Date[]
+    series: number[][]
+}
+
+const downsample = (timestamps: Date[], series: number[][]): Prepared => {
+    const count = timestamps.length
+    if (count <= MAX_POINTS) return { timestamps, series }
+
+    const size = Math.ceil(count / MAX_POINTS)
+    const times: Date[] = []
+    const values: number[][] = series.map(() => [])
+
+    for (let start = 0; start < count; start += size) {
+        times.push(timestamps[start])
+        series.forEach((source, index) => {
+            let peak = Number.NaN
+            for (let i = start; i < Math.min(start + size, count); i++) {
+                const value = source[i]
+                if (Number.isFinite(value) && !(value <= peak)) peak = value
+            }
+            values[index].push(peak)
+        })
+    }
+
+    return { timestamps: times, series: values }
+}
+
+const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1)
+
+const paths = (values: number[], max: number) => {
+    const last = values.length - 1
+    const x = (index: number) => ((index / last) * VIEW_W).toFixed(1)
+    const y = (value: number) =>
+        (VIEW_H - clamp01(value / max) * VIEW_H).toFixed(2)
+
+    let line = ''
+    let area = ''
+    let run: number[] = []
+
+    const close = () => {
+        if (run.length > 1) {
+            const points = run.map(i => `${x(i)},${y(values[i])}`)
+            line += `M${points.join('L')}`
+            area += `M${x(run[0])},${VIEW_H}L${points.join('L')}L${x(run[run.length - 1])},${VIEW_H}Z`
+        }
+        run = []
+    }
+
+    values.forEach((value, index) => {
+        if (Number.isFinite(value)) run.push(index)
+        else close()
+    })
+    close()
+
+    return { line, area }
+}
+
+/* Where the five time labels come from: the first and last sample and three
+   evenly between, as on the Main board. */
+const timeLabelIndexes = (count: number) =>
+    [0, 1, 2, 3, 4].map(step => Math.round((step / 4) * (count - 1)))
+
+/**
+ * One metric as a chart cell (Main board, Usage): the label at the top left,
+ * the current figure with its unit and capacity at the top right, a line with
+ * a light fill in the series colour over four gridlines, its own axis on the
+ * right with the unit on every tick, and times along the bottom.
+ *
+ * The cell has no surface of its own: put cells in a `ChartGrid` inside a
+ * `CardContent variant='flush'`. Hovering the plot shows the values at that
+ * moment. A new set of samples with the same shape eases into place over
+ * 500ms (Motion board, "Meters retarget"); under reduced motion it snaps.
+ */
+const MetricChart = ({
+    label,
+    value,
+    unit,
+    capacity,
+    color,
+    timestamps,
+    series,
+    axis,
+    formatValue,
+    formatTime,
+    formatStamp = formatTime,
+    size = 'default',
+    loading = false,
+    message,
+    className,
+}: MetricChartProps) => {
+    const height = plotHeights[size]
+    const [hover, setHover] = useState<number | null>(null)
+
+    const prepared = useMemo(
+        () =>
+            downsample(
+                timestamps,
+                series.map(entry => entry.values)
+            ),
+        [timestamps, series]
+    )
+
+    const count = prepared.timestamps.length
+    const drawable = !loading && !message && count > 1
+
+    const shapes = useMemo(
+        () =>
+            drawable
+                ? prepared.series.map(values => paths(values, axis.max))
+                : [],
+        [drawable, prepared, axis.max]
+    )
+
+    const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+        const box = event.currentTarget.getBoundingClientRect()
+        const fraction = clamp01((event.clientX - box.left) / box.width)
+        setHover(Math.round(fraction * (count - 1)))
+    }
+
+    const hoverIndex =
+        drawable && hover !== null && hover < count ? hover : null
+    const hoverLeft = hoverIndex === null ? 0 : (hoverIndex / (count - 1)) * 100
+
+    return (
+        <div
+            data-slot={'metric-chart'}
+            className={cn('@container/chart min-w-0 pt-3 pl-4', className)}
+        >
+            <div
+                className={'flex h-7 items-baseline justify-between gap-3 pr-4'}
+            >
+                <div className={'flex min-w-0 items-baseline gap-3'}>
+                    <span className={'text-muted-foreground truncate'}>
+                        {label}
+                    </span>
+                    {series.length > 1 && (
+                        <span
+                            className={
+                                'text-meta text-faint hidden items-center gap-2.5 @[26rem]/chart:flex'
+                            }
+                        >
+                            {series.map((entry, index) => (
+                                <span
+                                    key={entry.label}
+                                    className={'flex items-center gap-1.5'}
+                                >
+                                    <SeriesSwatch
+                                        color={color}
+                                        secondary={index > 0}
+                                    />
+                                    {entry.label}
+                                </span>
+                            ))}
+                        </span>
+                    )}
+                </div>
+                <span
+                    className={
+                        'flex shrink-0 items-baseline gap-1.5 tabular-nums'
+                    }
+                >
+                    {value === undefined ? (
+                        <Skeleton className={'h-5 w-14 self-center'} />
+                    ) : (
+                        <span
+                            className={
+                                'text-figure text-foreground whitespace-nowrap'
+                            }
+                        >
+                            {value}
+                            {unit && (
+                                <span
+                                    className={
+                                        'text-hint ml-[3px] tracking-normal'
+                                    }
+                                >
+                                    {unit}
+                                </span>
+                            )}
+                        </span>
+                    )}
+                    {capacity && (
+                        <span className={'text-hint whitespace-nowrap'}>
+                            {capacity}
+                        </span>
+                    )}
+                </span>
+            </div>
+
+            {message && !loading ? (
+                <div
+                    className={
+                        'text-muted-foreground mt-[13px] mr-4 flex items-center justify-center text-center'
+                    }
+                    style={{ height: height + TIME_ROW }}
+                >
+                    {message}
+                </div>
+            ) : (
+                <div
+                    className={
+                        'mt-[13px] grid grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 pr-2'
+                    }
+                >
+                    <div
+                        className={
+                            'relative shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--edge)_60%,transparent)]'
+                        }
+                        style={{ height }}
+                        onPointerMove={drawable ? onPointerMove : undefined}
+                        onPointerLeave={() => setHover(null)}
+                    >
+                        {[0, 25, 50, 75].map(top => (
+                            <span
+                                key={top}
+                                aria-hidden
+                                className={
+                                    'bg-hairline/70 absolute inset-x-0 h-px'
+                                }
+                                style={{ top: `${top}%` }}
+                            />
+                        ))}
+
+                        {loading && (
+                            <Skeleton
+                                className={
+                                    'absolute inset-x-0 bottom-0 h-1/2 rounded-none'
+                                }
+                            />
+                        )}
+
+                        {drawable && (
+                            <svg
+                                aria-hidden
+                                viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+                                preserveAspectRatio={'none'}
+                                className={
+                                    'absolute inset-0 size-full overflow-visible'
+                                }
+                            >
+                                <path
+                                    d={shapes[0].area}
+                                    style={retarget(shapes[0].area)}
+                                    fill={color}
+                                    fillOpacity={0.1}
+                                    className={retargetClass}
+                                />
+                                {shapes
+                                    .map((shape, index) => (
+                                        <path
+                                            key={index}
+                                            d={shape.line}
+                                            style={retarget(shape.line)}
+                                            fill={'none'}
+                                            stroke={color}
+                                            strokeWidth={1.75}
+                                            strokeLinejoin={'round'}
+                                            strokeLinecap={'round'}
+                                            strokeOpacity={index ? 0.55 : 1}
+                                            strokeDasharray={
+                                                index ? '4 3' : undefined
+                                            }
+                                            vectorEffect={'non-scaling-stroke'}
+                                            className={retargetClass}
+                                        />
+                                    ))
+                                    .reverse()}
+                            </svg>
+                        )}
+
+                        {hoverIndex !== null && (
+                            <Readout
+                                left={hoverLeft}
+                                color={color}
+                                axisMax={axis.max}
+                                stamp={formatStamp(
+                                    prepared.timestamps[hoverIndex]
+                                )}
+                                rows={series.map((entry, index) => ({
+                                    label: entry.label,
+                                    value: prepared.series[index][hoverIndex],
+                                }))}
+                                formatValue={formatValue}
+                            />
+                        )}
+                    </div>
+
+                    <div
+                        aria-hidden
+                        className={
+                            'text-faint -my-1.5 flex min-w-[54px] flex-col justify-between text-xs leading-3 whitespace-nowrap tabular-nums'
+                        }
+                        style={{ height: height + 12 }}
+                    >
+                        {axis.ticks.map((tick, index) => (
+                            <span key={index}>{drawable ? tick : ''}</span>
+                        ))}
+                    </div>
+
+                    <div
+                        aria-hidden
+                        className={
+                            'text-faint flex justify-between pt-2 pb-3 text-xs leading-3 whitespace-nowrap tabular-nums'
+                        }
+                    >
+                        {drawable ? (
+                            timeLabelIndexes(count).map((index, position) => (
+                                <span
+                                    key={position}
+                                    className={cn(
+                                        (position === 1 || position === 3) &&
+                                            'hidden @[26rem]/chart:inline'
+                                    )}
+                                >
+                                    {formatTime(prepared.timestamps[index])}
+                                </span>
+                            ))
+                        ) : (
+                            <span>&nbsp;</span>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}
+
+/* A new path of the same shape eases from the old one. Paths of a different
+   length (another range) cannot interpolate and simply swap. */
+const retargetClass =
+    'transition-[d] duration-500 ease-in-out motion-reduce:transition-none'
+
+const retarget = (d: string) => ({ d: `path("${d}")` }) as CSSProperties
+
+const SeriesSwatch = ({
+    color,
+    secondary,
+}: {
+    color: string
+    secondary: boolean
+}) => (
+    <svg aria-hidden width={12} height={2} className={'overflow-visible'}>
+        <line
+            x1={0}
+            y1={1}
+            x2={12}
+            y2={1}
+            stroke={color}
+            strokeWidth={1.75}
+            strokeOpacity={secondary ? 0.55 : 1}
+            strokeDasharray={secondary ? '4 3' : undefined}
+        />
+    </svg>
+)
+
+interface ReadoutProps {
+    /** Percent from the plot's left edge. */
+    left: number
+    color: string
+    axisMax: number
+    stamp: string
+    rows: { label: string; value: number }[]
+    formatValue: (value: number) => string
+}
+
+/**
+ * The values at the hovered moment: a hairline down the plot, a dot where it
+ * crosses each line, and a glass label beside it that flips to the left past
+ * the middle so it never leaves the cell.
+ */
+const Readout = ({
+    left,
+    color,
+    axisMax,
+    stamp,
+    rows,
+    formatValue,
+}: ReadoutProps) => (
+    <div aria-hidden className={'pointer-events-none absolute inset-0'}>
+        <span
+            className={'bg-edge absolute inset-y-0 w-px'}
+            style={{ left: `${left}%` }}
+        />
+        {rows.map(
+            (row, index) =>
+                Number.isFinite(row.value) && (
+                    <span
+                        key={row.label}
+                        className={
+                            'ring-card absolute size-[7px] -translate-1/2 rounded-full ring-2'
+                        }
+                        style={{
+                            left: `${left}%`,
+                            top: `${100 - clamp01(row.value / axisMax) * 100}%`,
+                            background: color,
+                            opacity: index ? 0.6 : 1,
+                        }}
+                    />
+                )
+        )}
+        <div
+            className={cn(
+                'glass shadow-glass rounded-control absolute top-0 z-10 flex flex-col gap-0.5 px-2.5 py-1.5 text-xs whitespace-nowrap tabular-nums',
+                left > 55 ? '-translate-x-[calc(100%+8px)]' : 'translate-x-2'
+            )}
+            style={{ left: `${left}%` }}
+        >
+            <span className={'text-faint'}>{stamp}</span>
+            {rows.map(row => (
+                <span key={row.label} className={'flex justify-between gap-3'}>
+                    {rows.length > 1 && (
+                        <span className={'text-muted-foreground'}>
+                            {row.label}
+                        </span>
+                    )}
+                    <span className={'text-foreground font-medium'}>
+                        {Number.isFinite(row.value)
+                            ? formatValue(row.value)
+                            : 'No sample'}
+                    </span>
+                </span>
+            ))}
+        </div>
+    </div>
+)
+
+export default memo(MetricChart)

@@ -33,9 +33,10 @@ interface CopyButtonProps {
     /**
      * `outline` is the white button with the ring, for a grey surface such as
      * a code block. `tray` is a grey button with no ring, for inside a white
-     * value field.
+     * value field. `ghost` has no surface until hovered, for the end of a row
+     * in a white card (the overview's addresses).
      */
-    tone?: 'outline' | 'tray'
+    tone?: 'outline' | 'tray' | 'ghost'
     className?: string
 }
 
@@ -61,9 +62,10 @@ const CopyButton = ({
                 'rounded-tile text-muted-foreground relative grid size-7 shrink-0 place-items-center outline-none',
                 'transition-[background-color,box-shadow,scale] duration-150 ease-out motion-safe:active:scale-[0.97] motion-reduce:transition-none',
                 'hover:text-foreground focus-visible:shadow-focus',
-                tone === 'outline'
-                    ? 'bg-card shadow-card hover:bg-hover dark:bg-hover'
-                    : 'bg-tray hover:bg-hover',
+                tone === 'outline' &&
+                    'bg-card shadow-card hover:bg-hover dark:bg-hover',
+                tone === 'tray' && 'bg-tray hover:bg-hover',
+                tone === 'ghost' && 'hover:bg-hover',
                 className
             )}
         >

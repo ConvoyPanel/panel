@@ -18,12 +18,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 
-import {
-    Field,
-    FieldDescription,
-    FieldGroup,
-    FieldTitle,
-} from '@/components/ui/Field'
+import { Field, FieldGroup, FieldTitle } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import { toast } from '@/components/ui/Toast'
@@ -171,11 +166,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                     />
                 </FieldGroup>
 
-                <FieldDescription>
-                    Installation progress replaces this screen once it starts.
-                </FieldDescription>
-
-                <FormButton className={'w-full'}>
+                <FormButton className={'self-end'}>
                     Install operating system
                 </FormButton>
             </form>

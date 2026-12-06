@@ -1,326 +1,251 @@
-import { useServer, useUnflagServer } from '@/features/servers/admin/api.ts'
-import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
-import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
+import { useServer } from '@/features/servers/admin/api.ts'
+import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
+import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
+import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
+import SpecificationsCard, {
+    type Specification,
+} from '@/features/servers/components/client/Overview/SpecificationsCard.tsx'
+import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
+import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
+import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
-import { ServerLifecycle } from '@/types/server.ts'
-import { IconBolt } from '@tabler/icons-react'
+import { useUser } from '@/features/users/api.ts'
+import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { cn } from '@/utils'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import byteSize from 'byte-size'
+import { format } from 'date-fns'
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardContent,
+    CardDetail,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
 import CopyValue from '@/components/ui/CopyValue.tsx'
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/DropdownMenu'
-import { PageToolbar } from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
-import { toast } from '@/components/ui/Toast'
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from '@/components/ui/Tooltip'
-import { Heading } from '@/components/ui/Typography'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 interface Props {
     serverId: number
 }
 
-const LIFECYCLE_LABELS: Record<ServerLifecycle, string> = {
-    [ServerLifecycle.Ready]: 'Ready',
-    [ServerLifecycle.DeferredOsSelection]: 'Awaiting OS selection',
-    [ServerLifecycle.Installing]: 'Installing',
-    [ServerLifecycle.InstallFailed]: 'Install failed',
-    [ServerLifecycle.RestoringBackup]: 'Restoring backup',
-    [ServerLifecycle.Migrating]: 'Migrating',
-    [ServerLifecycle.MigrationFailed]: 'Migration failed',
-    [ServerLifecycle.Deleting]: 'Deleting',
-    [ServerLifecycle.DeletionFailed]: 'Deletion failed',
+type Tone = 'neutral' | 'info' | 'danger'
+
+/* Every stage but Ready is a condition worth a pill: work in progress is info,
+   a failure is danger. */
+const lifecycles: Partial<Record<ServerLifecycle, [string, Tone]>> = {
+    [ServerLifecycle.DeferredOsSelection]: ['Awaiting OS selection', 'neutral'],
+    [ServerLifecycle.Installing]: ['Installing', 'info'],
+    [ServerLifecycle.InstallFailed]: ['Install failed', 'danger'],
+    [ServerLifecycle.RestoringBackup]: ['Restoring backup', 'info'],
+    [ServerLifecycle.Migrating]: ['Migrating', 'info'],
+    [ServerLifecycle.MigrationFailed]: ['Migration failed', 'danger'],
+    [ServerLifecycle.Deleting]: ['Deleting', 'info'],
+    [ServerLifecycle.DeletionFailed]: ['Deletion failed', 'danger'],
 }
 
-const formatBytes = (bytes: number) => {
-    const size = byteSize(bytes, { units: 'iec', precision: 2 })
+const linkClass =
+    'text-foreground underline-offset-4 hover:underline focus-visible:shadow-focus rounded-sm outline-none'
 
-    return `${size.value} ${size.unit}`
+const Owner = ({ userId }: { userId: number }) => {
+    const { data: user } = useUser(userId)
+
+    return (
+        <Link
+            to={'/admin/users/$userId'}
+            params={{ userId: String(userId) }}
+            className={cn(linkClass, 'inline-flex items-center gap-2')}
+        >
+            <UserAvatar
+                name={user?.name}
+                src={user?.avatarUrl}
+                className={'size-5 text-[11px]'}
+            />
+            {user?.name ?? `User ${userId}`}
+        </Link>
+    )
 }
 
-const formatDuration = (seconds: number) => {
-    if (seconds <= 0) return '—'
+/* The allocations. Node sits with Details (where it runs, who owns it) so the
+   two trays side by side hold five rows each and keep their 44px rows. */
+const specifications = (server: Server): Specification[] => [
+    { label: 'CPU', value: `${server.cpu} vCPU` },
+    { label: 'Memory', value: formatBytes(server.memory) },
+    { label: 'Disk', value: formatBytes(server.disk) },
+    {
+        label: 'Bandwidth',
+        value:
+            server.bandwidth.limit === -1
+                ? 'Unmetered'
+                : formatBytes(server.bandwidth.limit),
+    },
+    {
+        label: 'Backups',
+        value:
+            server.backup.countLimit === -1
+                ? 'Unlimited'
+                : String(server.backup.countLimit),
+    },
+]
 
-    const days = Math.floor(seconds / 86400)
-    const hours = Math.floor((seconds % 86400) / 3600)
-    const minutes = Math.floor((seconds % 3600) / 60)
-
-    return [days && `${days}d`, hours && `${hours}h`, `${minutes}m`]
-        .filter(Boolean)
-        .join(' ')
-}
-
+/**
+ * The admin server overview: the client overview's structure (Main board)
+ * with what an administrator works from: where it runs, who owns it and how
+ * Proxmox and integrations know it.
+ *
+ * Usage history and addresses are read through the client API, which lets an
+ * administrator who manages servers through; for one who can only read them
+ * those requests are refused and the trays say so or stay out.
+ */
 const ServerDetailOverview = ({ serverId }: Props) => {
     const { data: server } = useServer(serverId)
-    const unflagServer = useUnflagServer()
-    const { data: state } = useQuery({
+    const isReady =
+        server?.lifecycle === ServerLifecycle.Ready && !server.suspendedAt
+
+    const state = useQuery({
         ...serverStateQueries.detail(server?.uuid ?? ''),
-        enabled: !!server?.uuid,
+        enabled: !!server?.uuid && isReady,
+        refetchInterval: 2_000,
+    })
+    const { data: addresses, isError: addressesFailed } = useQuery({
+        ...clientServerQueries.addresses(server?.uuid ?? ''),
+        enabled: !!server?.uuid && isReady,
     })
 
-    const specs = server && [
-        { title: 'vCPU Cores', value: server.cpu },
-        { title: 'Memory', value: formatBytes(server.memory) },
-        { title: 'Disk', value: formatBytes(server.disk) },
-        {
-            title: 'Bandwidth',
-            value:
-                server.bandwidth.limit > 0
-                    ? formatBytes(server.bandwidth.limit)
-                    : 'Unlimited',
-        },
-    ]
-
-    const details = server && [
-        {
-            title: 'Node',
-            value: server.node ? (
-                <Link
-                    className='text-primary hover:underline'
-                    to={`/admin/nodes/${server.nodeId}` as string}
-                >
-                    {server.node.displayName}
-                </Link>
-            ) : (
-                server.nodeId
-            ),
-        },
-        {
-            title: 'Owner (user ID)',
-            value: (
-                <CopyValue
-                    label={'user ID'}
-                    value={String(server.userId)}
-                    className={'tabular-nums'}
-                />
-            ),
-        },
-        {
-            title: 'VMID',
-            value: (
-                <CopyValue
-                    label={'VMID'}
-                    value={String(server.vmid)}
-                    className={'tabular-nums'}
-                />
-            ),
-        },
-        {
-            title: 'UUID',
-            value: (
-                <CopyValue
-                    label={'UUID'}
-                    value={server.uuid}
-                    className={'text-xs'}
-                />
-            ),
-        },
-        ...(server.externalId
-            ? [
-                  {
-                      title: 'External ID',
-                      value: (
-                          <CopyValue
-                              label={'external ID'}
-                              value={server.externalId}
-                              className={'text-xs'}
-                          />
-                      ),
-                  },
-              ]
-            : []),
-        { title: 'Created', value: server.createdAt.toLocaleString() },
-        { title: 'Description', value: server.description || '—' },
-    ]
+    const lifecycle = server ? lifecycles[server.lifecycle] : undefined
+    const conditions = server &&
+        (lifecycle || server.suspendedAt || server.flaggedAt) && (
+            <>
+                {lifecycle && (
+                    <Badge variant={lifecycle[1]}>{lifecycle[0]}</Badge>
+                )}
+                {server.suspendedAt && (
+                    <Badge variant={'warning'}>Suspended</Badge>
+                )}
+                {server.flaggedAt && <Badge variant={'danger'}>Flagged</Badge>}
+            </>
+        )
 
     return (
         <>
-            <div className='space-y-1'>
-                <div className='flex flex-wrap items-center gap-3'>
-                    {server ? (
-                        <Heading>{server.name}</Heading>
-                    ) : (
-                        <Skeleton className='h-8 w-48' />
-                    )}
-                    {/* Two badges, never one: suspension sits alongside the
-                        lifecycle rather than replacing it, so a suspended
-                        server still shows the stage it is actually in. */}
-                    {server && (
-                        <Badge variant='outline'>
-                            {LIFECYCLE_LABELS[server.lifecycle] ??
-                                server.lifecycle}
-                        </Badge>
-                    )}
-                    {server?.suspendedAt && (
-                        <Badge variant='warning'>Suspended</Badge>
-                    )}
-                    {server?.flaggedAt && (
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Badge variant='destructive'>Flagged</Badge>
-                                </TooltipTrigger>
-                                <TooltipContent className='max-w-72'>
-                                    {server.flagReason ?? 'Flagged for review.'}
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    )}
-                </div>
-                {server && (
-                    <p className='text-muted-foreground text-sm'>
-                        {server.hostname}
-                    </p>
-                )}
-            </div>
+            <ServerHeading
+                name={server?.name}
+                hostname={server?.hostname}
+                state={state.data}
+                unknown={state.isError && !state.data}
+                hideState={!!server && !isReady}
+                conditions={conditions || undefined}
+            />
 
             {server && (
-                <PageToolbar
-                    actions={
-                        <>
-                            {/* Clearing the flag is an action, so it sits with
-                                the other actions; the badge above still says
-                                why the server is flagged. */}
-                            {server.flaggedAt && (
-                                <Button
-                                    variant='outline'
-                                    disabled={unflagServer.isPending}
-                                    onClick={() =>
-                                        unflagServer.mutate(server.uuid, {
-                                            onSuccess: () =>
-                                                toast.add({
-                                                    title: 'Flag cleared',
-                                                    type: 'success',
-                                                }),
-                                            onError: () =>
-                                                toast.add({
-                                                    title: 'Failed to clear the flag',
-                                                    type: 'error',
-                                                }),
-                                        })
-                                    }
-                                >
-                                    Clear flag
-                                </Button>
-                            )}
-                            <MigrateServerModal server={server} />
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button>
-                                        <IconBolt className='size-4' />
-                                        Power
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align='end'>
-                                    <ServerPowerActions server={server} />
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </>
-                    }
+                <ServerDetailToolbar
+                    server={server}
+                    state={state.data}
+                    unknown={state.isError && !state.data}
                 />
             )}
 
-            <div className='grid grid-cols-1 gap-4 @md:grid-cols-2 @xl:grid-cols-3'>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Live state</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {state ? (
-                            <dl className='grid grid-cols-2 gap-y-3 text-sm'>
-                                <dt className='text-muted-foreground'>Power</dt>
-                                <dd className='text-right font-medium'>
-                                    {state.powerState === 'running'
-                                        ? 'Running'
-                                        : 'Stopped'}
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Uptime
-                                </dt>
-                                <dd className='text-right'>
-                                    {formatDuration(state.uptime)}
-                                </dd>
-                                <dt className='text-muted-foreground'>CPU</dt>
-                                <dd className='text-right'>
-                                    {(state.cpuUsed * 100).toFixed(1)}%
-                                </dd>
-                                <dt className='text-muted-foreground'>
-                                    Memory
-                                </dt>
-                                <dd className='text-right'>
-                                    {formatBytes(state.memoryUsed)} /{' '}
-                                    {formatBytes(state.memoryTotal)}
-                                </dd>
-                            </dl>
-                        ) : (
-                            <Skeleton className='h-24 w-full' />
-                        )}
-                    </CardContent>
-                </Card>
+            {server && isReady && (
+                <UsageCard
+                    uuid={server.uuid}
+                    server={server}
+                    live={state.data}
+                    liveUnknown={state.isError && !state.data}
+                />
+            )}
 
+            <div
+                className={
+                    'grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-5'
+                }
+            >
+                <SpecificationsCard
+                    rows={server && specifications(server)}
+                    notice={
+                        server?.flaggedAt && (
+                            <CardContent>
+                                <Alert variant={'warning'}>
+                                    <AlertTitle>Flagged</AlertTitle>
+                                    <AlertDescription>
+                                        {server.flagReason ??
+                                            'Flagged for review.'}
+                                    </AlertDescription>
+                                </Alert>
+                            </CardContent>
+                        )
+                    }
+                />
                 <Card>
-                    <CardHeader>
-                        <CardTitle>Specifications</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {specs ? (
-                            <dl className='grid grid-cols-2 gap-y-3 text-sm'>
-                                {specs.map(spec => (
-                                    <div key={spec.title} className='contents'>
-                                        <dt className='text-muted-foreground'>
-                                            {spec.title}
-                                        </dt>
-                                        <dd className='text-right'>
-                                            {spec.value}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        ) : (
-                            <Skeleton className='h-24 w-full' />
-                        )}
-                    </CardContent>
-                </Card>
-
-                <Card className='@md:col-span-2 @xl:col-span-1'>
                     <CardHeader>
                         <CardTitle>Details</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        {details ? (
-                            <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm'>
-                                {details.map(detail => (
-                                    <div
-                                        key={detail.title}
-                                        className='contents'
+                    <CardContent variant={'rows'} as={'dl'}>
+                        {server && (
+                            <>
+                                <CardDetail label={'Node'}>
+                                    <Link
+                                        to={'/admin/nodes/$nodeId'}
+                                        params={{
+                                            nodeId: String(server.nodeId),
+                                        }}
+                                        className={linkClass}
                                     >
-                                        <dt className='text-muted-foreground'>
-                                            {detail.title}
-                                        </dt>
-                                        <dd className='text-right'>
-                                            {detail.value}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        ) : (
-                            <Skeleton className='h-32 w-full' />
+                                        {server.node?.displayName ??
+                                            `Node ${server.nodeId}`}
+                                    </Link>
+                                </CardDetail>
+                                <CardDetail label={'Owner'}>
+                                    <Owner userId={server.userId} />
+                                </CardDetail>
+                                <CardDetail label={'VMID'}>
+                                    <CopyValue
+                                        label={'VMID'}
+                                        value={String(server.vmid)}
+                                    />
+                                </CardDetail>
+                                <CardDetail
+                                    label={'UUID'}
+                                    valueClassName={'truncate'}
+                                >
+                                    <CopyValue
+                                        label={'UUID'}
+                                        value={server.uuid}
+                                    />
+                                </CardDetail>
+                                {server.externalId && (
+                                    <CardDetail
+                                        label={'External ID'}
+                                        valueClassName={'truncate'}
+                                    >
+                                        <CopyValue
+                                            label={'external ID'}
+                                            value={server.externalId}
+                                        />
+                                    </CardDetail>
+                                )}
+                                <CardDetail label={'Created'}>
+                                    {format(server.createdAt, 'MMM d, yyyy')}
+                                </CardDetail>
+                                {server.description && (
+                                    <CardDetail
+                                        label={'Description'}
+                                        valueClassName={'truncate font-normal'}
+                                    >
+                                        {server.description}
+                                    </CardDetail>
+                                )}
+                            </>
                         )}
                     </CardContent>
                 </Card>
             </div>
+
+            {isReady && !addressesFailed && (
+                <AddressesCard addresses={addresses} />
+            )}
         </>
     )
 }

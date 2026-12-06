@@ -29,6 +29,13 @@ export interface ButtonProps
      * its colours while it is busy.
      */
     pendingLabel?: ReactNode
+    /**
+     * With a `pendingLabel`, the button is as wide as the longer of its two
+     * labels so it never resizes mid-swap. `false` sizes it to the label it
+     * shows, for a row where the resting width matters more (the server
+     * overview's Restart and Shut down).
+     */
+    holdWidth?: boolean
     asChild?: boolean
 }
 
@@ -62,6 +69,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             disabled,
             loading,
             pendingLabel,
+            holdWidth = true,
             asChild = false,
             children,
             ...props
@@ -109,14 +117,16 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 )
             ) : swaps ? (
                 // Both labels share one grid cell, so the button is as wide as
-                // the longer of the two and never resizes mid-swap.
+                // the longer of the two and never resizes mid-swap. Without
+                // `holdWidth` the hidden one is taken out of flow instead.
                 <span className={'grid gap-[inherit]'}>
                     <span
                         aria-hidden={showSpinner || undefined}
                         className={cn(
                             swap,
                             showSpinner &&
-                                '-translate-y-2.5 opacity-0 blur-[4px]'
+                                '-translate-y-2.5 opacity-0 blur-[4px]',
+                            showSpinner && !holdWidth && 'absolute inset-0'
                         )}
                     >
                         {adornment}
@@ -127,7 +137,8 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                         className={cn(
                             swap,
                             !showSpinner &&
-                                'translate-y-2.5 opacity-0 blur-[4px]'
+                                'translate-y-2.5 opacity-0 blur-[4px]',
+                            !showSpinner && !holdWidth && 'absolute inset-0'
                         )}
                     >
                         <Spinner className={'size-3.5'} />
