@@ -140,10 +140,16 @@ class ServerBuildService
     /**
      * Byte progress of an image download onto a node.
      *
-     * Separate from the import because it is a storage task with a different
-     * log, and deliberately tolerant: several shapes of progress line are
-     * accepted and an unrecognised one simply yields no reading. The fetch step
-     * finishes when the file is actually on the node, so a log this cannot
+     * Proxmox runs the download through wget, whose dot progress is the log:
+     *
+     *     Length: 10447618048 (9.7G)
+     *          0K ........ ........ ........ ........  0% 33.1M 5m0s
+     *     2293760K ........ ........ ........ ........ 22% 45.6M 3m57s
+     *
+     * The number leading a line is how much had arrived before it, and the
+     * percentage how much by its end, so whichever is further along is the
+     * reading. Neither depends on how many bytes a dot stands for. The fetch
+     * step finishes when the file is actually on the node, so a log this cannot
      * parse costs the bar its movement and nothing else.
      *
      * @return array [int, int] Current and total bytes; [0, 0] when unreadable.
@@ -159,9 +165,14 @@ class ServerBuildService
         $total = 0;
 
         foreach ($logs as $log) {
-            if (preg_match('/([\d.]+)\s*([KMGT]i?B)\s+of\s+([\d.]+)\s*([KMGT]i?B)/i', $log->text, $matches)) {
-                $current = ByteUnit::fromIec($matches[2])?->toBytes((float) $matches[1]) ?? $current;
-                $total = ByteUnit::fromIec($matches[4])?->toBytes((float) $matches[3]) ?? $total;
+            if (preg_match('/^Length:\s+(\d+)/', $log->text, $matches)) {
+                $total = (int) $matches[1];
+            } elseif (preg_match('/^\s*(\d+)K\s[.\s]+(?:(\d{1,3})%)?/', $log->text, $matches)) {
+                $current = max(
+                    $current,
+                    (int) $matches[1] * 1024,
+                    isset($matches[2]) ? intdiv($total * (int) $matches[2], 100) : 0,
+                );
             }
         }
 
