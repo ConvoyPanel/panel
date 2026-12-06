@@ -10,7 +10,7 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -50,8 +50,10 @@ const ImagesIndex = () => {
             <ImageCatalogSheet open={browsing} onOpenChange={setBrowsing} />
 
             {isError && !groups ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
                 <div className={'flex flex-col gap-2'}>
@@ -60,20 +62,22 @@ const ImagesIndex = () => {
                     ))}
                 </div>
             ) : !groups || groups.length === 0 ? (
-                <Card className={'py-6'}>
-                    <SimpleEmptyState
-                        icon={IconDisc}
-                        title={'No image groups'}
-                        description={
-                            'Import from the catalogue, or create a group of your own.'
-                        }
-                        action={
-                            <>
-                                {browse}
-                                <CreateImageGroupModal />
-                            </>
-                        }
-                    />
+                <Card>
+                    <CardContent>
+                        <SimpleEmptyState
+                            icon={IconDisc}
+                            title={'No image groups'}
+                            description={
+                                'Import from the catalogue, or create a group of your own.'
+                            }
+                            action={
+                                <>
+                                    {browse}
+                                    <CreateImageGroupModal />
+                                </>
+                            }
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <ItemGroup className={'gap-3'}>

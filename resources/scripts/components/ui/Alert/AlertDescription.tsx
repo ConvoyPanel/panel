@@ -7,7 +7,8 @@ const AlertDescription = forwardRef<
 >(({ className, ...props }, ref) => (
     <div
         ref={ref}
-        className={cn('text-sm [&_p]:leading-relaxed', className)}
+        data-slot={'alert-description'}
+        className={cn('col-start-2 text-sm [&_p+p]:mt-1', className)}
         {...props}
     />
 ))

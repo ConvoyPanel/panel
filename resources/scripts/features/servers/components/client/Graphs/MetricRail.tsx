@@ -97,8 +97,8 @@ const MetricRail = ({
                    poking out past it. Safe to clip here in a way the card
                    itself is not: the readout opens from the plot cell, not
                    this one. */
-                isFirst && 'overflow-hidden rounded-tl-xl',
-                isLast && 'overflow-hidden rounded-bl-xl',
+                isFirst && 'rounded-tl-card overflow-hidden',
+                isLast && 'rounded-bl-card overflow-hidden',
                 !isLast && 'border-b',
                 '@3xl:border-r'
             )}

@@ -4,7 +4,7 @@ import { Table } from '@tanstack/react-table'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { SearchInput } from '@/components/ui/Input'
 
 import DataTableFacetedFilter from './DataTableFacetedFilter.tsx'
 import DataTableViewOptions from './DataTableViewOptions'
@@ -16,6 +16,10 @@ interface DataTableToolbarProps<TData> {
     rightActions?: ReactNode
 }
 
+/**
+ * The row above a DataTable, in `PageToolbar`'s shape: the 34px search, then
+ * the filters, on the left; actions on the right.
+ */
 const DataTableToolbar = <TData,>({
     table,
     filterFields = [],
@@ -32,14 +36,13 @@ const DataTableToolbar = <TData,>({
     }
 
     return (
-        <div className='flex flex-wrap items-center gap-2'>
-            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-3'>
+            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3'>
                 {searchable && (
-                    <Input
-                        placeholder='Search...'
+                    <SearchInput
                         value={table.getState().globalFilter ?? ''}
                         onChange={e => table.setGlobalFilter(e.target.value)}
-                        className='h-8 w-[150px] bg-background lg:w-[250px]'
+                        className='w-full sm:w-[260px]'
                     />
                 )}
                 {filterFields.map(({ id, label, options }) => {
@@ -56,11 +59,7 @@ const DataTableToolbar = <TData,>({
                     )
                 })}
                 {isFiltered && (
-                    <Button
-                        variant='ghost'
-                        onClick={reset}
-                        className='h-8 px-2 lg:px-3'
-                    >
+                    <Button variant='ghost' onClick={reset}>
                         Reset
                         <IconX className={'size-4'} />
                     </Button>

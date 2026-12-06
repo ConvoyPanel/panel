@@ -20,10 +20,10 @@ const PageToolbar = ({
     ...props
 }: PageToolbarProps) => (
     <div
-        className={cn('flex flex-wrap items-center gap-2', className)}
+        className={cn('flex flex-wrap items-center gap-3', className)}
         {...props}
     >
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3'>
             {children}
         </div>
         <div className='ml-auto flex items-center gap-2'>{actions}</div>

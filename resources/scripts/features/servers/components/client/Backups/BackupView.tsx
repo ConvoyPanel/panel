@@ -12,7 +12,7 @@ import { IconCopy } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -40,8 +40,10 @@ const BackupView = () => {
 
     if (isError && !data) {
         return (
-            <Card className={'py-6'}>
-                <CollectionErrorState onRetry={refetch} />
+            <Card>
+                <CardContent>
+                    <CollectionErrorState onRetry={refetch} />
+                </CardContent>
             </Card>
         )
     }
@@ -70,23 +72,25 @@ const BackupView = () => {
                 }
 
         return (
-            <Card className={'py-6'}>
-                <SimpleEmptyState
-                    icon={IconCopy}
-                    title={state.title}
-                    description={state.description}
-                    action={
-                        // A disabled button implies a door that isn't there, so
-                        // the states nothing can be done about carry no action.
-                        state.canCreate && (
-                            <CreateBackupModal
-                                serverUuid={serverUuid}
-                                mutate={mutate}
-                                blockedReason={quotaBlockedReason(quota)}
-                            />
-                        )
-                    }
-                />
+            <Card>
+                <CardContent>
+                    <SimpleEmptyState
+                        icon={IconCopy}
+                        title={state.title}
+                        description={state.description}
+                        action={
+                            // A disabled button implies a door that isn't there, so
+                            // the states nothing can be done about carry no action.
+                            state.canCreate && (
+                                <CreateBackupModal
+                                    serverUuid={serverUuid}
+                                    mutate={mutate}
+                                    blockedReason={quotaBlockedReason(quota)}
+                                />
+                            )
+                        }
+                    />
+                </CardContent>
             </Card>
         )
     }

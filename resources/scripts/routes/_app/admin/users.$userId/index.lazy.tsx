@@ -67,7 +67,7 @@ function UserOverview() {
                 actions={
                     <>
                         <Button
-                            variant={'destructive'}
+                            variant={'destructiveOutline'}
                             disabled={!user}
                             onClick={() => user && confirmAndDelete(user)}
                         >

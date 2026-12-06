@@ -156,12 +156,23 @@ const ResponsiveDialogClose = (
     return <Close {...props} />
 }
 
-const ResponsiveDialogContent = (
-    props: SharedProps<ComponentProps<typeof DialogContent>>
-) => {
-    const Content = useIsDesktopDialog() ? DialogContent : DrawerContent
+/**
+ * `showCloseButton` only means something on desktop: a drawer closes by its
+ * grabber and a swipe, so it is dropped there.
+ */
+const ResponsiveDialogContent = ({
+    showCloseButton,
+    ...props
+}: SharedProps<
+    Omit<
+        ComponentProps<typeof DialogContent>,
+        'placement' | 'surface' | 'backdropClassName'
+    >
+>) => {
+    const isDesktop = useIsDesktopDialog()
+    const Content = isDesktop ? DialogContent : DrawerContent
 
-    return <Content {...props} />
+    return <Content {...props} {...(isDesktop ? { showCloseButton } : {})} />
 }
 
 const ResponsiveDialogTitle = (
@@ -187,17 +198,20 @@ interface SlotProps {
     children?: ReactNode
 }
 
-// Header and footer pick a side the same way every other part here does. They
-// used to inline their own copies of the two families' classes, which meant the
-// nova footer bar existed verbatim in both DialogFooter and this file — two
-// places to keep in sync for one look. The Dialog/Drawer parts own the values.
+interface FooterProps extends SlotProps {
+    /** A quieter action on the left of the dialog footer (DialogFooter). */
+    secondary?: ReactNode
+}
+
+// Header and footer pick a side the same way every other part here does. The
+// Dialog/Drawer parts own the values, so there is one place to change a look.
 const ResponsiveDialogHeader = (props: SlotProps) => {
     const Header = useIsDesktopDialog() ? DialogHeader : DrawerHeader
 
     return <Header {...props} />
 }
 
-const ResponsiveDialogFooter = (props: SlotProps) => {
+const ResponsiveDialogFooter = (props: FooterProps) => {
     const Footer = useIsDesktopDialog() ? DialogFooter : DrawerFooter
 
     return <Footer {...props} />
@@ -207,9 +221,9 @@ const ResponsiveDialogBody = ({ className, ...props }: SlotProps) => (
     <div
         data-slot={'responsive-dialog-body'}
         // The drawer popup has no padding of its own, so the body supplies it
-        // and needs the bottom inset too — without it the last row sits flush
-        // against the footer bar. On desktop the popup's own `p-4` and `gap-4`
-        // already do this, hence md:pb-0.
+        // and needs the bottom inset too, or the last row sits flush against
+        // the footer. On desktop the popup's own `p-5` and `gap-4` already do
+        // this, hence md:pb-0.
         className={cn('px-4 pb-4 md:px-0 md:pb-0', className)}
         {...props}
     />

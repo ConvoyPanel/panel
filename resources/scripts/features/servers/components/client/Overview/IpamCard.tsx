@@ -11,6 +11,7 @@ import {
     CardContent,
     CardDescription,
     CardHeader,
+    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -52,22 +53,18 @@ const IpamCard = () => {
                     </Button>
                 </CardAction>
             </CardHeader>
-            {/* Unpadded: the rows are the card's own, so their dividers have to
-                reach its edges. Deliberate exception to the Card's `p-4`. */}
-            <CardContent className={'p-0'}>
-                {addresses ? (
-                    <AddressRows addresses={addresses} />
-                ) : (
-                    /* The same rows, so the card holds still on load. */
-                    <ul className={'divide-y border-t'}>
-                        {Array.from({ length: 3 }).map((_, index) => (
-                            <li key={index} className={'px-4 py-3'}>
-                                <Skeleton className={'h-4 w-40'} />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </CardContent>
+            {addresses ? (
+                <AddressRows addresses={addresses} />
+            ) : (
+                /* The same rows, so the card holds still on load. */
+                <CardContent variant={'rows'}>
+                    {Array.from({ length: 3 }).map((_, index) => (
+                        <CardRow key={index} className={'min-h-12'}>
+                            <Skeleton className={'h-4 w-40'} />
+                        </CardRow>
+                    ))}
+                </CardContent>
+            )}
         </Card>
     )
 }

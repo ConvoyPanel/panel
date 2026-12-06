@@ -1,6 +1,9 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+// Starts listening for presses now: the dialog itself loads lazily, after the
+// press that first opens it, and it grows out of that press.
+import '@/components/ui/Dialog/dialog-motion.ts'
 
 const ConfirmDialog = lazy(() => import('./ConfirmDialog.tsx'))
 
@@ -20,7 +23,11 @@ const ConfirmDialogProvider = () => {
             <Suspense fallback={null}>
                 <ConfirmDialog
                     isOpen={isOpen}
-                    onOpenChange={setIsOpen}
+                    // Escape and the scrim answer "no" too, rather than
+                    // leaving the caller's promise waiting forever.
+                    onOpenChange={open =>
+                        open ? setIsOpen(true) : handleCancel()
+                    }
                     config={options}
                     onConfirm={handleConfirm}
                     onCancel={handleCancel}

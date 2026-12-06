@@ -126,18 +126,18 @@ const MemoryResult = () => {
     const physical = byteSize(hasMemory ? memBytes : 0, iec)
 
     return (
-        <Card className={'mt-3 p-3.5'}>
+        <div className={'rounded-card mt-3 border p-3.5'}>
             {/* Empty leaves the track bare — filling it would render a full
                 bar of overcommit for a node with no memory entered yet. */}
-            <div className={'bg-muted flex h-3 overflow-hidden rounded-full'}>
+            <div className={'bg-segment flex h-3 overflow-hidden rounded-full'}>
                 {hasMemory && (
                     <>
                         <span
-                            className={'bg-primary'}
+                            className={'bg-chart-memory'}
                             style={{ width: `${basePct}%` }}
                         />
                         <span
-                            className={'bg-primary/30'}
+                            className={'bg-chart-memory/30'}
                             style={{ width: `${100 - basePct}%` }}
                         />
                     </>
@@ -169,7 +169,7 @@ const MemoryResult = () => {
                     )}
                 </p>
             </div>
-        </Card>
+        </div>
     )
 }
 

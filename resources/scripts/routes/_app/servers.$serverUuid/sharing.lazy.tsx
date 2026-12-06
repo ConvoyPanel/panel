@@ -15,7 +15,7 @@ import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Badge } from '@/components/ui/Badge.tsx'
-import { Card, CardContent } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -137,23 +137,19 @@ const Sharing = () => {
                 <Skeleton className={'h-48'} />
             ) : (
                 <Card>
-                    <CardContent className={'p-0'}>
-                        <CardTable
-                            caption={'People this server is shared with'}
-                            rows={subusers ?? []}
-                            rowKey={subuser => subuser.uuid}
-                            columns={columns}
-                            empty={
-                                <SimpleEmptyState
-                                    icon={IconUsers}
-                                    title={'Not shared'}
-                                    description={
-                                        'Share this server with someone.'
-                                    }
-                                />
-                            }
-                        />
-                    </CardContent>
+                    <CardTable
+                        caption={'People this server is shared with'}
+                        rows={subusers ?? []}
+                        rowKey={subuser => subuser.uuid}
+                        columns={columns}
+                        empty={
+                            <SimpleEmptyState
+                                icon={IconUsers}
+                                title={'Not shared'}
+                                description={'Share this server with someone.'}
+                            />
+                        }
+                    />
                 </Card>
             )}
 

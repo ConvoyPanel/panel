@@ -128,10 +128,9 @@ const ConnectionSection = ({ mode, nodeId }: Props) => {
                     />
                 </div>
 
-                {/* Padding overrides the Card default: these are switch rows, not
-                    a header/content card, so the divider has to span the full
-                    width. */}
-                <Card className={'divide-y px-3.5'}>
+                {/* Switch rows in a box of their own inside the card, divided
+                    by hairlines that span its full width. */}
+                <div className={'rounded-card divide-y border px-3.5'}>
                     {/* Only asked on create: they confirm a property of the
                         token being entered, and on edit there may not be a new
                         token to confirm anything about. */}
@@ -161,7 +160,7 @@ const ConnectionSection = ({ mode, nodeId }: Props) => {
                         description={'Only disable on a trusted private path.'}
                         formItemProps={{ className: 'py-3' }}
                     />
-                </Card>
+                </div>
 
                 {/* Only offered once a relay exists: with none, the only
                     choice is the one already made. */}

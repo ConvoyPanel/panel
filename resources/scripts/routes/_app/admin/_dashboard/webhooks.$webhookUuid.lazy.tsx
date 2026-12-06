@@ -288,7 +288,7 @@ const WebhookDetail = () => {
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
-                                    variant={'outline'}
+                                    variant={'ghost'}
                                     size={'icon'}
                                     aria-label={'More actions'}
                                 >

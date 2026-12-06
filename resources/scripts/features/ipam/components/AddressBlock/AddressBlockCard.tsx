@@ -23,7 +23,10 @@ import {
     CardTitle,
 } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton.tsx'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/ToggleGroup'
+import {
+    SegmentedControl,
+    SegmentedControlItem,
+} from '@/components/ui/ToggleGroup'
 
 export type AddressBlockView = 'map' | 'list'
 
@@ -92,29 +95,19 @@ const AddressBlockCard = ({
                             has no grid, and a switch that leads to an explanation is worse than
                             no switch. */}
                         {map && !map.sparse && !map.tooLarge && (
-                            <ToggleGroup
-                                variant={'outline'}
+                            <SegmentedControl<AddressBlockView>
                                 size={'sm'}
-                                spacing={0}
-                                multiple={false}
-                                value={[view]}
-                                onValueChange={value => {
-                                    // Single-select: ignore the empty array a second click on the
-                                    // pressed item produces, so one segment is always active.
-                                    if (value[0])
-                                        onViewChange(
-                                            value[0] as AddressBlockView
-                                        )
-                                }}
+                                value={view}
+                                onValueChange={onViewChange}
                                 aria-label={'Show addresses as a map or a list'}
                             >
-                                <ToggleGroupItem value={'map'}>
+                                <SegmentedControlItem value={'map'}>
                                     Map
-                                </ToggleGroupItem>
-                                <ToggleGroupItem value={'list'}>
+                                </SegmentedControlItem>
+                                <SegmentedControlItem value={'list'}>
                                     List
-                                </ToggleGroupItem>
-                            </ToggleGroup>
+                                </SegmentedControlItem>
+                            </SegmentedControl>
                         )}
                         <Button
                             variant={'outline'}

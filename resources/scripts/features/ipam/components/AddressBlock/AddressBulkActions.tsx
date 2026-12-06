@@ -134,7 +134,7 @@ const AddressBulkActions = ({
             {canDelete && (
                 <Button
                     size={'sm'}
-                    variant={'destructive'}
+                    variant={'destructiveOutline'}
                     loading={isPending}
                     onClick={() => run({ action: 'delete' })}
                 >

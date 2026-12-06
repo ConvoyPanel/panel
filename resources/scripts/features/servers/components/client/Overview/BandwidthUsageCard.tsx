@@ -61,6 +61,7 @@ const BandwidthUsageCard = () => {
                     <LinearProgressBar
                         value={bandwidthUsedPercent}
                         aria-label={`${bandwidthUsedPercent.toFixed(2)}% of your bandwidth allowance is used`}
+                        indicatorClassName='bg-chart-bandwidth'
                     />
                 )
             }

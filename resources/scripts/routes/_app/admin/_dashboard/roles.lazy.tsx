@@ -21,7 +21,7 @@ import { queryClient } from '@/lib/query-client.ts'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -184,22 +184,20 @@ const Roles = () => {
                 <Skeleton className={'h-64'} />
             ) : (
                 <Card>
-                    <CardContent className={'p-0'}>
-                        <CardTable
-                            caption={'Admin roles'}
-                            rows={roles ?? []}
-                            rowKey={role => role.uuid}
-                            columns={columns}
-                            empty={
-                                <SimpleEmptyState
-                                    icon={IconShieldLock}
-                                    title={'No roles'}
-                                    description={'Add a role.'}
-                                    action={addButton ?? undefined}
-                                />
-                            }
-                        />
-                    </CardContent>
+                    <CardTable
+                        caption={'Admin roles'}
+                        rows={roles ?? []}
+                        rowKey={role => role.uuid}
+                        columns={columns}
+                        empty={
+                            <SimpleEmptyState
+                                icon={IconShieldLock}
+                                title={'No roles'}
+                                description={'Add a role.'}
+                                action={addButton ?? undefined}
+                            />
+                        }
+                    />
                 </Card>
             )}
 

@@ -2,6 +2,10 @@ import { cn } from '@/utils'
 import { Command as CommandPrimitive } from 'cmdk'
 import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
 
+/**
+ * No surface of its own: it sits in a glass popover or the command bar and
+ * lets that show through.
+ */
 const Command = forwardRef<
     ElementRef<typeof CommandPrimitive>,
     ComponentPropsWithoutRef<typeof CommandPrimitive>
@@ -10,7 +14,7 @@ const Command = forwardRef<
         ref={ref}
         data-slot={'command'}
         className={cn(
-            'bg-popover text-popover-foreground flex size-full flex-col overflow-hidden rounded-xl p-1',
+            'text-popover-foreground flex size-full min-h-0 flex-col overflow-hidden',
             className
         )}
         {...props}

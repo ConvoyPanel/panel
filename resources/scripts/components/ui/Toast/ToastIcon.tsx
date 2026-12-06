@@ -1,40 +1,71 @@
+import { cn } from '@/utils'
 import {
-    IconAlertOctagon,
-    IconAlertTriangle,
-    IconCircleCheck,
-    IconInfoCircle,
+    IconCheck,
+    IconExclamationMark,
+    IconInfoSmall,
 } from '@tabler/icons-react'
 import { ReactNode } from 'react'
 
 import Spinner from '@/components/ui/Spinner.tsx'
 
-// Keyed off the `type` passed to `toast.add()`. An unrecognised (or absent) type
-// renders nothing, which is how a plain untyped toast stays icon-less.
-const icons: Record<string, ReactNode> = {
-    success: <IconCircleCheck aria-hidden={'true'} />,
-    info: <IconInfoCircle aria-hidden={'true'} />,
-    warning: <IconAlertTriangle aria-hidden={'true'} />,
-    error: (
-        <IconAlertOctagon aria-hidden={'true'} className={'text-destructive'} />
-    ),
-    loading: <Spinner aria-hidden={'true'} />,
+/*
+ * The status mark (Frost board): an 18px dot in the status colour with a white
+ * glyph, the only colour on the card. Keyed off the `type` passed to
+ * `toast.add()`. An unrecognised (or absent) type renders nothing, which is
+ * how a plain untyped toast stays icon-less.
+ */
+const glyph = 'size-2.5 text-white'
+
+const marks: Record<string, { className: string; icon: ReactNode }> = {
+    success: {
+        className: 'bg-success',
+        icon: <IconCheck className={glyph} stroke={4} />,
+    },
+    info: {
+        className: 'bg-focus',
+        icon: <IconInfoSmall className={'size-4 text-white'} stroke={3} />,
+    },
+    warning: {
+        className: 'bg-warning',
+        icon: <IconExclamationMark className={glyph} stroke={4} />,
+    },
+    error: {
+        className: 'bg-danger',
+        icon: <IconExclamationMark className={glyph} stroke={4} />,
+    },
 }
 
 const ToastIcon = ({ type }: { type: string | undefined }) => {
-    const icon = type ? icons[type] : null
+    if (type === 'loading') {
+        return (
+            <span
+                data-slot={'toast-icon'}
+                aria-hidden={'true'}
+                className={
+                    'text-muted-foreground flex size-[18px] shrink-0 items-center justify-center [&_svg]:size-4'
+                }
+            >
+                <Spinner />
+            </span>
+        )
+    }
 
-    if (!icon) {
+    const mark = type ? marks[type] : undefined
+
+    if (!mark) {
         return null
     }
 
     return (
         <span
             data-slot={'toast-icon'}
-            className={
-                "shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
-            }
+            aria-hidden={'true'}
+            className={cn(
+                'flex size-[18px] shrink-0 items-center justify-center rounded-full',
+                mark.className
+            )}
         >
-            {icon}
+            {mark.icon}
         </span>
     )
 }

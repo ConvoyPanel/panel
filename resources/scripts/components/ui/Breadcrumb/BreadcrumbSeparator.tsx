@@ -1,5 +1,5 @@
 import { cn } from '@/utils'
-import { ChevronRightIcon } from '@radix-ui/react-icons'
+import { IconChevronRight } from '@tabler/icons-react'
 import { ComponentProps } from 'react'
 
 const BreadcrumbSeparator = ({
@@ -10,10 +10,10 @@ const BreadcrumbSeparator = ({
     <li
         role='presentation'
         aria-hidden='true'
-        className={cn('[&>svg]:size-3.5', className)}
+        className={cn('text-placeholder [&>svg]:size-3.5', className)}
         {...props}
     >
-        {children ?? <ChevronRightIcon />}
+        {children ?? <IconChevronRight stroke={2} />}
     </li>
 )
 BreadcrumbSeparator.displayName = 'BreadcrumbSeparator'

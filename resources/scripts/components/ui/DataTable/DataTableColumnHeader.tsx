@@ -1,16 +1,12 @@
 import { cn } from '@/utils'
-import {
-    IconArrowDown,
-    IconArrowsSort,
-    IconArrowUp,
-} from '@tabler/icons-react'
+import { IconArrowDown, IconArrowUp, IconArrowsSort } from '@tabler/icons-react'
 import { Column } from '@tanstack/react-table'
 import { HTMLAttributes } from 'react'
 
-import { Button } from '@/components/ui/Button'
-
-interface DataTableColumnHeaderProps<TData, TValue>
-    extends HTMLAttributes<HTMLDivElement> {
+interface DataTableColumnHeaderProps<
+    TData,
+    TValue,
+> extends HTMLAttributes<HTMLDivElement> {
     column: Column<TData, TValue>
     title: string
 }
@@ -19,6 +15,11 @@ interface DataTableColumnHeaderProps<TData, TValue>
  * Sortable column header. Toggles the column's sort state which — under the
  * table's `manualSorting` — flows through `tableProps` into the server query.
  * Opt-in per column; plain string headers stay non-sortable.
+ *
+ * Plain label text that happens to be clickable, not a button box: the label
+ * row is 13px text on the tray, and a 34px button in it would make the row
+ * taller than its neighbours'. The arrow shows the current direction; an
+ * unsorted column shows a faint one on hover.
  */
 const DataTableColumnHeader = <TData, TValue>({
     column,
@@ -30,22 +31,33 @@ const DataTableColumnHeader = <TData, TValue>({
     }
 
     const sorted = column.getIsSorted()
+    const Icon =
+        sorted === 'desc'
+            ? IconArrowDown
+            : sorted === 'asc'
+              ? IconArrowUp
+              : IconArrowsSort
 
     return (
-        <Button
-            variant='ghost'
-            className={cn('-ml-3 data-[state=open]:bg-accent', className)}
+        <button
+            type='button'
+            className={cn(
+                'group/sort hover:text-foreground focus-visible:shadow-focus -mx-1 inline-flex items-center gap-1 rounded-[5px] px-1 outline-none',
+                sorted && 'text-foreground',
+                className
+            )}
             onClick={() => column.toggleSorting(sorted === 'asc')}
         >
-            <span>{title}</span>
-            {sorted === 'desc' ? (
-                <IconArrowDown className='size-4' />
-            ) : sorted === 'asc' ? (
-                <IconArrowUp className='size-4' />
-            ) : (
-                <IconArrowsSort className='size-4 opacity-50' />
-            )}
-        </Button>
+            {title}
+            <Icon
+                aria-hidden
+                className={cn(
+                    'size-3.5',
+                    !sorted &&
+                        'text-faint opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100'
+                )}
+            />
+        </button>
     )
 }
 

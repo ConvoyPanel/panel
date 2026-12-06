@@ -20,8 +20,8 @@ const Indicator = ({
         <div className={'flex items-center'}>
             <Icon
                 className={cn(
-                    'mr-2 h-4 w-4 shrink-0',
-                    isFulfilled ? 'text-primary' : 'text-destructive'
+                    'mr-2 size-4 shrink-0',
+                    isFulfilled ? 'text-success-text' : 'text-danger-text'
                 )}
             />
             <span>{criterion}</span>
@@ -33,7 +33,7 @@ const PasswordStrengthIndicator = ({ password }: Props) => {
     const criteria = useMemo(() => evaluatePassword(password), [password])
 
     return (
-        <div className={'bg-accent-muted space-y-2 p-2'}>
+        <div className={'text-hint space-y-2'}>
             <ul>
                 {criteria.map(({ label, isFulfilled }) => (
                     <li key={label}>
@@ -44,7 +44,7 @@ const PasswordStrengthIndicator = ({ password }: Props) => {
                     </li>
                 ))}
             </ul>
-            <p className={'text-muted-foreground text-sm'}>
+            <p className={'text-muted-foreground'}>
                 Numbers and symbols aren't required. Passwords that have
                 appeared in a data leak aren't allowed.
             </p>

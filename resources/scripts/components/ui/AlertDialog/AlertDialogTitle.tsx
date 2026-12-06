@@ -8,7 +8,12 @@ const AlertDialogTitle = forwardRef<
 >(({ className, ...props }, ref) => (
     <AlertDialogPrimitive.Title
         ref={ref}
-        className={cn('text-lg font-semibold', className)}
+        // 14/20 medium ink: the confirmation on the Components and Motion
+        // boards ("Delete this backup?").
+        className={cn(
+            'text-foreground flex items-center gap-2 text-sm font-medium',
+            className
+        )}
         {...props}
     />
 ))

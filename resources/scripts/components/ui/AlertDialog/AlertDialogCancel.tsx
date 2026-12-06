@@ -15,12 +15,8 @@ const AlertDialogCancel = forwardRef<
         // itself, and anything set here would win the merge.
         className={
             asChild
-                ? cn('mt-2 sm:mt-0', className)
-                : cn(
-                      buttonVariants({ variant: 'outline' }),
-                      'mt-2 sm:mt-0',
-                      className
-                  )
+                ? className
+                : cn(buttonVariants({ variant: 'outline' }), className)
         }
         {...props}
     />

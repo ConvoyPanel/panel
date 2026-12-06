@@ -14,7 +14,7 @@ import useLiveMetrics from '@/features/servers/hooks/use-live-metrics.ts'
 import { IconChartAreaLine } from '@tabler/icons-react'
 import { useMemo } from 'react'
 
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 
 interface Props {
@@ -120,86 +120,93 @@ const ResourcePanel = ({ from, xTickFormatter, stampFormatter }: Props) => {
      */
     if (isError || isEmpty) {
         return (
-            <Card className='overflow-hidden'>
-                <div className='grid @3xl:grid-cols-[13rem_minmax(0,1fr)]'>
-                    <div className='flex flex-col'>
-                        {METRICS.map((metric, index) => {
-                            const live = metric.fromState !== undefined
+            <Card>
+                <CardContent variant={'flush'} className={'overflow-hidden'}>
+                    <div className='grid @3xl:grid-cols-[13rem_minmax(0,1fr)]'>
+                        <div className='flex flex-col'>
+                            {METRICS.map((metric, index) => {
+                                const live = metric.fromState !== undefined
 
-                            return (
-                                <MetricRail
-                                    key={metric.key}
-                                    metric={metric}
-                                    server={server}
-                                    metrics={metrics}
-                                    live={live}
-                                    values={seriesKeys(metric).map(key =>
-                                        railValue(key, live)
-                                    )}
-                                    unavailable={railUnavailable(live)}
-                                    sampledAt={
-                                        live ? undefined : newest?.timestamp
-                                    }
-                                    isFirst={index === 0}
-                                    isLast={index === METRICS.length - 1}
-                                />
-                            )
-                        })}
+                                return (
+                                    <MetricRail
+                                        key={metric.key}
+                                        metric={metric}
+                                        server={server}
+                                        metrics={metrics}
+                                        live={live}
+                                        values={seriesKeys(metric).map(key =>
+                                            railValue(key, live)
+                                        )}
+                                        unavailable={railUnavailable(live)}
+                                        sampledAt={
+                                            live ? undefined : newest?.timestamp
+                                        }
+                                        isFirst={index === 0}
+                                        isLast={index === METRICS.length - 1}
+                                    />
+                                )
+                            })}
+                        </div>
+                        <SimpleEmptyState
+                            icon={IconChartAreaLine}
+                            title={
+                                isError
+                                    ? 'History is unavailable'
+                                    : 'No history yet'
+                            }
+                            /* No "below"/"beside" — the rail is left of this at
+                               wide widths and above it once the grid collapses. */
+                            description={
+                                isError
+                                    ? 'The node did not return usage statistics for this server. Live CPU and memory readings are unaffected.'
+                                    : 'This server has not been running long enough for the node to have recorded usage over this period. Try a shorter range.'
+                            }
+                            className='p-6'
+                        />
                     </div>
-                    <SimpleEmptyState
-                        icon={IconChartAreaLine}
-                        title={
-                            isError
-                                ? 'History is unavailable'
-                                : 'No history yet'
-                        }
-                        /* No "below"/"beside" — the rail is left of this at
-                           wide widths and above it once the grid collapses. */
-                        description={
-                            isError
-                                ? 'The node did not return usage statistics for this server. Live CPU and memory readings are unaffected.'
-                                : 'This server has not been running long enough for the node to have recorded usage over this period. Try a shorter range.'
-                        }
-                        className='p-6'
-                    />
-                </div>
+                </CardContent>
             </Card>
         )
     }
 
     return (
-        <Card
-            /* Not clipped: the readout opens past the row it belongs to, and
-               on the bottom row past the card itself. The rail cells round
-               their own outer corners instead of relying on the card to clip
-               them. */
-            className='relative overflow-visible'
-        >
-            <div className='grid @3xl:grid-cols-[13rem_minmax(0,1fr)]'>
-                {METRICS.map((metric, index) => {
-                    const live = metric.fromState !== undefined
-                    const keys = seriesKeys(metric)
+        <Card>
+            <CardContent
+                variant={'flush'}
+                /* Not clipped: the readout opens past the row it belongs to,
+                   and on the bottom row past the card itself. The rail cells
+                   round their own outer corners instead of relying on the
+                   card to clip them. */
+                className='relative overflow-visible'
+            >
+                <div className='grid @3xl:grid-cols-[13rem_minmax(0,1fr)]'>
+                    {METRICS.map((metric, index) => {
+                        const live = metric.fromState !== undefined
+                        const keys = seriesKeys(metric)
 
-                    return (
-                        <MetricRow
-                            key={metric.key}
-                            metric={metric}
-                            points={points}
-                            server={server}
-                            metrics={metrics}
-                            live={live}
-                            railValues={keys.map(key => railValue(key, live))}
-                            railUnavailable={railUnavailable(live)}
-                            sampledAt={live ? undefined : newest?.timestamp}
-                            isFirst={index === 0}
-                            isLoading={isPending}
-                            isLast={index === METRICS.length - 1}
-                            xTickFormatter={xTickFormatter}
-                            stampFormatter={stampFormatter}
-                        />
-                    )
-                })}
-            </div>
+                        return (
+                            <MetricRow
+                                key={metric.key}
+                                metric={metric}
+                                points={points}
+                                server={server}
+                                metrics={metrics}
+                                live={live}
+                                railValues={keys.map(key =>
+                                    railValue(key, live)
+                                )}
+                                railUnavailable={railUnavailable(live)}
+                                sampledAt={live ? undefined : newest?.timestamp}
+                                isFirst={index === 0}
+                                isLoading={isPending}
+                                isLast={index === METRICS.length - 1}
+                                xTickFormatter={xTickFormatter}
+                                stampFormatter={stampFormatter}
+                            />
+                        )
+                    })}
+                </div>
+            </CardContent>
         </Card>
     )
 }

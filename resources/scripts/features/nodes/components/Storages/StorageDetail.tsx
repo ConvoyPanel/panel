@@ -19,7 +19,7 @@ import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { buttonVariants } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { SegmentedProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
@@ -91,142 +91,147 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                 {storage && <StorageSummary storage={storage} />}
             </div>
 
-            <Card className={'overflow-hidden'}>
-                <div className={'flex flex-col gap-3 p-4'}>
-                    {view?.known ? (
-                        <>
-                            <div
-                                className={
-                                    'flex flex-wrap items-baseline justify-between gap-2'
-                                }
-                            >
+            <Card>
+                <CardContent variant={'flush'} className={'overflow-hidden'}>
+                    <div className={'flex flex-col gap-3 p-4'}>
+                        {view?.known ? (
+                            <>
                                 <div
                                     className={
-                                        'flex flex-wrap items-baseline gap-x-1.5'
+                                        'flex flex-wrap items-baseline justify-between gap-2'
                                     }
                                 >
-                                    <span
+                                    <div
                                         className={
-                                            'text-xl font-semibold tabular-nums'
+                                            'flex flex-wrap items-baseline gap-x-1.5'
                                         }
                                     >
-                                        {fmt(view.freeForConvoy ?? 0)}
-                                    </span>
-                                    <span
-                                        className={
-                                            'text-muted-foreground text-sm'
-                                        }
-                                    >
-                                        available to allocate
-                                    </span>
-                                </div>
-                                <StatLabel className={'text-xs'}>
-                                    {fmt(view.used)} used · {fmt(view.reserved)}{' '}
-                                    reserved · {fmt(view.total)} total
-                                </StatLabel>
-                            </div>
-                            <SegmentedProgressBar
-                                className={'h-3'}
-                                segments={view.segments}
-                            />
-                            <div
-                                className={
-                                    'flex flex-wrap gap-x-4 gap-y-1 text-xs'
-                                }
-                            >
-                                {view.segments
-                                    .filter(segment => segment.value > 0)
-                                    .map(segment => (
                                         <span
-                                            key={segment.label}
                                             className={
-                                                'text-muted-foreground flex items-center gap-1.5'
+                                                'text-xl font-semibold tabular-nums'
                                             }
                                         >
-                                            <i
-                                                className={
-                                                    'size-2 rounded-[2px]'
-                                                }
-                                                style={{
-                                                    backgroundColor:
-                                                        segment.color,
-                                                }}
-                                            />
-                                            {segment.label}
+                                            {fmt(view.freeForConvoy ?? 0)}
                                         </span>
-                                    ))}
-                            </div>
-                        </>
-                    ) : (
-                        <StatLabel className={'text-xs'}>
-                            Convoy has not recorded capacity for this storage.
-                        </StatLabel>
-                    )}
-                </div>
-
-                {isLoading ? (
-                    <div className={'flex flex-col gap-2 p-4'}>
-                        {Array.from({ length: 3 }, (_, index) => (
-                            <Skeleton key={index} className={'h-10'} />
-                        ))}
-                    </div>
-                ) : (
-                    <Tabs defaultValue={'servers'}>
-                        <TabsList className={'mx-4'}>
-                            <TabsTrigger value={'servers'}>
-                                Servers {consumers?.servers.length ?? 0}
-                            </TabsTrigger>
-                            <TabsTrigger value={'backups'}>
-                                Backups {consumers?.backups.length ?? 0}
-                            </TabsTrigger>
-                        </TabsList>
-
-                        <TabsContent value={'servers'}>
-                            <StorageConsumerTable
-                                rows={consumers?.servers ?? []}
-                                label={'Server'}
-                                ownerLabel={'Owner'}
-                                emptyIcon={IconServer}
-                                emptyTitle={'No servers here'}
-                                emptyDescription={
-                                    'No server keeps a disk on this storage.'
-                                }
-                                onDelete={setPendingServer}
-                            />
-                        </TabsContent>
-
-                        <TabsContent value={'backups'}>
-                            <StorageConsumerTable
-                                rows={consumers?.backups ?? []}
-                                label={'Backup'}
-                                ownerLabel={'Server'}
-                                emptyIcon={IconFileZip}
-                                emptyTitle={'No backups here'}
-                                emptyDescription={
-                                    'Nothing has been backed up to this storage.'
-                                }
-                                onDelete={async row => {
-                                    const ok = await confirm({
-                                        title: `Delete ${row.name}?`,
-                                        description:
-                                            'The backup is removed from Proxmox. Restoring from it will no longer be possible.',
-                                        confirmText: 'Delete backup',
-                                        confirmButton: {
-                                            variant: 'destructive',
-                                        },
-                                    })
-
-                                    if (ok) {
-                                        void run(
-                                            () => deleteBackup(row.routeKey),
-                                            'Backup deleted'
-                                        )
+                                        <span
+                                            className={
+                                                'text-muted-foreground text-sm'
+                                            }
+                                        >
+                                            available to allocate
+                                        </span>
+                                    </div>
+                                    <StatLabel className={'text-xs'}>
+                                        {fmt(view.used)} used ·{' '}
+                                        {fmt(view.reserved)} reserved ·{' '}
+                                        {fmt(view.total)} total
+                                    </StatLabel>
+                                </div>
+                                <SegmentedProgressBar
+                                    className={'h-3'}
+                                    segments={view.segments}
+                                />
+                                <div
+                                    className={
+                                        'flex flex-wrap gap-x-4 gap-y-1 text-xs'
                                     }
-                                }}
-                            />
-                        </TabsContent>
-                    </Tabs>
-                )}
+                                >
+                                    {view.segments
+                                        .filter(segment => segment.value > 0)
+                                        .map(segment => (
+                                            <span
+                                                key={segment.label}
+                                                className={
+                                                    'text-muted-foreground flex items-center gap-1.5'
+                                                }
+                                            >
+                                                <i
+                                                    className={
+                                                        'size-2 rounded-[2px]'
+                                                    }
+                                                    style={{
+                                                        backgroundColor:
+                                                            segment.color,
+                                                    }}
+                                                />
+                                                {segment.label}
+                                            </span>
+                                        ))}
+                                </div>
+                            </>
+                        ) : (
+                            <StatLabel className={'text-xs'}>
+                                Convoy has not recorded capacity for this
+                                storage.
+                            </StatLabel>
+                        )}
+                    </div>
+
+                    {isLoading ? (
+                        <div className={'flex flex-col gap-2 p-4'}>
+                            {Array.from({ length: 3 }, (_, index) => (
+                                <Skeleton key={index} className={'h-10'} />
+                            ))}
+                        </div>
+                    ) : (
+                        <Tabs defaultValue={'servers'}>
+                            <TabsList className={'mx-4'}>
+                                <TabsTrigger value={'servers'}>
+                                    Servers {consumers?.servers.length ?? 0}
+                                </TabsTrigger>
+                                <TabsTrigger value={'backups'}>
+                                    Backups {consumers?.backups.length ?? 0}
+                                </TabsTrigger>
+                            </TabsList>
+
+                            <TabsContent value={'servers'}>
+                                <StorageConsumerTable
+                                    rows={consumers?.servers ?? []}
+                                    label={'Server'}
+                                    ownerLabel={'Owner'}
+                                    emptyIcon={IconServer}
+                                    emptyTitle={'No servers here'}
+                                    emptyDescription={
+                                        'No server keeps a disk on this storage.'
+                                    }
+                                    onDelete={setPendingServer}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value={'backups'}>
+                                <StorageConsumerTable
+                                    rows={consumers?.backups ?? []}
+                                    label={'Backup'}
+                                    ownerLabel={'Server'}
+                                    emptyIcon={IconFileZip}
+                                    emptyTitle={'No backups here'}
+                                    emptyDescription={
+                                        'Nothing has been backed up to this storage.'
+                                    }
+                                    onDelete={async row => {
+                                        const ok = await confirm({
+                                            title: `Delete ${row.name}?`,
+                                            description:
+                                                'The backup is removed from Proxmox. Restoring from it will no longer be possible.',
+                                            confirmText: 'Delete backup',
+                                            confirmButton: {
+                                                variant: 'destructive',
+                                            },
+                                        })
+
+                                        if (ok) {
+                                            void run(
+                                                () =>
+                                                    deleteBackup(row.routeKey),
+                                                'Backup deleted'
+                                            )
+                                        }
+                                    }}
+                                />
+                            </TabsContent>
+                        </Tabs>
+                    )}
+                </CardContent>
             </Card>
 
             {storage && storage.sharedWith.length > 0 && (

@@ -1,15 +1,15 @@
+import { cn } from '@/utils'
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
 import { type VariantProps } from 'class-variance-authority'
 import { CSSProperties, createContext, useContext } from 'react'
 
-import { cn } from '@/utils'
-
 import { toggleVariants } from '@/components/ui/Toggle'
 
-// Values from the shadcn create-page default (base + style "nova"), source
-// apps/v4/styles/base-nova/ui/toggle-group.tsx. `spacing={0}` collapses the gap
-// and rounds only the outer edges, which is the connected segmented look.
+// Ported from shadcn's base-nova toggle-group. `spacing={0}` collapses the gap
+// and rounds only the outer edges. For a single choice among a few options
+// (a filter, a unit, a mode) use SegmentedControl, which is the redesign's
+// segmented look with the sliding slab.
 
 interface ToggleGroupContextValue extends VariantProps<typeof toggleVariants> {
     spacing?: number
@@ -22,8 +22,7 @@ const ToggleGroupContext = createContext<ToggleGroupContextValue>({
 })
 
 export interface ToggleGroupProps
-    extends ToggleGroupPrimitive.Props,
-        VariantProps<typeof toggleVariants> {
+    extends ToggleGroupPrimitive.Props, VariantProps<typeof toggleVariants> {
     spacing?: number
 }
 
@@ -44,7 +43,7 @@ const ToggleGroup = ({
         orientation={orientation}
         style={{ '--gap': spacing } as CSSProperties}
         className={cn(
-            'group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
+            'group/toggle-group rounded-control flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-[size=sm]:rounded-[7px]',
             className
         )}
         {...props}
@@ -56,8 +55,7 @@ const ToggleGroup = ({
 )
 
 export interface ToggleGroupItemProps
-    extends TogglePrimitive.Props,
-        VariantProps<typeof toggleVariants> {}
+    extends TogglePrimitive.Props, VariantProps<typeof toggleVariants> {}
 
 const ToggleGroupItem = ({
     className,
@@ -78,7 +76,7 @@ const ToggleGroupItem = ({
                 // nova's source targets an older Base UI that emitted a bare
                 // `data-horizontal`; 1.6.0 emits `data-orientation="horizontal"`,
                 // so the orientation variants are keyed off that instead.
-                'shrink-0 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:first:rounded-l-lg group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:last:rounded-r-lg group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:first:rounded-t-lg group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:last:rounded-b-lg group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t',
+                'group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:first:rounded-l-control group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:last:rounded-r-control group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:first:rounded-t-control group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:last:rounded-b-control shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t',
                 toggleVariants({
                     variant: context.variant || variant,
                     size: context.size || size,

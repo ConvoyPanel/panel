@@ -13,12 +13,12 @@ import {
     RegistryTemplate,
 } from '@/types/image.ts'
 import { IconDisc, IconRefresh } from '@tabler/icons-react'
-import { format } from 'date-fns'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -128,14 +128,16 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                 </div>
 
                 {isError ? (
-                    <Card className={'py-6'}>
-                        <CollectionErrorState
-                            onRetry={refetch}
-                            title={'Couldn’t read the catalogue'}
-                            description={
-                                'Check that the panel can reach it, then try again.'
-                            }
-                        />
+                    <Card>
+                        <CardContent>
+                            <CollectionErrorState
+                                onRetry={refetch}
+                                title={'Couldn’t read the catalogue'}
+                                description={
+                                    'Check that the panel can reach it, then try again.'
+                                }
+                            />
+                        </CardContent>
                     </Card>
                 ) : isLoading ? (
                     <div className={'flex flex-col gap-2'}>
@@ -144,14 +146,16 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         ))}
                     </div>
                 ) : !catalog || catalog.groups.length === 0 ? (
-                    <Card className={'py-6'}>
-                        <SimpleEmptyState
-                            icon={IconDisc}
-                            title={'No images published'}
-                            description={
-                                'Point the panel at a catalogue that lists some.'
-                            }
-                        />
+                    <Card>
+                        <CardContent>
+                            <SimpleEmptyState
+                                icon={IconDisc}
+                                title={'No images published'}
+                                description={
+                                    'Point the panel at a catalogue that lists some.'
+                                }
+                            />
+                        </CardContent>
                     </Card>
                 ) : (
                     <div className={'flex flex-col gap-4'}>

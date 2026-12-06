@@ -71,7 +71,7 @@ const AuthenticatorMainDialog = () => {
                     />
                     {isEnabled ? (
                         <Button
-                            variant={'destructive'}
+                            variant={'destructiveOutline'}
                             onClick={() => openModal('disable')}
                         >
                             Disable

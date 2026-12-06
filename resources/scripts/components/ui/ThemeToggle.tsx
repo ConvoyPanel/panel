@@ -5,7 +5,8 @@ import { Button, ButtonProps } from '@/components/ui/Button'
 import {
     DropdownMenu,
     DropdownMenuContent,
-    DropdownMenuItem,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
 
@@ -13,28 +14,35 @@ interface Props {
     variant?: ButtonProps['variant']
 }
 
+const themes = ['light', 'dark', 'system'] as const
+
 const ThemeToggle = ({ variant = 'outline' }: Props) => {
-    const { setTheme } = useTheme()
+    const { theme, setTheme } = useTheme()
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant={variant} size='icon'>
-                    <IconSun className='h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0' />
-                    <IconMoon className='absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100' />
-                    <span className='sr-only'>Toggle theme</span>
+                    <IconSun className='size-4 scale-100 rotate-0 transition-transform motion-reduce:transition-none dark:scale-0 dark:-rotate-90' />
+                    <IconMoon className='absolute size-4 scale-0 rotate-90 transition-transform motion-reduce:transition-none dark:scale-100 dark:rotate-0' />
+                    <span className='sr-only'>Theme</span>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>
-                <DropdownMenuItem onClick={() => setTheme('light')}>
-                    Light
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme('dark')}>
-                    Dark
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme('system')}>
-                    System
-                </DropdownMenuItem>
+            <DropdownMenuContent align='end' className='min-w-36'>
+                <DropdownMenuRadioGroup
+                    value={theme}
+                    onValueChange={value => setTheme(value)}
+                >
+                    {themes.map(value => (
+                        <DropdownMenuRadioItem
+                            key={value}
+                            value={value}
+                            className='capitalize'
+                        >
+                            {value}
+                        </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
             </DropdownMenuContent>
         </DropdownMenu>
     )

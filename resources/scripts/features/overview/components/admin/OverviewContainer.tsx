@@ -5,7 +5,14 @@ import { IconDatabaseOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { ReactNode } from 'react'
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardHeader,
+    CardRow,
+    CardTitle,
+} from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Spinner from '@/components/ui/Spinner.tsx'
@@ -54,9 +61,7 @@ const MetricTile = ({
                     <span
                         className={cn(
                             'text-xs font-semibold tabular-nums',
-                            up
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-muted-foreground'
+                            up ? 'text-success-text' : 'text-muted-foreground'
                         )}
                         title='Change vs. last week'
                     >
@@ -86,6 +91,7 @@ const CapacityMeter = ({
     hasData,
     emptyText,
     sub,
+    series,
 }: {
     label: string
     figure?: string
@@ -94,6 +100,8 @@ const CapacityMeter = ({
     hasData: boolean
     emptyText: string
     sub?: string
+    /** The resource's series colour, used until the meter runs hot. */
+    series: string
 }) => {
     const tone = capacityTone(percent)
     return (
@@ -130,7 +138,9 @@ const CapacityMeter = ({
             <LinearProgressBar
                 value={Math.min(percent, 100)}
                 aria-label={`${label}: ${percent}%`}
-                indicatorClassName={meterIndicatorClass[tone]}
+                indicatorClassName={
+                    tone === 'normal' ? series : meterIndicatorClass[tone]
+                }
             />
             {sub && <div className='text-label mt-1.5 text-xs'>{sub}</div>}
         </div>
@@ -147,11 +157,11 @@ const LIFECYCLE_META: ReadonlyArray<
         string,
     ]
 > = [
-    ['ready', 'Ready', 'bg-emerald-500'],
-    ['installing', 'Installing', 'bg-amber-500'],
-    ['restoring', 'Restoring', 'bg-amber-500'],
-    ['deleting', 'Deleting', 'bg-muted-foreground/60'],
-    ['failed', 'Failed', 'bg-destructive'],
+    ['ready', 'Ready', 'bg-success'],
+    ['installing', 'Installing', 'bg-focus'],
+    ['restoring', 'Restoring', 'bg-focus'],
+    ['deleting', 'Deleting', 'bg-placeholder'],
+    ['failed', 'Failed', 'bg-danger'],
 ]
 
 const StatusRow = ({
@@ -169,11 +179,12 @@ const StatusRow = ({
     const zero = count === 0
     const labelClass = cn('text-sm', zero && 'text-muted-foreground')
     return (
-        <div className='flex items-center gap-3 border-b py-2 first:pt-0 last:border-0 last:pb-0'>
+        <CardRow className='justify-start gap-3'>
             <span
+                aria-hidden
                 className={cn(
-                    'h-4 w-[3px] shrink-0 rounded-full',
-                    zero ? 'bg-border' : barClass
+                    'size-[7px] shrink-0 rounded-full',
+                    zero ? 'bg-placeholder/60' : barClass
                 )}
             />
             {note ? (
@@ -201,7 +212,7 @@ const StatusRow = ({
             >
                 {num(count)}
             </span>
-        </div>
+        </CardRow>
     )
 }
 
@@ -256,14 +267,13 @@ const Dashboard = ({ data }: { data: OverviewData }) => {
             {/* Capacity + attention */}
             <div className='grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'>
                 <Card>
-                    <CardHeader className='p-5 pb-2'>
-                        <CardTitle className='text-base'>
-                            Fleet capacity
-                        </CardTitle>
+                    <CardHeader>
+                        <CardTitle>Fleet capacity</CardTitle>
                     </CardHeader>
-                    <CardContent className='flex flex-col gap-5 p-5 pt-2'>
+                    <CardContent className='flex flex-col gap-5'>
                         <CapacityMeter
                             label='Memory allocated'
+                            series='bg-chart-memory'
                             figure={bytes(memory.allocated)}
                             unit={`of ${bytes(memory.total)}`}
                             percent={memory.percent}
@@ -272,6 +282,7 @@ const Dashboard = ({ data }: { data: OverviewData }) => {
                         />
                         <CapacityMeter
                             label='Storage allocated'
+                            series='bg-chart-disk'
                             figure={bytes(storage.allocated)}
                             unit={`of ${bytes(storage.total)}`}
                             percent={storage.percent}
@@ -280,6 +291,7 @@ const Dashboard = ({ data }: { data: OverviewData }) => {
                         />
                         <CapacityMeter
                             label='IP addresses'
+                            series='bg-chart-cpu'
                             figure={`${num(addresses.assigned)} / ${num(addresses.total)}`}
                             unit='assigned'
                             percent={addresses.percent}
@@ -300,15 +312,11 @@ const Dashboard = ({ data }: { data: OverviewData }) => {
             {/* Status + backups/isos */}
             <div className='grid grid-cols-1 gap-4 @xl:grid-cols-2'>
                 <Card>
-                    <CardHeader className='flex flex-row items-center justify-between space-y-0 p-5 pb-2'>
-                        <CardTitle className='text-base'>
-                            Servers by lifecycle
-                        </CardTitle>
-                        <StatLabel as='span' className='text-xs tabular-nums'>
-                            {num(servers.total)} total
-                        </StatLabel>
+                    <CardHeader>
+                        <CardTitle>Servers by lifecycle</CardTitle>
+                        <CardAction>{num(servers.total)} total</CardAction>
                     </CardHeader>
-                    <CardContent className='p-5 pt-2'>
+                    <CardContent variant='rows'>
                         {LIFECYCLE_META.map(([key, label, barClass]) => (
                             <StatusRow
                                 key={key}
@@ -320,19 +328,17 @@ const Dashboard = ({ data }: { data: OverviewData }) => {
                         <StatusRow
                             label='Suspended'
                             count={servers.suspended}
-                            barClass='bg-destructive'
+                            barClass='bg-warning'
                             note='Suspension is separate from the lifecycle, so these servers are also counted in one of the rows above.'
                         />
                     </CardContent>
                 </Card>
 
-                <Card className='flex flex-col'>
-                    <CardHeader className='p-5 pb-2'>
-                        <CardTitle className='text-base'>
-                            Backups &amp; ISOs
-                        </CardTitle>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Backups &amp; ISOs</CardTitle>
                     </CardHeader>
-                    <CardContent className='flex flex-1 flex-col p-5 pt-2'>
+                    <CardContent className='flex flex-col'>
                         {backups.total > 0 || isos.total > 0 ? (
                             <>
                                 <div className='grid grid-cols-3 gap-4'>
@@ -379,7 +385,6 @@ const Dashboard = ({ data }: { data: OverviewData }) => {
                             </>
                         ) : (
                             <SimpleEmptyState
-                                className='p-0'
                                 icon={IconDatabaseOff}
                                 title='No backups or ISOs'
                                 description='Backups and uploaded ISOs will appear here.'

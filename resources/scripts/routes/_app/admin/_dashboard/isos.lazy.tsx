@@ -8,7 +8,7 @@ import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -48,8 +48,10 @@ function IsoLibrary() {
             </PageToolbar>
 
             {isError ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
                 <div className={'flex flex-col gap-2'}>
@@ -58,107 +60,113 @@ function IsoLibrary() {
                     ))}
                 </div>
             ) : isos.length === 0 ? (
-                <Card className={'py-10'}>
-                    <SimpleEmptyState
-                        icon={IconDisc}
-                        title={'No ISOs yet'}
-                        description={
-                            'Add one and it becomes available on every node — the first node someone mounts it on fetches it.'
-                        }
-                    />
+                <Card>
+                    <CardContent>
+                        <SimpleEmptyState
+                            icon={IconDisc}
+                            title={'No ISOs yet'}
+                            description={
+                                'Add one and it becomes available on every node — the first node someone mounts it on fetches it.'
+                            }
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <Card>
-                    {isos.map(iso => (
-                        <div
-                            key={iso.uuid}
-                            className={
-                                'flex min-h-[3.75rem] items-center gap-3 border-b px-4 py-2 last:border-b-0'
-                            }
-                        >
-                            <div className={'min-w-0 grow'}>
-                                <h3
-                                    className={
-                                        'flex items-center gap-1 font-semibold'
-                                    }
-                                >
-                                    <span className={'truncate'}>
-                                        {iso.name}
-                                    </span>
-                                    {iso.hidden && (
-                                        <IconLockFilled
-                                            className={
-                                                '-mt-0.5 size-4 shrink-0'
-                                            }
-                                        />
-                                    )}
-                                </h3>
-                                <p
-                                    className={
-                                        'text-muted-foreground truncate text-sm'
-                                    }
-                                >
-                                    {iso.fileName}
-                                    {iso.size ? ` · ${byteSize(iso.size)}` : ''}
-                                    {' · '}
-                                    {iso.isHosted
-                                        ? 'hosted by Convoy'
-                                        : 'linked'}
-                                </p>
-                            </div>
-
-                            <Button
-                                variant={'secondary'}
-                                size={'sm'}
-                                onClick={async () => {
-                                    await updateISO(iso.uuid, {
-                                        name: iso.name,
-                                        hidden: !iso.hidden,
-                                    })
-                                    await refresh()
-                                }}
+                    <CardContent variant={'flush'}>
+                        {isos.map(iso => (
+                            <div
+                                key={iso.uuid}
+                                className={
+                                    'flex min-h-[3.75rem] items-center gap-3 border-b px-4 py-2 last:border-b-0'
+                                }
                             >
-                                {iso.hidden
-                                    ? 'Show to customers'
-                                    : 'Admin only'}
-                            </Button>
+                                <div className={'min-w-0 grow'}>
+                                    <h3
+                                        className={
+                                            'flex items-center gap-1 font-semibold'
+                                        }
+                                    >
+                                        <span className={'truncate'}>
+                                            {iso.name}
+                                        </span>
+                                        {iso.hidden && (
+                                            <IconLockFilled
+                                                className={
+                                                    '-mt-0.5 size-4 shrink-0'
+                                                }
+                                            />
+                                        )}
+                                    </h3>
+                                    <p
+                                        className={
+                                            'text-muted-foreground truncate text-sm'
+                                        }
+                                    >
+                                        {iso.fileName}
+                                        {iso.size
+                                            ? ` · ${byteSize(iso.size)}`
+                                            : ''}
+                                        {' · '}
+                                        {iso.isHosted
+                                            ? 'hosted by Convoy'
+                                            : 'linked'}
+                                    </p>
+                                </div>
 
-                            <Button
-                                variant={'ghost'}
-                                size={'icon'}
-                                aria-label={'Delete ISO'}
-                                onClick={async () => {
-                                    const ok = await confirm({
-                                        title: `Delete ${iso.name}?`,
-                                        description:
-                                            'It disappears from the library. Copies nodes already fetched are left alone, and Proxmox treats them as cache.',
-                                        confirmText: 'Delete ISO',
-                                        confirmButton: {
-                                            variant: 'destructive',
-                                        },
-                                    })
-
-                                    if (!ok) return
-
-                                    try {
-                                        await deleteISO(iso.uuid)
+                                <Button
+                                    variant={'secondary'}
+                                    size={'sm'}
+                                    onClick={async () => {
+                                        await updateISO(iso.uuid, {
+                                            name: iso.name,
+                                            hidden: !iso.hidden,
+                                        })
                                         await refresh()
-                                        toast.add({
-                                            title: 'ISO deleted',
-                                            type: 'success',
+                                    }}
+                                >
+                                    {iso.hidden
+                                        ? 'Show to customers'
+                                        : 'Admin only'}
+                                </Button>
+
+                                <Button
+                                    variant={'ghost'}
+                                    size={'icon'}
+                                    aria-label={'Delete ISO'}
+                                    onClick={async () => {
+                                        const ok = await confirm({
+                                            title: `Delete ${iso.name}?`,
+                                            description:
+                                                'It disappears from the library. Copies nodes already fetched are left alone, and Proxmox treats them as cache.',
+                                            confirmText: 'Delete ISO',
+                                            confirmButton: {
+                                                variant: 'destructive',
+                                            },
                                         })
-                                    } catch {
-                                        toast.add({
-                                            title: 'Failed to delete the ISO',
-                                            type: 'error',
-                                        })
-                                    }
-                                }}
-                            >
-                                <IconTrash className={'size-4'} />
-                            </Button>
-                        </div>
-                    ))}
+
+                                        if (!ok) return
+
+                                        try {
+                                            await deleteISO(iso.uuid)
+                                            await refresh()
+                                            toast.add({
+                                                title: 'ISO deleted',
+                                                type: 'success',
+                                            })
+                                        } catch {
+                                            toast.add({
+                                                title: 'Failed to delete the ISO',
+                                                type: 'error',
+                                            })
+                                        }
+                                    }}
+                                >
+                                    <IconTrash className={'size-4'} />
+                                </Button>
+                            </div>
+                        ))}
+                    </CardContent>
                 </Card>
             )}
         </>

@@ -3,12 +3,21 @@ import { Area, AreaChart } from 'recharts'
 
 import ChartContainer from '@/components/ui/Chart/ChartContainer'
 
-/** Compact shadcn/Recharts trend line for the KPI tiles. */
+/**
+ * A small trend line for the dashboard's metric tiles.
+ *
+ * `color` is a CSS colour: faint grey by default, as on the Dashboard board,
+ * where the tiles are counts rather than one resource; a resource's series
+ * token (`var(--chart-memory)`) when the line is that resource. Not
+ * `var(--primary)`: primary is ink now, and an ink line reads as text.
+ */
 const Sparkline = ({
     series,
+    color = 'var(--faint)',
     className,
 }: {
     series: number[]
+    color?: string
     className?: string
 }) => {
     if (series.length < 2) {
@@ -19,7 +28,7 @@ const Sparkline = ({
 
     return (
         <ChartContainer
-            config={{ value: { color: 'var(--primary)' } }}
+            config={{ value: { color } }}
             className={cn('pointer-events-none block', className)}
         >
             <AreaChart

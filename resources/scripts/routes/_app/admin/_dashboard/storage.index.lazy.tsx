@@ -4,7 +4,7 @@ import { IconDatabase } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -29,8 +29,10 @@ function StorageInventoryPage() {
             <Heading>Storage</Heading>
 
             {isError && !storages ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
                 <div className={'flex flex-col gap-2'}>
@@ -39,14 +41,16 @@ function StorageInventoryPage() {
                     ))}
                 </div>
             ) : storages?.length === 0 ? (
-                <Card className={'py-6'}>
-                    <SimpleEmptyState
-                        icon={IconDatabase}
-                        title={'No storage yet'}
-                        description={
-                            'Register storage on a node to deploy servers there.'
-                        }
-                    />
+                <Card>
+                    <CardContent>
+                        <SimpleEmptyState
+                            icon={IconDatabase}
+                            title={'No storage yet'}
+                            description={
+                                'Register storage on a node to deploy servers there.'
+                            }
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <StorageInventory storages={storages ?? []} />

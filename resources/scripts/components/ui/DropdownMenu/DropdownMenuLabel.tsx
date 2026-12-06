@@ -11,7 +11,7 @@ const DropdownMenuLabel = forwardRef<
         data-slot={'dropdown-menu-label'}
         data-inset={inset || undefined}
         className={cn(
-            'text-muted-foreground px-1.5 py-1 text-xs font-medium data-[inset=true]:pl-7',
+            'text-meta text-muted-foreground px-2.5 pt-1.5 pb-1 font-medium data-[inset=true]:pl-8',
             className
         )}
         {...props}

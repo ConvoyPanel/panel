@@ -11,7 +11,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
-import { FieldFold, InputForm } from '@/components/ui/Forms'
+import { FieldFold, InputForm, LimitField } from '@/components/ui/Forms'
 import { Separator } from '@/components/ui/Separator'
 
 const iec = { units: 'iec' as const, precision: 1 }
@@ -180,7 +180,7 @@ const ResourcesSection = () => {
                 >
                     <div className={'space-y-4'}>
                         <div
-                            className={'grid grid-cols-1 gap-3 @lg:grid-cols-3'}
+                            className={'grid grid-cols-1 gap-4 @lg:grid-cols-3'}
                         >
                             <InputForm
                                 name={'cpu'}
@@ -201,43 +201,37 @@ const ResourcesSection = () => {
                             />
                         </div>
 
-                        <div
-                            className={'grid grid-cols-1 gap-3 @lg:grid-cols-2'}
-                        >
-                            <InputForm
+                        {/* Each limit is a switch: off reads Unmetered,
+                            Uncapped or Unlimited and the form holds -1. */}
+                        <div className={'rounded-control shadow-card'}>
+                            <LimitField
                                 name={'bandwidth'}
                                 label={'Bandwidth'}
-                                type={'number'}
-                                min={-1}
                                 suffix={'MiB'}
-                                description={'-1 for unmetered.'}
+                                offLabel={'Unmetered'}
+                                min={0}
                             />
-                            <InputForm
+                            <LimitField
                                 name={'speedLimit'}
                                 label={'Speed limit'}
-                                type={'number'}
-                                min={-1}
-                                step={'any'}
+                                description={'Caps every NIC.'}
                                 suffix={'MB/s'}
-                                description={'Caps every NIC. -1 for uncapped.'}
+                                offLabel={'Uncapped'}
+                                min={1}
+                                step={'any'}
                             />
-                        </div>
-
-                        <div
-                            className={'grid grid-cols-1 gap-3 @lg:grid-cols-2'}
-                        >
-                            <InputForm
+                            <LimitField
                                 name={'backupCount'}
                                 label={'Backups'}
-                                type={'number'}
-                                description={'-1 for unlimited.'}
+                                offLabel={'Unlimited'}
+                                min={0}
                             />
-                            <InputForm
+                            <LimitField
                                 name={'backupSize'}
                                 label={'Backup storage'}
-                                type={'number'}
                                 suffix={'MiB'}
-                                description={'-1 for unlimited.'}
+                                offLabel={'Unlimited'}
+                                min={0}
                             />
                         </div>
 

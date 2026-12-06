@@ -40,7 +40,7 @@ const ServerCard = ({ server }: Props) => {
                sit between the rail and the ring as a white seam, and clipping is
                what gives the rail the row's own corner. */
             className={
-                'relative overflow-hidden border-0 bg-card pl-5 ring-1 ring-foreground/10 transition-[background-color,box-shadow] duration-100 hover:bg-accent/50 hover:ring-foreground/20'
+                'bg-card ring-foreground/10 hover:bg-accent/50 hover:ring-foreground/20 relative overflow-hidden border-0 pl-5 ring-1 transition-[background-color,box-shadow] duration-100'
             }
         >
             <PowerStateRail state={server.powerState} />
@@ -76,7 +76,7 @@ const ServerCard = ({ server }: Props) => {
                     {/* Its own badge rather than a lifecycle value, so a suspended
                         server that is also mid-install shows both facts. */}
                     {server.suspendedAt && (
-                        <Badge variant={'destructive'} className={'shrink-0'}>
+                        <Badge variant={'warning'} className={'shrink-0'}>
                             Suspended
                         </Badge>
                     )}

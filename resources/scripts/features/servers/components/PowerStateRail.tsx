@@ -11,11 +11,11 @@ const labels: Record<State, string> = {
 }
 
 const rails: Record<State, string> = {
-    running: 'bg-green-600',
-    stopped: 'bg-destructive',
-    starting: 'bg-yellow-500',
-    stopping: 'bg-yellow-500',
-    shutting_down: 'bg-yellow-500',
+    running: 'bg-success',
+    stopped: 'bg-danger',
+    starting: 'bg-warning',
+    stopping: 'bg-warning',
+    shutting_down: 'bg-warning',
 }
 
 interface Props {
@@ -49,7 +49,7 @@ const PowerStateRail = ({ state, className }: Props) => {
             title={label}
             className={cn(
                 'absolute inset-y-0 left-0 w-1',
-                state ? rails[state] : 'bg-muted-foreground/30',
+                state ? rails[state] : 'bg-placeholder/60',
                 className
             )}
         >

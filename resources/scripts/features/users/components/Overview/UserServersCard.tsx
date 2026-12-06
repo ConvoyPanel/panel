@@ -83,10 +83,7 @@ const UserServersCard = ({ userId }: Props) => {
                 ) : isLoading || !data ? (
                     <Skeleton className={'h-40 w-full'} />
                 ) : data.items.length === 0 ? (
-                    <SimpleEmptyState
-                        icon={IconServer}
-                        title={'No servers'}
-                    />
+                    <SimpleEmptyState icon={IconServer} title={'No servers'} />
                 ) : (
                     <Table>
                         <TableHeader>
@@ -121,7 +118,7 @@ const UserServersCard = ({ userId }: Props) => {
                                                 {server.name}
                                             </Link>
                                             {server.suspendedAt && (
-                                                <Badge variant={'destructive'}>
+                                                <Badge variant={'warning'}>
                                                     Suspended
                                                 </Badge>
                                             )}

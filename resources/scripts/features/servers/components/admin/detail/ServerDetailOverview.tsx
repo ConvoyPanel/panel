@@ -164,7 +164,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                         </Badge>
                     )}
                     {server?.suspendedAt && (
-                        <Badge variant='destructive'>Suspended</Badge>
+                        <Badge variant='warning'>Suspended</Badge>
                     )}
                     {server?.flaggedAt && (
                         <TooltipProvider>

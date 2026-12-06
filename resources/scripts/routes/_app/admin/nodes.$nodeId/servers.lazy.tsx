@@ -1,6 +1,6 @@
 import { ServerQueryParams, useServers } from '@/features/servers/admin/api.ts'
-import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Server } from '@/types/server.ts'
 import { cn } from '@/utils'
@@ -146,7 +146,7 @@ function NodeServers() {
                                         both can be true of the same server. */}
                                     {server.suspendedAt && (
                                         <Badge
-                                            variant={'destructive'}
+                                            variant={'warning'}
                                             className={'w-fit'}
                                         >
                                             Suspended

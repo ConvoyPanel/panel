@@ -50,15 +50,22 @@ const STATUS_FILTER: DataTableFilterField<Server> = {
  * apart from both lifecycle and power state. Same badges as the client's
  * server list.
  */
+// Conditions are pills: a failure in red, work in progress in blue, a
+// suspension in amber (Servers board).
 const StatusBadges = ({ server }: { server: Server }) => (
     <>
         {server.lifecycle !== ServerLifecycle.Ready && (
-            <Badge variant='secondary' className='shrink-0 capitalize'>
+            <Badge
+                variant={
+                    server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
+                }
+                className='shrink-0 capitalize'
+            >
                 {server.lifecycle.replace(/_/g, ' ')}
             </Badge>
         )}
         {server.suspendedAt && (
-            <Badge variant='destructive' className='shrink-0'>
+            <Badge variant='warning' className='shrink-0'>
                 Suspended
             </Badge>
         )}

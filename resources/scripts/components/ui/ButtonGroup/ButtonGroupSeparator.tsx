@@ -20,7 +20,7 @@ const ButtonGroupSeparator = ({
         data-slot={'button-group-separator'}
         orientation={orientation}
         className={cn(
-            'bg-input relative self-stretch data-[orientation=horizontal]:mx-px data-[orientation=horizontal]:w-auto data-[orientation=vertical]:my-px data-[orientation=vertical]:h-auto',
+            'bg-primary-foreground/20 relative z-10 self-stretch data-[orientation=horizontal]:w-auto data-[orientation=vertical]:h-auto',
             className
         )}
         {...props}

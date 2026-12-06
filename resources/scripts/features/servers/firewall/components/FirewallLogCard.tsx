@@ -16,7 +16,7 @@ import {
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Switch } from '@/components/ui/Switch'
@@ -172,118 +172,122 @@ const FirewallLogCard = ({ uuid }: Props) => {
 
     return (
         <Card>
-            {/* A plain bar rather than CardHeader: this card sits under the
-                ledger, whose chains use the same bar, and a title-plus-sentence
-                header here would read as a third unrelated surface. */}
-            <div
-                className={
-                    'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3'
-                }
-            >
-                <h3 className={'font-medium'}>Recent activity</h3>
-                <span className={'text-muted-foreground text-xs'}>
-                    {status}
-                </span>
-                <span className={'flex-1'} />
+            <CardContent variant={'flush'}>
+                {/* A plain bar rather than CardHeader: this card sits under the
+                    ledger, whose chains use the same bar, and a title-plus-sentence
+                    header here would read as a third unrelated surface. */}
+                <div
+                    className={
+                        'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3'
+                    }
+                >
+                    <h3 className={'font-medium'}>Recent activity</h3>
+                    <span className={'text-muted-foreground text-xs'}>
+                        {status}
+                    </span>
+                    <span className={'flex-1'} />
 
-                {isDormant ? (
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        loading={isSavingOptions}
-                        onClick={() =>
-                            options &&
-                            saveOptions(withLogging(options, 'in', true))
-                        }
-                    >
-                        Log dropped inbound traffic
-                    </Button>
-                ) : (
-                    <>
-                        <label
-                            className={
-                                'text-muted-foreground flex items-center gap-2 text-xs'
-                            }
-                        >
-                            Live
-                            <Switch
-                                checked={autoRefresh}
-                                onCheckedChange={setAutoRefresh}
-                                disabled={start !== 0}
-                            />
-                        </label>
+                    {isDormant ? (
                         <Button
                             variant={'outline'}
                             size={'sm'}
-                            onClick={() => refetch()}
-                            loading={isFetching}
-                            icon={<IconRefresh className={'size-4'} />}
-                        >
-                            Refresh
-                        </Button>
-                    </>
-                )}
-            </div>
-
-            {!isDormant && (
-                <>
-                    <div className={'border-t'}>
-                        {isLoading ? (
-                            <Skeleton className={'m-4 h-24'} />
-                        ) : hasEntries ? (
-                            <ul>
-                                {(entries ?? []).map(entry => (
-                                    <LogRow
-                                        key={entry.lineNumber}
-                                        entry={entry}
-                                    />
-                                ))}
-                            </ul>
-                        ) : (
-                            <SimpleEmptyState
-                                icon={IconLogs}
-                                title={'Nothing logged yet'}
-                                description={
-                                    'Packets will appear here as the firewall logs them.'
-                                }
-                            />
-                        )}
-                    </div>
-
-                    {(hasEntries || start > 0) && (
-                        <div
-                            className={
-                                'text-muted-foreground flex items-center gap-3 border-t px-4 py-3 text-xs'
+                            loading={isSavingOptions}
+                            onClick={() =>
+                                options &&
+                                saveOptions(withLogging(options, 'in', true))
                             }
                         >
-                            <span>
-                                {isLive
-                                    ? `Latest ${entries?.length ?? 0} entries`
-                                    : `Entries ${start + 1}–${start + (entries?.length ?? 0)}`}
-                            </span>
-                            <span className={'flex-1'} />
-                            <Button
-                                variant={'outline'}
-                                size={'sm'}
-                                disabled={start === 0}
-                                onClick={() =>
-                                    setStart(Math.max(start - PAGE_SIZE, 0))
+                            Log dropped inbound traffic
+                        </Button>
+                    ) : (
+                        <>
+                            <label
+                                className={
+                                    'text-muted-foreground flex items-center gap-2 text-xs'
                                 }
                             >
-                                Newer
-                            </Button>
+                                Live
+                                <Switch
+                                    checked={autoRefresh}
+                                    onCheckedChange={setAutoRefresh}
+                                    disabled={start !== 0}
+                                />
+                            </label>
                             <Button
                                 variant={'outline'}
                                 size={'sm'}
-                                disabled={(entries?.length ?? 0) < PAGE_SIZE}
-                                onClick={() => setStart(start + PAGE_SIZE)}
+                                onClick={() => refetch()}
+                                loading={isFetching}
+                                icon={<IconRefresh className={'size-4'} />}
                             >
-                                Older
+                                Refresh
                             </Button>
-                        </div>
+                        </>
                     )}
-                </>
-            )}
+                </div>
+
+                {!isDormant && (
+                    <>
+                        <div className={'border-t'}>
+                            {isLoading ? (
+                                <Skeleton className={'m-4 h-24'} />
+                            ) : hasEntries ? (
+                                <ul>
+                                    {(entries ?? []).map(entry => (
+                                        <LogRow
+                                            key={entry.lineNumber}
+                                            entry={entry}
+                                        />
+                                    ))}
+                                </ul>
+                            ) : (
+                                <SimpleEmptyState
+                                    icon={IconLogs}
+                                    title={'Nothing logged yet'}
+                                    description={
+                                        'Packets will appear here as the firewall logs them.'
+                                    }
+                                />
+                            )}
+                        </div>
+
+                        {(hasEntries || start > 0) && (
+                            <div
+                                className={
+                                    'text-muted-foreground flex items-center gap-3 border-t px-4 py-3 text-xs'
+                                }
+                            >
+                                <span>
+                                    {isLive
+                                        ? `Latest ${entries?.length ?? 0} entries`
+                                        : `Entries ${start + 1}–${start + (entries?.length ?? 0)}`}
+                                </span>
+                                <span className={'flex-1'} />
+                                <Button
+                                    variant={'outline'}
+                                    size={'sm'}
+                                    disabled={start === 0}
+                                    onClick={() =>
+                                        setStart(Math.max(start - PAGE_SIZE, 0))
+                                    }
+                                >
+                                    Newer
+                                </Button>
+                                <Button
+                                    variant={'outline'}
+                                    size={'sm'}
+                                    disabled={
+                                        (entries?.length ?? 0) < PAGE_SIZE
+                                    }
+                                    onClick={() => setStart(start + PAGE_SIZE)}
+                                >
+                                    Older
+                                </Button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </CardContent>
         </Card>
     )
 }

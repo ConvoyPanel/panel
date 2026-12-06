@@ -4,6 +4,7 @@ import { Slot } from '@radix-ui/react-slot'
 import type { VariantProps } from 'class-variance-authority'
 import {
     ButtonHTMLAttributes,
+    Children,
     ReactElement,
     ReactNode,
     cloneElement,
@@ -21,8 +22,35 @@ export interface ButtonProps
         VariantProps<typeof buttonVariants> {
     icon?: ReactNode
     loading?: boolean
+    /**
+     * What the button says while `loading`, e.g. `Restarting` on `Restart`.
+     * The label swaps in place (200ms, the Motion board's "action to state")
+     * instead of a spinner appearing beside the old one, and the button keeps
+     * its colours while it is busy.
+     */
+    pendingLabel?: ReactNode
     asChild?: boolean
 }
+
+/**
+ * Whether the content opens with an icon, which earns the button its tighter
+ * leading padding. Text nodes are invisible to CSS `:first-child`, so a
+ * trailing icon after bare text would match a selector as well; this has to be
+ * decided from the children instead.
+ */
+const startsWithIcon = (children: ReactNode) => {
+    const nodes = Children.toArray(children)
+    const [first] = nodes
+
+    return (
+        nodes.length > 1 &&
+        isValidElement(first) &&
+        (typeof first.type !== 'string' || first.type === 'svg')
+    )
+}
+
+const swap =
+    'col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit] transition-[opacity,translate,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none'
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     (
@@ -33,6 +61,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             icon,
             disabled,
             loading,
+            pendingLabel,
             asChild = false,
             children,
             ...props
@@ -48,7 +77,16 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         // the raw flag, not this one: the press is acknowledged instantly and
         // can never fire twice while the spinner is being withheld.
         const showSpinner = useDelayedLoading(!!loading)
-        const adornment = showSpinner ? <Spinner className={'size-4'} /> : icon
+        const swaps = pendingLabel !== undefined && !asChild
+        const adornment =
+            showSpinner && !swaps ? <Spinner className={'size-4'} /> : icon
+
+        const innerChildren =
+            asChild && isValidElement<{ children?: ReactNode }>(children)
+                ? children.props.children
+                : children
+        const iconStart =
+            (!swaps && showSpinner) || !!icon || startsWithIcon(innerChildren)
 
         /*
          * Under `asChild` the adornment has to go *inside* the child, not
@@ -69,6 +107,33 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                         {children.props.children}
                     </>
                 )
+            ) : swaps ? (
+                // Both labels share one grid cell, so the button is as wide as
+                // the longer of the two and never resizes mid-swap.
+                <span className={'grid gap-[inherit]'}>
+                    <span
+                        aria-hidden={showSpinner || undefined}
+                        className={cn(
+                            swap,
+                            showSpinner &&
+                                '-translate-y-2.5 opacity-0 blur-[4px]'
+                        )}
+                    >
+                        {adornment}
+                        {children}
+                    </span>
+                    <span
+                        aria-hidden={!showSpinner || undefined}
+                        className={cn(
+                            swap,
+                            !showSpinner &&
+                                'translate-y-2.5 opacity-0 blur-[4px]'
+                        )}
+                    >
+                        <Spinner className={'size-3.5'} />
+                        {pendingLabel}
+                    </span>
+                </span>
             ) : (
                 <>
                     {adornment}
@@ -82,7 +147,13 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 // (see ButtonGroup): without this they compile and then match
                 // nothing, which is silent rather than loud.
                 data-slot={'button'}
-                className={cn(buttonVariants({ variant, size, className }))}
+                data-icon-start={iconStart || undefined}
+                aria-busy={loading || undefined}
+                className={cn(
+                    buttonVariants({ variant, size }),
+                    swaps && 'overflow-hidden',
+                    className
+                )}
                 disabled={disabled || loading}
                 ref={ref}
                 {...props}

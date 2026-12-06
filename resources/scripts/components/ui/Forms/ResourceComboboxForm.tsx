@@ -114,9 +114,12 @@ const ResourceComboboxForm = <T,>({
                                     aria-controls={listId}
                                     aria-autocomplete={'list'}
                                     disabled={formState.isSubmitting}
+                                    // A field that opens a list, not a
+                                    // button: the 36px field's height, padding
+                                    // and weight, and no hover fill.
                                     className={cn(
-                                        'w-full justify-between text-left font-normal',
-                                        !field.value && 'text-muted-foreground'
+                                        'hover:bg-card dark:bg-input/30 dark:hover:bg-input/30 h-9 w-full justify-between px-3 text-left font-normal tabular-nums',
+                                        !field.value && 'text-faint'
                                     )}
                                 >
                                     {renderTrigger()}

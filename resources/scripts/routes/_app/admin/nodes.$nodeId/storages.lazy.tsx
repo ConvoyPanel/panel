@@ -7,7 +7,7 @@ import { useStorages } from '@/features/nodes/storages/api.ts'
 import { IconDatabase } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -39,8 +39,10 @@ function NodeStorages() {
             <DeleteStorageModal />
             <EditStorageModal />
             {isError && !storages ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
                 <div className={'flex flex-col gap-2'}>
@@ -49,15 +51,17 @@ function NodeStorages() {
                     ))}
                 </div>
             ) : storages?.length === 0 ? (
-                <Card className={'py-6'}>
-                    <SimpleEmptyState
-                        icon={IconDatabase}
-                        title={'No storages'}
-                        description={
-                            'Add a storage to enable server deployments and resource management.'
-                        }
-                        action={<CreateStorageModal />}
-                    />
+                <Card>
+                    <CardContent>
+                        <SimpleEmptyState
+                            icon={IconDatabase}
+                            title={'No storages'}
+                            description={
+                                'Add a storage to enable server deployments and resource management.'
+                            }
+                            action={<CreateStorageModal />}
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <StorageList storages={storages ?? []} />

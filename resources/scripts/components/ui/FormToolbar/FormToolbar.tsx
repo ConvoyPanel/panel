@@ -1,10 +1,12 @@
 import { cn } from '@/utils'
-import { useHeadroom } from '@mantine/hooks'
 import { ReactNode, useEffect, useRef, useState } from 'react'
 
 interface Props {
     title: string
-    /** Orienting line under the title. Hidden below `sm` — see below. */
+    /**
+     * @deprecated Not rendered. Pages carry no subtitle under the title
+     * (handoff, Copy); anything worth keeping belongs in the form itself.
+     */
     subtitle?: ReactNode
     /** Submit and cancel/discard, rendered right-aligned. */
     actions: ReactNode
@@ -12,26 +14,24 @@ interface Props {
 
 /**
  * The sticky title + actions bar for a full-page form — node create, node
- * settings, server create — so the primary action is always a flick away
- * however long the form runs.
+ * settings, server create — so the primary action is always in reach however
+ * long the form runs.
+ *
+ * At rest it is the page heading. Once the form starts passing under it, it
+ * turns into the Frost board's page header: a 48px glass band the width of
+ * the content column, ruled off with a hairline, and the title eases down to
+ * 14px. The bar keeps one height throughout so nothing below it moves.
  */
-const FormToolbar = ({ title, subtitle, actions }: Props) => {
-    // Headroom: the toolbar gets out of the way on the way down and comes back
-    // the moment you scroll up, so the actions are always a flick away without
-    // permanently eating vertical space. fixedAt keeps it put near the top,
-    // where it has not started overlapping anything yet.
-    const pinned = useHeadroom({ fixedAt: 120 })
-
+const FormToolbar = ({ title, actions }: Props) => {
     const barRef = useRef<HTMLDivElement>(null)
     const sentinelRef = useRef<HTMLDivElement>(null)
     const [stuck, setStuck] = useState(false)
 
     /*
      * Watch a hairline sentinel sitting at the bar's resting position to learn
-     * when the bar has actually left the flow and started overlapping content
-     * — the only moment the shadow has anything to cast onto. An observer
-     * rather than a scroll handler so this doesn't re-render on every frame of
-     * a scroll.
+     * when the bar has actually left the flow and started overlapping content.
+     * An observer rather than a scroll handler so this doesn't re-render on
+     * every frame of a scroll.
      */
     useEffect(() => {
         const bar = barRef.current
@@ -77,82 +77,36 @@ const FormToolbar = ({ title, subtitle, actions }: Props) => {
              */}
             <div
                 ref={barRef}
+                data-stuck={stuck || undefined}
                 className={cn(
-                    'sticky top-14 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b py-4 transition-transform duration-200 ease-out motion-reduce:transition-none sm:top-0',
+                    'group/toolbar sticky top-14 z-10 flex h-12 items-center justify-between gap-3 sm:top-0',
                     /*
-                     * The opaque backdrop is a bleeding pseudo-element rather
-                     * than a background on the bar itself. The cards below carry
-                     * `ring-1`, which paints *outside* their border box, and the
-                     * bar is exactly as wide as they are — so a background
-                     * stopping at the bar's own edges left a hairline of ring
-                     * showing down each side as the cards scrolled under it.
-                     *
-                     * Colour is mixed to AppLayout's page tint (bg-muted/40 over
-                     * bg-background) rather than bg-background — a plain
-                     * `bg-muted/40` would composite over the page's own tint and
-                     * read as a darker band. `in srgb` because that is where the
-                     * browser alpha-composites the page's own bg-muted/40;
-                     * mixing in oklab lands elsewhere.
-                     *
-                     * inset-y-0 stops at the padding box, so it covers the ring
-                     * without painting over the bar's own bottom border — the
-                     * divider stays aligned to the card column. The bar is
-                     * sticky, hence already positioned: no `relative`, which
-                     * would fight the `sticky` class.
+                     * The glass is a pseudo-element bleeding out to the edges
+                     * of the content column (AppLayout's `<main>`, the nearest
+                     * `@container`), 1px short so the panel's ring still shows.
+                     * The bar itself is only as wide as the form, and cards
+                     * scrolling under it would otherwise show at its sides.
+                     * The bar is sticky, hence already positioned: no
+                     * `relative`, which would fight the `sticky` class.
                      */
-                    'before:absolute before:inset-y-0 before:-right-1 before:-left-1 before:-z-10 before:bg-[color-mix(in_srgb,var(--muted)_40%,var(--background))]',
-                    /*
-                     * A hint of depth under the divider, so rows passing beneath
-                     * dissolve rather than getting cut dead at the border.
-                     *
-                     * A gradient strip rather than a box-shadow: a shadow casts
-                     * in every direction, so it curled around the bar's ends and
-                     * left two smudges climbing its sides. This only ever falls
-                     * downward, and `inset-x-0` keeps it exactly as wide as the
-                     * divider it sits under — no bleed, unlike the backdrop
-                     * above, since below the bar the cards' own ring is meant to
-                     * be seen.
-                     *
-                     * top-full lands on the *padding* box, i.e. above the 1px
-                     * border, hence the +1px. pointer-events-none because it
-                     * overlays the top of whatever card is underneath.
-                     *
-                     * Only once the bar is stuck: at rest there is nothing
-                     * beneath it to cast onto and it would just be a smudge on
-                     * the page. Dark mode needs a much heavier value — this one
-                     * lands as black on near-black and vanishes.
-                     */
-                    'after:pointer-events-none after:absolute after:inset-x-0 after:top-[calc(100%+1px)] after:h-2 after:bg-[linear-gradient(to_bottom,rgb(0_0_0/0.05),transparent)] after:transition-opacity after:duration-200 motion-reduce:after:transition-none dark:after:bg-[linear-gradient(to_bottom,rgb(0_0_0/0.28),transparent)]',
-                    stuck ? 'after:opacity-100' : 'after:opacity-0',
-                    // Unpinned it slides up by exactly its own height, which
-                    // parks it behind the (opaque, z-30) header on mobile and
-                    // off the top of the viewport on desktop.
-                    pinned ? 'translate-y-0' : '-translate-y-full'
+                    'before:pointer-events-none before:absolute before:inset-y-0 before:right-[calc((100%_-_100cqw)/2_+_1px)] before:left-[calc((100%_-_100cqw)/2_+_1px)] before:-z-10',
+                    'before:bg-(--glass) before:shadow-[inset_0_-1px_0_var(--hairline)] before:backdrop-blur-[18px] before:backdrop-saturate-[170%]',
+                    'before:opacity-0 before:transition-opacity before:duration-200 data-stuck:before:opacity-100 motion-reduce:before:transition-none'
                 )}
             >
-                {/* basis-36 is the title's floor, not its width: it still grows
-                    to fill the row. Below that the flex line can't fit the
-                    actions, so they wrap to their own row instead of crushing
-                    the title — one row on a phone, two on a 320px screen,
-                    without a breakpoint guess. */}
-                <div className={'min-w-0 grow basis-36'}>
-                    <h1 className={'text-lg font-semibold tracking-tight'}>
-                        {title}
-                    </h1>
-                    {/* Hidden below sm: on a phone this orienting line just
-                        squeezes the title against the actions, and the bar is
-                        sticky, so every row it costs is permanent. */}
-                    {subtitle && (
-                        <div
-                            className={
-                                'text-muted-foreground hidden text-sm sm:block'
-                            }
-                        >
-                            {subtitle}
-                        </div>
+                <h1
+                    className={cn(
+                        'text-foreground text-figure sm:text-heading min-w-0 flex-1 truncate font-medium',
+                        // Down to 14px once stuck. The size itself moves rather
+                        // than a scale, so a title cut short on a phone gets
+                        // the room back as it shrinks.
+                        'group-data-stuck/toolbar:text-sm group-data-stuck/toolbar:tracking-normal',
+                        'ease-drawer transition-[font-size,line-height,letter-spacing] duration-200 motion-reduce:transition-none'
                     )}
-                </div>
-                <div className={'ml-auto flex shrink-0 items-center gap-2'}>
+                >
+                    {title}
+                </h1>
+                <div className={'flex shrink-0 items-center gap-2'}>
                     {actions}
                 </div>
             </div>

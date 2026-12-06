@@ -3,11 +3,12 @@ import AuditEntryRow from '@/features/audit/components/AuditEntryRow.tsx'
 import { cn } from '@/utils'
 import { IconHistory } from '@tabler/icons-react'
 
+import { Card, CardContent, CardRow } from '@/components/ui/Card'
+import { PaginationFooter } from '@/components/ui/DataTable'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import LengthAwarePaginator from '@/components/ui/Pagination/LengthAwarePaginator.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 interface Props {
@@ -41,16 +42,26 @@ const AuditFeed = ({
     // `isError && !data` rather than `isError`: a background refetch that fails should not throw
     // away a page the reader is already looking at.
     if (isError && !data) {
-        return <CollectionErrorState onRetry={onRetry} />
+        return (
+            <Card>
+                <CardContent>
+                    <CollectionErrorState onRetry={onRetry} />
+                </CardContent>
+            </Card>
+        )
     }
 
     if (isLoading && !data) {
         return (
-            <div className={'flex flex-col gap-2'}>
-                {Array.from({ length: 5 }).map((_, index) => (
-                    <Skeleton key={index} className={'h-14 w-full'} />
-                ))}
-            </div>
+            <Card>
+                <CardContent variant={'rows'}>
+                    {Array.from({ length: 5 }).map((_, index) => (
+                        <CardRow key={index} className={'min-h-14'}>
+                            <Skeleton className={'h-8 w-full'} />
+                        </CardRow>
+                    ))}
+                </CardContent>
+            </Card>
         )
     }
 
@@ -64,31 +75,34 @@ const AuditFeed = ({
         )
     }
 
+    // One line per event in the white card, paging in the tray under it (Audit board).
     return (
-        <LengthAwarePaginator
-            page={page}
-            data={data}
-            onPageChange={onPageChange}
-        >
-            {({ items }: { items: AuditEntry[] }) => (
-                <div
-                    className={cn(
-                        'flex flex-col gap-2',
-                        // Dimmed rather than replaced while the next page loads, so the reader
-                        // keeps their place instead of watching the list disappear.
-                        isLoading && 'opacity-60 transition-opacity'
-                    )}
-                >
-                    {items.map(entry => (
-                        <AuditEntryRow
-                            key={entry.id}
-                            entry={entry}
-                            showSubject={showSubject}
-                        />
-                    ))}
-                </div>
-            )}
-        </LengthAwarePaginator>
+        <Card>
+            <CardContent
+                variant={'rows'}
+                role={'list'}
+                className={cn(
+                    // Dimmed rather than replaced while the next page loads, so the reader
+                    // keeps their place instead of watching the list disappear.
+                    isLoading && 'opacity-60 transition-opacity'
+                )}
+            >
+                {data.items.map((entry: AuditEntry) => (
+                    <AuditEntryRow
+                        key={entry.id}
+                        entry={entry}
+                        showSubject={showSubject}
+                    />
+                ))}
+            </CardContent>
+            <PaginationFooter
+                page={page}
+                perPage={data.pagination.perPage}
+                total={data.pagination.total}
+                pageCount={data.pagination.totalPages}
+                onPageChange={onPageChange}
+            />
+        </Card>
     )
 }
 

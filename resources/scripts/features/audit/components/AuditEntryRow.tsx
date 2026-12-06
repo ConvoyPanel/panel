@@ -47,7 +47,7 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
     const Icon = ACTOR_ICON[entry.actor.type] ?? IconUserQuestion
 
     return (
-        <Item variant={'muted'} size={'sm'}>
+        <Item size={'sm'} className={'rounded-none'}>
             <ItemMedia variant={'icon'}>
                 <Icon />
             </ItemMedia>
@@ -56,7 +56,7 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                     <span className={'font-medium'}>{entry.actor.label}</span>{' '}
                     <span className={'text-muted-foreground'}>{verb}</span>
                     {detail && (
-                        <Badge variant={'secondary'} className={'ml-1'}>
+                        <Badge variant={'neutral'} className={'ml-1'}>
                             {detail}
                         </Badge>
                     )}

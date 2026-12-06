@@ -29,15 +29,13 @@ const vlanTagSchema = z.preprocess(
 )
 
 // Entered in decimal MB/s and converted to bytes/s at submit, with -1 for
-// uncapped. The column still stores null for that, but the form itself never
-// holds a blank: an emptied field used to coerce to 0 and cap every NIC at
-// zero, so the sentinel is spelled out the way the backup limits spell theirs.
+// uncapped (the field's switch is off). The column still stores null for that,
+// but the form itself never holds a blank: an emptied field used to coerce to 0
+// and cap every NIC at zero, so the sentinel is kept the way the backup limits
+// keep theirs.
 const speedLimitSchema = z.coerce
     .number()
-    .refine(
-        value => value === -1 || value >= 1,
-        'Use -1 for uncapped, or at least 1 MB/s'
-    )
+    .refine(value => value === -1 || value >= 1, 'Must be at least 1 MB/s')
 
 const optionalAccountPasswordSchema = z.preprocess(
     value => (value === '' || value == null ? undefined : value),
@@ -47,7 +45,7 @@ const optionalAccountPasswordSchema = z.preprocess(
 const unlimitedOrNonNegative = z.coerce
     .number()
     .int()
-    .min(-1, 'Use -1 for unlimited')
+    .min(-1, 'Must be 0 or more')
 
 export const serverBuildSchema = refineOveragePenalty(
     z.object({

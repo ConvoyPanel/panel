@@ -6,10 +6,10 @@ import * as React from 'react'
 import { Separator } from '@/components/ui/Separator'
 
 /**
- * Item — a compact, self-contained row primitive (ported from the latest
- * shadcn `item`). The `muted` variant renders a rounded sub-panel inside a
- * Card, which is what gives cards visual depth instead of a flat divided list.
- * Values (radius, muted tint) come from the app's preset tokens.
+ * Item: a compact row primitive (ported from shadcn `item`). In a card's list
+ * use the default variant inside `CardContent variant='rows'`, which draws the
+ * hairlines between rows. `muted` is a panel-grey box of its own, for a row
+ * that stands alone on the page rather than in a card.
  */
 
 function ItemGroup({ className, ...props }: React.ComponentProps<'div'>) {
@@ -38,13 +38,13 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-    'group/item flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-accent/50',
+    'group/item rounded-card flex flex-wrap items-center border border-transparent text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-panel',
     {
         variants: {
             variant: {
                 default: 'bg-transparent',
                 outline: 'border-border',
-                muted: 'bg-muted/50',
+                muted: 'bg-panel',
             },
             size: {
                 default: 'gap-4 p-4',
@@ -87,8 +87,8 @@ const itemMediaVariants = cva(
         variants: {
             variant: {
                 default: 'bg-transparent',
-                icon: "size-8 rounded-sm border bg-muted [&_svg:not([class*='size-'])]:size-4",
-                image: 'size-10 overflow-hidden rounded-sm [&_img]:size-full [&_img]:object-cover',
+                icon: "rounded-tile bg-hover text-muted-foreground size-8 [&_svg:not([class*='size-'])]:size-4",
+                image: 'rounded-tile size-10 overflow-hidden [&_img]:size-full [&_img]:object-cover',
             },
         },
         defaultVariants: {

@@ -7,7 +7,7 @@ import { IconDisc, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -62,8 +62,10 @@ const ImageGroupSidebar = () => {
                             </div>
                         )}
                         {isError && !definitions ? (
-                            <Card className={'py-6'}>
-                                <CollectionErrorState onRetry={refetch} />
+                            <Card>
+                                <CardContent>
+                                    <CollectionErrorState onRetry={refetch} />
+                                </CardContent>
                             </Card>
                         ) : isLoading ? (
                             <div className={'flex flex-col gap-2'}>
@@ -78,26 +80,28 @@ const ImageGroupSidebar = () => {
                                     onClose={() => setIsCreating(false)}
                                 />
                             ) : (
-                                <Card className={'py-6'}>
-                                    <SimpleEmptyState
-                                        icon={IconDisc}
-                                        title={'No images'}
-                                        description={
-                                            'Add an image to make it available from this group.'
-                                        }
-                                        action={
-                                            <Button
-                                                onClick={() =>
-                                                    setIsCreating(true)
-                                                }
-                                            >
-                                                <IconPlus
-                                                    className={'size-4'}
-                                                />{' '}
-                                                New image
-                                            </Button>
-                                        }
-                                    />
+                                <Card>
+                                    <CardContent>
+                                        <SimpleEmptyState
+                                            icon={IconDisc}
+                                            title={'No images'}
+                                            description={
+                                                'Add an image to make it available from this group.'
+                                            }
+                                            action={
+                                                <Button
+                                                    onClick={() =>
+                                                        setIsCreating(true)
+                                                    }
+                                                >
+                                                    <IconPlus
+                                                        className={'size-4'}
+                                                    />{' '}
+                                                    New image
+                                                </Button>
+                                            }
+                                        />
+                                    </CardContent>
                                 </Card>
                             )
                         ) : (

@@ -14,7 +14,7 @@ import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -137,24 +137,22 @@ const Relays = () => {
                 <Skeleton className={'h-64'} />
             ) : (
                 <Card>
-                    <CardContent className={'p-0'}>
-                        <CardTable
-                            caption={'Relays'}
-                            rows={data?.items ?? []}
-                            rowKey={relay => String(relay.id)}
-                            columns={columns}
-                            empty={
-                                <SimpleEmptyState
-                                    icon={IconBroadcast}
-                                    title={'No relays'}
-                                    description={
-                                        'A relay carries console sessions for nodes that browsers cannot reach directly.'
-                                    }
-                                    action={addButton}
-                                />
-                            }
-                        />
-                    </CardContent>
+                    <CardTable
+                        caption={'Relays'}
+                        rows={data?.items ?? []}
+                        rowKey={relay => String(relay.id)}
+                        columns={columns}
+                        empty={
+                            <SimpleEmptyState
+                                icon={IconBroadcast}
+                                title={'No relays'}
+                                description={
+                                    'A relay carries console sessions for nodes that browsers cannot reach directly.'
+                                }
+                                action={addButton}
+                            />
+                        }
+                    />
                 </Card>
             )}
 

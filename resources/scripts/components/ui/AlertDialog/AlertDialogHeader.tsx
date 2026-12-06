@@ -6,10 +6,9 @@ const AlertDialogHeader = ({
     ...props
 }: HTMLAttributes<HTMLDivElement>) => (
     <div
-        className={cn(
-            'flex flex-col space-y-2 text-center sm:text-left',
-            className
-        )}
+        data-slot={'alert-dialog-header'}
+        // The question over what it costs, left-aligned at every width.
+        className={cn('flex flex-col gap-1', className)}
         {...props}
     />
 )

@@ -10,12 +10,33 @@ type CommandDialogProps = Omit<ComponentProps<typeof Dialog>, 'children'> & {
     children?: ReactNode
 }
 
+/**
+ * The command bar (Frost board): glass, radius 16 with a 6px inset, held near
+ * the top so the list grows downwards. The search row's hairline stops 4px
+ * short of each side, and rows are 40px with a 10px radius so a 24px icon
+ * tile fits. The scrim is a light frost rather than the dialogs' grey: the
+ * bar is a quick look, not a task that takes over the page.
+ */
 const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
     return (
         <Dialog {...props}>
-            <DialogContent className='overflow-hidden p-0'>
+            <DialogContent
+                placement={'top'}
+                surface={'glass'}
+                showCloseButton={false}
+                backdropClassName={
+                    'bg-[rgb(250_250_251/0.3)] backdrop-blur-[2px] dark:bg-black/30'
+                }
+                className={'overflow-hidden'}
+            >
                 <DialogTitle className='sr-only'>Command menu</DialogTitle>
-                <Command>{children}</Command>
+                <Command
+                    className={
+                        '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 [&_[data-slot=command-list]]:p-0'
+                    }
+                >
+                    {children}
+                </Command>
             </DialogContent>
         </Dialog>
     )

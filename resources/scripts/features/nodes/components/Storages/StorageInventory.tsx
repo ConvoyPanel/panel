@@ -7,7 +7,7 @@ import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge.tsx'
 import { buttonVariants } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { Item, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/Item'
 import { SegmentedProgressBar } from '@/components/ui/Progress'
 import {
@@ -108,27 +108,71 @@ const StorageInventory = ({ storages }: Props) => {
     })
 
     return (
-        <Card className='overflow-hidden'>
-            <div className='hidden @3xl:block'>
-                <Table>
-                    <TableHeader>
-                        <TableRow className='hover:bg-transparent'>
-                            <TableHead className='pl-4'>Storage</TableHead>
-                            <TableHead className='w-[18rem]'>Nodes</TableHead>
-                            <TableHead className='w-[18rem] pr-4'>
-                                Capacity
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody className='[&_tr:last-child]:border-0'>
-                        {ordered.map(storage => (
-                            <TableRow key={storage.id}>
-                                <TableCell className='max-w-0 py-3 pl-4 align-top'>
+        <Card>
+            <CardContent variant={'flush'} className={'overflow-hidden'}>
+                <div className='hidden @3xl:block'>
+                    <Table>
+                        <TableHeader>
+                            <TableRow className='hover:bg-transparent'>
+                                <TableHead className='pl-4'>Storage</TableHead>
+                                <TableHead className='w-[18rem]'>
+                                    Nodes
+                                </TableHead>
+                                <TableHead className='w-[18rem] pr-4'>
+                                    Capacity
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className='[&_tr:last-child]:border-0'>
+                            {ordered.map(storage => (
+                                <TableRow key={storage.id}>
+                                    <TableCell className='max-w-0 py-3 pl-4 align-top'>
+                                        <Link
+                                            className={cn(
+                                                buttonVariants({
+                                                    variant: 'link',
+                                                }),
+                                                'h-auto max-w-full min-w-0 justify-start p-0 font-semibold'
+                                            )}
+                                            to='/admin/storage/$storageId'
+                                            params={{
+                                                storageId: String(storage.id),
+                                            }}
+                                        >
+                                            <span className='truncate'>
+                                                {storage.displayName ??
+                                                    storage.name}
+                                            </span>
+                                        </Link>
+                                        <StorageSummary
+                                            storage={storage}
+                                            className='mt-0.5'
+                                        />
+                                    </TableCell>
+                                    <TableCell className='py-3 align-top'>
+                                        <Nodes storage={storage} />
+                                    </TableCell>
+                                    <TableCell className='py-3 pr-4 align-top'>
+                                        <Capacity storage={storage} />
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+
+                <ItemGroup className='@3xl:hidden'>
+                    {ordered.map(storage => (
+                        <Item
+                            key={storage.id}
+                            size='sm'
+                            className='border-b-border rounded-none last:border-b-transparent'
+                        >
+                            <ItemContent className='min-w-0 gap-1'>
+                                <ItemTitle className='w-full min-w-0'>
                                     <Link
                                         className={cn(
-                                            buttonVariants({
-                                                variant: 'link',
-                                            }),
+                                            buttonVariants({ variant: 'link' }),
                                             'h-auto max-w-full min-w-0 justify-start p-0 font-semibold'
                                         )}
                                         to='/admin/storage/$storageId'
@@ -141,54 +185,17 @@ const StorageInventory = ({ storages }: Props) => {
                                                 storage.name}
                                         </span>
                                     </Link>
-                                    <StorageSummary
-                                        storage={storage}
-                                        className='mt-0.5'
-                                    />
-                                </TableCell>
-                                <TableCell className='py-3 align-top'>
-                                    <Nodes storage={storage} />
-                                </TableCell>
-                                <TableCell className='py-3 pr-4 align-top'>
+                                </ItemTitle>
+                                <StorageSummary storage={storage} />
+                                <Nodes storage={storage} />
+                                <div className='mt-1 w-full'>
                                     <Capacity storage={storage} />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
-
-            <ItemGroup className='@3xl:hidden'>
-                {ordered.map(storage => (
-                    <Item
-                        key={storage.id}
-                        size='sm'
-                        className='border-b-border rounded-none last:border-b-transparent'
-                    >
-                        <ItemContent className='min-w-0 gap-1'>
-                            <ItemTitle className='w-full min-w-0'>
-                                <Link
-                                    className={cn(
-                                        buttonVariants({ variant: 'link' }),
-                                        'h-auto max-w-full min-w-0 justify-start p-0 font-semibold'
-                                    )}
-                                    to='/admin/storage/$storageId'
-                                    params={{ storageId: String(storage.id) }}
-                                >
-                                    <span className='truncate'>
-                                        {storage.displayName ?? storage.name}
-                                    </span>
-                                </Link>
-                            </ItemTitle>
-                            <StorageSummary storage={storage} />
-                            <Nodes storage={storage} />
-                            <div className='mt-1 w-full'>
-                                <Capacity storage={storage} />
-                            </div>
-                        </ItemContent>
-                    </Item>
-                ))}
-            </ItemGroup>
+                                </div>
+                            </ItemContent>
+                        </Item>
+                    ))}
+                </ItemGroup>
+            </CardContent>
         </Card>
     )
 }

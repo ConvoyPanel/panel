@@ -12,7 +12,7 @@ import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge.tsx'
 import { buttonVariants } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -191,62 +191,64 @@ const StorageList = ({ storages }: Props) => {
     })
 
     return (
-        <Card className='overflow-hidden'>
-            {/* Desktop: what it is on the left, how full it is on the right. */}
-            <div className='hidden @3xl:block'>
-                <Table>
-                    <TableHeader>
-                        <TableRow className='hover:bg-transparent'>
-                            <TableHead className='pl-4'>Storage</TableHead>
-                            <TableHead className='w-[22rem]'>
-                                Capacity
-                            </TableHead>
-                            <TableHead className='w-12 pr-4' />
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody className='[&_tr:last-child]:border-0'>
-                        {ordered.map(storage => (
-                            <TableRow key={storage.id}>
-                                <TableCell className='max-w-0 py-3 pl-4 align-top'>
-                                    <StorageName storage={storage} />
-                                    <StorageSummary
-                                        storage={storage}
-                                        className='mt-0.5'
-                                    />
-                                </TableCell>
-                                <TableCell className='py-3 align-top'>
-                                    <Capacity storage={storage} />
-                                </TableCell>
-                                <TableCell className='py-3 pr-4 align-top'>
-                                    <Actions>{menu(storage)}</Actions>
-                                </TableCell>
+        <Card>
+            <CardContent variant={'flush'} className={'overflow-hidden'}>
+                {/* Desktop: what it is on the left, how full it is on the right. */}
+                <div className='hidden @3xl:block'>
+                    <Table>
+                        <TableHeader>
+                            <TableRow className='hover:bg-transparent'>
+                                <TableHead className='pl-4'>Storage</TableHead>
+                                <TableHead className='w-[22rem]'>
+                                    Capacity
+                                </TableHead>
+                                <TableHead className='w-12 pr-4' />
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
+                        </TableHeader>
+                        <TableBody className='[&_tr:last-child]:border-0'>
+                            {ordered.map(storage => (
+                                <TableRow key={storage.id}>
+                                    <TableCell className='max-w-0 py-3 pl-4 align-top'>
+                                        <StorageName storage={storage} />
+                                        <StorageSummary
+                                            storage={storage}
+                                            className='mt-0.5'
+                                        />
+                                    </TableCell>
+                                    <TableCell className='py-3 align-top'>
+                                        <Capacity storage={storage} />
+                                    </TableCell>
+                                    <TableCell className='py-3 pr-4 align-top'>
+                                        <Actions>{menu(storage)}</Actions>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
 
-            {/* Narrow: the same two blocks stacked, as a divided list. */}
-            <ItemGroup className='@3xl:hidden'>
-                {ordered.map(storage => (
-                    <Item
-                        key={storage.id}
-                        size='sm'
-                        className='border-b-border rounded-none last:border-b-transparent'
-                    >
-                        <ItemContent className='min-w-0 gap-1'>
-                            <StorageName storage={storage} />
-                            <StorageSummary storage={storage} />
-                            <div className='mt-1 w-full'>
-                                <Capacity storage={storage} />
-                            </div>
-                        </ItemContent>
-                        <ItemActions>
-                            <Actions>{menu(storage)}</Actions>
-                        </ItemActions>
-                    </Item>
-                ))}
-            </ItemGroup>
+                {/* Narrow: the same two blocks stacked, as a divided list. */}
+                <ItemGroup className='@3xl:hidden'>
+                    {ordered.map(storage => (
+                        <Item
+                            key={storage.id}
+                            size='sm'
+                            className='border-b-border rounded-none last:border-b-transparent'
+                        >
+                            <ItemContent className='min-w-0 gap-1'>
+                                <StorageName storage={storage} />
+                                <StorageSummary storage={storage} />
+                                <div className='mt-1 w-full'>
+                                    <Capacity storage={storage} />
+                                </div>
+                            </ItemContent>
+                            <ItemActions>
+                                <Actions>{menu(storage)}</Actions>
+                            </ItemActions>
+                        </Item>
+                    ))}
+                </ItemGroup>
+            </CardContent>
         </Card>
     )
 }

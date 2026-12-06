@@ -3,7 +3,13 @@ import { ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
 
 interface Props {
     title: ReactNode
@@ -21,8 +27,8 @@ interface Props {
     /**
      * A meter for the value above it, drawn in the rail.
      *
-     * Deliberately not a `CardFooter`: that is `border-t bg-muted/50` and
-     * rules the bar off from the number it measures. The rail sits closer to
+     * Deliberately not a `CardFooter`: that sits in the tray, under the
+     * card, apart from the number it measures. The rail sits closer to
      * the figure than the old in-flow bar did, and costs the tile no height.
      */
     meter?: ReactNode
@@ -35,7 +41,7 @@ interface Props {
     /**
      * Tighter padding for a dense row.
      *
-     * The default sizing (`@sm:p-6`) is set for the two-up rows on the server
+     * The default sizing (`@sm:px-5`) is set for the two-up rows on the server
      * overview. A five-up row makes each tile ~180px wide, and at that width the roomier
      * padding is more of the card's height than the number it is wrapping. Same shell, same
      * type scale -- only the padding moves, and only where the row asks for it.
@@ -72,64 +78,47 @@ const StatisticCard = ({
     className,
 }: Props) => {
     return (
-        <Card
-            className={cn(
-                'flex flex-col',
-                /* Positioned and clipped, so the rail can be laid over the
-                   card's own bottom edge and follow its rounded corners. */
-                (trend || meter) && 'relative overflow-hidden',
-                className
-            )}
-        >
-            <CardHeader
-                className={cn(
-                    'flex flex-row items-center justify-between space-y-0 p-4 pb-2',
-                    /* Roomy through the two-up rows, tight again at the
-                       five-up one: past @5xl the tiles are ~180px, and at that
-                       width the padding was more of the card's height than the
-                       reading it wraps. */
-                    !compact && '@sm:p-6 @sm:pb-2 @5xl:p-4 @5xl:pb-2'
-                )}
-            >
-                <CardTitle className='text-label text-xs font-medium @sm:text-sm'>
-                    {title}
-                </CardTitle>
-                <Icon className='text-muted-foreground h-4 w-4 shrink-0' />
+        <Card className={className}>
+            <CardHeader>
+                <CardTitle>{title}</CardTitle>
+                <CardAction>
+                    <Icon className='text-faint size-4 shrink-0' />
+                </CardAction>
             </CardHeader>
             <CardContent
                 className={cn(
-                    /* The bottom padding is the rail, and it is the same on
-                       every tile whether or not anything is drawn in it. Deep
-                       enough that a bar sits clear of both the caption above
-                       it and the card's own edge below -- the spacing the
-                       in-flow meter used to get from `mt-3` and the card's
-                       padding. */
-                    'flex flex-1 flex-col p-4 pt-0 pb-8',
-                    !compact && '@sm:px-6 @5xl:px-4'
+                    /* Positioned and clipped, so the rail can be laid over
+                       the card's own bottom edge and follow its rounded
+                       corners. The bottom padding is the rail, the same on
+                       every tile whether or not anything is drawn in it. */
+                    'relative flex flex-col overflow-hidden pb-8',
+                    !compact && '@sm:px-5 @5xl:px-4'
                 )}
             >
                 {children}
                 {context && (
-                    <p className='text-muted-foreground mt-auto truncate pt-1 text-xs tabular-nums'>
+                    <p className='text-muted-foreground text-hint mt-auto truncate pt-1 tabular-nums'>
                         {context}
                     </p>
                 )}
-            </CardContent>
 
-            {trend && (
-                <div className={cn(RAIL, 'pointer-events-none')}>{trend}</div>
-            )}
-            {meter && (
-                <div
-                    className={cn(
-                        RAIL,
-                        'flex items-center px-4',
-                        !compact && '@sm:px-6 @5xl:px-4'
-                    )}
-                >
-                    {meter}
-                </div>
-            )}
+                {trend && (
+                    <div className={cn(RAIL, 'pointer-events-none')}>
+                        {trend}
+                    </div>
+                )}
+                {meter && (
+                    <div
+                        className={cn(
+                            RAIL,
+                            'flex items-center px-4',
+                            !compact && '@sm:px-5 @5xl:px-4'
+                        )}
+                    >
+                        {meter}
+                    </div>
+                )}
+            </CardContent>
         </Card>
     )
 }

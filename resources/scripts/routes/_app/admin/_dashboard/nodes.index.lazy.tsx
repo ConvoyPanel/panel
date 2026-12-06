@@ -10,6 +10,7 @@ import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 
+import { Tag } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import {
@@ -34,14 +35,7 @@ const NodeTags = ({ tags }: { tags: string[] }) =>
     tags.length === 0 ? null : (
         <span className={'flex flex-wrap gap-1'}>
             {tags.map(tag => (
-                <span
-                    key={tag}
-                    className={
-                        'bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs font-medium'
-                    }
-                >
-                    {tag}
-                </span>
+                <Tag key={tag}>{tag}</Tag>
             ))}
         </span>
     )

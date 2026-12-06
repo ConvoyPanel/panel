@@ -15,7 +15,7 @@ import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -143,24 +143,22 @@ const Provisioners = () => {
                 <Skeleton className={'h-64'} />
             ) : (
                 <Card>
-                    <CardContent className={'p-0'}>
-                        <CardTable
-                            caption={'Provisioners'}
-                            rows={provisioners ?? []}
-                            rowKey={provisioner => provisioner.uuid}
-                            columns={columns}
-                            empty={
-                                <SimpleEmptyState
-                                    icon={IconTerminal2}
-                                    title={'No provisioners'}
-                                    description={
-                                        'Add a script, then attach it to an image.'
-                                    }
-                                    action={addButton}
-                                />
-                            }
-                        />
-                    </CardContent>
+                    <CardTable
+                        caption={'Provisioners'}
+                        rows={provisioners ?? []}
+                        rowKey={provisioner => provisioner.uuid}
+                        columns={columns}
+                        empty={
+                            <SimpleEmptyState
+                                icon={IconTerminal2}
+                                title={'No provisioners'}
+                                description={
+                                    'Add a script, then attach it to an image.'
+                                }
+                                action={addButton}
+                            />
+                        }
+                    />
                 </Card>
             )}
 

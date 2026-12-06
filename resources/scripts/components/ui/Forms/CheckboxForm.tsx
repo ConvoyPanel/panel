@@ -2,6 +2,7 @@ import { cn } from '@/utils'
 import { HTMLAttributes, ReactNode } from 'react'
 
 import { Checkbox, CheckboxProps } from '@/components/ui/Checkbox'
+import { choiceCard } from '@/components/ui/Field/field-styles.ts'
 import {
     FormControl,
     FormDescription,
@@ -19,6 +20,12 @@ interface Props extends CheckboxProps {
     formItemProps?: HTMLAttributes<HTMLDivElement>
 }
 
+/**
+ * A yes-or-no question inside a form or a wizard, as a boxed card: checkbox,
+ * then the label at 14px medium and an optional hint (Components board,
+ * "Choices in a form"). The card firms up once checked. In a settings card use
+ * `SwitchRow` instead.
+ */
 const CheckboxForm = ({
     name,
     label,
@@ -35,13 +42,15 @@ const CheckboxForm = ({
                 <FormItem
                     {...formItemProps}
                     className={cn(
-                        'flex-row items-start gap-3 rounded-lg border p-3 shadow-xs',
+                        choiceCard,
+                        'flex-row items-start gap-2.5 px-3 py-[11px]',
                         formItemProps?.className
                     )}
                 >
                     <FormControl>
                         <Checkbox
                             {...props}
+                            className={cn('mt-0.5', props.className)}
                             // Never pass `undefined`: Base UI latches
                             // controlled-ness on the first render, so a field
                             // whose form has no `defaultValues` would stay
@@ -51,8 +60,10 @@ const CheckboxForm = ({
                             disabled={disabled || formState.isSubmitting}
                         />
                     </FormControl>
-                    <div className='flex flex-col gap-1 leading-none'>
-                        {label && <FormLabel>{label}</FormLabel>}
+                    <div className='flex min-w-0 flex-col gap-0.5'>
+                        {label && (
+                            <FormLabel className={'text-sm'}>{label}</FormLabel>
+                        )}
                         {description && (
                             <FormDescription>{description}</FormDescription>
                         )}

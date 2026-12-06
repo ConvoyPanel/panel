@@ -8,7 +8,7 @@ import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts
 import { IconWifiOff } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -41,8 +41,10 @@ function NodeNetwork() {
             <VlanFormModal mode={'edit'} />
             <DeleteVlanModal />
             {isError && !interfaces ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
                 <div className={'flex flex-col gap-2 @md:gap-4'}>
@@ -51,28 +53,32 @@ function NodeNetwork() {
                     ))}
                 </div>
             ) : interfaces?.length === 0 ? (
-                <Card className={'py-6'}>
-                    <SimpleEmptyState
-                        icon={IconWifiOff}
-                        title={'No network interfaces'}
-                        description={
-                            'Add a network interface to connect servers on this node.'
-                        }
-                        action={<CreateNetworkModal />}
-                    />
+                <Card>
+                    <CardContent>
+                        <SimpleEmptyState
+                            icon={IconWifiOff}
+                            title={'No network interfaces'}
+                            description={
+                                'Add a network interface to connect servers on this node.'
+                            }
+                            action={<CreateNetworkModal />}
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 // Framed rather than a stack of cards: a node usually has one
                 // or two interfaces, and one card per interface makes a page of
                 // mostly padding. The frame owns the rows, so the list reads as
                 // one object whether it holds one bridge or fifteen.
-                <Card className={'divide-y py-0'}>
-                    {interfaces?.map(networkInterface => (
-                        <NetworkInterfaceCard
-                            key={networkInterface.id}
-                            interface={networkInterface}
-                        />
-                    ))}
+                <Card>
+                    <CardContent variant={'flush'} className={'divide-y'}>
+                        {interfaces?.map(networkInterface => (
+                            <NetworkInterfaceCard
+                                key={networkInterface.id}
+                                interface={networkInterface}
+                            />
+                        ))}
+                    </CardContent>
                 </Card>
             )}
         </>

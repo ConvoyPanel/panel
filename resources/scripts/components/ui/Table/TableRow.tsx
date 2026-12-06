@@ -7,8 +7,9 @@ const TableRow = forwardRef<
 >(({ className, ...props }, ref) => (
     <tr
         ref={ref}
+        data-slot='table-row'
         className={cn(
-            'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted',
+            'hover:bg-panel border-b transition-colors data-[state=selected]:bg-[color-mix(in_srgb,var(--focus)_5%,var(--card))]',
             className
         )}
         {...props}

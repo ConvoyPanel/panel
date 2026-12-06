@@ -46,9 +46,9 @@ interface AttentionItem {
 }
 
 const iconWrapClass: Record<ItemTone, string> = {
-    alert: 'bg-destructive/10 text-destructive',
-    neutral: 'bg-muted text-foreground',
-    setup: 'bg-primary/10 text-primary',
+    alert: 'bg-danger-tint text-danger-text',
+    neutral: 'bg-hover text-muted-foreground',
+    setup: 'bg-info-tint text-info-text',
 }
 
 const ActionLink = ({
@@ -77,7 +77,7 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
             <ItemMedia>
                 <span
                     className={cn(
-                        'grid size-8 shrink-0 place-items-center rounded-lg',
+                        'rounded-tile grid size-8 shrink-0 place-items-center',
                         iconWrapClass[item.tone]
                     )}
                 >
@@ -90,7 +90,7 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
                 <ItemTitle className='w-full min-w-0'>
                     <span className='truncate'>{item.title}</span>
                 </ItemTitle>
-                <ItemDescription className='block truncate text-nowrap text-xs'>
+                <ItemDescription className='block truncate text-xs text-nowrap'>
                     {item.description}
                 </ItemDescription>
             </ItemContent>
@@ -174,9 +174,7 @@ const deriveAttention = (
             icon: IconCircleArrowUp,
             title: `Convoy ${update.latestVersion} is available`,
             description: `This panel is running ${update.currentVersion}.`,
-            action: (
-                <ActionLink to='/admin/settings/updates'>View</ActionLink>
-            ),
+            action: <ActionLink to='/admin/settings/updates'>View</ActionLink>,
         })
     }
 
@@ -250,14 +248,13 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
     const title = isFresh ? 'Finish setup' : 'Needs attention'
 
     return (
-        <Card className='flex flex-col'>
-            <CardHeader className='p-5 pb-2'>
-                <CardTitle className='text-base'>{title}</CardTitle>
+        <Card>
+            <CardHeader>
+                <CardTitle>{title}</CardTitle>
             </CardHeader>
-            <CardContent className='flex flex-1 flex-col p-5 pt-0'>
+            <CardContent className='flex flex-col'>
                 {items.length === 0 ? (
                     <SimpleEmptyState
-                        className='p-0'
                         icon={IconCheck}
                         title='All clear'
                         description='No failed servers, backups, or capacity warnings.'

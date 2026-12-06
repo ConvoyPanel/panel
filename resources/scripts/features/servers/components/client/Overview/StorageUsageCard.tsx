@@ -74,6 +74,7 @@ const StorageUsageCard = () => {
                     <LinearProgressBar
                         value={usedPercent}
                         aria-label={`${usedPercent.toFixed(2)}% of your storage is used`}
+                        indicatorClassName='bg-chart-disk'
                     />
                 )
             }

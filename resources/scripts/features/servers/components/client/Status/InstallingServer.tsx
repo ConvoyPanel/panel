@@ -464,7 +464,10 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
 
                 {isFailed && (
                     <CardFooter className={'justify-end'}>
-                        <Button onClick={handleRetry} variant={'destructive'}>
+                        <Button
+                            onClick={handleRetry}
+                            variant={'destructiveOutline'}
+                        >
                             Retry installation
                         </Button>
                     </CardFooter>

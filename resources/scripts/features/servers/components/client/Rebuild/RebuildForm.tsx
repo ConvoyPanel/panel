@@ -242,7 +242,7 @@ const RebuildForm = ({ server }: Props) => {
                         </FieldGroup>
                     </CardContent>
                     <CardFooter className={'justify-end gap-2'}>
-                        <FormButton variant={'destructive'}>
+                        <FormButton variant={'destructiveOutline'}>
                             Erase disk and install
                         </FormButton>
                     </CardFooter>

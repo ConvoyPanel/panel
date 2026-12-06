@@ -74,7 +74,7 @@ function UserServers() {
                     {/* Separate from power state, not a value of it -- a suspended server can be
                         running, and the tile above counts these. */}
                     {cell.row.original.suspendedAt && (
-                        <Badge variant={'destructive'}>Suspended</Badge>
+                        <Badge variant={'warning'}>Suspended</Badge>
                     )}
                 </span>
             ),
@@ -97,7 +97,9 @@ function UserServers() {
             accessorKey: 'cpu',
             meta: { skeletonWidth: '2rem' },
             cell: ({ cell }) => (
-                <span className={'tabular-nums'}>{cell.getValue<number>()}</span>
+                <span className={'tabular-nums'}>
+                    {cell.getValue<number>()}
+                </span>
             ),
         },
         {
@@ -161,9 +163,11 @@ function UserServers() {
                                     >
                                         {server.name}
                                     </Link>
-                                    <PowerStateBadge state={server.powerState} />
+                                    <PowerStateBadge
+                                        state={server.powerState}
+                                    />
                                     {server.suspendedAt && (
-                                        <Badge variant={'destructive'}>
+                                        <Badge variant={'warning'}>
                                             Suspended
                                         </Badge>
                                     )}

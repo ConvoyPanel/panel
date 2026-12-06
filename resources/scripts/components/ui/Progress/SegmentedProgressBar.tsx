@@ -15,6 +15,12 @@ export interface Segment {
     label: string
 }
 
+/**
+ * A meter made of several fills laid end to end (storage by content type,
+ * addresses by state). Same 4px track as `LinearProgressBar`. Each segment
+ * passes its own colour, a series colour or a status colour as a CSS value
+ * (`var(--chart-disk)`).
+ */
 interface SegmentedProgressBarProps extends Omit<Progress.Root.Props, 'value'> {
     segments: Segment[]
     value?: number | null
@@ -35,7 +41,7 @@ const SegmentedProgressBar = forwardRef<
             ref={ref}
             value={value ?? total}
             className={cn(
-                'bg-primary/10 relative h-2 w-full overflow-hidden rounded-full',
+                'bg-segment relative h-1 w-full overflow-hidden rounded-[2px]',
                 className
             )}
             {...props}
@@ -53,7 +59,7 @@ const SegmentedProgressBar = forwardRef<
                         <Tooltip key={index}>
                             <TooltipTrigger asChild>
                                 <Progress.Indicator
-                                    className='absolute h-full transition-all'
+                                    className='absolute h-full transition-[left,width] duration-500 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none'
                                     style={{
                                         left: `${start}%`,
                                         width: `${width}%`,

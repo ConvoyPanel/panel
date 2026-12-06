@@ -5,7 +5,7 @@ import { IconServerOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -29,26 +29,33 @@ function Dashboard() {
         <>
             <Heading>My Servers</Heading>
             {isError && !data ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
                 <ItemGroup className={'gap-3'}>
                     {/* Sized to the real row (py-3 around a title + hostname),
                         so the list doesn't jump when the data lands. */}
                     {Array.from({ length: 4 }).map((_, index) => (
-                        <Skeleton key={index} className={'h-[4.25rem] w-full'} />
+                        <Skeleton
+                            key={index}
+                            className={'h-[4.25rem] w-full'}
+                        />
                     ))}
                 </ItemGroup>
             ) : !data || data.items.length === 0 ? (
-                <Card className={'py-6'}>
-                    <SimpleEmptyState
-                        icon={IconServerOff}
-                        title={'No servers'}
-                        description={
-                            'Servers assigned to your account will appear here.'
-                        }
-                    />
+                <Card>
+                    <CardContent>
+                        <SimpleEmptyState
+                            icon={IconServerOff}
+                            title={'No servers'}
+                            description={
+                                'Servers assigned to your account will appear here.'
+                            }
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <LengthAwarePaginator

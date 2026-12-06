@@ -12,11 +12,7 @@ import { useState } from 'react'
 
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
-import {
-    Alert,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
@@ -192,6 +188,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                     <LinearProgressBar
                                         value={liveStatus.cpuUsage * 100}
                                         aria-label='CPU usage'
+                                        indicatorClassName='bg-chart-cpu'
                                     />
                                 </div>
                                 <div className='space-y-2'>
@@ -215,6 +212,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                             liveStatus.memory.total
                                         )}
                                         aria-label='Memory usage'
+                                        indicatorClassName='bg-chart-memory'
                                     />
                                 </div>
                                 <dl className='grid grid-cols-2 gap-y-3 text-sm'>
@@ -293,6 +291,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                     <LinearProgressBar
                                         value={allocationPercent}
                                         aria-label='Committed memory allocation'
+                                        indicatorClassName='bg-chart-memory'
                                     />
                                 </div>
                                 <dl className='grid grid-cols-2 gap-y-3 text-sm'>
