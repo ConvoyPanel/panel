@@ -79,12 +79,15 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
     }
 
     /*
-     * Thin and deduplicating backends get one block rather than a breakdown.
-     * Their per-consumer figures are provisioned sizes, so laying them across a
-     * bar scaled to physical bytes would overflow it -- and on a PBS datastore
-     * the two quantities are not even the same kind of thing.
+     * One block rather than a breakdown whenever the per-consumer figures do
+     * not fit inside what is written. They are provisioned sizes, so laying
+     * them across a bar scaled to physical bytes overflows it and paints the
+     * bar full at any usage. Thin and deduplicating backends always get the
+     * block -- on a PBS datastore the two quantities are not even the same
+     * kind of thing. A `dir` or NFS store gets it once its sparse qcow2 and
+     * raw images are promised more than they have written.
      */
-    if (storage.isThin) {
+    if (storage.isThin || committed > used) {
         return {
             ...base,
             known: true,

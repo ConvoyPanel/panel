@@ -42,10 +42,12 @@ const SegmentedProgressBar = forwardRef<
         >
             <TooltipProvider>
                 {segments.map((segment, index) => {
-                    const start = accumulated
-                    accumulated += segment.value
-                    const width = segment.value
-                    const startPosition = start
+                    // Clipped to the track, so segments that add up to more
+                    // than 100% cannot paint over the ones after them or
+                    // past the end. The tooltip keeps the real figure.
+                    const start = Math.min(accumulated, 100)
+                    accumulated += Math.max(0, segment.value)
+                    const width = Math.min(accumulated, 100) - start
 
                     return (
                         <Tooltip key={index}>
@@ -53,7 +55,7 @@ const SegmentedProgressBar = forwardRef<
                                 <Progress.Indicator
                                     className='absolute h-full transition-all'
                                     style={{
-                                        left: `${startPosition}%`,
+                                        left: `${start}%`,
                                         width: `${width}%`,
                                         backgroundColor: segment.color,
                                     }}
