@@ -514,10 +514,14 @@ const IsoArt = ({ scene, scale = 1, className, ...props }: IsoArtProps) => (
 )
 
 /*
- * The scenes empty states use: one object each, told apart by its shape or by
- * what is cut into or raised on its top. Built once at module load; they are
- * static. All are drawn at the board's 1.15 and kept to about the footprint
- * of `stack`, so empty states stay the same size from page to page.
+ * The scenes empty states use. Each is one object, told apart by its shape or
+ * by what is cut into or raised on its top. Where the empty state asks you to
+ * add something, a ghost shows the thing to add, placed differently in each
+ * scene: on top, beside, in a free slot, at the end of an arrow.
+ *
+ * Built once at module load; they are static. All are drawn at the board's
+ * 1.15 and kept to about the footprint of `stack` (up to about 140 wide with
+ * a ghost beside), so empty states stay the same size from page to page.
  */
 
 const K = 1.15
@@ -542,6 +546,15 @@ const circle = (cx: number, cy: number, r: number, n = 48) =>
 
 /** Ground points lifted to height `z`. */
 const at = (pts: Point2[], z: number) => pts.map(([x, y]): Point3 => [x, y, z])
+
+/**
+ * Lays a flat drawing on the ground centred on (cx, cy) along the ground's own
+ * axes, as print on a tile's top reads: u runs up and to the right across the
+ * screen, v up and to the left. For marks that belong to the surface, such as
+ * text, rather than ones that face the viewer.
+ */
+const lying = (cx: number, cy: number, pts: Point2[]) =>
+    pts.map(([u, v]): Point2 => [cx - v, cy - u])
 
 /**
  * Lays a flat drawing on the ground centred on (cx, cy), its u running right
@@ -878,10 +891,9 @@ const peopleScene = buildIsoScene(K, ({ slab, extrude }) => {
 })
 
 /**
- * A chain link lying flat, and a dashed one joining it. Each is cut along its
- * length into a far and a near half, so the halves can be drawn in turn and
- * each link passes over the other once: far solid, far dashed, near dashed,
- * near solid.
+ * Two chain links lying flat, each passing over the other once. Each is cut
+ * along its length into a far and a near half, so the halves can be drawn
+ * in turn: far A, far B, near B, near A.
  */
 const linkScene = buildIsoScene(K, ({ extrude }) => {
     const half = (cx: number, near: boolean): Point2[] => {
@@ -897,9 +909,8 @@ const linkScene = buildIsoScene(K, ({ extrude }) => {
     const cut = (p: Point2, q: Point2) =>
         Math.abs(p[1] - 32) < 1e-6 && Math.abs(q[1] - 32) < 1e-6
     extrude(half(26, false), 0, 8, { cut })
-    const ghost = { cut, ghost: true, feet: false }
-    extrude(half(58, false), 0, 8, ghost)
-    extrude(half(58, true), 0, 8, ghost)
+    extrude(half(58, false), 0, 8, { cut })
+    extrude(half(58, true), 0, 8, { cut })
     extrude(half(26, true), 0, 8, { cut })
 })
 
@@ -997,45 +1008,29 @@ const templateScene = buildIsoScene(K, ({ slab, path }) => {
     for (const [x, y] of knobs) slab(x - 5, y - 5, 10, 10, 10, 5, 5)
 })
 
-/** A tile with a prompt raised on it. */
+/**
+ * A tile with a prompt raised on it, ">" then "_", printed along the tile's
+ * edges so it reads up and to the right. The chevron is narrower than 90
+ * degrees: a right angle lying along these axes projects to an L.
+ */
 const terminalScene = buildIsoScene(K, ({ slab, extrude }) => {
     slab(0, 0, 0, 64, 64, 10, 14)
-    extrude(
-        facing(
-            32,
-            32,
-            rounded(
-                [
-                    [-20, 12],
-                    [-12, 12],
-                    [0, 0],
-                    [-12, -12],
-                    [-20, -12],
-                    [-8, 0],
-                ],
-                1.5
-            )
-        ),
-        10,
-        3
-    )
-    extrude(
-        facing(
-            32,
-            32,
-            rounded(
-                [
-                    [4, -12],
-                    [20, -12],
-                    [20, -6],
-                    [4, -6],
-                ],
-                1.5
-            )
-        ),
-        10,
-        3
-    )
+    const chevron: Point2[] = [
+        [-19, 10],
+        [-12, 10],
+        [-1, 0],
+        [-12, -10],
+        [-19, -10],
+        [-8, 0],
+    ]
+    const underscore: Point2[] = [
+        [3, -10],
+        [19, -10],
+        [19, -5],
+        [3, -5],
+    ]
+    extrude(lying(32, 32, rounded(chevron, 1.2)), 10, 3)
+    extrude(lying(32, 32, rounded(underscore, 1.2)), 10, 3)
 })
 
 export const isoScenes = {
