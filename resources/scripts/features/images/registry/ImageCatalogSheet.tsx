@@ -90,7 +90,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
     const { mutateAsync, isPending, variables } = useMutation({
         mutationFn: (template: RegistryTemplate) =>
             importRegistryTemplates([template.slug]),
-        onSuccess: async results => {
+        onSuccess: async (results, template) => {
             await Promise.all([
                 queryClient.invalidateQueries({
                     queryKey: imageGroupQueries.lists(),
@@ -102,10 +102,14 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
 
             const result = results[0]
 
+            // Named by its build date: the catalogue publishes no version,
+            // and the panel's own build count means nothing outside it.
             toast.add({
-                title: result?.created
-                    ? `Imported build ${result.version}`
-                    : 'This build is already here',
+                title: !result?.created
+                    ? 'This build is already here'
+                    : template.builtAt
+                      ? `Imported the build from ${format(new Date(template.builtAt), 'd MMM yyyy')}`
+                      : `Imported ${template.display}`,
                 type: 'success',
             })
         },

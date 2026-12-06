@@ -71,9 +71,7 @@ test('importing an entry once creates one version', async ({ page }) => {
     const { sheet, result } = await importFromSheet(page, 'Debian 13')
 
     expect(result.created).toBe(true)
-    await expect(
-        page.getByText(`Imported build ${result.version}`)
-    ).toBeVisible()
+    await expect(page.getByText(/^Imported the build from /)).toBeVisible()
 
     // An imported entry is checked off and loses its Import button.
     const debian = row(sheet, 'Debian 13')
