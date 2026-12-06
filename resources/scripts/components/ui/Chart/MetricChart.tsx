@@ -4,6 +4,7 @@ import {
     type PointerEvent,
     type ReactNode,
     memo,
+    useContext,
     useMemo,
     useState,
 } from 'react'
@@ -11,6 +12,7 @@ import {
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 import type { ChartAxis } from './axis.ts'
+import { ChartHoverContext } from './hover.ts'
 
 export interface MetricChartSeries {
     /** Names the series in the legend and the readout. */
@@ -96,6 +98,32 @@ const downsample = (timestamps: Date[], series: number[][]): Prepared => {
 
 const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1)
 
+/**
+ * The sample closest to `time`, or `null` when `time` falls more than half a
+ * step outside the samples (another chart in the grid covers a longer span).
+ */
+const nearestIndex = (timestamps: Date[], time: number) => {
+    const last = timestamps.length - 1
+    const first = timestamps[0].getTime()
+    const end = timestamps[last].getTime()
+    const half = (end - first) / last / 2
+
+    if (time < first - half || time > end + half) return null
+
+    let low = 0
+    let high = last
+    while (low < high) {
+        const mid = (low + high) >> 1
+        if (timestamps[mid].getTime() < time) low = mid + 1
+        else high = mid
+    }
+
+    return low > 0 &&
+        time - timestamps[low - 1].getTime() < timestamps[low].getTime() - time
+        ? low - 1
+        : low
+}
+
 const paths = (values: number[], max: number) => {
     const last = values.length - 1
     const x = (index: number) => ((index / last) * VIEW_W).toFixed(1)
@@ -137,7 +165,7 @@ const timeLabelIndexes = (count: number) =>
  *
  * The cell has no surface of its own: put cells in a `ChartGrid` inside a
  * `CardContent variant='flush'`. Hovering the plot shows the values at that
- * moment. A new set of samples with the same shape eases into place over
+ * moment, in every chart of the grid at once. A new set of samples with the same shape eases into place over
  * 500ms (Motion board, "Meters retarget"); under reduced motion it snaps.
  */
 const MetricChart = ({
@@ -158,7 +186,11 @@ const MetricChart = ({
     className,
 }: MetricChartProps) => {
     const height = plotHeights[size]
-    const [hover, setHover] = useState<number | null>(null)
+    // Inside a `ChartGrid` the hovered moment is shared with the other charts.
+    const shared = useContext(ChartHoverContext)
+    const [ownHover, setOwnHover] = useState<number | null>(null)
+    const hoverTime = shared ? shared.time : ownHover
+    const setHoverTime = shared ? shared.setTime : setOwnHover
 
     const prepared = useMemo(
         () =>
@@ -183,11 +215,14 @@ const MetricChart = ({
     const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
         const box = event.currentTarget.getBoundingClientRect()
         const fraction = clamp01((event.clientX - box.left) / box.width)
-        setHover(Math.round(fraction * (count - 1)))
+        const index = Math.round(fraction * (count - 1))
+        setHoverTime(prepared.timestamps[index].getTime())
     }
 
     const hoverIndex =
-        drawable && hover !== null && hover < count ? hover : null
+        drawable && hoverTime !== null
+            ? nearestIndex(prepared.timestamps, hoverTime)
+            : null
     const hoverLeft = hoverIndex === null ? 0 : (hoverIndex / (count - 1)) * 100
 
     return (
@@ -277,7 +312,7 @@ const MetricChart = ({
                         }
                         style={{ height }}
                         onPointerMove={drawable ? onPointerMove : undefined}
-                        onPointerLeave={() => setHover(null)}
+                        onPointerLeave={() => setHoverTime(null)}
                     >
                         {[0, 25, 50, 75].map(top => (
                             <span
