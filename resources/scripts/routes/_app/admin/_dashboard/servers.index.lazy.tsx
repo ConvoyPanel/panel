@@ -9,6 +9,7 @@ import { IconAlertTriangle, IconPlus, IconServer } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
+import { Badge } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
@@ -30,6 +31,14 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 import { Heading } from '@/components/ui/Typography'
+
+// Suspension is tracked by `suspendedAt`, separate from power state, so a
+// stopped server and a suspended one would otherwise look the same here.
+const SuspendedBadge = () => (
+    <Badge variant='destructive' className='shrink-0'>
+        Suspended
+    </Badge>
+)
 
 const ServersIndex = () => {
     const { queryParams, tableProps } = useDataTable()
@@ -58,6 +67,7 @@ const ServersIndex = () => {
                     >
                         {cell.getValue<string>()}
                     </Link>
+                    {cell.row.original.suspendedAt && <SuspendedBadge />}
                     {cell.row.original.flaggedAt && (
                         <TooltipProvider>
                             <Tooltip>
@@ -178,6 +188,7 @@ const ServersIndex = () => {
                                     <PowerStateBadge
                                         state={server.powerState}
                                     />
+                                    {server.suspendedAt && <SuspendedBadge />}
                                 </ItemTitle>
                                 <ItemDescription
                                     className={'block truncate text-nowrap'}

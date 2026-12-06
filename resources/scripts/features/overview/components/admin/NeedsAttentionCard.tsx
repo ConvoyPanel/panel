@@ -7,7 +7,6 @@ import {
     IconDatabaseExclamation,
     IconDisc,
     IconNetwork,
-    IconPlayerPause,
     IconServerBolt,
     IconUserPlus,
 } from '@tabler/icons-react'
@@ -172,17 +171,8 @@ const deriveAttention = (
             })
         })
 
-    if (servers.suspended > 0) {
-        items.push({
-            id: 'suspended-servers',
-            tone: 'neutral',
-            icon: IconPlayerPause,
-            title: `${num(servers.suspended)} server${servers.suspended === 1 ? '' : 's'} suspended`,
-            description: 'Suspended servers are not running.',
-            action: <ActionLink to='/admin/servers'>View</ActionLink>,
-        })
-    }
-
+    // Suspension is deliberate, not a fault, so it stays out of this list. The
+    // lifecycle card already counts it.
     return items
 }
 
