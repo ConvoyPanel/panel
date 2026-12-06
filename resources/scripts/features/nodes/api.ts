@@ -76,6 +76,7 @@ const indexRoute = NodeController.index['/api/admin/nodes']
 const showRoute = NodeController.show['/api/admin/nodes/{node}']
 const statusRoute = NodeStatusController['/api/admin/nodes/{node}/status']
 const updateRoute = NodeController.update['/api/admin/nodes/{node}']
+const destroyRoute = NodeController.destroy['/api/admin/nodes/{node}']
 const tagsRoute = NodeController.tags['/api/admin/nodes/tags']
 const testConnectionRoute =
     NodeConnectionTestController['/api/admin/nodes/test-connection']
@@ -110,6 +111,11 @@ export const getNodes = async (
     })
 
     return { items: res.items, pagination: res.pagination }
+}
+
+/** Refused while any server is still on the node. */
+export const deleteNode = async (id: number): Promise<void> => {
+    await apiFetch(destroyRoute(id))
 }
 
 const getNode = async (id: number): Promise<Node> =>

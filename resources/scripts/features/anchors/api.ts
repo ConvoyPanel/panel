@@ -51,8 +51,12 @@ export type RelayQueryParams = QueryBuilderParams<'name'>
 /* Enrollment keys ------------------------------------------------------- */
 
 export const getEnrollmentKeys = async (): Promise<PaginatedEnrollmentKeys> => {
+    // Newest first. One page of the most recent is what the settings page
+    // shows: every visit to Add node issues a key, so the old ones are
+    // expired.
     const response = await apiFetch<PaginatedResponse<EnrollmentKey>>(
-        keys.index()
+        keys.index(),
+        { params: { per_page: 100 } }
     )
 
     return { items: response.items, pagination: response.pagination }

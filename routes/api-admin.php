@@ -224,7 +224,11 @@ Route::prefix('/servers')->group(function () {
                 ->withoutMiddleware(
                     ValidateServerLifecycleMiddleware::class,
                 );
-            Route::delete('/', [Admin\ServerController::class, 'destroy']);
+            // A deletion that failed can be retried, so the controller makes its own check.
+            Route::delete('/', [Admin\ServerController::class, 'destroy'])
+                ->withoutMiddleware(
+                    ValidateServerLifecycleMiddleware::class,
+                );
 
             // GET /state reads the guest's live condition; POST /power sends a command. They
             // were the same path with opposite meanings, which is what made `{state: 'start'}`

@@ -4,7 +4,6 @@ import {
 } from '@/features/nodes/transforms.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import StorageController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/StorageController'
-import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import StorageBackupController from '@/wayfinder/actions/App/Http/Controllers/Admin/StorageBackupController'
 import StorageConsumerController from '@/wayfinder/actions/App/Http/Controllers/Admin/StorageConsumerController'
 import StorageInventoryController from '@/wayfinder/actions/App/Http/Controllers/Admin/StorageInventoryController'
@@ -56,10 +55,6 @@ const consumersRoute =
     StorageConsumerController['/api/admin/storages/{storage}/consumers']
 const deleteBackupRoute =
     StorageBackupController.destroy['/api/admin/backups/{backup}']
-// An ISO's delete route is node-scoped and a server's is not; both live here
-// because the storage detail page is the only screen that calls them.
-const deleteServerRoute =
-    ServerController.destroy['/api/admin/servers/{server}']
 const backupOrderRoute =
     StorageController.updateBackupOrder[
         '/api/admin/nodes/{node}/storages/backup-order'
@@ -110,11 +105,6 @@ export const storageConsumersQuery = (storageId: number) =>
 
 export const deleteBackup = async (uuid: string): Promise<void> => {
     await apiFetch(deleteBackupRoute(uuid))
-}
-
-
-export const deleteServer = async (uuid: string): Promise<void> => {
-    await apiFetch(deleteServerRoute(uuid))
 }
 
 export const storageInventoryQuery = queryOptions({

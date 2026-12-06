@@ -2,6 +2,7 @@ import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
 import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
+import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
@@ -14,7 +15,10 @@ import byteSize from 'byte-size'
 import { Tag } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
-import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
@@ -111,6 +115,8 @@ const NodesIndex = () => {
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
     const { data: tags } = useNodeTags()
+    // Shared with the node's overview, so the two refuse the same way.
+    const { confirmAndDelete } = useNodeDeletion()
 
     const tagFilter: DataTableFilterField<Node> = {
         id: 'tags',
@@ -130,6 +136,13 @@ const NodesIndex = () => {
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => copy(node.id.toString())}>
                 Copy ID
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+                variant={'destructive'}
+                onClick={() => confirmAndDelete(node)}
+            >
+                Delete
             </DropdownMenuItem>
         </>
     )

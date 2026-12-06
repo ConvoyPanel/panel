@@ -312,6 +312,26 @@ it('counts the credentials on the account and finds its last sign-in', function 
         ->and($payload['lastLoginAt'])->not->toBeNull();
 });
 
+it('says when the account\'s invite lapses, and null once there is none', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create();
+
+    $show = fn () => $this->actingAs($admin)
+        ->getJson("/api/admin/users/{$target->id}")
+        ->assertOk()
+        ->json('data.inviteExpiresAt');
+
+    expect($show())->toBeNull();
+
+    $this->actingAs($admin)->postJson("/api/admin/users/{$target->id}/invite")->assertOk();
+
+    expect($show())->not->toBeNull();
+
+    $this->actingAs($admin)->deleteJson("/api/admin/users/{$target->id}/invite")->assertNoContent();
+
+    expect($show())->toBeNull();
+});
+
 it('keeps the detail fields off the list and the session payload', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -324,5 +344,6 @@ it('keeps the detail fields off the list and the session payload', function () {
 
     $session = $this->actingAs($admin)->getJson('/api/client/user')->assertOk()->json('data');
     expect($session)->not->toHaveKey('twoFactorEnabled')
-        ->and($session)->not->toHaveKey('lastLoginIp');
+        ->and($session)->not->toHaveKey('lastLoginIp')
+        ->and($session)->not->toHaveKey('inviteExpiresAt');
 });

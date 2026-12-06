@@ -132,8 +132,6 @@ export const quotaBlockedReason = (quota?: BackupQuota): string | undefined => {
         return 'This server’s node has no backup storage. Your administrator can add one.'
     }
 
-    // No "delete one to make room": the panel has no way to delete a backup
-    // yet, so that advice would point at nothing.
     return quota.isAtCountLimit
         ? `All ${quota.countLimit} backup slots are in use.`
         : undefined
@@ -185,3 +183,22 @@ export const createBackup = async (
             )
         ).data
     )
+
+/** Overwrites the server's disks with the backup. The server must be stopped. */
+export const restoreBackup = async (
+    serverUuid: string,
+    backupUuid: string
+): Promise<void> => {
+    await apiFetch(
+        BackupController.restore({ server: serverUuid, backup: backupUuid })
+    )
+}
+
+export const deleteBackup = async (
+    serverUuid: string,
+    backupUuid: string
+): Promise<void> => {
+    await apiFetch(
+        BackupController.destroy({ server: serverUuid, backup: backupUuid })
+    )
+}

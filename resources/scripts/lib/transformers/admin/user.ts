@@ -27,6 +27,7 @@ export const rawDataToAdminUserDetail = (data: any): AdminUserDetail => ({
     twoFactorEnabled: data.twoFactorEnabled ?? false,
     lastLoginAt: data.lastLoginAt ?? null,
     lastLoginIp: data.lastLoginIp ?? null,
+    inviteExpiresAt: data.inviteExpiresAt ?? null,
     resources: data.resources ?? {
         serversCount: 0,
         suspendedCount: 0,

@@ -1,4 +1,5 @@
 import { useRelays } from '@/features/anchors/api.ts'
+import EnrollmentKeysCard from '@/features/anchors/components/EnrollmentKeysCard.tsx'
 import {
     anchorSettingsQuery,
     anchorSettingsSchema,
@@ -116,6 +117,7 @@ const AnchorSettingsPage = () => {
                     </form>
                 </Form>
             )}
+            <EnrollmentKeysCard />
         </div>
     )
 }

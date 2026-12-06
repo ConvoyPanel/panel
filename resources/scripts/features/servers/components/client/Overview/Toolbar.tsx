@@ -10,6 +10,7 @@ import PowerButtons, {
     phonePowerActions,
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
+import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
 import {
     sendPowerCommand,
     useServer,
@@ -20,6 +21,7 @@ import { cn } from '@/utils'
 import {
     IconDots,
     IconExternalLink,
+    IconPencil,
     IconSettings,
     IconTerminal2,
 } from '@tabler/icons-react'
@@ -48,7 +50,7 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
 /**
  * The overview's actions, on the row under the heading: Open console (the
  * page's one primary), Restart and Shut down (Start once it has stopped), and
- * a ⋯ menu with the other ways into the console and Kill. On a phone Restart
+ * a ⋯ menu with Rename, the other ways into the console and Kill. On a phone Restart
  * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
  * may not do on this server is left out rather than disabled.
  */
@@ -62,6 +64,7 @@ const Toolbar = () => {
     const confirm = useConfirmationStore(store => store.confirm)
     const launcher = useConsoleLauncher(server)
     const [sending, setSending] = useState<PowerAction | null>(null)
+    const [renaming, setRenaming] = useState(false)
 
     const can = (permission: App.Enums.Server.ServerPermission) =>
         !server || server.permissions.includes(permission)
@@ -86,9 +89,11 @@ const Toolbar = () => {
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
     const canConsole = can('console.session') && !!server
     const canKill = allowed('kill')
+    const canRename = can('settings.rename') && !!server
     const phonePower = phonePowerActions(powerState, allowed).length > 0
-    // Wider than a phone the menu holds only the console links and Kill.
-    const desktopMenu = canConsole || canKill
+    // Wider than a phone the menu holds only Rename, the console links and
+    // Kill.
+    const desktopMenu = canRename || canConsole || canKill
 
     return (
         <>
@@ -125,6 +130,29 @@ const Toolbar = () => {
                                     align={'end'}
                                     className={'w-56'}
                                 >
+                                    {canRename && (
+                                        <>
+                                            <DropdownMenuItem
+                                                onClick={() =>
+                                                    setRenaming(true)
+                                                }
+                                            >
+                                                <IconPencil />
+                                                Rename…
+                                            </DropdownMenuItem>
+                                            {(canConsole ||
+                                                canKill ||
+                                                phonePower) && (
+                                                <DropdownMenuSeparator
+                                                    className={cn(
+                                                        !canConsole &&
+                                                            !canKill &&
+                                                            'sm:hidden'
+                                                    )}
+                                                />
+                                            )}
+                                        </>
+                                    )}
                                     {canConsole && server && (
                                         <>
                                             <DropdownMenuItem asChild>
@@ -186,6 +214,13 @@ const Toolbar = () => {
                     </>
                 }
             />
+            {server && canRename && (
+                <RenameServerDialog
+                    server={server}
+                    open={renaming}
+                    onOpenChange={setRenaming}
+                />
+            )}
             {server && (
                 <ConsolePicker
                     server={server}

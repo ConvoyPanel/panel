@@ -9,6 +9,7 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
 use App\Exceptions\Http\Server\FlagClearsItselfException;
+use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
@@ -269,6 +270,14 @@ class ServerController
     public function destroy(Request $request, Server $server)
     {
         $this->connection->transaction(function () use ($server, $request) {
+            // A failed deletion can be run again; one still running can't. The row is locked so
+            // two requests can't both start one.
+            $locked = Server::query()->lockForUpdate()->findOrFail($server->id);
+
+            if ($locked->lifecycle === ServerLifecycle::DELETING) {
+                throw new ServerUnavailableException($server);
+            }
+
             $server->update(['lifecycle' => ServerLifecycle::DELETING->value]);
 
             $properties = [

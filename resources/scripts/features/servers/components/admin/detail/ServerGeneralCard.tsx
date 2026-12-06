@@ -31,8 +31,8 @@ import { toast } from '@/components/ui/Toast'
 type GeneralInput = z.infer<typeof serverGeneralSchema>
 
 /**
- * The owner and external ID. They save through the general-info endpoint,
- * apart from the build form below. A new owner is confirmed first, since it
+ * The name, hostname, owner and external ID. They save through the
+ * general-info endpoint, apart from the build form below. A new owner is confirmed first, since it
  * locks out the current owner and everyone the server is shared with.
  */
 const ServerGeneralCard = ({ server }: { server: Server }) => {
@@ -45,6 +45,8 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
     const form = useForm<GeneralInput>({
         resolver: zodResolver(serverGeneralSchema),
         values: {
+            name: server.name,
+            hostname: server.hostname,
             userId: String(server.userId),
             externalId: server.externalId ?? '',
         },
@@ -112,6 +114,20 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                     <CardContent
                         className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}
                     >
+                        <InputForm
+                            name={'name'}
+                            label={'Name'}
+                            autoComplete={'off'}
+                            data-1p-ignore
+                            data-lpignore={'true'}
+                            data-bwignore
+                            data-form-type={'other'}
+                        />
+                        <InputForm
+                            name={'hostname'}
+                            label={'Hostname'}
+                            autoComplete={'off'}
+                        />
                         <UserPicker />
                         <InputForm
                             name={'externalId'}

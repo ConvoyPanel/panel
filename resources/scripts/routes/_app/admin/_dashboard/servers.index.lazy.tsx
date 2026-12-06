@@ -6,6 +6,7 @@ import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
+import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
@@ -14,11 +15,16 @@ import { IconAlertTriangle } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
+import { type ReactNode, useCallback, useMemo } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import {
@@ -148,7 +154,9 @@ const ServerOwnerName = ({ server }: { server: Server }) =>
         </span>
     ) : null
 
-const columns: ColumnDef<Server>[] = [
+const columns = (
+    renderActions: (server: Server) => ReactNode
+): ColumnDef<Server>[] => [
     {
         accessorKey: 'name',
         enableHiding: false,
@@ -217,9 +225,7 @@ const columns: ColumnDef<Server>[] = [
             skeletonWidth: '4rem',
         },
     },
-    actionsColumn<Server>(({ row }) => (
-        <ServerPowerActions server={row.original} />
-    )),
+    actionsColumn<Server>(({ row }) => renderActions(row.original)),
 ]
 
 const ServersIndex = () => {
@@ -229,6 +235,29 @@ const ServersIndex = () => {
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
     const counts = useStatusCounts()
+    const { requestDelete, dialog } = useServerDeletion()
+
+    const renderActions = useCallback(
+        (server: Server) => (
+            <>
+                <ServerPowerActions server={server} />
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    variant={'destructive'}
+                    // The API refuses a server already being deleted. One
+                    // whose deletion failed can be deleted again.
+                    disabled={server.lifecycle === ServerLifecycle.Deleting}
+                    onClick={() => requestDelete(server)}
+                >
+                    Delete
+                </DropdownMenuItem>
+            </>
+        ),
+        [requestDelete]
+    )
+    // Kept across renders: TanStack renders a cell function as a component,
+    // so a new one would remount an open row menu and close it.
+    const tableColumns = useMemo(() => columns(renderActions), [renderActions])
 
     const isUnfiltered =
         !tableProps.query && tableProps.columnFilters.length === 0
@@ -258,7 +287,7 @@ const ServersIndex = () => {
                 filterFields={[statusFilter(counts)]}
                 enableRowSelection
                 data={data}
-                columns={columns}
+                columns={tableColumns}
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
@@ -296,14 +325,13 @@ const ServersIndex = () => {
                                     <ServerStatus server={server} />
                                 </span>
                             </div>
-                            <Actions>
-                                <ServerPowerActions server={server} />
-                            </Actions>
+                            <Actions>{renderActions(server)}</Actions>
                         </div>
                     )
                 }}
                 {...tableProps}
             />
+            {dialog}
         </>
     )
 }

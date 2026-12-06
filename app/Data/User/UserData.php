@@ -52,6 +52,11 @@ class UserData extends Data
         public CarbonImmutable|Optional|null $lastLoginAt = new Optional,
         public string|Optional|null $lastLoginIp = new Optional,
         public UserResourcesData|Optional $resources = new Optional,
+        /**
+         * When the account's invite link lapses (or lapsed), or null when it has none: it was
+         * redeemed, revoked, or the account was created with a password.
+         */
+        public CarbonImmutable|Optional|null $inviteExpiresAt = new Optional,
         /*
          * What this account may change about itself. Filled only by {@see self::forSelf()}, which
          * is what the endpoints returning the *signed-in* user use — an admin listing other people
@@ -152,6 +157,7 @@ class UserData extends Data
         $base->lastLoginAt = $lastLogin?->created_at;
         $base->lastLoginIp = $lastLogin?->ip;
         $base->resources = UserResourcesData::forUser($user);
+        $base->inviteExpiresAt = $user->invite?->expires_at;
 
         return $base;
     }

@@ -340,6 +340,26 @@ export const reinstallServer = async (
     })
 }
 
+export const renameServerSchema = z.object({
+    name: z
+        .string()
+        .trim()
+        .min(1, 'Required')
+        .max(40, 'Must be at most 40 characters'),
+    hostname: z
+        .string()
+        .trim()
+        .min(1, 'Required')
+        .max(191, 'Must be at most 191 characters'),
+})
+
+export const renameServer = async (
+    uuid: string,
+    data: z.infer<typeof renameServerSchema>
+): Promise<void> => {
+    await apiFetch(SettingsController.rename(uuid), { body: data })
+}
+
 export const retryInstallation = async (uuid: string): Promise<void> => {
     await apiFetch(ServerController.retryInstallation(uuid))
 }

@@ -3,6 +3,7 @@ import {
     useUnflagServer,
 } from '@/features/servers/admin/api.ts'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
+import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import PowerButtons, {
     KillMenuItem,
     type PowerAction,
@@ -22,7 +23,9 @@ import {
     IconFlagOff,
     IconLock,
     IconLockOpen,
+    IconTrash,
 } from '@tabler/icons-react'
+import { useNavigate } from '@tanstack/react-router'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
@@ -52,15 +55,20 @@ interface Props {
 
 /**
  * The admin overview's actions, under the heading: Migrate, Restart and Shut
- * down (Start once stopped), and a ⋯ menu with Clear flag, Kill and Suspend
- * (Unsuspend once suspended). On a phone Restart and Shut down are in the ⋯
- * menu too, so the row fits.
+ * down (Start once stopped), and a ⋯ menu with Clear flag, Kill, Suspend
+ * (Unsuspend once suspended) and Delete. On a phone Restart and Shut down are
+ * in the ⋯ menu too, so the row fits.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const confirm = useConfirmationStore(store => store.confirm)
     const power = useSendPowerCommand(server.uuid)
     const unflag = useUnflagServer()
     const suspension = useSetServerSuspension()
+    const navigate = useNavigate()
+    const deletion = useServerDeletion({
+        // The server is gone or going; the list shows which.
+        onDeleted: () => void navigate({ to: '/admin/servers' }),
+    })
 
     const onAction = async (action: PowerAction) => {
         if (!(await confirm(powerConfirmation(action, server.name)))) return
@@ -126,7 +134,8 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         }
     }
 
-    // The API refuses either while the server is being deleted.
+    // The API refuses a suspension while the server is being deleted or its
+    // deletion failed. A failed deletion can be run again; a running one can't.
     const deleting =
         server.lifecycle === ServerLifecycle.Deleting ||
         server.lifecycle === ServerLifecycle.DeletionFailed
@@ -141,71 +150,98 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const phonePower = phonePowerActions(powerState, () => true).length > 0
 
     return (
-        <PageToolbar
-            actions={
-                <>
-                    <MigrateServerModal server={server} />
-                    <PowerButtons
-                        powerState={powerState}
-                        busy={busy}
-                        allowed={() => true}
-                        onAction={onAction}
-                    />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                variant={'ghost'}
-                                size={'icon'}
-                                aria-label={'More actions'}
-                            >
-                                <IconDots />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align={'end'} className={'w-48'}>
-                            {clearable && (
-                                <DropdownMenuItem
-                                    disabled={unflag.isPending}
-                                    onClick={clearFlag}
+        <>
+            <PageToolbar
+                actions={
+                    <>
+                        <MigrateServerModal server={server} />
+                        <PowerButtons
+                            powerState={powerState}
+                            busy={busy}
+                            allowed={() => true}
+                            onAction={onAction}
+                        />
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant={'ghost'}
+                                    size={'icon'}
+                                    aria-label={'More actions'}
                                 >
-                                    <IconFlagOff />
-                                    Clear flag
-                                </DropdownMenuItem>
-                            )}
-                            {clearable && phonePower && (
-                                <DropdownMenuSeparator
-                                    className={'sm:hidden'}
-                                />
-                            )}
-                            <PowerMenuItems
-                                powerState={powerState}
-                                busy={busy}
-                                allowed={() => true}
-                                onAction={onAction}
-                            />
-                            {(clearable || phonePower) && (
-                                <DropdownMenuSeparator
-                                    className={cn(!clearable && 'sm:hidden')}
-                                />
-                            )}
-                            <KillMenuItem
-                                powerState={powerState}
-                                busy={busy}
-                                onAction={onAction}
-                            />
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                variant={suspended ? 'default' : 'destructive'}
-                                disabled={suspension.isPending || deleting}
-                                onClick={toggleSuspension}
+                                    <IconDots />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align={'end'}
+                                className={'w-48'}
                             >
-                                {suspended ? <IconLockOpen /> : <IconLock />}
-                                {suspended ? 'Unsuspend' : 'Suspend'}
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </>
-            }
-        />
+                                {clearable && (
+                                    <DropdownMenuItem
+                                        disabled={unflag.isPending}
+                                        onClick={clearFlag}
+                                    >
+                                        <IconFlagOff />
+                                        Clear flag
+                                    </DropdownMenuItem>
+                                )}
+                                {clearable && phonePower && (
+                                    <DropdownMenuSeparator
+                                        className={'sm:hidden'}
+                                    />
+                                )}
+                                <PowerMenuItems
+                                    powerState={powerState}
+                                    busy={busy}
+                                    allowed={() => true}
+                                    onAction={onAction}
+                                />
+                                {(clearable || phonePower) && (
+                                    <DropdownMenuSeparator
+                                        className={cn(
+                                            !clearable && 'sm:hidden'
+                                        )}
+                                    />
+                                )}
+                                <KillMenuItem
+                                    powerState={powerState}
+                                    busy={busy}
+                                    onAction={onAction}
+                                />
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    variant={
+                                        suspended ? 'default' : 'destructive'
+                                    }
+                                    disabled={suspension.isPending || deleting}
+                                    onClick={toggleSuspension}
+                                >
+                                    {suspended ? (
+                                        <IconLockOpen />
+                                    ) : (
+                                        <IconLock />
+                                    )}
+                                    {suspended ? 'Unsuspend' : 'Suspend'}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    variant={'destructive'}
+                                    disabled={
+                                        server.lifecycle ===
+                                        ServerLifecycle.Deleting
+                                    }
+                                    onClick={() =>
+                                        deletion.requestDelete(server)
+                                    }
+                                >
+                                    <IconTrash />
+                                    Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </>
+                }
+            />
+            {deletion.dialog}
+        </>
     )
 }
 

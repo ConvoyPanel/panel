@@ -1,0 +1,67 @@
+import { useDeleteServer } from '@/features/servers/admin/api.ts'
+import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
+import type { Server } from '@/types/server.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
+import { useState } from 'react'
+
+import { toast } from '@/components/ui/Toast'
+
+interface Options {
+    /** Runs after the API accepts the delete. The overview leaves for the list. */
+    onDeleted?: () => void
+}
+
+/**
+ * Deleting a server from the admin area. Shared by the server's overview and
+ * the server list, so both ask the same way.
+ *
+ * Returns the dialog to render once on the page, because a menu item that
+ * opens it unmounts with its menu.
+ */
+const useServerDeletion = ({ onDeleted }: Options = {}) => {
+    const [pending, setPending] = useState<Server | null>(null)
+    const remove = useDeleteServer()
+
+    const dialog = (
+        <DeleteServerDialog
+            server={
+                pending && { name: pending.name, owner: pending.owner?.name }
+            }
+            allowKeep
+            isPending={remove.isPending}
+            onOpenChange={() => setPending(null)}
+            onConfirm={({ noPurge }) => {
+                const server = pending
+                if (!server) return
+
+                remove.mutate(
+                    { uuid: server.uuid, noPurge },
+                    {
+                        onSuccess: () => {
+                            setPending(null)
+                            toast.add({
+                                title: noPurge
+                                    ? `Removed ${server.name} from Convoy`
+                                    : `Deleting ${server.name}`,
+                                type: 'success',
+                            })
+                            onDeleted?.()
+                        },
+                        onError: e =>
+                            toast.add({
+                                title: getApiErrorMessage(
+                                    e,
+                                    "Couldn't delete the server"
+                                ),
+                                type: 'error',
+                            }),
+                    }
+                )
+            }}
+        />
+    )
+
+    return { requestDelete: setPending, dialog }
+}
+
+export default useServerDeletion

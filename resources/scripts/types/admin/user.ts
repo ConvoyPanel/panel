@@ -26,4 +26,6 @@ export interface AdminUserDetail extends AdminUser {
     lastLoginAt: string | null
     lastLoginIp: string | null
     resources: UserResources
+    /** When the invite link lapses, or lapsed. Null when there's no invite. */
+    inviteExpiresAt: string | null
 }

@@ -34,6 +34,11 @@ const showRoute = UserController.show['/api/admin/users/{user}']
 const storeRoute = UserController.store['/api/admin/users']
 const updateRoute = UserController.update['/api/admin/users/{user}']
 const destroyRoute = UserController.destroy['/api/admin/users/{user}']
+const inviteRoute = UserController.invite['/api/admin/users/{user}/invite']
+const revokeInviteRoute =
+    UserController.revokeInvite['/api/admin/users/{user}/invite']
+const signInRoute =
+    UserController.getSSOToken['/api/admin/users/{user}/generate-sso-token']
 
 export const getUsers = async (
     params: UserQueryParams
@@ -111,6 +116,25 @@ export const updateUser = async (
 export const deleteUser = async (id: number): Promise<void> => {
     await apiFetch(destroyRoute(id))
 }
+
+/**
+ * Issues a new invite link and emails it when mail is set up. The previous
+ * link stops working.
+ */
+export const sendInvite = async (id: number): Promise<UserInvite> =>
+    (await apiFetch<DataResponse<UserInvite>>(inviteRoute(id))).data
+
+export const revokeInvite = async (id: number): Promise<void> => {
+    await apiFetch(revokeInviteRoute(id))
+}
+
+/**
+ * A single-use link that signs the browser in as this account. Following it
+ * ends the current session.
+ */
+export const getSignInLink = async (id: number): Promise<string> =>
+    (await apiFetch<DataResponse<App.Data.Auth.SSOTokenData>>(signInRoute(id)))
+        .data.link
 
 export const userQueries = {
     all: () => ['admin', 'users'] as const,

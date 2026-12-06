@@ -1,4 +1,3 @@
-import DeleteServerDialog from '@/features/nodes/components/Storages/DeleteServerDialog.tsx'
 import {
     StorageType,
     formatBytes,
@@ -8,19 +7,26 @@ import StorageConsumerTable from '@/features/nodes/components/Storages/StorageCo
 import {
     type StorageConsumer,
     deleteBackup,
-    deleteServer,
     storageConsumersQuery,
     storageInventoryQuery,
 } from '@/features/nodes/storages/api.ts'
 import { storageCapacity } from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
+import { deleteServer } from '@/features/servers/admin/api.ts'
+import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Fragment, ReactNode, useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardContent,
+    CardDetail,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
 import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
 import { SegmentedProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -298,6 +304,13 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
 
             <DeleteServerDialog
                 server={pendingServer}
+                details={
+                    pendingServer && (
+                        <CardDetail label={'Frees on this storage'}>
+                            {formatBytes(pendingServer.size)}
+                        </CardDetail>
+                    )
+                }
                 onOpenChange={() => setPendingServer(null)}
                 isPending={deleting}
                 onConfirm={() => {

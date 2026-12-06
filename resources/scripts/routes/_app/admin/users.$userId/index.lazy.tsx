@@ -1,6 +1,7 @@
-import { useUser } from '@/features/users/api.ts'
-import { userQueries } from '@/features/users/api.ts'
+import { useUser as useCurrentUser } from '@/features/auth/api.ts'
+import { getSignInLink, useUser, userQueries } from '@/features/users/api.ts'
 import AccountCard from '@/features/users/components/Overview/AccountCard.tsx'
+import InviteNotice from '@/features/users/components/Overview/InviteNotice.tsx'
 import UserActivityCard from '@/features/users/components/Overview/UserActivityCard.tsx'
 import UserResourceCards from '@/features/users/components/Overview/UserResourceCards.tsx'
 import UserServersCard from '@/features/users/components/Overview/UserServersCard.tsx'
@@ -11,10 +12,12 @@ import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const UserOverview = () => {
@@ -28,6 +31,32 @@ const UserOverview = () => {
         // The page this was started from is about to 404, so leave for the list.
         onDeleted: () => void navigate({ to: '/admin/users' }),
     })
+    const confirm = useConfirmationStore(store => store.confirm)
+    const { data: me } = useCurrentUser()
+
+    // A guest isn't a customer, so the API won't sign in as one.
+    const canSignInAs =
+        !!user &&
+        user.type !== 'guest' &&
+        user.id !== currentUserId &&
+        (me?.adminPermissions?.includes('users.impersonate') ?? false)
+
+    const signInAs = async () => {
+        if (!user) return
+
+        const confirmed = await confirm({
+            title: `Sign in as ${user.name}?`,
+            description: "You'll be signed out of your own account.",
+            confirmText: 'Sign in',
+        })
+        if (!confirmed) return
+
+        try {
+            window.location.assign(await getSignInLink(user.id))
+        } catch {
+            toast.add({ title: "Couldn't sign in as the user", type: 'error' })
+        }
+    }
 
     return (
         <>
@@ -71,6 +100,11 @@ const UserOverview = () => {
                         >
                             Delete
                         </Button>
+                        {canSignInAs && (
+                            <Button variant={'outline'} onClick={signInAs}>
+                                Sign in as
+                            </Button>
+                        )}
                         <Button
                             disabled={!user}
                             onClick={() => setEditing(true)}
@@ -80,6 +114,8 @@ const UserOverview = () => {
                     </>
                 }
             />
+
+            {user && <InviteNotice user={user} />}
 
             <div
                 className={

@@ -5,6 +5,7 @@ import {
     createUser,
     updateUser,
 } from '@/features/users/api.ts'
+import InviteLinkDialog from '@/features/users/components/InviteLinkDialog.tsx'
 import {
     type UserInput,
     createUserSchema,
@@ -19,7 +20,6 @@ import { useForm } from 'react-hook-form'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
-import CopyValue from '@/components/ui/CopyValue.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, SelectForm } from '@/components/ui/Forms'
 import PasswordStrengthIndicator from '@/components/ui/Password/PasswordStrengthIndicator.tsx'
@@ -28,7 +28,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -128,41 +127,14 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
 
     const password = form.watch('password')
 
-    /*
-     * The account exists and the link has been minted. It is shown rather than toasted because
-     * this is the only time it is readable — the row stores a hash — and because on an install
-     * with no working relay this link is the entire handover.
-     */
+    // The account exists and the link has been minted.
     if (invite) {
         return (
-            <ResponsiveDialog open onOpenChange={open => !open && dismiss()}>
-                <ResponsiveDialogContent>
-                    <ResponsiveDialogHeader>
-                        <ResponsiveDialogTitle>
-                            Account created
-                        </ResponsiveDialogTitle>
-                        <ResponsiveDialogDescription>
-                            {invite.emailed
-                                ? 'Invitation emailed. The link is below too.'
-                                : "Mail isn't set up. Send this link yourself."}
-                        </ResponsiveDialogDescription>
-                    </ResponsiveDialogHeader>
-                    <ResponsiveDialogBody className={'flex flex-col gap-2'}>
-                        <CopyValue
-                            variant={'field'}
-                            label={'invitation link'}
-                            value={invite.link}
-                        />
-                        <p className={'text-hint text-muted-foreground'}>
-                            Single use. Expires{' '}
-                            {new Date(invite.expiresAt).toLocaleDateString()}.
-                        </p>
-                    </ResponsiveDialogBody>
-                    <ResponsiveDialogFooter>
-                        <Button onClick={dismiss}>Done</Button>
-                    </ResponsiveDialogFooter>
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
+            <InviteLinkDialog
+                invite={invite}
+                title={'Account created'}
+                onClose={dismiss}
+            />
         )
     }
 

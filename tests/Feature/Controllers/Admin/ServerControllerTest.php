@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Enums\ImageIcon;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
@@ -9,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -353,4 +355,58 @@ it('filters the admin server list by status', function () {
         ->and($ids('filter[status]=flagged'))->toBe([$flagged->id])
         ->and($ids('filter[status]=suspended,flagged'))->toBe(collect([$suspended->id, $flagged->id])->sort()->values()->all())
         ->and($ids('filter[status]=nonsense'))->toBe([]);
+});
+
+describe('deleting a server', function () {
+    it('runs a failed deletion again', function () {
+        Bus::fake();
+        [, , $server] = createServerModel();
+        $server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/admin/servers/{$server->uuid}")
+            ->assertNoContent();
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::DELETING)
+            ->and($server->deployments()->where('type', DeploymentType::DELETE)->count())->toBe(1);
+    });
+
+    it('removes a server whose deletion failed from Convoy without touching Proxmox', function () {
+        Bus::fake();
+        [, , $server] = createServerModel();
+        $server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/admin/servers/{$server->uuid}", ['no_purge' => true])
+            ->assertNoContent();
+
+        expect(Server::find($server->id))->toBeNull();
+        Bus::assertNothingDispatched();
+    });
+
+    it('refuses while a deletion is still running', function () {
+        Bus::fake();
+        [, , $server] = createServerModel();
+        $server->update(['lifecycle' => ServerLifecycle::DELETING]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/admin/servers/{$server->uuid}")
+            ->assertConflict();
+
+        expect($server->deployments()->count())->toBe(0);
+        Bus::assertNothingDispatched();
+    });
+
+    it('still blocks other actions on a server whose deletion failed', function () {
+        [, , $server] = createServerModel();
+        $server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
+
+        $this->actingAs($admin)
+            ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'start'])
+            ->assertConflict();
+    });
 });

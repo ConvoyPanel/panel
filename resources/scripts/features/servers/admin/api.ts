@@ -81,6 +81,16 @@ export const serverBuildSchema = refineOveragePenalty(
 )
 
 export const serverGeneralSchema = z.object({
+    name: z
+        .string()
+        .trim()
+        .min(1, 'Required')
+        .max(40, 'Must be at most 40 characters'),
+    hostname: z
+        .string()
+        .trim()
+        .min(1, 'Required')
+        .max(191, 'Must be at most 191 characters'),
     userId: z.string().min(1, 'Required'),
     /** Blank clears it. */
     externalId: z.string().trim().max(191, 'Must be at most 191 characters'),
@@ -240,6 +250,7 @@ const storeRoute = ServerController.store['/api/admin/servers']
 const updateRoute = ServerController.update['/api/admin/servers/{server}']
 const updateBuildRoute =
     ServerController.updateBuild['/api/admin/servers/{server}/settings/build']
+const destroyRoute = ServerController.destroy['/api/admin/servers/{server}']
 
 export const getServers = async (
     params: ServerQueryParams
@@ -331,6 +342,28 @@ export const useServers = (params: ServerQueryParams) =>
 
 export const useServer = (id: number | null) =>
     useQuery(serverQueries.detail(id))
+
+/**
+ * Starts deleting a server. The VM is destroyed in the background, and the
+ * server stays listed as Deleting until it's gone. `noPurge` removes it from
+ * Convoy at once and leaves the VM on Proxmox.
+ */
+export const deleteServer = async (
+    uuid: string,
+    { noPurge = false }: { noPurge?: boolean } = {}
+): Promise<void> => {
+    await apiFetch(destroyRoute(uuid), {
+        body: noPurge ? { no_purge: true } : undefined,
+    })
+}
+
+export const useDeleteServer = () =>
+    useMutation({
+        mutationFn: ({ uuid, noPurge }: { uuid: string; noPurge: boolean }) =>
+            deleteServer(uuid, { noPurge }),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
 
 const unflagRoute =
     ServerController.unflag['/api/admin/servers/{server}/settings/unflag']
@@ -454,14 +487,18 @@ export const createServer = async ({
         ).data
     )
 
-/** The general-info PATCH. Only `external_id` is sent; the fields it leaves out stay as they are. */
 /**
+ * The general-info PATCH: name, hostname, owner and external ID. A new
+ * hostname is written to the VM on Proxmox too.
+ *
  * Changing `userId` hands the server to that account, which drops everyone it
  * was shared with. Leave it out to keep the owner.
  */
 export const updateServerGeneral = async (
     serverId: number,
     {
+        name,
+        hostname,
         userId,
         externalId,
     }: Omit<z.infer<typeof serverGeneralSchema>, 'userId'> & {
@@ -474,6 +511,8 @@ export const updateServerGeneral = async (
                 updateRoute(String(serverId)),
                 {
                     body: {
+                        name,
+                        hostname,
                         user_id: userId ? Number(userId) : undefined,
                         external_id: externalId === '' ? null : externalId,
                     },

@@ -7,9 +7,11 @@ import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
+import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.ts'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { getApiErrorCode } from '@/utils/http.ts'
+import { useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { ReactNode, useState } from 'react'
 
@@ -31,6 +33,7 @@ import {
     CardTitle,
     cardContentVariants,
 } from '@/components/ui/Card'
+import { PageToolbar } from '@/components/ui/PageToolbar'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
@@ -358,6 +361,11 @@ interface NodeOverviewProps {
 
 const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
     const { data: node } = useNode(nodeId)
+    const navigate = useNavigate()
+    const { confirmAndDelete } = useNodeDeletion({
+        // This page is about to 404, so leave for the list.
+        onDeleted: () => void navigate({ to: '/admin/nodes' }),
+    })
 
     /*
      * The poller already knows this node does not answer, and it wrote that to
@@ -437,6 +445,18 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                     <Skeleton className={'h-5 w-72'} />
                 </div>
             )}
+
+            <PageToolbar
+                actions={
+                    <Button
+                        variant={'destructiveOutline'}
+                        disabled={!node}
+                        onClick={() => node && confirmAndDelete(node)}
+                    >
+                        Delete
+                    </Button>
+                }
+            />
 
             <div
                 className={

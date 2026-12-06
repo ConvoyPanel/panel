@@ -7,6 +7,7 @@ import {
 import BackupQuota from '@/features/servers/components/client/Backups/BackupQuota.tsx'
 import BackupTable from '@/features/servers/components/client/Backups/BackupTable.tsx'
 import CreateBackupModal from '@/features/servers/components/client/Backups/CreateBackupModal.tsx'
+import useBackupActions from '@/features/servers/components/client/Backups/use-backup-actions.tsx'
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
@@ -35,6 +36,7 @@ const BackupView = () => {
         backupQueries.list(serverUuid, { page }).queryKey
     )
     const quota = useBackupQuota()
+    const renderActions = useBackupActions()
 
     const create = (
         <CreateBackupModal
@@ -87,6 +89,7 @@ const BackupView = () => {
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
+                renderActions={renderActions}
                 emptyState={
                     <Card>
                         <CardContent>
