@@ -50,7 +50,7 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         memory: String(Math.round(node.memory / mebibytes)),
         memoryOverallocate: String(node.memoryOverallocate),
         ...overagePenaltyDefaults(node.overagePenalty),
-        anchorId: node.anchorId?.toString() ?? 'none',
+        relayId: node.relayId?.toString() ?? 'none',
     }) as unknown as z.input<typeof nodeUpdateSchema>
 
 function NodeSettings() {

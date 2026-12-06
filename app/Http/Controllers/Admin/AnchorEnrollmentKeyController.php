@@ -8,6 +8,7 @@ use App\Enums\Anchor\EnrollmentKeyStatus;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\StoreAnchorEnrollmentKeyRequest;
+use App\Http\Requests\Admin\UpdateAnchorEnrollmentKeyRequest;
 use App\Models\AnchorEnrollmentKey;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use Illuminate\Http\Request;
@@ -52,6 +53,7 @@ class AnchorEnrollmentKeyController
             maxUses: $request->maxUses(),
             expiresInMinutes: $request->expiresInMinutes(),
             actor: $request->user(),
+            tags: $request->tags(),
         );
 
         // The terms of the key are exactly what makes it dangerous, so they are
@@ -64,10 +66,34 @@ class AnchorEnrollmentKeyController
                 'mode' => $issued->key->mode?->value,
                 'max_uses' => $issued->key->max_uses,
                 'expires_at' => $issued->key->expires_at?->toIso8601String(),
+                'tags' => $issued->key->tags,
             ],
         );
 
         return AnchorEnrollmentKeyData::fromModel($issued->key, $issued->token);
+    }
+
+    /**
+     * Change the tags a key gives the nodes that enroll with it.
+     *
+     * Lets the enroll page show the command straight away and take tags while
+     * the host is being prepared. Nodes that already enrolled keep theirs.
+     */
+    public function update(UpdateAnchorEnrollmentKeyRequest $request, AnchorEnrollmentKey $enrollmentKey)
+    {
+        if ($enrollmentKey->status() !== EnrollmentKeyStatus::ACTIVE) {
+            throw new BadRequestHttpException('This enrollment key has been used up, revoked or has expired.');
+        }
+
+        $enrollmentKey->update(['tags' => $request->tags()]);
+
+        Audit::record(
+            AuditEvent::ADMIN_ANCHOR_ENROLLMENT_KEY_UPDATED,
+            subject: $enrollmentKey,
+            properties: ['name' => $enrollmentKey->name, 'tags' => $enrollmentKey->tags],
+        );
+
+        return AnchorEnrollmentKeyData::fromModel($enrollmentKey->loadMissing('createdBy'));
     }
 
     /**

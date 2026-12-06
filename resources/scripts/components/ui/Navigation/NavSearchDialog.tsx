@@ -6,6 +6,7 @@ import { cn } from '@/utils'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
     IconBoxMargin,
+    IconBroadcast,
     IconChevronLeft,
     IconHome,
     IconKey,
@@ -14,7 +15,6 @@ import {
     IconPlus,
     IconSearch,
     IconServer,
-    IconTransform,
     IconUser,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -85,9 +85,9 @@ const adminGroups: NavGroup[] = [
                 path: '/admin/nodes',
             },
             {
-                icon: IconTransform,
-                label: 'Anchors',
-                path: '/admin/anchors',
+                icon: IconBroadcast,
+                label: 'Relays',
+                path: '/admin/relays',
             },
             {
                 icon: IconServer,

@@ -525,19 +525,9 @@ Route::prefix('/anchors')->group(function () {
     Route::prefix('/enrollment-keys')->group(function () {
         Route::get('/', [Admin\AnchorEnrollmentKeyController::class, 'index']);
         Route::post('/', [Admin\AnchorEnrollmentKeyController::class, 'store']);
+        Route::patch('/{enrollment_key}', [Admin\AnchorEnrollmentKeyController::class, 'update']);
         Route::post('/{enrollment_key}/revoke', [Admin\AnchorEnrollmentKeyController::class, 'revoke']);
         Route::delete('/{enrollment_key}', [Admin\AnchorEnrollmentKeyController::class, 'destroy']);
-    });
-
-    /*
-     * Machines that have introduced themselves and are waiting to be let in.
-     * Approving one is what creates a node; there is no other supported way.
-     */
-    Route::prefix('/enrollments')->group(function () {
-        Route::get('/', [Admin\AnchorEnrollmentController::class, 'index']);
-        Route::get('/{anchor_enrollment}', [Admin\AnchorEnrollmentController::class, 'show']);
-        Route::post('/{anchor_enrollment}/approve', [Admin\AnchorEnrollmentController::class, 'approve']);
-        Route::delete('/{anchor_enrollment}', [Admin\AnchorEnrollmentController::class, 'destroy']);
     });
 });
 

@@ -30,7 +30,13 @@ import {
 } from '@/lib/transformers/node.ts'
 
 export type NodeQueryParams = QueryBuilderParams<
-    '*' | 'id' | 'display_name' | 'fqdn' | 'tags' | 'anchor_id'
+    | '*'
+    | 'id'
+    | 'display_name'
+    | 'fqdn'
+    | 'tags'
+    | 'relay_id'
+    | 'agent_enrollment_key_id'
 >
 
 /** Lowercase letters, digits and hyphens, as the panel stores them. */
@@ -61,7 +67,7 @@ export const nodeSchema = z.object({
     cpuCount: z.coerce.number().int().min(1, 'Invalid'),
     memory: z.coerce.number().int().min(1, 'Invalid'),
     memoryOverallocate: z.coerce.number().int().min(0, 'Invalid'),
-    anchorId: z.string().default('none'),
+    relayId: z.string().default('none'),
 })
 
 // NodeController is served under both the panel (`/api/admin`) and Application
@@ -204,7 +210,7 @@ export const updateNode = async (
         cpuCount,
         memory,
         memoryOverallocate,
-        anchorId,
+        relayId,
     } = payload
 
     const body: Record<string, unknown> = {
@@ -219,7 +225,7 @@ export const updateNode = async (
         cpu_count: cpuCount,
         memory,
         memory_overallocate: memoryOverallocate,
-        anchor_id: anchorId === 'none' ? null : Number(anchorId),
+        relay_id: relayId === 'none' ? null : Number(relayId),
         // Always sent: null is meaningful here (it clears the override back to
         // "inherit"), so this must not be omitted the way the token fields are.
         overage_penalty: overagePenaltyPayload(payload),

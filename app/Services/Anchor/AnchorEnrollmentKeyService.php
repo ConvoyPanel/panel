@@ -39,6 +39,7 @@ class AnchorEnrollmentKeyService
         ?int $maxUses = 1,
         ?int $expiresInMinutes = self::DEFAULT_TTL_MINUTES,
         ?User $actor = null,
+        array $tags = [],
     ): IssuedEnrollmentKey {
         $token = self::TOKEN_PREFIX.Str::random(64);
 
@@ -53,6 +54,7 @@ class AnchorEnrollmentKeyService
                 ? null
                 : now()->addMinutes($expiresInMinutes),
             'created_by' => $actor?->id,
+            'tags' => $tags,
         ]);
 
         return new IssuedEnrollmentKey($key->loadMissing('createdBy'), $token);

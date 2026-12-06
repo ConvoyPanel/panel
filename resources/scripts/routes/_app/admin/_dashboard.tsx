@@ -2,6 +2,7 @@ import { useUser } from '@/features/auth/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import {
     IconBoxMargin,
+    IconBroadcast,
     IconDatabase,
     IconDisc,
     IconHistory,
@@ -14,7 +15,6 @@ import {
     IconShieldLock,
     IconStack2,
     IconTerminal2,
-    IconTransform,
     IconUsers,
     IconWebhook,
 } from '@tabler/icons-react'
@@ -68,9 +68,9 @@ const sections: GatedGroup[] = [
                 permission: 'nodes.read',
             },
             {
-                icon: IconTransform,
-                label: 'Anchors',
-                path: '/admin/anchors',
+                icon: IconBroadcast,
+                label: 'Relays',
+                path: '/admin/relays',
                 permission: 'anchors.read',
             },
             {

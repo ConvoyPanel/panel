@@ -182,3 +182,35 @@ it('validates the terms it is given', function () {
         ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'x', 'expires_in_minutes' => 525601])
         ->assertJsonValidationErrors('expires_in_minutes');
 });
+
+it('changes the tags on a key that can still be used', function () {
+    $key = app(AnchorEnrollmentKeyService::class)->issue(name: 'Rack 4', tags: ['fra'])->key;
+
+    $this->actingAs(admin())
+        ->patchJson("/api/admin/anchors/enrollment-keys/{$key->id}", ['tags' => ['NVME', 'ams']])
+        ->assertOk()
+        ->assertJsonPath('data.tags', ['ams', 'nvme']);
+
+    expect($key->fresh()->tags)->toBe(['ams', 'nvme'])
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_ANCHOR_ENROLLMENT_KEY_UPDATED)->sole()->properties['tags'])
+        ->toBe(['ams', 'nvme']);
+});
+
+it('refuses to change the tags on a key that is used up', function () {
+    $key = AnchorEnrollmentKey::factory()->exhausted()->create();
+
+    $this->actingAs(admin())
+        ->patchJson("/api/admin/anchors/enrollment-keys/{$key->id}", ['tags' => ['fra']])
+        ->assertBadRequest();
+
+    expect($key->fresh()->tags)->toBe([]);
+});
+
+it('rejects a tag that is not lowercase letters, digits and hyphens', function () {
+    $key = app(AnchorEnrollmentKeyService::class)->issue(name: 'Rack 4')->key;
+
+    $this->actingAs(admin())
+        ->patchJson("/api/admin/anchors/enrollment-keys/{$key->id}", ['tags' => ['fra_1']])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('tags.0');
+});

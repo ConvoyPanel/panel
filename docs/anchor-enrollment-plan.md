@@ -3,6 +3,16 @@
 Turn "add a node" from a fourteen-field form into one command run on the host,
 the way Tailscale adds a machine. Written 2026-08-20.
 
+> **Superseded in part, 2026-12-06.** The approval step is gone. Enrolling with
+> a key creates the node directly: Anchor creates the Proxmox API token on the
+> host and reports the cluster CA, tags come from the key (locations became
+> tags), and oversubscription and relay are edited on the node afterwards. The
+> panel tries the reported hostname, then the request's source address, and
+> creates the node as unreachable if neither connects. Relays are created on the
+> Relays page and enrolled with a targeted token; a key cannot enroll a relay.
+> The sections below on approval, `anchor_enrollments` and the queue describe
+> the earlier design.
+
 The framing that drives the whole design: **an anchor is a machine, a node is a
 role that machine takes on.** Every node has an anchor; not every anchor is a
 node (a relay is an anchor that never becomes one). Today the schema says the

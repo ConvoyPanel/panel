@@ -14,7 +14,8 @@ export interface Node {
     memory: number
     memoryOverallocate: number
     memoryAllocated: number
-    anchorId: number | null
+    /** The relay console sessions to this node go through, if any. */
+    relayId: number | null
     serversCount: number
     /**
      * Reachability as of `statusCheckedAt`, written by the `nodes:poll`

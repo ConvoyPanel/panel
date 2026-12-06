@@ -9,8 +9,8 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
-use App\Support\NodeTags;
 use App\Support\Anchor\AnchorSnippetProtocol;
+use App\Support\NodeTags;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -25,6 +25,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property string $display_name
  * @property string $name
  * @property bool $verify_tls
+ * @property string|null $tls_ca
  * @property NodeStatus $status
  * @property ConnectionErrorCode|null $status_code
  * @property string|null $status_message
@@ -91,6 +92,7 @@ class Node extends Model
         'display_name' => 'required|string|max:191',
         'name' => 'required|string|max:191',
         'verify_tls' => 'sometimes|boolean',
+        'tls_ca' => 'sometimes|nullable|string|max:65536',
         'fqdn' => 'required|string|max:191',
         'token_id' => 'required|string|max:191',
         'token_secret' => 'required|string|max:191',

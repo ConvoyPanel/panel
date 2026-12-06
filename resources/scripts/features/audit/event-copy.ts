@@ -363,10 +363,14 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.anchor.enrollment-key-deleted': {
         verb: 'deleted an Anchor enrollment key',
     },
+    'admin.anchor.enrollment-key-updated': {
+        verb: 'changed the tags on an Anchor enrollment key',
+        detail: p => (Array.isArray(p.tags) ? p.tags.join(', ') || null : null),
+    },
     // No actor on these rows -- a machine presented a key and the panel acted.
     // The feed renders that as the panel itself, which is what happened.
     'admin.anchor.self-enrolled': {
-        verb: 'enrolled itself with an Anchor key',
+        verb: 'enrolled a node with an Anchor key',
         detail: p => pick(p, 'hostname', 'name'),
     },
     'admin.anchor.approved': {

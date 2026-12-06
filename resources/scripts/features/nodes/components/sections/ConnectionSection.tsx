@@ -1,3 +1,4 @@
+import { useRelays } from '@/features/anchors/api.ts'
 import TestConnectionButton from '@/features/nodes/components/TestConnectionButton.tsx'
 import { ReactNode } from 'react'
 
@@ -9,7 +10,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
-import { InputForm, SwitchForm } from '@/components/ui/Forms'
+import { InputForm, SelectForm, SwitchForm } from '@/components/ui/Forms'
 import {
     Popover,
     PopoverContent,
@@ -46,6 +47,7 @@ interface Props {
 
 const ConnectionSection = ({ mode, nodeId }: Props) => {
     const isEdit = mode === 'edit'
+    const { data: relays } = useRelays({ perPage: 100 })
 
     return (
         <Card className={'@container'}>
@@ -160,6 +162,25 @@ const ConnectionSection = ({ mode, nodeId }: Props) => {
                         formItemProps={{ className: 'py-3' }}
                     />
                 </Card>
+
+                {/* Only offered once a relay exists: with none, the only
+                    choice is the one already made. */}
+                {isEdit && (relays?.items.length ?? 0) > 0 && (
+                    <SelectForm
+                        name={'relayId'}
+                        label={'Relay'}
+                        description={
+                            'Console sessions to this node go through the relay.'
+                        }
+                        items={[
+                            { value: 'none', label: 'None' },
+                            ...(relays?.items ?? []).map(relay => ({
+                                value: String(relay.id),
+                                label: relay.name,
+                            })),
+                        ]}
+                    />
+                )}
 
                 <TestConnectionButton nodeId={nodeId} />
             </CardContent>

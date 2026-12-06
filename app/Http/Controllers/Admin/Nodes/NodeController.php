@@ -35,6 +35,9 @@ class NodeController
                     }
                 }),
                 AllowedFilter::exact('relay_id')->nullable(),
+                // The node a host became by enrolling with this key, which is
+                // how the enroll page sees it arrive.
+                AllowedFilter::exact('agent_enrollment_key_id'),
                 // Nodes with no agent installed -- the v4 shape, and the thing
                 // the nodes list nudges an operator to finish.
                 AllowedFilter::callback(

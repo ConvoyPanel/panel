@@ -1,0 +1,20 @@
+<?php
+
+use App\Models\Node;
+use App\Services\Proxmox\ProxmoxClient;
+
+const TEST_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUVExTIHZlcmlmaWNhdGlvbiB0ZXN0IENBMAoGCCqGSM49\n-----END CERTIFICATE-----\n";
+
+it('turns verification off only when the node says so', function () {
+    expect(ProxmoxClient::tlsVerification(new Node(['verify_tls' => false, 'tls_ca' => TEST_CA])))->toBeFalse()
+        ->and(ProxmoxClient::tlsVerification(new Node(['verify_tls' => true])))->toBeTrue();
+});
+
+it('verifies against the node\'s CA when it has one', function () {
+    $path = ProxmoxClient::tlsVerification(new Node(['verify_tls' => true, 'tls_ca' => TEST_CA]));
+
+    expect($path)->toBeString()
+        ->and(file_get_contents($path))->toBe(TEST_CA)
+        // One file per certificate, so nodes in one cluster share it.
+        ->and(ProxmoxClient::tlsVerification(new Node(['verify_tls' => true, 'tls_ca' => TEST_CA])))->toBe($path);
+});

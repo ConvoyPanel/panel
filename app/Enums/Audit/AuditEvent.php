@@ -148,6 +148,8 @@ enum AuditEvent: string
     case ADMIN_ANCHOR_ENROLLMENT_KEY_CREATED = 'admin.anchor.enrollment-key-created';
     case ADMIN_ANCHOR_ENROLLMENT_KEY_REVOKED = 'admin.anchor.enrollment-key-revoked';
     case ADMIN_ANCHOR_ENROLLMENT_KEY_DELETED = 'admin.anchor.enrollment-key-deleted';
+    case ADMIN_ANCHOR_ENROLLMENT_KEY_UPDATED = 'admin.anchor.enrollment-key-updated';
+    // Retired: hosts no longer wait for approval. See self::isRetired().
     case ADMIN_ANCHOR_APPROVED = 'admin.anchor.approved';
     case ADMIN_ANCHOR_REJECTED = 'admin.anchor.rejected';
 
@@ -277,6 +279,7 @@ enum AuditEvent: string
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_CREATED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_REVOKED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_DELETED,
+            self::ADMIN_ANCHOR_ENROLLMENT_KEY_UPDATED,
             self::ADMIN_ANCHOR_APPROVED,
             self::ADMIN_ANCHOR_REJECTED,
             self::ADMIN_ANCHOR_SELF_ENROLLED => AuditRetention::FOREVER,
@@ -294,6 +297,8 @@ enum AuditEvent: string
             self::ADMIN_LOCATION_CREATED,
             self::ADMIN_LOCATION_UPDATED,
             self::ADMIN_LOCATION_DELETED,
+            self::ADMIN_ANCHOR_APPROVED,
+            self::ADMIN_ANCHOR_REJECTED,
         ], true);
     }
 

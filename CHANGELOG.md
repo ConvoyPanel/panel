@@ -223,12 +223,18 @@ running throughout. Only the panel is offline.
 
 - **Anchor replaces Coterm**, and nodes join by enrolling instead of being added by hand. Anchor is an agent on each
   Proxmox host that carries the browser consoles and reports on its host.
-  - To add a node, run the install command from the panel on the host as root. Then approve it and pick its location,
-    oversubscription and, for now, its Proxmox API token.
+  - To add a node, run the install command from the panel on the host as root. The node is created when the host
+    enrolls, from the hardware it reports and a Proxmox API token Anchor creates on it. Tags entered on the enroll
+    page are added to the node. Oversubscription starts at none and, like the relay, is set in node settings.
+  - If the panel can't reach the host's Proxmox API when it enrolls, the node is still created and shows as
+    unreachable with the reason. Correct its address in node settings.
+  - TLS to an enrolled node is verified against its cluster's CA, so Proxmox's own certificate works without turning
+    verification off.
   - Enrollment keys are single-use and expire by default, and can be revoked.
-  - The installation secret rotates on every enrollment, so a leaked `anchor.toml` stops working.
+  - The installation secret rotates on every enrollment, so a leaked `anchor.toml` stops working. Re-enrolling a node
+    also replaces its API token.
   - An Anchor can reach the panel at a URL other than `APP_URL`.
-  - The Anchors screen lists each agent with its endpoint, version and when it was last heard from.
+  - Relays have their own screen. Add one with its public URL, then run the install command it shows.
 
 #### Servers
 

@@ -2,7 +2,6 @@
 
 namespace App\Services\Anchor;
 
-use App\Models\AnchorEnrollment;
 use App\Models\Node;
 use App\Models\Relay;
 use Illuminate\Support\Facades\Http;
@@ -35,13 +34,13 @@ class AnchorLivenessService
      * never fatal: the caller falls back to whatever the pushed heartbeat left
      * behind, so an unreachable Anchor simply stays offline.
      */
-    public function refresh(Node|Relay|AnchorEnrollment $anchor): bool
+    public function refresh(Node|Relay $anchor): bool
     {
         $public = $anchor->anchorPublicUrl();
 
-        // Nothing to probe. A machine still waiting to be approved has no
-        // address yet, and reporting that as a failed probe would be accurate
-        // but useless -- there was never a request to fail.
+        // Nothing to probe without an address, and reporting that as a failed
+        // probe would be accurate but useless -- there was never a request to
+        // fail.
         if ($public === null) {
             return false;
         }

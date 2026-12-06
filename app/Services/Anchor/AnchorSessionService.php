@@ -106,10 +106,10 @@ class AnchorSessionService
     }
 
     /**
-     * An approved Anchor always has an address -- approval is where it is
-     * established -- so this never fires in practice. It exists because
-     * "never in practice" is not a type, and a console that declines with a
-     * sentence beats one that dies on a null deep inside token issuance.
+     * An enrolled node gets an address at enrollment and a relay is created
+     * with one, so this rarely fires. It exists because "rarely" is not a
+     * type, and a console that declines with a sentence beats one that dies on
+     * a null deep inside token issuance.
      */
     private function websocketUrl(Node|Relay $anchor): string
     {

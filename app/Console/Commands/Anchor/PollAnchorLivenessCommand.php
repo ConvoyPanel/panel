@@ -29,10 +29,6 @@ class PollAnchorLivenessCommand extends Command
          * Only installations that are enrolled but have stopped reporting are
          * worth probing: a fresh heartbeat already tells us everything a probe
          * would, and one that never enrolled has no secret we could trust.
-         *
-         * Machines still in `anchor_enrollments` are deliberately not probed --
-         * nobody has told us an address to probe them at, and that is what
-         * approval establishes.
          */
         $stale = Node::query()
             ->whereNotNull('agent_enrolled_at')
