@@ -1,24 +1,28 @@
 import { ComponentPropsWithoutRef } from 'react'
 
 /*
- * Operating system logos in their own colours, for an image's mark.
+ * Operating system logos in their own colours, for an image's mark. Each one
+ * fills its box, so a mark is the logo itself rather than a logo on a tile.
  *
  * From devicon 2.18.0 (MIT, https://github.com/devicons/devicon), the
- * "original" variants, except Alpine Linux, which devicon lacks: that is
- * Simple Icons (CC0, https://simpleicons.org) filled with Alpine's brand
- * blue. Arch Linux drops the small "TM" under the mark. Each logo is a
- * trademark of its owner and is used here only to name the OS.
+ * "original" variants, except two from Simple Icons (CC0,
+ * https://simpleicons.org): Alpine Linux, which devicon lacks, filled with
+ * Alpine's brand blue, and Ubuntu, whose Circle of Friends sits on an Ubuntu
+ * orange square (the square logo, not the tall tag). Arch Linux drops the
+ * small "TM" under the mark and is cropped to it. Each logo is a trademark of
+ * its owner and is used here only to name the OS.
  */
 
 type LogoProps = ComponentPropsWithoutRef<'svg'>
 
 export const UbuntuLogo = (props: LogoProps) => (
-    <svg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg' {...props}>
+    <svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' {...props}>
         <title>Ubuntu</title>
-        <path fill='#E95420' d='M104.663 0H24v128h80.663V0Z' />
+        <rect width='24' height='24' rx='6' fill='#e95420' />
         <path
             fill='#fff'
-            d='M42.443 90.31c4.611 0 8.35-3.768 8.35-8.416 0-4.648-3.739-8.416-8.35-8.416-4.612 0-8.35 3.768-8.35 8.416 0 4.648 3.738 8.416 8.35 8.416Zm34.778-18.454c4.612 0 8.35-3.768 8.35-8.416 0-4.648-3.738-8.416-8.35-8.416-4.611 0-8.35 3.768-8.35 8.416 0 4.648 3.739 8.416 8.35 8.416Zm-15.945 31.702c-6.016-1.299-11.042-5.17-13.868-10.662a11.934 11.934 0 0 1-7.14.883c3.419 8.464 10.67 14.611 19.573 16.535 1.953.422 3.943.627 5.93.614a12.107 12.107 0 0 1-2.444-7.037 20.048 20.048 0 0 1-2.048-.336l-.003.003Zm14.066 8.461c4.612 0 8.35-3.768 8.35-8.416 0-4.648-3.738-8.416-8.35-8.416-4.611 0-8.35 3.768-8.35 8.416 0 4.648 3.739 8.416 8.35 8.416Zm11.62-11.507c2.597-3.3 4.426-7.2 5.305-11.344a27.771 27.771 0 0 0-3.937-20.963 12.1 12.1 0 0 1-4.695 5.542 20.736 20.736 0 0 1 1.93 13.975 20.658 20.658 0 0 1-2.597 6.521 12.092 12.092 0 0 1 3.997 6.272l-.003-.003ZM41.8 69.824a11.785 11.785 0 0 1 3.156.256c1.361.294 2.64.813 3.812 1.549 3.76-5.45 9.826-8.72 16.399-8.842a12.213 12.213 0 0 1 2.534-6.826c-10.503-.838-20.708 4.625-25.905 13.866l.003-.003Z'
+            transform='translate(12 12) scale(.62) translate(-12 -12)'
+            d='M17.61.455a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zM12.92.8C8.923.777 5.137 2.941 3.148 6.451a4.5 4.5 0 0 1 .26-.007 4.92 4.92 0 0 1 2.585.737A8.316 8.316 0 0 1 12.688 3.6 4.944 4.944 0 0 1 13.723.834 11.008 11.008 0 0 0 12.92.8zm9.226 4.994a4.915 4.915 0 0 1-1.918 2.246 8.36 8.36 0 0 1-.273 8.303 4.89 4.89 0 0 1 1.632 2.54 11.156 11.156 0 0 0 .559-13.089zM3.41 7.932A3.41 3.41 0 0 0 0 11.342a3.41 3.41 0 0 0 3.41 3.409 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zm2.027 7.866a4.908 4.908 0 0 1-2.915.358 11.1 11.1 0 0 0 7.991 6.698 11.234 11.234 0 0 0 2.422.249 4.879 4.879 0 0 1-.999-2.85 8.484 8.484 0 0 1-.836-.136 8.304 8.304 0 0 1-5.663-4.32zm11.405.928a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41z'
         />
     </svg>
 )
@@ -154,7 +158,11 @@ export const AlpineLinuxLogo = (props: LogoProps) => (
 )
 
 export const ArchLinuxLogo = (props: LogoProps) => (
-    <svg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg' {...props}>
+    <svg
+        viewBox='1.69 4.57 118.86 118.86'
+        xmlns='http://www.w3.org/2000/svg'
+        {...props}
+    >
         <title>Arch Linux</title>
         <g fill='#1791cf'>
             <path
