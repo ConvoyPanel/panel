@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\Anchor\PollAnchorLivenessCommand;
+use App\Console\Commands\Backup\RunDueBackupSchedulesCommand;
 use App\Console\Commands\Maintenance\CheckForUpdatesCommand;
 use App\Console\Commands\Maintenance\PruneAuditLogsCommand;
 use App\Console\Commands\Maintenance\PruneDeploymentsCommand;
@@ -42,6 +43,11 @@ Schedule::command(PruneCommand::class, ['--model' => [WebhookDelivery::class]])-
 if (config('deployments.stuck_age') || config('deployments.retention_period')) {
     Schedule::command(PruneDeploymentsCommand::class)->hourly();
 }
+
+// Client backup schedules and admin backup policies. Every minute because a
+// schedule names a minute; the command only reads rows whose next run has come,
+// so a quiet minute is one indexed query.
+Schedule::command(RunDueBackupSchedulesCommand::class)->everyMinute()->withoutOverlapping(5);
 
 if (config('backups.prune_age')) {
     // Every 30 minutes, run the backup pruning command so that any abandoned backups can be deleted.

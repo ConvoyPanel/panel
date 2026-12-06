@@ -43,6 +43,9 @@ enum ServerPermission: string
     case BACKUP_CREATE = 'backup.create';
     case BACKUP_RESTORE = 'backup.restore';
     case BACKUP_DELETE = 'backup.delete';
+    // Creating, changing and deleting schedules, and changing an admin policy
+    // where the admin allows it. Seeing them comes with backup.read.
+    case BACKUP_SCHEDULE = 'backup.schedule';
 
     case FIREWALL_READ = 'firewall.read';
     case FIREWALL_UPDATE = 'firewall.update';
@@ -74,6 +77,7 @@ enum ServerPermission: string
             'createBackup' => self::BACKUP_CREATE,
             'restoreBackup' => self::BACKUP_RESTORE,
             'deleteBackup' => self::BACKUP_DELETE,
+            'manageBackupSchedules' => self::BACKUP_SCHEDULE,
             'viewFirewall' => self::FIREWALL_READ,
             'manageFirewall' => self::FIREWALL_UPDATE,
             'rename' => self::SETTINGS_RENAME,

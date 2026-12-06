@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Support\Backups;
+
+use App\Data\Server\Backup\BackupScheduleData;
+use App\Models\BackupPolicy;
+use App\Models\BackupPolicyOverride;
+use App\Models\BackupSchedule;
+use App\Models\Server;
+use Illuminate\Support\Collection;
+
+/**
+ * Everything that backs one server up on a clock: its own schedules and the
+ * admin policies that cover its node, each as it applies here.
+ *
+ * Policies an admin has paused are left out. They do nothing, and a row the
+ * client can see but nobody on their side can explain is worse than none.
+ */
+final class ServerBackupSchedules
+{
+    /** @var Collection<int, BackupSchedule>|null */
+    private ?Collection $schedules = null;
+
+    /** @var Collection<int, EffectiveBackupPolicy>|null */
+    private ?Collection $policies = null;
+
+    public function __construct(public readonly Server $server) {}
+
+    /** @return Collection<int, BackupSchedule> */
+    public function schedules(): Collection
+    {
+        return $this->schedules ??= $this->server->backupSchedules()->orderBy('name')->orderBy('id')->get();
+    }
+
+    /** @return Collection<int, EffectiveBackupPolicy> */
+    public function policies(): Collection
+    {
+        if ($this->policies !== null) {
+            return $this->policies;
+        }
+
+        $overrides = BackupPolicyOverride::query()
+            ->where('server_id', $this->server->id)
+            ->get()
+            ->keyBy('backup_policy_id');
+
+        return $this->policies = BackupPolicy::query()
+            ->where('is_enabled', true)
+            ->coveringNode($this->server->node_id)
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (BackupPolicy $policy) => $policy->effectiveFor($overrides->get($policy->id)));
+    }
+
+    public function policy(BackupPolicy $policy): ?EffectiveBackupPolicy
+    {
+        return $this->policies()->first(fn (EffectiveBackupPolicy $effective) => $effective->policy->is($policy));
+    }
+
+    /**
+     * The list the client sees: policies first, as the floor everything else
+     * sits on, then the client's own schedules.
+     *
+     * @return list<BackupScheduleData>
+     */
+    public function rows(): array
+    {
+        return [
+            ...$this->policies()->map(fn (EffectiveBackupPolicy $effective) => BackupScheduleData::fromPolicy($effective)),
+            ...$this->schedules()->map(fn (BackupSchedule $schedule) => BackupScheduleData::fromSchedule($schedule)),
+        ];
+    }
+
+    /**
+     * How many of the server's backup slots are spoken for: every running
+     * schedule and policy at its full keep count, plus every backup that none
+     * of them will ever rotate out (manual ones, and those of schedules that
+     * are off or gone).
+     *
+     * Pass the schedule or policy being edited to leave its own keep count
+     * out, so the caller can add the new one and compare against the limit.
+     */
+    public function committed(BackupSchedule|BackupPolicy|null $excluding = null): int
+    {
+        $schedules = $this->schedules()->filter(fn (BackupSchedule $schedule) => $schedule->is_enabled);
+        $policies = $this->policies()->filter(fn (EffectiveBackupPolicy $effective) => $effective->runs());
+
+        $isExcluded = fn ($model) => $excluding !== null && $model->is($excluding);
+
+        $kept = $schedules->reject($isExcluded)->sum('keep')
+            + $policies->reject(fn (EffectiveBackupPolicy $effective) => $isExcluded($effective->policy))->sum('keep');
+
+        $ownedSchedules = $schedules->pluck('id');
+        $ownedPolicies = $policies->map(fn (EffectiveBackupPolicy $effective) => $effective->policy->id);
+
+        if ($excluding instanceof BackupSchedule) {
+            $ownedSchedules->push($excluding->id);
+        } elseif ($excluding instanceof BackupPolicy) {
+            $ownedPolicies->push($excluding->id);
+        }
+
+        $unowned = $this->server->backups()
+            ->nonFailed()
+            ->where(fn ($query) => $query
+                ->whereNull('backup_schedule_id')
+                ->orWhereNotIn('backup_schedule_id', $ownedSchedules->all() ?: [0]))
+            ->where(fn ($query) => $query
+                ->whereNull('backup_policy_id')
+                ->orWhereNotIn('backup_policy_id', $ownedPolicies->all() ?: [0]))
+            ->count();
+
+        return $kept + $unowned;
+    }
+
+    /**
+     * Slots still free for a schedule or policy keep count, or null when the
+     * server has no backup limit.
+     */
+    public function free(BackupSchedule|BackupPolicy|null $excluding = null): ?int
+    {
+        if ($this->server->backup_count_limit < 0) {
+            return null;
+        }
+
+        return max(0, $this->server->backup_count_limit - $this->committed($excluding));
+    }
+}

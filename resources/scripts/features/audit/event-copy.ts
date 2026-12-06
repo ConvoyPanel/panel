@@ -166,6 +166,26 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'server.backup.created': { verb: 'created a backup' },
     'server.backup.deleted': { verb: 'deleted a backup' },
     'server.backup.restored': { verb: 'restored a backup' },
+    'server.backup-schedule.created': {
+        verb: 'added a backup schedule',
+        detail: p => pick(p, 'schedule'),
+    },
+    'server.backup-schedule.updated': {
+        verb: 'changed a backup schedule',
+        detail: p => pick(p, 'schedule'),
+    },
+    'server.backup-schedule.deleted': {
+        verb: 'deleted a backup schedule',
+        detail: p => pick(p, 'schedule'),
+    },
+    'server.backup-policy.updated': {
+        verb: 'changed a backup policy',
+        detail: p => pick(p, 'policy'),
+    },
+    'server.backup-policy.reset': {
+        verb: 'reset a backup policy',
+        detail: p => pick(p, 'policy'),
+    },
     'server.firewall.options-updated': {
         verb: 'changed the firewall policy',
         detail: p => {
@@ -436,6 +456,9 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.token.created': { verb: 'created an application token' },
     'admin.token.updated': { verb: 'updated an application token' },
     'admin.token.deleted': { verb: 'revoked an application token' },
+    'admin.backup-policy.created': { verb: 'created a backup policy' },
+    'admin.backup-policy.updated': { verb: 'updated a backup policy' },
+    'admin.backup-policy.deleted': { verb: 'deleted a backup policy' },
     'admin.webhook.created': { verb: 'created a webhook' },
     'admin.webhook.updated': { verb: 'updated a webhook' },
     'admin.webhook.deleted': { verb: 'deleted a webhook' },

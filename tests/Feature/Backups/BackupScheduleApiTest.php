@@ -1,0 +1,345 @@
+<?php
+
+use App\Enums\Admin\AdminPermission;
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\ServerPermission;
+use App\Models\AuditLog;
+use App\Models\Backup;
+use App\Models\BackupPolicy;
+use App\Models\BackupPolicyOverride;
+use App\Models\BackupSchedule;
+use App\Models\Node;
+use Carbon\CarbonImmutable;
+
+beforeEach(function () {
+    fakeProxmox();
+    CarbonImmutable::setTestNow('2026-12-07 12:00:00');
+
+    [$this->owner, $this->node, $this->server] = createServerModel();
+    $this->server->update(['backup_count_limit' => 10]);
+    $this->base = "/api/client/servers/{$this->server->uuid}";
+});
+
+afterEach(fn () => CarbonImmutable::setTestNow());
+
+function scheduleBody(array $overrides = []): array
+{
+    return [
+        'name' => 'Nightly',
+        'frequency' => 'daily',
+        'time' => '03:00',
+        'keep' => 3,
+        'mode' => 'snapshot',
+        'compression_type' => 'zstd',
+        ...$overrides,
+    ];
+}
+
+describe('client schedules', function () {
+    it('lists the server schedules after the policies that cover it', function () {
+        BackupSchedule::factory()->for($this->server)->create(['name' => 'Nightly', 'keep' => 2]);
+        BackupPolicy::factory()->create(['name' => 'Panel safety net', 'keep' => 3]);
+        BackupPolicy::factory()->create(['name' => 'Paused', 'is_enabled' => false]);
+        BackupPolicy::factory()->create(['name' => 'Elsewhere', 'applies_to_all_nodes' => false])
+            ->nodes()->attach(Node::factory()->create());
+        Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id]);
+
+        $this->actingAs($this->owner)->getJson("{$this->base}/backup-schedules")
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Panel safety net')
+            ->assertJsonPath('data.0.kind', 'policy')
+            ->assertJsonPath('data.0.canChange', false)
+            ->assertJsonPath('data.1.name', 'Nightly')
+            ->assertJsonPath('data.1.kind', 'schedule')
+            ->assertJsonPath('data.1.nextRunAt', '2026-12-08T03:00:00+00:00')
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.limit', 10)
+            // 2 + 3 kept by the schedule and the policy, and the manual backup.
+            ->assertJsonPath('meta.committed', 6)
+            ->assertJsonPath('meta.canManage', true);
+    });
+
+    it('creates a weekly schedule and audits it', function () {
+        $this->actingAs($this->owner)
+            ->postJson("{$this->base}/backup-schedules", scheduleBody([
+                'frequency' => 'weekly',
+                'weekdays' => [6, 1],
+                'time' => '04:30',
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.weekdays', [1, 6])
+            ->assertJsonPath('data.nextRunAt', '2026-12-12T04:30:00+00:00');
+
+        expect(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_SCHEDULE_CREATED->value)->exists())->toBeTrue();
+    });
+
+    it('refuses a cadence with nothing to run on', function (array $body, string $field) {
+        $this->actingAs($this->owner)
+            ->postJson("{$this->base}/backup-schedules", scheduleBody($body))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors($field);
+    })->with([
+        'weekly with no days' => [['frequency' => 'weekly', 'weekdays' => []], 'weekdays'],
+        'monthly with no day' => [['frequency' => 'monthly'], 'day_of_month'],
+        'monthly on the 30th' => [['frequency' => 'monthly', 'day_of_month' => 30], 'day_of_month'],
+        'a time past midnight' => [['time' => '24:00'], 'time'],
+    ]);
+
+    it('keeps a schedule within the slots the server has left', function () {
+        BackupPolicy::factory()->create(['keep' => 4]);
+        BackupSchedule::factory()->for($this->server)->create(['keep' => 4]);
+
+        $this->actingAs($this->owner)
+            ->postJson("{$this->base}/backup-schedules", scheduleBody(['keep' => 3]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['keep' => 'This server has 2 backup slots left to keep these in.']);
+
+        $this->actingAs($this->owner)
+            ->postJson("{$this->base}/backup-schedules", scheduleBody(['keep' => 2]))
+            ->assertCreated();
+    });
+
+    it('lets a schedule be renamed on a server already past its limit', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 8]);
+        $this->server->update(['backup_count_limit' => 2]);
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", ['name' => 'Renamed'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Renamed');
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", ['keep' => 9])
+            ->assertJsonValidationErrors('keep');
+    });
+
+    it('switches a schedule off and on from its row', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", ['is_enabled' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isEnabled', false)
+            ->assertJsonPath('data.nextRunAt', null);
+
+        expect($schedule->fresh()->is_enabled)->toBeFalse()
+            ->and($schedule->fresh()->time)->toBe('03:00');
+    });
+
+    it('deletes a schedule and keeps the backups it took', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+        $backup = Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'backup_schedule_id' => $schedule->id,
+            'trigger' => 'schedule',
+        ]);
+
+        $this->actingAs($this->owner)
+            ->deleteJson("{$this->base}/backup-schedules/{$schedule->uuid}")
+            ->assertNoContent();
+
+        expect(BackupSchedule::query()->count())->toBe(0)
+            ->and($backup->fresh()->backup_schedule_id)->toBeNull()
+            ->and($backup->fresh()->trigger->value)->toBe('schedule');
+    });
+
+    it('does not reach another server schedule through this server', function () {
+        [, , $other] = createServerModel();
+        $theirs = BackupSchedule::factory()->for($other)->create();
+
+        $this->actingAs($this->owner)
+            ->deleteJson("{$this->base}/backup-schedules/{$theirs->uuid}")
+            ->assertNotFound();
+    });
+
+    it('lets a sub-user who can only list backups read schedules but not change them', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+        $reader = subuser($this->server, [ServerPermission::BACKUP_READ]);
+
+        $this->actingAs($reader)->getJson("{$this->base}/backup-schedules")
+            ->assertOk()
+            ->assertJsonPath('meta.canManage', false);
+        $this->actingAs($reader)->postJson("{$this->base}/backup-schedules", scheduleBody())->assertForbidden();
+        $this->actingAs($reader)->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", ['is_enabled' => false])->assertForbidden();
+        $this->actingAs($reader)->deleteJson("{$this->base}/backup-schedules/{$schedule->uuid}")->assertForbidden();
+    });
+});
+
+describe('client changes to a policy', function () {
+    it('changes the timing when the admin allows it, and resets it', function () {
+        $policy = BackupPolicy::factory()->create(['clients_can_change' => true, 'keep' => 3]);
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-policies/{$policy->uuid}", [
+                'frequency' => 'monthly',
+                'day_of_month' => 15,
+                'time' => '05:00',
+                'keep' => 2,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.isChanged', true)
+            ->assertJsonPath('data.keep', 2)
+            ->assertJsonPath('data.nextRunAt', '2026-12-15T05:00:00+00:00');
+
+        $this->actingAs($this->owner)
+            ->postJson("{$this->base}/backup-policies/{$policy->uuid}/reset")
+            ->assertOk()
+            ->assertJsonPath('data.isChanged', false)
+            ->assertJsonPath('data.keep', 3)
+            ->assertJsonPath('data.time', '02:00');
+
+        expect(BackupPolicyOverride::query()->count())->toBe(0);
+    });
+
+    it('turns it off when the admin allows it', function () {
+        $policy = BackupPolicy::factory()->create(['clients_can_disable' => true]);
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-policies/{$policy->uuid}", ['is_enabled' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isEnabled', false)
+            ->assertJsonPath('data.nextRunAt', null);
+    });
+
+    it('refuses what the admin did not allow, even to the owner', function (array $body) {
+        $policy = BackupPolicy::factory()->create();
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-policies/{$policy->uuid}", $body)
+            ->assertForbidden();
+
+        expect(BackupPolicyOverride::query()->count())->toBe(0);
+    })->with([
+        'changing the timing' => [['frequency' => 'daily', 'time' => '05:00', 'keep' => 1]],
+        'turning it off' => [['is_enabled' => false]],
+    ]);
+
+    it('hides a policy that does not cover the server', function () {
+        $policy = BackupPolicy::factory()->create([
+            'applies_to_all_nodes' => false,
+            'clients_can_disable' => true,
+        ]);
+        $policy->nodes()->attach(Node::factory()->create());
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-policies/{$policy->uuid}", ['is_enabled' => false])
+            ->assertNotFound();
+    });
+});
+
+describe('admin policies', function () {
+    it('creates a panel-wide policy', function () {
+        $this->actingAs(admin())
+            ->postJson('/api/admin/backup-policies', [
+                ...scheduleBody(['name' => 'Safety net', 'keep' => 7]),
+                'applies_to_all_nodes' => true,
+                'clients_can_change' => true,
+                'clients_can_disable' => false,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.appliesToAllNodes', true)
+            ->assertJsonPath('data.serverCount', 1)
+            ->assertJsonPath('data.clientsCanChange', true)
+            ->assertJsonPath('data.lastRun', null);
+
+        expect(AuditLog::query()->where('event', AuditEvent::ADMIN_BACKUP_POLICY_CREATED->value)->exists())->toBeTrue();
+    });
+
+    it('needs nodes for a node policy, and lists it on those nodes only', function () {
+        $this->actingAs(admin())
+            ->postJson('/api/admin/backup-policies', [...scheduleBody(), 'applies_to_all_nodes' => false])
+            ->assertJsonValidationErrors('node_ids');
+
+        $this->actingAs(admin())
+            ->postJson('/api/admin/backup-policies', [
+                ...scheduleBody(['name' => 'Node only']),
+                'applies_to_all_nodes' => false,
+                'node_ids' => [$this->node->id],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.nodes.0.id', $this->node->id);
+        BackupPolicy::factory()->create(['name' => 'Everywhere']);
+        $elsewhere = Node::factory()->create();
+
+        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$this->node->id}")
+            ->assertJsonCount(2, 'data');
+        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$elsewhere->id}")
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Everywhere');
+    });
+
+    it('switches a policy off from its row without touching the rest', function () {
+        $policy = BackupPolicy::factory()->create(['time' => '06:00']);
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['is_enabled' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isEnabled', false)
+            ->assertJsonPath('data.time', '06:00');
+    });
+
+    it('counts how the last run went', function () {
+        $policy = BackupPolicy::factory()->create();
+        $policy->forceFill(['last_run_at' => '2026-12-07 02:00:00'])->save();
+        $make = fn (array $attributes) => Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'backup_policy_id' => $policy->id,
+            'trigger' => 'policy',
+            'scheduled_for' => '2026-12-07 02:00:00',
+            ...$attributes,
+        ]);
+        $make(['error_code' => null]);
+        $make(['error_code' => 'limit_reached']);
+        $make(['completed_at' => null, 'error_code' => null]);
+        $make(['scheduled_for' => '2026-12-06 02:00:00', 'error_code' => 'other']);
+
+        $this->actingAs(admin())->getJson("/api/admin/backup-policies/{$policy->uuid}")
+            ->assertJsonPath('data.lastRun.total', 3)
+            ->assertJsonPath('data.lastRun.failed', 1)
+            ->assertJsonPath('data.lastRun.running', 1);
+    });
+
+    it('restarts stale client times when changing is allowed again', function () {
+        $policy = BackupPolicy::factory()->create(['clients_can_change' => false]);
+        $override = BackupPolicyOverride::create([
+            'backup_policy_id' => $policy->id,
+            'server_id' => $this->server->id,
+            'frequency' => 'daily',
+            'time' => '05:00',
+            'keep' => 1,
+        ]);
+        $override->forceFill(['next_run_at' => '2026-11-01 05:00:00'])->save();
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['clients_can_change' => true])
+            ->assertOk();
+
+        expect($override->fresh()->next_run_at->toDateTimeString())->toBe('2026-12-08 05:00:00');
+    });
+
+    it('deletes a policy and keeps its backups', function () {
+        $policy = BackupPolicy::factory()->create();
+        $backup = Backup::factory()->for($this->server)->create([
+            'storage_id' => $this->server->storage_id,
+            'backup_policy_id' => $policy->id,
+            'trigger' => 'policy',
+        ]);
+
+        $this->actingAs(admin())->deleteJson("/api/admin/backup-policies/{$policy->uuid}")->assertNoContent();
+
+        expect($backup->fresh()->backup_policy_id)->toBeNull();
+    });
+
+    it('lets an operator who can read servers list policies but not change them', function () {
+        $reader = operator([AdminPermission::SERVERS_READ]);
+
+        $this->actingAs($reader)->getJson('/api/admin/backup-policies')->assertOk();
+        $this->actingAs($reader)
+            ->postJson('/api/admin/backup-policies', [...scheduleBody(), 'applies_to_all_nodes' => true])
+            ->assertForbidden();
+    });
+
+    it('keeps clients away', function () {
+        $this->actingAs($this->owner)->getJson('/api/admin/backup-policies')->assertForbidden();
+    });
+});

@@ -19,6 +19,15 @@ return [
     'App\\Jobs\\Backup\\DeleteBackupJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Backup\\PruneScheduledBackupsJob' => [
+        ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Backup\\RunScheduledBackupJob' => [
+        ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'trigger', 'type' => 'App\\Enums\\Server\\Backup\\BackupTrigger', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'sourceId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'scheduledFor', 'type' => 'Carbon\\CarbonImmutable', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

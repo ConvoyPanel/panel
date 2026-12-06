@@ -155,6 +155,29 @@ Route::prefix('/server-presets')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
+| Backup Policy Routes
+|--------------------------------------------------------------------------
+|
+| Endpoint: /api/admin/backup-policies
+|
+| Recurring backups for every server on every node, or on a few. A node's
+| page lists the ones covering it with `filter[node]`, rather than through a
+| nested route, because a policy may cover many nodes and belongs to none.
+|
+*/
+Route::prefix('/backup-policies')->group(function () {
+    Route::get('/', [Admin\BackupPolicyController::class, 'index']);
+    Route::post('/', [Admin\BackupPolicyController::class, 'store']);
+
+    Route::prefix('/{backup_policy}')->group(function () {
+        Route::get('/', [Admin\BackupPolicyController::class, 'show']);
+        Route::put('/', [Admin\BackupPolicyController::class, 'update']);
+        Route::delete('/', [Admin\BackupPolicyController::class, 'destroy']);
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
 | Guest Adoption Routes
 |--------------------------------------------------------------------------
 |

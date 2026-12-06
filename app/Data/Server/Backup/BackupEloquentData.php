@@ -3,6 +3,7 @@
 namespace App\Data\Server\Backup;
 
 use App\Enums\Server\Backup\BackupErrorCode;
+use App\Enums\Server\Backup\BackupTrigger;
 use App\Models\Backup;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -21,6 +22,9 @@ class BackupEloquentData extends Data
         public int $storageId,
         public string $name,
         public ?string $description,
+        public BackupTrigger $trigger,
+        // The schedule or policy that took it, while that still exists.
+        public ?string $scheduleName,
         public bool $isLocked,
         public ?BackupErrorCode $errorCode,
         public ?string $errorMessage,
@@ -39,6 +43,12 @@ class BackupEloquentData extends Data
             storageId: $backup->storage_id,
             name: $backup->name,
             description: $backup->description,
+            trigger: $backup->trigger ?? BackupTrigger::MANUAL,
+            scheduleName: match ($backup->trigger) {
+                BackupTrigger::SCHEDULE => $backup->schedule?->name,
+                BackupTrigger::POLICY => $backup->policy?->name,
+                default => null,
+            },
             isLocked: (bool) $backup->is_locked,
             // The code is a safe, friendly enum shown to the backup owner; the
             // raw Proxmox message can leak node internals, so it is admin-only.

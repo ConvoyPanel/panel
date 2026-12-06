@@ -32,6 +32,11 @@ dataset('gated endpoints', [
     'open a console session' => [ServerPermission::CONSOLE_SESSION, 'postJson', '/create-console-session', ['type' => 'novnc']],
     'read the serial console' => [ServerPermission::CONSOLE_CONFIGURE, 'getJson', '/settings/hardware/serial-console', []],
     'list backups' => [ServerPermission::BACKUP_READ, 'getJson', '/backups', []],
+    'list backup schedules' => [ServerPermission::BACKUP_READ, 'getJson', '/backup-schedules', []],
+    'create a backup schedule' => [ServerPermission::BACKUP_SCHEDULE, 'postJson', '/backup-schedules', [
+        'name' => 'Nightly', 'frequency' => 'daily', 'time' => '03:00', 'keep' => 1,
+        'mode' => 'snapshot', 'compression_type' => 'zstd',
+    ]],
     'read firewall rules' => [ServerPermission::FIREWALL_READ, 'getJson', '/firewall/rules', []],
     'rename' => [ServerPermission::SETTINGS_RENAME, 'postJson', '/settings/rename', ['name' => 'Renamed', 'hostname' => 'renamed.test']],
     'read devices' => [ServerPermission::SETTINGS_BOOT_ORDER, 'getJson', '/settings/hardware/storage', []],

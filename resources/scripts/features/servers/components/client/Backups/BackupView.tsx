@@ -1,3 +1,4 @@
+import ScheduleTray from '@/features/backup-schedules/components/ScheduleTray.tsx'
 import {
     backupQueries,
     quotaBlockedReason,
@@ -12,14 +13,15 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 
+import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { Heading } from '@/components/ui/Typography'
 
 /**
- * The Backups tab. With backups: the title, the quota meters beside Create
- * backup, and the table (Backups board). With none, the empty state is the
- * whole page and has no title over it (Empty board).
+ * The Backups tab: the title, the quota meters beside Create backup, the
+ * schedules, and the backups (Backups board). A server that can't take a
+ * backup at all gets the empty state as the whole page instead (Empty board).
  */
 const BackupView = () => {
     const { page, setPage } = usePagination()
@@ -42,11 +44,10 @@ const BackupView = () => {
         />
     )
 
+    // An empty list means different things, and why a server can't take a
+    // backup is what the empty page has to say. A disabled button would
+    // imply a door that isn't there, so neither page has one.
     if (data && data.pagination.total === 0) {
-        // An empty list means three different things, and why a server can't
-        // take a backup is what the empty page has to say. Only the last is
-        // an invitation, so only the last gets the action; a disabled button
-        // would imply a door that isn't there.
         if (quota?.isUnavailable) {
             return (
                 <SimpleEmptyState
@@ -68,16 +69,6 @@ const BackupView = () => {
                 />
             )
         }
-
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'backup'}
-                title='No backups'
-                description='Create a backup of this server.'
-                action={create}
-            />
-        )
     }
 
     return (
@@ -86,6 +77,9 @@ const BackupView = () => {
             <PageToolbar actions={quota && !quota.isUnavailable && create}>
                 <BackupQuota />
             </PageToolbar>
+            {quota && !quota.isUnavailable && (
+                <ScheduleTray serverUuid={serverUuid} />
+            )}
             <BackupTable
                 data={data}
                 page={page}
@@ -93,6 +87,17 @@ const BackupView = () => {
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
+                emptyState={
+                    <Card>
+                        <CardContent>
+                            <SimpleEmptyState
+                                illustration={'backup'}
+                                title='No backups'
+                                description='Create one now, or add a schedule to make them automatically.'
+                            />
+                        </CardContent>
+                    </Card>
+                }
             />
         </>
     )

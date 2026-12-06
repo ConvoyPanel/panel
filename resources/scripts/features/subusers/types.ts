@@ -25,6 +25,7 @@ export const permissionLabels: Record<ServerPermission, string> = {
     'backup.create': 'Take backups',
     'backup.restore': 'Restore backups',
     'backup.delete': 'Delete backups',
+    'backup.schedule': 'Manage backup schedules',
     'firewall.read': 'View firewall rules',
     'firewall.update': 'Change firewall rules',
     'settings.rename': 'Rename',
@@ -40,6 +41,8 @@ export const permissionDescriptions: Partial<Record<ServerPermission, string>> =
     {
         'power.kill': 'Cuts power without letting the OS shut down.',
         'backup.restore': 'Overwrites the disk with an earlier backup.',
+        'backup.schedule':
+            'Adds schedules, and changes policies as far as your administrator allows.',
         'settings.auth': 'Sets the credentials for signing in to the OS.',
         'settings.reinstall': 'Erases the disk and installs a fresh OS.',
     }
@@ -74,6 +77,7 @@ export const permissionGroups: PermissionGroup[] = [
             'backup.create',
             'backup.restore',
             'backup.delete',
+            'backup.schedule',
         ],
     },
     {

@@ -4,6 +4,7 @@ import { processAxiosError } from '@/utils/http.ts'
 import {
     IconAdjustmentsHorizontal,
     IconDatabase,
+    IconHistory,
     IconLayoutGrid,
     IconNetwork,
     IconServer,
@@ -70,6 +71,11 @@ const NodeLayout = () => {
             {
                 label: 'Configuration',
                 items: [
+                    {
+                        icon: IconHistory,
+                        label: 'Backup policies',
+                        path: `/admin/nodes/${nodeId}/backup-policies`,
+                    },
                     {
                         icon: IconAdjustmentsHorizontal,
                         label: 'Settings',

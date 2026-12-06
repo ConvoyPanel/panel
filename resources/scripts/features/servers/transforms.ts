@@ -1,5 +1,5 @@
-import { ServerResources } from '@/types/server'
 import { Backup, BackupErrorCode } from '@/features/servers/types.ts'
+import { ServerResources } from '@/types/server'
 
 export const rawDataToServerResources = (data: any): ServerResources => ({
     // ResourceController emits snake_case (it returns a raw array, not a laravel-data DTO).
@@ -15,6 +15,8 @@ export const rawDataToBackup = (data: any): Backup => ({
     name: data.name,
     description: data.description,
     isLocked: data.isLocked,
+    trigger: data.trigger ?? 'manual',
+    scheduleName: data.scheduleName ?? null,
     errorCode: (data.errorCode as BackupErrorCode) ?? null,
     errorMessage: data.errorMessage ?? null,
     fileName: data.fileName,

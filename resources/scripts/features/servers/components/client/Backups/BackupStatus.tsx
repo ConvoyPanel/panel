@@ -7,6 +7,7 @@ import { StatusDot } from '@/components/ui/Status'
 const ERROR_LABELS: Record<BackupErrorCode, string | null> = {
     [BackupErrorCode.StorageExceeded]: 'Storage quota exceeded',
     [BackupErrorCode.Timeout]: 'Timed out',
+    [BackupErrorCode.LimitReached]: 'Backup limit reached',
     [BackupErrorCode.Other]: null,
 }
 

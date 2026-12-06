@@ -29,7 +29,7 @@ class BackupController
 
     public function index(Request $request, Server $server)
     {
-        $backups = QueryBuilder::for(Backup::query())
+        $backups = QueryBuilder::for(Backup::query()->with(['schedule:id,name', 'policy:id,name']))
             ->where('backups.server_id', $server->id)
             ->allowedFilters(['name'])
             ->defaultSort('-created_at')

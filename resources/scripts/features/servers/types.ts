@@ -58,6 +58,10 @@ export interface Backup {
     name: string
     description: string | null
     isLocked: boolean
+    /** What started it: somebody's click, or a schedule or policy coming due. */
+    trigger: App.Enums.Server.Backup.BackupTrigger
+    /** The schedule or policy that took it, while that still exists. */
+    scheduleName: string | null
     errorCode: BackupErrorCode | null
     // Raw failure detail from Proxmox; only present for admins (may leak node
     // internals), so treat it as optional even on a failed backup.
@@ -73,6 +77,7 @@ export interface Backup {
 export enum BackupErrorCode {
     StorageExceeded = 'storage_exceeded',
     Timeout = 'timeout',
+    LimitReached = 'limit_reached',
     Other = 'other',
 }
 
