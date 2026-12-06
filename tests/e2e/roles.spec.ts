@@ -60,6 +60,45 @@ test.describe('as the superadmin', () => {
         const assigned = await assignRole(page, users.user, role.id)
         expect(assigned.ok(), await assigned.text()).toBe(true)
     })
+
+    test('keeps the dialog scrolled where it was when a permission is ticked', async ({
+        page,
+    }) => {
+        await page.goto('/admin/roles')
+        await page.getByRole('button', { name: 'Add role' }).click()
+
+        const popup = page.locator('[data-slot="dialog-content"]')
+        const label = popup.locator(
+            'label[for="permission-image-groups.manage"]'
+        )
+        // Scroll events are dispatched on the next frame.
+        const nextFrame = () =>
+            page.evaluate(
+                () => new Promise(resolve => requestAnimationFrame(resolve))
+            )
+
+        await label.scrollIntoViewIfNeeded()
+        expect(await popup.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+        await nextFrame()
+
+        // Chromium jumps to the top and then back to the focused checkbox, so
+        // the final scrollTop can land within a few pixels of where it started.
+        // Record every scroll instead.
+        const scrolls = await popup.evaluateHandle(el => {
+            const seen: number[] = []
+            el.addEventListener('scroll', () => seen.push(el.scrollTop))
+
+            return seen
+        })
+
+        await label.click()
+
+        await expect(
+            popup.getByRole('checkbox', { name: 'Manage images' })
+        ).toBeChecked()
+        await nextFrame()
+        expect(await scrolls.jsonValue()).toEqual([])
+    })
 })
 
 test.describe('as the plain user holding the limited role', () => {

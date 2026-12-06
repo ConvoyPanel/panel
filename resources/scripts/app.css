@@ -207,6 +207,28 @@
     [data-base-ui-inert] {
         pointer-events: none !important;
     }
+
+    /*
+     * Base UI pins the hidden <input> of a checkbox, switch or radio that has no
+     * `name` with an inline `position: fixed; top: 0; left: 0`, so focusing it
+     * scrolls nothing. Inside a dialog, drawer or sheet the popup is transformed,
+     * which makes it the containing block instead of the viewport. The input then
+     * sits at the top of the popup's scrolling content, and a click on a
+     * `<label for>` focuses it and scrolls the popup back to the top.
+     *
+     * A named control already gets `position: absolute` with no offsets, which
+     * keeps the input next to the control. Give every control that.
+     */
+    :is(
+            [data-slot='checkbox'],
+            [data-slot='switch'],
+            [data-slot='radio-group-item']
+        )
+        + input[aria-hidden='true'] {
+        position: absolute !important;
+        top: auto !important;
+        left: auto !important;
+    }
 }
 
 /*
