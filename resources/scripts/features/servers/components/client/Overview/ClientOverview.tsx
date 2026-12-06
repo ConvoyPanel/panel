@@ -6,13 +6,14 @@ import SpecificationsCard, {
 } from '@/features/servers/components/client/Overview/SpecificationsCard.tsx'
 import Toolbar from '@/features/servers/components/client/Overview/Toolbar.tsx'
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
+import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import {
     useAddresses,
     useServer,
-    useServerDeployment,
     useServerState,
 } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server'
+import { format } from 'date-fns'
 
 /**
  * The live state is polled every 50ms, so it is read in the parts that show
@@ -57,20 +58,27 @@ export const backupCount = (count: number, limit: number) =>
     limit === -1 ? String(count) : `${count} of ${limit}`
 
 /*
- * The allocations (vCPU, memory, disk, bandwidth) are not repeated here: they
- * are the capacities in the Usage headlines ("of 1 vCPU", "of 1 GiB"), and as
- * rows they made this tray five rows tall beside two addresses, which
- * stretched every address row to more than twice its height.
+ * The allocations, then the image, backups and creation date. When this tray
+ * is taller than Addresses, `CardContent`'s row cap grows each address row by
+ * half its height at most and leaves the rest of that card blank.
  */
 const Specifications = ({ server }: { server: Server | undefined }) => {
-    // Only while a deployment is on record; a finished install has none.
-    const { data: deployment } = useServerDeployment(server?.uuid)
     const quota = useBackupQuota()
 
     const rows: Specification[] | undefined = server && [
-        ...(deployment?.image?.name
-            ? [{ label: 'Template', value: deployment.image.name }]
-            : []),
+        { label: 'CPU', value: `${server.cpu} vCPU` },
+        { label: 'Memory', value: formatBytes(server.memory) },
+        { label: 'Disk', value: formatBytes(server.disk) },
+        {
+            label: 'Bandwidth',
+            value:
+                server.bandwidth.limit === -1
+                    ? 'Unmetered'
+                    : formatBytes(server.bandwidth.limit),
+        },
+        // Set at creation and on every rebuild, so it is already the new
+        // image while a reinstall runs.
+        ...(server.image ? [{ label: 'Image', value: server.image.name }] : []),
         ...(quota && !quota.isUnavailable
             ? [
                   {
@@ -79,6 +87,7 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
                   },
               ]
             : []),
+        { label: 'Created', value: format(server.createdAt, 'MMM d, yyyy') },
     ]
 
     return <SpecificationsCard rows={rows} />
