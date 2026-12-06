@@ -1,9 +1,9 @@
+import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
 import DiskUploadField from '@/features/images/uploads/DiskUploadField'
 import { UploadedDisk } from '@/features/images/uploads/api'
 import {
     createImageVersion,
     deleteImageVersion,
-    imageVersionQueries,
     imageVersionSchema,
     setImageVersionActive,
     useImageVersions,
@@ -113,9 +113,11 @@ const ImageVersionsSheet = ({
         defaultValues: { version: '', isActive: true, disks: [] },
     })
 
+    // The group's image list carries each image's current version, so it is
+    // refreshed with the versions (whose key sits under it).
     const refresh = () =>
         queryClient.invalidateQueries({
-            queryKey: imageVersionQueries.all(imageGroup.uuid, image.uuid),
+            queryKey: imageDefinitionQueries.all(imageGroup.uuid),
         })
 
     const patch = (index: number, values: Partial<DiskDraft>) =>
@@ -193,13 +195,22 @@ const ImageVersionsSheet = ({
                                         key={version.uuid}
                                         version={version}
                                         onToggle={async () => {
-                                            await setImageVersionActive(
-                                                imageGroup.uuid,
-                                                image.uuid,
-                                                version.uuid,
-                                                !version.isActive
-                                            )
-                                            await refresh()
+                                            try {
+                                                await setImageVersionActive(
+                                                    imageGroup.uuid,
+                                                    image.uuid,
+                                                    version.uuid,
+                                                    !version.isActive
+                                                )
+                                                await refresh()
+                                            } catch {
+                                                toast.add({
+                                                    title: version.isActive
+                                                        ? 'Couldn’t retire the version.'
+                                                        : 'Couldn’t restore the version.',
+                                                    type: 'error',
+                                                })
+                                            }
                                         }}
                                         onDelete={async () => {
                                             try {
@@ -236,7 +247,10 @@ const ImageVersionsSheet = ({
                             />
                             <CheckboxForm
                                 name={'isActive'}
-                                label={'Offer to new servers'}
+                                label={'Use for new servers'}
+                                description={
+                                    'New servers and reinstalls get the highest version that isn’t retired. Leave this off to publish it retired.'
+                                }
                             />
 
                             {disks.map((disk, index) => (
