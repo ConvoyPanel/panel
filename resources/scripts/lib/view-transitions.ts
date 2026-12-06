@@ -31,12 +31,13 @@ export type RouteTransition =
 export type StateTransition = 'rows' | 'theme'
 
 /**
- * How long a route change waits for the new page's first queries before it
- * animates. The old page stays on screen meanwhile, so a page that answers in
- * time is revealed with its data instead of its skeleton. A slower page is
- * revealed loading, as before.
+ * How long a route change may wait for the new page's first queries before it
+ * animates. Short enough not to be felt as a delay on the click. The pages
+ * start those queries when their link is hovered (lib/prefetch.ts), so the
+ * data is usually there already and this only covers a request that is about
+ * to land: the page is then revealed with its rows instead of its skeleton.
  */
-const SETTLE_LIMIT_MS = 500
+const SETTLE_LIMIT_MS = 100
 
 const ROW_SELECTOR = 'tbody > tr, [role="list"] > *'
 
@@ -230,7 +231,7 @@ const settled = async (queryClient: QueryClient) => {
     while (performance.now() < deadline) {
         quiet = loading() ? 0 : quiet + 1
         if (quiet === 2) return
-        await wait(12)
+        await wait(8)
     }
 }
 
