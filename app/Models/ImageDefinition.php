@@ -155,6 +155,23 @@ class ImageDefinition extends Model
     }
 
     /**
+     * The version a server gets: the one a customer picked, or the newest when
+     * they left it alone. A retired version can't be picked, and neither can a
+     * version of another image, so both come back null.
+     */
+    public function offeredVersion(?string $uuid): ?ImageVersion
+    {
+        if (blank($uuid)) {
+            return $this->latestVersion();
+        }
+
+        return $this->versions()
+            ->where('uuid', $uuid)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    /**
      * The hardware this definition actually provisions with.
      *
      * The stored `hardware` is an overlay, not a specification: whatever it does

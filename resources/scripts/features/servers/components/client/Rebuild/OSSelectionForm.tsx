@@ -1,5 +1,8 @@
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
+import BuildField, {
+    NEWEST_BUILD,
+} from '@/features/servers/components/client/Rebuild/BuildField'
 import ImageField from '@/features/servers/components/client/Rebuild/ImageField'
 import ImageGroupField from '@/features/servers/components/client/Rebuild/ImageGroupField'
 import {
@@ -30,6 +33,7 @@ interface OSSelectionFormProps {
 const defaultValues: ReinstallServerInput = {
     imageGroupUuid: '',
     imageUuid: '',
+    imageVersionUuid: NEWEST_BUILD,
     accountPassword: '',
     accountPasswordConfirmation: '',
     startOnCompletion: true,
@@ -66,19 +70,26 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
         form.setValue('imageUuid', '')
     }, [imageGroupUuid, form])
 
-    // A key one image asks for must not be sent with another.
+    // A key one image asks for must not be sent with another, and nor must a
+    // build of it.
     useEffect(() => {
         form.setValue('provisionerFields', {})
+        form.setValue('imageVersionUuid', NEWEST_BUILD)
     }, [imageUuid, form])
 
-    const provisionerFields =
-        selectedGroup?.definitions?.find(image => image.uuid === imageUuid)
-            ?.provisionerFields ?? []
+    const selectedImage = selectedGroup?.definitions?.find(
+        image => image.uuid === imageUuid
+    )
+    const provisionerFields = selectedImage?.provisionerFields ?? []
 
     const { mutateAsync: trigger } = useMutation({
         mutationFn: (data: ReinstallServerInput) =>
             reinstallServer(server.uuid, {
                 imageUuid: data.imageUuid,
+                imageVersionUuid:
+                    data.imageVersionUuid === NEWEST_BUILD
+                        ? null
+                        : data.imageVersionUuid,
                 accountPassword: data.accountPassword,
                 startOnCompletion: data.startOnCompletion,
                 provisionerFields: data.provisionerFields,
@@ -137,6 +148,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                     <Field>
                         <FieldTitle>Version</FieldTitle>
                         <ImageField group={selectedGroup} />
+                        <BuildField image={selectedImage} />
                     </Field>
 
                     {provisionerFields.length > 0 && (

@@ -1,6 +1,10 @@
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
+import BuildField, {
+    NEWEST_BUILD,
+    buildLabel,
+} from '@/features/servers/components/client/Rebuild/BuildField'
 import ImageField from '@/features/servers/components/client/Rebuild/ImageField'
 import ImageGroupField from '@/features/servers/components/client/Rebuild/ImageGroupField'
 import RebuildConfirmDialog from '@/features/servers/components/client/Rebuild/RebuildConfirmDialog'
@@ -41,6 +45,7 @@ interface Props {
 const defaultValues: ReinstallServerInput = {
     imageGroupUuid: '',
     imageUuid: '',
+    imageVersionUuid: NEWEST_BUILD,
     accountPassword: '',
     accountPasswordConfirmation: '',
     startOnCompletion: true,
@@ -62,6 +67,7 @@ const RebuildForm = ({ server }: Props) => {
 
     const imageGroupUuid = form.watch('imageGroupUuid')
     const imageUuid = form.watch('imageUuid')
+    const imageVersionUuid = form.watch('imageVersionUuid')
 
     const selectedGroup = useMemo(
         () => imageGroups?.find(group => group.uuid === imageGroupUuid),
@@ -75,17 +81,28 @@ const RebuildForm = ({ server }: Props) => {
         form.setValue('imageUuid', '')
     }, [imageGroupUuid, form])
 
-    // A key one image asks for must not be sent with another.
+    // A key one image asks for must not be sent with another, and nor must a
+    // build of it.
     useEffect(() => {
         form.setValue('provisionerFields', {})
+        form.setValue('imageVersionUuid', NEWEST_BUILD)
     }, [imageUuid, form])
 
     const provisionerFields = selectedImageDefinition?.provisionerFields ?? []
+
+    // Only an older build is named in the confirmation; the newest is assumed.
+    const pickedBuild = selectedImageDefinition?.versions?.find(
+        version => version.uuid === imageVersionUuid
+    )
 
     const { mutateAsync: trigger, isPending } = useMutation({
         mutationFn: (data: ReinstallServerInput) =>
             reinstallServer(server.uuid, {
                 imageUuid: data.imageUuid,
+                imageVersionUuid:
+                    data.imageVersionUuid === NEWEST_BUILD
+                        ? null
+                        : data.imageVersionUuid,
                 accountPassword: data.accountPassword,
                 startOnCompletion: data.startOnCompletion,
                 provisionerFields: data.provisionerFields,
@@ -182,8 +199,9 @@ const RebuildForm = ({ server }: Props) => {
                     <CardHeader>
                         <CardTitle>Version</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className={'flex flex-col gap-4'}>
                         <ImageField group={selectedGroup} />
+                        <BuildField image={selectedImageDefinition} />
                     </CardContent>
                 </Card>
 
@@ -252,9 +270,13 @@ const RebuildForm = ({ server }: Props) => {
                 onOpenChange={setConfirming}
                 serverName={server.name}
                 disk={server.disk}
-                imageLabel={`${selectedGroup?.name ?? ''} ${
-                    selectedImageDefinition?.name ?? ''
-                }`.trim()}
+                imageLabel={[
+                    selectedGroup?.name,
+                    selectedImageDefinition?.name,
+                    pickedBuild && `(${buildLabel(pickedBuild)})`,
+                ]
+                    .filter(Boolean)
+                    .join(' ')}
                 // The gate holds the submit open, so the button has to keep
                 // reading as in flight while it is up.
                 isPending={isPending || pending !== null}

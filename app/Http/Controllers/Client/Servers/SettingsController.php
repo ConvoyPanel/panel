@@ -82,8 +82,15 @@ class SettingsController
 
             // An image with no published version cannot be installed, so
             // offering it would only produce a validation error later.
+            // Only the builds a customer may pick: retired ones stay hidden.
             $query->whereHas('versions', fn ($versions) => $versions->where('is_active', true))
-                ->with(['versions', 'provisioners']);
+                ->with([
+                    'versions' => fn ($versions) => $versions->where('is_active', true)
+                        ->orderByDesc('version_major')
+                        ->orderByDesc('version_minor')
+                        ->orderByDesc('version_patch'),
+                    'provisioners',
+                ]);
         }])->get();
 
         return ImageGroupData::collect($groups, DataCollection::class)
@@ -94,10 +101,11 @@ class SettingsController
     {
         $this->connection->transaction(function () use ($server, $request) {
             $image = ImageDefinition::where('uuid', '=', $request->image_uuid)->firstOrFail();
+            $version = $image->offeredVersion($request->input('image_version_uuid'));
 
             $deployment = $server->deployments()->create([
                 'image_definition_id' => $image->id,
-                'image_version_id' => $image->latestVersion()?->id,
+                'image_version_id' => $version?->id,
                 'type' => DeploymentType::REINSTALL,
                 'status' => DeploymentStatus::PENDING,
                 'start_on_completion' => $request->boolean('start_on_completion'),
@@ -121,6 +129,7 @@ class SettingsController
                 properties: [
                     'image' => $image->name,
                     'image_uuid' => $image->uuid,
+                    'image_version' => $version?->version,
                     'start_on_completion' => $request->boolean('start_on_completion'),
                 ],
             );
