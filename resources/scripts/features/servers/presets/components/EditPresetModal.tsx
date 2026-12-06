@@ -32,7 +32,7 @@ interface Props {
 }
 
 /**
- * Renames a preset. Its settings are not edited here — they are captured from
+ * Renames a preset. Its settings are not edited here: they are captured from
  * the server-create form, which is the only screen that can tell a workable
  * build from an unworkable one.
  */
@@ -78,13 +78,16 @@ const EditPresetModal = ({ mutate }: Props) => {
                 false
             )
 
-            toast.add({ title: 'Preset updated', type: 'success' })
+            toast.add({ title: 'Preset saved', type: 'success' })
 
             close()
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
-            console.error(e)
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t save the preset.',
+                    type: 'error',
+                })
+            }
         }
     }
 
@@ -93,14 +96,13 @@ const EditPresetModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>Edit preset</ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        The saved settings are unchanged — re-save from the
-                        create form to change those.
+                    <ResponsiveDialogDescription className={'sr-only'}>
+                        Rename {preset?.name}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className={'space-y-3'}>
+                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm name={'name'} label={'Name'} />
                             <InputForm
                                 name={'description'}
@@ -110,7 +112,7 @@ const EditPresetModal = ({ mutate }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

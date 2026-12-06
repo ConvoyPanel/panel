@@ -12,6 +12,7 @@ import {
     adminPermissionLabels,
     adminRoleSchema,
 } from '@/features/roles/types.ts'
+import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -19,6 +20,7 @@ import { useForm, useFormContext } from 'react-hook-form'
 
 import { queryClient } from '@/lib/query-client.ts'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import {
@@ -29,7 +31,7 @@ import {
     FormLabel,
 } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
-import { Label } from '@/components/ui/Label'
+import { choiceCard } from '@/components/ui/Field/field-styles.ts'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -72,33 +74,37 @@ const PermissionPicker = () => {
     return (
         <div className={'flex flex-col gap-4'}>
             {adminPermissionGroups.map(group => (
-                <div key={group.label} className={'flex flex-col gap-2'}>
-                    <Label className={'text-muted-foreground text-xs'}>
+                <fieldset key={group.label} className={'flex flex-col gap-2'}>
+                    <legend
+                        className={'text-hint text-muted-foreground mb-2 font-medium'}
+                    >
                         {group.label}
-                    </Label>
+                    </legend>
                     <div className={'grid gap-2 @md:grid-cols-2'}>
                         {group.permissions.map(permission => (
+                            // The boxed choice card (CheckboxForm's look):
+                            // these are a list of values, not one field each,
+                            // so the card is built here around one array.
                             <FormItem
                                 key={permission}
-                                className={
-                                    'flex-row items-start gap-3 rounded-lg border p-3 shadow-xs'
-                                }
+                                className={cn(
+                                    choiceCard,
+                                    'flex-row items-start gap-2.5 px-3 py-[11px]'
+                                )}
                             >
                                 <Checkbox
                                     id={`permission-${permission}`}
+                                    className={'mt-0.5'}
                                     checked={selected.includes(permission)}
                                     onCheckedChange={checked =>
                                         toggle(permission, checked === true)
                                     }
                                     disabled={form.formState.isSubmitting}
                                 />
-                                <div
-                                    className={
-                                        'flex flex-col gap-1 leading-none'
-                                    }
-                                >
+                                <div className={'flex min-w-0 flex-col gap-0.5'}>
                                     <FormLabel
                                         htmlFor={`permission-${permission}`}
+                                        className={'text-sm'}
                                     >
                                         {adminPermissionLabels[permission]}
                                     </FormLabel>
@@ -117,7 +123,7 @@ const PermissionPicker = () => {
                             </FormItem>
                         ))}
                     </div>
-                </div>
+                </fieldset>
             ))}
         </div>
     )
@@ -158,7 +164,7 @@ const RoleFormDialog = ({ target, close }: Props) => {
             close()
         } catch (error) {
             handleFormErrors(error, form.setError)
-            toast.add({ title: 'Failed to save role', type: 'error' })
+            toast.add({ title: "Couldn't save the role", type: 'error' })
         }
     }
 
@@ -174,8 +180,11 @@ const RoleFormDialog = ({ target, close }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className={'flex flex-col gap-5'}>
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'contents'}
+                    >
+                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
                                 label={'Name'}
@@ -187,18 +196,20 @@ const RoleFormDialog = ({ target, close }: Props) => {
                                 autoComplete={'off'}
                             />
                             {editing?.isSystem ? (
-                                <p className={'text-muted-foreground text-sm'}>
-                                    A built-in role grants a fixed set of
-                                    permissions. Duplicate it to change them.
-                                </p>
+                                <Alert>
+                                    <AlertDescription>
+                                        A built-in role's permissions are
+                                        fixed. Duplicate it to change them.
+                                    </AlertDescription>
+                                </Alert>
                             ) : (
                                 <PermissionPicker />
                             )}
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
+                        <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

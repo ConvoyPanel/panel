@@ -40,7 +40,10 @@ const DeletePresetModal = ({ mutate }: Props) => {
 
             close()
         } catch (e) {
-            toast.add({ title: 'Deletion failed', type: 'error' })
+            toast.add({
+                title: 'Couldn’t delete the preset.',
+                type: 'error',
+            })
             throw e
         }
     })
@@ -50,16 +53,16 @@ const DeletePresetModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {preset?.name}
+                        Delete {preset?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Servers already created from this preset are not
-                        affected — only the saved configuration goes away.
+                        Deleting this preset only removes the saved settings.
+                        Servers created from it aren’t affected.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         autoFocus
@@ -67,7 +70,7 @@ const DeletePresetModal = ({ mutate }: Props) => {
                         variant={'destructive'}
                         onClick={() => preset && submit(preset)}
                     >
-                        Delete
+                        Delete preset
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

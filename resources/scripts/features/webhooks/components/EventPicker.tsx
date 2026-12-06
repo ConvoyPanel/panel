@@ -61,7 +61,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
     if (isError && !catalogue) {
         return (
             <CollectionErrorState
-                className={'rounded-lg border'}
+                className={'rounded-card border'}
                 onRetry={refetch}
             />
         )
@@ -121,7 +121,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
             {other.length > 0 && (
                 <div
                     className={
-                        'grid gap-2 rounded-lg border p-3 @md:grid-cols-2'
+                        'grid gap-2 rounded-card border p-3 @md:grid-cols-2'
                     }
                 >
                     {other.map(entry => (
@@ -146,7 +146,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
                 return (
                     <Collapsible
                         key={group.prefix}
-                        className={'rounded-lg border'}
+                        className={'rounded-card border'}
                     >
                         <div className={'flex items-center gap-3 px-3 py-2'}>
                             <Checkbox

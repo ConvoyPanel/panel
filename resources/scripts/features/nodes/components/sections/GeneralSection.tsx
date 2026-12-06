@@ -8,7 +8,7 @@ import { InputForm, TagsForm } from '@/components/ui/Forms'
  * the node's settings tab, which differ here only in the values they load.
  *
  * The Card carries `@container` so the field grid keys off the card's own width
- * rather than the page's — the two routes wrap it at different widths, and a
+ * rather than the page's: the two routes wrap it at different widths, and a
  * shared section should not have to know which one it is in.
  */
 const GeneralSection = () => {
@@ -20,7 +20,7 @@ const GeneralSection = () => {
                 <CardTitle>General</CardTitle>
             </CardHeader>
             <CardContent className={'grid grid-cols-1 gap-3 @2xl:grid-cols-3'}>
-                <InputForm name={'displayName'} label={'Display Name'} />
+                <InputForm name={'displayName'} label={'Display name'} />
                 <div className={'@2xl:col-span-2'}>
                     <TagsForm
                         name={'tags'}

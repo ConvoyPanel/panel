@@ -316,19 +316,6 @@ export const useServerDeployment = (
     } as UseQueryOptions<Deployment | null>)
 }
 
-export const useServerStatistics = (args: {
-    uuid?: string
-    from: TimeRange
-    consolidator?: ConsolidatorFn
-}) => {
-    const params = useParams({ strict: false }) as { serverUuid: string }
-    const serverUuid = args.uuid ?? params.serverUuid
-
-    return useQuery(
-        serverQueries.statistics(serverUuid, args.from, args.consolidator)
-    )
-}
-
 export const sendPowerCommand = async (
     uuid: string,
     command: PowerAction

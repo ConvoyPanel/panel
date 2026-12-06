@@ -21,7 +21,6 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/Button'
 import {
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -32,6 +31,7 @@ import {
     FormControl,
     FormField,
     FormItem,
+    FormLabel,
     FormMessage,
 } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
@@ -61,16 +61,6 @@ const schema = z.discriminatedUnion('type', [
     recoverySchema,
     passkeySchema,
 ])
-
-// Only two of the three steps have anything left to say. The passkey step used
-// to carry a line describing the dialog the browser was about to open; now that
-// it opens on arrival, the panel below reports its state and a description
-// would just be narrating that a second time.
-const DESCRIPTIONS: Record<string, string | null> = {
-    code: 'Enter the 6-digit code from your authenticator app.',
-    recovery: 'Enter one of your one-time recovery codes.',
-    passkey: null,
-}
 
 const Authenticator = () => {
     const { redirect } = Route.useSearch()
@@ -115,7 +105,10 @@ const Authenticator = () => {
 
                 if (isPasskeyDismissal(e)) return
 
-                toast.add({ title: 'Failed to verify passkey', type: 'error' })
+                toast.add({
+                    title: "Couldn't verify the passkey",
+                    type: 'error',
+                })
             },
         })
 
@@ -138,10 +131,16 @@ const Authenticator = () => {
         } catch (e) {
             if (handleFormErrors(e, form.setError)) return
 
-            toast.add({ title: 'Failed to verify code', type: 'error' })
+            toast.add({ title: "Couldn't verify the code", type: 'error' })
 
             throw e
         }
+    }
+
+    const alternatives = {
+        recovery: type !== 'recovery' && !!methods?.recovery,
+        code: type !== 'code' && !!methods?.authenticator,
+        passkey: type !== 'passkey' && !!methods?.passkey,
     }
 
     useEffect(() => {
@@ -174,19 +173,14 @@ const Authenticator = () => {
         // cleanup above would cancel the ceremony this effect had just opened.
     }, [methods?.passkey, methods?.authenticator])
 
-    const description = DESCRIPTIONS[type]
-
     return (
         <>
             <CardHeader>
-                <CardTitle as={'h1'}>Two-factor required</CardTitle>
-                {description && (
-                    <CardDescription>{description}</CardDescription>
-                )}
+                <CardTitle as={'h1'}>Two-factor authentication</CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
-                    <CardContent>
+                    <CardContent className={'flex flex-col gap-5'}>
                         {type === 'code' ? (
                             <FormField
                                 control={form.control}
@@ -196,52 +190,43 @@ const Authenticator = () => {
 
                                     return (
                                         <FormItem>
-                                            <div
-                                                className={
-                                                    'flex justify-center'
-                                                }
-                                            >
-                                                <FormControl>
-                                                    <InputOTP
-                                                        aria-label={
-                                                            'Authenticator code'
-                                                        }
-                                                        onChange={e =>
-                                                            form.setValue(
-                                                                'code',
-                                                                e
-                                                            )
-                                                        }
-                                                        {...restField}
-                                                        autoFocus
-                                                        maxLength={6}
-                                                    >
-                                                        <InputOTPGroup>
-                                                            <InputOTPSlot
-                                                                index={0}
-                                                            />
-                                                            <InputOTPSlot
-                                                                index={1}
-                                                            />
-                                                            <InputOTPSlot
-                                                                index={2}
-                                                            />
-                                                        </InputOTPGroup>
-                                                        <InputOTPSeparator />
-                                                        <InputOTPGroup>
-                                                            <InputOTPSlot
-                                                                index={3}
-                                                            />
-                                                            <InputOTPSlot
-                                                                index={4}
-                                                            />
-                                                            <InputOTPSlot
-                                                                index={5}
-                                                            />
-                                                        </InputOTPGroup>
-                                                    </InputOTP>
-                                                </FormControl>
-                                            </div>
+                                            <FormLabel>
+                                                Code from your authenticator app
+                                            </FormLabel>
+                                            <FormControl>
+                                                <InputOTP
+                                                    onChange={e =>
+                                                        form.setValue('code', e)
+                                                    }
+                                                    {...restField}
+                                                    autoFocus
+                                                    maxLength={6}
+                                                >
+                                                    <InputOTPGroup>
+                                                        <InputOTPSlot
+                                                            index={0}
+                                                        />
+                                                        <InputOTPSlot
+                                                            index={1}
+                                                        />
+                                                        <InputOTPSlot
+                                                            index={2}
+                                                        />
+                                                    </InputOTPGroup>
+                                                    <InputOTPSeparator />
+                                                    <InputOTPGroup>
+                                                        <InputOTPSlot
+                                                            index={3}
+                                                        />
+                                                        <InputOTPSlot
+                                                            index={4}
+                                                        />
+                                                        <InputOTPSlot
+                                                            index={5}
+                                                        />
+                                                    </InputOTPGroup>
+                                                </InputOTP>
+                                            </FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )
@@ -251,81 +236,90 @@ const Authenticator = () => {
                             <InputForm
                                 name={'recoveryCode'}
                                 label={'Recovery code'}
+                                autoComplete={'one-time-code'}
+                                autoFocus
                             />
                         ) : (
-                            <div
-                                className={
-                                    'bg-muted/50 flex items-center gap-3 rounded-lg p-3'
-                                }
-                            >
-                                {isPasskeyPending ? (
-                                    <Spinner className={'size-5 shrink-0'} />
-                                ) : (
-                                    <IconFingerprint
-                                        className={
-                                            'text-muted-foreground size-5 shrink-0'
-                                        }
-                                    />
-                                )}
-                                <p className={'text-sm'}>
+                            <div className={'flex items-center gap-3'}>
+                                <span
+                                    className={
+                                        'bg-hover text-muted-foreground rounded-tile grid size-8 shrink-0 place-items-center'
+                                    }
+                                    aria-hidden
+                                >
+                                    {isPasskeyPending ? (
+                                        <Spinner className={'size-4'} />
+                                    ) : (
+                                        <IconFingerprint className={'size-4'} />
+                                    )}
+                                </span>
+                                <p className={'text-foreground'}>
                                     {isPasskeyPending
-                                        ? 'Waiting for your passkey.'
-                                        : 'Confirm with your passkey to continue.'}
+                                        ? 'Waiting for your passkey'
+                                        : 'Confirm with your passkey'}
                                 </p>
                             </div>
                         )}
-                    </CardContent>
-                    <CardFooter
-                        className={'flex-col justify-end gap-2 sm:flex-row'}
-                    >
-                        {type !== 'recovery' && methods?.recovery && (
-                            <Button
-                                type={'button'}
-                                className={'max-sm:w-full'}
-                                variant={'ghost'}
-                                onClick={() =>
-                                    form.setValue('type', 'recovery')
-                                }
-                            >
-                                Recovery code
-                            </Button>
-                        )}
-                        {type !== 'code' && methods?.authenticator && (
-                            <Button
-                                type={'button'}
-                                className={'max-sm:w-full'}
-                                variant={'ghost'}
-                                onClick={() => form.setValue('type', 'code')}
-                            >
-                                Use a code
-                            </Button>
-                        )}
-                        {type !== 'passkey' && methods?.passkey && (
-                            <Button
-                                type={'button'}
-                                className={'max-sm:w-full'}
-                                variant={'ghost'}
-                                onClick={() => form.setValue('type', 'passkey')}
-                            >
-                                Use a passkey
-                            </Button>
-                        )}
+                        {/* The step's one primary, in the white card at 34px.
+                            A code submits itself at the sixth digit, so it has
+                            none. */}
                         {type === 'recovery' && (
-                            <FormButton className={'max-sm:w-full'}>
+                            <FormButton className={'w-full'}>
                                 Continue
                             </FormButton>
                         )}
                         {type === 'passkey' && (
                             <Button
                                 type={'button'}
-                                className={'max-sm:w-full'}
+                                className={'w-full'}
                                 loading={isPasskeyPending}
                                 onClick={() => authenticateWithPasskey()}
                             >
                                 Try again
                             </Button>
                         )}
-                    </CardFooter>
+                    </CardContent>
+                    {/* The other ways in this account has, as 28px ghost
+                        buttons in the tray. */}
+                    {(alternatives.recovery ||
+                        alternatives.code ||
+                        alternatives.passkey) && (
+                        <CardFooter>
+                            {alternatives.recovery && (
+                                <Button
+                                    type={'button'}
+                                    variant={'ghost'}
+                                    onClick={() =>
+                                        form.setValue('type', 'recovery')
+                                    }
+                                >
+                                    Use a recovery code
+                                </Button>
+                            )}
+                            {alternatives.code && (
+                                <Button
+                                    type={'button'}
+                                    variant={'ghost'}
+                                    onClick={() =>
+                                        form.setValue('type', 'code')
+                                    }
+                                >
+                                    Use a code
+                                </Button>
+                            )}
+                            {alternatives.passkey && (
+                                <Button
+                                    type={'button'}
+                                    variant={'ghost'}
+                                    onClick={() =>
+                                        form.setValue('type', 'passkey')
+                                    }
+                                >
+                                    Use a passkey
+                                </Button>
+                            )}
+                        </CardFooter>
+                    )}
                 </form>
             </Form>
         </>

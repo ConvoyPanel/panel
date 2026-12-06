@@ -18,12 +18,12 @@ const GroupHeader = ({ icon, title, aside }: Props) => (
     <div className={'mb-3 flex items-center gap-2'}>
         <span
             className={
-                'bg-primary/10 text-primary flex size-6 items-center justify-center rounded-md'
+                'rounded-tile bg-hover text-muted-foreground flex size-6 items-center justify-center [&_svg:not([class*=size-])]:size-3.5'
             }
         >
             {icon}
         </span>
-        <span className={'text-sm font-semibold'}>{title}</span>
+        <span className={'text-foreground text-sm font-medium'}>{title}</span>
         {aside && <div className={'ml-auto'}>{aside}</div>}
     </div>
 )

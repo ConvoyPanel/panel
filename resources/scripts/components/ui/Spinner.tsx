@@ -3,29 +3,28 @@ import { ComponentProps } from 'react'
 
 interface Props extends ComponentProps<'svg'> {}
 
-const Spinner = ({ className, ...props }: Props) => {
-    return (
-        <svg
-            xmlns='http://www.w3.org/2000/svg'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-            strokeLinecap='round'
-            strokeLinejoin='round'
-            className={cn('animate-spin duration-700', className)}
-            {...props}
-        >
-            <line x1='12' y1='2' x2='12' y2='6'></line>
-            <line x1='12' y1='18' x2='12' y2='22'></line>
-            <line x1='4.93' y1='4.93' x2='7.76' y2='7.76'></line>
-            <line x1='16.24' y1='16.24' x2='19.07' y2='19.07'></line>
-            <line x1='2' y1='12' x2='6' y2='12'></line>
-            <line x1='18' y1='12' x2='22' y2='12'></line>
-            <line x1='4.93' y1='19.07' x2='7.76' y2='16.24'></line>
-            <line x1='16.24' y1='7.76' x2='19.07' y2='4.93'></line>
-        </svg>
-    )
-}
+/**
+ * A three-quarter arc turning once every 800ms (Motion board, "Restarting").
+ * Under reduced motion it keeps turning, at half the speed: it is the only
+ * sign that something is still happening, so stopping it would read as stuck.
+ */
+const Spinner = ({ className, ...props }: Props) => (
+    <svg
+        xmlns='http://www.w3.org/2000/svg'
+        viewBox='0 0 24 24'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='3'
+        strokeLinecap='round'
+        aria-hidden
+        className={cn(
+            'animate-spin [animation-duration:800ms] motion-reduce:[animation-duration:1600ms]',
+            className
+        )}
+        {...props}
+    >
+        <path d='M12 3a9 9 0 1 0 9 9' />
+    </svg>
+)
 
 export default Spinner

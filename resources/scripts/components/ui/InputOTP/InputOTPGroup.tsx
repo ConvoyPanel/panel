@@ -9,7 +9,7 @@ const InputOTPGroup = forwardRef<
         ref={ref}
         data-slot={'input-otp-group'}
         className={cn(
-            'has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 flex items-center rounded-lg has-aria-invalid:ring-3',
+            'rounded-control flex items-center shadow-[0_1px_2px_rgba(0,0,0,0.06)]',
             className
         )}
         {...props}

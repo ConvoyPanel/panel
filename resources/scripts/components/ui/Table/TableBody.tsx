@@ -7,6 +7,7 @@ const TableBody = forwardRef<
 >(({ className, ...props }, ref) => (
     <tbody
         ref={ref}
+        data-slot='table-body'
         className={cn('[&_tr:last-child]:border-0', className)}
         {...props}
     />

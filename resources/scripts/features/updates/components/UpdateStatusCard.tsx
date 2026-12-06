@@ -9,19 +9,15 @@ import updateSummary, {
 } from '@/features/updates/status.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
-import {
-    IconCircleArrowUp,
-    IconCircleCheck,
-    IconExternalLink,
-    IconRefresh,
-} from '@tabler/icons-react'
+import { IconExternalLink } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
-import { ReactNode } from 'react'
 
+import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
+    CardDetail,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -29,14 +25,11 @@ import {
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
-/** One row of provenance: where a number in the left column came from. */
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-    <div className={'grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-3'}>
-        <dt className={'text-muted-foreground text-xs'}>{label}</dt>
-        <dd className={'text-sm break-words tabular-nums'}>{children}</dd>
-    </div>
-)
-
+/**
+ * The installed version and where the comparison came from, as detail rows.
+ * An available update is a condition, so it is a pill beside the version; an
+ * up-to-date panel says so quietly.
+ */
 const UpdateStatusCard = () => {
     const { data: status, isLoading } = useUpdateStatus()
     const mutateStatus = useQueryMutator(updateQueries.status().queryKey)
@@ -50,7 +43,7 @@ const UpdateStatusCard = () => {
             toast.add({
                 title: getApiErrorMessage(
                     error,
-                    'Could not reach GitHub to check for updates'
+                    "Couldn't reach GitHub to check for updates"
                 ),
                 type: 'error',
             })
@@ -58,7 +51,7 @@ const UpdateStatusCard = () => {
     })
 
     if (isLoading || !status) {
-        return <Skeleton className={'h-64'} />
+        return <Skeleton className={'rounded-tray h-64'} />
     }
 
     const summary = updateSummary(status)
@@ -68,51 +61,47 @@ const UpdateStatusCard = () => {
             <CardHeader>
                 <CardTitle>Panel version</CardTitle>
             </CardHeader>
-
-            <CardContent
-                // The version block only needs its own width; a fractional
-                // column would push the provenance list into the middle of a
-                // full-width card and read as two unrelated halves.
-                className={'grid gap-6 @lg:grid-cols-[minmax(11rem,15rem)_1fr]'}
-            >
-                <div className={'flex flex-col items-start gap-2'}>
-                    <div className={'flex items-center gap-2'}>
-                        <span
-                            className={
-                                'text-3xl font-semibold tracking-tight tabular-nums'
-                            }
-                        >
-                            {status.currentVersion}
-                        </span>
-                        {/* The mark carries the verdict now that the caption
-                            below spells it out; nothing is shown when there is
-                            no verdict to give. */}
+            <CardContent variant={'rows'} as={'dl'}>
+                <CardDetail label={'Installed'}>
+                    <span className={'inline-flex items-center gap-2'}>
                         {summary.mark === 'behind' && (
-                            <IconCircleArrowUp
-                                className={
-                                    'size-5 text-amber-500 dark:text-amber-400'
-                                }
-                                role={'img'}
-                                aria-label={summary.label}
-                            />
+                            <Badge variant={'warning'}>Update available</Badge>
                         )}
                         {summary.mark === 'current' && (
-                            <IconCircleCheck
-                                className={'text-success size-5'}
-                                role={'img'}
-                                aria-label={summary.label}
-                            />
+                            <span className={'text-faint font-normal'}>
+                                Up to date
+                            </span>
                         )}
-                    </div>
-                    <p className={'text-muted-foreground text-sm'}>
-                        {summary.caption}
-                    </p>
+                        {summary.mark === null && status.latestVersion && (
+                            <span className={'text-faint font-normal'}>
+                                Built from source
+                            </span>
+                        )}
+                        {status.currentVersion}
+                    </span>
+                </CardDetail>
+                {/* Redundant when it is the version above. */}
+                {status.latestVersion &&
+                    status.latestVersion !== status.currentVersion && (
+                        <CardDetail label={'Latest release'}>
+                            {releaseLine(status)}
+                        </CardDetail>
+                    )}
+                <CardDetail label={'Channel'}>Stable</CardDetail>
+                <CardDetail label={'Source'}>{status.repository}</CardDetail>
+            </CardContent>
+            <CardFooter>
+                <span>
+                    {status.checkedAt
+                        ? `Checked ${lastChecked(status)}`
+                        : 'Not checked yet'}
+                </span>
+                <span className={'flex items-center gap-2'}>
                     {status.releaseUrl && (
                         <Button
                             variant={
                                 status.updateAvailable ? 'default' : 'outline'
                             }
-                            className={'mt-1'}
                             asChild
                         >
                             <a
@@ -121,40 +110,19 @@ const UpdateStatusCard = () => {
                                 rel={'noreferrer'}
                             >
                                 Release notes
-                                <IconExternalLink className={'size-4'} />
+                                <IconExternalLink />
                             </a>
                         </Button>
                     )}
-                </div>
-
-                <dl className={'flex flex-col gap-2.5'}>
-                    {/* Redundant when the number beside it is the same one. */}
-                    {status.latestVersion &&
-                        status.latestVersion !== status.currentVersion && (
-                            <Fact label={'Latest release'}>
-                                {releaseLine(status)}
-                            </Fact>
-                        )}
-                    <Fact label={'Channel'}>Stable</Fact>
-                    <Fact label={'Source'}>
-                        <span className={'font-mono text-xs'}>
-                            {status.repository}
-                        </span>
-                    </Fact>
-                    <Fact label={'Last checked'}>{lastChecked(status)}</Fact>
-                </dl>
-            </CardContent>
-
-            <CardFooter>
-                <Button
-                    variant={'outline'}
-                    onClick={() => check()}
-                    loading={isPending}
-                    disabled={isPending}
-                    icon={<IconRefresh className={'size-4'} />}
-                >
-                    Check now
-                </Button>
+                    <Button
+                        variant={status.updateAvailable ? 'outline' : 'default'}
+                        onClick={() => check()}
+                        loading={isPending}
+                        disabled={isPending}
+                    >
+                        Check now
+                    </Button>
+                </span>
             </CardFooter>
         </Card>
     )

@@ -1,0 +1,201 @@
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
+import { ReactNode } from 'react'
+
+import { Button } from '@/components/ui/Button'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDetail,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
+
+import { formatGib, steps } from '../form'
+import ImageMark from '../pickers/ImageMark'
+import { describeAddressCounts, useChosen } from './use-step-summary'
+
+const ReviewCard = ({
+    step,
+    onEdit,
+    children,
+}: {
+    step: number
+    onEdit: (step: number) => void
+    children: ReactNode
+}) => (
+    <Card>
+        <CardHeader>
+            <CardTitle>{steps[step]?.label}</CardTitle>
+            <CardAction>
+                <Button
+                    type={'button'}
+                    variant={'outline'}
+                    size={'sm'}
+                    onClick={() => onEdit(step)}
+                >
+                    Edit
+                </Button>
+            </CardAction>
+        </CardHeader>
+        <CardContent variant={'rows'} as={'dl'}>
+            {children}
+        </CardContent>
+    </Card>
+)
+
+/** A value with its mark beside it, right-aligned in a detail row. */
+const Marked = ({
+    mark,
+    children,
+}: {
+    mark: ReactNode
+    children: ReactNode
+}) => (
+    <span className={'inline-flex max-w-full items-center gap-2'}>
+        {mark}
+        <span className={'truncate'}>{children}</span>
+    </span>
+)
+
+const limit = (value: unknown, off: string, format: (n: number) => string) =>
+    Number(value) === -1 ? off : format(Number(value))
+
+/** Step 5: everything the request will carry, a card per step. */
+const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
+    const {
+        values,
+        owner,
+        node,
+        storage,
+        storageOf,
+        networkInterface,
+        preset,
+        image,
+        imageGroup,
+    } = useChosen()
+    const builds = !values.deferredOsSelection && values.shouldCreateVm
+    const disks: { storageId: string; size: number }[] = values.disks ?? []
+
+    return (
+        <>
+            <ReviewCard step={0} onEdit={onEdit}>
+                <CardDetail label={'Owner'}>
+                    {owner && (
+                        <Marked
+                            mark={
+                                <UserAvatar
+                                    name={owner.name}
+                                    src={owner.avatarUrl}
+                                    className={'size-5 text-[11px]'}
+                                />
+                            }
+                        >
+                            {owner.name}
+                        </Marked>
+                    )}
+                </CardDetail>
+                <CardDetail label={'Server name'}>{values.name}</CardDetail>
+                <CardDetail label={'Hostname'}>{values.hostname}</CardDetail>
+                <CardDetail label={'Node'}>
+                    {node && (
+                        <Marked mark={<NodeMark />}>{node.displayName}</Marked>
+                    )}
+                </CardDetail>
+                <CardDetail label={'Storage'}>
+                    {storage?.displayName ?? storage?.name}
+                </CardDetail>
+                <CardDetail label={'VM ID'}>
+                    {values.vmid || 'Next free ID'}
+                </CardDetail>
+            </ReviewCard>
+
+            <ReviewCard step={1} onEdit={onEdit}>
+                <CardDetail label={'Preset'}>
+                    {preset?.name ?? 'None'}
+                </CardDetail>
+                <CardDetail label={'vCPU'}>{Number(values.cpu)}</CardDetail>
+                <CardDetail label={'Memory'}>
+                    {formatGib(values.memory)}
+                </CardDetail>
+                <CardDetail label={'Primary disk'}>
+                    {formatGib(values.disk)}
+                </CardDetail>
+                {disks.map((disk, index) => (
+                    <CardDetail key={index} label={`Disk ${index + 2}`}>
+                        {formatGib(disk.size)}
+                        {storageOf(disk.storageId) &&
+                            ` on ${storageOf(disk.storageId)?.displayName ?? storageOf(disk.storageId)?.name}`}
+                    </CardDetail>
+                ))}
+                <CardDetail label={'Bandwidth'}>
+                    {limit(values.bandwidth, 'Unmetered', formatGib)}
+                </CardDetail>
+                <CardDetail label={'Speed limit'}>
+                    {limit(values.speedLimit, 'Uncapped', n => `${n} MB/s`)}
+                </CardDetail>
+                <CardDetail label={'Backups'}>
+                    {limit(values.backupCount, 'Unlimited', String)}
+                </CardDetail>
+                <CardDetail label={'Backup storage'}>
+                    {limit(values.backupSize, 'Unlimited', formatGib)}
+                </CardDetail>
+            </ReviewCard>
+
+            <ReviewCard step={2} onEdit={onEdit}>
+                <CardDetail label={'Network interface'}>
+                    {networkInterface?.name}
+                </CardDetail>
+                <CardDetail label={'VLAN'}>
+                    {values.vlanTag ? `VLAN ${values.vlanTag}` : 'None'}
+                </CardDetail>
+                <CardDetail label={'Addresses'}>
+                    {describeAddressCounts(
+                        values.addressesIpv4Count,
+                        values.addressesIpv6Count
+                    ) || 'None'}
+                </CardDetail>
+            </ReviewCard>
+
+            <ReviewCard step={3} onEdit={onEdit}>
+                {values.deferredOsSelection ? (
+                    <CardDetail label={'Image'}>Owner chooses</CardDetail>
+                ) : !values.shouldCreateVm ? (
+                    <CardDetail label={'Virtual machine'}>
+                        Not created now
+                    </CardDetail>
+                ) : null}
+                {builds && (
+                    <>
+                        <CardDetail label={'Image'}>
+                            {image && (
+                                <Marked
+                                    mark={
+                                        <ImageMark
+                                            size={'sm'}
+                                            icon={imageGroup?.icon ?? null}
+                                            name={
+                                                imageGroup?.name ?? image.name
+                                            }
+                                        />
+                                    }
+                                >
+                                    {image.name}
+                                </Marked>
+                            )}
+                        </CardDetail>
+                        <CardDetail label={'Root password'}>
+                            {values.accountPassword ? 'Set' : null}
+                        </CardDetail>
+                        <CardDetail label={'Start once installed'}>
+                            {values.shouldStartOnCompletion ? 'Yes' : 'No'}
+                        </CardDetail>
+                    </>
+                )}
+            </ReviewCard>
+        </>
+    )
+}
+
+export default ReviewStep

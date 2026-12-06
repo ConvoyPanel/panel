@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
 import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
@@ -20,7 +21,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -52,7 +52,7 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
         },
         onError: e => {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to add key', type: 'error' })
+            toast.add({ title: "Couldn't add the key", type: 'error' })
         },
     })
 
@@ -67,35 +67,33 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>Add SSH key</ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        Save a public key to your keychain to reuse it across
-                        your servers.
-                    </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(data => trigger(data))}>
-                        <ResponsiveDialogBody className={'space-y-4'}>
-                            <InputForm
-                                name={'name'}
-                                label={'Name'}
-                                placeholder={'e.g. Work laptop'}
-                            />
-                            <TextareaForm
-                                name={'publicKey'}
-                                label={'Public key'}
-                                placeholder={'ssh-ed25519 AAAA… user@host'}
-                            />
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <InputForm
+                                    name={'name'}
+                                    label={'Name'}
+                                    placeholder={'Work laptop'}
+                                />
+                                <TextareaForm
+                                    name={'publicKey'}
+                                    label={'Public key'}
+                                    placeholder={'ssh-ed25519 AAAA… user@host'}
+                                />
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Add key</FormButton>
+                            <FormButton>Add SSH key</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

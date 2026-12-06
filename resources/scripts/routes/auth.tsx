@@ -1,13 +1,75 @@
 import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
-import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
+import { IconCompassOff } from '@tabler/icons-react'
+import { Link, Outlet, createFileRoute, redirect } from '@tanstack/react-router'
+import { ReactNode } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
 import LogoWithName from '@/components/ui/Branding/LogoWithName.tsx'
-import { Card } from '@/components/ui/Card'
+import { buttonVariants } from '@/components/ui/Button'
+import { Card, CardContent } from '@/components/ui/Card'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import ThemeToggle from '@/components/ui/ThemeToggle.tsx'
+
+/**
+ * The auth screens' frame: one centred column on the white page, the Convoy
+ * mark and wordmark over a tray, and a quiet theme toggle under it.
+ *
+ * The column stays at sm:w-96: the card holds two 36px fields and a button,
+ * and more width is dead space (docs/card-design.md, "Auth screens"). It is
+ * top-aligned rather than centred, so a form that grows (a password's
+ * criteria, an error) grows downwards instead of moving the whole column.
+ */
+const AuthColumn = ({ children }: { children: ReactNode }) => (
+    <main className={'bg-background flex min-h-svh justify-center px-4'}>
+        <div
+            className={
+                'flex w-full flex-col items-center gap-6 pt-12 pb-12 sm:w-96 sm:pt-[16vh]'
+            }
+        >
+            <LogoWithName />
+            <Card className={'w-full'}>{children}</Card>
+            <ThemeToggle
+                variant={'ghost'}
+                size={'icon-sm'}
+                className={'text-faint'}
+            />
+        </div>
+    </main>
+)
+
+const AuthLayout = () => {
+    useTitle()
+
+    return (
+        <AuthColumn>
+            <Outlet />
+        </AuthColumn>
+    )
+}
+
+const NotFound = () => (
+    <AuthColumn>
+        <CardContent>
+            <SimpleEmptyState
+                illustration={'none'}
+                icon={IconCompassOff}
+                title={'Page not found'}
+                headingLevel={1}
+                action={
+                    <Link
+                        to={'/auth/login'}
+                        className={buttonVariants({ variant: 'outline' })}
+                    >
+                        Back to sign in
+                    </Link>
+                }
+            />
+        </CardContent>
+    </AuthColumn>
+)
 
 export const Route = createFileRoute('/auth')({
     beforeLoad: async () => {
@@ -24,33 +86,3 @@ export const Route = createFileRoute('/auth')({
     component: AuthLayout,
     notFoundComponent: NotFound,
 })
-
-function AuthLayout() {
-    useTitle()
-
-    return (
-        <main className={'flex h-full justify-center px-4'}>
-            {/* Stays at sm:w-96. The card holds two 32px fields and a
-                button; at lg:w-[30rem] the extra 96px is all dead width, and
-                every field stretches into a line with nothing in it. */}
-            <div className={'w-full pt-6 sm:w-96 md:pt-14'}>
-                <LogoWithName className={'pb-6'} />
-                <Card>
-                    <Outlet />
-                </Card>
-                <div className={'flex justify-end pt-3'}>
-                    <ThemeToggle variant={'ghost'} />
-                </div>
-            </div>
-        </main>
-    )
-}
-
-function NotFound() {
-    return (
-        <div className={'p-6'}>
-            <h1 className={'text-xl font-semibold'}>404</h1>
-            <p>Incorrect login flow</p>
-        </div>
-    )
-}

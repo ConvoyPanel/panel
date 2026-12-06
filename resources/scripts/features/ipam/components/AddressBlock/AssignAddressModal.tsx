@@ -9,7 +9,6 @@ import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconLink } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -17,8 +16,9 @@ import { z } from 'zod'
 
 import { queryClient } from '@/lib/query-client.ts'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { SelectForm } from '@/components/ui/Forms'
 import {
@@ -26,7 +26,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -41,8 +40,8 @@ import { toast } from '@/components/ui/Toast'
 const CHOICES = 50
 
 const schema = z.object({
-    addressId: z.string().min(1, 'Pick an address to assign.'),
-    serverId: z.string().min(1, 'Pick a server to assign it to.'),
+    addressId: z.string().min(1, 'Required'),
+    serverId: z.string().min(1, 'Required'),
 })
 
 interface Props {
@@ -51,12 +50,9 @@ interface Props {
 }
 
 /**
- * Assignment, the way round an operator actually performs it.
- *
- * Attaching a server used to be an *edit* on a row you first had to find: open the block, page to
- * the address, open its menu, pick a server, save. The question is almost never "what shall I do
- * with .86" — it is "this server needs an address", and the block already knows which one is next.
- * So the dialog opens on the next free address and asks only for the server.
+ * Assignment the way round an operator performs it: "this server needs an
+ * address". The dialog asks for the server and starts the address on the
+ * block's next free one.
  */
 const AssignAddressModal = ({ block, mutate }: Props) => {
     const [open, setOpen] = useState(false)
@@ -124,7 +120,7 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
             toast.add({ title: 'Address assigned', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to assign the address', type: 'error' })
+            toast.add({ title: "Couldn't assign the address", type: 'error' })
 
             throw e
         }
@@ -143,51 +139,26 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                 if (!next) form.reset({ addressId: '', serverId: '' })
             }}
         >
-            <ResponsiveDialogTrigger
-                render={
-                    <Button icon={<IconLink className={'size-4'} />}>
-                        Assign next free
-                    </Button>
-                }
-            />
+            <ResponsiveDialogTrigger render={<Button>Assign address</Button>} />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Assign an address
+                        Assign address
                     </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        Hand an address from this block to a server.
-                    </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                            {isLoading ? (
-                                <p className={'text-muted-foreground text-sm'}>
-                                    Looking for a free address…
-                                </p>
-                            ) : next ? (
-                                <Alert>
+                        <ResponsiveDialogBody>
+                            {!isLoading && !next ? (
+                                <Alert variant={'warning'}>
+                                    <AlertTitle>No free addresses</AlertTitle>
                                     <AlertDescription>
-                                        Next free in this block is{' '}
-                                        <span className={'font-mono'}>
-                                            {next.ip}
-                                        </span>
-                                        .
+                                        Release a reserved address or generate
+                                        more.
                                     </AlertDescription>
                                 </Alert>
                             ) : (
-                                <Alert variant={'destructive'}>
-                                    <AlertDescription>
-                                        This block has no free addresses. Free
-                                        one, or generate more if the block is
-                                        not fully generated.
-                                    </AlertDescription>
-                                </Alert>
-                            )}
-
-                            {next && (
-                                <>
+                                <FieldGroup>
                                     <ServerPicker
                                         addressBlockGroupId={
                                             block.addressBlockGroupId
@@ -196,26 +167,26 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                                     <SelectForm
                                         name={'addressId'}
                                         label={'Address'}
-                                        description={
-                                            'Defaults to the next free address in the block.'
-                                        }
+                                        disabled={isLoading}
                                         items={choices.map(address => ({
                                             value: String(address.id),
                                             label: address.ip,
                                         }))}
                                     />
-                                </>
+                                </FieldGroup>
                             )}
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'sm:mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton disabled={!next}>Assign</FormButton>
+                            <FormButton disabled={!next}>
+                                Assign address
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

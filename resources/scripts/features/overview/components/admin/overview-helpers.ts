@@ -12,26 +12,16 @@ export const bytes = (value: number) => {
 /** Thousands separators for counts. */
 export const num = (value: number) => value.toLocaleString('en-US')
 
+/** `1 server`, `2 servers`. */
+export const plural = (count: number, one: string, many = `${one}s`) =>
+    `${num(count)} ${count === 1 ? one : many}`
+
 /**
- * Capacity meters read neutral until a resource runs hot, then amber, then
- * destructive. Semantic color is reserved for genuine pressure so a normal
- * dashboard stays calm.
+ * The fill for `LinearProgressBar`'s `indicatorClassName`: a meter keeps its
+ * series colour until the resource runs hot, then turns red (Dashboard board:
+ * 92% is red, 83% keeps its colour). 90% is also where a node shows up under
+ * Needs attention, so the red bar and the attention row agree on what "hot"
+ * means.
  */
-export type CapacityTone = 'normal' | 'warn' | 'crit'
-
-export const capacityTone = (percent: number): CapacityTone =>
-    percent >= 95 ? 'crit' : percent >= 80 ? 'warn' : 'normal'
-
-/** Fill color for `LinearProgressBar`'s `indicatorClassName` by tone. */
-export const meterIndicatorClass: Record<CapacityTone, string> = {
-    normal: '',
-    warn: 'bg-amber-500 dark:bg-amber-400',
-    crit: 'bg-destructive',
-}
-
-/** Matching soft badge classes for the same tone. */
-export const toneBadgeClass: Record<CapacityTone, string> = {
-    normal: 'bg-muted text-muted-foreground',
-    warn: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-    crit: 'bg-destructive/15 text-destructive',
-}
+export const meterFill = (percent: number, series: string) =>
+    percent >= 90 ? 'bg-danger' : series

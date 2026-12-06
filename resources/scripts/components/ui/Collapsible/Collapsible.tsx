@@ -22,8 +22,8 @@ const CollapsibleTrigger = ({
 }: ComponentProps<typeof CollapsiblePrimitive.Trigger>) => (
     <CollapsiblePrimitive.Trigger
         className={cn(
-            'text-muted-foreground flex w-full items-center gap-1.5 rounded-lg py-1 text-sm font-medium transition-colors outline-none',
-            'hover:text-foreground focus-visible:ring-ring/50 focus-visible:ring-3',
+            'text-muted-foreground rounded-control flex w-full items-center gap-1.5 py-1 text-sm font-medium transition-colors outline-none',
+            'hover:text-foreground focus-visible:shadow-focus',
             // data-panel-open, not Radix's data-state=open.
             '[&[data-panel-open]>svg]:rotate-90',
             className
@@ -31,7 +31,9 @@ const CollapsibleTrigger = ({
         {...props}
     >
         <IconChevronRight
-            className={'size-4 shrink-0 transition-transform duration-200'}
+            className={
+                'text-faint size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none'
+            }
             aria-hidden={'true'}
         />
         {children}

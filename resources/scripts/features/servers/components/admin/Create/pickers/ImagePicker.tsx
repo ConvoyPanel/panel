@@ -1,5 +1,11 @@
-import { useImageDefinitions } from '@/features/images/definitions/api.ts'
-import { useFormContext } from 'react-hook-form'
+import { useImageGroups } from '@/features/images/api.ts'
+import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
+import type { ImageDefinition, ImageGroup } from '@/types/image.ts'
+import { cn } from '@/utils'
+import { IconCheck } from '@tabler/icons-react'
+import { useQueries } from '@tanstack/react-query'
+import { KeyboardEvent, useMemo, useRef, useState } from 'react'
+import { useFormContext, useWatch } from 'react-hook-form'
 
 import {
     FormControl,
@@ -9,55 +15,409 @@ import {
     FormMessage,
 } from '@/components/ui/Form'
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/Select'
+    Popover,
+    PopoverBody,
+    PopoverContent,
+    PopoverSearch,
+    PopoverTrigger,
+    popoverItemClassName,
+} from '@/components/ui/Popover'
+import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
-interface ImagePickerProps {
-    imageGroupId: string | null
+import { imageNeeds } from '../form'
+import ImageMark from './ImageMark'
+import PickerTrigger from './PickerTrigger'
+
+interface Entry {
+    group: ImageGroup
+    images: ImageDefinition[]
 }
 
-const ImagePicker = ({ imageGroupId }: ImagePickerProps) => {
-    const { control } = useFormContext()
-    const { data, isLoading } = useImageDefinitions(imageGroupId, {})
-    const items = (data ?? []).map(image => ({
-        value: image.uuid,
-        label: image.name,
+/** Every group with its images, the groups' own lists loaded side by side. */
+const useImageCatalogue = () => {
+    const { data: groups, isLoading } = useImageGroups({})
+    const lists = useQueries({
+        queries: (groups ?? []).map(group =>
+            imageDefinitionQueries.list(group.uuid, {})
+        ),
+    })
+
+    const entries: Entry[] = (groups ?? []).map((group, i) => ({
+        group,
+        images: lists[i]?.data ?? [],
     }))
+
+    return {
+        entries,
+        isLoading: isLoading || lists.some(list => list.isLoading),
+    }
+}
+
+const matches = (text: string | null | undefined, query: string) =>
+    !!text && text.toLowerCase().includes(query)
+
+/** Up and down move between the rows of one pane. */
+const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+
+    const rows = Array.from(
+        event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            'button:not([aria-disabled=true])'
+        )
+    )
+    const at = rows.indexOf(document.activeElement as HTMLButtonElement)
+    const next = rows[at + (event.key === 'ArrowDown' ? 1 : -1)]
+
+    if (next) {
+        event.preventDefault()
+        next.focus()
+    }
+}
+
+/**
+ * The image a server is built from (Pickers board, "Image"): groups on the
+ * left with how many images each holds, the group's images on the right, one
+ * search over both. A group of one is picked in one click. An image the size
+ * in the form can't run stays listed, greyed, with what it needs.
+ */
+const ImagePicker = () => {
+    const { setValue, clearErrors } = useFormContext()
+    const [imageGroupId, imageUuid, cpu, memory, disk] = useWatch({
+        name: ['imageGroupId', 'imageUuid', 'cpu', 'memory', 'disk'],
+    })
+    const size = { cpu, memory, disk }
+    const { entries, isLoading } = useImageCatalogue()
+    const [open, setOpen] = useState(false)
+    const [query, setQuery] = useState('')
+    const [activeUuid, setActiveUuid] = useState<string | null>(null)
+    const searchRef = useRef<HTMLInputElement>(null)
+
+    useHoldDialogDismiss(open)
+
+    const selectedEntry = entries.find(entry =>
+        entry.images.some(image => image.uuid === imageUuid)
+    )
+    const selected = selectedEntry?.images.find(
+        image => image.uuid === imageUuid
+    )
+    const selectedNeeds = selected ? imageNeeds(selected, size) : null
+
+    const search = query.trim().toLowerCase()
+
+    // A group stays when its own name matches (all its images then show) or
+    // when any of its images does (only those show).
+    const visible = useMemo(
+        () =>
+            entries
+                .map(entry => ({
+                    ...entry,
+                    images:
+                        !search || matches(entry.group.name, search)
+                            ? entry.images
+                            : entry.images.filter(
+                                  image =>
+                                      matches(image.name, search) ||
+                                      matches(image.description, search)
+                              ),
+                }))
+                .filter(
+                    entry =>
+                        entry.images.length > 0 ||
+                        (!search && !isLoading) ||
+                        matches(entry.group.name, search)
+                ),
+        [entries, search, isLoading]
+    )
+
+    const active =
+        visible.find(entry => entry.group.uuid === activeUuid) ?? visible[0]
+
+    const pick = (entry: Entry, image: ImageDefinition) => {
+        setValue('imageGroupId', entry.group.uuid, { shouldDirty: true })
+        setValue('imageUuid', image.uuid, { shouldDirty: true })
+        clearErrors('imageUuid')
+        setOpen(false)
+    }
+
+    const pickGroup = (entry: Entry) => {
+        const [only] = entry.images
+
+        // One image: nothing to choose between, so the group is the pick.
+        if (entry.images.length === 1 && only && !imageNeeds(only, size)) {
+            pick(entry, only)
+
+            return
+        }
+
+        setActiveUuid(entry.group.uuid)
+    }
 
     return (
         <FormField
-            control={control}
-            name='imageUuid'
-            render={({ field }) => (
+            name={'imageUuid'}
+            render={({ field, fieldState }) => (
                 <FormItem>
-                    <FormLabel>Version</FormLabel>
-                    <Select
-                        items={items}
-                        onValueChange={field.onChange}
-                        // Controlled: the field is also written from outside
-                        // the picker (applying a preset), which an
-                        // uncontrolled Select would ignore.
-                        value={field.value ?? null}
-                        disabled={!imageGroupId || isLoading}
+                    <FormLabel>Image</FormLabel>
+                    <Popover
+                        open={open}
+                        onOpenChange={next => {
+                            setOpen(next)
+                            if (next) {
+                                setActiveUuid(
+                                    selectedEntry?.group.uuid ??
+                                        imageGroupId ??
+                                        null
+                                )
+                            } else {
+                                setQuery('')
+                            }
+                        }}
                     >
                         <FormControl>
-                            <SelectTrigger className='w-full'>
-                                <SelectValue placeholder='Select a version' />
-                            </SelectTrigger>
+                            <PopoverTrigger
+                                render={
+                                    <PickerTrigger
+                                        ref={field.ref}
+                                        aria-invalid={
+                                            !!fieldState.error ||
+                                            !!selectedNeeds
+                                        }
+                                        mark={
+                                            selectedEntry ? (
+                                                <ImageMark
+                                                    icon={
+                                                        selectedEntry.group.icon
+                                                    }
+                                                    name={
+                                                        selectedEntry.group.name
+                                                    }
+                                                />
+                                            ) : undefined
+                                        }
+                                        title={selected?.name}
+                                        placeholder={'Select an image'}
+                                        // Always the two-line trigger, empty
+                                        // or picked, so it keeps its height.
+                                        summary={selected?.description ?? ''}
+                                    />
+                                }
+                            />
                         </FormControl>
-                        <SelectContent>
-                            {items.map(item => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <FormMessage />
+                        <PopoverContent
+                            align={'start'}
+                            initialFocus={searchRef}
+                            className={
+                                'w-(--anchor-width) min-w-[min(28rem,calc(100vw-2rem))]'
+                            }
+                        >
+                            <PopoverSearch
+                                ref={searchRef}
+                                value={query}
+                                onChange={event => setQuery(event.target.value)}
+                                placeholder={'Search images'}
+                                aria-label={'Search images'}
+                            />
+                            <div
+                                className={
+                                    'grid h-[268px] grid-cols-[minmax(0,40%)_minmax(0,1fr)] sm:grid-cols-[minmax(0,188px)_minmax(0,1fr)]'
+                                }
+                            >
+                                <PopoverBody
+                                    role={'listbox'}
+                                    aria-label={'Image groups'}
+                                    onKeyDown={moveFocus}
+                                    className={
+                                        'shadow-[inset_-1px_0_0_var(--hairline)]'
+                                    }
+                                >
+                                    {visible.map(entry => {
+                                        const isActive =
+                                            entry.group.uuid ===
+                                            active?.group.uuid
+
+                                        return (
+                                            <button
+                                                key={entry.group.uuid}
+                                                type={'button'}
+                                                role={'option'}
+                                                aria-selected={isActive}
+                                                data-selected={
+                                                    isActive ? '' : undefined
+                                                }
+                                                onClick={() => pickGroup(entry)}
+                                                onKeyDown={event => {
+                                                    if (
+                                                        event.key ===
+                                                        'ArrowRight'
+                                                    ) {
+                                                        event.preventDefault()
+                                                        setActiveUuid(
+                                                            entry.group.uuid
+                                                        )
+                                                        ;(
+                                                            event.currentTarget
+                                                                .closest(
+                                                                    '[data-slot=popover-body]'
+                                                                )
+                                                                ?.nextElementSibling?.querySelector(
+                                                                    'button:not([aria-disabled=true])'
+                                                                ) as HTMLButtonElement | null
+                                                        )?.focus()
+                                                    }
+                                                }}
+                                                className={cn(
+                                                    popoverItemClassName,
+                                                    'h-[34px] gap-2 py-0',
+                                                    isActive
+                                                        ? 'font-medium'
+                                                        : 'text-muted-foreground'
+                                                )}
+                                            >
+                                                <ImageMark
+                                                    size={'sm'}
+                                                    icon={entry.group.icon}
+                                                    name={entry.group.name}
+                                                />
+                                                <span
+                                                    className={
+                                                        'min-w-0 flex-1 truncate'
+                                                    }
+                                                >
+                                                    {entry.group.name}
+                                                </span>
+                                                <span
+                                                    className={
+                                                        'text-meta text-faint font-normal tabular-nums'
+                                                    }
+                                                >
+                                                    {entry.images.length}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+                                    {!isLoading && visible.length === 0 && (
+                                        <p
+                                            className={
+                                                'text-muted-foreground px-2 py-6 text-center'
+                                            }
+                                        >
+                                            No images found
+                                        </p>
+                                    )}
+                                </PopoverBody>
+                                <PopoverBody
+                                    role={'listbox'}
+                                    aria-label={active?.group.name ?? 'Images'}
+                                    onKeyDown={event => {
+                                        if (event.key === 'ArrowLeft') {
+                                            ;(
+                                                event.currentTarget.previousElementSibling?.querySelector(
+                                                    'button[aria-selected=true]'
+                                                ) as HTMLButtonElement | null
+                                            )?.focus()
+                                        }
+                                        moveFocus(event)
+                                    }}
+                                >
+                                    {active?.images.map(image => {
+                                        const needs = imageNeeds(image, size)
+                                        const isPicked =
+                                            image.uuid === imageUuid
+
+                                        return (
+                                            <button
+                                                key={image.uuid}
+                                                type={'button'}
+                                                role={'option'}
+                                                aria-selected={isPicked}
+                                                aria-disabled={!!needs}
+                                                data-selected={
+                                                    isPicked ? '' : undefined
+                                                }
+                                                onClick={() =>
+                                                    !needs &&
+                                                    pick(active, image)
+                                                }
+                                                className={cn(
+                                                    popoverItemClassName,
+                                                    'aria-disabled:hover:bg-transparent',
+                                                    needs &&
+                                                        'cursor-not-allowed'
+                                                )}
+                                            >
+                                                <span
+                                                    className={
+                                                        'flex min-w-0 flex-1 flex-col'
+                                                    }
+                                                >
+                                                    {/* What it needs goes beside the
+                                                        name, or under it when both
+                                                        don't fit. */}
+                                                    <span
+                                                        className={
+                                                            'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'
+                                                        }
+                                                    >
+                                                        <span
+                                                            className={cn(
+                                                                'max-w-full truncate font-medium',
+                                                                needs &&
+                                                                    'text-faint'
+                                                            )}
+                                                        >
+                                                            {image.name}
+                                                        </span>
+                                                        {needs && (
+                                                            <span
+                                                                className={
+                                                                    'bg-hover text-muted-foreground inline-flex h-[18px] shrink-0 items-center rounded-[5px] px-1.5 text-xs whitespace-nowrap'
+                                                                }
+                                                            >
+                                                                {needs}
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    {image.description && (
+                                                        <span
+                                                            className={cn(
+                                                                'text-hint truncate',
+                                                                needs
+                                                                    ? 'text-faint'
+                                                                    : 'text-muted-foreground'
+                                                            )}
+                                                        >
+                                                            {image.description}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                {isPicked && (
+                                                    <IconCheck
+                                                        aria-hidden
+                                                        stroke={2.2}
+                                                        className={
+                                                            'size-[15px] shrink-0'
+                                                        }
+                                                    />
+                                                )}
+                                            </button>
+                                        )
+                                    })}
+                                </PopoverBody>
+                            </div>
+                        </PopoverContent>
+                    </Popover>
+                    {fieldState.error ? (
+                        <FormMessage />
+                    ) : (
+                        selectedNeeds && (
+                            <p
+                                role={'alert'}
+                                className={'text-hint text-danger-text'}
+                            >
+                                {selectedNeeds}
+                            </p>
+                        )
+                    )}
                 </FormItem>
             )}
         />

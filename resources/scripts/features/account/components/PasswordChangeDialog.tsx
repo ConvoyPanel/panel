@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import PasswordStrengthIndicator from '@/components/ui/Password/PasswordStrengthIndicator.tsx'
@@ -25,21 +26,19 @@ import { toast } from '@/components/ui/Toast'
 
 const schema = z
     .object({
-        currentPassword: z.string().min(1, 'Current password is required'),
+        currentPassword: z.string().min(1, 'Required'),
         password: z
             .string()
             .min(
                 PASSWORD_MIN_LENGTH,
-                `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
+                `Must be at least ${PASSWORD_MIN_LENGTH} characters`
             )
             .refine(
                 pwd =>
                     new TextEncoder().encode(pwd).length <= PASSWORD_MAX_BYTES,
-                `Password must be at most ${PASSWORD_MAX_BYTES} bytes`
+                `Must be at most ${PASSWORD_MAX_BYTES} bytes`
             ),
-        passwordConfirmation: z
-            .string()
-            .min(1, 'Password confirmation is required'),
+        passwordConfirmation: z.string().min(1, 'Required'),
     })
     .refine(data => data.password === data.passwordConfirmation, {
         message: "Passwords don't match",
@@ -75,53 +74,64 @@ const PasswordChangeDialog = () => {
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <AuthSetting
-                        title={'Password'}
-                        description={'Change your account password'}
-                        onClick={() => {}}
+            <AuthSetting
+                title={'Password'}
+                action={
+                    <ResponsiveDialogTrigger
+                        render={
+                            <Button variant={'outline'} size={'sm'}>
+                                Change
+                            </Button>
+                        }
                     />
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Change Your Password
+                        Change password
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm
-                                label={'Current Password'}
-                                name={'currentPassword'}
-                                autoComplete='current-password'
-                                type={'password'}
-                            />
-                            <InputForm
-                                label={'Password'}
-                                name={'password'}
-                                autoComplete={'new-password'}
-                                type={'password'}
-                            />
-                            <PasswordStrengthIndicator password={password} />
-                            <InputForm
-                                label={'Confirm Password'}
-                                name={'passwordConfirmation'}
-                                autoComplete={'new-password'}
-                                type={'password'}
-                            />
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <InputForm
+                                    label={'Current password'}
+                                    name={'currentPassword'}
+                                    autoComplete='current-password'
+                                    type={'password'}
+                                />
+                                <InputForm
+                                    label={'New password'}
+                                    name={'password'}
+                                    autoComplete={'new-password'}
+                                    type={'password'}
+                                />
+                                {/* Only once there is something to grade, as
+                                    on the invite and reset screens. */}
+                                {password !== '' && (
+                                    <PasswordStrengthIndicator
+                                        password={password}
+                                    />
+                                )}
+                                <InputForm
+                                    label={'Confirm new password'}
+                                    name={'passwordConfirmation'}
+                                    autoComplete={'new-password'}
+                                    type={'password'}
+                                />
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Confirm</FormButton>
+                            <FormButton>Change password</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -1,95 +1,168 @@
-import Session from '@/features/account/components/Session.tsx'
 import {
-    type Session as SessionType,
+    type Session,
     revokeSession,
     sessionQueries,
     useSessions,
 } from '@/features/account/sessions/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { cn } from '@/utils'
-import { IconDevices } from '@tabler/icons-react'
+import { IconDeviceLaptop } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
+import { formatDistanceToNow } from 'date-fns'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Tag } from '@/components/ui/Badge'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
+    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
+import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
+import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import { OverflowItemGroup } from '@/components/ui/Item'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
+
+/** A device's mark: a laptop glyph on a neutral tile. */
+const DeviceGlyph = () => (
+    <span
+        aria-hidden
+        className={
+            'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+        }
+    >
+        <IconDeviceLaptop className={'size-4'} stroke={1.75} />
+    </span>
+)
+
+/** "Active 5 minutes ago". */
+const lastActive = (session: Session) =>
+    `Active ${formatDistanceToNow(session.lastActiveAt, { addSuffix: true })}`
 
 const SessionListCard = () => {
     const confirm = useConfirmationStore(state => state.confirm)
-    const mutate = useQueryMutator<SessionType[]>(sessionQueries.all())
+    const mutate = useQueryMutator<Session[]>(sessionQueries.all())
 
     const { data: sessions, isLoading, isError, refetch } = useSessions()
 
     const { mutate: revoke } = useMutation({
-        mutationFn: (session: SessionType) => revokeSession(session.id),
+        mutationFn: (session: Session) => revokeSession(session.id),
         onSuccess: (_, session) => {
             mutate(list => list?.filter(s => s.id !== session.id))
             toast.add({ title: 'Session revoked', type: 'success' })
         },
         onError: () =>
-            toast.add({ title: 'Failed to revoke session', type: 'error' }),
+            toast.add({ title: "Couldn't revoke the session", type: 'error' }),
     })
 
-    const handleRevoke = async (session: SessionType) => {
+    const handleRevoke = async (session: Session) => {
         const confirmed = await confirm({
-            title: 'Revoke session',
-            description: `The session on ${session.device} will be signed out immediately.`,
+            title: 'Revoke this session?',
+            description: `${session.device} is signed out right away.`,
+            confirmText: 'Revoke',
+            confirmButton: { variant: 'destructive' },
         })
         if (!confirmed) return
 
         revoke(session)
     }
 
-    return (
-        <Card className={'flex flex-col'}>
-            <CardHeader>
-                <CardTitle>Active Sessions</CardTitle>
-                <CardDescription>
-                    Devices signed in to your account. Revoke any you don’t
-                    recognize.
-                </CardDescription>
-            </CardHeader>
-            <CardContent
-                className={cn(
-                    (isLoading || isError || sessions?.length === 0) &&
-                        'grid min-h-[12rem] flex-1 place-items-center'
-                )}
-            >
-                {isError && !sessions ? (
-                    <CollectionErrorState onRetry={refetch} />
-                ) : isLoading || !sessions ? (
-                    <Skeleton className={'h-40 w-full'} />
-                ) : sessions.length > 0 ? (
-                    <OverflowItemGroup
-                        title={'Active Sessions'}
-                        rows={sessions.map(session => (
-                            <Session
-                                key={session.id}
-                                session={session}
-                                onRevoke={handleRevoke}
-                            />
-                        ))}
-                    />
+    // No column labels: a device, an address and "Active 5 minutes ago" each
+    // say what they are.
+    const columns: CardTableColumn<Session>[] = [
+        {
+            key: 'device',
+            fill: true,
+            // `max-w-0` lets the name truncate instead of widening the table.
+            className: 'max-w-0',
+            cell: session => (
+                <span className={'flex min-w-0 items-center gap-3'}>
+                    <DeviceGlyph />
+                    <span className={'flex min-w-0 flex-col'}>
+                        <span className={'flex min-w-0 items-center gap-2'}>
+                            <span className={'truncate font-medium'}>
+                                {session.device}
+                            </span>
+                            {session.isCurrent && <Tag>This device</Tag>}
+                        </span>
+                        {/* On a phone the address and activity columns
+                            fold into a second line. */}
+                        <span
+                            className={
+                                'text-hint text-muted-foreground truncate sm:hidden'
+                            }
+                        >
+                            {lastActive(session)}
+                        </span>
+                    </span>
+                </span>
+            ),
+        },
+        {
+            key: 'ip',
+            className:
+                'text-muted-foreground whitespace-nowrap tabular-nums max-sm:hidden',
+            cell: session => session.ipAddress ?? 'Unknown address',
+        },
+        {
+            key: 'active',
+            className: 'text-muted-foreground whitespace-nowrap max-sm:hidden',
+            cell: lastActive,
+        },
+        {
+            key: 'actions',
+            // This device signs out from the account menu, not from here.
+            cell: session =>
+                session.isCurrent ? (
+                    <span className={'block w-5'} />
                 ) : (
-                    <SimpleEmptyState
-                        icon={IconDevices}
-                        title={'No active sessions'}
-                        description={'There are no other sessions to show.'}
-                    />
-                )}
-            </CardContent>
+                    <Actions>
+                        <DropdownMenuItem
+                            variant={'destructive'}
+                            onClick={() => handleRevoke(session)}
+                        >
+                            Revoke
+                        </DropdownMenuItem>
+                    </Actions>
+                ),
+        },
+    ]
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Sessions</CardTitle>
+            </CardHeader>
+            {isError && !sessions ? (
+                <CardContent>
+                    <CollectionErrorState onRetry={refetch} />
+                </CardContent>
+            ) : isLoading || !sessions ? (
+                <CardContent variant={'rows'}>
+                    <CardRow className={'min-h-12'}>
+                        <Skeleton className={'h-5 w-full'} />
+                    </CardRow>
+                </CardContent>
+            ) : (
+                <CardTable
+                    caption={'Sessions'}
+                    rows={sessions}
+                    rowKey={session => session.id}
+                    columns={columns}
+                    empty={
+                        <SimpleEmptyState
+                            illustration={'none'}
+                            icon={IconDeviceLaptop}
+                            title={'No sessions'}
+                        />
+                    }
+                />
+            )}
         </Card>
     )
 }

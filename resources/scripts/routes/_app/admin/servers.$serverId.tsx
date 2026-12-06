@@ -2,9 +2,9 @@ import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError } from '@/utils/http.ts'
 import {
-    IconAdjustments,
+    IconAdjustmentsHorizontal,
+    IconArrowUpRight,
     IconDatabase,
-    IconLayoutDashboard,
     IconLayoutGrid,
     IconServer,
 } from '@tabler/icons-react'
@@ -14,16 +14,7 @@ import AppLayout from '@/components/layouts/AppLayout.tsx'
 
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
-export const Route = createFileRoute('/_app/admin/servers/$serverId')({
-    loader: ({ params: { serverId } }) =>
-        preloadServer(Number(serverId)).catch(processAxiosError),
-    component: ServerLayout,
-    staticData: {
-        title: 'Server',
-    },
-})
-
-function ServerLayout() {
+const ServerLayout = () => {
     const { serverId } = Route.useParams()
     const { data: server } = useServer(Number(serverId))
     useTitle(server?.name)
@@ -35,6 +26,7 @@ function ServerLayout() {
             title: server?.name ?? 'Server',
             subtitle: server?.hostname,
             icon: IconServer,
+            to: `/admin/servers/${serverId}`,
         },
         groups: [
             {
@@ -63,7 +55,7 @@ function ServerLayout() {
                 label: 'Configuration',
                 items: [
                     {
-                        icon: IconAdjustments,
+                        icon: IconAdjustmentsHorizontal,
                         label: 'Build & limits',
                         path: `/admin/servers/${serverId}/settings`,
                     },
@@ -79,7 +71,7 @@ function ServerLayout() {
                           label: 'Client',
                           items: [
                               {
-                                  icon: IconLayoutDashboard,
+                                  icon: IconArrowUpRight,
                                   label: 'Client dashboard',
                                   path: `/servers/${server.uuid}`,
                               },
@@ -96,3 +88,12 @@ function ServerLayout() {
         </AppLayout>
     )
 }
+
+export const Route = createFileRoute('/_app/admin/servers/$serverId')({
+    loader: ({ params: { serverId } }) =>
+        preloadServer(Number(serverId)).catch(processAxiosError),
+    component: ServerLayout,
+    staticData: {
+        title: 'Server',
+    },
+})

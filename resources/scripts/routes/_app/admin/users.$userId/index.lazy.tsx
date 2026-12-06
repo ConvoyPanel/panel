@@ -11,17 +11,13 @@ import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
-import { Badge } from '@/components/ui/Badge'
+import { Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/users/$userId/')({
-    component: UserOverview,
-})
-
-function UserOverview() {
+const UserOverview = () => {
     const { userId } = Route.useParams()
     const numericUserId = Number(userId)
     const navigate = useNavigate()
@@ -35,39 +31,41 @@ function UserOverview() {
 
     return (
         <>
-            <div className={'flex min-w-0 flex-col gap-1'}>
-                <div className={'flex flex-wrap items-center gap-2'}>
-                    {user ? (
-                        <Heading>{user.name}</Heading>
-                    ) : (
-                        <Skeleton className={'h-9 w-48'} />
-                    )}
-                    {user && (
-                        <>
-                            {user.type === 'guest' && (
-                                <Badge variant={'outline'}>Guest</Badge>
-                            )}
-                            {user.adminRole && (
-                                <Badge variant={'secondary'}>
-                                    {user.adminRole.name}
-                                </Badge>
-                            )}
-                            {user.twoFactorEnabled && (
-                                <Badge variant={'outline'}>Two-factor on</Badge>
-                            )}
-                        </>
-                    )}
+            {/* The name, then the identity line under it: the email and the
+                account's tags (Node board). */}
+            {user ? (
+                <div className={'flex min-w-0 flex-col gap-1.5'}>
+                    <Heading className={'break-words'}>{user.name}</Heading>
+                    <div
+                        className={
+                            'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+                        }
+                    >
+                        <span className={'min-w-0 break-all'}>
+                            {user.email}
+                        </span>
+                        {(user.adminRole || user.type === 'guest') && (
+                            <span className={'flex flex-wrap gap-1'}>
+                                {user.type === 'guest' && <Tag>Guest</Tag>}
+                                {user.adminRole && (
+                                    <Tag>{user.adminRole.name}</Tag>
+                                )}
+                            </span>
+                        )}
+                    </div>
                 </div>
-                <p className={'text-muted-foreground truncate'}>
-                    {user?.email}
-                </p>
-            </div>
+            ) : (
+                <div className={'flex flex-col gap-1.5'}>
+                    <Skeleton className={'h-8 w-48'} />
+                    <Skeleton className={'h-5 w-72'} />
+                </div>
+            )}
 
             <PageToolbar
                 actions={
                     <>
                         <Button
-                            variant={'destructive'}
+                            variant={'destructiveOutline'}
                             disabled={!user}
                             onClick={() => user && confirmAndDelete(user)}
                         >
@@ -83,14 +81,21 @@ function UserOverview() {
                 }
             />
 
-            <UserResourceCards resources={user?.resources} />
-
-            <div className={'grid grid-cols-1 gap-4 @3xl:grid-cols-2'}>
+            <div
+                className={
+                    'grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]'
+                }
+            >
+                <div className={'flex min-w-0 flex-col gap-5'}>
+                    <UserResourceCards resources={user?.resources} />
+                    <UserServersCard
+                        userId={numericUserId}
+                        resources={user?.resources}
+                    />
+                    <UserActivityCard userId={numericUserId} />
+                </div>
                 <AccountCard user={user} />
-                <UserActivityCard userId={numericUserId} />
             </div>
-
-            <UserServersCard userId={numericUserId} />
 
             <UserFormDialog
                 user={editing && user ? user : null}
@@ -105,3 +110,7 @@ function UserOverview() {
         </>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/users/$userId/')({
+    component: UserOverview,
+})

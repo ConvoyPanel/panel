@@ -30,16 +30,16 @@ const Security = () => {
     }, [oauthLinked, oauthError])
 
     return (
-        <>
+        // One column at the settings width (Settings board): how this
+        // account signs in first, then what it has handed out.
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <Heading>Security</Heading>
-            <div className={'grid grid-cols-1 gap-5 @3xl:grid-cols-2'}>
-                <KeychainCard />
-                <AuthenticationCard />
-                <ApiKeysCard />
-                <SessionListCard />
-                <OAuthConnectionsCard />
-            </div>
-        </>
+            <AuthenticationCard />
+            <OAuthConnectionsCard />
+            <SessionListCard />
+            <KeychainCard />
+            <ApiKeysCard />
+        </div>
     )
 }
 

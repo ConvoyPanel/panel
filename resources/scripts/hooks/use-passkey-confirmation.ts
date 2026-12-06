@@ -1,3 +1,8 @@
+import {
+    type IdentityStatus,
+    confirmIdentity,
+    getPasskeyAuthenticationOptions,
+} from '@/features/auth/identity/api.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { startAuthentication } from '@simplewebauthn/browser'
 import {
@@ -5,13 +10,6 @@ import {
     PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
 import { useState } from 'react'
-
-import {
-    type IdentityStatus,
-    confirmIdentity,
-    getPasskeyAuthenticationOptions,
-} from '@/features/auth/identity/api.ts'
-
 
 const usePasskeyConfirmation = () => {
     const [loading, setLoading] = useState(false)
@@ -26,7 +24,7 @@ const usePasskeyConfirmation = () => {
             setLoading(false)
 
             throw Error(
-                getApiErrorMessage(e, 'Failed to get passkey authentication options')
+                getApiErrorMessage(e, "Couldn't start the passkey check")
             )
         }
 
@@ -47,7 +45,9 @@ const usePasskeyConfirmation = () => {
 
             // The server distinguishes an unrecognised passkey from one that
             // belongs to another account; don't flatten that back to one string.
-            throw Error(getApiErrorMessage(e, 'Invalid passkey. Please try again.'))
+            throw Error(
+                getApiErrorMessage(e, 'Invalid passkey. Please try again.')
+            )
         }
 
         setLoading(false)

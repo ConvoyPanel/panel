@@ -1,152 +1,131 @@
 import { useIpamSummary } from '@/features/ipam/api.ts'
 import { addressCapacity } from '@/features/ipam/capacity.ts'
-import StatisticCard from '@/features/servers/components/client/Overview/StatisticCard.tsx'
-import {
-    IconAlertTriangle,
-    IconCircleDashed,
-    IconNetwork,
-} from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { ReactNode } from 'react'
 
+import { Card, CardContent } from '@/components/ui/Card'
 import { SegmentedProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
-const Value = ({ children }: { children: ReactNode }) => (
-    <span
-        className={
-            'text-lg font-semibold tracking-tight @sm:text-xl @xl:text-2xl'
-        }
-    >
-        {children}
-    </span>
+/**
+ * One figure: the label, the number with a short qualifier after it, and an
+ * optional meter on the right, sitting on the figure's baseline (the
+ * Dashboard board's metric tiles).
+ */
+const Tile = ({
+    label,
+    value,
+    aside,
+    meter,
+}: {
+    label: string
+    value: ReactNode | undefined
+    aside?: ReactNode
+    meter?: ReactNode
+}) => (
+    <div className={'flex min-w-0 items-end justify-between gap-3 px-4 py-3.5'}>
+        <div className={'flex min-w-0 flex-col gap-0.5'}>
+            <span className={'text-hint text-muted-foreground'}>{label}</span>
+            {value === undefined ? (
+                <Skeleton className={'my-1 h-6 w-20'} />
+            ) : (
+                <span className={'flex min-w-0 items-baseline gap-2'}>
+                    <span
+                        className={'text-heading text-foreground tabular-nums'}
+                    >
+                        {value}
+                    </span>
+                    {aside && (
+                        <span
+                            className={
+                                'text-hint text-muted-foreground truncate tabular-nums'
+                            }
+                        >
+                            {aside}
+                        </span>
+                    )}
+                </span>
+            )}
+        </div>
+        {meter && <div className={'mb-2.5 hidden w-24 @lg:block'}>{meter}</div>}
+    </div>
 )
-
-const Sub = ({ children }: { children: ReactNode }) => (
-    <span className={'text-muted-foreground block text-sm'}>{children}</span>
-)
-
-const countOf = (count: number, noun: string) =>
-    `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
 
 /**
- * What the whole install's address space looks like, above the list of pools.
- *
- * Three tiles rather than four: a "nodes served" tile would repeat a column the table already
- * carries, and a row of near-empty cards is the thing this screen was short of information to
- * justify. "Blocks over 90%" earns its place because it names a block, which the table can only
- * show once you have scrolled to the right pool.
+ * The install's address space at a glance, above the list of block groups:
+ * one white card split by hairlines into three tiles.
  */
 const IpamSummaryCards = () => {
     const { data: summary } = useIpamSummary()
     const view = summary ? addressCapacity(summary.capacity) : null
 
     return (
-        <div className={'grid grid-cols-1 gap-4 @2xl:grid-cols-3'}>
-            <StatisticCard
-                compact
-                title={'Addresses in use'}
-                icon={IconNetwork}
-                meter={
-                    view?.known ? (
-                        <SegmentedProgressBar
-                            segments={view.segments}
-                            aria-label={`${view.percent!.toFixed(0)}% of usable addresses are in use`}
-                        />
-                    ) : undefined
-                }
+        <Card>
+            <CardContent
+                variant={'flush'}
+                className={[
+                    'grid grid-cols-1 overflow-hidden @2xl:grid-cols-3',
+                    // Stacked: a hairline above every tile after the first.
+                    // Three across: left of every tile after the first.
+                    '@max-2xl:[&>*:nth-child(n+2)]:shadow-[inset_0_1px_0_var(--hairline)]',
+                    '@2xl:[&>*:nth-child(n+2)]:shadow-[inset_1px_0_0_var(--hairline)]',
+                ].join(' ')}
             >
-                {view ? (
-                    <p>
-                        <Value>{view.inUse.toLocaleString()}</Value>
-                        <Sub>
-                            {view.usable === null
-                                ? 'assigned or held'
-                                : `of ${view.usable.toLocaleString()} usable${
-                                      view.percent === null
-                                          ? ''
-                                          : ` · ${view.percent.toFixed(0)}%`
-                                  }`}
-                            {view.sparseBlockCount > 0 &&
-                                ` · ${countOf(view.sparseBlockCount, 'block')} minted on demand`}
-                        </Sub>
-                    </p>
-                ) : (
-                    <Skeleton className={'h-7 w-24'} />
-                )}
-            </StatisticCard>
-
-            <StatisticCard
-                compact
-                title={'Free addresses'}
-                icon={IconCircleDashed}
-            >
-                {summary && view ? (
-                    <p>
-                        <Value>{view.free.toLocaleString()}</Value>
-                        <Sub>
-                            {view.free > 0
-                                ? `ready to hand out across ${countOf(summary.poolsCount, 'pool')}`
-                                : view.ungenerated > 0
-                                  ? `${view.ungenerated.toLocaleString()} units not generated yet`
-                                  : 'nothing left to hand out'}
-                        </Sub>
-                    </p>
-                ) : (
-                    <Skeleton className={'h-7 w-24'} />
-                )}
-            </StatisticCard>
-
-            <StatisticCard
-                compact
-                title={'Blocks over 90%'}
-                icon={IconAlertTriangle}
-            >
-                {summary ? (
-                    <p>
-                        <Value>
-                            <span
+                <Tile
+                    label={'Addresses in use'}
+                    value={view?.inUse.toLocaleString()}
+                    aside={
+                        view?.usable !== null && view?.usable !== undefined
+                            ? `of ${view.usable.toLocaleString()}`
+                            : undefined
+                    }
+                    meter={
+                        view?.known ? (
+                            <SegmentedProgressBar
+                                segments={view.segments}
+                                aria-label={`${view.percent!.toFixed(0)}% of usable addresses are in use`}
+                            />
+                        ) : undefined
+                    }
+                />
+                <Tile
+                    label={'Free addresses'}
+                    value={view?.free.toLocaleString()}
+                    aside={
+                        view && view.free === 0 && view.ungenerated > 0
+                            ? `${view.ungenerated.toLocaleString()} not generated`
+                            : undefined
+                    }
+                />
+                <Tile
+                    label={'Blocks over 90%'}
+                    value={summary?.blocksNearlyFull}
+                    aside={
+                        summary?.fullestBlock && (
+                            <Link
                                 className={
-                                    summary.blocksNearlyFull > 0
-                                        ? 'text-address-reserved'
-                                        : undefined
+                                    'hover:text-foreground underline-offset-4 hover:underline'
                                 }
+                                to={
+                                    '/admin/ipam/$addressBlockGroupId/blocks/$addressBlockId'
+                                }
+                                params={{
+                                    addressBlockGroupId: String(
+                                        summary.fullestBlock.addressBlockGroupId
+                                    ),
+                                    addressBlockId: String(
+                                        summary.fullestBlock.id
+                                    ),
+                                }}
                             >
-                                {summary.blocksNearlyFull}
-                            </span>
-                        </Value>
-                        <Sub>
-                            {summary.fullestBlock ? (
-                                <Link
-                                    className={
-                                        'hover:text-foreground font-mono'
-                                    }
-                                    to={
-                                        '/admin/ipam/$addressBlockGroupId/blocks/$addressBlockId'
-                                    }
-                                    params={{
-                                        addressBlockGroupId: String(
-                                            summary.fullestBlock
-                                                .addressBlockGroupId
-                                        ),
-                                        addressBlockId: String(
-                                            summary.fullestBlock.id
-                                        ),
-                                    }}
-                                >
-                                    {summary.fullestBlock.label} ·{' '}
-                                    {summary.fullestBlock.percent}%
-                                </Link>
-                            ) : (
-                                `${countOf(summary.blocksCount, 'block')} with room to spare`
-                            )}
-                        </Sub>
-                    </p>
-                ) : (
-                    <Skeleton className={'h-7 w-24'} />
-                )}
-            </StatisticCard>
-        </div>
+                                {summary.fullestBlock.label} at{' '}
+                                {summary.fullestBlock.percent}%
+                            </Link>
+                        )
+                    }
+                />
+            </CardContent>
+        </Card>
     )
 }
 

@@ -3,6 +3,7 @@ import {
     networkInterfaceQueries,
     networkInterfaceSchema,
 } from '@/features/nodes/network-interfaces/api.ts'
+import NetworkInterfaceFields from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
 import { NetworkInterface } from '@/types/network-interface.ts'
@@ -15,7 +16,6 @@ import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
-import { CheckboxForm, InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -67,10 +67,13 @@ const CreateNetworkModal = () => {
 
             form.reset()
             setOpen(false)
-            toast.add({ title: 'Network interface created', type: 'success' })
+            toast.add({ title: 'Network interface added', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({
+                title: 'Couldn’t add the network interface.',
+                type: 'error',
+            })
             throw e
         }
     }
@@ -87,49 +90,23 @@ const CreateNetworkModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        New Network Interface
+                        Add network interface
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm
-                                name={'name'}
-                                label={'Name'}
-                                autoComplete={'off'}
-                            />
-                            <TextareaForm
-                                name={'description'}
-                                label={'Description'}
-                            />
-                            <CheckboxForm
-                                name={'isVlanAware'}
-                                label={'VLAN-aware bridge'}
-                                description={
-                                    'Enable this only when the Proxmox bridge has VLAN awareness enabled.'
-                                }
-                            />
-                            <InputForm
-                                name={'vlanTag'}
-                                label={'Default VLAN tag'}
-                                type={'number'}
-                                min={1}
-                                max={4094}
-                                disabled={!isVlanAware}
-                                description={
-                                    'Optional. Servers on this interface inherit this tag unless they set an override.'
-                                }
-                            />
+                        <ResponsiveDialogBody>
+                            <NetworkInterfaceFields />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Add network</FormButton>
+                            <FormButton>Add network interface</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

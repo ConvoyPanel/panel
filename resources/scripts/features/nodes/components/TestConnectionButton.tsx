@@ -5,16 +5,12 @@ import {
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { ConnectionResult } from '@/types/node.ts'
-import {
-    IconCheck,
-    IconChevronRight,
-    IconPlugConnected,
-    IconX,
-} from '@tabler/icons-react'
+import { IconChevronRight, IconPlugConnected } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
+import { CardFooter } from '@/components/ui/Card'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -25,6 +21,7 @@ import {
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
+import { StatusDot } from '@/components/ui/Status'
 import { toast } from '@/components/ui/Toast'
 
 const TestConnectionButton = ({ nodeId }: { nodeId?: number }) => {
@@ -61,7 +58,10 @@ const TestConnectionButton = ({ nodeId }: { nodeId?: number }) => {
                 )
             }
         } catch (e) {
-            toast.add({ title: 'Failed to test connection', type: 'error' })
+            toast.add({
+                title: 'Couldn’t test the connection.',
+                type: 'error',
+            })
             console.error(e)
         }
     })
@@ -76,40 +76,29 @@ const TestConnectionButton = ({ nodeId }: { nodeId?: number }) => {
 
     return (
         <>
-            <div className={'flex items-center justify-end space-x-4'}>
-                {result && (
-                    <div className={'flex items-center space-x-1'}>
-                        {result.success ? (
-                            <>
-                                <IconCheck
-                                    className={'text-muted-foreground size-5'}
-                                />
-
-                                <p className={'text-muted-foreground text-sm'}>
-                                    Connection succeeded
-                                </p>
-                            </>
-                        ) : (
-                            <>
-                                <IconX className={'text-destructive size-5'} />
-                                <p className={'text-destructive text-sm'}>
-                                    Connection failed
-                                </p>
-                            </>
-                        )}
-                    </div>
-                )}
+            {/* The connection card's footer: the last result on the left, the
+                test on the right. */}
+            <CardFooter>
+                {result &&
+                    (result.success ? (
+                        <StatusDot tone={'success'}>Connected</StatusDot>
+                    ) : (
+                        <StatusDot tone={'danger'} strong>
+                            Couldn’t connect
+                        </StatusDot>
+                    ))}
                 {/* The icon keeps the icon slot occupied so swapping in the
                     spinner doesn't resize the button mid-click. */}
                 <Button
                     type={'button'}
+                    variant={'outline'}
                     onClick={handle}
                     icon={<IconPlugConnected className={'size-4'} />}
                     loading={state.loading}
                 >
                     Test connection
                 </Button>
-            </div>
+            </CardFooter>
 
             <ResponsiveDialog open={open} onOpenChange={setOpen}>
                 <ResponsiveDialogContent>
@@ -146,7 +135,7 @@ const TestConnectionButton = ({ nodeId }: { nodeId?: number }) => {
                     </ResponsiveDialogBody>
                     <ResponsiveDialogFooter>
                         <ResponsiveDialogClose
-                            render={<Button variant={'outline'}>Close</Button>}
+                            render={<Button variant={'ghost'}>Close</Button>}
                         />
                         <Button onClick={askChatGPT}>Ask ChatGPT</Button>
                     </ResponsiveDialogFooter>

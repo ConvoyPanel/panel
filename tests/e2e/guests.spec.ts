@@ -9,12 +9,12 @@ test.use({ storageState: storageState('superadmin') })
 const LOCKED_OUT =
     'This account cannot sign in. Contact the person who shared a server with you.'
 
-/** Flips Admin → Settings → Sharing → Guest accounts, through the form. */
+/** Flips Admin → Settings → Sharing → Guest accounts → Share with new people, through the form. */
 const setGuestAccounts = async (page: Page, allowed: boolean) => {
     await page.goto('/admin/settings/permissions')
 
     const toggle = page.getByRole('switch', {
-        name: 'Let customers share with new people',
+        name: 'Share with new people',
     })
     await expect(toggle).toBeVisible()
 

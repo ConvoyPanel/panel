@@ -10,13 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
 import { Button } from '@/components/ui/Button'
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -60,7 +54,7 @@ const AttachedMediaCard = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to eject the ISO'),
+                title: getApiErrorMessage(e, "Couldn't eject the ISO"),
                 type: 'error',
             }),
     })
@@ -69,9 +63,6 @@ const AttachedMediaCard = ({ uuid }: Props) => {
         <Card>
             <CardHeader>
                 <CardTitle>Attached media</CardTitle>
-                <CardDescription>
-                    The image in this server’s CD/DVD drive.
-                </CardDescription>
             </CardHeader>
             <CardContent className={'flex-1'}>
                 {isError && !media ? (
@@ -103,13 +94,14 @@ const AttachedMediaCard = ({ uuid }: Props) => {
                             </ItemActions>
                         </Item>
                         <p className={'text-muted-foreground text-xs'}>
-                            Switch the drive on above to boot from it — an
+                            Switch the drive on above to boot from it. An
                             attached image the boot order skips is never read.
                         </p>
                     </div>
                 ) : (
                     <SimpleEmptyState
                         icon={IconDisc}
+                        illustration={'disc'}
                         title={'Drive is empty'}
                         description={
                             'Mount an image to install an operating system or boot a rescue environment.'

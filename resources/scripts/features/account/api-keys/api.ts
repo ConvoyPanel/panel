@@ -26,17 +26,36 @@ export const apiKeyScopes = [
     },
     {
         value: 'servers:*',
-        label: 'Servers — read & write',
+        label: 'Servers, read and write',
         description: 'View and manage your servers.',
     },
     {
         value: 'servers:read',
-        label: 'Servers — read only',
+        label: 'Servers, read only',
         description: 'View your servers without making changes.',
     },
 ] as const
 
 export type ApiKeyScope = (typeof apiKeyScopes)[number]['value']
+
+/**
+ * A key's abilities in the words the scope picker uses. Keys minted through
+ * the API can list `servers:read` and `servers:write` separately rather than
+ * `servers:*`, so this reads the set, not the first entry.
+ */
+export const apiKeyScopeLabel = (abilities: string[]): string => {
+    if (abilities.length === 0 || abilities.includes('*')) return 'Full access'
+
+    const servers = abilities.filter(ability => ability.startsWith('servers:'))
+    const other = abilities.filter(ability => !ability.startsWith('servers:'))
+
+    if (other.length > 0) return abilities.join(', ')
+    if (servers.some(a => a === 'servers:*' || a === 'servers:write'))
+        return 'Servers, read and write'
+    if (servers.includes('servers:read')) return 'Servers, read only'
+
+    return abilities.join(', ')
+}
 
 export const apiKeyCreateSchema = z.object({
     name: z.string().min(1).max(191),

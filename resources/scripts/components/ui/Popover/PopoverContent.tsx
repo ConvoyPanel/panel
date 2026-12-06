@@ -2,6 +2,13 @@ import { cn } from '@/utils'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { forwardRef } from 'react'
 
+/**
+ * Glass, like every layer that floats over the page (the Frost board), radius
+ * 12 as on the Pickers board. Free content gets a 12px inset; a popover that
+ * holds a search list (`Command`, or `PopoverSearch`) drops it so the search
+ * row, the list and the footer run edge to edge. See `index.tsx` for that
+ * pattern.
+ */
 const PopoverContent = forwardRef<
     HTMLDivElement,
     PopoverPrimitive.Popup.Props &
@@ -33,7 +40,10 @@ const PopoverContent = forwardRef<
                     ref={ref}
                     data-slot={'popover-content'}
                     className={cn(
-                        'bg-popover text-popover-foreground ring-foreground/10 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex w-72 origin-[var(--transform-origin)] flex-col gap-2.5 rounded-lg p-2.5 text-sm shadow-md ring-1 duration-100 outline-none',
+                        'glass text-popover-foreground rounded-tray z-50 flex max-h-(--available-height) w-72 flex-col gap-3 p-3 text-sm outline-none',
+                        'has-[[cmdk-root]]:gap-0 has-[[cmdk-root]]:overflow-hidden has-[[cmdk-root]]:p-0 has-[>[data-slot=popover-search]]:gap-0 has-[>[data-slot=popover-search]]:overflow-hidden has-[>[data-slot=popover-search]]:p-0',
+                        'origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out data-ending-style:duration-100',
+                        'data-ending-style:opacity-0 data-starting-style:opacity-0 motion-safe:data-ending-style:scale-[0.97] motion-safe:data-starting-style:scale-[0.97]',
                         className
                     )}
                     {...props}

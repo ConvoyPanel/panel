@@ -162,7 +162,7 @@ export const useDeleteImageDefinitionMutation = (imageGroupUuid: string) => {
             toast.add({ title: 'Image deleted successfully', type: 'success' })
         },
         onError: () => {
-            toast.add({ title: 'Failed to delete image', type: 'error' })
+            toast.add({ title: "Couldn't delete the image", type: 'error' })
         },
     })
 

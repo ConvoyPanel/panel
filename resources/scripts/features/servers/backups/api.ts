@@ -129,11 +129,13 @@ export const quotaBlockedReason = (quota?: BackupQuota): string | undefined => {
     if (!quota || quota.isUnavailable) return undefined
 
     if (quota.hasNoStorage) {
-        return 'This node has no storage configured for backups. Your administrator will need to add one.'
+        return 'This server’s node has no backup storage. Your administrator can add one.'
     }
 
+    // No "delete one to make room": the panel has no way to delete a backup
+    // yet, so that advice would point at nothing.
     return quota.isAtCountLimit
-        ? `All ${quota.countLimit} backup slots are in use. Delete a backup to make room.`
+        ? `All ${quota.countLimit} backup slots are in use.`
         : undefined
 }
 
@@ -144,7 +146,10 @@ export const backupModes = ['snapshot', 'suspend', 'kill'] as const
 export const compressionTypes = ['none', 'lzo', 'gzip', 'zstd'] as const
 
 export const createBackupSchema = z.object({
-    name: z.string().min(1, 'A name is required').max(40),
+    name: z
+        .string()
+        .min(1, 'Required')
+        .max(40, 'Must be at most 40 characters'),
     mode: z.enum(backupModes),
     compressionType: z.enum(compressionTypes),
     isLocked: z.boolean(),

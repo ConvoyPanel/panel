@@ -5,20 +5,21 @@ import {
 } from '@/features/tokens/api.ts'
 import { tokenExpiryOptions } from '@/features/tokens/expiry.ts'
 import {
+    type ApiKey,
     type PaginatedApiKeys,
     TOKEN_RESOURCES,
     resourceLabels,
 } from '@/features/tokens/types.ts'
-import useClipboard from '@/hooks/use-clipboard.ts'
 import type { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck, IconCopy, IconPlus } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
+import CopyValue from '@/components/ui/CopyValue.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm, TextareaForm } from '@/components/ui/Forms'
 import SelectForm from '@/components/ui/Forms/SelectForm'
@@ -38,7 +39,7 @@ import { toast } from '@/components/ui/Toast'
 const scopeItems = [
     { value: 'none', label: 'No access' },
     { value: 'read', label: 'Read only' },
-    { value: 'write', label: 'Read & write' },
+    { value: 'write', label: 'Read and write' },
 ]
 
 const defaultValues: TokenInput = {
@@ -57,8 +58,7 @@ interface Props {
 
 const CreateTokenModal = ({ mutate }: Props) => {
     const [open, setOpen] = useState(false)
-    const [plainTextToken, setPlainTextToken] = useState<string | null>(null)
-    const { copy, copied } = useClipboard()
+    const [created, setCreated] = useState<ApiKey | null>(null)
 
     const form = useForm<TokenInput>({
         resolver: zodResolver(tokenSchema),
@@ -69,30 +69,39 @@ const CreateTokenModal = ({ mutate }: Props) => {
 
     const { mutateAsync: trigger } = useMutation({
         mutationFn: createToken,
-        onSuccess: async token => {
-            await mutate(data => {
-                if (!data) return
-                return { ...data, items: [token, ...data.items] }
-            }, false)
-
-            setPlainTextToken(token.plainTextToken ?? '')
-            toast.add({ title: 'API token created', type: 'success' })
-        },
+        // The list takes the new row when the dialog closes, not now: on an
+        // empty list this dialog's trigger is the empty state's button, and
+        // the row arriving would swap the page to the table and unmount the
+        // dialog while it still shows the one copy of the token.
+        onSuccess: token => setCreated(token),
         onError: e => {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to create token', type: 'error' })
+            toast.add({ title: "Couldn't create the token", type: 'error' })
         },
     })
 
     const onOpenChange = (next: boolean) => {
         setOpen(next)
-        if (!next) {
-            // Reset after the close animation so the form doesn't flash.
-            setTimeout(() => {
-                form.reset(defaultValues)
-                setPlainTextToken(null)
-            }, 200)
+        if (next) return
+
+        if (created) {
+            void mutate(data => {
+                if (!data) return
+                return {
+                    items: [created, ...data.items],
+                    pagination: {
+                        ...data.pagination,
+                        total: data.pagination.total + 1,
+                    },
+                }
+            }, false)
         }
+
+        // Reset after the close animation so the form doesn't flash.
+        setTimeout(() => {
+            form.reset(defaultValues)
+            setCreated(null)
+        }, 200)
     }
 
     return (
@@ -100,51 +109,29 @@ const CreateTokenModal = ({ mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Create token
+                        <IconPlus className={'size-4'} />
+                        Create token
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
-                {plainTextToken ? (
+                {created ? (
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
                                 Token created
                             </ResponsiveDialogTitle>
                             <ResponsiveDialogDescription>
-                                Copy this token now. For security, it won’t be
-                                shown again.
+                                Copy it now. It won't be shown again.
                             </ResponsiveDialogDescription>
                         </ResponsiveDialogHeader>
                         <ResponsiveDialogBody>
-                            <div
-                                className={
-                                    'bg-muted flex items-center gap-2 rounded-md border p-3'
-                                }
-                            >
-                                <code
-                                    className={
-                                        'grow overflow-x-auto font-mono text-sm whitespace-nowrap'
-                                    }
-                                >
-                                    {plainTextToken}
-                                </code>
-                                <Button
-                                    variant={'ghost'}
-                                    size={'icon'}
-                                    aria-label={
-                                        copied ? 'Token copied' : 'Copy token'
-                                    }
-                                    onClick={() => copy(plainTextToken)}
-                                    className={'shrink-0'}
-                                >
-                                    {copied ? (
-                                        <IconCheck className={'h-4 w-4'} />
-                                    ) : (
-                                        <IconCopy className={'h-4 w-4'} />
-                                    )}
-                                </Button>
-                            </div>
+                            <CopyValue
+                                variant={'field'}
+                                label={'token'}
+                                value={created.plainTextToken ?? ''}
+                                className={'font-mono'}
+                            />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
@@ -156,19 +143,19 @@ const CreateTokenModal = ({ mutate }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Create API token
+                                Create token
                             </ResponsiveDialogTitle>
-                            <ResponsiveDialogDescription>
-                                A panel-wide token for the application API.
-                            </ResponsiveDialogDescription>
                         </ResponsiveDialogHeader>
                         <Form {...form}>
                             <form
                                 onSubmit={form.handleSubmit(data =>
                                     trigger(data)
                                 )}
+                                className={'contents'}
                             >
-                                <ResponsiveDialogBody className={'space-y-4'}>
+                                <ResponsiveDialogBody
+                                    className={'flex flex-col gap-4'}
+                                >
                                     <InputForm
                                         name={'name'}
                                         label={'Name'}
@@ -183,18 +170,27 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                         name={'fullAccess'}
                                         label={'Full access'}
                                         description={
-                                            'Grant every ability. Turn off to scope the token per resource.'
+                                            'Turn off to choose access per resource.'
                                         }
                                     />
-                                    {!fullAccess &&
-                                        TOKEN_RESOURCES.map(resource => (
-                                            <SelectForm
-                                                key={resource}
-                                                name={`scopes.${resource}`}
-                                                label={resourceLabels[resource]}
-                                                items={scopeItems}
-                                            />
-                                        ))}
+                                    {!fullAccess && (
+                                        <div
+                                            className={
+                                                'grid gap-x-3 gap-y-4 sm:grid-cols-2'
+                                            }
+                                        >
+                                            {TOKEN_RESOURCES.map(resource => (
+                                                <SelectForm
+                                                    key={resource}
+                                                    name={`scopes.${resource}`}
+                                                    label={
+                                                        resourceLabels[resource]
+                                                    }
+                                                    items={scopeItems}
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
                                     <TextareaForm
                                         name={'allowedNetworks'}
                                         label={'Network access'}
@@ -203,15 +199,15 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                         }
                                         rows={5}
                                         description={
-                                            'Optional. Enter one IPv4 or IPv6 address or CIDR range per line. Leave empty to allow this token from any address.'
+                                            'One IPv4 or IPv6 address or CIDR range per line. Leave empty to allow any address.'
                                         }
                                     />
                                 </ResponsiveDialogBody>
-                                <ResponsiveDialogFooter className={'mt-4'}>
+                                <ResponsiveDialogFooter>
                                     <ResponsiveDialogClose
                                         render={
                                             <Button
-                                                variant={'outline'}
+                                                variant={'ghost'}
                                                 type={'button'}
                                             >
                                                 Cancel

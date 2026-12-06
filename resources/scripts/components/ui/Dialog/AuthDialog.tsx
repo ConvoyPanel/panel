@@ -159,10 +159,10 @@ const AuthDialog = ({ onCancel }: Props) => {
             <ResponsiveDialogContent className={'max-h-[50vh]'}>
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
-                        Authorization Required
+                        Authorization required
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Please enter your credentials to continue
+                        Enter your credentials to continue.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -235,7 +235,7 @@ const AuthDialog = ({ onCancel }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

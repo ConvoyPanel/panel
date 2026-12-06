@@ -1,4 +1,4 @@
-import { Page, expect, test } from '@playwright/test'
+import { Locator, Page, expect, test } from '@playwright/test'
 
 import { api, getData } from './support/api'
 import { REGISTRY_URL } from './support/registry'
@@ -26,16 +26,20 @@ const versionsOf = (page: Page, result: ImportResult) =>
 
 const openCatalogue = async (page: Page) => {
     await page.goto('/admin/images')
-    await page.getByRole('button', { name: 'Browse catalogue' }).first().click()
+    await page.getByRole('button', { name: 'Browse catalogue' }).click()
 
-    const sheet = page.getByRole('dialog')
-    await expect(sheet.getByText('Convoy E2E Catalogue')).toBeVisible()
+    // The sheet is titled with the catalogue's own name once it has loaded.
+    const sheet = page.getByRole('dialog', { name: 'Convoy E2E Catalogue' })
+    await expect(sheet).toBeVisible()
 
     return sheet
 }
 
-const row = (sheet: ReturnType<Page['getByRole']>, display: string) =>
-    sheet.locator('[data-slot="item"]').filter({ hasText: display })
+/** An entry's row: each catalogue group is a card whose rows are its builds. */
+const row = (sheet: Locator, display: string) =>
+    sheet
+        .locator('[data-slot="card-content"] > div')
+        .filter({ hasText: display })
 
 /** Clicks Import on a catalogue row and returns what the panel made of it. */
 const importFromSheet = async (page: Page, display: string) => {
@@ -73,9 +77,10 @@ test('importing an entry once creates one version', async ({ page }) => {
         page.getByText(`Imported build ${result.version}`)
     ).toBeVisible()
 
+    // An imported entry is tagged and loses its Import button.
     const debian = row(sheet, 'Debian 13')
     await expect(debian.getByText('Imported', { exact: true })).toBeVisible()
-    await expect(debian.getByRole('button', { name: 'Import' })).toBeDisabled()
+    await expect(debian.getByRole('button', { name: 'Import' })).toHaveCount(0)
 
     expect(await versionsOf(page, result)).toHaveLength(1)
 })
@@ -93,10 +98,9 @@ test('importing the same build again adds nothing', async ({ page }) => {
     expect(result.created).toBe(false)
     expect(await versionsOf(page, result)).toHaveLength(1)
 
-    const sheet = await openCatalogue(page)
-    await expect(
-        row(sheet, 'Debian 13').getByRole('button', { name: 'Import' })
-    ).toBeDisabled()
+    const debian = row(await openCatalogue(page), 'Debian 13')
+    await expect(debian.getByText('Imported', { exact: true })).toBeVisible()
+    await expect(debian.getByRole('button', { name: 'Import' })).toHaveCount(0)
 })
 
 test('Windows Server 2025 is imported with a v2.0 TPM', async ({ page }) => {

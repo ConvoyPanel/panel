@@ -73,10 +73,14 @@ const FieldFold = ({ fields, summary, children }: Props) => {
                 it read as another input in the stack. */}
             <div
                 className={
-                    'flex items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2'
+                    'rounded-control border-edge flex min-h-9 items-center justify-between gap-3 border border-dashed py-1 pr-1 pl-3'
                 }
             >
-                <p className={'text-muted-foreground min-w-0 truncate text-sm'}>
+                <p
+                    className={
+                        'text-muted-foreground min-w-0 truncate text-sm tabular-nums'
+                    }
+                >
                     {summary}
                 </p>
                 <CollapsibleTrigger className={'w-auto shrink-0'}>

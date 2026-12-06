@@ -1,6 +1,6 @@
 import { cn } from '@/utils'
 import * as AccordionPrimitive from '@radix-ui/react-accordion'
-import { ChevronDownIcon } from '@radix-ui/react-icons'
+import { IconChevronDown } from '@tabler/icons-react'
 import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
 
 const AccordionTrigger = forwardRef<
@@ -11,13 +11,16 @@ const AccordionTrigger = forwardRef<
         <AccordionPrimitive.Trigger
             ref={ref}
             className={cn(
-                'flex flex-1 items-center justify-between py-4 text-left text-sm font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180',
+                'text-foreground focus-visible:shadow-focus rounded-control flex flex-1 items-center justify-between gap-2 py-3 text-left text-sm font-medium outline-none [&[data-state=open]>svg]:rotate-180',
                 className
             )}
             {...props}
         >
             {children}
-            <ChevronDownIcon className='h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200' />
+            <IconChevronDown
+                aria-hidden
+                className='text-faint size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none'
+            />
         </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
 ))

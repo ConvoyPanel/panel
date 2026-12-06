@@ -3,6 +3,8 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { IconCheck } from '@tabler/icons-react'
 import { forwardRef } from 'react'
 
+import { menuItemClassName } from './menu-classes'
+
 const DropdownMenuCheckboxItem = forwardRef<
     HTMLElement,
     MenuPrimitive.CheckboxItem.Props & { inset?: boolean }
@@ -11,17 +13,14 @@ const DropdownMenuCheckboxItem = forwardRef<
         ref={ref}
         data-slot={'dropdown-menu-checkbox-item'}
         data-inset={inset || undefined}
-        className={cn(
-            'focus:bg-accent focus:text-accent-foreground relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-[inset=true]:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
-            className
-        )}
+        className={cn(menuItemClassName, 'pr-8', className)}
         checked={checked}
         {...props}
     >
         <span
             data-slot={'dropdown-menu-checkbox-item-indicator'}
             className={
-                'pointer-events-none absolute right-2 flex items-center justify-center'
+                '[&_svg]:text-foreground! pointer-events-none absolute right-2.5 flex items-center justify-center'
             }
         >
             <MenuPrimitive.CheckboxItemIndicator>

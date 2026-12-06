@@ -9,7 +9,7 @@ import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
-import { IconKey } from '@tabler/icons-react'
+import { IconKey, IconMailOff } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -24,6 +24,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
@@ -116,39 +117,46 @@ const AcceptInvite = () => {
      */
     if (isError || !invite) {
         return (
-            <>
-                <CardHeader>
-                    <CardTitle>This invitation has expired</CardTitle>
-                    <CardDescription>
-                        It may have been used already. Ask an administrator for
-                        a new one.
-                    </CardDescription>
-                </CardHeader>
-                <CardFooter className={'justify-end'}>
-                    <Button
-                        variant={'outline'}
-                        onClick={() => navigate({ to: '/auth/login' })}
-                    >
-                        Back to sign in
-                    </Button>
-                </CardFooter>
-            </>
+            <CardContent>
+                <SimpleEmptyState
+                    illustration={'none'}
+                    icon={IconMailOff}
+                    title={'Invitation no longer valid'}
+                    headingLevel={1}
+                    description={'Ask an administrator for a new one.'}
+                    action={
+                        <Button
+                            variant={'outline'}
+                            onClick={() => navigate({ to: '/auth/login' })}
+                        >
+                            Back to sign in
+                        </Button>
+                    }
+                />
+            </CardContent>
         )
     }
 
     return (
         <>
+            {/* The address is the account's identity line, under its name. */}
             <CardHeader>
-                <CardTitle>Welcome, {invite.name}</CardTitle>
-                <CardDescription>
-                    {canUsePasskey
-                        ? `Choose how to sign in as ${invite.email}.`
-                        : `Choose a password for ${invite.email}.`}
-                </CardDescription>
+                <CardTitle as={'h1'}>Welcome, {invite.name}</CardTitle>
+                <CardDescription>{invite.email}</CardDescription>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
-                    <CardContent>
+                    {/* Hidden email field so password managers save the
+                        password under the right account. */}
+                    <input
+                        type={'email'}
+                        name={'email'}
+                        value={invite.email}
+                        autoComplete={'username'}
+                        readOnly
+                        hidden
+                    />
+                    <CardContent className={'flex flex-col gap-5'}>
                         <FieldGroup>
                             <InputForm
                                 name={'password'}
@@ -166,14 +174,14 @@ const AcceptInvite = () => {
                                 />
                             )}
                         </FieldGroup>
-                    </CardContent>
-                    {/* Same layout as the sign-in page: the main button full
-                        width, with the passkey option under it. */}
-                    <CardFooter className={'flex-col items-stretch gap-2'}>
+                        {/* Same layout as the sign-in page: the primary full
+                            width in the card, the passkey option in the tray. */}
                         <FormButton className={'w-full'}>
                             Set password and sign in
                         </FormButton>
-                        {canUsePasskey && (
+                    </CardContent>
+                    {canUsePasskey && (
+                        <CardFooter>
                             <Button
                                 type={'button'}
                                 variant={'ghost'}
@@ -183,8 +191,8 @@ const AcceptInvite = () => {
                             >
                                 Use a passkey instead
                             </Button>
-                        )}
-                    </CardFooter>
+                        </CardFooter>
+                    )}
                 </form>
             </Form>
             <RecoveryCodesRevealDialog

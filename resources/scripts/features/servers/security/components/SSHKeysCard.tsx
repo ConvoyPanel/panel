@@ -21,7 +21,6 @@ import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -116,7 +115,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, 'Failed to update keys'),
+                title: errorMessage(e, "Couldn't update the SSH keys"),
                 type: 'error',
             }),
     })
@@ -125,11 +124,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>SSH Keys</CardTitle>
-                    <CardDescription>
-                        Public keys allowed to sign in to this server. Add from
-                        your keychain, or paste a one-off key.
-                    </CardDescription>
+                    <CardTitle>SSH keys</CardTitle>
                 </CardHeader>
                 <CardContent>
                     {isError && !serverKeys ? (
@@ -139,7 +134,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     ) : keys.length > 0 ? (
                         <OverflowItemGroup
                             max={4}
-                            title={'SSH Keys'}
+                            title={'SSH keys'}
                             rows={keys.map(key => {
                                 const { algorithm, comment } =
                                     describeSSHKey(key)
@@ -200,6 +195,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     ) : (
                         <SimpleEmptyState
                             icon={IconKey}
+                            illustration={'key'}
                             title={'No SSH keys'}
                             description={
                                 'This server has no authorized SSH keys.'

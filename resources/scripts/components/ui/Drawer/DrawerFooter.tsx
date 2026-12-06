@@ -1,20 +1,35 @@
 import { cn } from '@/utils'
-import { HTMLAttributes } from 'react'
+import { HTMLAttributes, ReactNode } from 'react'
 
-const DrawerFooter = ({
-    className,
-    ...props
-}: HTMLAttributes<HTMLDivElement>) => (
+interface Props extends HTMLAttributes<HTMLDivElement> {
+    /** DialogFooter's left-hand secondary action; at the bottom of the stack here. */
+    secondary?: ReactNode
+}
+
+/**
+ * DialogFooter on a phone: the same actions as full-width buttons, the primary
+ * on top where the thumb is, Cancel under it, and the secondary action last.
+ * No bar or rule of its own, like the dialog's.
+ */
+const DrawerFooter = ({ className, secondary, children, ...props }: Props) => (
     <div
         data-slot={'drawer-footer'}
-        // The drawer's take on nova's DialogFooter: same muted action bar, but
-        // no negative margins — the drawer popup has no padding to cancel.
         className={cn(
-            'mt-auto flex flex-col gap-2 border-t bg-muted/50 p-4',
+            'mt-auto flex shrink-0 flex-col-reverse gap-2 p-4',
             className
         )}
         {...props}
-    />
+    >
+        {secondary && (
+            <div
+                data-slot={'drawer-footer-secondary'}
+                className={'flex flex-col'}
+            >
+                {secondary}
+            </div>
+        )}
+        {children}
+    </div>
 )
 DrawerFooter.displayName = 'DrawerFooter'
 

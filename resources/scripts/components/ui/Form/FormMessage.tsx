@@ -3,7 +3,6 @@ import { HTMLAttributes, forwardRef } from 'react'
 
 import useFormField from './use-form-field'
 
-
 const FormMessage = forwardRef<
     HTMLParagraphElement,
     HTMLAttributes<HTMLParagraphElement>
@@ -21,7 +20,7 @@ const FormMessage = forwardRef<
             id={formMessageId}
             role='alert'
             data-slot='field-error'
-            className={cn('text-sm font-normal text-destructive', className)}
+            className={cn('text-hint text-danger-text font-normal', className)}
             {...props}
         >
             {body}

@@ -72,12 +72,14 @@ const RecoveryCodesMainDialog = () => {
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <AuthSetting
-                        title={'Recovery codes'}
-                        description={
-                            'One-time codes to sign in if you lose your other methods'
+            <AuthSetting
+                title={'Recovery codes'}
+                action={
+                    <ResponsiveDialogTrigger
+                        render={
+                            <Button variant={'outline'} size={'sm'}>
+                                View
+                            </Button>
                         }
                     />
                 }
@@ -88,8 +90,8 @@ const RecoveryCodesMainDialog = () => {
                         Recovery codes
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Each code signs you in once if you lose access to your
-                        authenticator or passkeys. Store them somewhere safe.
+                        Each code signs you in once if you lose your
+                        authenticator app or passkeys.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -103,22 +105,26 @@ const RecoveryCodesMainDialog = () => {
                     )}
                 </ResponsiveDialogBody>
 
-                <ResponsiveDialogFooter>
+                {/* Resetting throws the saved set away, so it sits apart on
+                    the left and reads as destructive until its own confirm. */}
+                <ResponsiveDialogFooter
+                    secondary={
+                        <Button
+                            variant={'destructiveOutline'}
+                            onClick={() => openModal('reset')}
+                        >
+                            Reset codes
+                        </Button>
+                    }
+                >
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Close</Button>}
+                        render={<Button variant={'ghost'}>Close</Button>}
                     />
                     <Button
-                        variant={'outline'}
                         disabled={!codes}
                         onClick={() => codes && copy(codes.join('\n'))}
                     >
                         Copy codes
-                    </Button>
-                    <Button
-                        variant={'outline'}
-                        onClick={() => openModal('reset')}
-                    >
-                        Reset codes
                     </Button>
                 </ResponsiveDialogFooter>
 

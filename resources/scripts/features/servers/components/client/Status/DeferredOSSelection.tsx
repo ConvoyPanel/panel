@@ -1,36 +1,39 @@
+import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import OSSelectionForm from '@/features/servers/components/client/Rebuild/OSSelectionForm'
 import { Server } from '@/types/server'
 
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Badge } from '@/components/ui/Badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 
 interface DeferredOSSelectionProps {
     server?: Server
 }
 
-export default function DeferredOSSelection({
-    server,
-}: DeferredOSSelectionProps) {
+/** A server created without an operating system: pick one to install it. */
+const DeferredOSSelection = ({ server }: DeferredOSSelectionProps) => {
     if (!server) return null
 
     return (
-        <div className='flex h-full min-h-[50vh] flex-col items-center justify-center p-4'>
-            <Card className='w-full max-w-lg'>
+        <>
+            <ServerHeading
+                name={server.name}
+                hostname={server.hostname}
+                state={undefined}
+                hideState
+                conditions={
+                    <Badge variant={'neutral'}>Awaiting OS selection</Badge>
+                }
+            />
+            <Card className={'max-w-2xl'}>
                 <CardHeader>
-                    <CardTitle as='h1'>Operating System Selection</CardTitle>
-                    <CardDescription>
-                        Choose an operating system to install on your server.
-                    </CardDescription>
+                    <CardTitle>Install an operating system</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <OSSelectionForm server={server} />
                 </CardContent>
             </Card>
-        </div>
+        </>
     )
 }
+
+export default DeferredOSSelection

@@ -7,8 +7,9 @@ const TableFooter = forwardRef<
 >(({ className, ...props }, ref) => (
     <tfoot
         ref={ref}
+        data-slot='table-footer'
         className={cn(
-            'border-t bg-muted/50 font-medium [&>tr]:last:border-b-0',
+            'bg-tray border-t font-medium [&>tr]:last:border-b-0',
             className
         )}
         {...props}

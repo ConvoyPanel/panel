@@ -1,168 +1,286 @@
-import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
-import { createServer, serverSchema } from '@/features/servers/admin/api.ts'
-import GeneralSection from '@/features/servers/components/admin/Create/sections/GeneralSection.tsx'
-import NetworkSection from '@/features/servers/components/admin/Create/sections/NetworkSection.tsx'
-import OperatingSystemSection from '@/features/servers/components/admin/Create/sections/OperatingSystemSection.tsx'
-import PresetSection from '@/features/servers/components/admin/Create/sections/PresetSection.tsx'
-import ResourcesSection from '@/features/servers/components/admin/Create/sections/ResourcesSection.tsx'
+import {
+    createServer,
+    serverQueries,
+    serverSchema,
+} from '@/features/servers/admin/api.ts'
+import {
+    type ServerFormInput,
+    type ServerFormValues,
+    checkImageFits,
+    clearServerDraft,
+    createErrorMapping,
+    peekServerDraft,
+    serverErrors,
+    serverFormDefaults,
+    stepOfField,
+    stepOfServerError,
+    steps,
+    toCreateValues,
+} from '@/features/servers/components/admin/Create/form.ts'
+import NetworkStep from '@/features/servers/components/admin/Create/steps/NetworkStep.tsx'
+import OperatingSystemStep from '@/features/servers/components/admin/Create/steps/OperatingSystemStep.tsx'
+import OwnerStep from '@/features/servers/components/admin/Create/steps/OwnerStep.tsx'
+import ReviewStep from '@/features/servers/components/admin/Create/steps/ReviewStep.tsx'
+import SizeStep from '@/features/servers/components/admin/Create/steps/SizeStep.tsx'
+import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
+import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
+import SavePresetDialog from '@/features/servers/presets/components/SavePresetDialog.tsx'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck } from '@tabler/icons-react'
+import { IconArrowRight } from '@tabler/icons-react'
 import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
+import { FormEvent, useEffect, useRef, useState } from 'react'
+import { FieldPath, useForm } from 'react-hook-form'
 
-import { buttonVariants } from '@/components/ui/Button'
+import { queryClient } from '@/lib/query-client.ts'
+
+import { Button, buttonVariants } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
-import FormToolbar from '@/components/ui/FormToolbar'
 import { toast } from '@/components/ui/Toast'
+import { Heading } from '@/components/ui/Typography'
 
+type Field = FieldPath<ServerFormInput>
+
+const REVIEW = steps.length - 1
+
+/*
+ * The quick dialog leaves the storage and the bridge to the panel. Here they
+ * are on screen, so they are asked for. Checked by hand after the schema:
+ * a refinement would only run once every other field is valid.
+ */
+const placementFields: [Field, number][] = [
+    ['storageId', 0],
+    ['networkInterfaceId', 2],
+]
+
+/** The stepped New server page (NewServerSteps board). */
 const CreateServerPage = () => {
     const navigate = useNavigate()
+    const [step, setStep] = useState(0)
+    const [done, setDone] = useState<Set<number>>(() => new Set())
 
-    const form = useForm({
+    const form = useForm<ServerFormInput, unknown, ServerFormValues>({
         resolver: zodResolver(serverSchema),
-        defaultValues: {
-            name: '',
-            hostname: '',
-            vmid: '',
-            userId: '',
-            nodeId: '',
-            storageId: '',
-            cpu: 1,
-            memory: 1024,
-            disk: 10240,
-            // -1, not 0: a left-alone field means "no ceiling", where 0
-            // would hand the server a zero quota and a NIC capped at zero.
-            bandwidth: -1,
-            speedLimit: -1,
-            disks: [],
-            backupCount: 0,
-            backupSize: 0,
-            networkInterfaceId: '',
-            vlanTag: '',
-            addressesIpv4Count: 1,
-            addressesIpv6Count: 0,
-            addresses: [],
-            deferredOsSelection: false,
-            shouldCreateVm: true,
-            accountPassword: '',
-            imageUuid: '',
-            provisionerFields: {},
-            shouldStartOnCompletion: true,
-        },
+        // What the quick dialog held when "More options" was pressed.
+        defaultValues: { ...serverFormDefaults, ...peekServerDraft() },
     })
 
-    const deferredOsSelection = form.watch('deferredOsSelection')
-    useEffect(() => {
-        if (deferredOsSelection) {
-            form.setValue('shouldCreateVm', false)
-            form.setValue('shouldStartOnCompletion', false)
-            form.setValue('accountPassword', '')
-            form.setValue('imageUuid', '')
-        }
-    }, [deferredOsSelection, form])
+    useEffect(() => clearServerDraft(), [])
+    useHostnameFromName(form)
 
-    const submit = async (data: z.infer<typeof serverSchema>) => {
+    // A field Continue flagged is checked again as it changes, so its error
+    // clears once it's answered. Steps aren't submits, so the form's own
+    // re-validation never starts.
+    useEffect(() => {
+        const { unsubscribe } = form.watch((_, { name }) => {
+            if (name && form.getFieldState(name as Field).error) {
+                void form.trigger(name as Field)
+            }
+        })
+
+        return unsubscribe
+    }, [form])
+
+    /** Flag an empty storage or bridge on `only` that step, or on all. */
+    const missingPlacement = (only?: number) => {
+        let first: number | null = null
+
+        for (const [field, index] of placementFields) {
+            if (only !== undefined && index !== only) continue
+            if (form.getValues(field)) continue
+
+            form.setError(field, { type: 'manual', message: 'Required' })
+            first ??= index
+        }
+
+        return first
+    }
+
+    /** Validate one step's fields; true when it can be left. */
+    const validate = async (index: number) => {
+        const fields = steps[index]!.fields as Field[]
+        if (fields.length === 0) return true
+
+        const valid = await form.trigger(fields, { shouldFocus: true })
+        const missing = missingPlacement(index)
+
+        if (!valid || missing !== null) return false
+        if (index === 3 && !checkImageFits(form.getValues(), form.setError)) {
+            return false
+        }
+
+        return true
+    }
+
+    // When Review came up: a second click on Continue lands on Create
+    // server, and that click shouldn't build a VM.
+    const reviewShownAt = useRef(0)
+
+    const goTo = (index: number) => {
+        if (index === REVIEW) reviewShownAt.current = Date.now()
+        setStep(index)
+        window.scrollTo({ top: 0 })
+    }
+
+    const advance = async () => {
+        if (!(await validate(step))) return
+
+        setDone(previous => new Set(previous).add(step))
+        goTo(step + 1)
+    }
+
+    /** Back freely; forward only through steps that validate. */
+    const select = async (index: number) => {
+        if (index <= step) return goTo(index)
+
+        for (let i = step; i < index; i++) {
+            if (!(await validate(i))) return goTo(i)
+
+            setDone(previous => new Set(previous).add(i))
+        }
+
+        goTo(index)
+    }
+
+    const submit = async (data: ServerFormValues) => {
+        const missing = missingPlacement()
+        if (missing !== null) return goTo(missing)
+        if (!checkImageFits(form.getValues(), form.setError)) return goTo(3)
+
         try {
-            // Convert storage values from mebibytes to bytes (unless -1).
-            // Secondary disks are entered in GiB (PVE allocates in whole GiB).
-            const convertedData = {
-                ...data,
-                memory:
-                    data.memory !== -1
-                        ? data.memory * 1024 * 1024
-                        : data.memory,
-                disk: data.disk !== -1 ? data.disk * 1024 * 1024 : data.disk,
-                bandwidth:
-                    data.bandwidth !== -1
-                        ? data.bandwidth * 1024 * 1024
-                        : data.bandwidth,
-                backupSize:
-                    data.backupSize !== -1
-                        ? data.backupSize * 1024 * 1024
-                        : data.backupSize,
-                disks: data.disks?.map(d => ({
-                    ...d,
-                    size: d.size * 1024 * 1024 * 1024,
-                })),
+            await createServer(toCreateValues(data))
+            toast.add({ title: 'Server created', type: 'success' })
+            await queryClient.invalidateQueries({
+                queryKey: serverQueries.lists(),
+            })
+            navigate({ to: '/admin/servers', replace: true })
+        } catch (e) {
+            const keys = Object.keys(serverErrors(e))
+
+            if (keys.length === 0) {
+                toast.add({
+                    title: "Couldn't create the server",
+                    type: 'error',
+                })
+                console.error(e)
+
+                return
             }
 
-            await createServer(convertedData)
-
-            toast.add({ title: 'Server created', type: 'success' })
-
-            navigate({
-                to: '/admin/servers',
-                replace: true,
-            })
-        } catch (e) {
-            // Map each secondary-disk field back to its field-array input, e.g.
-            // `limits.disks.0.storage_id` → `disks.0.storageId`.
-            const diskFieldMapping: Record<string, string> = {}
-            data.disks?.forEach((_, i) => {
-                diskFieldMapping[`limits.disks.${i}.storage_id`] =
-                    `disks.${i}.storageId`
-                diskFieldMapping[`limits.disks.${i}.size`] = `disks.${i}.size`
-            })
-
-            handleFormErrors(e, form.setError, {
-                'limits.cpu': 'cpu',
-                'limits.memory': 'memory',
-                'limits.disk': 'disk',
-                'limits.bandwidth': 'bandwidth',
-                'limits.backups.count': 'backupCount',
-                'limits.backups.size': 'backupSize',
-                'limits.network_interface_id': 'networkInterfaceId',
-                'limits.vlan_tag': 'vlanTag',
-                'limits.addresses_ipv4_count': 'addressesIpv4Count',
-                'limits.addresses_ipv6_count': 'addressesIpv6Count',
-                'limits.addresses': 'addresses',
-                ...diskFieldMapping,
-                ...provisionerFieldErrorMapping(e),
-            })
-            toast.add({ title: 'Failed to create server', type: 'error' })
-            console.error(e)
+            handleFormErrors(
+                e,
+                form.setError,
+                createErrorMapping(e, data.disks)
+            )
+            goTo(Math.min(...keys.map(stepOfServerError)))
         }
+    }
+
+    // Back to the first step with a field the schema refused.
+    const invalid = () => {
+        const fields = Object.keys(form.formState.errors)
+        if (fields.length > 0) goTo(Math.min(...fields.map(stepOfField)))
+    }
+
+    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+        // A dialog's form portalled out of this one still bubbles here.
+        if (event.target !== event.currentTarget) return
+
+        // Continue, or Enter in a field, moves on.
+        if (step !== REVIEW) {
+            event.preventDefault()
+            void advance()
+
+            return
+        }
+
+        if (Date.now() - reviewShownAt.current < 500) {
+            event.preventDefault()
+
+            return
+        }
+
+        void form.handleSubmit(submit, invalid)(event)
     }
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)}>
-                {/* Capped so the fields keep a readable measure: AppLayout gives
-                    the page up to 1600px, and a form stretched that far pulls
-                    each label away from its own control. */}
-                <div className={'mx-auto w-full max-w-4xl'}>
-                    <FormToolbar
-                        title={'Add a new server'}
-                        subtitle={
-                            'Place a server on a node and describe what it gets.'
+            <form noValidate onSubmit={onSubmit}>
+                <div
+                    className={
+                        'mx-auto flex w-full max-w-[920px] flex-col gap-5'
+                    }
+                >
+                    <Heading>New server</Heading>
+                    <div
+                        className={
+                            'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
                         }
-                        actions={
-                            <>
-                                <Link
-                                    to={'/admin/servers'}
-                                    className={buttonVariants({
-                                        variant: 'ghost',
-                                    })}
-                                >
-                                    Cancel
-                                </Link>
-                                <FormButton className={'flex'}>
-                                    Add server{' '}
-                                    <IconCheck className={'size-4'} />
-                                </FormButton>
-                            </>
-                        }
-                    />
+                    >
+                        <StepList
+                            current={step}
+                            done={done}
+                            onSelect={select}
+                        />
+                        <div className={'flex min-w-0 flex-col gap-5'}>
+                            {step === 0 && <OwnerStep />}
+                            {step === 1 && <SizeStep />}
+                            {step === 2 && <NetworkStep />}
+                            {step === 3 && <OperatingSystemStep />}
+                            {step === REVIEW && <ReviewStep onEdit={goTo} />}
 
-                    <div className={'space-y-4 pt-4'}>
-                        <PresetSection />
-                        <GeneralSection />
-                        <ResourcesSection />
-                        <NetworkSection />
-                        <OperatingSystemSection />
+                            <div
+                                className={
+                                    'flex items-center justify-between gap-2'
+                                }
+                            >
+                                <div className={'flex gap-2'}>
+                                    {step > 0 && (
+                                        <Button
+                                            type={'button'}
+                                            variant={'outline'}
+                                            onClick={() => goTo(step - 1)}
+                                        >
+                                            Back
+                                        </Button>
+                                    )}
+                                    {step === REVIEW && (
+                                        <SavePresetDialog
+                                            trigger={
+                                                <Button
+                                                    type={'button'}
+                                                    variant={'ghost'}
+                                                >
+                                                    Save as preset
+                                                </Button>
+                                            }
+                                        />
+                                    )}
+                                </div>
+                                <div className={'flex gap-2'}>
+                                    <Link
+                                        to={'/admin/servers'}
+                                        className={buttonVariants({
+                                            variant: 'ghost',
+                                        })}
+                                    >
+                                        Cancel
+                                    </Link>
+                                    {step === REVIEW ? (
+                                        <FormButton pendingLabel={'Creating'}>
+                                            Create server
+                                        </FormButton>
+                                    ) : (
+                                        <Button type={'submit'}>
+                                            Continue
+                                            <IconArrowRight
+                                                className={'size-[15px]'}
+                                            />
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </form>

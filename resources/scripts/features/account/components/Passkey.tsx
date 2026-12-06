@@ -1,59 +1,65 @@
 import { usePasskeysModalStore } from '@/features/account/components/PasskeysContainer.tsx'
 import { Passkey as PasskeyType } from '@/features/account/types.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
-import { IconKeyFilled, IconPencil, IconTrash } from '@tabler/icons-react'
+import { IconKey } from '@tabler/icons-react'
 import { format } from 'date-fns'
-import { useMemo } from 'react'
 
-import { Button } from '@/components/ui/Button'
+import { CardRow } from '@/components/ui/Card'
 import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemMedia,
-    ItemTitle,
-} from '@/components/ui/Item'
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
+import Actions from '@/components/ui/Table/Actions.tsx'
 
 interface Props {
     passkey: PasskeyType
 }
 
+/** A key's mark: a key glyph on a neutral tile, like a node's in its list. */
+export const KeyGlyph = () => (
+    <span
+        aria-hidden
+        className={
+            'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+        }
+    >
+        <IconKey className={'size-4'} stroke={1.75} />
+    </span>
+)
+
 const Passkey = ({ passkey }: Props) => {
     const openModal = useOpenModal(usePasskeysModalStore)
-    const formattedDate = useMemo(
-        () => format(passkey.createdAt, 'MMMM do, yyyy h:mm a'),
-        [passkey.createdAt]
-    )
 
     return (
-        <Item variant={'muted'} size={'sm'}>
-            <ItemMedia variant={'icon'}>
-                <IconKeyFilled />
-            </ItemMedia>
-            <ItemContent className={'overflow-x-hidden'}>
-                <ItemTitle className={'truncate'}>{passkey.name}</ItemTitle>
-                <ItemDescription>Added {formattedDate}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-                <Button
-                    variant={'ghost'}
-                    size={'icon'}
-                    aria-label={'Rename passkey'}
-                    onClick={() => openModal('rename', passkey)}
-                >
-                    <IconPencil className={'h-4 w-4'} />
-                </Button>
-                <Button
-                    variant={'ghost'}
-                    size={'icon'}
-                    aria-label={'Delete passkey'}
+        <CardRow role={'listitem'}>
+            <span className={'flex min-w-0 items-center gap-3'}>
+                <KeyGlyph />
+                <span className={'flex min-w-0 flex-col'}>
+                    <span className={'text-foreground truncate font-medium'}>
+                        {passkey.name}
+                    </span>
+                    <span
+                        className={
+                            'text-hint text-muted-foreground tabular-nums'
+                        }
+                    >
+                        Added {format(passkey.createdAt, 'MMM d, yyyy')}
+                    </span>
+                </span>
+            </span>
+            <Actions>
+                <DropdownMenuItem onClick={() => openModal('rename', passkey)}>
+                    Rename
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    variant={'destructive'}
                     onClick={() => openModal('delete', passkey)}
                 >
-                    <IconTrash className={'h-4 w-4'} />
-                </Button>
-            </ItemActions>
-        </Item>
+                    Delete
+                </DropdownMenuItem>
+            </Actions>
+        </CardRow>
     )
 }
 

@@ -59,7 +59,11 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                 <FormItem>
                     <FormLabel>Provisioners</FormLabel>
                     {selected.length > 0 && (
-                        <ol className={'flex flex-col gap-2'}>
+                        <ol
+                            className={
+                                'rounded-control divide-hairline divide-y border'
+                            }
+                        >
                             {selected.map((uuid, index) => {
                                 const provisioner = byUuid.get(uuid)
 
@@ -67,19 +71,19 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                                     <li
                                         key={uuid}
                                         className={
-                                            'flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3'
+                                            'flex h-11 items-center gap-1 pr-1 pl-3'
                                         }
                                     >
                                         <span
                                             className={
-                                                'text-muted-foreground w-4 font-mono text-xs tabular-nums'
+                                                'text-muted-foreground w-5 shrink-0 tabular-nums'
                                             }
                                         >
                                             {index + 1}
                                         </span>
                                         <span
                                             className={
-                                                'min-w-0 grow truncate text-sm'
+                                                'text-foreground min-w-0 grow truncate'
                                             }
                                         >
                                             {provisioner?.name ?? uuid}
@@ -173,7 +177,7 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                     )}
                     {provisioners.length === 0 && (
                         <FormDescription>
-                            No provisioners yet. Add one under Provisioners.
+                            None. Add one under Provisioners.
                         </FormDescription>
                     )}
                     <FormMessage />

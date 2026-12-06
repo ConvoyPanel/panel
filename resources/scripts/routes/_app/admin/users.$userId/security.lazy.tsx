@@ -6,27 +6,26 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/users/$userId/security')({
-    component: UserSecurity,
-})
-
 /**
- * The same card grid as the account's own `/security`, minus everything that mints a credential:
- * an admin can see what can sign in as this account and take any of it away, but cannot add to it.
+ * The account's own Security page, minus everything that mints a credential:
+ * an admin can see what can sign in as this account and take any of it away,
+ * but cannot add to it. One column at the settings width.
  */
-function UserSecurity() {
+const UserSecurity = () => {
     const { userId } = Route.useParams()
     const numericUserId = Number(userId)
 
     return (
-        <>
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <Heading>Security</Heading>
-            <div className={'grid grid-cols-1 gap-4 @3xl:grid-cols-2'}>
-                <TwoFactorCard userId={numericUserId} />
-                <PasskeysCard userId={numericUserId} />
-                <SSHKeysCard userId={numericUserId} />
-                <OAuthConnectionsCard userId={numericUserId} />
-            </div>
-        </>
+            <TwoFactorCard userId={numericUserId} />
+            <PasskeysCard userId={numericUserId} />
+            <SSHKeysCard userId={numericUserId} />
+            <OAuthConnectionsCard userId={numericUserId} />
+        </div>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/users/$userId/security')({
+    component: UserSecurity,
+})

@@ -1,9 +1,10 @@
+import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import {
     retryInstallation,
     serverQueries,
+    useImageGroups,
     useServer,
     useServerDeployment,
-    useImageGroups,
 } from '@/features/servers/detail/api.ts'
 import {
     Deployment,
@@ -20,11 +21,12 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
+    CardAction,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -157,9 +159,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
 
     const imageName = deployment?.image?.name
     const imageFamily = imageGroups?.find(group =>
-        group.definitions?.some(
-            image => image.uuid === deployment?.image?.uuid
-        )
+        group.definitions?.some(image => image.uuid === deployment?.image?.uuid)
     )?.name
     const imageLabel = imageName
         ? [imageFamily, imageName].filter(Boolean).join(' ')
@@ -175,14 +175,20 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         return imageLabel ? `Installing ${imageLabel}` : 'Installing server'
     }
 
-    const subtitle = () => {
-        if (!deployment) return 'Waiting for the node to pick it up'
-        if (isFailed)
-            return 'The rebuild stopped. Your disk was left as the failed step found it.'
-        if (deployment.requestedAt)
-            return `Started ${formatDistanceToNowStrict(deployment.requestedAt)} ago`
-        return null
-    }
+    // The condition pill beside the name: work in progress is info, a
+    // failure is danger, as on the admin overview.
+    const condition: [string, 'info' | 'danger'] = isDeleting
+        ? ['Deleting', 'info']
+        : isRestoring
+          ? ['Restoring backup', 'info']
+          : isFailed
+            ? ['Install failed', 'danger']
+            : ['Installing', 'info']
+
+    const started =
+        !isFailed && deployment?.requestedAt
+            ? `Started ${formatDistanceToNowStrict(deployment.requestedAt)} ago`
+            : null
 
     // Derived, not a field: finished steps plus how far the running one has
     // got. An indeterminate step contributes nothing until it completes — a
@@ -253,20 +259,36 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
             await retryInstallation(server.uuid)
             refetchServer()
         } catch (error) {
-            toast.add({ title: 'Failed to retry installation.', type: 'error' })
+            toast.add({
+                title: "Couldn't retry the installation",
+                type: 'error',
+            })
         }
     }
 
     return (
-        <div
-            className={
-                'flex h-full min-h-[50vh] flex-col items-center justify-center p-4'
-            }
-        >
-            <Card className={'w-full max-w-lg'}>
+        <>
+            <ServerHeading
+                name={server?.name}
+                hostname={server?.hostname}
+                state={undefined}
+                hideState
+                conditions={
+                    <Badge variant={condition[1]}>{condition[0]}</Badge>
+                }
+            />
+            <Card>
                 <CardHeader>
-                    <CardTitle as={'h1'}>{title()}</CardTitle>
-                    <CardDescription>{subtitle()}</CardDescription>
+                    <CardTitle>{title()}</CardTitle>
+                    {started && (
+                        <CardAction
+                            className={
+                                'text-hint text-muted-foreground tabular-nums'
+                            }
+                        >
+                            {started}
+                        </CardAction>
+                    )}
                 </CardHeader>
 
                 <CardContent className={'flex flex-col gap-4'}>
@@ -282,7 +304,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                 {failedStep?.errorCode && (
                                     <span className={'font-mono font-semibold'}>
                                         {failedStep.errorCode}
-                                        {failedStep.errorMessage ? ' — ' : ''}
+                                        {failedStep.errorMessage ? ': ' : ''}
                                     </span>
                                 )}
                                 {failedStep?.errorMessage ??
@@ -301,7 +323,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                         'flex items-baseline justify-between gap-4'
                                     }
                                 >
-                                    <span className={'text-lg font-medium'}>
+                                    <span className={'font-medium'}>
                                         {allComplete
                                             ? 'All steps finished'
                                             : headlineStep
@@ -310,10 +332,10 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                     </span>
                                     <span
                                         className={cn(
-                                            'text-lg font-medium tabular-nums',
+                                            'text-figure tabular-nums',
                                             isFailed
-                                                ? 'text-destructive'
-                                                : 'text-muted-foreground'
+                                                ? 'text-danger-text'
+                                                : 'text-foreground'
                                         )}
                                     >
                                         {headlinePercent()}
@@ -438,7 +460,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                 >
                                     <span
                                         className={
-                                            'bg-primary animate-pip-sweep absolute top-0 h-1 w-[20%] rounded-full'
+                                            'bg-info-text animate-pip-sweep absolute top-0 h-1 w-[20%] rounded-full'
                                         }
                                     />
                                 </span>
@@ -453,24 +475,20 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                             </div>
                         </div>
                     )}
-
-                    {!isFailed && (
-                        <p className={'text-muted-foreground text-sm'}>
-                            You can leave this page. The work runs on the node,
-                            and this screen picks it back up.
-                        </p>
-                    )}
                 </CardContent>
 
                 {isFailed && (
-                    <CardFooter className={'justify-end'}>
-                        <Button onClick={handleRetry} variant={'destructive'}>
+                    <CardFooter>
+                        <Button
+                            onClick={handleRetry}
+                            variant={'destructiveOutline'}
+                        >
                             Retry installation
                         </Button>
                     </CardFooter>
                 )}
             </Card>
-        </div>
+        </>
     )
 }
 

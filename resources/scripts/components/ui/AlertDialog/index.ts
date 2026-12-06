@@ -14,6 +14,7 @@ import AlertDialogOverlay from './AlertDialogOverlay'
 import AlertDialogTitle from './AlertDialogTitle'
 import ConfirmDialog from './ConfirmDialog'
 import ConfirmDialogProvider from './ConfirmDialogProvider'
+import TriggerConfirm from './TriggerConfirm'
 import useConfirmationStore from './use-confirmation-store'
 
 export {
@@ -31,4 +32,5 @@ export {
     useConfirmationStore,
     ConfirmDialog,
     ConfirmDialogProvider,
+    TriggerConfirm,
 }

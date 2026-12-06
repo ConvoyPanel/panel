@@ -29,7 +29,7 @@ const CheckboxItemForm = ({
                 <FormItem
                     {...formItemProps}
                     className={cn(
-                        'flex-row items-center gap-3',
+                        'flex-row items-center gap-2.5',
                         formItemProps?.className
                     )}
                 >

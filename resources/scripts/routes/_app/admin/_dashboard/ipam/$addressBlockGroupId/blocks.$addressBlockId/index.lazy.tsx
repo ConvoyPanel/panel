@@ -10,22 +10,25 @@ import {
 } from '@/features/ipam/blocks/api.ts'
 import AddressBlockCard, {
     AddressBlockView,
+    blockFacts,
 } from '@/features/ipam/components/AddressBlock/AddressBlockCard.tsx'
 import AddressBulkActions from '@/features/ipam/components/AddressBlock/AddressBulkActions.tsx'
 import DeleteAddressModal from '@/features/ipam/components/AddressBlock/DeleteAddressModal.tsx'
 import EditAddressBlockModal from '@/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx'
 import EditAddressModal from '@/features/ipam/components/AddressBlock/EditAddressModal'
+import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import AddressStateLabel, {
     AddressStateKind,
     addressStateKind,
 } from '@/features/ipam/components/AddressStateLabel.tsx'
+import IdentityLine from '@/features/ipam/components/IdentityLine.tsx'
+import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-modal.ts'
 import { useAddressModal } from '@/features/ipam/hooks/use-address-modal.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Address, AddressState, PaginatedAddresses } from '@/types/address.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
-import { cn } from '@/utils'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute, useParams } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -33,19 +36,13 @@ import { useMemo, useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
-import { buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
+import { PageToolbar } from '@/components/ui/PageToolbar'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
@@ -75,26 +72,32 @@ const systemReservedReason = (address: Address) => {
     const kind = addressStateKind(address)
 
     if (kind === 'system') {
-        return 'Reserved by the panel — the network, broadcast and gateway addresses cannot be released or reassigned'
+        return "Reserved by Convoy. Network, broadcast and gateway addresses can't be released or reassigned."
     }
 
     // The destination binding of a migration still in flight. It frees itself
     // when the task lands, and editing or deleting it under a running task is
     // the one way to strand a guest that was about to get it.
     if (kind === 'migrating') {
-        return 'Held for a server that is migrating — it frees itself when the migration finishes'
+        return "Held for a server that's migrating. It's freed when the migration finishes."
     }
 
     return undefined
 }
 
-export const Route = createLazyFileRoute(
-    '/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks/$addressBlockId/'
-)({
-    component: BlockIndex,
-})
+const ServerLink = ({ server }: { server: { id: number; name: string } }) => (
+    <Link
+        className={
+            'text-foreground min-w-0 truncate underline-offset-4 hover:underline'
+        }
+        to={'/admin/servers/$serverId'}
+        params={{ serverId: String(server.id) }}
+    >
+        {server.name}
+    </Link>
+)
 
-function BlockIndex() {
+const BlockIndex = () => {
     const { data: block } = useAddressBlock()
     const { queryParams, tableProps } = useDataTable({ searchKey: 'ip' })
     const { addressBlockGroupId, addressBlockId } = useParams({
@@ -113,6 +116,7 @@ function BlockIndex() {
         addressQueries.list(groupId, blockId, queryParams, ['server']).queryKey
     )
     const openModal = useOpenModal(useAddressModal)
+    const openBlockModal = useOpenModal(useAddressBlockModal)
 
     /*
      * The map is a separate request from the table: it is the whole space rather than a page of
@@ -191,7 +195,10 @@ function BlockIndex() {
             })
         },
         onError: () =>
-            toast.add({ title: 'Failed to update reservation', type: 'error' }),
+            toast.add({
+                title: "Couldn't update the reservation",
+                type: 'error',
+            }),
     })
 
     const renderActions = (address: Address) => {
@@ -231,17 +238,12 @@ function BlockIndex() {
 
     const columns: ColumnDef<Address>[] = [
         {
-            header: 'IP',
+            header: 'Address',
             accessorKey: 'ip',
             enableHiding: false,
-            meta: {
-                skeletonWidth: '8rem',
-            },
-            /* Plain mono text, not a Badge. The prefix length is stated once in the header rather
-               than repeated on all 253 rows, which leaves the address as the only mono-weighted
-               thing in the row — so the eye lands on the identity. */
+            meta: { skeletonWidth: '7rem' },
             cell: ({ cell }) => (
-                <span className={'font-mono font-medium'}>
+                <span className={'text-foreground font-medium tabular-nums'}>
                     {cell.getValue<string>()}
                 </span>
             ),
@@ -249,48 +251,31 @@ function BlockIndex() {
         {
             header: 'State',
             accessorKey: 'state',
-            meta: {
-                skeletonWidth: '5rem',
-            },
+            size: 140,
+            meta: { skeletonWidth: '5rem' },
             cell: ({ row }) => (
-                <AddressStateLabel kind={addressStateKind(row.original)} />
+                <AddressStateLabel
+                    kind={addressStateKind(row.original)}
+                    className={'text-muted-foreground'}
+                />
             ),
         },
         {
             header: 'Server',
             accessorKey: 'server',
-            meta: {
-                skeletonWidth: '6rem',
-            },
-            cell: ({ row }) => {
-                const server = row.original.server
-
-                if (!server) {
-                    return <span className={'text-muted-foreground'}>—</span>
-                }
-
-                return (
-                    <Link
-                        className={cn(
-                            buttonVariants({ variant: 'link' }),
-                            'h-auto px-0'
-                        )}
-                        to={`/admin/servers/${server.id}` as string}
-                    >
-                        {server.name}
-                    </Link>
-                )
-            },
+            meta: { skeletonWidth: '6rem' },
+            cell: ({ row }) =>
+                row.original.server && (
+                    <ServerLink server={row.original.server} />
+                ),
         },
         {
             header: 'MAC address',
             accessorKey: 'macAddress',
-            meta: {
-                skeletonWidth: '7rem',
-            },
+            meta: { skeletonWidth: '7rem' },
             cell: ({ cell }) => (
-                <span className={'text-muted-foreground font-mono text-xs'}>
-                    {cell.getValue<string | null>() ?? '—'}
+                <span className={'text-muted-foreground tabular-nums'}>
+                    {cell.getValue<string | null>()}
                 </span>
             ),
         },
@@ -302,9 +287,24 @@ function BlockIndex() {
 
     return (
         <>
-            <Heading className={'max-w-xl truncate font-mono'}>
-                {block ? `${block.baseIp}/${block.prefixLengthFrom}` : ''}
-            </Heading>
+            <div className={'flex min-w-0 flex-col gap-1.5'}>
+                <Heading className={'break-words tabular-nums'}>
+                    {block ? blockCidr(block) : ''}
+                </Heading>
+                {block && <IdentityLine parts={blockFacts(block)} />}
+            </div>
+            <PageToolbar
+                actions={
+                    block && (
+                        <Button
+                            variant={'outline'}
+                            onClick={() => openBlockModal('edit', block)}
+                        >
+                            Edit block
+                        </Button>
+                    )
+                }
+            />
             <AddressBlockCard
                 block={block}
                 mutate={mutate}
@@ -337,6 +337,7 @@ function BlockIndex() {
                     columns={columns}
                     paginated
                     searchable
+                    searchPlaceholder={'Search addresses'}
                     toolbar
                     filterFields={[STATE_FILTER]}
                     enableRowSelection
@@ -358,55 +359,52 @@ function BlockIndex() {
                         const address = row.original
 
                         return (
-                            <Item variant={'muted'} size={'sm'}>
-                                <ItemContent className={'min-w-0'}>
-                                    <ItemTitle className={'w-full min-w-0'}>
-                                        <span className={'truncate font-mono'}>
-                                            {address.ip}
-                                        </span>
-                                    </ItemTitle>
-                                    {address.macAddress && (
-                                        <ItemDescription
-                                            className={
-                                                'block truncate font-mono text-nowrap'
-                                            }
-                                        >
-                                            {address.macAddress}
-                                        </ItemDescription>
-                                    )}
-                                    <div className={'flex flex-wrap gap-3'}>
+                            <div
+                                role={'listitem'}
+                                className={
+                                    'flex items-center gap-3 py-3 pr-2 pl-4'
+                                }
+                            >
+                                <div
+                                    className={
+                                        'flex min-w-0 flex-1 flex-col gap-1'
+                                    }
+                                >
+                                    <span
+                                        className={
+                                            'text-foreground truncate font-medium tabular-nums'
+                                        }
+                                    >
+                                        {address.ip}
+                                    </span>
+                                    <span
+                                        className={
+                                            'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
+                                        }
+                                    >
                                         <AddressStateLabel
                                             kind={addressStateKind(address)}
                                         />
                                         {address.server && (
-                                            <Link
-                                                className={cn(
-                                                    buttonVariants({
-                                                        variant: 'link',
-                                                    }),
-                                                    'h-auto max-w-full min-w-0 shrink p-0'
-                                                )}
-                                                to={
-                                                    `/admin/servers/${address.server.id}` as string
-                                                }
-                                            >
-                                                <span className={'truncate'}>
-                                                    {address.server.name}
-                                                </span>
-                                            </Link>
+                                            <ServerLink
+                                                server={address.server}
+                                            />
                                         )}
-                                    </div>
-                                </ItemContent>
-                                <ItemActions>
-                                    <Actions
-                                        disabledReason={systemReservedReason(
-                                            address
+                                        {address.macAddress && (
+                                            <span className={'tabular-nums'}>
+                                                {address.macAddress}
+                                            </span>
                                         )}
-                                    >
-                                        {renderActions(address)}
-                                    </Actions>
-                                </ItemActions>
-                            </Item>
+                                    </span>
+                                </div>
+                                <Actions
+                                    disabledReason={systemReservedReason(
+                                        address
+                                    )}
+                                >
+                                    {renderActions(address)}
+                                </Actions>
+                            </div>
                         )
                     }}
                     {...tableProps}
@@ -428,3 +426,9 @@ function BlockIndex() {
         </>
     )
 }
+
+export const Route = createLazyFileRoute(
+    '/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks/$addressBlockId/'
+)({
+    component: BlockIndex,
+})

@@ -11,7 +11,6 @@ import { serverQueries } from '@/features/servers/admin/api.ts'
 import UserPicker from '@/features/servers/components/admin/Create/pickers/UserPicker.tsx'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconExclamationCircle } from '@tabler/icons-react'
 import byteSize from 'byte-size'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -22,6 +21,7 @@ import { queryClient } from '@/lib/query-client.ts'
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { CardContent, CardDetail, CardRow } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import {
@@ -52,22 +52,26 @@ const formatBytes = (bytes: number) => {
     return `${size.value} ${size.unit}`
 }
 
+/**
+ * One address the guest carries, with what adopting does to it: a green
+ * pill when the server ends up holding it, amber when it is left unclaimed.
+ */
 const AddressRow = ({ address }: { address: AdoptionAddress }) => (
-    <div className={'space-y-0.5'}>
-        <div className={'flex items-center gap-2'}>
-            <span className={'font-mono text-xs'}>
+    <CardRow className={'flex-col items-stretch justify-center gap-0.5'}>
+        <span className={'flex items-center justify-between gap-3'}>
+            <span className={'font-medium tabular-nums'}>
                 {address.ip}/{address.prefixLength}
             </span>
             <Badge
-                variant={
-                    claimsAddress(address.verdict) ? 'secondary' : 'outline'
-                }
+                variant={claimsAddress(address.verdict) ? 'success' : 'warning'}
             >
                 {VERDICT_LABELS[address.verdict]}
             </Badge>
-        </div>
-        <p className={'text-muted-foreground text-xs'}>{address.reason}</p>
-    </div>
+        </span>
+        <span className={'text-hint text-muted-foreground'}>
+            {address.reason}
+        </span>
+    </CardRow>
 )
 
 /**
@@ -114,7 +118,7 @@ const AdoptGuestModal = ({ guest, onClose }: Props) => {
         } catch (e) {
             handleFormErrors(e, form.setError, { user_id: 'userId' })
             toast.add({
-                title: 'Could not adopt this guest',
+                title: 'Couldn’t adopt this guest.',
                 description: e instanceof Error ? e.message : undefined,
                 type: 'error',
             })
@@ -146,9 +150,6 @@ const AdoptGuestModal = ({ guest, onClose }: Props) => {
 
                             {preview?.blockedReason && (
                                 <Alert variant={'destructive'}>
-                                    <IconExclamationCircle
-                                        className={'size-4'}
-                                    />
                                     <AlertDescription>
                                         {preview.blockedReason}
                                     </AlertDescription>
@@ -156,71 +157,46 @@ const AdoptGuestModal = ({ guest, onClose }: Props) => {
                             )}
 
                             {preview && (
-                                <dl
-                                    className={
-                                        'grid grid-cols-2 gap-y-2 text-sm'
-                                    }
+                                <CardContent
+                                    variant={'rows'}
+                                    as={'dl'}
+                                    className={'flex-none'}
                                 >
-                                    <dt
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        Node
-                                    </dt>
-                                    <dd className={'text-right'}>
+                                    <CardDetail label={'Node'}>
                                         {preview.nodeName}
-                                    </dd>
-                                    <dt
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        VMID
-                                    </dt>
-                                    <dd className={'text-right font-mono'}>
+                                    </CardDetail>
+                                    <CardDetail label={'VMID'}>
                                         {preview.vmid}
-                                    </dd>
-                                    <dt
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        Resources
-                                    </dt>
-                                    <dd className={'text-right'}>
+                                    </CardDetail>
+                                    <CardDetail label={'Resources'}>
                                         {preview.cpuCount} vCPU ·{' '}
                                         {formatBytes(preview.memory)} ·{' '}
                                         {formatBytes(preview.diskSize)}
-                                    </dd>
-                                    <dt
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        Bridge
-                                    </dt>
-                                    <dd className={'text-right font-mono'}>
-                                        {preview.bridge ?? '—'}
-                                    </dd>
-                                    <dt
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        Storage
-                                    </dt>
-                                    <dd className={'text-right font-mono'}>
-                                        {preview.storageName ?? '—'}
-                                    </dd>
-                                </dl>
+                                    </CardDetail>
+                                    {preview.bridge && (
+                                        <CardDetail label={'Bridge'}>
+                                            {preview.bridge}
+                                        </CardDetail>
+                                    )}
+                                    {preview.storageName && (
+                                        <CardDetail label={'Storage'}>
+                                            {preview.storageName}
+                                        </CardDetail>
+                                    )}
+                                    {preview.ignoredInterfaces.length > 0 && (
+                                        <CardDetail label={'Left alone'}>
+                                            {preview.ignoredInterfaces.join(
+                                                ', '
+                                            )}
+                                        </CardDetail>
+                                    )}
+                                </CardContent>
                             )}
 
                             {preview && preview.addresses.length > 0 && (
-                                <div
-                                    className={
-                                        'space-y-3 rounded-lg border p-3'
-                                    }
+                                <CardContent
+                                    variant={'rows'}
+                                    className={'flex-none'}
                                 >
                                     {preview.addresses.map(address => (
                                         <AddressRow
@@ -228,56 +204,37 @@ const AdoptGuestModal = ({ guest, onClose }: Props) => {
                                             address={address}
                                         />
                                     ))}
-                                </div>
+                                </CardContent>
                             )}
 
                             {preview?.hasUnmanagedIpConfig && (
-                                <p className={'text-muted-foreground text-xs'}>
-                                    Its address comes from somewhere other than
-                                    Convoy. It is adopted with no addresses, and
-                                    network sync leaves its ipconfig alone.
-                                </p>
+                                <Alert variant={'info'}>
+                                    <AlertDescription>
+                                        Adopted with no addresses. Its address
+                                        isn’t set by Convoy.
+                                    </AlertDescription>
+                                </Alert>
                             )}
 
                             {unclaimed.length > 0 && (
-                                <p className={'text-muted-foreground text-xs'}>
-                                    The server is created either way and flagged
-                                    for you to resolve the{' '}
-                                    {unclaimed.length === 1
-                                        ? 'address'
-                                        : 'addresses'}{' '}
-                                    above.
-                                </p>
+                                <Alert variant={'warning'}>
+                                    <AlertDescription>
+                                        The server is flagged until{' '}
+                                        {unclaimed.length === 1
+                                            ? 'this address is'
+                                            : `these ${unclaimed.length} addresses are`}{' '}
+                                        resolved.
+                                    </AlertDescription>
+                                </Alert>
                             )}
 
-                            {preview &&
-                                preview.ignoredInterfaces.length > 0 && (
-                                    <p
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        {preview.ignoredInterfaces.join(', ')}{' '}
-                                        {preview.ignoredInterfaces.length === 1
-                                            ? 'is'
-                                            : 'are'}{' '}
-                                        left alone. Convoy manages net0 only.
-                                    </p>
-                                )}
-
                             <UserPicker />
-                            <InputForm
-                                name={'name'}
-                                label={'Name'}
-                                description={
-                                    'Defaults to the name Proxmox has.'
-                                }
-                            />
+                            <InputForm name={'name'} label={'Name'} />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

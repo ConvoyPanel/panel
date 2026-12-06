@@ -5,28 +5,20 @@ import WebhookSecretDialog from '@/features/webhooks/components/WebhookSecret.ts
 import useWebhookActions from '@/features/webhooks/hooks/use-webhook-actions.ts'
 import { type Webhook, summarizeEvents } from '@/features/webhooks/types.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
-import { cn } from '@/utils'
-import { IconPlus, IconWebhook } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { formatDistanceToNow } from 'date-fns'
 import { useState } from 'react'
 
-import { Badge } from '@/components/ui/Badge.tsx'
-import { Button, buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
+import { StatusDot } from '@/components/ui/Status'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
 
@@ -34,36 +26,39 @@ const LatestDelivery = ({ webhook }: { webhook: Webhook }) => {
     const delivery = webhook.latestDelivery
 
     if (!delivery) {
-        return <span className={'text-muted-foreground'}>None</span>
+        return <span className={'text-faint'}>None</span>
     }
 
     return (
-        <div className={'flex items-center gap-2 whitespace-nowrap'}>
+        <span className={'flex items-center gap-2 whitespace-nowrap'}>
             <DeliveryStatusBadge status={delivery.status} />
-            <span className={'text-muted-foreground text-xs'}>
+            <span className={'text-muted-foreground'}>
                 {formatDistanceToNow(new Date(delivery.createdAt), {
                     addSuffix: true,
                 })}
             </span>
-        </div>
+        </span>
     )
 }
 
-const WebhookLink = ({
-    webhook,
-    className,
-}: {
-    webhook: Webhook
-    className?: string
-}) => (
+const WebhookLink = ({ webhook }: { webhook: Webhook }) => (
     <Link
-        className={className}
+        className={
+            'text-foreground block max-w-[24rem] truncate font-medium underline-offset-4 hover:underline'
+        }
         to={'/admin/webhooks/$webhookUuid'}
         params={{ webhookUuid: webhook.uuid }}
         title={webhook.url}
     >
-        <span className={'truncate'}>{webhook.url}</span>
+        {webhook.url}
     </Link>
+)
+
+/** On or off is the webhook's own state: a dot, like a server's power. */
+const WebhookState = ({ webhook }: { webhook: Webhook }) => (
+    <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
+        {webhook.isEnabled ? 'Enabled' : 'Disabled'}
+    </StatusDot>
 )
 
 const WebhooksIndex = () => {
@@ -109,45 +104,38 @@ const WebhooksIndex = () => {
             accessorKey: 'url',
             enableHiding: false,
             meta: { skeletonWidth: '14rem' },
-            cell: ({ row }) => (
-                <WebhookLink
-                    webhook={row.original}
-                    className={cn(
-                        buttonVariants({ variant: 'link' }),
-                        'max-w-[24rem] justify-start px-0 font-mono text-xs'
-                    )}
-                />
-            ),
+            cell: ({ row }) => <WebhookLink webhook={row.original} />,
         },
         {
             header: 'Description',
             accessorKey: 'description',
             meta: { skeletonWidth: '10rem' },
-            cell: ({ cell }) =>
-                cell.getValue<string | null>() ?? (
-                    <span className={'text-muted-foreground'}>—</span>
-                ),
+            cell: ({ cell }) => (
+                <span className={'text-muted-foreground'}>
+                    {cell.getValue<string | null>()}
+                </span>
+            ),
         },
         {
             header: 'Events',
             id: 'events',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
-                <Badge variant={'secondary'} className={'whitespace-nowrap'}>
+                <span className={'text-muted-foreground whitespace-nowrap'}>
                     {summarizeEvents(row.original.events)}
-                </Badge>
+                </span>
             ),
         },
         {
-            header: 'Status',
+            header: 'State',
             accessorKey: 'isEnabled',
+            size: 120,
             meta: { skeletonWidth: '4rem' },
-            cell: ({ cell }) =>
-                cell.getValue<boolean>() ? (
-                    'Enabled'
-                ) : (
-                    <Badge variant={'outline'}>Disabled</Badge>
-                ),
+            cell: ({ row }) => (
+                <span className={'text-muted-foreground'}>
+                    <WebhookState webhook={row.original} />
+                </span>
+            ),
         },
         {
             header: 'Latest delivery',
@@ -165,6 +153,32 @@ const WebhooksIndex = () => {
         </Button>
     )
 
+    const dialogs = (
+        <>
+            <WebhookFormDialog
+                target={editing}
+                close={() => setEditing(null)}
+            />
+            <WebhookSecretDialog secret={secret} onClose={clearSecret} />
+        </>
+    )
+
+    // No webhooks at all: the empty state is the page (Empty board).
+    if (data && data.pagination.total === 0) {
+        return (
+            <>
+                <SimpleEmptyState
+                    page
+                    illustration={'link'}
+                    title={'No webhooks'}
+                    description={'Add a webhook to send panel events to a URL.'}
+                    action={addButton}
+                />
+                {dialogs}
+            </>
+        )
+    }
+
     return (
         <>
             <Heading>Webhooks</Heading>
@@ -177,62 +191,44 @@ const WebhooksIndex = () => {
                 isError={isError}
                 onRetry={refetch}
                 rightActions={addButton}
-                emptyState={
-                    <SimpleEmptyState
-                        icon={IconWebhook}
-                        title={'No webhooks'}
-                        action={addButton}
-                    />
-                }
                 mobileRow={row => {
                     const webhook = row.original
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemContent className={'min-w-0'}>
-                                <ItemTitle className={'w-full min-w-0'}>
-                                    <WebhookLink
-                                        webhook={webhook}
-                                        className={
-                                            'flex min-w-0 font-mono text-xs'
-                                        }
-                                    />
-                                </ItemTitle>
+                        <div
+                            role={'listitem'}
+                            className={'flex items-center gap-3 py-3 pr-2 pl-4'}
+                        >
+                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                                <WebhookLink webhook={webhook} />
                                 {webhook.description && (
-                                    <ItemDescription className={'truncate'}>
+                                    <span
+                                        className={
+                                            'text-hint text-muted-foreground truncate'
+                                        }
+                                    >
                                         {webhook.description}
-                                    </ItemDescription>
+                                    </span>
                                 )}
-                                <div
+                                <span
                                     className={
-                                        'flex flex-wrap items-center gap-2'
+                                        'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
                                     }
                                 >
-                                    <Badge variant={'secondary'}>
+                                    <WebhookState webhook={webhook} />
+                                    <span>
                                         {summarizeEvents(webhook.events)}
-                                    </Badge>
-                                    {!webhook.isEnabled && (
-                                        <Badge variant={'outline'}>
-                                            Disabled
-                                        </Badge>
-                                    )}
+                                    </span>
                                     <LatestDelivery webhook={webhook} />
-                                </div>
-                            </ItemContent>
-                            <ItemActions>
-                                <Actions>{renderActions(webhook)}</Actions>
-                            </ItemActions>
-                        </Item>
+                                </span>
+                            </div>
+                            <Actions>{renderActions(webhook)}</Actions>
+                        </div>
                     )
                 }}
                 {...tableProps}
             />
-
-            <WebhookFormDialog
-                target={editing}
-                close={() => setEditing(null)}
-            />
-            <WebhookSecretDialog secret={secret} onClose={clearSecret} />
+            {dialogs}
         </>
     )
 }

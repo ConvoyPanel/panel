@@ -1,4 +1,10 @@
 import {
+    SegmentedControl,
+    SegmentedControlItem,
+    type SegmentedControlItemProps,
+    type SegmentedControlProps,
+} from './SegmentedControl'
+import {
     ToggleGroup,
     ToggleGroupItem,
     type ToggleGroupItemProps,
@@ -6,6 +12,10 @@ import {
 } from './ToggleGroup'
 
 export {
+    SegmentedControl,
+    SegmentedControlItem,
+    type SegmentedControlItemProps,
+    type SegmentedControlProps,
     ToggleGroup,
     ToggleGroupItem,
     type ToggleGroupProps,

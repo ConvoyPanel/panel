@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -50,7 +49,10 @@ const PasswordCard = ({ uuid }: Props) => {
         },
         onError: e => {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to update password', type: 'error' })
+            toast.add({
+                title: "Couldn't update the root password",
+                type: 'error',
+            })
         },
     })
 
@@ -78,11 +80,7 @@ const PasswordCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Root Password</CardTitle>
-                <CardDescription>
-                    Set a new password for the server’s default user. Applied on
-                    the next boot via cloud-init.
-                </CardDescription>
+                <CardTitle>Root password</CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form
@@ -107,7 +105,10 @@ const PasswordCard = ({ uuid }: Props) => {
                             autoComplete={'new-password'}
                         />
                     </CardContent>
-                    <CardFooter className={'flex justify-end'}>
+                    <CardFooter>
+                        {/* When it takes effect, beside the button that sets
+                            it: the running server keeps its old password. */}
+                        <span>Applied on the next boot via cloud-init</span>
                         <Button
                             type={'submit'}
                             // Not FormButton: the submit returns as soon as the gate

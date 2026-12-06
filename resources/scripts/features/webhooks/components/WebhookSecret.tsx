@@ -1,8 +1,7 @@
-import useClipboard from '@/hooks/use-clipboard.ts'
-import { IconCheck, IconCopy } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import CopyValue from '@/components/ui/CopyValue.tsx'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -15,39 +14,17 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 
 export const SECRET_DESCRIPTION =
-    'Copy this secret now. It won’t be shown again. Use it to check the Convoy-Signature header on each delivery.'
+    "Copy it now. It won't be shown again. Use it to check the Convoy-Signature header on each delivery."
 
-/** A one-time secret with a copy button, laid out like the token create dialog's. */
-export const SecretValue = ({ secret }: { secret: string }) => {
-    const { copy, copied } = useClipboard()
-
-    return (
-        <div
-            className={'bg-muted flex items-center gap-2 rounded-md border p-3'}
-        >
-            <code
-                className={
-                    'grow overflow-x-auto font-mono text-sm whitespace-nowrap'
-                }
-            >
-                {secret}
-            </code>
-            <Button
-                variant={'ghost'}
-                size={'icon'}
-                aria-label={copied ? 'Secret copied' : 'Copy secret'}
-                onClick={() => copy(secret)}
-                className={'shrink-0'}
-            >
-                {copied ? (
-                    <IconCheck className={'h-4 w-4'} />
-                ) : (
-                    <IconCopy className={'h-4 w-4'} />
-                )}
-            </Button>
-        </div>
-    )
-}
+/** A one-time secret in a value field with its copy button, like a new token's. */
+export const SecretValue = ({ secret }: { secret: string }) => (
+    <CopyValue
+        variant={'field'}
+        label={'secret'}
+        value={secret}
+        className={'font-mono'}
+    />
+)
 
 interface Props {
     /** The new secret, or null when the dialog is closed. */

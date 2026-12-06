@@ -9,33 +9,56 @@ import {
     useImageVersions,
 } from '@/features/images/versions/api'
 import { formatBytes } from '@/features/servers/storage/api.ts'
-import { format } from 'date-fns'
 import {
     ImageDefinition,
     ImageDiskRole,
     ImageGroup,
     ImageSource,
+    ImageVersion,
 } from '@/types/image.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCloudUpload, IconLink, IconTrash } from '@tabler/icons-react'
+import { IconCloudUpload, IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardHeader,
+    CardRow,
+    CardTitle,
+} from '@/components/ui/Card'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm, SwitchForm } from '@/components/ui/Forms'
+import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import { Input } from '@/components/ui/Input'
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+    InputGroupText,
+} from '@/components/ui/InputGroup'
 import { Label } from '@/components/ui/Label'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
+    ResponsiveDialogClose,
     ResponsiveDialogContent,
+    ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
+import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
 interface Props {
@@ -129,168 +152,249 @@ const ImageVersionsModal = ({
             toast.add({ title: 'Version published', type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: 'Failed to publish version', type: 'error' })
+                toast.add({
+                    title: 'Couldn’t publish the version.',
+                    type: 'error',
+                })
             }
         }
     }
 
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-            <ResponsiveDialogContent>
+            <ResponsiveDialogContent className={'sm:max-w-xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {image.name} versions
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogBody className={'space-y-6'}>
-                    <div className={'space-y-2'}>
-                        {versions?.length === 0 && (
-                            <p className={'text-muted-foreground text-sm'}>
-                                No versions yet. Until one is published, this
-                                image cannot be installed.
-                            </p>
-                        )}
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(submit)}>
+                        <ResponsiveDialogBody className={'flex flex-col gap-5'}>
+                            <Card>
+                                <CardContent variant={'rows'}>
+                                    {versions?.length === 0 && (
+                                        <CardRow
+                                            className={'text-muted-foreground'}
+                                        >
+                                            No versions
+                                        </CardRow>
+                                    )}
+                                    {versions?.map(version => (
+                                        <VersionRow
+                                            key={version.uuid}
+                                            version={version}
+                                            onToggle={async () => {
+                                                await setImageVersionActive(
+                                                    imageGroup.uuid,
+                                                    image.uuid,
+                                                    version.uuid,
+                                                    !version.isActive
+                                                )
+                                                await refresh()
+                                            }}
+                                            onDelete={async () => {
+                                                try {
+                                                    await deleteImageVersion(
+                                                        imageGroup.uuid,
+                                                        image.uuid,
+                                                        version.uuid
+                                                    )
+                                                    await refresh()
+                                                } catch {
+                                                    toast.add({
+                                                        title: 'Servers were built from this version. Retire it instead.',
+                                                        type: 'error',
+                                                    })
+                                                }
+                                            }}
+                                        />
+                                    ))}
+                                </CardContent>
+                            </Card>
 
-                        {versions?.map(version => (
-                            <div
-                                key={version.uuid}
-                                className={
-                                    'flex items-center gap-3 border-b py-2'
-                                }
-                            >
-                                <div className={'min-w-0 grow'}>
-                                    <p className={'font-semibold'}>
-                                        {/* A catalogue image has no version of
-                                            its own, so the number is the panel's
-                                            count of the builds it holds. Saying
-                                            "Build 2" keeps it from reading as a
-                                            release the publisher named. */}
-                                        {version.source === ImageSource.REGISTRY
-                                            ? `Build ${version.version}`
-                                            : version.version}
-                                        {!version.isActive && ' · retired'}
-                                    </p>
-                                    <p
-                                        className={
-                                            'text-muted-foreground text-sm'
+                            <div className={'flex flex-col gap-4'}>
+                                <p
+                                    className={
+                                        'text-foreground text-sm font-medium'
+                                    }
+                                >
+                                    New version
+                                </p>
+                                <InputForm
+                                    name={'version'}
+                                    label={'Version'}
+                                    placeholder={'1.0.0'}
+                                />
+                                <CheckboxForm
+                                    name={'isActive'}
+                                    label={'Offer to new servers'}
+                                />
+
+                                {disks.map((disk, index) => (
+                                    <DiskRow
+                                        key={index}
+                                        disk={disk}
+                                        onChange={values =>
+                                            patch(index, values)
+                                        }
+                                        onUploaded={uploaded =>
+                                            adopt(index, uploaded)
+                                        }
+                                        onRemove={
+                                            disk.role === ImageDiskRole.SYSTEM
+                                                ? undefined
+                                                : () =>
+                                                      setDisks(current =>
+                                                          current.filter(
+                                                              (_, i) =>
+                                                                  i !== index
+                                                          )
+                                                      )
+                                        }
+                                    />
+                                ))}
+
+                                {!disks.some(
+                                    d => d.role === ImageDiskRole.EFIVARS
+                                ) && (
+                                    <Button
+                                        type={'button'}
+                                        variant={'outline'}
+                                        size={'sm'}
+                                        className={'self-start'}
+                                        onClick={() =>
+                                            setDisks(current => [
+                                                ...current,
+                                                {
+                                                    ...emptySystemDisk(),
+                                                    slot: 'efidisk0',
+                                                    role: ImageDiskRole.EFIVARS,
+                                                },
+                                            ])
                                         }
                                     >
-                                        {version.builtAt &&
-                                            `Built ${format(new Date(version.builtAt), 'd MMM yyyy')} · `}
-                                        {formatBytes(version.size)} to transfer
-                                        · {formatBytes(version.minimumDisk)}{' '}
-                                        provisioned
-                                    </p>
-                                </div>
-                                <Button
-                                    type={'button'}
-                                    variant={'secondary'}
-                                    size={'sm'}
-                                    onClick={async () => {
-                                        await setImageVersionActive(
-                                            imageGroup.uuid,
-                                            image.uuid,
-                                            version.uuid,
-                                            !version.isActive
-                                        )
-                                        await refresh()
-                                    }}
-                                >
-                                    {version.isActive ? 'Retire' : 'Restore'}
-                                </Button>
-                                <Button
-                                    type={'button'}
-                                    variant={'ghost'}
-                                    size={'icon'}
-                                    aria-label={'Delete version'}
-                                    onClick={async () => {
-                                        try {
-                                            await deleteImageVersion(
-                                                imageGroup.uuid,
-                                                image.uuid,
-                                                version.uuid
-                                            )
-                                            await refresh()
-                                        } catch {
-                                            toast.add({
-                                                title: 'Servers were built from this version — retire it instead.',
-                                                type: 'error',
-                                            })
-                                        }
-                                    }}
-                                >
-                                    <IconTrash className={'size-4'} />
-                                </Button>
+                                        <IconPlus className={'size-4'} />
+                                        Add UEFI varstore
+                                    </Button>
+                                )}
                             </div>
-                        ))}
-                    </div>
-
-                    <Form {...form}>
-                        <form
-                            className={'space-y-4'}
-                            onSubmit={form.handleSubmit(submit)}
-                        >
-                            <InputForm
-                                name={'version'}
-                                label={'Version'}
-                                description={'major.minor.patch, e.g. 1.0.0'}
+                        </ResponsiveDialogBody>
+                        <ResponsiveDialogFooter className={'mt-4'}>
+                            <ResponsiveDialogClose
+                                render={
+                                    <Button variant={'ghost'} type={'button'}>
+                                        Cancel
+                                    </Button>
+                                }
                             />
-                            <SwitchForm
-                                name={'isActive'}
-                                label={'Offer this version to new servers'}
-                            />
-
-                            {disks.map((disk, index) => (
-                                <DiskRow
-                                    key={index}
-                                    disk={disk}
-                                    onChange={values => patch(index, values)}
-                                    onUploaded={uploaded =>
-                                        adopt(index, uploaded)
-                                    }
-                                    onRemove={
-                                        disk.role === ImageDiskRole.SYSTEM
-                                            ? undefined
-                                            : () =>
-                                                  setDisks(current =>
-                                                      current.filter(
-                                                          (_, i) => i !== index
-                                                      )
-                                                  )
-                                    }
-                                />
-                            ))}
-
-                            {!disks.some(
-                                d => d.role === ImageDiskRole.EFIVARS
-                            ) && (
-                                <Button
-                                    type={'button'}
-                                    variant={'secondary'}
-                                    size={'sm'}
-                                    onClick={() =>
-                                        setDisks(current => [
-                                            ...current,
-                                            {
-                                                ...emptySystemDisk(),
-                                                slot: 'efidisk0',
-                                                role: ImageDiskRole.EFIVARS,
-                                            },
-                                        ])
-                                    }
-                                >
-                                    Add a UEFI varstore
-                                </Button>
-                            )}
-
-                            <div className={'flex justify-end'}>
-                                <FormButton>Publish version</FormButton>
-                            </div>
-                        </form>
-                    </Form>
-                </ResponsiveDialogBody>
+                            <FormButton>Publish version</FormButton>
+                        </ResponsiveDialogFooter>
+                    </form>
+                </Form>
             </ResponsiveDialogContent>
         </ResponsiveDialog>
+    )
+}
+
+const VersionRow = ({
+    version,
+    onToggle,
+    onDelete,
+}: {
+    version: ImageVersion
+    onToggle: () => Promise<void>
+    onDelete: () => Promise<void>
+}) => {
+    const [confirming, setConfirming] = useState(false)
+    const [busy, setBusy] = useState(false)
+
+    // A catalogue image has no version of its own, so the number is the
+    // panel's count of the builds it holds. "Build 2" keeps it from reading
+    // as a release the publisher named.
+    const label =
+        version.source === ImageSource.REGISTRY
+            ? `Build ${version.version}`
+            : version.version
+
+    if (confirming) {
+        return (
+            <div
+                className={
+                    'flex min-h-12 flex-wrap items-center gap-3 py-2 pr-2 pl-4'
+                }
+            >
+                <p className={'text-foreground min-w-0 flex-1 font-medium'}>
+                    Delete {label}?
+                </p>
+                <div className={'flex gap-2'}>
+                    <Button
+                        type={'button'}
+                        size={'sm'}
+                        variant={'ghost'}
+                        disabled={busy}
+                        onClick={() => setConfirming(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type={'button'}
+                        size={'sm'}
+                        variant={'destructive'}
+                        loading={busy}
+                        onClick={async () => {
+                            setBusy(true)
+                            await onDelete()
+                            setBusy(false)
+                            setConfirming(false)
+                        }}
+                    >
+                        Delete version
+                    </Button>
+                </div>
+            </div>
+        )
+    }
+
+    return (
+        <div className={'flex min-h-12 items-center gap-3 py-2 pr-4 pl-4'}>
+            <div className={'flex min-w-0 grow flex-col'}>
+                <span className={'flex items-center gap-1.5'}>
+                    <span className={'text-foreground font-medium'}>
+                        {label}
+                    </span>
+                    {!version.isActive && (
+                        <Badge variant={'neutral'}>Retired</Badge>
+                    )}
+                </span>
+                <span
+                    className={
+                        'text-hint text-muted-foreground truncate tabular-nums'
+                    }
+                >
+                    {[
+                        version.builtAt &&
+                            `Built ${format(new Date(version.builtAt), 'd MMM yyyy')}`,
+                        `${formatBytes(version.size)} to transfer`,
+                        `${formatBytes(version.minimumDisk)} provisioned`,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </span>
+            </div>
+            <Actions>
+                <DropdownMenuItem onClick={() => void onToggle()}>
+                    {version.isActive ? 'Retire' : 'Restore'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    variant={'destructive'}
+                    onClick={() => setConfirming(true)}
+                >
+                    Delete
+                </DropdownMenuItem>
+            </Actions>
+        </div>
     )
 }
 
@@ -305,91 +409,106 @@ const DiskRow = ({
     onUploaded: (uploaded: UploadedDisk) => void
     onRemove?: () => void
 }) => (
-    <div className={'space-y-2 rounded-md border p-3'}>
-        <div className={'flex items-center justify-between'}>
-            <Label>
+    <Card>
+        <CardHeader>
+            <CardTitle>
                 {disk.role === ImageDiskRole.SYSTEM
                     ? 'System disk'
                     : 'UEFI varstore'}{' '}
-                <span className={'text-muted-foreground font-mono text-xs'}>
+                <span className={'text-muted-foreground font-normal'}>
                     {disk.slot}
                 </span>
-            </Label>
+            </CardTitle>
             {onRemove && (
-                <button
-                    type={'button'}
-                    className={'text-muted-foreground text-xs underline'}
-                    onClick={onRemove}
-                >
-                    Remove
-                </button>
+                <CardAction>
+                    <Button
+                        type={'button'}
+                        variant={'ghost'}
+                        onClick={onRemove}
+                    >
+                        Remove
+                    </Button>
+                </CardAction>
             )}
-        </div>
-
-        {disk.path ? (
-            <p className={'text-muted-foreground text-sm'}>
-                <IconCloudUpload className={'mr-1 inline size-4'} />
-                Hosted by Convoy · {formatBytes(disk.size)} ·{' '}
-                {formatBytes(disk.virtualSize)} provisioned
-            </p>
-        ) : (
-            <>
-                <div className={'flex items-center gap-2'}>
-                    <IconLink className={'text-muted-foreground size-4'} />
-                    <Input
-                        placeholder={'https://…/image.qcow2'}
-                        value={disk.url ?? ''}
-                        onChange={event =>
-                            onChange({
-                                url: event.target.value || null,
-                                path: null,
-                            })
-                        }
-                    />
-                </div>
-                <p className={'text-muted-foreground text-xs'}>
-                    Or upload the file and Convoy will serve it to your nodes.
+        </CardHeader>
+        <CardContent className={'flex flex-col gap-4'}>
+            {disk.path ? (
+                <p className={'text-muted-foreground flex items-center gap-2'}>
+                    <IconCloudUpload className={'size-4 shrink-0'} />
+                    Hosted by Convoy · {formatBytes(disk.size)} ·{' '}
+                    {formatBytes(disk.virtualSize)} provisioned
                 </p>
-                <DiskUploadField onUploaded={onUploaded} />
-            </>
-        )}
+            ) : (
+                <>
+                    <div className={'flex flex-col gap-2'}>
+                        <Label>Link</Label>
+                        <Input
+                            placeholder={'https://example.com/image.qcow2'}
+                            value={disk.url ?? ''}
+                            onChange={event =>
+                                onChange({
+                                    url: event.target.value || null,
+                                    path: null,
+                                })
+                            }
+                        />
+                    </div>
+                    <div className={'flex flex-col gap-2'}>
+                        <Label>Or upload a file</Label>
+                        <DiskUploadField onUploaded={onUploaded} />
+                    </div>
+                </>
+            )}
 
-        {/* Only needed for a link: an upload is hashed and measured on arrival. */}
-        {!disk.path && (
-            <div className={'grid gap-2 sm:grid-cols-3'}>
-                <div className={'space-y-1'}>
-                    <Label className={'text-xs'}>SHA-256</Label>
-                    <Input
-                        value={disk.sha256}
-                        onChange={event =>
-                            onChange({ sha256: event.target.value.trim() })
-                        }
+            {/* Only needed for a link: an upload is hashed and measured on arrival. */}
+            {!disk.path && (
+                <div className={'grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr]'}>
+                    <div className={'flex min-w-0 flex-col gap-2'}>
+                        <Label>SHA-256</Label>
+                        <Input
+                            value={disk.sha256}
+                            onChange={event =>
+                                onChange({ sha256: event.target.value.trim() })
+                            }
+                        />
+                    </div>
+                    <ByteField
+                        label={'File size'}
+                        value={disk.size}
+                        onChange={size => onChange({ size })}
+                    />
+                    <ByteField
+                        label={'Provisioned size'}
+                        value={disk.virtualSize}
+                        onChange={virtualSize => onChange({ virtualSize })}
                     />
                 </div>
-                <div className={'space-y-1'}>
-                    <Label className={'text-xs'}>File size (bytes)</Label>
-                    <Input
-                        value={disk.size || ''}
-                        onChange={event =>
-                            onChange({ size: Number(event.target.value) })
-                        }
-                    />
-                </div>
-                <div className={'space-y-1'}>
-                    <Label className={'text-xs'}>
-                        Provisioned size (bytes)
-                    </Label>
-                    <Input
-                        value={disk.virtualSize || ''}
-                        onChange={event =>
-                            onChange({
-                                virtualSize: Number(event.target.value),
-                            })
-                        }
-                    />
-                </div>
-            </div>
-        )}
+            )}
+        </CardContent>
+    </Card>
+)
+
+const ByteField = ({
+    label,
+    value,
+    onChange,
+}: {
+    label: string
+    value: number
+    onChange: (value: number) => void
+}) => (
+    <div className={'flex min-w-0 flex-col gap-2'}>
+        <Label>{label}</Label>
+        <InputGroup>
+            <InputGroupInput
+                inputMode={'numeric'}
+                value={value || ''}
+                onChange={event => onChange(Number(event.target.value))}
+            />
+            <InputGroupAddon align={'inline-end'}>
+                <InputGroupText>bytes</InputGroupText>
+            </InputGroupAddon>
+        </InputGroup>
     </div>
 )
 

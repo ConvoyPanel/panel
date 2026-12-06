@@ -25,12 +25,15 @@ const Actions = ({ children, disabledReason }: Props) => {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
+                {/* Icon-only and unoutlined (handoff, section 6). 28px, and pulled
+                    8px into the row's 16px end inset so it sits 8px from the
+                    card's edge, as on the boards. */}
                 <Button
                     aria-label={disabledReason ?? 'Open menu'}
                     title={disabledReason}
                     disabled={!!disabledReason}
                     variant='ghost'
-                    className='data-[state=open]:bg-muted ml-auto flex size-8 p-0'
+                    className='text-faint hover:text-foreground aria-expanded:text-foreground -mr-2 ml-auto flex size-7 rounded-[7px] p-0'
                 >
                     <IconDots className='size-4' aria-hidden='true' />
                 </Button>

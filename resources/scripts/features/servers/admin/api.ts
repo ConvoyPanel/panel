@@ -4,9 +4,21 @@ import {
     overagePenaltyPayload,
     refineOveragePenalty,
 } from '@/features/bandwidth/overage-penalty.ts'
-import type { PaginatedServers, Server } from '@/types/server'
+import type {
+    ConsolidatorFn,
+    TimeRange,
+} from '@/features/servers/detail/api.ts'
+import { rawDataToServerResources } from '@/features/servers/transforms'
+import type {
+    PaginatedServers,
+    Server,
+    ServerResources,
+    ServerTimepointData,
+} from '@/types/server'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/ResourceController'
+import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/StatisticController'
 import {
     keepPreviousData,
     queryOptions,
@@ -17,7 +29,10 @@ import { z } from 'zod'
 
 import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
 import { queryClient } from '@/lib/query-client.ts'
-import { rawDataToServer } from '@/lib/transformers/server.ts'
+import {
+    rawDataToServer,
+    rawDataToServerTimepointData,
+} from '@/lib/transformers/server.ts'
 
 export type ServerQueryParams = QueryBuilderParams<
     '*' | 'name' | 'hostname' | 'node_id' | 'user_id'
@@ -29,25 +44,27 @@ const vlanTagSchema = z.preprocess(
 )
 
 // Entered in decimal MB/s and converted to bytes/s at submit, with -1 for
-// uncapped. The column still stores null for that, but the form itself never
-// holds a blank: an emptied field used to coerce to 0 and cap every NIC at
-// zero, so the sentinel is spelled out the way the backup limits spell theirs.
+// uncapped (the field's switch is off). The column still stores null for that,
+// but the form itself never holds a blank: an emptied field used to coerce to 0
+// and cap every NIC at zero, so the sentinel is kept the way the backup limits
+// keep theirs.
 const speedLimitSchema = z.coerce
     .number()
-    .refine(
-        value => value === -1 || value >= 1,
-        'Use -1 for uncapped, or at least 1 MB/s'
-    )
+    .refine(value => value === -1 || value >= 1, 'Must be at least 1 MB/s')
 
 const optionalAccountPasswordSchema = z.preprocess(
     value => (value === '' || value == null ? undefined : value),
-    z.string().min(8).max(191).optional()
+    z
+        .string()
+        .min(8, 'Must be at least 8 characters')
+        .max(191, 'Must be at most 191 characters')
+        .optional()
 )
 
 const unlimitedOrNonNegative = z.coerce
     .number()
     .int()
-    .min(-1, 'Use -1 for unlimited')
+    .min(-1, 'Must be 0 or more')
 
 export const serverBuildSchema = refineOveragePenalty(
     z.object({
@@ -68,48 +85,113 @@ export const serverGeneralSchema = z.object({
     externalId: z.string().trim().max(191, 'Must be at most 191 characters'),
 })
 
+/**
+ * Gibibytes in the create form, converted to bytes at submit; -1 is "no
+ * limit" (the limit's switch is off). Not an integer: half a GiB is a size.
+ */
+const required = 'Required'
+
+/**
+ * A number field where 0 is a real answer (no backups, no addresses): left
+ * empty it is "Required", not the 0 that `Number('')` would quietly make.
+ */
+const filledNumber = (schema: z.ZodNumber) =>
+    z.preprocess(
+        value => (value === '' || value == null ? Number.NaN : Number(value)),
+        schema
+    )
+
+const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
+    value => value === -1 || value >= 0,
+    'Must be 0 or more'
+)
+
+/**
+ * The admin create form: the quick dialog and the stepped page share it.
+ *
+ * Memory, disks, bandwidth and backup storage are held in GiB, the unit the
+ * fields show, and converted to bytes at submit (see `toCreateValues` in
+ * `components/admin/Create/form.ts`).
+ */
 export const serverSchema = z
     .object({
-        name: z.string().min(1, 'Name is required.').max(191),
-        hostname: z.string().min(1, 'Hostname is required.').max(191),
-        nodeId: z.string({ error: 'Node is required.' }).min(1),
-        storageId: z.string({ error: 'Storage is required.' }).min(1),
-        userId: z.string({ error: 'User is required.' }).min(1),
-        vmid: z.string().optional(),
+        name: z
+            .string()
+            .trim()
+            .min(1, required)
+            .max(40, 'Must be at most 40 characters'),
+        hostname: z
+            .string()
+            .trim()
+            .min(1, required)
+            .max(191, 'Must be at most 191 characters'),
+        nodeId: z.string({ error: required }).min(1, required),
+        // Left out, the panel picks the node's KVM storage with the most room
+        // (ServerPlacementResolver). The stepped page asks for it.
+        storageId: z.string().optional(),
+        userId: z.string({ error: required }).min(1, required),
+        vmid: z
+            .string()
+            .optional()
+            .refine(
+                value => !value || Number(value) >= 100,
+                'Must be 100 or more'
+            ),
 
         // limits
-        cpu: z.coerce.number().min(1).max(100000),
-        memory: z.coerce.number().min(128).max(1048576),
-        disk: z.coerce.number().min(1).max(10485760),
-        // Mebibytes, converted to bytes at submit; -1 is unmetered.
-        bandwidth: unlimitedOrNonNegative,
+        cpu: z.coerce
+            .number()
+            .int('Must be a whole number')
+            .min(1, 'Must be at least 1')
+            .max(100000),
+        memory: z.coerce
+            .number()
+            .min(0.125, 'Must be at least 128 MiB')
+            .max(1024, 'Must be at most 1024 GiB'),
+        disk: z.coerce
+            .number()
+            .min(1, 'Must be at least 1 GiB')
+            .max(10240, 'Must be at most 10240 GiB'),
+        bandwidth: gibOrUnlimited,
         speedLimit: speedLimitSchema,
 
         // Optional secondary/data disks, each on its own storage. The primary
         // OS disk is `storageId` + `disk` above; these become `limits.disks[]`.
-        // `size` is entered in GiB and converted to bytes at submit time.
         disks: z
             .array(
                 z.object({
-                    storageId: z
-                        .string({ error: 'Storage is required.' })
-                        .min(1),
-                    size: z.coerce.number().min(1),
+                    storageId: z.string({ error: required }).min(1, required),
+                    size: z.coerce.number().min(1, 'Must be at least 1 GiB'),
                 })
             )
             .optional(),
 
         // backup limits
-        backupCount: z.coerce.number().min(-1),
-        backupSize: z.coerce.number().min(-1),
+        backupCount: filledNumber(
+            z
+                .number({ error: required })
+                .int('Must be a whole number')
+                .min(-1, 'Must be 0 or more')
+        ),
+        backupSize: gibOrUnlimited,
 
-        // IP addresses
-        networkInterfaceId: z
-            .string({ error: 'Network Interface is required.' })
-            .min(1),
+        // IP addresses. Left out, the bridge is picked with the storage.
+        networkInterfaceId: z.string().optional(),
         vlanTag: vlanTagSchema,
-        addressesIpv4Count: z.coerce.number().min(0).max(100).optional(),
-        addressesIpv6Count: z.coerce.number().min(0).max(100).optional(),
+        addressesIpv4Count: filledNumber(
+            z
+                .number({ error: required })
+                .int('Must be a whole number')
+                .min(0, 'Must be 0 or more')
+                .max(100, 'Must be at most 100')
+        ),
+        addressesIpv6Count: filledNumber(
+            z
+                .number({ error: required })
+                .int('Must be a whole number')
+                .min(0, 'Must be 0 or more')
+                .max(100, 'Must be at most 100')
+        ),
         addresses: z.array(z.string()).optional(),
 
         // Server creation options
@@ -122,26 +204,30 @@ export const serverSchema = z
             .record(z.string(), z.string().optional())
             .optional(),
         shouldStartOnCompletion: z.boolean(),
+
+        // Form state only, never sent: the image picker's group, the preset
+        // the sizes came from, and whether the node is the panel's own pick.
+        imageGroupId: z.string().optional(),
+        presetUuid: z.string().optional(),
+        nodeAuto: z.boolean().optional(),
     })
     .superRefine((data, ctx) => {
         if (data.shouldCreateVm && !data.deferredOsSelection) {
             if (!data.accountPassword) {
                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
+                    code: 'custom',
                     path: ['accountPassword'],
-                    message: 'Password is required.',
+                    message: required,
                 })
             }
             if (!data.imageUuid) {
                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
+                    code: 'custom',
                     path: ['imageUuid'],
-                    message: 'An operating system is required.',
+                    message: required,
                 })
             }
         }
-
-        // Allow zero addresses; no additional validation required here.
     })
 
 // The admin ServerController is served under both the panel (`/api/admin`) and
@@ -187,6 +273,55 @@ export const serverQueries = {
             queryKey: [...serverQueries.details(), id] as const,
             queryFn: () => getServer(id!),
             enabled: id != null,
+        }),
+}
+
+const statisticsRoute =
+    StatisticController['/api/admin/servers/{server}/statistics']
+const resourcesRoute =
+    ResourceController['/api/admin/servers/{server}/resources']
+
+/**
+ * A server's usage history and disk use through the admin API, for the admin
+ * overview's Usage tray. The client endpoints serve the same data but refuse
+ * an administrator who may only read servers. Same signatures as the client
+ * `serverQueries.statistics` and `.resources`, so the tray takes either.
+ */
+export const serverUsageQueries = {
+    statistics: (
+        uuid: string,
+        from: TimeRange,
+        consolidator: ConsolidatorFn = 'AVERAGE'
+    ) =>
+        queryOptions({
+            queryKey: [
+                ...serverQueries.all(),
+                uuid,
+                'statistics',
+                from,
+                consolidator,
+            ] as const,
+            queryFn: async (): Promise<ServerTimepointData[]> => {
+                const { data } = await apiFetch<DataResponse<unknown[]>>(
+                    statisticsRoute(uuid),
+                    { params: { from, consolidator } }
+                )
+
+                return data.map(rawDataToServerTimepointData)
+            },
+        }),
+    resources: (uuid: string) =>
+        queryOptions({
+            queryKey: [...serverQueries.all(), uuid, 'resources'] as const,
+            queryFn: async (): Promise<ServerResources> =>
+                rawDataToServerResources(
+                    (
+                        await apiFetch<DataResponse<unknown>>(
+                            resourcesRoute(uuid)
+                        )
+                    ).data
+                ),
+            refetchInterval: 60000,
         }),
 }
 
@@ -248,7 +383,9 @@ export const createServer = async ({
                     name,
                     hostname,
                     node_id: Number(nodeId),
-                    storage_id: Number(storageId),
+                    // Left out (not 0) so the panel picks the node's storage
+                    // and bridge itself; see ServerPlacementResolver.
+                    storage_id: storageId ? Number(storageId) : undefined,
                     user_id: Number(userId),
                     vmid: vmid ? Number(vmid) : undefined,
                     limits: {
@@ -269,7 +406,9 @@ export const createServer = async ({
                             count: backupCount,
                             size: backupSize,
                         },
-                        network_interface_id: Number(networkInterfaceId),
+                        network_interface_id: networkInterfaceId
+                            ? Number(networkInterfaceId)
+                            : undefined,
                         vlan_tag: vlanTag,
                         addresses_ipv4_count: addressesIpv4Count,
                         addresses_ipv6_count: addressesIpv6Count,

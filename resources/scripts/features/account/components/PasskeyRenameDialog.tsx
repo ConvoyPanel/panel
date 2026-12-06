@@ -18,7 +18,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -70,9 +69,6 @@ const PasskeyRenameDialog = () => {
                     <ResponsiveDialogTitle className={'truncate'}>
                         Rename {passkey?.name}
                     </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        Change the name of this passkey.
-                    </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
@@ -83,12 +79,12 @@ const PasskeyRenameDialog = () => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Confirm</FormButton>
+                            <FormButton>Rename</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

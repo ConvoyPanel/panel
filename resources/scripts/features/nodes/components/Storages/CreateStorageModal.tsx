@@ -18,16 +18,18 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import {
     Field,
     FieldContent,
     FieldDescription,
+    FieldGroup,
     FieldLabel,
     FieldTitle,
 } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm } from '@/components/ui/Forms'
+import { InputForm, LimitField } from '@/components/ui/Forms'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/RadioGroup'
 import {
     ResponsiveDialog,
@@ -69,9 +71,7 @@ const StorageChoice = ({ storage }: { storage: StorageProxmox }) => {
             <Field orientation={'horizontal'}>
                 <RadioGroupItem id={id} value={storage.name} />
                 <FieldContent>
-                    <FieldTitle className={'font-mono'}>
-                        {storage.name}
-                    </FieldTitle>
+                    <FieldTitle>{storage.name}</FieldTitle>
                     <FieldDescription>
                         {fmt(storage.total)}
                         {contentSummary(storage) &&
@@ -127,7 +127,8 @@ const CreateStorageModal = () => {
         defaultValues: {
             displayName: '',
             description: '',
-            reservedBytes: '',
+            // Off: no headroom (LimitField's off value).
+            reservedBytes: null as number | string | null,
         },
     })
 
@@ -159,10 +160,10 @@ const CreateStorageModal = () => {
             form.reset()
             setPicked(null)
             setOpen(false)
-            toast.add({ title: 'Storage registered', type: 'success' })
+            toast.add({ title: 'Storage added', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({ title: 'Couldn’t add the storage.', type: 'error' })
             throw e
         }
     }
@@ -193,10 +194,11 @@ const CreateStorageModal = () => {
                                  */
                                 <SimpleEmptyState
                                     className={'py-6'}
+                                    illustration={'none'}
                                     icon={IconPlugConnectedX}
-                                    title={'Node unreachable'}
+                                    title={'Couldn’t reach this node'}
                                     description={
-                                        'Convoy could not reach this node, so it cannot list what storage it has.'
+                                        'Check that the node is online, then try again.'
                                     }
                                 />
                             ) : isLoading ? (
@@ -218,19 +220,18 @@ const CreateStorageModal = () => {
                                 reported?.length ? (
                                     <SimpleEmptyState
                                         className={'py-6'}
+                                        illustration={'none'}
                                         icon={IconDatabase}
-                                        title={'Nothing left to add'}
-                                        description={
-                                            'Every storage Proxmox reports on this node is already registered with Convoy.'
-                                        }
+                                        title={'Every storage is added'}
                                     />
                                 ) : (
                                     <SimpleEmptyState
                                         className={'py-6'}
+                                        illustration={'none'}
                                         icon={IconDatabase}
                                         title={'No storage on this node'}
                                         description={
-                                            'Proxmox reported none. Create the storage in Proxmox first and it will show up here.'
+                                            'Create a storage in Proxmox first.'
                                         }
                                     />
                                 )
@@ -252,35 +253,38 @@ const CreateStorageModal = () => {
                             )}
 
                             {picked && (
-                                <div className={'space-y-2'}>
+                                <FieldGroup>
                                     <InputForm
                                         name={'displayName'}
                                         label={'Display name'}
-                                        description={
-                                            'Optional. Shown instead of the Proxmox name.'
-                                        }
+                                        placeholder={picked}
                                     />
                                     <InputForm
                                         name={'description'}
                                         label={'Description'}
                                     />
-                                    <InputForm
-                                        name={'reservedBytes'}
-                                        label={'Reserved headroom (MiB)'}
-                                        description={
-                                            'Free space Convoy will never allocate into. Leave blank for none.'
-                                        }
-                                    />
-                                </div>
+                                    <CardContent variant={'flush'}>
+                                        <LimitField
+                                            name={'reservedBytes'}
+                                            label={'Reserved headroom'}
+                                            suffix={'MiB'}
+                                            offLabel={'None'}
+                                            offValue={null}
+                                            min={0}
+                                        />
+                                    </CardContent>
+                                </FieldGroup>
                             )}
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter>
+                        <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'}>Cancel</Button>
+                                    <Button variant={'ghost'} type={'button'}>
+                                        Cancel
+                                    </Button>
                                 }
                             />
-                            <FormButton disabled={!picked}>Add</FormButton>
+                            <FormButton disabled={!picked}>Add storage</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

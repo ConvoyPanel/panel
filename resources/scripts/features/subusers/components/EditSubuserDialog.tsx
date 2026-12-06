@@ -53,7 +53,7 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
             close()
         } catch (error) {
             handleFormErrors(error, form.setError)
-            toast.add({ title: 'Failed to update access', type: 'error' })
+            toast.add({ title: "Couldn't update access", type: 'error' })
         }
     }
 
@@ -76,7 +76,7 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

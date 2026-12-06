@@ -15,8 +15,10 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { CardContent } from '@/components/ui/Card'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm } from '@/components/ui/Forms'
+import { InputForm, LimitField } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -54,7 +56,8 @@ const EditStorageModal = () => {
             description: '',
             name: '',
             size: '',
-            reservedBytes: '',
+            // Off: no headroom (LimitField's off value).
+            reservedBytes: null as number | string | null,
         },
     })
 
@@ -69,7 +72,7 @@ const EditStorageModal = () => {
             reservedBytes:
                 storage.reservedBytes != null
                     ? (storage.reservedBytes / 1024 / 1024).toString()
-                    : '',
+                    : null,
         })
     }, [storage])
 
@@ -109,7 +112,7 @@ const EditStorageModal = () => {
             toast.add({ title: 'Storage updated', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({ title: 'Couldn’t save the storage.', type: 'error' })
             throw e
         }
     }
@@ -118,44 +121,55 @@ const EditStorageModal = () => {
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        Editing {storage?.displayName ?? storage?.name}
-                    </ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Edit storage</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm
-                                name={'displayName'}
-                                label={'Display Name'}
-                            />
-                            <InputForm
-                                name={'description'}
-                                label={'Description'}
-                            />
-                            <InputForm
-                                name={'name'}
-                                label={'Name'}
-                                autoComplete={'off'}
-                            />
-                            <InputForm name={'size'} label={'Size (MiB)'} />
-                            <InputForm
-                                name={'reservedBytes'}
-                                label={'Reserved headroom (MiB)'}
-                                description={
-                                    'Free space Convoy will never allocate into. Leave blank for none.'
-                                }
-                            />
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <InputForm
+                                    name={'displayName'}
+                                    label={'Display name'}
+                                    placeholder={storage?.name}
+                                />
+                                <InputForm
+                                    name={'description'}
+                                    label={'Description'}
+                                />
+                                <div className={'grid grid-cols-2 gap-3'}>
+                                    <InputForm
+                                        name={'name'}
+                                        label={'Proxmox ID'}
+                                        autoComplete={'off'}
+                                    />
+                                    <InputForm
+                                        name={'size'}
+                                        label={'Size'}
+                                        type={'number'}
+                                        suffix={'MiB'}
+                                    />
+                                </div>
+                                <CardContent variant={'flush'}>
+                                    <LimitField
+                                        name={'reservedBytes'}
+                                        label={'Reserved headroom'}
+                                        suffix={'MiB'}
+                                        offLabel={'None'}
+                                        offValue={null}
+                                        min={0}
+                                    />
+                                </CardContent>
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Save</FormButton>
+                            <FormButton>Save changes</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

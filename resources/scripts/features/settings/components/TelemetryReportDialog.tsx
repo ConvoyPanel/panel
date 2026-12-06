@@ -26,7 +26,9 @@ const TelemetryReportDialog = ({ open, onOpenChange }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody>
-                    {isLoading && <Skeleton className={'h-96'} />}
+                    {isLoading && (
+                        <Skeleton className={'rounded-card h-96'} />
+                    )}
                     {isError && (
                         <p className={'text-muted-foreground text-sm'}>
                             Couldn't build the report.
@@ -35,10 +37,10 @@ const TelemetryReportDialog = ({ open, onOpenChange }: Props) => {
                     {report && (
                         <pre
                             className={
-                                'bg-muted max-h-[60vh] overflow-auto rounded-md p-3 font-mono text-xs'
+                                'bg-tray rounded-card shadow-tray max-h-[60vh] overflow-auto p-3 font-mono text-xs'
                             }
                         >
-                            {JSON.stringify(report, null, 4)}
+                            {JSON.stringify(report, null, 2)}
                         </pre>
                     )}
                 </ResponsiveDialogBody>

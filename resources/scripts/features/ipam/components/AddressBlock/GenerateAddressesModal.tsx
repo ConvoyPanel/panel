@@ -4,20 +4,18 @@ import {
 } from '@/features/ipam/blocks/addresses/api.ts'
 import { addressBlockQueries } from '@/features/ipam/blocks/api.ts'
 import { addressCapacity } from '@/features/ipam/capacity.ts'
+import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import { AddressBlock } from '@/types/address-block.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
-import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import {
     ResponsiveDialog,
-    ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
     ResponsiveDialogDescription,
@@ -34,13 +32,10 @@ interface Props {
 }
 
 /**
- * Generating a block's addresses, with what actually happens on screen.
- *
- * The old control was a bare "Generate IPs" button that fired on click and toasted
- * `createdCount`. `GeneratedAddressesData` also reports `remaining`, `isComplete` and `sparse`,
- * and dropping those three made the action lie in both directions: a large block writes one batch
- * per click with nothing saying thousands are left, and a sparse block — which is minted on
- * demand and has nothing to generate — reported "Generated 0 addresses", which reads as failure.
+ * Generating a block's addresses. The result toast reports `remaining`, since
+ * a large block is written one batch per run, and a sparse block says it has
+ * nothing to generate rather than "Generated 0 addresses", which reads as a
+ * failure.
  */
 const GenerateAddressesModal = ({ block, mutate }: Props) => {
     const [open, setOpen] = useState(false)
@@ -78,7 +73,7 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
                 toast.add({
                     title: 'Nothing to generate',
                     description:
-                        'This block is minted on demand — addresses are created as they are allocated.',
+                        'Addresses in this block are created as they are assigned.',
                     type: 'info',
                 })
 
@@ -88,13 +83,13 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
             toast.add({
                 title: `Generated ${result.createdCount.toLocaleString()} addresses`,
                 description: result.isComplete
-                    ? 'Every address in this block now exists.'
-                    : `${result.remaining.toLocaleString()} left — run it again to continue.`,
+                    ? undefined
+                    : `${result.remaining.toLocaleString()} left. Generate again to continue.`,
                 type: 'success',
             })
         },
         onError: () => {
-            toast.add({ title: 'Failed to generate addresses', type: 'error' })
+            toast.add({ title: "Couldn't generate addresses", type: 'error' })
         },
     })
 
@@ -102,18 +97,13 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
         return null
     }
 
-    const cidr = `${block.baseIp}/${block.prefixLengthFrom}`
     const nothingToDo = view.isSparse || view.ungenerated < 1
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
-                    <Button
-                        variant={'outline'}
-                        icon={<IconPlus className={'size-4'} />}
-                        disabled={nothingToDo}
-                    >
+                    <Button variant={'outline'} disabled={nothingToDo}>
                         Generate addresses
                     </Button>
                 }
@@ -124,71 +114,22 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
                         Generate addresses
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Create the address rows this block can hand out.
+                        Generating creates the{' '}
+                        {view.ungenerated.toLocaleString()} addresses{' '}
+                        {blockCidr(block)} doesn't have yet. The network,
+                        broadcast and gateway addresses are created reserved.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                    <p className={'text-sm'}>
-                        <span className={'font-mono'}>{cidr}</span> handed out
-                        as{' '}
-                        <span className={'font-mono'}>
-                            /{block.prefixLengthTo}
-                        </span>{' '}
-                        covers{' '}
-                        <b>{(view.total ?? 0).toLocaleString()} addresses</b>.{' '}
-                        {view.total === view.ungenerated
-                            ? 'None exist yet.'
-                            : `${(view.total! - view.ungenerated).toLocaleString()} exist so far.`}
-                    </p>
-                    <Alert>
-                        <AlertDescription>
-                            Addresses are written in batches, so a block this
-                            size may need more than one run. Each run reports
-                            how many are left.
-                        </AlertDescription>
-                    </Alert>
-                    <dl className={'grid grid-cols-3 gap-3'}>
-                        <div className={'flex flex-col-reverse'}>
-                            <dt className={'text-muted-foreground text-xs'}>
-                                Covers
-                            </dt>
-                            <dd className={'font-mono text-sm'}>
-                                {(view.total ?? 0).toLocaleString()}
-                            </dd>
-                        </div>
-                        <div className={'flex flex-col-reverse'}>
-                            <dt className={'text-muted-foreground text-xs'}>
-                                To create
-                            </dt>
-                            <dd className={'font-mono text-sm'}>
-                                {view.ungenerated.toLocaleString()}
-                            </dd>
-                        </div>
-                        <div className={'flex flex-col-reverse'}>
-                            <dt className={'text-muted-foreground text-xs'}>
-                                Gateway
-                            </dt>
-                            <dd className={'font-mono text-sm'}>
-                                {block.gateway ?? '—'}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p className={'text-muted-foreground text-xs'}>
-                        The network, broadcast and gateway addresses are created
-                        reserved — they exist so nothing else can take them, and
-                        they cannot be released.
-                    </p>
-                </ResponsiveDialogBody>
-                <ResponsiveDialogFooter className={'sm:mt-4'}>
+                <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
                         render={
-                            <Button variant={'outline'} type={'button'}>
+                            <Button variant={'ghost'} type={'button'}>
                                 Cancel
                             </Button>
                         }
                     />
                     <Button onClick={() => trigger()} loading={isPending}>
-                        Generate
+                        Generate addresses
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

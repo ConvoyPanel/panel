@@ -173,7 +173,7 @@ const BACKEND_LABELS: Record<string, string> = {
 const BACKEND_HINTS: Record<string, string> = {
     dir: 'Local to this node. Stores everything as files, so it can hold any content type.',
     btrfs: 'Local to this node. File-based, with cheap snapshots.',
-    lvm: 'Local block storage. Disk images only — no ISOs or backups.',
+    lvm: 'Local block storage. Disk images only, no ISOs or backups.',
     lvmthin:
         'Local block storage. Allocates on write, so guests can be promised more than the pool holds.',
     zfspool: 'Local to this node. Allocates on write, with cheap snapshots.',
@@ -185,7 +185,7 @@ const BACKEND_HINTS: Record<string, string> = {
     iscsidirect: 'Raw LUNs from a SAN, used without LVM on top.',
     cephfs: 'Ceph filesystem, shared across the cluster. Holds ISOs and backups too.',
     rbd: 'Ceph block storage, shared across the cluster. Disk images only.',
-    pbs: 'A Proxmox Backup Server. Backups only, deduplicated — it stores far less than the backups add up to.',
+    pbs: 'A Proxmox Backup Server. Backups only, deduplicated, so it stores far less than the backups add up to.',
     esxi: 'An ESXi datastore, for importing existing VMs.',
 }
 

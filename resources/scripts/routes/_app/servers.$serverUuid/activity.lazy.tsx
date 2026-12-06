@@ -4,6 +4,7 @@ import usePagination from '@/hooks/use-pagination.ts'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Heading from '@/components/ui/Typography/Heading.tsx'
 
 const ServerActivity = () => {
@@ -14,8 +15,17 @@ const ServerActivity = () => {
         serverAuditQueries.list(serverUuid, { page })
     )
 
+    // Nothing recorded on this server yet: the empty state is the page
+    // (Empty board).
+    if (data && data.pagination.total === 0) {
+        return (
+            <SimpleEmptyState page illustration={'log'} title={'No activity'} />
+        )
+    }
+
+    // The same column and rows as the admin audit log (Audit board).
     return (
-        <>
+        <div className={'mx-auto flex w-full max-w-[880px] flex-col gap-5'}>
             <Heading>Activity</Heading>
             <AuditFeed
                 data={data}
@@ -25,7 +35,7 @@ const ServerActivity = () => {
                 page={page}
                 onPageChange={setPage}
             />
-        </>
+        </div>
     )
 }
 

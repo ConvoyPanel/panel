@@ -1,7 +1,15 @@
 import { cn } from '@/utils'
-import { Key, ReactNode } from 'react'
+import { clsx } from 'clsx'
+import { Key, ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 import {
+    CardContent,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
+import {
+    Table,
     TableBody,
     TableCell,
     TableHead,
@@ -10,54 +18,49 @@ import {
 } from '@/components/ui/Table'
 
 /**
- * A table that is the card, rather than a table inside one.
- *
- * Half a dozen cards had each arrived at this shape on their own — storage
- * consumers, node storages, a user's servers, the admin nodes tile, a server's
- * disks — and each re-derived the same details: `CardContent` unpadded so the
- * rows can bleed, `pl-4` on the first cell and `pr-4` on the last to meet the
- * card's own padding, `[&_tr:last-child]:border-0` so the list doesn't close
- * with a rule, `hover:bg-transparent` on the header row. Re-deriving that is
- * how one card ends up with a tinted header strip and a bordered inset while
- * its neighbour has neither.
+ * A list of records as a tray's content: the column labels in the tray, the
+ * rows in the white card under them, and an optional text footer in the tray.
+ * It goes straight inside `Card`, not inside a `CardContent`.
  *
  * What the component decides, so a call site cannot get it wrong:
  *
- *  - **No frame.** The card is the frame. No inset border, no fill behind the
- *    header — a header band belongs to a page-sized table, not to a card.
+ *  - **Labels are the tray's label row**, 13px muted on the grey, not a band
+ *    inside the card. A tray has a title row or a label row, never both: give
+ *    a titled table `title`, and the title takes the first column's label
+ *    (the Dashboard board's Nodes card).
+ *  - **Rows are 48px, divided by hairlines**, values in ink. Secondary text
+ *    sets `text-muted-foreground` on its column.
  *  - **Columns hug their content**, and exactly one takes the slack (the last,
- *    unless a column says `fill`). Without that, an auto table spreads four
- *    short values across the whole card and a row stops reading as one record.
- *    A single-column table gets an empty spacer instead, so its values stay
- *    left rather than centring themselves across the card.
- *  - **The header row appears only if a labelled column has company.** A lone
- *    column of addresses under the word "Address" is the band that made the old
- *    IPAM card top-heavy; a column tells you what it is once it has a
- *    neighbour to be told apart from.
- *  - **It scrolls rather than overhangs.** Machine values don't wrap, and four
- *    columns of them outrun a phone-width card.
+ *    unless a column says `fill`). A single-column table gets an empty spacer
+ *    so its values stay left rather than centring across the card.
+ *  - **The label row appears only when it says something**: a title, or a
+ *    labelled column with a neighbour. A lone column of addresses under the
+ *    word "Address" is a band that says nothing.
+ *  - **It scrolls rather than overhangs.** Labels and rows scroll sideways
+ *    together inside the tray.
  *
  * @example
- * <CardContent className={'p-0'}>
+ * <Card>
  *     <CardTable
- *         caption={'IP addresses allocated to this server'}
- *         rows={addresses}
- *         rowKey={address => address.id}
+ *         title={'Nodes'}
+ *         caption={'Nodes and their allocation'}
+ *         rows={nodes}
+ *         rowKey={node => node.id}
  *         columns={columns}
  *         footer={<><p>Gateway 203.0.113.1</p><p>5 of 7</p></>}
  *     />
- * </CardContent>
+ * </Card>
  */
 export interface CardTableColumn<T> {
     key: string
-    /** Column label. Omit for a column that names itself — a chip, an action. */
+    /** Column label. Omit for a column that names itself: a chip, an action. */
     header?: ReactNode
     /** Takes the row's leftover width. Defaults to the last column. */
     fill?: boolean
     align?: 'left' | 'right'
     /** Classes for this column's body cells. */
     className?: string
-    /** Classes for this column's header cell, where they must differ. */
+    /** Classes for this column's label cell, where they must differ. */
     headerClassName?: string
     cell: (row: T) => ReactNode
 }
@@ -68,22 +71,98 @@ interface Props<T> {
     rowKey: (row: T) => Key
     /** Names the table for screen readers. Required: a table is not a layout. */
     caption: string
-    /** Replaces the table when there are no rows. */
+    /**
+     * The tray's title, set in the first column's label cell (14/20, ink) with
+     * the other labels on the same line.
+     */
+    title?: ReactNode
+    /** Replaces the rows, in the white card, when there are none. */
     empty?: ReactNode
-    /** A muted strip closing the table — shared facts on the left, a count on
-     *  the right. Two children lay themselves out; one sits on the left. */
+    /**
+     * Text in the tray under the card: shared facts on the left, a count on
+     * the right. Two children lay themselves out; one sits on the left. For
+     * an action, put a `CardFooter` after the table instead.
+     */
     footer?: ReactNode
     /**
-     * A Tailwind `max-h-*` for the body, past which the rows scroll under a
-     * sticky header (`max-h-72` is about five rows).
+     * A Tailwind `max-h-*` for the table, past which the rows scroll under
+     * sticky labels (`max-h-72` is about five rows).
      *
      * For a card that sits beside something editable: without it every extra
-     * row pushes its neighbour down the page. A card that is free to grow — an
-     * overview tile showing the first few of a longer list — should cut the
-     * list instead and link out, rather than hide rows behind a scrollbar.
+     * row pushes its neighbour down the page. A card that is free to grow
+     * should cut the list instead and link out.
      */
     maxHeight?: string
+    /**
+     * Fill the tray's height when a grid row stretches it beside a taller
+     * card: the rows share out the spare height, as `CardContent
+     * variant='rows'` does, instead of leaving grey under the table. A row
+     * grows to 72px at most (1.5 times its 48px); past that the rest stays
+     * white under the last row.
+     */
+    stretch?: boolean
     className?: string
+}
+
+/** A stretched row grows to 1.5 times its 48px and no further. */
+const GROWN_ROW = 72
+
+/**
+ * The least spare height worth a white space of its own under the rows: it
+ * carries the card's 8px bottom corners. Less than that the rows take too.
+ * The filler appears at 12px and goes at 8px, so a pixel of rounding cannot
+ * flip it back and forth.
+ */
+const SPARE_ON = 12
+const SPARE_OFF = 8
+
+/**
+ * Whether a stretched table's rows have reached their cap, so the rest of the
+ * spare height goes to an empty row under them.
+ *
+ * A table cannot cap its rows in CSS: it hands spare height to its rows with
+ * no notion of a maximum, and `max-height` on a row does nothing. So the
+ * table measures itself whenever its box changes size. Uncapped, the rows
+ * share the spare height and the first one says whether they passed the cap;
+ * capped, the rows are 72px and the filler's height says whether there is
+ * still enough left over for it.
+ */
+const useCappedRows = (enabled: boolean, rowCount: number) => {
+    const tableRef = useRef<HTMLTableElement>(null)
+    const [capped, setCapped] = useState(false)
+
+    useLayoutEffect(() => {
+        const table = tableRef.current
+        const container = table?.parentElement
+
+        if (!enabled || !table || !container || rowCount === 0) {
+            setCapped(false)
+
+            return
+        }
+
+        const measure = () => {
+            const body = table.tBodies[0]
+            const filler = body?.querySelector<HTMLElement>(
+                '[data-slot=table-filler]'
+            )
+
+            if (filler) {
+                setCapped(filler.offsetHeight >= SPARE_OFF)
+            } else if (body?.rows[0]) {
+                setCapped(
+                    body.rows[0].offsetHeight > GROWN_ROW + SPARE_ON / rowCount
+                )
+            }
+        }
+
+        const observer = new ResizeObserver(measure)
+        observer.observe(container)
+
+        return () => observer.disconnect()
+    }, [enabled, rowCount, capped])
+
+    return { tableRef, capped: enabled && capped }
 }
 
 const CardTable = <T,>({
@@ -91,15 +170,13 @@ const CardTable = <T,>({
     columns,
     rowKey,
     caption,
+    title,
     empty,
     footer,
     maxHeight,
+    stretch = false,
     className,
 }: Props<T>) => {
-    if (rows.length === 0 && empty) {
-        return <div className={'px-4 pb-4'}>{empty}</div>
-    }
-
     const declaredFill = columns.findIndex(column => column.fill)
     const fill =
         declaredFill >= 0
@@ -108,114 +185,126 @@ const CardTable = <T,>({
               ? columns.length - 1
               : -1
 
-    // The first and last cells meet the card's `p-4`; the rest are spaced from
-    // each other. A single column is both first and last, so the two apply.
-    const padding = (index: number) =>
-        cn(
-            'px-3',
-            index === 0 && 'pl-4',
-            index === columns.length - 1 && fill >= 0 && 'pr-4'
-        )
-
-    // One column needs no header: there is nothing to tell it apart from, and
-    // the card's own title already says what these are. Labels start earning
-    // their row at two.
+    // One unlabelled column needs no label row: the tray's title already says
+    // what these are. Labels start earning their row at two, or with a title.
     const labelled =
-        columns.length > 1 &&
-        columns.some(column => column.header !== undefined)
+        title !== undefined ||
+        (columns.length > 1 &&
+            columns.some(column => column.header !== undefined))
+
+    const footerStrip = footer && <CardFooter>{footer}</CardFooter>
+
+    const { tableRef, capped } = useCappedRows(stretch, rows.length)
+
+    if (rows.length === 0 && empty) {
+        return (
+            <>
+                {title !== undefined && (
+                    <CardHeader>
+                        <CardTitle>{title}</CardTitle>
+                    </CardHeader>
+                )}
+                <CardContent>{empty}</CardContent>
+                {footerStrip}
+            </>
+        )
+    }
+
+    const width = (index: number) => (index === fill ? 'w-full' : 'w-px')
 
     return (
         <>
-            {/* One box scrolls in both directions: a sticky header sticks to
-                its own scrolling ancestor, so a second nested container would
-                capture it and never move. `scroll-fade-b` alone — the mask
-                applies to the sticky header too, and a top fade would dissolve
-                it as the rows pass under. */}
-            <div
+            <Table
+                ref={tableRef}
+                variant={'tray'}
+                // A title row is the tray's 36px title row: 8px above the
+                // title rather than the label row's 6px.
                 className={cn(
-                    'overflow-x-auto',
-                    // One fade per box: each `scroll-fade-*` sets the same mask
-                    // property, so a second would replace the first rather than
-                    // add to it. The capped card takes the vertical one, since
-                    // that is the scroll it is capped for.
-                    maxHeight
-                        ? [
-                              'scroll-fade-b overflow-y-auto overscroll-contain',
-                              maxHeight,
-                          ]
-                        : 'scroll-fade-r',
+                    title !== undefined && '[&>thead>tr>th]:pt-2',
+                    stretch && 'h-full'
+                )}
+                containerClassName={cn(
+                    maxHeight && [
+                        'overflow-y-auto overscroll-contain',
+                        maxHeight,
+                    ],
+                    stretch && 'flex-1',
                     className
                 )}
             >
-                <table className={'w-full caption-bottom border-t text-sm'}>
-                    <caption className={'sr-only'}>{caption}</caption>
-                    {labelled && (
-                        <TableHeader>
-                            <TableRow className={'hover:bg-transparent'}>
-                                {columns.map((column, index) => (
-                                    <TableHead
-                                        key={column.key}
-                                        className={cn(
-                                            'h-8 text-xs whitespace-nowrap',
-                                            padding(index),
-                                            index === fill ? 'w-full' : 'w-px',
-                                            column.align === 'right' &&
-                                                'text-right',
-                                            /* Opaque, or the rows show through
-                                               it — `bg-card`, so it still reads
-                                               as no fill at all. A collapsed
-                                               border under a sticky cell is
-                                               dropped mid-scroll in Chromium,
-                                               so the rule is drawn instead. */
-                                            maxHeight &&
-                                                'bg-card after:bg-border sticky top-0 z-10 after:absolute after:inset-x-0 after:bottom-0 after:h-px',
-                                            column.headerClassName
-                                        )}
-                                    >
-                                        {column.header}
-                                    </TableHead>
-                                ))}
-                                {fill < 0 && <th className={'w-full'} />}
-                            </TableRow>
-                        </TableHeader>
+                <caption className={'sr-only'}>{caption}</caption>
+                {labelled && (
+                    <TableHeader>
+                        <TableRow>
+                            {columns.map((column, index) => (
+                                <TableHead
+                                    key={column.key}
+                                    className={clsx(
+                                        width(index),
+                                        column.align === 'right' &&
+                                            'text-right',
+                                        // Sticky labels are glass tinted with
+                                        // the tray's grey: at rest they match
+                                        // the tray, and rows scrolling under
+                                        // them frost instead of showing
+                                        // through.
+                                        maxHeight &&
+                                            'bg-tray/70 sticky top-0 z-10 backdrop-blur-[18px] backdrop-saturate-170',
+                                        column.headerClassName
+                                    )}
+                                >
+                                    {index === 0 && title !== undefined ? (
+                                        <span
+                                            className={
+                                                'text-foreground text-sm font-medium'
+                                            }
+                                        >
+                                            {title}
+                                        </span>
+                                    ) : (
+                                        column.header
+                                    )}
+                                </TableHead>
+                            ))}
+                            {fill < 0 && <th className={'w-full'} />}
+                        </TableRow>
+                    </TableHeader>
+                )}
+                <TableBody>
+                    {rows.map(row => (
+                        <TableRow key={rowKey(row)}>
+                            {columns.map((column, index) => (
+                                <TableCell
+                                    key={column.key}
+                                    className={cn(
+                                        width(index),
+                                        column.align === 'right' &&
+                                            'text-right',
+                                        capped && 'h-[4.5rem]',
+                                        column.className
+                                    )}
+                                >
+                                    {column.cell(row)}
+                                </TableCell>
+                            ))}
+                            {/* Nothing to fill with: an empty cell takes the
+                                slack so a one-column table stays a column. */}
+                            {fill < 0 && <td className={'w-full'} />}
+                        </TableRow>
+                    ))}
+                    {/* The spare height past the rows' cap: the card goes on
+                        under the last row, its edge and corners drawn here. */}
+                    {capped && (
+                        <tr aria-hidden data-slot={'table-filler'}>
+                            <td
+                                colSpan={columns.length + (fill < 0 ? 1 : 0)}
+                                className={'pointer-events-none p-0'}
+                            />
+                        </tr>
                     )}
-                    <TableBody>
-                        {rows.map(row => (
-                            <TableRow key={rowKey(row)}>
-                                {columns.map((column, index) => (
-                                    <TableCell
-                                        key={column.key}
-                                        className={cn(
-                                            'py-3',
-                                            padding(index),
-                                            index === fill ? 'w-full' : 'w-px',
-                                            column.align === 'right' &&
-                                                'text-right',
-                                            column.className
-                                        )}
-                                    >
-                                        {column.cell(row)}
-                                    </TableCell>
-                                ))}
-                                {/* Nothing to fill with: an empty cell takes
-                                    the slack so a one-column table stays a
-                                    column rather than a centred smear. */}
-                                {fill < 0 && <td className={'w-full'} />}
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </table>
-            </div>
-
-            {footer && (
-                <div
-                    className={
-                        'text-muted-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-4 py-3 text-xs'
-                    }
-                >
-                    {footer}
-                </div>
-            )}
+                </TableBody>
+            </Table>
+            {footerStrip}
         </>
     )
 }

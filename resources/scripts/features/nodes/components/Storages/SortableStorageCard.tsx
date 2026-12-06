@@ -4,7 +4,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { IconGripVertical } from '@tabler/icons-react'
 
-import { badgeVariants } from '@/components/ui/Badge.tsx'
+import { Tag } from '@/components/ui/Badge'
 
 interface Props {
     storage: NodeStorage
@@ -31,9 +31,9 @@ const SortableStorageCard = ({ storage, isOverlay = false }: Props) => {
     return (
         <li
             className={cn(
-                'relative flex flex-col rounded-lg border bg-card py-2 pl-7 pr-2 text-card-foreground shadow select-none',
+                'rounded-card shadow-card bg-card text-card-foreground relative flex min-h-12 cursor-grab touch-none items-center gap-2.5 py-2 pr-4 pl-3 select-none active:cursor-grabbing',
                 isOverlay && 'z-10',
-                isDragging && 'opacity-50 brightness-50'
+                isDragging && 'opacity-50'
             )}
             ref={setNodeRef}
             style={style}
@@ -41,33 +41,23 @@ const SortableStorageCard = ({ storage, isOverlay = false }: Props) => {
             {...listeners}
         >
             <IconGripVertical
-                className={
-                    'absolute left-1 top-1/2 shrink-0 -translate-y-1/2 text-muted-foreground'
-                }
-                stroke={1.5}
+                aria-hidden
+                className={'text-faint size-4 shrink-0'}
+                stroke={1.75}
             />
-            <div className={'flex items-center'}>
-                <p className={'inline truncate font-semibold'}>
-                    {storage?.displayName ?? storage.name}
-                </p>
-                {storage.displayName && (
-                    <span
-                        className={cn(
-                            'shrink-0 ml-1.5 inline-flex align-middle tracking-tight',
-                            badgeVariants({
-                                variant: 'secondary',
-                            })
-                        )}
-                    >
-                        {storage.name}
+            <div className={'flex min-w-0 flex-1 flex-col'}>
+                <span className={'flex min-w-0 items-center gap-2'}>
+                    <span className={'truncate font-medium'}>
+                        {storage.displayName ?? storage.name}
+                    </span>
+                    {storage.displayName && <Tag>{storage.name}</Tag>}
+                </span>
+                {storage.description && (
+                    <span className={'text-hint text-muted-foreground truncate'}>
+                        {storage.description}
                     </span>
                 )}
             </div>
-            {storage.description && (
-                <p className={'text-ellipsis text-sm text-muted-foreground'}>
-                    {storage.description}
-                </p>
-            )}
         </li>
     )
 }

@@ -44,7 +44,7 @@ const DeleteStorageModal = () => {
                 toast.add({ title: 'Storage deleted', type: 'success' })
                 close()
             } catch (e) {
-                toast.add({ title: 'Deletion failed', type: 'error' })
+                toast.add({ title: 'Couldn’t delete the storage.', type: 'error' })
                 throw e
             }
         }
@@ -55,16 +55,16 @@ const DeleteStorageModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {storage?.displayName ?? storage?.name}
+                        Delete {storage?.displayName ?? storage?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this storage? This will
-                        not delete the data on the storage.
+                        Deleting this storage only removes it from Convoy. The
+                        data on it stays on the node.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogFooter className={'mt-4'}>
+                <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         autoFocus
@@ -72,7 +72,7 @@ const DeleteStorageModal = () => {
                         variant={'destructive'}
                         onClick={() => storage && submit(storage)}
                     >
-                        Delete
+                        Delete storage
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

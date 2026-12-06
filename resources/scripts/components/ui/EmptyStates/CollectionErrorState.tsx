@@ -1,4 +1,3 @@
-import { IconAlertTriangle } from '@tabler/icons-react'
 import { ComponentProps } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -19,7 +18,7 @@ const CollectionErrorState = ({
 }: Props) => (
     <SimpleEmptyState
         {...props}
-        icon={IconAlertTriangle}
+        illustration={'alert'}
         title={title}
         description={description}
         action={

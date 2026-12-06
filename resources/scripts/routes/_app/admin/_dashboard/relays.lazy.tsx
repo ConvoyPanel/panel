@@ -5,24 +5,35 @@ import RelayDialog, {
 } from '@/features/anchors/components/RelayDialog.tsx'
 import type { Relay } from '@/features/anchors/types.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
-import { IconBroadcast, IconPlus } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
+import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
-import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
+
+const lastSeen = (relay: Relay) =>
+    relay.lastSeenAt
+        ? formatDistanceToNowStrict(new Date(relay.lastSeenAt), {
+              addSuffix: true,
+          })
+        : 'Never'
 
 const Relays = () => {
     const { data, isLoading } = useRelays({ perPage: 100 })
@@ -39,17 +50,19 @@ const Relays = () => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to delete relay'),
+                title: getApiErrorMessage(e, 'Couldn’t delete the relay.'),
                 type: 'error',
             }),
     })
 
     const confirmAndDelete = async (relay: Relay) => {
         const confirmed = await confirm({
-            title: 'Delete relay',
-            description: `Delete ${relay.name}? The relay stops working once it is deleted.`,
-            confirmText: 'Delete',
-            cancelText: 'Cancel',
+            title: `Delete ${relay.name}?`,
+            description:
+                relay.nodesCount > 0
+                    ? `Deleting this relay stops console sessions through it for ${relay.nodesCount === 1 ? 'the node' : `the ${relay.nodesCount} nodes`} that use it.`
+                    : 'Deleting this relay removes it from Convoy.',
+            confirmText: 'Delete relay',
             confirmButton: { variant: 'destructive' },
         })
 
@@ -59,40 +72,47 @@ const Relays = () => {
     const columns: CardTableColumn<Relay>[] = [
         {
             key: 'name',
-            header: 'Relay',
-            fill: true,
+            header: 'Name',
             cell: relay => (
-                <div className={'flex min-w-0 flex-col'}>
-                    <button
-                        type={'button'}
-                        className={
-                            'truncate text-left font-medium hover:underline'
-                        }
-                        onClick={() => setTarget({ mode: 'edit', relay })}
-                    >
-                        {relay.name}
-                    </button>
-                    {relay.publicUrl && (
-                        <p
-                            className={
-                                'text-muted-foreground truncate font-mono text-xs'
-                            }
-                        >
-                            {relay.publicUrl}
-                        </p>
-                    )}
-                </div>
+                <button
+                    type={'button'}
+                    className={
+                        'text-foreground max-w-64 truncate text-left font-medium underline-offset-4 hover:underline'
+                    }
+                    onClick={() => setTarget({ mode: 'edit', relay })}
+                >
+                    {relay.name}
+                </button>
             ),
+        },
+        {
+            key: 'url',
+            header: 'Public URL',
+            fill: true,
+            className: 'text-muted-foreground hidden max-w-0 truncate @2xl:table-cell',
+            headerClassName: 'hidden @2xl:table-cell',
+            cell: relay => relay.publicUrl,
         },
         {
             key: 'status',
             header: 'Status',
+            className: 'text-muted-foreground',
             cell: relay => <AnchorStatusCell anchor={relay} />,
+        },
+        {
+            key: 'lastSeen',
+            header: 'Last seen',
+            className:
+                'text-muted-foreground hidden whitespace-nowrap @xl:table-cell',
+            headerClassName: 'hidden @xl:table-cell',
+            cell: lastSeen,
         },
         {
             key: 'nodes',
             header: 'Nodes',
             align: 'right',
+            className: 'hidden tabular-nums @xl:table-cell',
+            headerClassName: 'hidden @xl:table-cell',
             cell: relay => relay.nodesCount,
         },
         {
@@ -112,6 +132,7 @@ const Relays = () => {
                     >
                         Install command
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndDelete(relay)}
@@ -129,33 +150,38 @@ const Relays = () => {
         </Button>
     )
 
+    const relays = data?.items ?? []
+
     return (
         <>
-            <Heading>Relays</Heading>
-            <PageToolbar actions={addButton} />
-            {isLoading ? (
-                <Skeleton className={'h-64'} />
+            {/* No relays at all: the empty state is the page (Empty board). */}
+            {!isLoading && relays.length === 0 ? (
+                <SimpleEmptyState
+                    page
+                    illustration={'link'}
+                    title={'No relays'}
+                    description={
+                        'Add a relay for nodes that browsers can’t reach.'
+                    }
+                    action={addButton}
+                />
             ) : (
-                <Card>
-                    <CardContent className={'p-0'}>
-                        <CardTable
-                            caption={'Relays'}
-                            rows={data?.items ?? []}
-                            rowKey={relay => String(relay.id)}
-                            columns={columns}
-                            empty={
-                                <SimpleEmptyState
-                                    icon={IconBroadcast}
-                                    title={'No relays'}
-                                    description={
-                                        'A relay carries console sessions for nodes that browsers cannot reach directly.'
-                                    }
-                                    action={addButton}
-                                />
-                            }
-                        />
-                    </CardContent>
-                </Card>
+                <>
+                    <Heading>Relays</Heading>
+                    <PageToolbar actions={addButton} />
+                    {isLoading ? (
+                        <Skeleton className={'rounded-tray h-40'} />
+                    ) : (
+                        <Card>
+                            <CardTable
+                                caption={'Relays'}
+                                rows={relays}
+                                rowKey={relay => String(relay.id)}
+                                columns={columns}
+                            />
+                        </Card>
+                    )}
+                </>
             )}
 
             <RelayDialog target={target} setTarget={setTarget} />

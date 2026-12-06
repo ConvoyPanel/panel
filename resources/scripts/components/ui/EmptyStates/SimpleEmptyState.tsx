@@ -1,3 +1,4 @@
+import { cn } from '@/utils'
 import { ComponentProps, ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
@@ -10,40 +11,105 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from '@/components/ui/Empty'
+import { EmptyArt, type IsoSceneName } from '@/components/ui/Illustrations'
 
 interface Props extends ComponentProps<'div'> {
-    icon: TablerIcon
+    /**
+     * Only drawn with `illustration={'none'}`, as a small tile: the
+     * illustration is the empty state's picture everywhere else.
+     */
+    icon?: TablerIcon
+    /**
+     * The isometric scene above the heading. Pick the one for what is
+     * missing, so empty states don't all look alike:
+     *
+     * - `server`: servers, unmanaged guests
+     * - `node`: nodes
+     * - `backup`: backups
+     * - `storage`: storage pools, disks and devices
+     * - `disc`: ISOs, images, an empty drive
+     * - `key`: SSH keys, API tokens and keys
+     * - `shield`: firewall, roles
+     * - `network`: addresses, block groups, interfaces
+     * - `people`: users, sharing
+     * - `link`: webhooks, relays
+     * - `log`: activity, audit log, deliveries
+     * - `migrate`: nowhere to move a server to
+     * - `template`: presets
+     * - `terminal`: provisioner scripts
+     *
+     * `stack` (the default) for anything else that is not there yet,
+     * `search` for a search or filter that matched nothing, `alert` for a
+     * list that failed to load. `none` for a small inline empty that should
+     * not carry a picture. All of them are in `components/ui/Illustrations`.
+     */
+    illustration?: IsoSceneName | 'none'
+    /** The message, as a heading: "No backups". */
     title: string
+    /** One line with the next action: "Create a backup of this server." */
     description?: string
+    /** 34px buttons, primary first. */
     action?: ReactNode
+    /**
+     * The whole page is this empty state (Empty board): it fills the content
+     * area and centres in it, and its heading is the page's `h1`, since a page
+     * whose subject is empty has no title above it. Leave the `Heading` and
+     * the toolbar out when you pass it.
+     */
+    page?: boolean
+    /**
+     * Renders the title as a heading of this level without changing the
+     * layout, for an empty state that is the page's only title but sits in a
+     * card (an auth screen's expired link). `page` implies 1.
+     */
+    headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
 }
 
 /**
- * Thin abstraction over the shadcn Empty primitive so callers keep passing
- * `{ icon, title, description, action }` and inherit the latest empty-state
- * styling without recomposing every usage.
+ * The empty state as one component: illustration, heading, one line, actions.
+ * See `components/ui/Empty`.
  */
 const SimpleEmptyState = ({
     icon: Icon,
+    illustration = 'stack',
     title,
     description,
     action,
+    page = false,
+    headingLevel = page ? 1 : undefined,
+    className,
     ...props
-}: Props) => {
-    return (
-        <Empty {...props}>
-            <EmptyHeader>
+}: Props) => (
+    <Empty
+        className={cn(
+            // The content area's height: the 52px top bar, the panel's 8px
+            // bottom margin and the column's 24px and 32px padding. The space
+            // under the content lifts it above the middle, to where the Empty
+            // board puts it.
+            page && 'min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
+            className
+        )}
+        {...props}
+    >
+        {illustration !== 'none' ? (
+            <EmptyMedia>
+                <EmptyArt name={illustration} />
+            </EmptyMedia>
+        ) : (
+            Icon && (
                 <EmptyMedia variant={'icon'}>
                     <Icon />
                 </EmptyMedia>
-                <EmptyTitle>{title}</EmptyTitle>
-                {description && (
-                    <EmptyDescription>{description}</EmptyDescription>
-                )}
-            </EmptyHeader>
-            {action && <EmptyContent>{action}</EmptyContent>}
-        </Empty>
-    )
-}
+            )
+        )}
+        <EmptyHeader>
+            <EmptyTitle as={headingLevel ? `h${headingLevel}` : 'div'}>
+                {title}
+            </EmptyTitle>
+            {description && <EmptyDescription>{description}</EmptyDescription>}
+        </EmptyHeader>
+        {action && <EmptyContent>{action}</EmptyContent>}
+    </Empty>
+)
 
 export default SimpleEmptyState

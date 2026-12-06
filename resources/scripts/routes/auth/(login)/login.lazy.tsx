@@ -19,6 +19,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import { toast } from '@/components/ui/Toast'
@@ -93,62 +94,65 @@ const Login = () => {
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
-                    <CardContent className={'grid gap-4'}>
+                    <CardContent className={'flex flex-col gap-5'}>
                         {providers.length > 0 && (
-                            <div className={'grid gap-4'}>
+                            <div className={'flex flex-col gap-5'}>
                                 {/* Providers sit above the fields: an account
                                     that signs in through one should not have to
                                     read past a form it can never submit. */}
                                 <OAuthProviderButtons redirectTo={redirect} />
                                 <div
                                     className={
-                                        'text-muted-foreground flex items-center gap-3 text-xs uppercase'
+                                        'text-hint text-faint flex items-center gap-3'
                                     }
                                 >
                                     <span
-                                        className={'bg-border h-px flex-1'}
+                                        className={'bg-hairline h-px flex-1'}
                                         aria-hidden
                                     />
                                     or
                                     <span
-                                        className={'bg-border h-px flex-1'}
+                                        className={'bg-hairline h-px flex-1'}
                                         aria-hidden
                                     />
                                 </div>
                             </div>
                         )}
-                        <InputForm
-                            name={'email'}
-                            label={'Email'}
-                            type={'email'}
-                            placeholder={'you@example.com'}
-                            autoComplete={PASSKEY_AUTOFILL_AUTOCOMPLETE}
-                        />
-                        <InputForm
-                            name={'password'}
-                            label={'Password'}
-                            type={'password'}
-                            autoComplete={'current-password'}
-                            labelAction={
-                                passwordResetsEnabled() && (
-                                    <Link
-                                        to={'/auth/forgot-password'}
-                                        className={
-                                            'text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline'
-                                        }
-                                    >
-                                        Forgot password?
-                                    </Link>
-                                )
-                            }
-                        />
-                    </CardContent>
-                    {/* The action band the rest of the app uses. It holds two
-                        things, not four: the original stacked the submit, a
-                        divider, the passkey button and every provider in here,
-                        which made the tinted region taller than the fields. */}
-                    <CardFooter className={'flex-col items-stretch gap-2'}>
+                        <FieldGroup>
+                            <InputForm
+                                name={'email'}
+                                label={'Email'}
+                                type={'email'}
+                                placeholder={'you@example.com'}
+                                autoComplete={PASSKEY_AUTOFILL_AUTOCOMPLETE}
+                            />
+                            <InputForm
+                                name={'password'}
+                                label={'Password'}
+                                type={'password'}
+                                autoComplete={'current-password'}
+                                labelAction={
+                                    passwordResetsEnabled() && (
+                                        <Link
+                                            to={'/auth/forgot-password'}
+                                            className={
+                                                'text-hint text-muted-foreground hover:text-foreground underline-offset-4 hover:underline'
+                                            }
+                                        >
+                                            Forgot password?
+                                        </Link>
+                                    )
+                                }
+                            />
+                        </FieldGroup>
+                        {/* In the white card, not the tray footer: the footer
+                            sizes its buttons for a tray (28px), and this is the
+                            page's one primary, at 34px. */}
                         <FormButton className={'w-full'}>Sign in</FormButton>
+                    </CardContent>
+                    {/* The repair path for passkeys, which the email field
+                        already offers through autofill. */}
+                    <CardFooter>
                         <LoginWithPasskeyButton redirectTo={redirect} />
                     </CardFooter>
                 </form>

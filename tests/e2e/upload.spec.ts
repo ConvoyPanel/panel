@@ -34,20 +34,21 @@ const recordOffsets = (page: Page) => {
     return offsets
 }
 
+/** Images → the group's name opens its sheet → the image's name opens its versions dialog. */
 const openVersions = async (page: Page) => {
     await page.goto('/admin/images')
-    await page.getByText(UPLOAD_GROUP, { exact: true }).click()
+    await page.getByRole('button', { name: UPLOAD_GROUP, exact: true }).click()
 
-    await page
-        .getByRole('dialog')
-        .locator('div')
-        .filter({ has: page.getByRole('heading', { name: UPLOAD_IMAGE }) })
-        .getByRole('button', { name: 'Open image actions' })
-        .last()
-        .click()
-    await page.getByRole('menuitem', { name: 'Versions' }).click()
+    const sheet = page.getByRole('dialog', { name: UPLOAD_GROUP, exact: true })
+    await sheet.getByRole('button', { name: UPLOAD_IMAGE, exact: true }).click()
 
-    return page.getByRole('dialog')
+    const dialog = page.getByRole('dialog', {
+        name: `${UPLOAD_IMAGE} versions`,
+        exact: true,
+    })
+    await expect(dialog).toBeVisible()
+
+    return dialog
 }
 
 test('a 48 MiB image goes up in three chunks, then is finalized', async ({

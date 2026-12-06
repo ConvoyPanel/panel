@@ -25,17 +25,17 @@ test.describe('against a live Proxmox node', { tag: '@live' }, () => {
 
     test('the seeded node is reachable from the panel', async ({ page }) => {
         await page.goto('/admin/nodes')
-        await expect(
-            page
-                .getByRole('link', {
-                    name: process.env.PROXMOX_NODE_NAME ?? /.+/,
-                })
-                .first()
-        ).toBeVisible()
+
+        // The list links each node by its display name (DevNodeSeeder calls it
+        // "Dev Proxmox", not PROXMOX_NODE_NAME), so find the row by its FQDN.
+        const row = page
+            .getByRole('row')
+            .filter({ hasText: process.env.PROXMOX_FQDN! })
+        await expect(row.getByRole('link')).toBeVisible()
     })
 
-    // TODO: Admin → Unmanaged Guests lists a VM created on the node outside Convoy;
-    // adopting it assigns an owner and it shows up on that user's dashboard.
+    // TODO: Admin → Unmanaged guests lists a VM created on the node outside Convoy;
+    // its row's Adopt button assigns an owner and it shows up on that user's dashboard.
     test.fixme('adopts an unmanaged guest', async () => {})
 
     // TODO: Admin → Servers → a server → Migration offers the other cluster members;
