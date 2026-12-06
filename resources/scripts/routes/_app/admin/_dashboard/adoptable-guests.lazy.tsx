@@ -151,7 +151,13 @@ const AdoptableGuestsIndex = () => {
     // Nothing to adopt and every node answered: the empty state is the page.
     // With a node that didn't answer, the list stays up to say so.
     if (data && guests.length === 0 && unreachable.length === 0) {
-        return <SimpleEmptyState page title={'No unmanaged guests'} />
+        return (
+            <SimpleEmptyState
+                page
+                illustration={'server'}
+                title={'No unmanaged guests'}
+            />
+        )
     }
 
     /*

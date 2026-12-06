@@ -12,7 +12,9 @@ const UserApiKeys = () => {
     // The account has issued none: the empty state is the page (Empty
     // board). An admin cannot issue one for it, so there is no action.
     if (keys && keys.length === 0) {
-        return <SimpleEmptyState page title={'No API keys'} />
+        return (
+            <SimpleEmptyState page illustration={'key'} title={'No API keys'} />
+        )
     }
 
     return (

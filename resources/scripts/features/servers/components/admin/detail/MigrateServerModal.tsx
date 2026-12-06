@@ -257,6 +257,7 @@ const MigrateServerModal = ({ server }: Props) => {
                         <SimpleEmptyState
                             className={'py-6'}
                             icon={IconServer2}
+                            illustration={'migrate'}
                             title={'Nowhere to migrate to'}
                             description={plan.emptyReason}
                         />

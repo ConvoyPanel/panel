@@ -51,6 +51,7 @@ const BackupView = () => {
             return (
                 <SimpleEmptyState
                     page
+                    illustration={'backup'}
                     title='Backups aren’t enabled'
                     description='Your administrator can add backup slots to this server.'
                 />
@@ -61,6 +62,7 @@ const BackupView = () => {
             return (
                 <SimpleEmptyState
                     page
+                    illustration={'backup'}
                     title='Backups are unavailable'
                     description='This server’s node has no backup storage. Your administrator can add one.'
                 />
@@ -70,6 +72,7 @@ const BackupView = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'backup'}
                 title='No backups'
                 description='Create a backup of this server.'
                 action={create}

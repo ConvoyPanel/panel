@@ -204,6 +204,7 @@ const NodesIndex = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'node'}
                 title='No nodes'
                 description='Add a Proxmox host to run servers on.'
                 action={addNode}

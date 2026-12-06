@@ -129,7 +129,9 @@ const Dashboard = () => {
     // No servers at all: the empty state is the page, with no title over it
     // (Empty board). A client cannot create one, so there is no next action.
     if (data && data.pagination.total === 0 && !tableProps.query) {
-        return <SimpleEmptyState page title='No servers' />
+        return (
+            <SimpleEmptyState page illustration={'server'} title='No servers' />
+        )
     }
 
     return (

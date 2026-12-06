@@ -18,7 +18,9 @@ const ServerActivity = () => {
     // Nothing recorded on this server yet: the empty state is the page
     // (Empty board).
     if (data && data.pagination.total === 0) {
-        return <SimpleEmptyState page title={'No activity'} />
+        return (
+            <SimpleEmptyState page illustration={'log'} title={'No activity'} />
+        )
     }
 
     // The same column and rows as the admin audit log (Audit board).

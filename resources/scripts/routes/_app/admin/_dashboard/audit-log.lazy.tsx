@@ -54,7 +54,9 @@ const AdminAuditLog = () => {
 
     // Nothing recorded at all: the empty state is the page (Empty board).
     if (data && data.pagination.total === 0 && area === 'all') {
-        return <SimpleEmptyState page title={'No activity'} />
+        return (
+            <SimpleEmptyState page illustration={'log'} title={'No activity'} />
+        )
     }
 
     // One column of events, narrower than the content area (Audit board).

@@ -123,6 +123,7 @@ const NodeServers = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'server'}
                 title={'No servers'}
                 description={'Create a server on this node.'}
                 action={<NewServerButton />}

@@ -199,6 +199,7 @@ const ServersIndex = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'server'}
                 title='No servers'
                 description='Create a server on one of your nodes.'
                 action={<NewServerButton />}

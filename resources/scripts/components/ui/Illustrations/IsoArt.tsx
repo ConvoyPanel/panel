@@ -3,23 +3,30 @@ import { ComponentProps } from 'react'
 
 /*
  * Isometric line art for empty states, ported from the Empty board's
- * generator (`iso()` in its renderVals). A scene is built from rounded slabs:
- * each slab gets a shaded side (the visible half of its outline, shaded from
- * light to dark as the face turns away), a white top, and a grey outline.
- * A ghost slab is a dashed outline only: the thing that is missing.
+ * generator (`iso()` in its renderVals). A scene is built from solids: each
+ * gets shaded sides (shaded from light to dark as a side turns away), a
+ * white top, and a grey outline.
+ *
+ * `slab` is the board's rounded box. `extrude` pushes any flat outline up
+ * into a solid, concave or with holes: a key, a shield, a glyph raised on a
+ * tile. `line` and `path` draw marks on a face: a groove, a vent, a seam.
  *
  * Colours are CSS variables on the <svg>, so the art follows the theme. Only
  * for empty states: Eric rejected it next to live data.
  */
 
-type Point3 = [number, number, number]
+/** A point on the ground (x, y). */
+export type Point2 = [number, number]
+
+export type Point3 = [number, number, number]
 
 interface Shape {
     d: string
     fill: string
     stroke: string
     strokeWidth: number
-    dash?: string
+    /** `d` has holes: later subpaths cut out of the first. */
+    evenOdd?: boolean
 }
 
 export interface IsoScene {
@@ -36,8 +43,31 @@ export type IsoSlab = (
     w: number,
     d: number,
     h: number,
-    r: number,
-    ghost?: boolean
+    r: number
+) => void
+
+export interface IsoExtrudeOptions {
+    /** Outlines cut out of the shape, through its whole height. */
+    holes?: Point2[][]
+    /**
+     * Picks the edges where one solid was split into parts, to draw the parts
+     * at different points in the order (two links that pass over and under
+     * each other). Those edges get no side and no outline.
+     */
+    cut?: (a: Point2, b: Point2) => boolean
+    /** The top's fill. White by default. */
+    top?: string
+}
+
+/**
+ * Pushes a flat outline up into a solid, from `z` to `z + h`. The outline is
+ * any simple polygon; curves are given as points.
+ */
+export type IsoExtrude = (
+    outline: Point2[],
+    z: number,
+    h: number,
+    options?: IsoExtrudeOptions
 ) => void
 
 export type IsoLine = (
@@ -47,116 +77,301 @@ export type IsoLine = (
     strokeWidth?: number
 ) => void
 
+export interface IsoPathOptions {
+    close?: boolean
+    /** The ink by default. */
+    stroke?: string
+    strokeWidth?: number
+}
+
+/** A polyline through scene points (a polygon when closed): a mark on a face. */
+export type IsoPath = (points: Point3[], options?: IsoPathOptions) => void
+
+/** What a scene draws with. */
+export interface IsoDraw {
+    slab: IsoSlab
+    extrude: IsoExtrude
+    line: IsoLine
+    path: IsoPath
+}
+
 const INK = 'var(--iso-ink)'
-const GHOST = 'var(--iso-ghost)'
 const TOP = 'var(--iso-top)'
 
 /** The side's shade, `t` from 0 (facing the light) to 1 (turned away). */
 const shade = (t: number) =>
     `color-mix(in srgb, var(--iso-side-dark) ${(t * 100).toFixed(1)}%, var(--iso-side-light))`
 
+/** The shade of a face whose normal points along (nx, ny) on the ground. */
+const tone = (nx: number, ny: number) => {
+    const t = Math.min(1, Math.max(0, Math.atan2(ny, nx) / (Math.PI / 2)))
+    return t * t * (3 - 2 * t)
+}
+
 /**
- * Builds a scene at scale `k`. `build` calls `slab` and `line` with
- * coordinates in the scene's own units (x right-down, y left-down, z up).
+ * Twice an outline's signed area: positive when each edge's normal (dy, -dx)
+ * points out of it, as for `outline` and `circle`.
+ */
+const area2 = (pts: Point2[]) =>
+    pts.reduce((sum, a, i) => {
+        const b = pts[(i + 1) % pts.length]
+        return sum + a[0] * b[1] - b[0] * a[1]
+    }, 0)
+
+/** Where a point lands across the screen (screen x is u times a constant). */
+const across = (p: Point2) => p[0] - p[1]
+
+/** A rounded rectangle on the ground, as points. */
+const outline = (x: number, y: number, w: number, d: number, r: number) => {
+    const N = 12
+    const out: Point2[] = []
+    const corners: Array<[number, number, number]> = [
+        [x + w - r, y + r, 270],
+        [x + w - r, y + d - r, 0],
+        [x + r, y + d - r, 90],
+        [x + r, y + r, 180],
+    ]
+    corners.forEach(([cx, cy, a0]) => {
+        for (let i = 0; i <= N; i++) {
+            const a = ((a0 + (90 * i) / N) * Math.PI) / 180
+            out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])
+        }
+    })
+    return out
+}
+
+interface Wall {
+    a: Point2
+    b: Point2
+    /** The outward normal, not normalised. */
+    nx: number
+    ny: number
+    cut: boolean
+    visible: boolean
+    loop: number
+    /** Position in its loop. */
+    at: number
+    /** Which unbroken run of visible sides it is in. */
+    run: number
+}
+
+/**
+ * Builds a scene at scale `k`. `build` draws in scene units (x right-down,
+ * y left-down, z up), back to front: a later shape covers an earlier one.
  */
 export const buildIsoScene = (
     k: number,
-    build: (slab: IsoSlab, line: IsoLine) => void
+    build: (draw: IsoDraw) => void
 ): IsoScene => {
-    const raw: Array<Omit<Shape, 'd'> & { pts: number[][]; close: boolean }> =
-        []
+    const raw: Array<
+        Omit<Shape, 'd'> & { subpaths: number[][][]; close: boolean }
+    > = []
     const P = (x: number, y: number, z: number) => [
         (x - y) * 0.866 * k,
         ((x + y) * 0.5 - z) * k,
     ]
+    const Q = (p: Point2, z: number) => P(p[0], p[1], z)
     const add = (
-        pts: number[][],
+        subpaths: number[][][],
         o: {
             close?: boolean
             fill?: string
             stroke?: string
             sw?: number
-            dash?: string
+            evenOdd?: boolean
         }
     ) =>
         raw.push({
-            pts,
+            subpaths,
             close: !!o.close,
             fill: o.fill ?? 'none',
             stroke: o.stroke ?? 'none',
             strokeWidth: o.sw ?? 1.5,
-            dash: o.dash,
+            evenOdd: o.evenOdd,
         })
 
-    const outline = (x: number, y: number, w: number, d: number, r: number) => {
-        const N = 12
-        const out: number[][] = []
-        const corners: Array<[number, number, number]> = [
-            [x + w - r, y + r, 270],
-            [x + w - r, y + d - r, 0],
-            [x + r, y + d - r, 90],
-            [x + r, y + r, 180],
-        ]
-        corners.forEach(([cx, cy, a0]) => {
-            for (let i = 0; i <= N; i++) {
-                const a = ((a0 + (90 * i) / N) * Math.PI) / 180
-                out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])
-            }
+    const extrude: IsoExtrude = (shape, z, h, o = {}) => {
+        const top = z + h
+        // Each loop is turned so every edge's normal (dy, -dx) points out of
+        // the solid: the outline one way round, its holes the other.
+        const loops = [shape, ...(o.holes ?? [])].map((pts, i) => {
+            const list = area2(pts) > 0 === (i === 0) ? pts : [...pts].reverse()
+            return list.filter((p, j) => {
+                const q = list[(j || list.length) - 1]
+                return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9
+            })
         })
-        return out
-    }
-
-    const slab: IsoSlab = (x, y, z, w, d, h, r, ghost) => {
-        const pts = outline(x, y, w, d, r)
-        const run: number[][] = []
-        for (let i = 0; i < pts.length - 1; i++) {
-            const a = pts[i]
-            const b = pts[i + 1]
-            const nx = b[1] - a[1]
-            const ny = a[0] - b[0]
-            // Only the faces turned towards the viewer are drawn.
-            if (nx + ny <= 1e-6) continue
-            let t = Math.min(1, Math.max(0, Math.atan2(ny, nx) / (Math.PI / 2)))
-            t = t * t * (3 - 2 * t)
-            if (!ghost) {
-                add(
-                    [
-                        P(a[0], a[1], z + h),
-                        P(b[0], b[1], z + h),
-                        P(b[0], b[1], z),
-                        P(a[0], a[1], z),
-                    ],
-                    { close: true, fill: shade(t), stroke: shade(t), sw: 0.6 }
+        let runs = 0
+        const walls = loops.map((pts, loop) => {
+            const edges = pts.map((a, i): Wall => {
+                const b = pts[(i + 1) % pts.length]
+                const nx = b[1] - a[1]
+                const ny = a[0] - b[0]
+                const cut = !!o.cut?.(a, b)
+                // A side faces the viewer when it runs right to left.
+                const visible = !cut && across(a) - across(b) > 1e-6
+                return { a, b, nx, ny, cut, visible, loop, at: 0, run: 0 }
+            })
+            // Start where a run of visible sides starts, so a run that wraps
+            // past the first point is still drawn in one piece.
+            const start = Math.max(
+                0,
+                edges.findIndex(
+                    (e, i) =>
+                        e.visible && !edges[(i || edges.length) - 1].visible
                 )
-            }
-            if (!run.length) run.push(a)
-            run.push(b)
+            )
+            const out = [...edges.slice(start), ...edges.slice(0, start)]
+            out.forEach((e, i) => {
+                e.at = i
+                if (e.visible && !out[(i || out.length) - 1].visible) runs++
+                e.run = runs
+            })
+            return out
+        })
+        const prev = (w: Wall) =>
+            walls[w.loop][(w.at || walls[w.loop].length) - 1]
+        const next = (w: Wall) =>
+            walls[w.loop][(w.at + 1) % walls[w.loop].length]
+        // The vertical edge between two sides is part of the silhouette when
+        // one side shows and the other is turned away, at an outside corner
+        // (at an inside corner the solid itself hides it).
+        const silhouette = (e: Wall, f: Wall) =>
+            e.visible !== f.visible &&
+            !e.cut &&
+            !f.cut &&
+            (e.b[0] - e.a[0]) * (f.b[1] - f.a[1]) -
+                (e.b[1] - e.a[1]) * (f.b[0] - f.a[0]) >
+                0
+
+        // Painter's order for the sides: where two overlap across the
+        // screen, the one nearer the viewer (larger x + y at the same
+        // x - y) goes later. Sides that nearly meet are ordered too, as a
+        // side's inked foot reaches past its ends. Sides of one outline never
+        // cross, so there is such an order; ties keep the outline's order.
+        const sides = walls.flat().filter(w => w.visible)
+        const depth = (w: Wall, u: number) => {
+            const [ua, ub] = [across(w.a), across(w.b)]
+            const t = (ua - Math.min(ua, Math.max(ub, u))) / (ua - ub)
+            const [sa, sb] = [w.a[0] + w.a[1], w.b[0] + w.b[1]]
+            return sa + t * (sb - sa)
         }
-        const side = [
-            P(run[0][0], run[0][1], z + h),
-            ...run.map(p => P(p[0], p[1], z)),
-            P(run[run.length - 1][0], run[run.length - 1][1], z + h),
-        ]
-        const top = pts.map(p => P(p[0], p[1], z + h))
-        if (ghost) {
-            add(side, { stroke: GHOST, dash: '3 3.5' })
-            add(top, { close: true, stroke: GHOST, dash: '3 3.5' })
+        const after = sides.map(() => [] as number[])
+        const waiting = sides.map(() => 0)
+        sides.forEach((w, i) =>
+            sides.forEach((v, j) => {
+                // The sides of one run follow each other right to left, so
+                // they never overlap.
+                if (j <= i || w.run === v.run) return
+                const lo = Math.max(across(w.b), across(v.b))
+                const hi = Math.min(across(w.a), across(v.a))
+                if (hi - lo < -1.5) return
+                const d = depth(w, (lo + hi) / 2) - depth(v, (lo + hi) / 2)
+                if (Math.abs(d) < 1e-9) return
+                const [first, then] = d < 0 ? [i, j] : [j, i]
+                after[first].push(then)
+                waiting[then]++
+            })
+        )
+        // Of the sides free to go next, the one that carries on round the
+        // outline goes first, so runs stay whole and their inked feet join.
+        const order: Wall[] = []
+        const ready = sides.map((_, i) => i).filter(i => !waiting[i])
+        while (ready.length) {
+            const prior = order[order.length - 1]
+            const follow = prior
+                ? ready.indexOf(sides.indexOf(next(prior)))
+                : -1
+            const pick =
+                follow >= 0 ? follow : ready.indexOf(Math.min(...ready))
+            const i = ready.splice(pick, 1)[0]
+            order.push(sides[i])
+            for (const j of after[i]) if (--waiting[j] === 0) ready.push(j)
+        }
+        // Should rounding ever leave a loop, the rest go in outline order.
+        for (const w of sides) if (!order.includes(w)) order.push(w)
+
+        // Each side is filled, then its foot is inked. Feet of sides that
+        // follow each other round the outline and in the order are one line,
+        // so the joins stay round; it is drawn before the next side that
+        // could cover it.
+        let ink: number[][] = []
+        let last: Wall | undefined
+        const flush = () => {
+            if (!last) return
+            if (silhouette(last, next(last))) ink.push(Q(last.b, top))
+            add([ink], { stroke: INK })
+            ink = []
+            last = undefined
+        }
+        for (const w of order) {
+            if (last && next(last) !== w) flush()
+            const fill = shade(tone(w.nx, w.ny))
+            add([[Q(w.a, top), Q(w.b, top), Q(w.b, z), Q(w.a, z)]], {
+                close: true,
+                fill,
+                stroke: fill,
+                sw: 0.6,
+            })
+            if (!last) {
+                if (silhouette(prev(w), w)) ink.push(Q(w.a, top))
+                ink.push(Q(w.a, z))
+            }
+            ink.push(Q(w.b, z))
+            last = w
+        }
+        flush()
+
+        // The top goes last: nothing of the same solid can cover it.
+        const tops = loops.map(pts => pts.map(p => Q(p, top)))
+        const fill = o.top ?? TOP
+        if (!walls.some(loop => loop.some(e => e.cut))) {
+            add(tops, { close: true, fill, stroke: INK, evenOdd: true })
             return
         }
-        add(side, { stroke: INK })
-        add(top, { close: true, fill: TOP, stroke: INK })
+        // Split: the fill's own edge closes the seam between the parts, and
+        // the outline skips the cut edges.
+        add(tops, { close: true, fill, stroke: fill, sw: 0.6, evenOdd: true })
+        for (const loop of walls) {
+            const start = loop.findIndex(
+                (e, i) => !e.cut && loop[(i || loop.length) - 1].cut
+            )
+            let run: number[][] = []
+            for (let i = 0; i < loop.length; i++) {
+                const e = loop[(Math.max(0, start) + i) % loop.length]
+                if (e.cut) {
+                    if (run.length) add([run], { stroke: INK })
+                    run = []
+                    continue
+                }
+                if (!run.length) run.push(Q(e.a, top))
+                run.push(Q(e.b, top))
+            }
+            if (run.length) add([run], { stroke: INK })
+        }
     }
 
+    const slab: IsoSlab = (x, y, z, w, d, h, r) =>
+        extrude(outline(x, y, w, d, r), z, h)
+
     const line: IsoLine = (a, b, stroke, sw) =>
-        add([P(a[0], a[1], a[2]), P(b[0], b[1], b[2])], {
+        add([[P(a[0], a[1], a[2]), P(b[0], b[1], b[2])]], {
             stroke: stroke ?? INK,
             sw,
         })
 
-    build(slab, line)
+    const path: IsoPath = (points, o = {}) =>
+        add([points.map(p => P(p[0], p[1], p[2]))], {
+            close: o.close,
+            stroke: o.stroke ?? INK,
+            sw: o.strokeWidth,
+        })
 
-    const xs = raw.flatMap(s => s.pts.map(p => p[0]))
-    const ys = raw.flatMap(s => s.pts.map(p => p[1]))
+    build({ slab, extrude, line, path })
+
+    const all = raw.flatMap(s => s.subpaths.flat())
+    const xs = all.map(p => p[0])
+    const ys = all.map(p => p[1])
     const minX = Math.min(...xs) - 1.5
     const minY = Math.min(...ys) - 1.5
     const width = Math.max(...xs) - minX + 1.5
@@ -166,17 +381,21 @@ export const buildIsoScene = (
         width,
         height,
         viewBox: `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`,
-        shapes: raw.map(({ pts, close, ...shape }) => ({
+        shapes: raw.map(({ subpaths, close, ...shape }) => ({
             ...shape,
-            d:
-                'M' +
-                pts
-                    .map(
-                        p =>
-                            `${(p[0] - minX).toFixed(2)} ${(p[1] - minY).toFixed(2)}`
-                    )
-                    .join('L') +
-                (close ? 'Z' : ''),
+            d: subpaths
+                .map(
+                    pts =>
+                        'M' +
+                        pts
+                            .map(
+                                p =>
+                                    `${(p[0] - minX).toFixed(2)} ${(p[1] - minY).toFixed(2)}`
+                            )
+                            .join('L') +
+                        (close ? 'Z' : '')
+                )
+                .join(''),
         })),
     }
 }
@@ -215,51 +434,533 @@ const IsoArt = ({ scene, scale = 1, className, ...props }: IsoArtProps) => (
                 d={shape.d}
                 style={{ fill: shape.fill, stroke: shape.stroke }}
                 strokeWidth={shape.strokeWidth}
-                strokeDasharray={shape.dash}
                 strokeLinejoin={'round'}
                 strokeLinecap={'round'}
+                fillRule={shape.evenOdd ? 'evenodd' : undefined}
             />
         ))}
     </svg>
 )
 
 /*
- * The scenes empty states use. Built once at module load; they are static.
+ * The scenes empty states use: one object each, told apart by its shape or by
+ * what is cut into or raised on its top. Built once at module load; they are
+ * static. All are drawn at the board's 1.15 and kept to about the footprint
+ * of `stack`, so empty states stay the same size from page to page.
  */
 
-/** Two slabs and a dashed one on top: the thing that is not there yet. */
-const stackScene = buildIsoScene(1.15, slab => {
-    slab(0, 0, 0, 64, 64, 8, 15)
-    slab(0, 0, 13, 64, 64, 8, 15)
-    slab(0, 0, 32, 64, 64, 8, 15, true)
-})
+const K = 1.15
 
-/** A plate with two dashed slabs over it: nothing matched. */
-const searchScene = buildIsoScene(1.15, slab => {
-    slab(-6, -6, -6, 76, 76, 4, 18)
-    slab(0, 0, 7, 64, 64, 8, 15, true)
-    slab(0, 0, 26, 64, 64, 8, 15, true)
-})
+/** Points on an arc round (cx, cy), from `a0` to `a1` degrees, ends included. */
+const arc = (
+    cx: number,
+    cy: number,
+    r: number,
+    a0: number,
+    a1: number,
+    n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 7.5))
+) =>
+    Array.from({ length: n + 1 }, (_, i): Point2 => {
+        const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180
+        return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
+    })
 
-/** Two slabs, the top one's light red: something failed. */
-const alertScene = buildIsoScene(1.15, (slab, line) => {
-    for (const i of [0, 1]) {
-        const z = i * 19
-        slab(0, 0, z, 64, 64, 13, 14)
-        line([12, 64, z + 6.5], [30, 64, z + 6.5])
-        line(
-            [46, 64, z + 6.5],
-            [46.01, 64, z + 6.5],
-            i === 1 ? 'var(--danger)' : 'var(--success)',
-            3.2
+/** A circle on the ground, as points. */
+const circle = (cx: number, cy: number, r: number, n = 48) =>
+    arc(cx, cy, r, 0, 360, n).slice(0, n)
+
+/** Ground points lifted to height `z`. */
+const at = (pts: Point2[], z: number) => pts.map(([x, y]): Point3 => [x, y, z])
+
+/**
+ * Lays a flat drawing on the ground centred on (cx, cy), its u running right
+ * across the screen and v up it (away from the viewer): for glyphs and other
+ * shapes that should face the viewer square on.
+ */
+const facing = (cx: number, cy: number, pts: Point2[]) =>
+    pts.map(
+        ([u, v]): Point2 => [
+            cx + (u - v) * Math.SQRT1_2,
+            cy - (u + v) * Math.SQRT1_2,
+        ]
+    )
+
+/**
+ * Rounds an outline's corners, with one radius for all or one per point.
+ * Points where the outline bends by less than 20 degrees (along a curve) are
+ * left alone, and a radius shrinks to fit short edges.
+ */
+const rounded = (pts: Point2[], r: number | number[]) =>
+    pts.flatMap((v, i): Point2[] => {
+        const radius = typeof r === 'number' ? r : r[i]
+        const a = pts[(i || pts.length) - 1]
+        const b = pts[(i + 1) % pts.length]
+        const l1 = Math.hypot(v[0] - a[0], v[1] - a[1])
+        const l2 = Math.hypot(b[0] - v[0], b[1] - v[1])
+        const d1 = [(v[0] - a[0]) / l1, (v[1] - a[1]) / l1]
+        const d2 = [(b[0] - v[0]) / l2, (b[1] - v[1]) / l2]
+        const turn = Math.acos(
+            Math.min(1, Math.max(-1, d1[0] * d2[0] + d1[1] * d2[1]))
         )
+        if (!radius || turn < Math.PI / 9) return [v]
+        const t = Math.min(radius * Math.tan(turn / 2), l1 / 2, l2 / 2)
+        const rr = t / Math.tan(turn / 2)
+        const side = Math.sign(d1[0] * d2[1] - d1[1] * d2[0])
+        const c = [
+            v[0] - d1[0] * t - d1[1] * side * rr,
+            v[1] - d1[1] * t + d1[0] * side * rr,
+        ]
+        const a0 = Math.atan2(v[1] - d1[1] * t - c[1], v[0] - d1[0] * t - c[0])
+        const steps = Math.max(2, Math.ceil(turn / (Math.PI / 24)))
+        return Array.from({ length: steps + 1 }, (_, s): Point2 => {
+            const ang = a0 + (side * turn * s) / steps
+            return [c[0] + rr * Math.cos(ang), c[1] + rr * Math.sin(ang)]
+        })
+    })
+
+/**
+ * The outline of a polyline drawn `hw` wide either side, with round ends and
+ * mitred joins: a glyph's stroke.
+ */
+const band = (poly: Point2[], hw: number) => {
+    const dir = (i: number) => {
+        const [a, b] = [poly[i], poly[i + 1]]
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+        return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
     }
+    const n = poly.length
+    const left: Point2[] = []
+    const right: Point2[] = []
+    poly.forEach((p, i) => {
+        const d0 = dir(Math.max(0, i - 1))
+        const d1 = dir(Math.min(n - 2, i))
+        const m = [-(d0[1] + d1[1]), d0[0] + d1[0]]
+        const ml = Math.hypot(m[0], m[1])
+        const s = hw / ((m[0] / ml) * -d1[1] + (m[1] / ml) * d1[0])
+        left.push([p[0] + (m[0] / ml) * s, p[1] + (m[1] / ml) * s])
+        right.push([p[0] - (m[0] / ml) * s, p[1] - (m[1] / ml) * s])
+    })
+    const deg = (d: number[]) => (Math.atan2(d[1], d[0]) * 180) / Math.PI
+    const [first, end] = [dir(0), dir(n - 2)]
+    const [p0, pn] = [poly[0], poly[n - 1]]
+    return [
+        ...left,
+        ...arc(pn[0], pn[1], hw, deg(end) + 90, deg(end) - 90).slice(1, -1),
+        ...right.reverse(),
+        ...arc(p0[0], p0[1], hw, deg(first) - 90, deg(first) - 270).slice(
+            1,
+            -1
+        ),
+    ]
+}
+
+/** The near half of a convex outline, as an open line: a seam round its sides. */
+const front = (pts: Point2[]) => {
+    const n = pts.length
+    const seen = pts.map((a, i) => across(a) - across(pts[(i + 1) % n]) > 1e-6)
+    const start = seen.findIndex((v, i) => v && !seen[(i || n) - 1])
+    const out = [pts[start]]
+    for (let i = start; seen[i % n] && out.length <= n; i++) {
+        out.push(pts[(i + 1) % n])
+    }
+    return out
+}
+
+/** A status light: a dot on a face. */
+const light = (line: IsoLine, p: Point3, colour = 'var(--success)') =>
+    line(p, [p[0] + 0.01, p[1], p[2]], colour, 3.2)
+
+/**
+ * A round of radius `r` about (cx, cy) with a stem `hw` either side of
+ * y = cy leaving it along +x, the joins rounded with radius `f`: a key's bow,
+ * a magnifier's rim. The outline runs from the stem's near edge (y = cy + hw)
+ * round the far side to its far edge; the caller adds the stem.
+ */
+const bow = (cx: number, cy: number, r: number, hw: number, f: number) => {
+    const fx = cx + Math.sqrt((r + f) ** 2 - (hw + f) ** 2)
+    const a = (Math.atan2(hw + f, fx - cx) * 180) / Math.PI
+    return [
+        ...arc(fx, cy + hw + f, f, 270, 180 + a),
+        ...arc(cx, cy, r, a, 360 - a),
+        ...arc(fx, cy - hw - f, f, 180 - a, 90),
+    ]
+}
+
+/** A tile with a groove round its top: the default. */
+const stackScene = buildIsoScene(K, ({ slab, path }) => {
+    slab(0, 0, 0, 64, 64, 14, 15)
+    path(at(outline(9, 9, 46, 46, 8), 14), { close: true })
+})
+
+/** A magnifying glass lying flat, its handle towards the viewer. */
+const searchScene = buildIsoScene(K, ({ extrude }) => {
+    const rim = bow(0, 0, 30, 7.5, 6)
+    const handle: Point2[] = [
+        [rim[rim.length - 1][0], -7.5],
+        [70, -7.5],
+        [70, 7.5],
+        [rim[0][0], 7.5],
+    ]
+    // Turned so the handle points down and to the right on screen.
+    const [c, s] = [Math.cos(Math.PI / 9), Math.sin(Math.PI / 9)]
+    extrude(
+        rounded([...handle, ...rim], 7.5).map(
+            ([x, y]): Point2 => [x * c - y * s, x * s + y * c]
+        ),
+        0,
+        10,
+        { holes: [circle(0, 0, 20)] }
+    )
+})
+
+/** A warning sign lying flat, a mark raised on it and its light red. */
+const alertScene = buildIsoScene(K, ({ extrude, line }) => {
+    extrude(
+        facing(
+            32,
+            32,
+            rounded(
+                [
+                    [0, 50],
+                    [-46, -28],
+                    [46, -28],
+                ],
+                12
+            )
+        ),
+        0,
+        12
+    )
+    extrude(
+        facing(
+            32,
+            32,
+            rounded(
+                [
+                    [-5, 30],
+                    [5, 30],
+                    [5, 0],
+                    [-5, 0],
+                ],
+                5
+            )
+        ),
+        12,
+        3
+    )
+    extrude(facing(32, 32, circle(0, -12, 5.5, 24)), 12, 3)
+    const [x, y] = facing(32, 32, [[0, -28]])[0]
+    light(line, [x, y, 6], 'var(--danger)')
+})
+
+/** A server: a low, wide unit with vents in its front, its light on. */
+const serverScene = buildIsoScene(K, ({ slab, line }) => {
+    slab(0, 0, 0, 68, 52, 20, 10)
+    for (const x of [14, 19, 24, 29, 34, 39]) line([x, 52, 6], [x, 52, 14])
+    light(line, [54, 52, 10])
+})
+
+/** A node: a tower with three bays, their lights on. */
+const nodeScene = buildIsoScene(K, ({ slab, line }) => {
+    slab(0, 0, 0, 52, 52, 56, 12)
+    for (const z of [13, 27, 41]) {
+        line([12, 52, z], [28, 52, z])
+        light(line, [38, 52, z])
+    }
+})
+
+/** An archive box with its lid on and a hand hole in the side. */
+const backupScene = buildIsoScene(K, ({ slab, path }) => {
+    slab(3, 3, 0, 58, 58, 22, 9)
+    path(
+        rounded(
+            [
+                [25, 8],
+                [39, 8],
+                [39, 14],
+                [25, 14],
+            ],
+            3
+        ).map(([x, z]): Point3 => [x, 61, z]),
+        { close: true }
+    )
+    slab(0, 0, 22, 64, 64, 9, 11)
+})
+
+/** A disk: a drum with seams round it. */
+const storageScene = buildIsoScene(K, ({ slab, path }) => {
+    slab(-8, -8, 0, 80, 80, 30, 40)
+    for (const z of [10, 20]) path(at(front(circle(32, 32, 40, 52)), z))
+})
+
+/** A disc lying flat: the hole, the ring round it and a glint. */
+const discScene = buildIsoScene(K, ({ extrude, path }) => {
+    extrude(circle(32, 32, 40, 64), 0, 6, { holes: [circle(32, 32, 7, 24)] })
+    path(at(circle(32, 32, 15), 6), { close: true })
+    path(at(arc(32, 32, 31, 195, 240), 6), { stroke: 'var(--iso-ghost)' })
+})
+
+/** A key lying flat. */
+const keyScene = buildIsoScene(K, ({ extrude, path }) => {
+    const [cy, hw] = [32, 5]
+    const head = bow(16, cy, 16, hw, 3)
+    // Out along the far edge to the tip, back along the near one past the
+    // teeth, then round the bow.
+    const blade: Point2[] = [
+        [head[head.length - 1][0], cy - hw],
+        [84, cy - hw],
+        [84, cy + hw + 8],
+        [77, cy + hw + 8],
+        [77, cy + hw],
+        [71, cy + hw],
+        [71, cy + hw + 6],
+        [65, cy + hw + 6],
+        [65, cy + hw],
+        [head[0][0], cy + hw],
+    ]
+    extrude(rounded([...blade, ...head], 1.5), 0, 8, {
+        holes: [circle(13, cy, 6.5, 24)],
+    })
+    path([
+        [40, cy, 8],
+        [80, cy, 8],
+    ])
+})
+
+/** A shield lying flat, a tick raised on it. */
+const shieldScene = buildIsoScene(K, ({ extrude }) => {
+    // Each side runs straight down, then curves into the point.
+    const side = Array.from({ length: 13 }, (_, i): Point2 => {
+        const t = i / 12
+        return [34 * (1 - t * t), 12 - 58 * t]
+    })
+    const shape: Point2[] = [
+        [-34, 38],
+        [34, 38],
+        ...side,
+        ...side
+            .slice(0, -1)
+            .reverse()
+            .map(([u, v]): Point2 => [-u, v]),
+    ]
+    const radii = shape.map((_, i) => (i < 2 ? 7 : i === 14 ? 5 : 0))
+    extrude(facing(32, 32, rounded(shape, radii)), 0, 10)
+    extrude(
+        facing(
+            32,
+            32,
+            band(
+                [
+                    [-15, 1],
+                    [-5, -9],
+                    [15, 13],
+                ],
+                4
+            )
+        ),
+        10,
+        3
+    )
+})
+
+/** An address plate: a grid grooved into it, two cells taken. */
+const networkScene = buildIsoScene(K, ({ slab, path }) => {
+    slab(0, 0, 0, 64, 64, 10, 14)
+    for (const c of [64 / 3, 128 / 3]) {
+        path([
+            [c, 5, 10],
+            [c, 59, 10],
+        ])
+        path([
+            [5, c, 10],
+            [59, c, 10],
+        ])
+    }
+    for (const [i, j] of [
+        [2, 0],
+        [1, 1],
+    ]) {
+        slab((i * 64) / 3 + 3.67, (j * 64) / 3 + 3.67, 10, 14, 14, 4, 3)
+    }
+})
+
+/** A coin with a person raised on it. */
+const peopleScene = buildIsoScene(K, ({ slab, extrude }) => {
+    slab(-8, -8, 0, 80, 80, 10, 40)
+    extrude(facing(32, 32, circle(0, 13, 10, 32)), 10, 3)
+    extrude(facing(32, 32, rounded(arc(0, -23, 21, 0, 180), 3)), 10, 3)
+})
+
+/**
+ * Two chain links lying flat, each passing over the other once. Each is cut
+ * along its length into a far and a near half, so the halves can be drawn
+ * in turn: far A, far B, near B, near A.
+ */
+const linkScene = buildIsoScene(K, ({ extrude }) => {
+    const half = (cx: number, near: boolean): Point2[] => {
+        const [first, second] = near ? [cx + 14, cx - 14] : [cx - 14, cx + 14]
+        const a = near ? 0 : 180
+        return [
+            ...arc(first, 32, 16, a, a + 90),
+            ...arc(second, 32, 16, a + 90, a + 180),
+            ...arc(second, 32, 8, a + 180, a + 90),
+            ...arc(first, 32, 8, a + 90, a),
+        ]
+    }
+    const cut = (p: Point2, q: Point2) =>
+        Math.abs(p[1] - 32) < 1e-6 && Math.abs(q[1] - 32) < 1e-6
+    extrude(half(26, false), 0, 8, { cut })
+    extrude(half(58, false), 0, 8, { cut })
+    extrude(half(58, true), 0, 8, { cut })
+    extrude(half(26, true), 0, 8, { cut })
+})
+
+/**
+ * A sheet with lines of text grooved into it, a corner folded over (its top
+ * is the back of the sheet, so it takes the light side's shade).
+ */
+const logScene = buildIsoScene(K, ({ extrude, path }) => {
+    extrude(
+        rounded(
+            [
+                [0, 0],
+                [40, 0],
+                [56, 16],
+                [56, 70],
+                [0, 70],
+            ],
+            4
+        ),
+        0,
+        5
+    )
+    extrude(
+        rounded(
+            [
+                [40, 0],
+                [56, 16],
+                [40, 16],
+            ],
+            1.5
+        ),
+        5,
+        1.5,
+        { top: 'var(--iso-side-light)' }
+    )
+    for (const [y, l] of [
+        [29, 40],
+        [40, 40],
+        [51, 40],
+        [62, 24],
+    ]) {
+        path([
+            [8, y, 5],
+            [8 + l, y, 5],
+        ])
+    }
+})
+
+/** A tile with an arrow raised on it. */
+const migrateScene = buildIsoScene(K, ({ slab, extrude }) => {
+    slab(0, 0, 0, 64, 64, 10, 14)
+    extrude(
+        facing(
+            32,
+            32,
+            rounded(
+                [
+                    [-22, 4.5],
+                    [2, 4.5],
+                    [2, 13],
+                    [22, 0],
+                    [2, -13],
+                    [2, -4.5],
+                    [-22, -4.5],
+                ],
+                1.5
+            )
+        ),
+        10,
+        4
+    )
+})
+
+/** A tile of sliders: three grooves, a knob on each. */
+const templateScene = buildIsoScene(K, ({ slab, path }) => {
+    slab(0, 0, 0, 64, 64, 10, 14)
+    const knobs = [
+        [22, 18],
+        [42, 32],
+        [30, 46],
+    ]
+    for (const [, y] of knobs) {
+        path([
+            [10, y, 10],
+            [54, y, 10],
+        ])
+    }
+    for (const [x, y] of knobs) slab(x - 5, y - 5, 10, 10, 10, 5, 5)
+})
+
+/** A tile with a prompt raised on it. */
+const terminalScene = buildIsoScene(K, ({ slab, extrude }) => {
+    slab(0, 0, 0, 64, 64, 10, 14)
+    extrude(
+        facing(
+            32,
+            32,
+            rounded(
+                [
+                    [-20, 12],
+                    [-12, 12],
+                    [0, 0],
+                    [-12, -12],
+                    [-20, -12],
+                    [-8, 0],
+                ],
+                1.5
+            )
+        ),
+        10,
+        3
+    )
+    extrude(
+        facing(
+            32,
+            32,
+            rounded(
+                [
+                    [4, -12],
+                    [20, -12],
+                    [20, -6],
+                    [4, -6],
+                ],
+                1.5
+            )
+        ),
+        10,
+        3
+    )
 })
 
 export const isoScenes = {
     stack: stackScene,
     search: searchScene,
     alert: alertScene,
+    server: serverScene,
+    node: nodeScene,
+    backup: backupScene,
+    storage: storageScene,
+    disc: discScene,
+    key: keyScene,
+    shield: shieldScene,
+    network: networkScene,
+    people: peopleScene,
+    link: linkScene,
+    log: logScene,
+    migrate: migrateScene,
+    template: templateScene,
+    terminal: terminalScene,
 }
 
 export type IsoSceneName = keyof typeof isoScenes

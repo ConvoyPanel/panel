@@ -228,6 +228,7 @@ const DevicesCard = ({ uuid }: Props) => {
                 ) : rows.length === 0 ? (
                     <SimpleEmptyState
                         icon={IconDatabase}
+                        illustration={'storage'}
                         title={'No devices attached'}
                         description={
                             'This server has no disks or drives on it yet.'

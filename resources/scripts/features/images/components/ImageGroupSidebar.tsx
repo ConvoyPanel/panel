@@ -100,6 +100,7 @@ const ImageGroupSidebar = () => {
                                 ) : (
                                     <CardContent>
                                         <SimpleEmptyState
+                                            illustration={'disc'}
                                             title={'No images'}
                                             description={
                                                 'Add an image to this group.'

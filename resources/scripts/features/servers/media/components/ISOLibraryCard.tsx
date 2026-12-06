@@ -119,6 +119,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                 ) : (
                     <SimpleEmptyState
                         icon={IconDisc}
+                        illustration={'disc'}
                         title={'No media available'}
                         description={
                             'This server’s node has no ISO images available.'

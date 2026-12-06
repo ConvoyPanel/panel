@@ -136,7 +136,13 @@ const UserServers = () => {
 
     // The account owns nothing: the empty state is the page (Empty board).
     if (data && data.pagination.total === 0 && isUnfiltered) {
-        return <SimpleEmptyState page title={'No servers'} />
+        return (
+            <SimpleEmptyState
+                page
+                illustration={'server'}
+                title={'No servers'}
+            />
+        )
     }
 
     return (

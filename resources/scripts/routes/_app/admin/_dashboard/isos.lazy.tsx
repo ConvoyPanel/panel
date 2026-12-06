@@ -157,6 +157,7 @@ function IsoLibrary() {
         return (
             <SimpleEmptyState
                 page
+                illustration={'disc'}
                 title={'No ISOs'}
                 description={'Add an ISO to mount on servers.'}
                 action={<CreateISOModal />}

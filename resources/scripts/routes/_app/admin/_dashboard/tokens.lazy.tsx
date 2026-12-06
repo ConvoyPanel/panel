@@ -205,6 +205,7 @@ const TokensIndex = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'key'}
                 title={'No API tokens'}
                 description={'Create a token to use the application API.'}
                 action={createButton}

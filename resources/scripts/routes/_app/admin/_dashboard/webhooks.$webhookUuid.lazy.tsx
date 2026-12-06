@@ -407,6 +407,7 @@ const WebhookDetail = () => {
                                 <DataTableFilteredEmpty onClear={clearFilters} />
                             ) : (
                                 <SimpleEmptyState
+                                    illustration={'log'}
                                     title={'No deliveries'}
                                     description={
                                         'Send a test to check the URL answers.'

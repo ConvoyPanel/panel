@@ -145,6 +145,7 @@ const ServerPresetsIndex = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'template'}
                     title='No presets'
                     description='Save a preset from the New server form.'
                     action={<NewServerButton />}

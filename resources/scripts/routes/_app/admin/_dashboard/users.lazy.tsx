@@ -214,6 +214,7 @@ const UsersIndex = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'people'}
                     title='No users'
                     description='Add a user to give them access to the panel.'
                     action={addButton}

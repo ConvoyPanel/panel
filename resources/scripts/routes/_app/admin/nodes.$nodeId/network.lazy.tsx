@@ -41,6 +41,7 @@ const NodeNetwork = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'network'}
                     title={'No network interfaces'}
                     description={'Add a network interface on this node.'}
                     action={<CreateNetworkModal />}

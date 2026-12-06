@@ -243,6 +243,7 @@ const FirewallLogCard = ({ uuid }: Props) => {
                             ) : (
                                 <SimpleEmptyState
                                     icon={IconLogs}
+                                    illustration={'shield'}
                                     title={'Nothing logged yet'}
                                     description={
                                         'Packets will appear here as the firewall logs them.'

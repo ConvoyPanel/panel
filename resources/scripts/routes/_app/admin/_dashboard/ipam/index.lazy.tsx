@@ -116,6 +116,7 @@ const IpamIndex = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'network'}
                     title={'No block groups'}
                     description={'Add a block group to hand out addresses.'}
                     action={<CreateBlockGroupModal mutate={mutate} />}

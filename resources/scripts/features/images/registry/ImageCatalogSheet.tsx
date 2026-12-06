@@ -130,6 +130,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                     <Card>
                         <CardContent>
                             <SimpleEmptyState
+                                illustration={'disc'}
                                 title={'No images in this catalogue'}
                             />
                         </CardContent>

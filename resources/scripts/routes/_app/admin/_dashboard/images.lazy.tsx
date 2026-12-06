@@ -121,6 +121,7 @@ const ImagesIndex = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'disc'}
                     title='No images'
                     description='Import images from the catalogue or add an image group.'
                     action={

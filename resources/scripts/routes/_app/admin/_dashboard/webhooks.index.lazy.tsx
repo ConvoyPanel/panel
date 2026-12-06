@@ -169,6 +169,7 @@ const WebhooksIndex = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'link'}
                     title={'No webhooks'}
                     description={'Add a webhook to send panel events to a URL.'}
                     action={addButton}

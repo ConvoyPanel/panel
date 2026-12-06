@@ -165,6 +165,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                         <CardContent>
                             <SimpleEmptyState
                                 icon={IconDatabaseOff}
+                                illustration={'storage'}
                                 title='No attached disks'
                                 description='Add a disk to expand this server’s storage.'
                                 action={addButton}

@@ -101,6 +101,7 @@ const AttachedMediaCard = ({ uuid }: Props) => {
                 ) : (
                     <SimpleEmptyState
                         icon={IconDisc}
+                        illustration={'disc'}
                         title={'Drive is empty'}
                         description={
                             'Mount an image to install an operating system or boot a rescue environment.'

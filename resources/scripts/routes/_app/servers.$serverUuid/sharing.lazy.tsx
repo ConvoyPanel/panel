@@ -145,6 +145,7 @@ const Sharing = () => {
                         empty={
                             <SimpleEmptyState
                                 icon={IconUsers}
+                                illustration={'people'}
                                 title={'Not shared'}
                                 description={'Share this server with someone.'}
                             />

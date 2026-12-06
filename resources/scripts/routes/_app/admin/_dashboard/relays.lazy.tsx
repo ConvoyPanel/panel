@@ -158,6 +158,7 @@ const Relays = () => {
             {!isLoading && relays.length === 0 ? (
                 <SimpleEmptyState
                     page
+                    illustration={'link'}
                     title={'No relays'}
                     description={
                         'Add a relay for nodes that browsers can’t reach.'

@@ -85,6 +85,7 @@ const NodeIpam = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'network'}
                 title={'No block groups'}
                 description={'Attach a block group to this node in IPAM.'}
                 action={

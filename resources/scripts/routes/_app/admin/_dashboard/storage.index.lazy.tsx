@@ -25,6 +25,7 @@ const StorageInventoryPage = () => {
         return (
             <SimpleEmptyState
                 page
+                illustration={'storage'}
                 title={'No storages'}
                 description={'Add a storage on one of your nodes.'}
             />

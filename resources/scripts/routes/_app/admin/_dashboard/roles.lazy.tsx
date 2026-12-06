@@ -185,6 +185,7 @@ const Roles = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'shield'}
                     title={'No roles'}
                     description={
                         canAuthor

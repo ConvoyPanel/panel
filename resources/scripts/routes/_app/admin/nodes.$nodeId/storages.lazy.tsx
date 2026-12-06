@@ -31,6 +31,7 @@ const NodeStorages = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'storage'}
                     title={'No storages'}
                     description={'Add a storage on this node.'}
                     action={<CreateStorageModal />}

@@ -20,10 +20,28 @@ interface Props extends ComponentProps<'div'> {
      */
     icon?: TablerIcon
     /**
-     * The isometric scene above the heading. `stack` (the default) for
-     * something that is not there yet, `search` for a search or filter that
-     * matched nothing, `alert` for a list that failed to load. `none` for a
-     * small inline empty that should not carry a picture.
+     * The isometric scene above the heading. Pick the one for what is
+     * missing, so empty states don't all look alike:
+     *
+     * - `server`: servers, unmanaged guests
+     * - `node`: nodes
+     * - `backup`: backups
+     * - `storage`: storage pools, disks and devices
+     * - `disc`: ISOs, images, an empty drive
+     * - `key`: SSH keys, API tokens and keys
+     * - `shield`: firewall, roles
+     * - `network`: addresses, block groups, interfaces
+     * - `people`: users, sharing
+     * - `link`: webhooks, relays
+     * - `log`: activity, audit log, deliveries
+     * - `migrate`: nowhere to move a server to
+     * - `template`: presets
+     * - `terminal`: provisioner scripts
+     *
+     * `stack` (the default) for anything else that is not there yet,
+     * `search` for a search or filter that matched nothing, `alert` for a
+     * list that failed to load. `none` for a small inline empty that should
+     * not carry a picture. All of them are in `components/ui/Illustrations`.
      */
     illustration?: IsoSceneName | 'none'
     /** The message, as a heading: "No backups". */

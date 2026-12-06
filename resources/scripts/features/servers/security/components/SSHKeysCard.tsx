@@ -195,6 +195,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     ) : (
                         <SimpleEmptyState
                             icon={IconKey}
+                            illustration={'key'}
                             title={'No SSH keys'}
                             description={
                                 'This server has no authorized SSH keys.'

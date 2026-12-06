@@ -161,6 +161,7 @@ const Provisioners = () => {
             <>
                 <SimpleEmptyState
                     page
+                    illustration={'terminal'}
                     title={'No provisioners'}
                     description={'Add a script, then attach it to an image.'}
                     action={addButton}

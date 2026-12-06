@@ -164,6 +164,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             empty={
                 <SimpleEmptyState
                     icon={IconWifiOff}
+                    illustration={'network'}
                     title={'No IP addresses'}
                     description={
                         'This server does not have any IP addresses assigned to it.'
