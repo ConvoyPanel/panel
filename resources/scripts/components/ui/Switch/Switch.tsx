@@ -3,18 +3,27 @@ import { Switch as SwitchPrimitive } from '@base-ui/react/switch'
 
 export interface SwitchProps extends SwitchPrimitive.Root.Props {}
 
+/**
+ * 32 by 20, a 16px thumb 2px in from either end (Components board): ink when
+ * on, a light grey when off.
+ *
+ * In dark mode ink is near-white, so the thumb flips to the page colour when
+ * on and stays light when off; a white thumb on a near-white track would
+ * vanish.
+ *
+ * `dark:data-checked:` is load-bearing, not belt-and-braces: a `dark:` fill
+ * and a `data-checked:` fill have equal specificity and Tailwind emits `dark:`
+ * last, so without it every switch in dark mode rendered as off. Base UI marks
+ * the off state `data-disabled`, never `:disabled` (see Checkbox.tsx).
+ */
 const Switch = ({ className, ...props }: SwitchProps) => (
     <SwitchPrimitive.Root
         data-slot='switch'
         className={cn(
-            // `dark:data-checked:` is load-bearing, not belt-and-braces. Both
-            // `data-checked:bg-primary` and `dark:bg-input/60` are single
-            // variants of equal specificity, and Tailwind emits `dark:` last --
-            // so in dark mode the unchecked track colour won unconditionally
-            // and every switch in the app rendered as off. Only the thumb
-            // moved, which reads as a broken control rather than a state.
-            // `data-disabled`, not `disabled:` -- see Checkbox.tsx.
-            'peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-input transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:bg-primary dark:bg-input/60 dark:data-checked:bg-primary',
+            'peer bg-edge/75 relative inline-flex h-5 w-8 shrink-0 cursor-pointer items-center rounded-full p-0.5 outline-none',
+            'transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+            'focus-visible:shadow-focus data-checked:bg-primary dark:data-checked:bg-primary',
+            'data-disabled:cursor-not-allowed data-disabled:opacity-50',
             className
         )}
         {...props}
@@ -22,7 +31,9 @@ const Switch = ({ className, ...props }: SwitchProps) => (
         <SwitchPrimitive.Thumb
             data-slot='switch-thumb'
             className={cn(
-                'pointer-events-none block size-4 translate-x-0.5 rounded-full bg-background shadow-sm ring-0 transition-transform data-checked:translate-x-[18px]'
+                'pointer-events-none block size-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.3)]',
+                'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-checked:translate-x-3 motion-reduce:transition-none',
+                'dark:bg-foreground dark:data-checked:bg-primary-foreground'
             )}
         />
     </SwitchPrimitive.Root>

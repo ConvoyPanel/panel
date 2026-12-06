@@ -7,10 +7,9 @@ const DialogHeader = ({
 }: HTMLAttributes<HTMLDivElement>) => (
     <div
         data-slot={'dialog-header'}
-        // Values from the create-page default (base + style "nova"): a plain
-        // gap-2 stack. nova left-aligns at every width — the old
-        // `text-center sm:text-left` was shadcn's pre-nova mobile treatment.
-        className={cn('flex flex-col gap-2', className)}
+        // Title over its description, left-aligned at every width. The right
+        // padding keeps a long title clear of the corner close button.
+        className={cn('flex flex-col gap-1 pr-8', className)}
         {...props}
     />
 )

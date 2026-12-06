@@ -5,8 +5,7 @@ import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
 import type { DataTableFilterField } from '@/types/data-table.ts'
-import { cn } from '@/utils'
-import { IconPlus, IconUsers } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { format } from 'date-fns'
@@ -14,48 +13,62 @@ import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
-import { Badge } from '@/components/ui/Badge.tsx'
-import { Button, buttonVariants } from '@/components/ui/Button'
+import { Tag } from '@/components/ui/Badge.tsx'
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 const countOf = (count: number, noun: string) =>
     `${count} ${noun}${count === 1 ? '' : 's'}`
 
 /**
- * A guest exists only because a customer shared a server with an address that had no account. It
- * is never somebody the provider provisioned, and conflating the two is what this badge and the
- * filter beside it exist to prevent.
+ * A guest exists only because a customer shared a server with an address that
+ * had no account. It is never somebody the provider provisioned, so it carries
+ * a tag beside its name and has its own segment.
  */
-const TypeBadge = ({ user }: { user: AdminUser }) =>
-    user.type === 'guest' ? <Badge variant={'outline'}>Guest</Badge> : null
-
-const RoleBadge = ({ user }: { user: AdminUser }) =>
-    user.adminRole ? (
-        <Badge variant={'secondary'}>{user.adminRole.name}</Badge>
-    ) : (
-        <span className={'text-muted-foreground'}>—</span>
-    )
-
 const TYPE_FILTER: DataTableFilterField<AdminUser> = {
     id: 'type',
     label: 'Account',
+    variant: 'segmented',
     options: [
-        { label: 'Customer', value: 'standard' },
-        { label: 'Guest', value: 'guest' },
+        { label: 'Customers', value: 'standard' },
+        { label: 'Guests', value: 'guest' },
     ],
 }
+
+/** The account's picture beside its name, the user's mark (Servers board, Owner). */
+const UserName = ({ user }: { user: AdminUser }) => (
+    <span className='flex min-w-0 items-center gap-2.5'>
+        <UserAvatar
+            name={user.name}
+            src={user.avatarUrl}
+            className='size-6 text-[11px]'
+        />
+        <Link
+            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+            to='/admin/users/$userId'
+            params={{ userId: String(user.id) }}
+        >
+            {user.name}
+        </Link>
+        {user.type === 'guest' && <Tag>Guest</Tag>}
+    </span>
+)
+
+const RoleName = ({ user }: { user: AdminUser }) =>
+    user.adminRole ? (
+        <span>{user.adminRole.name}</span>
+    ) : (
+        <span className='text-faint'>None</span>
+    )
 
 const UsersIndex = () => {
     const { data: currentUser } = useCurrentUser()
@@ -76,11 +89,17 @@ const UsersIndex = () => {
     const renderActions = (user: AdminUser) => (
         <>
             <DropdownMenuItem asChild>
-                <Link to={`/admin/users/${user.id}` as string}>Open</Link>
+                <Link
+                    to='/admin/users/$userId'
+                    params={{ userId: String(user.id) }}
+                >
+                    Open
+                </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditing(user)}>
                 Edit
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant={'destructive'}
                 onClick={() => confirmAndDelete(user)}
@@ -99,14 +118,7 @@ const UsersIndex = () => {
                 <DataTableColumnHeader column={column} title={'Name'} />
             ),
             meta: { skeletonWidth: '8rem' },
-            cell: ({ cell }) => (
-                <Link
-                    className={cn(buttonVariants({ variant: 'link' }), 'px-0')}
-                    to={`/admin/users/${cell.row.original.id}` as string}
-                >
-                    {cell.getValue<string>()}
-                </Link>
-            ),
+            cell: ({ row }) => <UserName user={row.original} />,
         },
         {
             accessorKey: 'email',
@@ -115,21 +127,11 @@ const UsersIndex = () => {
                 <DataTableColumnHeader column={column} title={'Email'} />
             ),
             meta: { skeletonWidth: '12rem' },
-        },
-        {
-            id: 'type',
-            accessorKey: 'type',
-            enableSorting: true,
-            header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Account'} />
+            cell: ({ row }) => (
+                <span className='text-muted-foreground'>
+                    {row.original.email}
+                </span>
             ),
-            meta: { skeletonWidth: '5rem' },
-            cell: ({ row }) =>
-                row.original.type === 'guest' ? (
-                    <Badge variant={'outline'}>Guest</Badge>
-                ) : (
-                    'Customer'
-                ),
         },
         {
             id: 'rootAdmin',
@@ -139,7 +141,11 @@ const UsersIndex = () => {
                 <DataTableColumnHeader column={column} title={'Role'} />
             ),
             meta: { skeletonWidth: '6rem' },
-            cell: ({ row }) => <RoleBadge user={row.original} />,
+            cell: ({ row }) => (
+                <span className='text-muted-foreground'>
+                    <RoleName user={row.original} />
+                </span>
+            ),
         },
         {
             id: 'serversCount',
@@ -149,7 +155,11 @@ const UsersIndex = () => {
                 <DataTableColumnHeader column={column} title={'Servers'} />
             ),
             meta: { skeletonWidth: '2rem' },
-            cell: ({ cell }) => cell.getValue<number>() ?? 0,
+            cell: ({ cell }) => (
+                <span className='text-muted-foreground tabular-nums'>
+                    {cell.getValue<number>() ?? 0}
+                </span>
+            ),
         },
         {
             id: 'createdAt',
@@ -163,13 +173,18 @@ const UsersIndex = () => {
                 const value = cell.getValue<string | null>()
 
                 return value ? (
-                    <span className={'whitespace-nowrap'}>
+                    <span className='text-muted-foreground whitespace-nowrap tabular-nums'>
                         {format(new Date(value), 'PP')}
                     </span>
-                ) : (
-                    <span className={'text-muted-foreground'}>—</span>
-                )
+                ) : null
             },
+        },
+        // The type column is filtered on but not shown: a guest says so with
+        // a tag beside its name, and a customer is the default.
+        {
+            id: 'type',
+            accessorKey: 'type',
+            enableHiding: false,
         },
         actionsColumn<AdminUser>(({ row }) => renderActions(row.original)),
     ]
@@ -181,12 +196,41 @@ const UsersIndex = () => {
         </Button>
     )
 
+    const isUnfiltered =
+        !tableProps.query && tableProps.columnFilters.length === 0
+
+    const dialog = (
+        <UserFormDialog
+            user={editing}
+            currentUserId={currentUser?.id}
+            close={() => setEditing(null)}
+            refresh={refresh}
+        />
+    )
+
+    // No users at all: the empty state is the page (Empty board).
+    if (data && data.pagination.total === 0 && isUnfiltered) {
+        return (
+            <>
+                <SimpleEmptyState
+                    page
+                    illustration={'people'}
+                    title='No users'
+                    description='Add a user to give them access to the panel.'
+                    action={addButton}
+                />
+                {dialog}
+            </>
+        )
+    }
+
     return (
         <>
             <Heading>Users</Heading>
             <DataTable
                 paginated
                 searchable
+                searchPlaceholder='Search users'
                 toolbar
                 data={data}
                 columns={columns}
@@ -195,62 +239,45 @@ const UsersIndex = () => {
                 isError={isError}
                 onRetry={refetch}
                 rightActions={addButton}
-                emptyState={
-                    <SimpleEmptyState
-                        icon={IconUsers}
-                        title={'No users'}
-                        description={
-                            'Everyone who can sign in to the panel appears here.'
-                        }
-                        action={addButton}
-                    />
-                }
                 mobileRow={row => {
                     const user = row.original
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemContent className={'min-w-0'}>
-                                <ItemTitle
-                                    className={'w-full min-w-0 gap-2'}
-                                >
-                                    <Link
-                                        className={'truncate'}
-                                        to={`/admin/users/${user.id}` as string}
-                                    >
-                                        {user.name}
-                                    </Link>
-                                    <TypeBadge user={user} />
-                                    {user.adminRole && (
-                                        <Badge variant={'secondary'}>
-                                            {user.adminRole.name}
-                                        </Badge>
-                                    )}
-                                </ItemTitle>
-                                <ItemDescription
-                                    className={'block truncate text-nowrap'}
-                                >
+                        <div
+                            role='listitem'
+                            className='flex items-center gap-3 py-3 pr-2 pl-4'
+                        >
+                            <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                                <UserName user={user} />
+                                <span className='text-hint text-muted-foreground truncate pl-[34px]'>
                                     {user.email}
-                                </ItemDescription>
-                                <ItemDescription>
-                                    {countOf(user.serversCount ?? 0, 'server')}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Actions>{renderActions(user)}</Actions>
-                            </ItemActions>
-                        </Item>
+                                </span>
+                                <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 pl-[34px]'>
+                                    {/* "None" means nothing without its
+                                        column label, so a phone row leaves
+                                        it out. */}
+                                    {user.adminRole && (
+                                        <span>{user.adminRole.name}</span>
+                                    )}
+                                    <span className='tabular-nums'>
+                                        {countOf(
+                                            user.serversCount ?? 0,
+                                            'server'
+                                        )}
+                                    </span>
+                                </span>
+                            </div>
+                            <Actions>{renderActions(user)}</Actions>
+                        </div>
                     )
                 }}
                 {...tableProps}
+                columnVisibility={{
+                    ...tableProps.columnVisibility,
+                    type: false,
+                }}
             />
-
-            <UserFormDialog
-                user={editing}
-                currentUserId={currentUser?.id}
-                close={() => setEditing(null)}
-                refresh={refresh}
-            />
+            {dialog}
         </>
     )
 }

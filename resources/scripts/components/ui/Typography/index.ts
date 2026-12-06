@@ -1,4 +1,5 @@
 import Heading from './Heading'
 import Stat, { StatLabel } from './Stat'
+import { Hint, Meta } from './Text'
 
-export { Heading, Stat, StatLabel }
+export { Heading, Hint, Meta, Stat, StatLabel }

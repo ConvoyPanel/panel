@@ -3,12 +3,13 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
 import { IconX } from '@tabler/icons-react'
 import type { VariantProps } from 'class-variance-authority'
 
+import { SheetPortal } from '@/components/ui/Sheet'
 import sheetVariants from '@/components/ui/Sheet/Sheet.variants.ts'
 import SheetOverlay from '@/components/ui/Sheet/SheetOverlay.tsx'
-import { SheetPortal } from '@/components/ui/Sheet'
 
 export interface SheetContentProps
-    extends Omit<SheetPrimitive.Popup.Props, 'className'>,
+    extends
+        Omit<SheetPrimitive.Popup.Props, 'className'>,
         VariantProps<typeof sheetVariants> {
     className?: string
 }
@@ -29,7 +30,8 @@ const SheetContent = ({
             {children}
             <SheetPrimitive.Close
                 className={
-                    'absolute top-4 right-4 rounded-sm opacity-70 ring-offset-background transition-opacity outline-none hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none'
+                    // Centred on the title's 24px line, as in a dialog.
+                    'text-faint hover:bg-hover hover:text-foreground focus-visible:shadow-focus rounded-control absolute top-4.5 right-4.5 flex size-7 items-center justify-center transition-colors outline-none disabled:pointer-events-none'
                 }
             >
                 <IconX className={'size-4'} />

@@ -7,7 +7,7 @@ const DrawerDescription = ({
 }: DrawerPrimitive.Description.Props) => (
     <DrawerPrimitive.Description
         data-slot={'drawer-description'}
-        className={cn('text-sm text-muted-foreground', className)}
+        className={cn('text-muted-foreground text-sm', className)}
         {...props}
     />
 )

@@ -1,9 +1,11 @@
 import { deleteAddressBlock } from '@/features/ipam/blocks/api.ts'
+import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-modal.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
+import { AxiosError } from 'axios'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -46,10 +48,19 @@ const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                 }
             }, false)
 
-            toast.add({ title: 'Address block deleted', type: 'success' })
+            toast.add({ title: 'Block deleted', type: 'success' })
             close()
         } catch (e) {
-            toast.add({ title: 'Deletion failed', type: 'error' })
+            // A 403 carries the policy's reason, such as addresses still
+            // assigned to servers.
+            const message =
+                e instanceof AxiosError && e.response?.status === 403
+                    ? e.response.data.message
+                    : undefined
+            toast.add({
+                title: message || "Couldn't delete the block",
+                type: 'error',
+            })
             throw e
         }
     })
@@ -59,16 +70,16 @@ const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {addressBlock?.name || 'Address Block'}
+                        Delete {addressBlock && blockCidr(addressBlock)}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this address block? This
-                        action cannot be undone.
+                        Deleting this block also deletes its addresses. This
+                        can't be undone.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogFooter className={'mt-4'}>
+                <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         autoFocus

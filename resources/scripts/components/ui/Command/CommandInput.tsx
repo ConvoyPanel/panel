@@ -1,33 +1,45 @@
 import { cn } from '@/utils'
 import { IconSearch } from '@tabler/icons-react'
 import { Command as CommandPrimitive } from 'cmdk'
-import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
+import {
+    ComponentPropsWithoutRef,
+    ElementRef,
+    ReactNode,
+    forwardRef,
+} from 'react'
 
-import { InputGroup, InputGroupAddon } from '@/components/ui/InputGroup'
+interface CommandInputProps extends ComponentPropsWithoutRef<
+    typeof CommandPrimitive.Input
+> {
+    /** Sits at the right end of the row, such as the command bar's esc key. */
+    trailing?: ReactNode
+}
 
+/**
+ * The 40px search row at the top of a picker or the command bar: a faint
+ * glass, no field box, a hairline under it (Pickers and Frost boards).
+ */
 const CommandInput = forwardRef<
     ElementRef<typeof CommandPrimitive.Input>,
-    ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
->(({ className, ...props }, ref) => (
-    <div data-slot={'command-input-wrapper'} className={'p-1 pb-0'}>
-        <InputGroup
-            className={
-                'border-input/30 bg-input/30 h-8 rounded-lg shadow-none [&_[data-slot=input-group-addon]]:pl-2'
-            }
-        >
-            <InputGroupAddon>
-                <IconSearch className={'size-4 shrink-0 opacity-50'} />
-            </InputGroupAddon>
-            <CommandPrimitive.Input
-                ref={ref}
-                data-slot={'input-group-control'}
-                className={cn(
-                    'placeholder:text-muted-foreground w-full bg-transparent text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50',
-                    className
-                )}
-                {...props}
-            />
-        </InputGroup>
+    CommandInputProps
+>(({ className, trailing, ...props }, ref) => (
+    <div
+        data-slot={'command-input-wrapper'}
+        className={
+            'text-faint after:bg-hairline relative flex h-10 shrink-0 items-center gap-2 px-3 after:absolute after:inset-x-0 after:bottom-0 after:h-px'
+        }
+    >
+        <IconSearch aria-hidden className={'size-[15px] shrink-0'} stroke={2} />
+        <CommandPrimitive.Input
+            ref={ref}
+            data-slot={'command-input'}
+            className={cn(
+                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                className
+            )}
+            {...props}
+        />
+        {trailing}
     </div>
 ))
 

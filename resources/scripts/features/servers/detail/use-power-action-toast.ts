@@ -28,13 +28,13 @@ const successLabel: Record<Command, string> = {
 }
 
 const failureLabel: Record<Command, string> = {
-    start: 'Failed to start server',
-    restart: 'Failed to restart server',
-    reset: 'Failed to reset server',
-    resume: 'Failed to resume server',
-    suspend: 'Failed to suspend server',
-    shutdown: 'Failed to shut down server',
-    kill: 'Failed to kill server',
+    start: "Couldn't start the server",
+    restart: "Couldn't restart the server",
+    reset: "Couldn't reset the server",
+    resume: "Couldn't resume the server",
+    suspend: "Couldn't suspend the server",
+    shutdown: "Couldn't shut down the server",
+    kill: "Couldn't kill the server",
 }
 
 // Proxmox error strings can be long; keep the toast description readable rather

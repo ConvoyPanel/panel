@@ -72,7 +72,7 @@ const AnchorProtocol = ({
                     <TooltipContent className='max-w-64'>
                         Speaks protocol {range(anchor)}, and this panel speaks{' '}
                         {anchor.panelProtocolVersion}. Console sessions will
-                        fail until the two overlap — upgrade whichever side is
+                        fail until the two overlap. Upgrade whichever side is
                         behind.
                     </TooltipContent>
                 </Tooltip>

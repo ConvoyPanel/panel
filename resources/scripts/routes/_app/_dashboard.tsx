@@ -17,7 +17,9 @@ export const Route = createFileRoute('/_app/_dashboard')({
         )
     },
     staticData: {
-        title: 'Dashboard',
+        // The client home is the server list, so that is what the breadcrumb
+        // and the document title call it.
+        title: 'Servers',
     },
 })
 

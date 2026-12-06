@@ -10,7 +10,9 @@ const CommandGroup = forwardRef<
         ref={ref}
         data-slot={'command-group'}
         className={cn(
-            'text-foreground [&_[cmdk-group-heading]]:text-muted-foreground overflow-hidden p-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium',
+            'text-foreground overflow-hidden not-first:mt-1',
+            '[&_[cmdk-group-heading]]:text-meta [&_[cmdk-group-heading]]:text-faint [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:font-medium',
+            '[&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-group-items]]:gap-px',
             className
         )}
         {...props}

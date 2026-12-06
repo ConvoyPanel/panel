@@ -1,6 +1,7 @@
 import { requestPasswordReset } from '@/features/auth/password-reset.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { IconMail } from '@tabler/icons-react'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -9,11 +10,11 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/Button'
 import {
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import { toast } from '@/components/ui/Toast'
@@ -45,43 +46,38 @@ const ForgotPassword = () => {
         }
     }
 
-    const backToSignIn = (
-        <Button
-            type={'button'}
-            variant={'outline'}
-            onClick={() => navigate({ to: '/auth/login' })}
-        >
-            Back to sign in
-        </Button>
-    )
-
     // The server gives the same answer for every address, so this screen
     // can't say whether an email was actually sent.
     if (sentTo) {
         return (
-            <>
-                <CardHeader>
-                    <CardTitle as={'h1'}>Check your email</CardTitle>
-                    <CardDescription>
-                        If {sentTo} has an account, you'll get an email with a
-                        reset link.
-                    </CardDescription>
-                </CardHeader>
-                <CardFooter className={'justify-end'}>
-                    {backToSignIn}
-                </CardFooter>
-            </>
+            <CardContent>
+                <SimpleEmptyState
+                    illustration={'none'}
+                    icon={IconMail}
+                    title={'Check your email'}
+                    headingLevel={1}
+                    description={`If ${sentTo} has an account, you'll get an email with a reset link.`}
+                    action={
+                        <Button
+                            variant={'outline'}
+                            onClick={() => navigate({ to: '/auth/login' })}
+                        >
+                            Back to sign in
+                        </Button>
+                    }
+                />
+            </CardContent>
         )
     }
 
     return (
         <>
             <CardHeader>
-                <CardTitle as={'h1'}>Reset your password</CardTitle>
+                <CardTitle as={'h1'}>Reset password</CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
-                    <CardContent>
+                    <CardContent className={'flex flex-col gap-5'}>
                         <InputForm
                             name={'email'}
                             label={'Email'}
@@ -90,10 +86,18 @@ const ForgotPassword = () => {
                             autoComplete={'username'}
                             autoFocus
                         />
+                        <FormButton className={'w-full'}>
+                            Send reset link
+                        </FormButton>
                     </CardContent>
-                    <CardFooter className={'justify-end gap-2'}>
-                        {backToSignIn}
-                        <FormButton>Send reset link</FormButton>
+                    <CardFooter>
+                        <Button
+                            type={'button'}
+                            variant={'ghost'}
+                            onClick={() => navigate({ to: '/auth/login' })}
+                        >
+                            Back to sign in
+                        </Button>
                     </CardFooter>
                 </form>
             </Form>

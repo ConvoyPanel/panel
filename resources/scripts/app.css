@@ -7,48 +7,139 @@
 @config '../../tailwind.config.cjs';
 
 /*
- * Theme tokens from the shadcn preset "b1YoNB40O" (olive-tinted neutrals + blue
- * primary). Values are raw OKLCH and are consumed unwrapped as `var(--token)`
- * via tailwind.config.cjs (no hsl() wrapper). See the frontend shadcn refresh
- * roadmap for the planned full component/Base-UI overhaul.
+ * Design tokens (storage/uiverify/redesign/handoff.md, section 3).
+ *
+ * The palette is the handoff's, verbatim: neutrals, status colours, the four
+ * data series, radii and the elevation recipes. Values are sRGB hex and rgba
+ * rather than OKLCH so they can be checked against the boards by eye; Tailwind
+ * mixes `/NN` opacity modifiers with `color-mix()`, which works on either.
+ *
+ * The shadcn semantic names (`--background`, `--primary`, `--muted`, ...) are
+ * mapped onto the palette rather than kept as a second set, so every existing
+ * component moves with it. Two changes are deliberate and easy to trip over:
+ *
+ * - `--primary` is ink, not blue. The primary button is near-black; blue is
+ *   now only focus and the CPU series. `bg-primary/10` and friends read as a
+ *   neutral grey.
+ * - `--ring` is the focus blue. The 20% line that draws cards, buttons and
+ *   inputs is `--edge` (`ring-edge`, `shadow-card`), and `--input` is the same
+ *   value.
+ *
+ * Tailwind names for all of this live in tailwind.config.cjs.
  */
 @layer base {
     :root {
-        --background: oklch(1 0 0);
-        --foreground: oklch(0.153 0.006 107.1);
+        /* Neutrals */
+        --ink: #1c2024;
+        --faint: #8b8d98;
+        --placeholder: #b9bbc6;
+        /* The 1px line around cards, buttons and fields ("ring" on the boards). */
+        --edge: rgba(0, 6, 46, 0.2);
+        /* Row dividers and quiet separators. */
+        --hairline: rgba(0, 6, 46, 0.1);
+        --segment: #e9ebef;
+        --tray: #f3f4f6;
+        --hover: #f0f0f3;
+        --panel: #fafafb;
+        --panel-edge: rgba(0, 6, 46, 0.11);
+        --field-off: #f6f7f8;
 
-        --card: oklch(1 0 0);
-        --card-foreground: oklch(0.153 0.006 107.1);
+        /* Status. A dot or a fill uses the base colour; text on white uses
+           `-text`; a pill sits on `-tint`. */
+        --success: #30a46c;
+        --success-text: #18794e;
+        --success-tint: #e6f6eb;
+        --waiting: #e2a336;
+        --warning: var(--waiting);
+        --warning-text: #99580b;
+        /* Not in the handoff's list; the boards draw warning pills with it. */
+        --warning-tint: #fff1d6;
+        --danger: #ce2c31;
+        --danger-text: #ce2c31;
+        --danger-tint: #feebec;
+        /* Not in the handoff's list either; the boards' "Installing" pill. */
+        --info-text: #1d5fa8;
+        --info-tint: #e6f0fb;
+        --focus: #1d6fb8;
+        --focus-halo: rgba(29, 111, 184, 0.16);
 
-        --popover: oklch(1 0 0);
-        --popover-foreground: oklch(0.153 0.006 107.1);
+        /*
+         * Data series. Named per metric, not per slot: a hue means the same
+         * metric in every chart, legend and tile. Purple is a data colour only,
+         * never an accent. --chart-network is the older name for bandwidth.
+         */
+        --chart-cpu: #1d6fb8;
+        --chart-memory: #7a4fd6;
+        --chart-disk: #1f9a73;
+        --chart-bandwidth: #c96a1b;
+        --chart-network: var(--chart-bandwidth);
 
-        --primary: oklch(0.5 0.134 242.749);
-        --primary-foreground: oklch(0.977 0.013 236.62);
+        /* Initials avatars: one of four tints, picked from the name. */
+        --avatar-purple: #f3ebff;
+        --avatar-purple-foreground: #6d2fd6;
+        --avatar-green: #e3f4ea;
+        --avatar-green-foreground: #17603a;
+        --avatar-teal: #e8f3f5;
+        --avatar-teal-foreground: #1c6a7a;
+        --avatar-pink: #fde8ef;
+        --avatar-pink-foreground: #b4245a;
 
-        --secondary: oklch(0.967 0.001 286.375);
-        --secondary-foreground: oklch(0.21 0.006 285.885);
+        /* shadcn semantic tokens, mapped onto the palette. */
+        --background: #ffffff;
+        --foreground: var(--ink);
 
-        --muted: oklch(0.966 0.005 106.5);
-        --muted-foreground: oklch(0.54 0.031 107.3);
+        --card: #ffffff;
+        --card-foreground: var(--ink);
+
+        --popover: #ffffff;
+        --popover-foreground: var(--ink);
+
+        --primary: var(--ink);
+        --primary-foreground: #ffffff;
+
+        --secondary: var(--hover);
+        --secondary-foreground: var(--ink);
+
+        --muted: var(--tray);
+        /* "Secondary" text on the boards: labels, hints, inactive nav. */
+        --muted-foreground: #60646c;
         --label: var(--muted-foreground);
 
-        --accent: oklch(0.966 0.005 106.5);
-        --accent-foreground: oklch(0.228 0.013 107.4);
+        --accent: var(--hover);
+        --accent-foreground: var(--ink);
 
-        --destructive: oklch(0.577 0.245 27.325);
-        --destructive-foreground: oklch(0.985 0 0);
+        --destructive: var(--danger);
+        --destructive-foreground: #ffffff;
 
-        /* The other half of destructive: "this finished, and it went well".
-           Deployment steps drew it as a hardcoded text-green-500, which is
-           the one status colour on those screens that never had a token. */
-        --success: oklch(0.596 0.145 163.2);
+        --border: var(--hairline);
+        --input: var(--edge);
+        --ring: var(--focus);
 
-        --border: oklch(0.93 0.007 106.5);
-        --input: oklch(0.93 0.007 106.5);
-        --ring: oklch(0.737 0.021 106.9);
+        /* Elevation. Rings do the work, shadows stay small. */
+        --elevation-card: 0 0 0 1px var(--edge), 0 1px 2px rgba(0, 0, 0, 0.06);
+        --elevation-tray: inset 0 0 1.5px 0.5px rgba(0, 0, 0, 0.14);
+        --elevation-panel: inset 0 0 0 1px var(--panel-edge);
+        --elevation-glass:
+            0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.8),
+            0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+        --elevation-dialog:
+            0 0 0 1px rgba(0, 6, 46, 0.12), 0 24px 60px rgba(0, 0, 0, 0.18),
+            0 4px 12px rgba(0, 0, 0, 0.08);
+        --elevation-focus: 0 0 0 1px var(--focus), 0 0 0 4px var(--focus-halo);
+        --glass: rgba(255, 255, 255, 0.64);
 
+        /* Radii: inner radius = outer radius minus the gap. */
         --radius: 0.625rem;
+        --radius-dialog: 18px;
+        --radius-tray: 12px;
+        --radius-panel: 12px;
+        --radius-menu: 10px;
+        --radius-card: 8px;
+        --radius-control: 8px;
+        --radius-tile: 6px;
+
+        /* Shell motion (handoff section 4 and the Motion board). */
+        --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
         --chart-1: oklch(0.809 0.105 251.813);
         --chart-2: oklch(0.623 0.214 259.815);
@@ -83,70 +174,82 @@
         --address-reserved: oklch(0.62 0.13 75);
         --address-system: oklch(0.72 0.014 107);
 
-        /*
-         * Named per metric, not per slot. --chart-1..5 above are five steps of
-         * one blue ramp -- a sequential scale, which is the wrong tool for
-         * telling series apart: run through a CVD check its adjacent pairs sit
-         * at ΔE 5.2 (deuteranopia) and 5.9 for normal vision, against a floor
-         * of 15. Disk read against disk write was effectively one colour.
-         *
-         * These four are a categorical set, stepped separately for each mode
-         * and validated as a set against that mode's card surface: worst
-         * adjacent pair ΔE 22.4 light / 16.9 dark under CVD simulation.
-         * Slot 1 is the existing --primary, so CPU stays the product's blue.
-         *
-         * Colour follows the metric and never its position in a list, so a
-         * hue means the same thing in every chart, legend and tile on the page.
-         * Read/write and in/out are NOT a second hue -- one hue cannot carry
-         * two series inside the lightness band -- they split across a mirrored
-         * baseline, where position does the work.
-         */
-        --chart-cpu: oklch(0.504 0.128 245.46);
-        --chart-memory: oklch(0.573 0.212 292.023);
-        --chart-disk: oklch(0.611 0.13 162.634);
-        --chart-network: oklch(0.632 0.158 52.908);
-
-        --sidebar: oklch(0.988 0.003 106.5);
-        --sidebar-foreground: oklch(0.153 0.006 107.1);
-        --sidebar-primary: oklch(0.588 0.158 241.966);
-        --sidebar-primary-foreground: oklch(0.977 0.013 236.62);
-        --sidebar-accent: oklch(0.966 0.005 106.5);
-        --sidebar-accent-foreground: oklch(0.228 0.013 107.4);
-        --sidebar-border: oklch(0.93 0.007 106.5);
-        --sidebar-ring: oklch(0.737 0.021 106.9);
+        /* The sidebar sits on the page itself: same white, no border. */
+        --sidebar: var(--background);
+        --sidebar-foreground: var(--muted-foreground);
+        --sidebar-primary: var(--primary);
+        --sidebar-primary-foreground: var(--primary-foreground);
+        --sidebar-accent: var(--hover);
+        --sidebar-accent-foreground: var(--ink);
+        --sidebar-border: var(--hairline);
+        --sidebar-ring: var(--focus);
     }
 
+    /*
+     * Dark is derived from the same structure, not designed yet (handoff
+     * section 10): the white chrome becomes near-black, the panel sits one step
+     * lighter, a tray is recessed (darker than the panel) and a card is raised
+     * (lighter), and every ring becomes a light alpha. Neutrals follow the
+     * Radix slate dark scale the light values come from.
+     */
     .dark {
-        --background: oklch(0.153 0.006 107.1);
-        --foreground: oklch(0.988 0.003 106.5);
+        --ink: #edeef0;
+        --faint: #80838d;
+        --placeholder: #5a6169;
+        --edge: rgba(255, 255, 255, 0.15);
+        --hairline: rgba(255, 255, 255, 0.08);
+        --segment: #0d0e10;
+        --tray: #121315;
+        --hover: #26282b;
+        --panel: #18191b;
+        --panel-edge: rgba(255, 255, 255, 0.07);
+        --field-off: #161719;
 
-        --card: oklch(0.228 0.013 107.4);
-        --card-foreground: oklch(0.988 0.003 106.5);
+        --success: #30a46c;
+        --success-text: #3dd68c;
+        --success-tint: #132d21;
+        --waiting: #e2a336;
+        --warning-text: #ffca16;
+        --warning-tint: #302008;
+        --danger: #ec5d5e;
+        --danger-text: #ff9592;
+        --danger-tint: #3b1219;
+        --info-text: #70b8ff;
+        --info-tint: #0d2847;
+        --focus: #4b98e0;
+        --focus-halo: rgba(75, 152, 224, 0.28);
 
-        --popover: oklch(0.228 0.013 107.4);
-        --popover-foreground: oklch(0.988 0.003 106.5);
+        --chart-cpu: #4b98e0;
+        --chart-memory: #9b7bea;
+        --chart-disk: #2fb889;
+        --chart-bandwidth: #e0883c;
 
-        --primary: oklch(0.443 0.11 240.79);
-        --primary-foreground: oklch(0.977 0.013 236.62);
+        --avatar-purple: #2b1d4a;
+        --avatar-purple-foreground: #c4a8ff;
+        --avatar-green: #13301f;
+        --avatar-green-foreground: #5ad08f;
+        --avatar-teal: #10303a;
+        --avatar-teal-foreground: #6cc6d8;
+        --avatar-pink: #3a1424;
+        --avatar-pink-foreground: #f28cb3;
 
-        --secondary: oklch(0.274 0.006 286.033);
-        --secondary-foreground: oklch(0.985 0 0);
+        --background: #111113;
+        --card: #1e1f22;
+        --popover: #1e1f22;
+        --primary-foreground: #111113;
+        --muted: #222326;
+        --muted-foreground: #b0b4ba;
+        --destructive-foreground: #ffffff;
 
-        --muted: oklch(0.286 0.016 107.4);
-        --muted-foreground: oklch(0.737 0.021 106.9);
-        --label: var(--muted-foreground);
-
-        --accent: oklch(0.286 0.016 107.4);
-        --accent-foreground: oklch(0.988 0.003 106.5);
-
-        --destructive: oklch(0.704 0.191 22.216);
-        --destructive-foreground: oklch(0.985 0 0);
-
-        --success: oklch(0.696 0.146 162.5);
-
-        --border: oklch(1 0 0 / 10%);
-        --input: oklch(1 0 0 / 15%);
-        --ring: oklch(0.58 0.031 107.3);
+        --elevation-card: 0 0 0 1px var(--edge), 0 1px 2px rgba(0, 0, 0, 0.4);
+        --elevation-tray: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+        --elevation-glass:
+            0 0 0 1px var(--edge), inset 0 1px 0 rgba(255, 255, 255, 0.06),
+            0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+        --elevation-dialog:
+            0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.6),
+            0 4px 12px rgba(0, 0, 0, 0.3);
+        --glass: rgba(30, 31, 34, 0.72);
 
         --chart-1: oklch(0.809 0.105 251.813);
         --chart-2: oklch(0.623 0.214 259.815);
@@ -161,22 +264,6 @@
         --address-assigned: oklch(0.588 0.158 241.966);
         --address-reserved: oklch(0.78 0.13 75);
         --address-system: oklch(0.5 0.014 107);
-
-        /* Stepped for the dark card surface, not flipped from the light set --
-           see the note on the light tokens. */
-        --chart-cpu: oklch(0.665 0.135 244.294);
-        --chart-memory: oklch(0.633 0.158 292.833);
-        --chart-disk: oklch(0.637 0.128 164.68);
-        --chart-network: oklch(0.649 0.138 69.134);
-
-        --sidebar: oklch(0.228 0.013 107.4);
-        --sidebar-foreground: oklch(0.988 0.003 106.5);
-        --sidebar-primary: oklch(0.685 0.169 237.323);
-        --sidebar-primary-foreground: oklch(0.293 0.066 243.157);
-        --sidebar-accent: oklch(0.286 0.016 107.4);
-        --sidebar-accent-foreground: oklch(0.988 0.003 106.5);
-        --sidebar-border: oklch(1 0 0 / 10%);
-        --sidebar-ring: oklch(0.58 0.031 107.3);
     }
 }
 
@@ -196,8 +283,15 @@
         @apply bg-background h-full w-full;
     }
 
+    /*
+     * Geist at 14/20 is the body size everywhere (handoff section 3); rem
+     * stays 16px, so only text that inherits its size moves. The 20px line
+     * height is a length, not a ratio, so a 13px label that sets only its size
+     * still sits on the 20px line the boards draw. Ink, not the secondary
+     * grey: primitives pick the secondary colour for their labels.
+     */
     body {
-        @apply bg-background text-foreground h-full w-full;
+        @apply bg-background text-foreground h-full w-full font-sans text-sm leading-5 antialiased;
     }
 
     #root {
@@ -253,6 +347,20 @@
 @utility clip-slack {
     padding: 0.25rem;
     margin: -0.25rem;
+}
+
+/*
+ * Glass, for layers that float over content: the sticky page header, pinned
+ * column labels, the selection bar, menus and popovers, the command bar and
+ * toasts (the Frost board). The confirming dialog stays solid (`bg-popover
+ * shadow-dialog`). `shadow-glass` alone gives the same edge over a background
+ * set some other way.
+ */
+@utility glass {
+    background-color: var(--glass);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    box-shadow: var(--elevation-glass);
 }
 
 @layer utilities {

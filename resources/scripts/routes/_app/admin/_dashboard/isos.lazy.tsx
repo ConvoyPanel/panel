@@ -1,27 +1,45 @@
-import { deleteISO, isoQueries, updateISO, useISOs } from '@/features/isos/api'
+import {
+    type ISO,
+    deleteISO,
+    isoQueries,
+    updateISO,
+    useISOs,
+} from '@/features/isos/api'
 import CreateISOModal from '@/features/isos/components/CreateISOModal'
-import { IconDisc, IconLockFilled, IconTrash } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
+import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import { Input } from '@/components/ui/Input'
+import { SearchInput } from '@/components/ui/Input'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 export const Route = createLazyFileRoute('/_app/admin/_dashboard/isos')({
     component: IsoLibrary,
 })
+
+const formatSize = (bytes: number) => {
+    const { value, unit } = byteSize(bytes, { units: 'iec', precision: 1 })
+
+    return `${value} ${unit}`
+}
 
 function IsoLibrary() {
     const [search, setSearch] = useState('')
@@ -34,131 +52,163 @@ function IsoLibrary() {
 
     const isos = data?.items ?? []
 
+    const setHidden = async (iso: ISO, hidden: boolean) => {
+        try {
+            await updateISO(iso.uuid, { name: iso.name, hidden })
+            await refresh()
+        } catch {
+            toast.add({ title: 'Couldn’t update the ISO.', type: 'error' })
+        }
+    }
+
+    const confirmAndDelete = async (iso: ISO) => {
+        const ok = await confirm({
+            title: `Delete ${iso.name}?`,
+            description:
+                'Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.',
+            confirmText: 'Delete ISO',
+            confirmButton: { variant: 'destructive' },
+        })
+
+        if (!ok) return
+
+        try {
+            await deleteISO(iso.uuid)
+            await refresh()
+            toast.add({ title: 'ISO deleted', type: 'success' })
+        } catch {
+            toast.add({ title: 'Couldn’t delete the ISO.', type: 'error' })
+        }
+    }
+
+    const columns: CardTableColumn<ISO>[] = [
+        {
+            key: 'name',
+            header: 'Name',
+            cell: iso => (
+                <span className={'flex min-w-0 items-center gap-1.5'}>
+                    <span
+                        className={
+                            'text-foreground max-w-[16rem] truncate font-medium'
+                        }
+                    >
+                        {iso.name}
+                    </span>
+                    {iso.hidden && <Tag>Admin only</Tag>}
+                </span>
+            ),
+        },
+        {
+            key: 'file',
+            header: 'File',
+            fill: true,
+            className: 'text-muted-foreground',
+            cell: iso => (
+                <span className={'block max-w-[24rem] truncate'}>
+                    {iso.fileName}
+                </span>
+            ),
+        },
+        {
+            key: 'size',
+            header: 'Size',
+            align: 'right',
+            className: 'tabular-nums',
+            cell: iso =>
+                iso.size ? (
+                    formatSize(iso.size)
+                ) : (
+                    <span className={'text-muted-foreground'}>Unknown</span>
+                ),
+        },
+        {
+            key: 'source',
+            header: 'Source',
+            className: 'text-muted-foreground',
+            cell: iso => (iso.isHosted ? 'Hosted' : 'Linked'),
+        },
+        {
+            key: 'actions',
+            align: 'right',
+            cell: iso => (
+                <Actions>
+                    <DropdownMenuItem
+                        onClick={() => void setHidden(iso, !iso.hidden)}
+                    >
+                        {iso.hidden
+                            ? 'Show to customers'
+                            : 'Hide from customers'}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant={'destructive'}
+                        onClick={() => void confirmAndDelete(iso)}
+                    >
+                        Delete
+                    </DropdownMenuItem>
+                </Actions>
+            ),
+        },
+    ]
+
+    // None at all, and no search narrowing them: the empty state is the page
+    // (Empty board).
+    if (!search && data && isos.length === 0) {
+        return (
+            <SimpleEmptyState
+                page
+                illustration={'disc'}
+                title={'No ISOs'}
+                description={'Add an ISO to mount on servers.'}
+                action={<CreateISOModal />}
+            />
+        )
+    }
+
     return (
         <>
             <Heading>ISOs</Heading>
 
             <PageToolbar actions={<CreateISOModal />}>
-                <Input
-                    className={'max-w-xs'}
+                <SearchInput
+                    className={'w-full sm:w-[260px]'}
                     placeholder={'Search ISOs'}
                     value={search}
                     onChange={event => setSearch(event.target.value)}
                 />
             </PageToolbar>
 
-            {isError ? (
-                <Card className={'py-6'}>
-                    <CollectionErrorState onRetry={refetch} />
+            {isError && !data ? (
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
                 </Card>
             ) : isLoading ? (
-                <div className={'flex flex-col gap-2'}>
-                    {Array.from({ length: 4 }).map((_, index) => (
-                        <Skeleton key={index} className={'h-16'} />
-                    ))}
-                </div>
-            ) : isos.length === 0 ? (
-                <Card className={'py-10'}>
-                    <SimpleEmptyState
-                        icon={IconDisc}
-                        title={'No ISOs yet'}
-                        description={
-                            'Add one and it becomes available on every node — the first node someone mounts it on fetches it.'
-                        }
-                    />
-                </Card>
+                <Skeleton className={'h-48 rounded-[12px]'} />
             ) : (
                 <Card>
-                    {isos.map(iso => (
-                        <div
-                            key={iso.uuid}
-                            className={
-                                'flex min-h-[3.75rem] items-center gap-3 border-b px-4 py-2 last:border-b-0'
-                            }
-                        >
-                            <div className={'min-w-0 grow'}>
-                                <h3
-                                    className={
-                                        'flex items-center gap-1 font-semibold'
-                                    }
-                                >
-                                    <span className={'truncate'}>
-                                        {iso.name}
-                                    </span>
-                                    {iso.hidden && (
-                                        <IconLockFilled
-                                            className={
-                                                '-mt-0.5 size-4 shrink-0'
-                                            }
-                                        />
-                                    )}
-                                </h3>
-                                <p
-                                    className={
-                                        'text-muted-foreground truncate text-sm'
-                                    }
-                                >
-                                    {iso.fileName}
-                                    {iso.size ? ` · ${byteSize(iso.size)}` : ''}
-                                    {' · '}
-                                    {iso.isHosted
-                                        ? 'hosted by Convoy'
-                                        : 'linked'}
-                                </p>
-                            </div>
-
-                            <Button
-                                variant={'secondary'}
-                                size={'sm'}
-                                onClick={async () => {
-                                    await updateISO(iso.uuid, {
-                                        name: iso.name,
-                                        hidden: !iso.hidden,
-                                    })
-                                    await refresh()
-                                }}
-                            >
-                                {iso.hidden
-                                    ? 'Show to customers'
-                                    : 'Admin only'}
-                            </Button>
-
-                            <Button
-                                variant={'ghost'}
-                                size={'icon'}
-                                aria-label={'Delete ISO'}
-                                onClick={async () => {
-                                    const ok = await confirm({
-                                        title: `Delete ${iso.name}?`,
-                                        description:
-                                            'It disappears from the library. Copies nodes already fetched are left alone, and Proxmox treats them as cache.',
-                                        confirmText: 'Delete ISO',
-                                        confirmButton: {
-                                            variant: 'destructive',
-                                        },
-                                    })
-
-                                    if (!ok) return
-
-                                    try {
-                                        await deleteISO(iso.uuid)
-                                        await refresh()
-                                        toast.add({
-                                            title: 'ISO deleted',
-                                            type: 'success',
-                                        })
-                                    } catch {
-                                        toast.add({
-                                            title: 'Failed to delete the ISO',
-                                            type: 'error',
-                                        })
-                                    }
-                                }}
-                            >
-                                <IconTrash className={'size-4'} />
-                            </Button>
-                        </div>
-                    ))}
+                    <CardTable
+                        caption={'ISOs'}
+                        rows={isos}
+                        rowKey={iso => iso.uuid}
+                        columns={columns}
+                        empty={
+                            <SimpleEmptyState
+                                illustration={'search'}
+                                title={'No matching ISOs'}
+                                description={'Change the search or clear it.'}
+                                action={
+                                    <Button
+                                        variant={'outline'}
+                                        onClick={() => setSearch('')}
+                                    >
+                                        Clear search
+                                    </Button>
+                                }
+                            />
+                        }
+                    />
                 </Card>
             )}
         </>

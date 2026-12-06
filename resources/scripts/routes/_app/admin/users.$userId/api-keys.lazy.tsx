@@ -1,23 +1,30 @@
 import UserApiKeysCard from '@/features/users/components/Security/UserApiKeysCard.tsx'
+import { useUserApiKeys } from '@/features/users/credentials/api.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Heading } from '@/components/ui/Typography'
+
+const UserApiKeys = () => {
+    const { userId } = Route.useParams()
+    const { data: keys } = useUserApiKeys(Number(userId))
+
+    // The account has issued none: the empty state is the page (Empty
+    // board). An admin cannot issue one for it, so there is no action.
+    if (keys && keys.length === 0) {
+        return (
+            <SimpleEmptyState page illustration={'key'} title={'No API keys'} />
+        )
+    }
+
+    return (
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
+            <Heading>API keys</Heading>
+            <UserApiKeysCard userId={Number(userId)} />
+        </div>
+    )
+}
 
 export const Route = createLazyFileRoute('/_app/admin/users/$userId/api-keys')({
     component: UserApiKeys,
 })
-
-function UserApiKeys() {
-    const { userId } = Route.useParams()
-
-    return (
-        <>
-            <Heading>API keys</Heading>
-            {/* One card, capped: a full-width table of two tokens reads as a page that failed to
-                load. The cap matches the rebuild page's `max-w-3xl` form column. */}
-            <div className={'w-full max-w-3xl'}>
-                <UserApiKeysCard userId={Number(userId)} />
-            </div>
-        </>
-    )
-}

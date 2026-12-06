@@ -13,7 +13,6 @@ import {
 import type { AdminUser } from '@/types/admin/user.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconAlertTriangle, IconMailForward } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -118,7 +117,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
             close()
         } catch (error) {
             handleFormErrors(error, form.setError)
-            toast.add({ title: 'Failed to save user', type: 'error' })
+            toast.add({ title: "Couldn't save the user", type: 'error' })
         }
     }
 
@@ -148,29 +147,18 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                                 : "Mail isn't set up. Send this link yourself."}
                         </ResponsiveDialogDescription>
                     </ResponsiveDialogHeader>
-                    <ResponsiveDialogBody className={'flex flex-col gap-3'}>
-                        <div
-                            className={
-                                'bg-muted/50 flex items-start gap-2 rounded-lg border p-3'
-                            }
-                        >
-                            <IconMailForward
-                                className={
-                                    'text-muted-foreground mt-0.5 size-4 shrink-0'
-                                }
-                            />
-                            <CopyValue
-                                label={'invitation link'}
-                                value={invite.link}
-                                className={'text-xs break-all'}
-                            />
-                        </div>
-                        <p className={'text-muted-foreground text-sm'}>
+                    <ResponsiveDialogBody className={'flex flex-col gap-2'}>
+                        <CopyValue
+                            variant={'field'}
+                            label={'invitation link'}
+                            value={invite.link}
+                        />
+                        <p className={'text-hint text-muted-foreground'}>
                             Single use. Expires{' '}
                             {new Date(invite.expiresAt).toLocaleDateString()}.
                         </p>
                     </ResponsiveDialogBody>
-                    <ResponsiveDialogFooter className={'mt-4'}>
+                    <ResponsiveDialogFooter>
                         <Button onClick={dismiss}>Done</Button>
                     </ResponsiveDialogFooter>
                 </ResponsiveDialogContent>
@@ -188,15 +176,13 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                     <ResponsiveDialogTitle>
                         {current ? `Edit ${current.name}` : 'Add user'}
                     </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        {current
-                            ? 'Changes apply the next time they load the panel.'
-                            : 'Set a password, or leave it blank to send an invite.'}
-                    </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className={'flex flex-col gap-5'}>
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'contents'}
+                    >
+                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             {/* Only on create: an existing account's owner has
                                 already been told how to sign in, and the warning
                                 belongs where the cost is incurred rather than on
@@ -229,8 +215,8 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                                 autoComplete={'new-password'}
                                 description={
                                     current
-                                        ? 'Leave blank to keep their current password.'
-                                        : 'Blank sends an invite instead.'
+                                        ? 'Leave blank to keep the current password.'
+                                        : 'Leave blank to send an invite instead.'
                                 }
                             />
                             {/* Only once there is something to grade: on an edit
@@ -249,7 +235,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                                 disabled={cannotChangeOwnRole || isGuest}
                                 description={
                                     isGuest
-                                        ? 'A guest account cannot administer the panel.'
+                                        ? "A guest account can't administer the panel."
                                         : undefined
                                 }
                             />
@@ -265,25 +251,24 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                                         { value: 'guest', label: 'Guest' },
                                     ]}
                                     description={
-                                        'A guest can only reach servers shared with it, and cannot own one.'
+                                        "A guest only reaches servers shared with it and can't own one."
                                     }
                                 />
                             )}
                             {cannotChangeOwnRole && (
-                                <Alert>
-                                    <IconAlertTriangle className={'size-4'} />
+                                <Alert variant={'warning'}>
                                     <AlertDescription>
-                                        You can't change the role on the account
-                                        you are signed in as. Another
+                                        You can't change the role of the account
+                                        you're signed in as. Another
                                         administrator can do it for you.
                                     </AlertDescription>
                                 </Alert>
                             )}
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
+                        <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

@@ -54,7 +54,7 @@ const DeleteNetworkInterfaceModal = () => {
                 })
                 close()
             } catch (e) {
-                let message = 'Deletion failed'
+                let message = 'Couldn’t delete the network interface.'
 
                 if (e instanceof AxiosError && e.response?.data.message) {
                     message = e.response.data.message
@@ -72,15 +72,16 @@ const DeleteNetworkInterfaceModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {networkInterface?.name}
+                        Delete {networkInterface?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this network interface?
+                        Deleting this network interface only removes it from
+                        Convoy. The bridge stays on the node.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogFooter className={'mt-4'}>
+                <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         autoFocus
@@ -90,7 +91,7 @@ const DeleteNetworkInterfaceModal = () => {
                             networkInterface && submit(networkInterface)
                         }
                     >
-                        Delete
+                        Delete network interface
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

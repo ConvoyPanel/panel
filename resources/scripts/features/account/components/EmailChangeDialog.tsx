@@ -64,9 +64,7 @@ const EmailChangeDialog = ({ trigger }: Props) => {
             <ResponsiveDialogTrigger render={trigger} />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        Change Your Email
-                    </ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Change email</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
@@ -81,19 +79,19 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Confirm</FormButton>
+                            <FormButton>Change email</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>
 
                 {/* The endpoint is behind RequireIdentityConfirmation, so the
                     gate mounts inside this dialog the way the credential
-                    dialogs do — Base UI nests it without a second backdrop. */}
+                    dialogs do; Base UI nests it without a second backdrop. */}
                 <AuthDialog onCancel={() => setOpen(false)} />
             </ResponsiveDialogContent>
         </ResponsiveDialog>

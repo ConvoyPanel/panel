@@ -37,7 +37,6 @@ import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -146,7 +145,7 @@ const DevicesCard = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to update the boot order'),
+                title: getApiErrorMessage(e, "Couldn't update the boot order"),
                 type: 'error',
             }),
     })
@@ -217,11 +216,6 @@ const DevicesCard = ({ uuid }: Props) => {
         <Card>
             <CardHeader>
                 <CardTitle>Devices</CardTitle>
-                <CardDescription>
-                    Everything attached to this server. The firmware tries the
-                    switched-on devices from the top down — drag to change the
-                    order.
-                </CardDescription>
             </CardHeader>
 
             <CardContent className={'flex-1 px-0'}>
@@ -234,6 +228,7 @@ const DevicesCard = ({ uuid }: Props) => {
                 ) : rows.length === 0 ? (
                     <SimpleEmptyState
                         icon={IconDatabase}
+                        illustration={'storage'}
                         title={'No devices attached'}
                         description={
                             'This server has no disks or drives on it yet.'
@@ -264,7 +259,7 @@ const DevicesCard = ({ uuid }: Props) => {
                                 <AlertDescription>
                                     Only the cloud-init drive is switched on. It
                                     holds no operating system, so this server
-                                    will stop at its firmware — switch on a disk
+                                    will stop at its firmware. Switch on a disk
                                     to boot from.
                                 </AlertDescription>
                             </Alert>
@@ -441,29 +436,32 @@ const DevicesCard = ({ uuid }: Props) => {
             </CardContent>
 
             {/* Always mounted, so touching a switch cannot resize the card
-                underneath the pointer that touched it. */}
-            <CardFooter className={'text-muted-foreground gap-3 text-xs'}>
-                <span className={'flex-1'}>
+                underneath the pointer that touched it. At rest it says how
+                the order is used and changed, since the rows don't. */}
+            <CardFooter>
+                <span>
                     {isDirty
                         ? 'Takes effect the next time this server powers on.'
-                        : 'Boot order is applied by the firmware at power on.'}
+                        : 'Boots from the switched-on devices, top first. Drag to change the order.'}
                 </span>
-                <Button
-                    variant={'outline'}
-                    size={'sm'}
-                    disabled={!isDirty || isPending}
-                    onClick={() => setDraft(null)}
-                >
-                    Reset
-                </Button>
-                <Button
-                    size={'sm'}
-                    disabled={!isDirty}
-                    loading={isPending}
-                    onClick={() => save()}
-                >
-                    Save changes
-                </Button>
+                <div className={'flex items-center gap-2'}>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        disabled={!isDirty || isPending}
+                        onClick={() => setDraft(null)}
+                    >
+                        Reset
+                    </Button>
+                    <Button
+                        size={'sm'}
+                        disabled={!isDirty}
+                        loading={isPending}
+                        onClick={() => save()}
+                    >
+                        Save changes
+                    </Button>
+                </div>
             </CardFooter>
         </Card>
     )

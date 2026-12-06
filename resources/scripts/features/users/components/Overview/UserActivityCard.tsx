@@ -4,19 +4,19 @@ import { IconHistory } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
-import { buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardAction,
     CardContent,
     CardHeader,
+    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import { ItemGroup } from '@/components/ui/Item'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 interface Props {
@@ -26,8 +26,9 @@ interface Props {
 const PREVIEW_COUNT = 5
 
 /**
- * The account's own recent actions — what they did, not what was done to them. The Activity tab
- * carries both, and this is the half that answers "what has this person been up to".
+ * The account's own recent actions: what they did, not what was done to
+ * them. The Activity tab carries both. One event per row, as on the Audit
+ * board.
  */
 const UserActivityCard = ({ userId }: Props) => {
     const { data, isLoading, isError, refetch } = useQuery(
@@ -38,50 +39,56 @@ const UserActivityCard = ({ userId }: Props) => {
         })
     )
 
+    const hasEntries = !!data && data.items.length > 0
+
     return (
         <Card>
             <CardHeader>
                 <CardTitle>Recent activity</CardTitle>
-                <CardAction>
-                    <Link
-                        className={buttonVariants({
-                            variant: 'outline',
-                            size: 'sm',
-                        })}
-                        to={`/admin/users/${userId}/activity` as string}
-                    >
-                        View all
-                    </Link>
-                </CardAction>
-            </CardHeader>
-            <CardContent
-                className={
-                    isLoading || isError || data?.items.length === 0
-                        ? 'grid min-h-[12rem] flex-1 place-items-center'
-                        : 'flex flex-1 flex-col'
-                }
-            >
-                {isError && !data ? (
-                    <CollectionErrorState onRetry={refetch} />
-                ) : isLoading || !data ? (
-                    <Skeleton className={'h-40 w-full'} />
-                ) : data.items.length === 0 ? (
-                    <SimpleEmptyState
-                        icon={IconHistory}
-                        title={'Nothing recorded'}
-                    />
-                ) : (
-                    <ItemGroup className={'gap-2'}>
-                        {data.items.map(entry => (
-                            <AuditEntryRow
-                                key={entry.id}
-                                entry={entry}
-                                showSubject
-                            />
-                        ))}
-                    </ItemGroup>
+                {hasEntries && (
+                    <CardAction>
+                        <Button asChild variant={'outline'}>
+                            <Link
+                                to={'/admin/users/$userId/activity'}
+                                params={{ userId: String(userId) }}
+                            >
+                                View all
+                            </Link>
+                        </Button>
+                    </CardAction>
                 )}
-            </CardContent>
+            </CardHeader>
+            {isError && !data ? (
+                <CardContent>
+                    <CollectionErrorState onRetry={refetch} />
+                </CardContent>
+            ) : isLoading || !data ? (
+                <CardContent variant={'rows'}>
+                    {Array.from({ length: 3 }).map((_, index) => (
+                        <CardRow key={index} className={'min-h-14'}>
+                            <Skeleton className={'h-8 w-full'} />
+                        </CardRow>
+                    ))}
+                </CardContent>
+            ) : !hasEntries ? (
+                <CardContent>
+                    <SimpleEmptyState
+                        illustration={'none'}
+                        icon={IconHistory}
+                        title={'No activity'}
+                    />
+                </CardContent>
+            ) : (
+                <CardContent variant={'rows'} role={'list'}>
+                    {data.items.map(entry => (
+                        <AuditEntryRow
+                            key={entry.id}
+                            entry={entry}
+                            showSubject
+                        />
+                    ))}
+                </CardContent>
+            )}
         </Card>
     )
 }

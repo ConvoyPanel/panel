@@ -12,34 +12,65 @@ import {
 import { currentUserQueries, useUser } from '@/features/auth/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
+import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardFooter } from '@/components/ui/Card'
+import { settingRow } from '@/components/ui/Field/field-styles.ts'
 import {
-    Field,
-    FieldContent,
-    FieldDescription,
-    FieldGroup,
-    FieldSeparator,
-    FieldTitle,
-} from '@/components/ui/Field'
-import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm } from '@/components/ui/Forms'
+    Form,
+    FormButton,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/Form'
+import { Input } from '@/components/ui/Input'
 import { toast } from '@/components/ui/Toast'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 /**
  * Shown under a field the operator has locked. Deliberately vague about who
- * "the administrator" is and why: the panel knows the switch is off, not what
+ * the administrator is and why: the panel knows the switch is off, not what
  * upstream system it was turned off for.
  */
-const MANAGED_NOTE = 'Managed by your administrator.'
+const MANAGED_NOTE = 'Managed by an administrator.'
+
+/**
+ * A row of the profile card, in the settings rows' shape (Settings board): the
+ * label and an optional note on the left at the card's 16px inset, the
+ * control on the right, a hairline between rows. Stacks on a phone, where the
+ * two halves no longer fit side by side.
+ */
+const rowClass = cn(
+    settingRow,
+    // 8px round a 36px field or avatar keeps every row at the switch rows' 52.
+    'py-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:py-3'
+)
+
+const RowLabel = ({
+    children,
+    note,
+}: {
+    children: ReactNode
+    note?: ReactNode
+}) => (
+    <div className={'flex min-w-0 flex-col gap-0.5'}>
+        <span className={'text-foreground text-sm font-medium'}>
+            {children}
+        </span>
+        {note && (
+            <span className={'text-hint text-muted-foreground'}>{note}</span>
+        )}
+    </div>
+)
 
 const ProfileCard = () => {
     const { data: user } = useUser()
@@ -79,7 +110,7 @@ const ProfileCard = () => {
             toast.add({ title: 'Picture updated', type: 'success' })
         },
         onError: () =>
-            toast.add({ title: 'Failed to upload the picture', type: 'error' }),
+            toast.add({ title: "Couldn't upload the picture", type: 'error' }),
     })
 
     const { mutateAsync: remove, isPending: removing } = useMutation({
@@ -89,7 +120,7 @@ const ProfileCard = () => {
             toast.add({ title: 'Picture removed', type: 'success' })
         },
         onError: () =>
-            toast.add({ title: 'Failed to remove the picture', type: 'error' }),
+            toast.add({ title: "Couldn't remove the picture", type: 'error' }),
     })
 
     const choose = (file?: File) => {
@@ -121,142 +152,169 @@ const ProfileCard = () => {
             <Card>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
-                        {/* No CardHeader: this is the only card on the page and
+                        {/* No title row: this is the only card on the page and
                             the heading above it already says Profile. */}
-                        <CardContent className={'pt-4'}>
-                            <FieldGroup>
-                                <Field orientation={'responsive'}>
-                                    <FieldContent>
-                                        <FieldTitle>Picture</FieldTitle>
-                                        <FieldDescription>
-                                            {canChangeAvatar
-                                                ? 'Shown beside your name. Cropped square and stored at 512px.'
-                                                : MANAGED_NOTE}
-                                        </FieldDescription>
-                                    </FieldContent>
-                                    {/* The picture itself stays whether or not
-                                        it can be changed -- it is the account's
-                                        own, and a locked field still has to say
-                                        what it currently holds. */}
-                                    <div className={'flex items-center gap-3'}>
-                                        <UserAvatar
-                                            name={user?.name}
-                                            src={user?.avatarUrl}
-                                            className={'size-12 text-sm'}
-                                        />
-                                        {canChangeAvatar && (
-                                            <>
-                                                <input
-                                                    ref={input}
-                                                    type={'file'}
-                                                    accept={AVATAR_ACCEPT}
-                                                    className={'hidden'}
-                                                    onChange={event => {
-                                                        choose(
-                                                            event.target
-                                                                .files?.[0]
-                                                        )
-                                                        // Cleared so picking
-                                                        // the same file twice
-                                                        // still fires a change
-                                                        // event.
-                                                        event.target.value = ''
-                                                    }}
-                                                />
+                        <CardContent variant={'flush'}>
+                            <div data-slot={'setting-row'} className={rowClass}>
+                                <RowLabel
+                                    note={!canChangeAvatar && MANAGED_NOTE}
+                                >
+                                    Picture
+                                </RowLabel>
+                                {/* The picture stays whether or not it can be
+                                    changed: a locked field still says what it
+                                    holds. */}
+                                <div className={'flex items-center gap-2'}>
+                                    <UserAvatar
+                                        name={user?.name}
+                                        src={user?.avatarUrl}
+                                        className={'mr-1 size-9 text-sm'}
+                                    />
+                                    {canChangeAvatar && (
+                                        <>
+                                            <input
+                                                ref={input}
+                                                type={'file'}
+                                                accept={AVATAR_ACCEPT}
+                                                className={'hidden'}
+                                                onChange={event => {
+                                                    choose(
+                                                        event.target.files?.[0]
+                                                    )
+                                                    // Cleared so picking the
+                                                    // same file twice still
+                                                    // fires a change event.
+                                                    event.target.value = ''
+                                                }}
+                                            />
+                                            <Button
+                                                variant={'outline'}
+                                                size={'sm'}
+                                                type={'button'}
+                                                disabled={uploading || removing}
+                                                onClick={() =>
+                                                    input.current?.click()
+                                                }
+                                            >
+                                                Upload
+                                            </Button>
+                                            {user?.avatarUrl ? (
                                                 <Button
-                                                    variant={'outline'}
+                                                    variant={'ghost'}
+                                                    size={'sm'}
                                                     type={'button'}
+                                                    loading={removing}
                                                     disabled={
                                                         uploading || removing
                                                     }
                                                     onClick={() =>
-                                                        input.current?.click()
+                                                        void remove().catch(
+                                                            () => {}
+                                                        )
                                                     }
                                                 >
-                                                    Upload
+                                                    Remove
                                                 </Button>
-                                                {user?.avatarUrl ? (
-                                                    <Button
-                                                        variant={'ghost'}
-                                                        type={'button'}
-                                                        loading={removing}
-                                                        disabled={
-                                                            uploading ||
-                                                            removing
-                                                        }
-                                                        onClick={() =>
-                                                            void remove().catch(
-                                                                () => {}
-                                                            )
-                                                        }
-                                                    >
-                                                        Remove
-                                                    </Button>
-                                                ) : null}
-                                            </>
-                                        )}
-                                    </div>
-                                </Field>
+                                            ) : null}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
 
-                                <FieldSeparator />
+                            {/* Locked still means shown: the name is the
+                                account's own, and hiding it would leave the
+                                card unable to say what it is called. */}
+                            <FormField
+                                control={form.control}
+                                name={'name'}
+                                render={({ field, formState }) => (
+                                    <FormItem
+                                        orientation={'horizontal'}
+                                        data-slot={'setting-row'}
+                                        className={rowClass}
+                                    >
+                                        <div
+                                            className={
+                                                'flex min-w-0 flex-col gap-0.5'
+                                            }
+                                        >
+                                            <FormLabel className={'text-sm'}>
+                                                Display name
+                                            </FormLabel>
+                                            {!canChangeName && (
+                                                <span
+                                                    className={
+                                                        'text-hint text-muted-foreground'
+                                                    }
+                                                >
+                                                    {MANAGED_NOTE}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div
+                                            className={
+                                                'flex w-full flex-col gap-1.5 sm:w-64'
+                                            }
+                                        >
+                                            <FormControl>
+                                                <Input
+                                                    {...field}
+                                                    autoComplete={'name'}
+                                                    disabled={
+                                                        !canChangeName ||
+                                                        formState.isSubmitting
+                                                    }
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </div>
+                                    </FormItem>
+                                )}
+                            />
 
-                                {/* Locked still means shown: the name is the
-                                    account's own, and hiding it would leave the
-                                    card unable to say what it is called. */}
-                                <InputForm
-                                    name={'name'}
-                                    label={'Display name'}
-                                    orientation={'responsive'}
-                                    disabled={!canChangeName}
-                                    description={
-                                        canChangeName
-                                            ? 'Shown wherever your account appears.'
-                                            : MANAGED_NOTE
+                            {/* Its own flow rather than a second field in this
+                                form: the address a password reset goes to is
+                                not something a live cookie alone may change,
+                                so the endpoint behind it is gated on a
+                                confirmed identity. */}
+                            <div data-slot={'setting-row'} className={rowClass}>
+                                <RowLabel
+                                    note={!canChangeEmail && MANAGED_NOTE}
+                                >
+                                    Email
+                                </RowLabel>
+                                <div
+                                    className={
+                                        'flex min-w-0 items-center gap-3'
                                     }
-                                />
-
-                                <FieldSeparator />
-
-                                {/* Its own flow rather than a second field in
-                                    this form: the address a password reset goes
-                                    to is not something a live cookie alone may
-                                    change, so the endpoint behind it is gated on
-                                    a confirmed identity. */}
-                                <Field orientation={'responsive'}>
-                                    <FieldContent>
-                                        <FieldTitle>Email</FieldTitle>
-                                        <FieldDescription>
-                                            {canChangeEmail
-                                                ? user?.email
-                                                : MANAGED_NOTE}
-                                        </FieldDescription>
-                                    </FieldContent>
-                                    {canChangeEmail ? (
+                                >
+                                    <span
+                                        className={
+                                            'text-muted-foreground truncate'
+                                        }
+                                    >
+                                        {user?.email}
+                                    </span>
+                                    {canChangeEmail && (
                                         <EmailChangeDialog
                                             trigger={
                                                 <Button
                                                     variant={'outline'}
+                                                    size={'sm'}
                                                     type={'button'}
+                                                    className={'shrink-0'}
                                                 >
                                                     Change
                                                 </Button>
                                             }
                                         />
-                                    ) : (
-                                        <span
-                                            className={
-                                                'text-muted-foreground text-sm'
-                                            }
-                                        >
-                                            {user?.email}
-                                        </span>
                                     )}
-                                </Field>
-                            </FieldGroup>
+                                </div>
+                            </div>
                         </CardContent>
 
                         {canChangeName && (
-                            <CardFooter className={'justify-end'}>
+                            <CardFooter>
                                 <FormButton disabled={!form.formState.isDirty}>
                                     Save changes
                                 </FormButton>

@@ -1,6 +1,9 @@
 import { cn } from '@/utils'
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
 
+import { dialogBackdropClassName } from '@/components/ui/Dialog/DialogOverlay.tsx'
+
+// The dialogs' scrim, on the sheet's timing.
 const SheetOverlay = ({
     className,
     ...props
@@ -8,8 +11,8 @@ const SheetOverlay = ({
     <SheetPrimitive.Backdrop
         data-slot={'sheet-overlay'}
         className={cn(
-            'fixed inset-0 z-50 bg-black/80 transition-opacity duration-300',
-            'data-ending-style:opacity-0 data-starting-style:opacity-0',
+            dialogBackdropClassName,
+            'ease-drawer duration-[340ms] data-ending-style:duration-[220ms] motion-reduce:duration-150',
             className
         )}
         {...props}

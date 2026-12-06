@@ -3,16 +3,13 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Heading } from '@/components/ui/Typography'
 
+// One column at the settings width (Settings board), so a label and its
+// control stay near each other on a wide screen.
 const Profile = () => (
-    <>
+    <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
         <Heading>Profile</Heading>
-        {/* Capped rather than full-bleed: the fields are settings rows, and a
-            label/control pair stretched across 1100px reads as two columns
-            that have nothing to do with each other. */}
-        <div className={'max-w-3xl'}>
-            <ProfileCard />
-        </div>
-    </>
+        <ProfileCard />
+    </div>
 )
 
 export const Route = createLazyFileRoute('/_app/_dashboard/account/')({

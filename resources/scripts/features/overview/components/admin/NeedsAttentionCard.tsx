@@ -2,104 +2,104 @@ import { type UpdateStatus, useUpdateStatus } from '@/features/updates/api.ts'
 import { cn } from '@/utils'
 import {
     IconAlertTriangle,
+    IconArchive,
+    IconArrowUp,
     IconCheck,
-    IconCircleArrowUp,
-    IconDatabaseExclamation,
     IconDisc,
     IconNetwork,
-    IconServerBolt,
+    IconServer2,
     IconUserPlus,
 } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
-import { ReactNode } from 'react'
+import { Link, type LinkProps } from '@tanstack/react-router'
+import { useState } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemMedia,
-    ItemTitle,
-    OverflowItemGroup,
-} from '@/components/ui/Item'
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/Sheet'
 
-import { bytes, num } from './overview-helpers'
+import { bytes, num, plural } from './overview-helpers'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
 
-/** Cap so the card never grows or shifts the page; overflow opens the sheet. */
+/** Rows shown in the card; the rest open in a sheet, so the card never grows. */
 const MAX_VISIBLE = 4
 
-type ItemTone = 'alert' | 'neutral' | 'setup'
+/** The icon tile's tint: a failure, a capacity warning, or news. */
+type ItemTone = 'danger' | 'warning' | 'info'
 
 interface AttentionItem {
     id: string
     tone: ItemTone
     icon: TablerIcon
     title: string
-    description: string
-    action: ReactNode
+    /** One line of fact under the title. */
+    detail?: string
+    action: { label: string; link: LinkProps }
 }
 
-const iconWrapClass: Record<ItemTone, string> = {
-    alert: 'bg-destructive/10 text-destructive',
-    neutral: 'bg-muted text-foreground',
-    setup: 'bg-primary/10 text-primary',
+const toneClass: Record<ItemTone, string> = {
+    danger: 'bg-danger-tint text-danger-text',
+    warning: 'bg-warning-tint text-warning-text',
+    info: 'bg-info-tint text-info-text',
 }
 
-const ActionLink = ({
-    to,
-    status,
-    children,
-}: {
-    to: string
-    /** Opens the admin server list filtered to this status. */
-    status?: 'failed' | 'flagged' | 'backup_failed'
-    children: ReactNode
-}) => (
-    <Link
-        to={to}
-        search={status ? { status } : undefined}
-        className='text-primary ml-auto shrink-0 text-sm font-semibold hover:underline'
-    >
-        {children}
-    </Link>
-)
-
+/**
+ * A tinted icon tile, the title and one line, and a 28px outline action
+ * (Dashboard board): 10px round the row, 12px on the left so the tile lines
+ * up with the tray's title.
+ */
 const AttentionRow = ({ item }: { item: AttentionItem }) => {
     const Icon = item.icon
+
     return (
-        <Item variant='muted' size='sm'>
-            <ItemMedia>
-                <span
-                    className={cn(
-                        'grid size-8 shrink-0 place-items-center rounded-lg',
-                        iconWrapClass[item.tone]
-                    )}
-                >
-                    <Icon className='size-4' />
+        <li className={'flex min-w-0 items-center gap-3 py-2.5 pr-2.5 pl-3'}>
+            <span
+                aria-hidden
+                className={cn(
+                    'grid size-7 shrink-0 place-items-center rounded-[7px]',
+                    toneClass[item.tone]
+                )}
+            >
+                <Icon className={'size-[15px]'} stroke={2} />
+            </span>
+            <span className={'flex min-w-0 flex-1 flex-col'}>
+                <span className={'text-foreground truncate font-medium'}>
+                    {item.title}
                 </span>
-            </ItemMedia>
-            <ItemContent className='min-w-0'>
-                {/* ItemTitle is a `w-fit` flex row, so the ellipsis has to live
-                    on a child that can actually shrink. */}
-                <ItemTitle className='w-full min-w-0'>
-                    <span className='truncate'>{item.title}</span>
-                </ItemTitle>
-                <ItemDescription className='block truncate text-nowrap text-xs'>
-                    {item.description}
-                </ItemDescription>
-            </ItemContent>
-            <ItemActions className='shrink-0'>{item.action}</ItemActions>
-        </Item>
+                {item.detail && (
+                    <span
+                        className={'text-hint text-muted-foreground truncate'}
+                    >
+                        {item.detail}
+                    </span>
+                )}
+            </span>
+            <Button asChild variant={'outline'} size={'sm'}>
+                <Link {...item.action.link}>{item.action.label}</Link>
+            </Button>
+        </li>
     )
 }
 
-/** Real problems worth surfacing, most-severe first. Empty when all is well. */
+const serversWith = (status: 'failed' | 'flagged' | 'backup_failed') =>
+    ({ to: '/admin/servers', search: { status } }) as LinkProps
+
+/** Real problems worth surfacing, most severe first. Empty when all is well. */
 const deriveAttention = (
     data: OverviewData,
     update: UpdateStatus | undefined
@@ -110,73 +110,44 @@ const deriveAttention = (
     if (summary.failedServers > 0) {
         items.push({
             id: 'failed-servers',
-            tone: 'alert',
+            tone: 'danger',
             icon: IconAlertTriangle,
-            title: `${num(summary.failedServers)} server${summary.failedServers === 1 ? '' : 's'} failed to install`,
-            description: 'Review provisioning logs on the affected nodes.',
-            action: (
-                <ActionLink to='/admin/servers' status='failed'>
-                    Review
-                </ActionLink>
-            ),
+            title: `${plural(summary.failedServers, 'server')} failed to install`,
+            detail: 'Review provisioning logs on the affected nodes.',
+            action: { label: 'Review', link: serversWith('failed') },
         })
     }
 
     if (summary.flaggedClusters > 0) {
         items.push({
             id: 'flagged-clusters',
-            tone: 'alert',
+            tone: 'danger',
             icon: IconNetwork,
-            title: `${num(summary.flaggedClusters)} cluster identit${summary.flaggedClusters === 1 ? 'y' : 'ies'} flagged`,
-            description:
-                'A cluster reported members that share nothing with what Convoy recorded.',
-            action: <ActionLink to='/admin/nodes'>Review</ActionLink>,
+            title: `${plural(summary.flaggedClusters, 'cluster identity', 'cluster identities')} flagged`,
+            detail: "Members don't match the ones Convoy recorded.",
+            action: { label: 'Review', link: { to: '/admin/nodes' } },
         })
     }
 
     if (servers.flagged > 0) {
         items.push({
             id: 'flagged-servers',
-            tone: 'alert',
+            tone: 'danger',
             icon: IconAlertTriangle,
-            title: `${num(servers.flagged)} server${servers.flagged === 1 ? '' : 's'} flagged`,
-            description:
-                'Placement could not be reconciled automatically — a guest moved somewhere Convoy cannot follow.',
-            action: (
-                <ActionLink to='/admin/servers' status='flagged'>
-                    Review
-                </ActionLink>
-            ),
+            title: `${plural(servers.flagged, 'server')} flagged`,
+            detail: "Placement couldn't be reconciled automatically.",
+            action: { label: 'Review', link: serversWith('flagged') },
         })
     }
 
     if (backups.failed > 0) {
         items.push({
             id: 'failed-backups',
-            tone: 'alert',
-            icon: IconDatabaseExclamation,
-            title: `${num(backups.failed)} backup${backups.failed === 1 ? '' : 's'} failed`,
-            description: 'Backups that did not complete successfully.',
-            action: (
-                <ActionLink to='/admin/servers' status='backup_failed'>
-                    View
-                </ActionLink>
-            ),
-        })
-    }
-
-    // Below the outright failures above: a panel a release behind is worth
-    // knowing about, but it is not broken the way a failed install is.
-    if (update?.updateAvailable) {
-        items.push({
-            id: 'update-available',
-            tone: 'neutral',
-            icon: IconCircleArrowUp,
-            title: `Convoy ${update.latestVersion} is available`,
-            description: `This panel is running ${update.currentVersion}.`,
-            action: (
-                <ActionLink to='/admin/settings/updates'>View</ActionLink>
-            ),
+            tone: 'danger',
+            icon: IconArchive,
+            title: `${plural(backups.failed, 'backup')} failed`,
+            detail: "Backups that didn't complete.",
+            action: { label: 'View', link: serversWith('backup_failed') },
         })
     }
 
@@ -185,93 +156,161 @@ const deriveAttention = (
         .forEach(node => {
             items.push({
                 id: `node-capacity-${node.id}`,
-                tone: 'neutral',
-                icon: IconServerBolt,
+                tone: 'warning',
+                icon: IconServer2,
                 title: `${node.displayName} near memory capacity`,
-                description: `Allocated ${node.memory.percent}% of ${bytes(node.memory.total)}.`,
-                action: <ActionLink to='/admin/nodes'>View</ActionLink>,
+                detail: `Allocated ${Math.round(node.memory.percent)}% of ${bytes(node.memory.total)}.`,
+                action: {
+                    label: 'View',
+                    link: {
+                        to: '/admin/nodes/$nodeId',
+                        params: { nodeId: String(node.id) },
+                    } as LinkProps,
+                },
             })
         })
 
-    // Suspension is deliberate, not a fault, so it stays out of this list. The
-    // lifecycle card already counts it.
+    // Last: a release behind is worth knowing about, but nothing is broken.
+    // This row is the dashboard's only update notice; there is no banner.
+    if (update?.updateAvailable) {
+        items.push(updateItem(update))
+    }
+
+    // Suspension is deliberate, not a fault, so it stays out of this list.
+    // The lifecycle card counts it.
     return items
 }
 
-/** Onboarding checklist shown on a fresh install instead of a wall of zeros. */
-const deriveSetup = (data: OverviewData): AttentionItem[] => [
+const updateItem = (update: UpdateStatus): AttentionItem => ({
+    id: 'update-available',
+    tone: 'info',
+    icon: IconArrowUp,
+    title: `Convoy ${update.latestVersion} is available`,
+    detail: `This panel is running ${update.currentVersion}.`,
+    action: { label: 'View', link: { to: '/admin/settings/updates' } },
+})
+
+/** What a fresh install (no servers yet) still has to set up. */
+const deriveSetup = (
+    data: OverviewData,
+    update: UpdateStatus | undefined
+): AttentionItem[] => [
     {
         id: 'setup-node',
-        tone: 'setup',
-        icon: IconServerBolt,
-        title: 'Add another node',
-        description: `You have ${num(data.summary.nodes)}. More nodes, more capacity.`,
-        action: <ActionLink to='/admin/nodes'>Add node</ActionLink>,
+        tone: 'info',
+        icon: IconServer2,
+        title: data.summary.nodes > 0 ? 'Add another node' : 'Add a node',
+        detail: `${plural(data.summary.nodes, 'node')} enrolled.`,
+        action: { label: 'Add node', link: { to: '/admin/nodes/create' } },
     },
-    {
-        id: 'setup-ip',
-        tone: 'setup',
-        icon: IconNetwork,
-        title: 'Create an IP pool',
-        description: 'Servers need addresses to come online.',
-        action: <ActionLink to='/admin/ipam'>New pool</ActionLink>,
-    },
-    {
-        id: 'setup-iso',
-        tone: 'setup',
-        icon: IconDisc,
-        title: 'Upload an ISO',
-        description: 'Give users something to install from.',
-        action: <ActionLink to='/admin/nodes'>Add ISO</ActionLink>,
-    },
+    ...(data.addresses.pools === 0
+        ? [
+              {
+                  id: 'setup-ip',
+                  tone: 'info',
+                  icon: IconNetwork,
+                  title: 'Create an IP pool',
+                  action: { label: 'View', link: { to: '/admin/ipam' } },
+              } satisfies AttentionItem,
+          ]
+        : []),
+    ...(data.isos.total === 0
+        ? [
+              {
+                  id: 'setup-iso',
+                  tone: 'info',
+                  icon: IconDisc,
+                  title: 'Upload an ISO',
+                  action: { label: 'View', link: { to: '/admin/isos' } },
+              } satisfies AttentionItem,
+          ]
+        : []),
     {
         id: 'setup-team',
-        tone: 'setup',
+        tone: 'info',
         icon: IconUserPlus,
         title: 'Invite your team',
-        description: 'Add admins and give them access.',
-        action: <ActionLink to='/admin/servers'>Invite</ActionLink>,
+        action: { label: 'View', link: { to: '/admin/users' } },
     },
+    ...(update?.updateAvailable ? [updateItem(update)] : []),
 ]
 
 interface Props {
     data: OverviewData
-    /** Fresh install → onboarding checklist instead of alerts. */
+    /** A fresh install gets its setup steps instead of alerts. */
     isFresh: boolean
 }
 
 const NeedsAttentionCard = ({ data, isFresh }: Props) => {
-    // Shares its query with the rest of the dashboard, so this costs no extra
-    // request. A fresh install is walking through setup, not chasing releases,
-    // so the update only surfaces in the attention list.
     const { data: update } = useUpdateStatus()
+    const [showAll, setShowAll] = useState(false)
 
-    const items = isFresh ? deriveSetup(data) : deriveAttention(data, update)
+    const items = isFresh
+        ? deriveSetup(data, update)
+        : deriveAttention(data, update)
     const title = isFresh ? 'Finish setup' : 'Needs attention'
+    const visible = items.slice(0, MAX_VISIBLE)
 
     return (
-        <Card className='flex flex-col'>
-            <CardHeader className='p-5 pb-2'>
-                <CardTitle className='text-base'>{title}</CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-1 flex-col p-5 pt-0'>
-                {items.length === 0 ? (
-                    <SimpleEmptyState
-                        className='p-0'
-                        icon={IconCheck}
-                        title='All clear'
-                        description='No failed servers, backups, or capacity warnings.'
-                    />
-                ) : (
-                    <OverflowItemGroup
-                        title={title}
-                        max={MAX_VISIBLE}
-                        rows={items.map(item => (
-                            <AttentionRow key={item.id} item={item} />
-                        ))}
-                    />
+        <Card>
+            <CardHeader>
+                <CardTitle>{title}</CardTitle>
+                {items.length > 0 && (
+                    <CardAction>{num(items.length)}</CardAction>
                 )}
-            </CardContent>
+            </CardHeader>
+            {items.length === 0 ? (
+                <CardContent className={'flex flex-col justify-center'}>
+                    <SimpleEmptyState
+                        illustration={'none'}
+                        icon={IconCheck}
+                        title={'All clear'}
+                    />
+                </CardContent>
+            ) : (
+                <CardContent variant={'rows'} as={'ul'}>
+                    {visible.map(item => (
+                        <AttentionRow key={item.id} item={item} />
+                    ))}
+                </CardContent>
+            )}
+            {items.length > MAX_VISIBLE && (
+                <CardFooter>
+                    <span>
+                        {num(MAX_VISIBLE)} of {num(items.length)}
+                    </span>
+                    <Button
+                        variant={'outline'}
+                        onClick={() => setShowAll(true)}
+                    >
+                        Show all
+                    </Button>
+                </CardFooter>
+            )}
+
+            <Sheet open={showAll} onOpenChange={setShowAll}>
+                <SheetContent
+                    side={'right'}
+                    className={'flex w-full flex-col sm:max-w-md'}
+                >
+                    <SheetHeader>
+                        <SheetTitle>{title}</SheetTitle>
+                    </SheetHeader>
+                    <div
+                        className={
+                            'min-h-0 flex-1 overflow-y-auto overscroll-contain'
+                        }
+                    >
+                        <Card>
+                            <CardContent variant={'rows'} as={'ul'}>
+                                {items.map(item => (
+                                    <AttentionRow key={item.id} item={item} />
+                                ))}
+                            </CardContent>
+                        </Card>
+                    </div>
+                </SheetContent>
+            </Sheet>
         </Card>
     )
 }

@@ -81,7 +81,7 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
         const fit = VIEWPORT / Math.min(w, h)
 
         setNatural({ w, h })
-        // Opens centred, which is the crop the panel would have taken anyway —
+        // Opens centred, which is the crop the panel would have taken anyway:
         // so confirming without touching anything changes nothing.
         setOffset({
             x: (VIEWPORT - w * fit) / 2,
@@ -131,9 +131,7 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
         >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        Crop Your Picture
-                    </ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Crop picture</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody
                     className={'flex flex-col items-center gap-4'}
@@ -212,7 +210,7 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <Button
-                        variant={'outline'}
+                        variant={'ghost'}
                         type={'button'}
                         onClick={onCancel}
                     >

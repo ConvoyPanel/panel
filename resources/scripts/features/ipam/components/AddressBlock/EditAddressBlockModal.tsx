@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
@@ -92,10 +93,10 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             }, false)
 
             close()
-            toast.add({ title: 'Address block updated', type: 'success' })
+            toast.add({ title: 'Block updated', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({ title: "Couldn't save changes", type: 'error' })
             throw e
         }
     }
@@ -104,45 +105,53 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        Editing {addressBlock?.name || 'Address Block'}
-                    </ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Edit block</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm name={'name'} label={'Name'} />
-                            <TextareaForm
-                                name={'description'}
-                                label={'Description'}
-                            />
-                            <InputForm name={'baseIp'} label={'Base IP'} />
-                            <InputForm name={'gateway'} label={'Gateway'} />
-                            <InputForm
-                                name={'macAddress'}
-                                label={'MAC Address'}
-                            />
-                            <div className={'grid grid-cols-2 gap-2'}>
-                                <InputForm
-                                    name={'prefixLengthFrom'}
-                                    label={'Source Prefix Length'}
-                                    type={'number'}
-                                    min={0}
-                                    max={128}
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <InputForm name={'name'} label={'Name'} />
+                                <TextareaForm
+                                    name={'description'}
+                                    label={'Description'}
                                 />
+                                <div className={'grid gap-4 sm:grid-cols-2'}>
+                                    <InputForm
+                                        name={'baseIp'}
+                                        label={'Base IP'}
+                                    />
+                                    <InputForm
+                                        name={'gateway'}
+                                        label={'Gateway'}
+                                    />
+                                </div>
+                                <div className={'grid grid-cols-2 gap-4'}>
+                                    <InputForm
+                                        name={'prefixLengthFrom'}
+                                        label={'Source prefix length'}
+                                        type={'number'}
+                                        min={0}
+                                        max={128}
+                                    />
+                                    <InputForm
+                                        name={'prefixLengthTo'}
+                                        label={'Output prefix length'}
+                                        type={'number'}
+                                        min={0}
+                                        max={128}
+                                    />
+                                </div>
                                 <InputForm
-                                    name={'prefixLengthTo'}
-                                    label={'Output Prefix Length'}
-                                    type={'number'}
-                                    min={0}
-                                    max={128}
+                                    name={'macAddress'}
+                                    label={'MAC address'}
                                 />
-                            </div>
+                            </FieldGroup>
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
+                        <ResponsiveDialogFooter className={'sm:mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

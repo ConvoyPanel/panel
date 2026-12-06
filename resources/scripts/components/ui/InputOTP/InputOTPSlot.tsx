@@ -20,7 +20,10 @@ const InputOTPSlot = forwardRef<
             data-slot={'input-otp-slot'}
             data-active={isActive || undefined}
             className={cn(
-                'border-input aria-invalid:border-destructive data-[active=true]:border-ring data-[active=true]:ring-ring/50 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:bg-input/30 dark:data-[active=true]:aria-invalid:ring-destructive/40 relative flex size-8 items-center justify-center border-y border-r text-sm transition-all outline-none first:rounded-l-lg first:border-l last:rounded-r-lg data-[active=true]:z-10 data-[active=true]:ring-3',
+                // 36px cells joined into one field: the edge is a border here
+                // (adjacent rings would double up at every seam); the active
+                // cell lifts above its neighbours with the focus ring.
+                'border-edge bg-background text-foreground first:rounded-l-control last:rounded-r-control aria-invalid:border-danger data-[active=true]:shadow-focus dark:bg-input/30 relative flex size-9 items-center justify-center border-y border-r text-sm tabular-nums transition-[box-shadow] duration-150 ease-out outline-none first:border-l data-[active=true]:z-10 data-[active=true]:aria-invalid:shadow-[0_0_0_1px_var(--danger),0_0_0_4px_color-mix(in_srgb,var(--danger)_12%,transparent)] motion-reduce:transition-none',
                 className
             )}
             {...props}

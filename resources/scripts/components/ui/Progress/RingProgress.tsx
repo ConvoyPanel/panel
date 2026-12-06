@@ -31,14 +31,14 @@ const RingProgress = ({
                 cx='20'
                 cy='20'
                 r='15.9155'
-                className='fill-none stroke-primary/20'
+                className='stroke-segment fill-none'
                 strokeWidth={thickness}
             />
             <circle
                 cx='20'
                 cy='20'
                 r='15.9155'
-                className='fill-none stroke-primary transition-all duration-700'
+                className='stroke-foreground fill-none transition-[stroke-dasharray] duration-500 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none'
                 strokeWidth={thickness}
                 strokeLinecap='round'
                 strokeDasharray={`${value || 0}, 100`}

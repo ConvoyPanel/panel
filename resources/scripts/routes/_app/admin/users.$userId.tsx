@@ -7,26 +7,15 @@ import {
     IconLayoutGrid,
     IconServer,
     IconShieldLock,
-    IconUser,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
 import AppLayout from '@/components/layouts/AppLayout.tsx'
 
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
-export const Route = createFileRoute('/_app/admin/users/$userId')({
-    loader: ({ params: { userId } }) =>
-        preloadUser(Number(userId)).catch(processAxiosError),
-    component: UserLayout,
-    staticData: {
-        // Names the section, not the row: the breadcrumb then reads "Users > Overview", and the
-        // account's own name is already the sidebar's context header.
-        title: 'Users',
-    },
-})
-
-function UserLayout() {
+const UserLayout = () => {
     const { userId } = Route.useParams()
     const { data: user } = useUser(Number(userId))
     useTitle(user?.name)
@@ -37,7 +26,14 @@ function UserLayout() {
         context: {
             title: user?.name ?? 'User',
             subtitle: user?.email,
-            icon: IconUser,
+            mark: (
+                <UserAvatar
+                    name={user?.name}
+                    src={user?.avatarUrl}
+                    className={'size-8 text-sm'}
+                />
+            ),
+            to: `/admin/users/${userId}`,
         },
         groups: [
             {
@@ -91,3 +87,14 @@ function UserLayout() {
         </AppLayout>
     )
 }
+
+export const Route = createFileRoute('/_app/admin/users/$userId')({
+    loader: ({ params: { userId } }) =>
+        preloadUser(Number(userId)).catch(processAxiosError),
+    component: UserLayout,
+    staticData: {
+        // Names the section, not the row: the breadcrumb then reads "Users > Overview", and the
+        // account's own name is already the sidebar's context header.
+        title: 'Users',
+    },
+})

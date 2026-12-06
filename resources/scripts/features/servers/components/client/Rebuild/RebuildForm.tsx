@@ -17,13 +17,13 @@ import { handleFormErrors } from '@/utils/http'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import byteSize from 'byte-size'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -125,7 +125,10 @@ const RebuildForm = ({ server }: Props) => {
             const mapping = provisionerFieldErrorMapping(e)
             if (handleFormErrors(e, form.setError, mapping)) return
 
-            toast.add({ title: 'Failed to start installation.', type: 'error' })
+            toast.add({
+                title: "Couldn't start the installation.",
+                type: 'error',
+            })
         },
     })
 
@@ -169,9 +172,6 @@ const RebuildForm = ({ server }: Props) => {
                 <Card>
                     <CardHeader>
                         <CardTitle>Operating system</CardTitle>
-                        <CardDescription>
-                            Choose the image to install.
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <ImageGroupField groups={imageGroups} />
@@ -181,11 +181,6 @@ const RebuildForm = ({ server }: Props) => {
                 <Card>
                     <CardHeader>
                         <CardTitle>Version</CardTitle>
-                        <CardDescription>
-                            {selectedGroup
-                                ? `Which release of ${selectedGroup.name} to install.`
-                                : 'Pick a release once you have chosen an operating system.'}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <ImageField group={selectedGroup} />
@@ -196,9 +191,6 @@ const RebuildForm = ({ server }: Props) => {
                     <Card>
                         <CardHeader>
                             <CardTitle>Setup</CardTitle>
-                            <CardDescription>
-                                Values this image's setup scripts need.
-                            </CardDescription>
                         </CardHeader>
                         <CardContent>
                             <ProvisionerFieldInputs
@@ -211,10 +203,6 @@ const RebuildForm = ({ server }: Props) => {
                 <Card>
                     <CardHeader>
                         <CardTitle>Password</CardTitle>
-                        <CardDescription>
-                            Set the password for the default account on the
-                            fresh install.
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <FieldGroup>
@@ -223,6 +211,9 @@ const RebuildForm = ({ server }: Props) => {
                                 label={'Password'}
                                 type={'password'}
                                 autoComplete={'new-password'}
+                                description={
+                                    'For the default account on the new install.'
+                                }
                             />
                             <InputForm
                                 name={'accountPasswordConfirmation'}
@@ -241,8 +232,15 @@ const RebuildForm = ({ server }: Props) => {
                             />
                         </FieldGroup>
                     </CardContent>
-                    <CardFooter className={'justify-end gap-2'}>
-                        <FormButton variant={'destructive'}>
+                    {/* What the rebuild destroys and keeps, beside the button
+                        that starts it. The confirmation repeats it. */}
+                    <CardFooter>
+                        <span>
+                            Erases the{' '}
+                            {byteSize(server.disk, { units: 'iec' }).toString()}{' '}
+                            disk. Backups, ISOs and network settings are kept.
+                        </span>
+                        <FormButton variant={'destructiveOutline'}>
                             Erase disk and install
                         </FormButton>
                     </CardFooter>

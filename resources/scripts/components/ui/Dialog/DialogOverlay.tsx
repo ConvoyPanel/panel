@@ -1,24 +1,26 @@
 import { cn } from '@/utils'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 
+/**
+ * The scrim behind a dialog or a sheet: a light grey wash, no blur (the
+ * NewServerQuick board), so the page stays readable behind a short form. It
+ * fades on the dialog's own timing.
+ */
+export const dialogBackdropClassName = cn(
+    'fixed inset-0 isolate z-50 bg-[rgb(24_26_32/0.32)] dark:bg-black/50',
+    'transition-opacity duration-200 ease-out data-ending-style:duration-150',
+    // Base UI attributes: data-starting-style/data-ending-style, NOT Radix's
+    // data-[state=open]/[state=closed].
+    'data-ending-style:opacity-0 data-starting-style:opacity-0'
+)
+
 const DialogOverlay = ({
     className,
     ...props
 }: DialogPrimitive.Backdrop.Props) => (
     <DialogPrimitive.Backdrop
         data-slot={'dialog-overlay'}
-        className={cn(
-            // Values from the create-page default (base + style "nova"), source
-            // apps/v4/styles/base-nova/ui/dialog.tsx. nova scrims with a light
-            // wash plus a blur instead of shadcn's older opaque `bg-black/80`,
-            // which is what made these read as heavy modal takeovers.
-            'fixed inset-0 isolate z-50 bg-black/10 transition-opacity duration-100 supports-backdrop-filter:backdrop-blur-xs',
-            // Base UI attributes: data-starting-style/data-ending-style, NOT
-            // Radix's data-[state=open]/[state=closed].
-            'data-ending-style:opacity-0 data-starting-style:opacity-0',
-            'motion-reduce:transition-none',
-            className
-        )}
+        className={cn(dialogBackdropClassName, className)}
         {...props}
     />
 )

@@ -27,8 +27,6 @@ export const imageGroupSchema = z.object({
 // Application (`/api/application`) prefixes, so Wayfinder emits URI-keyed
 // dictionaries — reference the admin route explicitly.
 const indexRoute = ImageGroupController.index['/api/admin/image-groups']
-const showRoute =
-    ImageGroupController.show['/api/admin/image-groups/{image_group}']
 const storeRoute = ImageGroupController.store['/api/admin/image-groups']
 const updateRoute =
     ImageGroupController.update['/api/admin/image-groups/{image_group}']
@@ -44,11 +42,6 @@ export const getImageGroups = async (
 
     return res.data.map(rawDataToImageGroup)
 }
-
-export const getImageGroup = async (uuid: string): Promise<ImageGroup> =>
-    rawDataToImageGroup(
-        (await apiFetch<DataResponse<unknown>>(showRoute(uuid))).data
-    )
 
 export const imageGroupQueries = {
     all: () => ['admin', 'image-groups'] as const,

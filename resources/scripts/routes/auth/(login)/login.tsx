@@ -10,6 +10,6 @@ export const searchSchema = z.object({
 export const Route = createFileRoute('/auth/(login)/login')({
     validateSearch: searchSchema,
     staticData: {
-        title: 'Login',
+        title: 'Sign in',
     },
 })

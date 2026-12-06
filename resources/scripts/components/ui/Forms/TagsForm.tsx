@@ -3,6 +3,12 @@ import { IconX } from '@tabler/icons-react'
 import { KeyboardEvent, ReactNode, useId, useState } from 'react'
 
 import {
+    fieldFocusWithin,
+    fieldInvalidWithin,
+    fieldSurface,
+    fieldTransition,
+} from '@/components/ui/Field/field-styles.ts'
+import {
     FormControl,
     FormDescription,
     FormField,
@@ -75,29 +81,44 @@ const TagsForm = ({
                     <FormItem>
                         {label && <FormLabel>{label}</FormLabel>}
                         <div
+                            // The field surface, holding 24px chips 6px apart
+                            // (Components board, "Tags").
                             className={cn(
-                                'border-input focus-within:border-ring focus-within:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 dark:bg-input/30 bg-background flex min-h-8 w-full flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1 transition-colors focus-within:ring-3 has-aria-invalid:ring-3',
-                                isDisabled && 'pointer-events-none opacity-50'
+                                fieldSurface,
+                                fieldTransition,
+                                fieldFocusWithin,
+                                fieldInvalidWithin,
+                                'flex min-h-9 w-full flex-wrap items-center gap-1.5 p-1.5',
+                                isDisabled &&
+                                    'bg-field-off text-faint pointer-events-none shadow-[inset_0_0_0_1px_var(--hairline)]'
                             )}
                         >
                             {tags.map(tag => (
                                 <span
                                     key={tag}
-                                    className={
-                                        'bg-secondary text-secondary-foreground inline-flex h-6 items-center gap-1 rounded-md pr-1 pl-2 text-xs font-medium'
-                                    }
+                                    className={cn(
+                                        'rounded-tile bg-hover text-hint text-foreground inline-flex h-6 items-center gap-1.5 pl-2',
+                                        // A field that can't change shows its
+                                        // tags without a remove button.
+                                        isDisabled ? 'pr-2' : 'pr-1.5'
+                                    )}
                                 >
                                     {tag}
-                                    <button
-                                        type={'button'}
-                                        aria-label={`Remove ${tag}`}
-                                        className={
-                                            'text-muted-foreground hover:text-foreground rounded-sm'
-                                        }
-                                        onClick={() => remove(tag)}
-                                    >
-                                        <IconX className={'size-3'} />
-                                    </button>
+                                    {!isDisabled && (
+                                        <button
+                                            type={'button'}
+                                            aria-label={`Remove ${tag}`}
+                                            className={
+                                                'text-faint hover:text-foreground focus-visible:shadow-focus rounded-sm outline-none'
+                                            }
+                                            onClick={() => remove(tag)}
+                                        >
+                                            <IconX
+                                                className={'size-[11px]'}
+                                                stroke={2.4}
+                                            />
+                                        </button>
+                                    )}
                                 </span>
                             ))}
                             <FormControl>
@@ -122,7 +143,7 @@ const TagsForm = ({
                                         field.onBlur()
                                     }}
                                     className={
-                                        'placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent px-1 text-base outline-none md:text-sm'
+                                        'placeholder:text-faint h-6 min-w-24 flex-1 bg-transparent px-1.5 text-base outline-none md:text-sm'
                                     }
                                 />
                             </FormControl>

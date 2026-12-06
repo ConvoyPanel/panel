@@ -3,64 +3,70 @@ import AddressBlockTab from '@/features/ipam/components/AddressBlock/AddressBloc
 import AttachedNodesTab from '@/features/ipam/components/AddressBlock/AttachedNodesTab.tsx'
 import AddressPoolCard from '@/features/ipam/components/AddressPoolCard.tsx'
 import EditBlockGroupModal from '@/features/ipam/components/EditBlockGroupModal.tsx'
+import IdentityLine from '@/features/ipam/components/IdentityLine.tsx'
+import useBlockGroupModalStore from '@/features/ipam/hooks/use-block-group-modal-store.ts'
+import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
+import { Button } from '@/components/ui/Button'
+import { PageToolbar } from '@/components/ui/PageToolbar'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/Tabs'
 import { Heading } from '@/components/ui/Typography'
+
+const TabCount = ({ value }: { value: number | undefined }) =>
+    value === undefined ? null : (
+        <span className={'text-muted-foreground tabular-nums'}>{value}</span>
+    )
+
+const GroupBlocks = () => {
+    const { data: group, refetch } = useAddressBlockGroup()
+    const openModal = useOpenModal(useBlockGroupModalStore)
+
+    return (
+        <>
+            <div className={'flex min-w-0 flex-col gap-1.5'}>
+                <Heading className={'break-words'}>{group?.name}</Heading>
+                {/* The group's own description, written by whoever made it:
+                    the identity line under the heading, not a subtitle. */}
+                <IdentityLine parts={[group?.description]} />
+            </div>
+            <PageToolbar
+                actions={
+                    group && (
+                        <Button
+                            variant={'outline'}
+                            onClick={() => openModal('edit', group)}
+                        >
+                            Edit
+                        </Button>
+                    )
+                }
+            />
+            <AddressPoolCard group={group} />
+            <Tabs defaultValue={'addressBlocks'}>
+                <TabsList>
+                    <TabsTrigger value={'addressBlocks'}>
+                        Blocks
+                        <TabCount value={group?.addressBlocksCount} />
+                    </TabsTrigger>
+                    <TabsTrigger value={'attachedNodes'}>
+                        Nodes
+                        <TabCount value={group?.nodesCount} />
+                    </TabsTrigger>
+                </TabsList>
+                <AddressBlockTab />
+                <AttachedNodesTab />
+            </Tabs>
+            {/* Delete stays on the list of block groups: removing the group
+                from the page that is about it would leave the reader on a
+                route that no longer resolves. */}
+            <EditBlockGroupModal mutate={async () => void (await refetch())} />
+        </>
+    )
+}
 
 export const Route = createLazyFileRoute(
     '/_app/admin/_dashboard/ipam/$addressBlockGroupId/'
 )({
     component: GroupBlocks,
 })
-
-function GroupBlocks() {
-    const { data: group, refetch } = useAddressBlockGroup()
-
-    return (
-        <>
-            <Heading>{group?.name}</Heading>
-            <AddressPoolCard group={group} />
-            <Tabs defaultValue={'addressBlocks'}>
-                <TabsList>
-                    <TabsTrigger value={'addressBlocks'}>
-                        IP Blocks
-                        {/* The count belongs on the tab: switching to a tab to find out how many
-                            things are behind it is the trip the label can save. Plain text, not a
-                            Badge — a bordered pill is taller than the trigger's own text line and
-                            pushes the whole h-8 TabsList out of shape around it. The trigger's
-                            `gap-1.5` does the spacing. */}
-                        {group && (
-                            <span
-                                className={
-                                    'text-muted-foreground text-xs tabular-nums'
-                                }
-                            >
-                                {group.addressBlocksCount}
-                            </span>
-                        )}
-                    </TabsTrigger>
-                    <TabsTrigger value={'attachedNodes'}>
-                        Attached Nodes
-                        {group && (
-                            <span
-                                className={
-                                    'text-muted-foreground text-xs tabular-nums'
-                                }
-                            >
-                                {group.nodesCount}
-                            </span>
-                        )}
-                    </TabsTrigger>
-                </TabsList>
-                <AddressBlockTab />
-                <AttachedNodesTab />
-            </Tabs>
-            {/* The pool card's Edit opens this, so it mounts here rather than on the index the
-                group list lives on. Delete deliberately stays on the index: removing the pool from
-                the page that is about it would leave the reader on a route that no longer
-                resolves. */}
-            <EditBlockGroupModal mutate={async () => void (await refetch())} />
-        </>
-    )
-}

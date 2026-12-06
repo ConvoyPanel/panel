@@ -19,9 +19,10 @@ import {
 import { Fragment, useMemo } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { Card, CardContent } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
-import { Item, ItemGroup } from '@/components/ui/Item'
+import { Item } from '@/components/ui/Item'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import {
     Table,
@@ -83,6 +84,7 @@ const DataTable = <TData,>({
     showPerPageOptions,
     toolbar,
     searchable,
+    searchPlaceholder,
     query: _query,
     setQuery: _setQuery,
     paginated,
@@ -108,6 +110,7 @@ const DataTable = <TData,>({
     emptyState,
     filteredEmptyState,
     mobileRow,
+    notice,
     ...props
 }: DataTableProps<TData>) => {
     const [query, setQuery] = useControllableState({
@@ -139,7 +142,8 @@ const DataTable = <TData,>({
             prop: _rowSelection,
             defaultProp: {},
             onChange: _setRowSelection as
-                ((state: RowSelectionState) => void) | undefined,
+                | ((state: RowSelectionState) => void)
+                | undefined,
         })
 
     const [columnVisibility, setColumnVisibility] =
@@ -147,7 +151,8 @@ const DataTable = <TData,>({
             prop: _columnVisibility,
             defaultProp: {},
             onChange: _setColumnVisibility as
-                ((state: VisibilityState) => void) | undefined,
+                | ((state: VisibilityState) => void)
+                | undefined,
         })
 
     const [columnFilters, setColumnFilters] =
@@ -155,7 +160,8 @@ const DataTable = <TData,>({
             prop: _columnFilters,
             defaultProp: [],
             onChange: _setColumnFilters as
-                ((state: ColumnFiltersState) => void) | undefined,
+                | ((state: ColumnFiltersState) => void)
+                | undefined,
         })
 
     const resolvedColumns = useMemo(
@@ -254,10 +260,11 @@ const DataTable = <TData,>({
         return (
             <>
                 {errorState ?? (
-                    <CollectionErrorState
-                        className='bg-background rounded-md border'
-                        onRetry={onRetry}
-                    />
+                    <Card>
+                        <CardContent>
+                            <CollectionErrorState onRetry={onRetry} />
+                        </CardContent>
+                    </Card>
                 )}
             </>
         )
@@ -279,12 +286,17 @@ const DataTable = <TData,>({
               ))
             : null
 
+    const total = Array.isArray(data)
+        ? data.length
+        : (data?.pagination.total ?? 0)
+
     return (
-        <div className='@container space-y-4'>
+        <div className='@container flex min-w-0 flex-col gap-5'>
             {toolbar && (
                 <DataTableToolbar
                     filterFields={filterFields}
                     searchable={searchable}
+                    searchPlaceholder={searchPlaceholder}
                     rightActions={rightActions}
                     table={table}
                 />
@@ -298,15 +310,16 @@ const DataTable = <TData,>({
                  * bar pinned above the rows would have scrolled out of sight
                  * while the selection was still live.
                  *
-                 * Kept mounted and faded so it has an exit transition as well as
-                 * an enter one; `pointer-events-none` on the wrapper means the
-                 * idle state never swallows clicks meant for the page.
+                 * Glass, like every layer that floats over content (the Frost
+                 * board). Kept mounted and faded so it has an exit transition as
+                 * well as an enter one; `pointer-events-none` on the wrapper
+                 * means the idle state never swallows clicks meant for the page.
                  */
                 <div
                     aria-hidden={!showBulkBar}
                     className={cn(
                         'pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4',
-                        'transition-[opacity,translate] duration-150 ease-out',
+                        'transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none',
                         showBulkBar
                             ? 'translate-y-0 opacity-100'
                             : 'translate-y-2 opacity-0'
@@ -314,48 +327,47 @@ const DataTable = <TData,>({
                 >
                     <div
                         className={cn(
-                            'bg-popover flex max-w-full items-center gap-2 rounded-full border py-1.5 pr-1.5 pl-4 shadow-lg',
+                            'glass rounded-tray',
+                            'flex max-w-full items-center gap-0.5 py-1 pr-1 pl-3.5',
+                            '[&_[data-slot=button]]:h-8 [&_[data-slot=button]]:px-2.5',
                             showBulkBar && 'pointer-events-auto'
                         )}
                     >
-                        <span className='text-sm font-medium tabular-nums whitespace-nowrap'>
+                        <span className='text-foreground mr-2 font-medium whitespace-nowrap tabular-nums'>
                             {selectedRows.length} selected
                         </span>
                         <span
                             aria-hidden
-                            className='bg-border h-5 w-px shrink-0'
+                            className='bg-edge/70 mr-0.5 h-[18px] w-px shrink-0'
                         />
-                        <div className='flex items-center gap-2'>
+                        <div className='flex items-center gap-0.5'>
                             {bulkActions(selectedRows.map(row => row.original))}
                         </div>
-                        <span
-                            aria-hidden
-                            className='bg-border h-5 w-px shrink-0'
-                        />
                         <Button
                             variant='ghost'
                             size='icon'
-                            className='size-8 shrink-0 rounded-full'
+                            className='size-8 shrink-0'
                             onClick={() => table.resetRowSelection()}
                             aria-label='Clear selection'
                         >
-                            <IconX className='size-4' />
+                            <IconX className='size-3.5' />
                         </Button>
                     </div>
                 </div>
             )}
-            <div
-                className={cn(
-                    'bg-background rounded-md border',
-                    mobileRow && 'hidden @md:block'
-                )}
-            >
-                <Table>
-                    <TableHeader>
-                        {table.getHeaderGroups().map(headerGroup => (
-                            <TableRow key={headerGroup.id}>
-                                {headerGroup.headers.map(header => {
-                                    return (
+            <Card>
+                {notice}
+                <div
+                    className={cn(
+                        'flex min-w-0 flex-col',
+                        mobileRow && 'hidden @md:flex'
+                    )}
+                >
+                    <Table variant={'tray'}>
+                        <TableHeader>
+                            {table.getHeaderGroups().map(headerGroup => (
+                                <TableRow key={headerGroup.id}>
+                                    {headerGroup.headers.map(header => (
                                         <TableHead
                                             key={header.id}
                                             colSpan={header.colSpan}
@@ -376,25 +388,25 @@ const DataTable = <TData,>({
                                                       header.getContext()
                                                   )}
                                         </TableHead>
-                                    )
-                                })}
-                            </TableRow>
-                        ))}
-                    </TableHeader>
-                    <TableBody
-                        className={cn(
-                            isPlaceholderData && 'opacity-60 transition-opacity'
-                        )}
-                    >
-                        {data ? (
-                            <>
-                                {rows.length ? (
+                                    ))}
+                                </TableRow>
+                            ))}
+                        </TableHeader>
+                        <TableBody
+                            className={cn(
+                                isPlaceholderData &&
+                                    'opacity-60 transition-opacity'
+                            )}
+                        >
+                            {data ? (
+                                rows.length ? (
                                     rows.map(row => (
                                         <TableRow
                                             key={row.id}
                                             data-state={
-                                                row.getIsSelected() &&
-                                                'selected'
+                                                row.getIsSelected()
+                                                    ? 'selected'
+                                                    : undefined
                                             }
                                         >
                                             {row.getVisibleCells().map(cell => (
@@ -423,28 +435,23 @@ const DataTable = <TData,>({
                                         </TableRow>
                                     ))
                                 ) : (
-                                    <TableRow className='hover:bg-transparent'>
+                                    <TableRow>
                                         <TableCell
                                             colSpan={resolvedColumns.length}
                                             className='p-0'
                                         >
                                             {noRowsContent ?? (
                                                 <div className='text-muted-foreground flex h-24 items-center justify-center text-center'>
-                                                    No results.
+                                                    No results
                                                 </div>
                                             )}
                                         </TableCell>
                                     </TableRow>
-                                )}
-                            </>
-                        ) : (
-                            <>
-                                {Array.from({ length: skeletonRows }).map(
+                                )
+                            ) : (
+                                Array.from({ length: skeletonRows }).map(
                                     (_, i) => (
-                                        <TableRow
-                                            key={i}
-                                            className='hover:bg-transparent'
-                                        >
+                                        <TableRow key={i}>
                                             {table
                                                 .getAllColumns()
                                                 .filter(column =>
@@ -461,68 +468,70 @@ const DataTable = <TData,>({
                                                                 'auto',
                                                         }}
                                                     >
-                                                        <Skeleton className='h-6 w-full' />
+                                                        <Skeleton className='h-5 w-full' />
                                                     </TableCell>
                                                 ))}
                                         </TableRow>
                                     )
-                                )}
-                            </>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-            {/* Kept outside ItemGroup: an empty state isn't a list item, so it
-                must not be a child of the group's role="list". */}
-            {mobileRow && noRowsContent && (
-                <div className='@md:hidden'>{noRowsContent}</div>
-            )}
-            {mobileRow && !noRowsContent && (
-                <ItemGroup
-                    className={cn(
-                        'gap-3 @md:hidden',
-                        isPlaceholderData &&
-                            data &&
-                            'opacity-60 transition-opacity'
-                    )}
-                >
-                    {data ? (
-                        rows.length ? (
-                            rows.map(row => (
-                                <Fragment key={row.id}>
-                                    {mobileRow(row)}
-                                </Fragment>
-                            ))
-                        ) : (
-                            <Item
-                                variant={'muted'}
-                                size={'sm'}
-                                className='text-muted-foreground justify-center'
-                            >
-                                No results.
-                            </Item>
-                        )
+                                )
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+                {/* The phone layout: the same tray, one row per record in the
+                    white card, divided by hairlines like the table's rows. */}
+                {mobileRow &&
+                    (noRowsContent ? (
+                        <CardContent className='@md:hidden'>
+                            {noRowsContent}
+                        </CardContent>
                     ) : (
-                        Array.from({ length: skeletonRows }).map((_, i) => (
-                            <Item
-                                key={i}
-                                variant={'muted'}
-                                size={'sm'}
-                                className='h-16'
-                            >
-                                <Skeleton className='h-6 w-full' />
-                            </Item>
-                        ))
-                    )}
-                </ItemGroup>
-            )}
-            {paginated && (
-                <DataTablePagination
-                    table={table}
-                    perPageOptions={perPageOptions}
-                    showPerPageOptions={showPerPageOptions}
-                />
-            )}
+                        <CardContent
+                            variant={'rows'}
+                            role='list'
+                            className={cn(
+                                '@md:hidden',
+                                '[&>[data-slot=item]]:rounded-none [&>[data-slot=item]]:bg-transparent',
+                                isPlaceholderData &&
+                                    data &&
+                                    'opacity-60 transition-opacity'
+                            )}
+                        >
+                            {data ? (
+                                rows.length ? (
+                                    rows.map(row => (
+                                        <Fragment key={row.id}>
+                                            {mobileRow(row)}
+                                        </Fragment>
+                                    ))
+                                ) : (
+                                    <Item
+                                        size={'sm'}
+                                        className='text-muted-foreground justify-center'
+                                    >
+                                        No results
+                                    </Item>
+                                )
+                            ) : (
+                                Array.from({ length: skeletonRows }).map(
+                                    (_, i) => (
+                                        <Item key={i} size={'sm'}>
+                                            <Skeleton className='h-10 w-full' />
+                                        </Item>
+                                    )
+                                )
+                            )}
+                        </CardContent>
+                    ))}
+                {paginated && (
+                    <DataTablePagination
+                        table={table}
+                        total={total}
+                        perPageOptions={perPageOptions}
+                        showPerPageOptions={showPerPageOptions}
+                    />
+                )}
+            </Card>
         </div>
     )
 }

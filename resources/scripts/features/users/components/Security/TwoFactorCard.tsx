@@ -1,6 +1,5 @@
 import { userQueries, useUser } from '@/features/users/api.ts'
-import CredentialCard from '@/features/users/components/Security/CredentialCard.tsx'
-import CredentialRow from '@/features/users/components/Security/CredentialRow.tsx'
+import { CredentialGlyph } from '@/features/users/components/Security/CredentialCard.tsx'
 import { disableUserTwoFactor } from '@/features/users/credentials/api.ts'
 import { IconShieldLock } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
@@ -8,6 +7,15 @@ import { useMutation } from '@tanstack/react-query'
 import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Button } from '@/components/ui/Button'
+import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardRow,
+    CardTitle,
+} from '@/components/ui/Card'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
 interface Props {
@@ -15,33 +23,36 @@ interface Props {
 }
 
 /**
- * Two-factor as a list of one, in the same `CredentialCard` shell as the passkeys and keys beside
- * it: enabled means one row with a remove action, and not-enabled means the card's own empty state.
+ * The authenticator app as one row: on or off, and the way to turn it off.
  *
- * The disable is the lockout-recovery control — for someone who has lost the device and cannot get
- * far enough into the panel to clear it themselves. There is deliberately no way to turn it *on*
- * from here: an admin cannot scan someone else's QR code, and a second factor nobody holds is
- * worse than none.
+ * The disable is the lockout-recovery control, for someone who has lost the
+ * device and cannot get far enough into the panel to clear it themselves.
+ * There is deliberately no way to turn it on from here: an admin cannot scan
+ * someone else's QR code, and a second factor nobody holds is worse than none.
  */
 const TwoFactorCard = ({ userId }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
-    const { data: user, isLoading, isError, refetch } = useUser(userId)
+    const { data: user } = useUser(userId)
 
-    const { mutate: disable } = useMutation({
+    const { mutate: disable, isPending } = useMutation({
         mutationFn: () => disableUserTwoFactor(userId),
         onSuccess: async () => {
-            toast.add({ title: 'Two-factor disabled', type: 'success' })
+            toast.add({ title: 'Two-factor turned off', type: 'success' })
             await queryClient.invalidateQueries({ queryKey: userQueries.all() })
         },
         onError: () =>
-            toast.add({ title: 'Failed to disable two-factor', type: 'error' }),
+            toast.add({
+                title: "Couldn't turn off two-factor",
+                type: 'error',
+            }),
     })
 
     const handleDisable = async () => {
         const confirmed = await confirm({
-            title: 'Disable two-factor?',
-            description: `${user?.name ?? 'This account'} will sign in with a password alone until they set it up again. Recovery codes are cleared with it unless a passkey remains.`,
-            confirmText: 'Disable',
+            title: 'Turn off two-factor?',
+            description:
+                'Recovery codes are cleared too, unless a passkey remains.',
+            confirmText: 'Turn off',
             confirmButton: { variant: 'destructive' },
         })
 
@@ -49,46 +60,38 @@ const TwoFactorCard = ({ userId }: Props) => {
     }
 
     return (
-        <CredentialCard
-            title={'Two-factor'}
-            description={'The authenticator app on this account.'}
-            icon={IconShieldLock}
-            isLoading={isLoading}
-            isError={isError}
-            onRetry={refetch}
-            emptyTitle={'Two-factor not set up'}
-            emptyDescription={
-                // A passkey is a second factor too, so "signs in with a password alone" would be
-                // untrue of an account that has one.
-                user && user.passkeysCount > 0
-                    ? 'A passkey is the only second factor on this account.'
-                    : 'This account signs in with a password alone.'
-            }
-            rows={
-                user
-                    ? user.twoFactorEnabled
-                        ? [
-                              <CredentialRow
-                                  key={'authenticator'}
-                                  icon={IconShieldLock}
-                                  name={'Authenticator app'}
-                                  revokeLabel={'Disable two-factor'}
-                                  onRevoke={handleDisable}
-                                  meta={
-                                      <span
-                                          className={
-                                              'text-muted-foreground text-xs'
-                                          }
-                                      >
-                                          A one-time code is required at sign-in.
-                                      </span>
-                                  }
-                              />,
-                          ]
-                        : []
-                    : undefined
-            }
-        />
+        <Card>
+            <CardHeader>
+                <CardTitle>Two-factor</CardTitle>
+            </CardHeader>
+            <CardContent variant={'rows'}>
+                <CardRow className={'min-h-12'}>
+                    <span className={'flex min-w-0 items-center gap-3'}>
+                        <CredentialGlyph icon={IconShieldLock} />
+                        <span className={'text-foreground font-medium'}>
+                            Authenticator app
+                        </span>
+                    </span>
+                    {!user ? (
+                        <Skeleton className={'h-5 w-16'} />
+                    ) : user.twoFactorEnabled ? (
+                        <span className={'flex items-center gap-3'}>
+                            <span className={'text-muted-foreground'}>On</span>
+                            <Button
+                                size={'sm'}
+                                variant={'destructiveOutline'}
+                                loading={isPending}
+                                onClick={handleDisable}
+                            >
+                                Turn off
+                            </Button>
+                        </span>
+                    ) : (
+                        <span className={'text-faint'}>Off</span>
+                    )}
+                </CardRow>
+            </CardContent>
+        </Card>
     )
 }
 

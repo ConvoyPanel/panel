@@ -4,8 +4,9 @@ import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
 
 import ScrollBar from './ScrollBar'
 
-interface Props
-    extends ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> {
+interface Props extends ComponentPropsWithoutRef<
+    typeof ScrollAreaPrimitive.Root
+> {
     /** Props passed down to the viewport element */
     viewportProps?: ComponentPropsWithoutRef<'div'>
 
@@ -38,7 +39,7 @@ const ScrollArea = forwardRef<
         <ScrollAreaPrimitive.Root
             ref={ref}
             className={cn(
-                'relative overflow-hidden [&_[data-radix-scroll-area-viewport]>:first-child]:!block',
+                'relative overflow-hidden [&_[data-radix-scroll-area-viewport]>:first-child]:block!',
                 className
             )}
             {...props}

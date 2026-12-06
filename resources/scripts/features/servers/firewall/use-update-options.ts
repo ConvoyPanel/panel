@@ -17,7 +17,7 @@ import { toast } from '@/components/ui/Toast'
  * That digest is Proxmox's optimistic lock, and it covers the entire VM
  * firewall file rather than the field being written. So a second write sent
  * before the first one's new digest is known is refused outright -- which is
- * what "Failed to update the firewall" was, every time a switch got flipped
+ * what "Couldn't update the firewall" was, every time a switch got flipped
  * twice in quick succession. Two things stop it: the write's own response
  * carries the fresh digest and is put straight into the cache, and the
  * invalidation is returned so the mutation stays pending until the rules have
@@ -50,7 +50,7 @@ const useUpdateFirewallOptions = (uuid: string) => {
         },
         onError: e => {
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to update the firewall'),
+                title: getApiErrorMessage(e, "Couldn't update the firewall"),
                 type: 'error',
             })
 

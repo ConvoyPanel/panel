@@ -1,0 +1,157 @@
+import {
+    backendHint,
+    backendLabel,
+    storageCapacity,
+} from '@/features/nodes/storages/capacity.ts'
+import { Storage } from '@/features/nodes/types.ts'
+import { IconDatabase } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
+import byteSize from 'byte-size'
+
+import { Tag } from '@/components/ui/Badge'
+import { LinearProgressBar } from '@/components/ui/Progress'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/Tooltip'
+
+/**
+ * The cells a storage list is built from, shared by the inventory
+ * (/admin/storage) and a node's Storages tab so the two read the same.
+ */
+
+export const formatBytes = (bytes: number) => {
+    const { value, unit } = byteSize(bytes, { units: 'iec', precision: 1 })
+
+    return `${value} ${unit}`
+}
+
+/** The storage's mark: a database glyph on a neutral tile (Nodes board). */
+const StorageGlyph = () => (
+    <span
+        aria-hidden
+        className={
+            'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+        }
+    >
+        <IconDatabase className={'size-4'} stroke={1.75} />
+    </span>
+)
+
+export const storageTitle = (storage: Storage) =>
+    storage.displayName ?? storage.name
+
+export const StorageName = ({ storage }: { storage: Storage }) => (
+    <span className={'flex min-w-0 items-center gap-2.5'}>
+        <StorageGlyph />
+        <Link
+            className={
+                'text-foreground truncate font-medium underline-offset-4 hover:underline'
+            }
+            to={'/admin/storage/$storageId'}
+            params={{ storageId: String(storage.id) }}
+        >
+            {storageTitle(storage)}
+        </Link>
+    </span>
+)
+
+/**
+ * The backend under the name Proxmox uses for it, so it matches what the host
+ * calls it, with what that means one hover away. Thin and shared stores are
+ * tagged: both change how its figures read.
+ */
+export const StorageType = ({ storage }: { storage: Storage }) => {
+    const label = backendLabel(storage.pveType)
+    const hint = backendHint(storage.pveType)
+
+    if (!label) return null
+
+    return (
+        <span className={'flex items-center gap-2 whitespace-nowrap'}>
+            {hint ? (
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger
+                            className={
+                                'decoration-edge cursor-help underline decoration-dotted underline-offset-4'
+                            }
+                        >
+                            {label}
+                        </TooltipTrigger>
+                        <TooltipContent className={'max-w-64'}>
+                            {hint}
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            ) : (
+                label
+            )}
+            {storage.isThin && (
+                <Tag>{storage.pveType === 'pbs' ? 'deduplicating' : 'thin'}</Tag>
+            )}
+            {storage.pveShared && <Tag>shared</Tag>}
+        </span>
+    )
+}
+
+/**
+ * Used against total, as a meter and the two figures (the Nodes list's
+ * Memory column). A store Proxmox could not read shows a dash, not an empty
+ * bar: an empty bar says "nothing in use", which is a different claim.
+ */
+export const StorageUsage = ({ storage }: { storage: Storage }) => {
+    const view = storageCapacity(storage)
+
+    if (!view.known) {
+        return <span className={'text-faint'}>Unknown</span>
+    }
+
+    return (
+        <span className={'flex items-center gap-2.5'}>
+            <LinearProgressBar
+                value={Math.min(view.percent, 100)}
+                aria-label={`${storageTitle(storage)}: ${Math.round(view.percent)}% used`}
+                className={'w-16 shrink-0'}
+                indicatorClassName={
+                    view.percent >= 90 ? 'bg-danger' : 'bg-chart-disk'
+                }
+            />
+            <span
+                className={
+                    'text-hint text-muted-foreground whitespace-nowrap tabular-nums'
+                }
+            >
+                <span className={'text-foreground'}>
+                    {formatBytes(view.used)}
+                </span>{' '}
+                of {formatBytes(view.total)}
+            </span>
+        </span>
+    )
+}
+
+/** What a new disk may still take: physical free less the reserve. */
+export const StorageFree = ({ storage }: { storage: Storage }) => {
+    const view = storageCapacity(storage)
+
+    return view.known && view.freeForConvoy !== null ? (
+        <span className={'tabular-nums'}>
+            {formatBytes(view.freeForConvoy)}
+        </span>
+    ) : (
+        <span className={'text-faint'}>Unknown</span>
+    )
+}
+
+/** Fullest first, unreadable last, so both lists keep one order. */
+export const byFullness = (left: Storage, right: Storage) => {
+    const a = storageCapacity(left)
+    const b = storageCapacity(right)
+
+    if (a.known !== b.known) return a.known ? -1 : 1
+
+    return b.percent - a.percent
+}

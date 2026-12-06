@@ -67,7 +67,7 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
         } catch (e) {
             const handled = handleFormErrors(e, form.setError, { size: 'size' })
             if (!handled)
-                toast.add({ title: 'Failed to resize disk', type: 'error' })
+                toast.add({ title: "Couldn't resize the disk", type: 'error' })
         }
     }
 
@@ -97,7 +97,7 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

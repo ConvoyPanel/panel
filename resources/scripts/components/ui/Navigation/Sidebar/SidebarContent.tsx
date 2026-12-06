@@ -1,6 +1,7 @@
 import { cn } from '@/utils'
 import { IconChevronLeft } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
+import { clsx } from 'clsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
@@ -24,10 +25,11 @@ interface ExitingNav {
 let navHasRendered = false
 
 /**
- * The scrollable body of the sidebar: an optional back affordance + entity
- * context header, then the grouped links. Keyed on `nav.key` so drilling
- * between depths replays the subtle Vercel-style enter animation — from the
- * right going deeper, from the left going back.
+ * The scrollable body of the sidebar: for a drilled-in nav, a context block (a
+ * back link, then the resource's mark on a neutral tile with its name and one
+ * line under it), then the grouped links, 16px apart. Keyed on `nav.key` so
+ * drilling between depths replays the subtle enter animation: from the right
+ * going deeper, from the left going back.
  */
 const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
     const depth = nav.back ? 1 : 0
@@ -81,74 +83,118 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
         []
     )
 
-    // When collapsed (and not hover-expanded), text hides; only icons remain.
-    const labelVisibility = collapsed ? 'hidden' : 'block'
+    // Collapsed (and not hover-expanded): labels fade out and the rail clips
+    // them; icons and tiles keep their place. Classes carrying `text-hint` are
+    // joined with clsx: tailwind-merge files that size as a colour and would
+    // drop it beside one.
+    const fade = cn(
+        'transition-opacity duration-140 motion-reduce:transition-none',
+        collapsed && 'opacity-0'
+    )
 
     const content = (contentNav: SidebarNav) => (
         <>
-            {contentNav.back ? (
-                <Link
-                    to={contentNav.back.to}
-                    onClick={onNavigate}
-                    title={collapsed ? contentNav.back.label : undefined}
-                    className='text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground mb-1 flex h-9 items-center overflow-hidden rounded-md text-sm'
-                >
-                    <span className='grid h-9 w-10 shrink-0 place-items-center'>
-                        <IconChevronLeft className='h-[1.15rem] w-[1.15rem]' />
-                    </span>
-                    <span className={cn('truncate pr-2', labelVisibility)}>
-                        {contentNav.back.label}
-                    </span>
-                </Link>
-            ) : null}
+            {contentNav.back || contentNav.context ? (
+                <div className='flex flex-col gap-1.5'>
+                    {contentNav.back ? (
+                        <Link
+                            to={contentNav.back.to}
+                            onClick={onNavigate}
+                            title={
+                                collapsed ? contentNav.back.label : undefined
+                            }
+                            className={clsx(
+                                'text-hint text-muted-foreground hover:text-foreground ease-drawer focus-visible:shadow-focus flex h-[26px] items-center gap-1.5 self-start rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none',
+                                // 6px open; 9px collapsed centres the 14px
+                                // chevron in the rail's 32px column.
+                                collapsed ? 'px-[9px]' : 'px-1.5'
+                            )}
+                        >
+                            <IconChevronLeft
+                                aria-hidden
+                                className='size-3.5 shrink-0'
+                                stroke={2}
+                            />
+                            <span className={fade}>
+                                {contentNav.back.label}
+                            </span>
+                        </Link>
+                    ) : null}
 
-            {contentNav.context ? (
-                <div className='mb-2 flex items-center overflow-hidden py-1'>
-                    <span className='grid h-9 w-10 shrink-0 place-items-center'>
-                        {contentNav.context.icon ? (
-                            <contentNav.context.icon className='text-sidebar-foreground h-[1.15rem] w-[1.15rem]' />
-                        ) : null}
-                    </span>
-                    <div className={cn('min-w-0 pr-2', labelVisibility)}>
-                        <p className='text-sidebar-foreground truncate text-sm font-semibold'>
-                            {contentNav.context.title}
-                        </p>
-                        {contentNav.context.subtitle ? (
-                            <p className='text-muted-foreground truncate text-xs'>
-                                {contentNav.context.subtitle}
-                            </p>
-                        ) : null}
-                    </div>
+                    {contentNav.context ? (
+                        <div className='flex min-w-0 items-center gap-2.5 pr-2'>
+                            {contentNav.context.mark ?? (
+                                <span className='bg-hover text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[7px]'>
+                                    {contentNav.context.icon ? (
+                                        <contentNav.context.icon
+                                            aria-hidden
+                                            className='size-[21px]'
+                                            stroke={1.75}
+                                        />
+                                    ) : null}
+                                </span>
+                            )}
+                            <span
+                                className={cn(
+                                    'flex min-w-0 flex-col whitespace-nowrap',
+                                    fade
+                                )}
+                            >
+                                <span className='text-foreground truncate font-medium'>
+                                    {contentNav.context.title}
+                                </span>
+                                {contentNav.context.subtitle ? (
+                                    <span className='text-hint text-muted-foreground truncate tabular-nums'>
+                                        {contentNav.context.subtitle}
+                                    </span>
+                                ) : null}
+                            </span>
+                        </div>
+                    ) : null}
                 </div>
             ) : null}
 
             {contentNav.groups.map((group, index) => (
                 <div
                     key={group.label ?? `group-${index}`}
-                    className='flex flex-col gap-0.5'
+                    role={group.label ? 'group' : undefined}
+                    aria-label={group.label}
+                    className='flex flex-col gap-px'
                 >
-                    {group.label ? (
-                        // Fixed-height header area in BOTH states so toggling the
-                        // rail never shifts the items vertically. Spacing hugs the
-                        // label to its group below (conventional header). The
-                        // collapsed divider wants to sit centered in the gap
-                        // instead, so it's nudged up with a transform — visual
-                        // only, so it never affects layout / shifts items.
-                        <div className='mt-3 flex h-4 items-center'>
-                            {collapsed ? (
-                                // Fixed-width line aligned to the icon column, so
-                                // during the collapse animation it stays the small
-                                // collapsed size instead of shrinking from full width.
-                                <span className='grid h-4 w-10 shrink-0 -translate-y-[7px] place-items-center'>
-                                    <span className='bg-border h-px w-6' />
-                                </span>
-                            ) : (
-                                <span className='text-muted-foreground/70 truncate pr-2 pl-3 text-[0.7rem] leading-none font-medium tracking-wide uppercase'>
+                    {/*
+                     * 26px in both widths so collapsing never moves a link;
+                     * collapsed, the label fades out and a hairline fades in
+                     * where it was. A group without a label keeps the empty
+                     * row at 0px, as the boards do, so the column's 1px gap
+                     * still sits above its first link.
+                     */}
+                    <div
+                        className={cn(
+                            'relative shrink-0',
+                            group.label ? 'h-[26px]' : 'h-0'
+                        )}
+                    >
+                        {group.label ? (
+                            <>
+                                <span
+                                    aria-hidden
+                                    className={clsx(
+                                        'text-hint text-faint absolute top-0 left-2 whitespace-nowrap',
+                                        fade
+                                    )}
+                                >
                                     {group.label}
                                 </span>
-                            )}
-                        </div>
-                    ) : null}
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        'bg-hairline absolute inset-x-1 top-[9px] h-px transition-opacity duration-140 motion-reduce:transition-none',
+                                        collapsed ? 'opacity-100' : 'opacity-0'
+                                    )}
+                                />
+                            </>
+                        ) : null}
+                    </div>
                     {group.items.map(item => (
                         <SidebarLink
                             key={item.path}
@@ -168,12 +214,12 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
     )
 
     return (
-        <div className='relative flex flex-1 flex-col'>
+        <div className='relative flex flex-col'>
             {exitingNav ? (
                 <div
                     aria-hidden='true'
                     className={cn(
-                        'pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-1',
+                        'pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-4',
                         exitingNav.goingBack
                             ? 'animate-nav-out-back'
                             : 'animate-nav-out'
@@ -186,7 +232,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
             <div
                 key={nav.key}
                 className={cn(
-                    'flex flex-1 flex-col gap-1',
+                    'flex flex-col gap-4',
                     animate &&
                         (goingBack ? 'animate-nav-in-back' : 'animate-nav-in')
                 )}

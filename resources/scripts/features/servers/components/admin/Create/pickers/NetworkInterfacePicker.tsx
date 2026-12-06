@@ -1,8 +1,7 @@
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
-import { IconNetwork } from '@tabler/icons-react'
-import { useFormContext } from 'react-hook-form'
+import { useEffect } from 'react'
+import { useFormContext, useWatch } from 'react-hook-form'
 
-import SimpleEmptyState from '@/components/ui/EmptyStates/SimpleEmptyState'
 import {
     FormControl,
     FormField,
@@ -23,27 +22,19 @@ interface NetworkInterfacePickerProps {
 }
 
 const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
-    const { control } = useFormContext()
+    const { control, setValue } = useFormContext()
+    const value = useWatch({ name: 'networkInterfaceId' })
     const { data, isLoading } = useNetworkInterfaces(nodeId)
-    const items = (data ?? []).map(item => {
-        const vlanLabel = item.vlanTag
-            ? `VLAN ${item.vlanTag}`
-            : item.isVlanAware
-              ? 'Untagged'
-              : 'No VLAN'
+    const items = (data ?? []).map(item => ({
+        value: item.id.toString(),
+        label: item.name,
+    }))
 
-        return {
-            value: item.id.toString(),
-            label: (
-                <span className='flex w-full items-center justify-between gap-2'>
-                    <span>{item.name}</span>
-                    <span className='text-muted-foreground text-xs'>
-                        {vlanLabel}
-                    </span>
-                </span>
-            ),
-        }
-    })
+    // One bridge on the node: nothing to choose.
+    const only = data?.length === 1 ? data[0] : null
+    useEffect(() => {
+        if (only && !value) setValue('networkInterfaceId', only.id.toString())
+    }, [only, value, setValue])
 
     return (
         <FormField
@@ -51,40 +42,45 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
             name='networkInterfaceId'
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Network Interface</FormLabel>
+                    <FormLabel>Network interface</FormLabel>
                     <Select
                         items={items}
                         onValueChange={field.onChange}
                         // Controlled: the field is also written from outside
                         // the picker (applying a preset), which an
                         // uncontrolled Select would ignore.
-                        value={field.value ?? null}
+                        value={field.value || null}
                         disabled={!nodeId || isLoading}
                     >
                         <FormControl>
                             <SelectTrigger className='w-full'>
-                                <SelectValue placeholder='Select a network interface' />
+                                <SelectValue
+                                    placeholder={
+                                        data?.length === 0
+                                            ? 'No network interfaces'
+                                            : 'Select an interface'
+                                    }
+                                />
                             </SelectTrigger>
                         </FormControl>
-                        <SelectContent>
-                            {data?.length === 0 ? (
-                                <div className='p-2'>
-                                    <SimpleEmptyState
-                                        icon={IconNetwork}
-                                        title='No Network Interfaces'
-                                        description='There are no network interfaces available for this node.'
-                                    />
-                                </div>
-                            ) : (
-                                items.map(item => (
-                                    <SelectItem
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
-                                    </SelectItem>
-                                ))
-                            )}
+                        <SelectContent alignItemWithTrigger={false}>
+                            {(data ?? []).map(item => (
+                                <SelectItem
+                                    key={item.id}
+                                    value={item.id.toString()}
+                                >
+                                    <span className='flex w-full items-center justify-between gap-2'>
+                                        <span>{item.name}</span>
+                                        <span className='text-hint text-muted-foreground'>
+                                            {item.vlanTag
+                                                ? `VLAN ${item.vlanTag}`
+                                                : item.isVlanAware
+                                                  ? 'Untagged'
+                                                  : 'No VLAN'}
+                                        </span>
+                                    </span>
+                                </SelectItem>
+                            ))}
                         </SelectContent>
                     </Select>
                     <FormMessage />

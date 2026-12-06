@@ -39,19 +39,19 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 
-// Mode decides what happens to a RUNNING guest, so the copy has to say so —
+// Mode decides what happens to a running server, so each label says so:
 // "Kill" stops the VM for the duration of the backup.
 const modeItems = [
-    { value: 'snapshot', label: 'Snapshot — no downtime' },
-    { value: 'suspend', label: 'Suspend — guest is paused' },
-    { value: 'kill', label: 'Kill — guest is stopped' },
+    { value: 'snapshot', label: 'Snapshot (no downtime)' },
+    { value: 'suspend', label: 'Suspend (pauses the server)' },
+    { value: 'kill', label: 'Kill (stops the server)' },
 ]
 
 const compressionItems = [
-    { value: 'zstd', label: 'ZSTD — fast, recommended' },
-    { value: 'gzip', label: 'GZIP — slower, smaller' },
-    { value: 'lzo', label: 'LZO — fastest, larger' },
-    { value: 'none', label: 'None — no compression' },
+    { value: 'zstd', label: 'ZSTD (fast, recommended)' },
+    { value: 'gzip', label: 'GZIP (slower, smaller)' },
+    { value: 'lzo', label: 'LZO (fastest, larger)' },
+    { value: 'none', label: 'None' },
 ]
 
 // The backend's backup failures are curated and actionable — the throttle names
@@ -110,7 +110,7 @@ const CreateBackupModal = ({
         } catch (e) {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: errorMessage(e, 'Failed to create backup'),
+                title: errorMessage(e, 'Couldn’t create the backup.'),
                 type: 'error',
             })
             throw e
@@ -156,7 +156,7 @@ const CreateBackupModal = ({
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Create Backup</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Create backup</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
@@ -193,9 +193,6 @@ const CreateBackupModal = ({
                                             name={'mode'}
                                             label={'Mode'}
                                             items={modeItems}
-                                            description={
-                                                'How the guest is handled while the backup runs.'
-                                            }
                                         />
                                         <SelectForm
                                             name={'compressionType'}
@@ -206,7 +203,7 @@ const CreateBackupModal = ({
                                             name={'isLocked'}
                                             label={'Lock this backup'}
                                             description={
-                                                'Protects the backup from automatic pruning.'
+                                                'Automatic cleanup won’t delete it.'
                                             }
                                         />
                                     </div>
@@ -216,7 +213,7 @@ const CreateBackupModal = ({
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

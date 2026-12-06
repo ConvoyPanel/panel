@@ -1,10 +1,9 @@
 import { useStorages } from '@/features/nodes/storages/api.ts'
 import { Storage } from '@/features/nodes/types'
-import { IconDatabase } from '@tabler/icons-react'
 import byteSize from 'byte-size'
-import { useFormContext } from 'react-hook-form'
+import { useEffect } from 'react'
+import { useFormContext, useWatch } from 'react-hook-form'
 
-import SimpleEmptyState from '@/components/ui/EmptyStates/SimpleEmptyState'
 import {
     FormControl,
     FormField,
@@ -30,39 +29,34 @@ interface StoragePickerProps {
     label?: string
 }
 
+const iec = (bytes: number) => byteSize(bytes, { units: 'iec' }).toString()
+
 const StoragePicker = ({
     nodeId,
     requiredContentTypes,
     name = 'storageId',
     label = 'Storage',
 }: StoragePickerProps) => {
-    const { control } = useFormContext()
+    const { control, setValue } = useFormContext()
+    const value = useWatch({ name })
     const { data: storages, isLoading } = useStorages(nodeId ?? undefined)
 
     const filteredStorages = storages?.filter(storage => {
         if (!requiredContentTypes) return true
         return requiredContentTypes.every(type => storage[type] === true)
     })
-    const items = (filteredStorages ?? []).map(storage => {
-        const used =
-            storage.usages.server + storage.usages.backup + storage.usages.iso
-        const free = storage.size - used
+    // Plain labels: the trigger shows the name on one line, the list shows
+    // the free space under it.
+    const items = (filteredStorages ?? []).map(storage => ({
+        value: storage.id.toString(),
+        label: storage.displayName,
+    }))
 
-        return {
-            value: storage.id.toString(),
-            label: (
-                <div className='flex flex-col gap-1'>
-                    <span className='font-medium'>
-                        {storage.displayName} ({storage.name})
-                    </span>
-                    <span className='text-muted-foreground text-xs'>
-                        {byteSize(free, { units: 'iec' }).toString()} free out
-                        of {byteSize(storage.size, { units: 'iec' }).toString()}
-                    </span>
-                </div>
-            ),
-        }
-    })
+    // A node with one place to put the disk has nothing to choose.
+    const only = filteredStorages?.length === 1 ? filteredStorages[0] : null
+    useEffect(() => {
+        if (only && !value) setValue(name, only.id.toString())
+    }, [only, value, name, setValue])
 
     return (
         <FormField
@@ -78,33 +72,54 @@ const StoragePicker = ({
                         // written from outside the picker (applying a preset,
                         // a form reset), and an uncontrolled Select would keep
                         // showing the placeholder over a real value.
-                        value={field.value ?? null}
+                        value={field.value || null}
                         disabled={!nodeId || isLoading}
                     >
                         <FormControl>
-                            <SelectTrigger className='h-auto! w-full text-left *:data-[slot=select-value]:line-clamp-none!'>
-                                <SelectValue placeholder='Select a storage' />
+                            <SelectTrigger className={'w-full'}>
+                                <SelectValue
+                                    placeholder={
+                                        filteredStorages?.length === 0
+                                            ? 'No storages'
+                                            : 'Select a storage'
+                                    }
+                                />
                             </SelectTrigger>
                         </FormControl>
-                        <SelectContent>
-                            {filteredStorages?.length === 0 ? (
-                                <div className='p-2'>
-                                    <SimpleEmptyState
-                                        icon={IconDatabase}
-                                        title='No Storages'
-                                        description='There are no storages available for this node.'
-                                    />
-                                </div>
-                            ) : (
-                                items.map(item => (
+                        <SelectContent alignItemWithTrigger={false}>
+                            {(filteredStorages ?? []).map(storage => {
+                                const used =
+                                    storage.usages.server +
+                                    storage.usages.backup +
+                                    storage.usages.iso
+
+                                return (
                                     <SelectItem
-                                        key={item.value}
-                                        value={item.value}
+                                        key={storage.id}
+                                        value={storage.id.toString()}
                                     >
-                                        {item.label}
+                                        <span
+                                            className={'flex min-w-0 flex-col'}
+                                        >
+                                            <span
+                                                className={
+                                                    'truncate font-medium'
+                                                }
+                                            >
+                                                {storage.displayName}
+                                            </span>
+                                            <span
+                                                className={
+                                                    'text-hint text-muted-foreground tabular-nums'
+                                                }
+                                            >
+                                                {iec(storage.size - used)} free
+                                                of {iec(storage.size)}
+                                            </span>
+                                        </span>
                                     </SelectItem>
-                                ))
-                            )}
+                                )
+                            })}
                         </SelectContent>
                     </Select>
                     <FormMessage />

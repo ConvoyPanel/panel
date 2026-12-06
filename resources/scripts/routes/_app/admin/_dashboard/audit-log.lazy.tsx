@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { parseAsString, useQueryState } from 'nuqs'
 
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import {
     Select,
@@ -34,7 +35,7 @@ const AREAS = [
     { value: 'admin.settings', label: 'Admin: settings' },
 ] as const
 
-function AdminAuditLog() {
+const AdminAuditLog = () => {
     const { page, setPage } = usePagination()
     const [area, setArea] = useQueryState(
         'area',
@@ -51,9 +52,17 @@ function AdminAuditLog() {
         })
     )
 
+    // Nothing recorded at all: the empty state is the page (Empty board).
+    if (data && data.pagination.total === 0 && area === 'all') {
+        return (
+            <SimpleEmptyState page illustration={'log'} title={'No activity'} />
+        )
+    }
+
+    // One column of events, narrower than the content area (Audit board).
     return (
-        <>
-            <Heading>Audit Log</Heading>
+        <div className={'mx-auto flex w-full max-w-[880px] flex-col gap-5'}>
+            <Heading>Audit log</Heading>
             <PageToolbar>
                 <Select
                     value={area}
@@ -65,7 +74,7 @@ function AdminAuditLog() {
                     }}
                 >
                     <SelectTrigger
-                        className={'w-56'}
+                        className={'w-[220px]'}
                         aria-label={'Filter activity'}
                     >
                         {/* Base UI renders the raw value unless given a formatter, which would
@@ -94,9 +103,9 @@ function AdminAuditLog() {
                 page={page}
                 onPageChange={setPage}
                 showSubject
-                emptyTitle={'Nothing recorded yet'}
+                emptyTitle={'No matching activity'}
             />
-        </>
+        </div>
     )
 }
 

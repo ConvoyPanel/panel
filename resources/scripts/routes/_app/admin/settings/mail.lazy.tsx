@@ -9,7 +9,6 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck, IconSend } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -19,7 +18,6 @@ import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -110,7 +108,7 @@ const MailSettingsPage = () => {
         } catch (e) {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: 'Failed to update mail settings',
+                title: "Couldn't update mail settings",
                 type: 'error',
             })
             console.error(e)
@@ -134,7 +132,7 @@ const MailSettingsPage = () => {
             })
         } catch (e) {
             toast.add({
-                title: 'Test message failed',
+                title: "Couldn't send the test message",
                 description: transportError(e),
                 type: 'error',
             })
@@ -142,106 +140,93 @@ const MailSettingsPage = () => {
         }
     }
 
-    if (isLoading) {
-        return (
-            <div className={'mx-auto w-full max-w-4xl space-y-4'}>
-                <Heading>Mail</Heading>
-                <Skeleton className={'h-96'} />
-            </div>
-        )
-    }
-
     /*
-     * No status banner and no "not configured" chip. An empty host *is* not configured, so a
-     * label above the form only restates the field below it — and nothing here has failed, which
-     * is what a coloured indicator would claim. The place that warning earns its weight is the
-     * screen where unconfigured mail actually costs someone something; see
-     * features/settings/components/MailNotConfiguredAlert.
-     *
-     * Capped at max-w-4xl like the node settings form: AppLayout gives the page up to 1600px, and
-     * a form stretched that far pulls every label away from its control.
+     * No status banner and no "not configured" chip. An empty host *is* not
+     * configured, so a label above the form only restates the field below it.
+     * The place that warning earns its weight is the screen where unconfigured
+     * mail costs someone something; see MailNotConfiguredAlert.
      */
     return (
-        <div className={'mx-auto w-full max-w-4xl space-y-4'}>
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <Heading>Mail</Heading>
-            <Form {...form}>
-                <form
-                    className={'space-y-4'}
-                    onSubmit={form.handleSubmit(submit)}
-                >
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>SMTP server</CardTitle>
-                            <CardDescription>
-                                The relay Convoy sends through.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FieldGroup>
-                                {/* Host takes twice the port's width — a hostname is long and a
-                                    port is four digits, so an even split wastes one and cramps
-                                    the other. */}
-                                <div
-                                    className={'grid grid-cols-[2fr_1fr] gap-3'}
-                                >
+            {isLoading ? (
+                <Skeleton className={'rounded-tray h-96'} />
+            ) : (
+                <Form {...form}>
+                    {/* One form across both trays: a single save, on the
+                        page under them. The test send is the Sender tray's
+                        own action and stays in its footer. */}
+                    <form
+                        className={'flex flex-col gap-5'}
+                        onSubmit={form.handleSubmit(submit)}
+                    >
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>SMTP server</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <FieldGroup>
                                     <InputForm
                                         name={'host'}
                                         label={'Host'}
                                         placeholder={'smtp.example.com'}
                                     />
-                                    <InputForm
-                                        name={'port'}
-                                        label={'Port'}
-                                        type={'number'}
-                                        inputMode={'numeric'}
-                                    />
-                                </div>
-                                <SelectForm
-                                    name={'encryption'}
-                                    label={'Encryption'}
-                                    items={ENCRYPTION_ITEMS}
-                                />
-                                <div className={'grid grid-cols-2 gap-3'}>
-                                    <InputForm
-                                        name={'username'}
-                                        label={'Username'}
-                                        autoComplete={'off'}
-                                        description={
-                                            "Leave empty if the relay doesn't require authentication."
+                                    {/* Encryption picks the usual port, so
+                                        the two sit together. */}
+                                    <div
+                                        className={
+                                            'grid items-start gap-3 sm:grid-cols-2'
                                         }
-                                    />
-                                    <InputForm
-                                        name={'password'}
-                                        label={'Password'}
-                                        type={'password'}
-                                        autoComplete={'new-password'}
-                                        placeholder={
-                                            settings?.passwordSet
-                                                ? '••••••••••••'
-                                                : undefined
+                                    >
+                                        <SelectForm
+                                            name={'encryption'}
+                                            label={'Encryption'}
+                                            items={ENCRYPTION_ITEMS}
+                                        />
+                                        <InputForm
+                                            name={'port'}
+                                            label={'Port'}
+                                            type={'number'}
+                                            inputMode={'numeric'}
+                                        />
+                                    </div>
+                                    <div
+                                        className={
+                                            'grid items-start gap-3 sm:grid-cols-2'
                                         }
-                                        description={
-                                            settings?.passwordSet
-                                                ? 'Leave blank to keep the stored password.'
-                                                : 'Stored encrypted. Never shown again.'
-                                        }
-                                    />
-                                </div>
-                            </FieldGroup>
-                        </CardContent>
-                    </Card>
+                                    >
+                                        <InputForm
+                                            name={'username'}
+                                            label={'Username'}
+                                            autoComplete={'off'}
+                                        />
+                                        <InputForm
+                                            name={'password'}
+                                            label={'Password'}
+                                            type={'password'}
+                                            autoComplete={'new-password'}
+                                            placeholder={
+                                                settings?.passwordSet
+                                                    ? '••••••••••••'
+                                                    : undefined
+                                            }
+                                            description={
+                                                settings?.passwordSet
+                                                    ? 'Leave blank to keep the current password.'
+                                                    : undefined
+                                            }
+                                        />
+                                    </div>
+                                </FieldGroup>
+                            </CardContent>
+                        </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Sender</CardTitle>
-                            <CardDescription>
-                                Must be an address the server above is allowed
-                                to send as.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FieldGroup>
-                                <div className={'grid grid-cols-2 gap-3'}>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Sender</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className={'grid gap-3 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'fromAddress'}
                                         label={'From address'}
@@ -253,27 +238,25 @@ const MailSettingsPage = () => {
                                         placeholder={'Convoy'}
                                     />
                                 </div>
-                            </FieldGroup>
-                        </CardContent>
-                        {/* The form spans both cards and submits once, so the actions live in the
-                            last card's footer rather than loose on the page background. */}
-                        <CardFooter className={'justify-end gap-2'}>
-                            <Button
-                                type={'button'}
-                                variant={'outline'}
-                                loading={isTesting}
-                                onClick={test}
-                            >
-                                Send test email{' '}
-                                <IconSend className={'size-4'} />
-                            </Button>
-                            <FormButton className={'flex'}>
-                                Save changes <IconCheck className={'size-4'} />
-                            </FormButton>
-                        </CardFooter>
-                    </Card>
-                </form>
-            </Form>
+                            </CardContent>
+                            <CardFooter>
+                                <Button
+                                    type={'button'}
+                                    variant={'outline'}
+                                    loading={isTesting}
+                                    onClick={test}
+                                >
+                                    Send test email
+                                </Button>
+                            </CardFooter>
+                        </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
+                    </form>
+                </Form>
+            )}
         </div>
     )
 }

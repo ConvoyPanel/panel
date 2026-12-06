@@ -346,15 +346,13 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'created an Anchor enrollment key',
         // How many machines the key admits is the part worth reading at a
         // glance; an unlimited key is the one you want to notice in a feed.
+        // The key's name is the entry's subject, so it is not repeated here.
         detail: p => {
             const maxUses = p.max_uses
-            const limit =
-                typeof maxUses === 'number'
-                    ? `${maxUses} use${maxUses === 1 ? '' : 's'}`
-                    : 'unlimited uses'
-            const name = pick(p, 'name')
 
-            return name ? `${name} — ${limit}` : limit
+            return typeof maxUses === 'number'
+                ? `${maxUses} use${maxUses === 1 ? '' : 's'}`
+                : 'unlimited uses'
         },
     },
     'admin.anchor.enrollment-key-revoked': {

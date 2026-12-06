@@ -1,35 +1,30 @@
+import type { UserResources } from '@/types/admin/user.ts'
 import { useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
-import { cn } from '@/utils'
+import { Server } from '@/types/server.ts'
 import { IconServer } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge.tsx'
-import { buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import {
     Card,
-    CardAction,
     CardContent,
+    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/Table'
 
 interface Props {
     userId: number
+    resources: UserResources | undefined
 }
 
 const PREVIEW_COUNT = 5
@@ -40,11 +35,58 @@ const format = (bytes: number) => {
     return `${size.value} ${size.unit}`
 }
 
+const countOf = (count: number, noun: string) =>
+    `${count} ${noun}${count === 1 ? '' : 's'}`
+
+const columns: CardTableColumn<Server>[] = [
+    {
+        key: 'name',
+        header: 'Name',
+        fill: true,
+        cell: server => (
+            <span className={'flex min-w-0 items-center gap-1.5'}>
+                <Link
+                    className={
+                        'text-foreground truncate font-medium underline-offset-4 hover:underline'
+                    }
+                    to={'/admin/servers/$serverId'}
+                    params={{ serverId: String(server.id) }}
+                >
+                    {server.name}
+                </Link>
+                {/* Separate from power state, not a value of it: a
+                    suspended server can be running. */}
+                {server.suspendedAt && (
+                    <Badge variant={'warning'}>Suspended</Badge>
+                )}
+            </span>
+        ),
+    },
+    {
+        key: 'power',
+        header: 'Power',
+        className: 'text-muted-foreground',
+        cell: server => <PowerStateBadge state={server.powerState} />,
+    },
+    {
+        key: 'size',
+        header: 'Size',
+        // Too wide for a phone beside the name and power; the Servers tab
+        // has it.
+        headerClassName: 'max-sm:hidden',
+        className:
+            'text-muted-foreground whitespace-nowrap tabular-nums max-sm:hidden',
+        cell: server =>
+            `${server.cpu} vCPU · ${format(server.memory)} · ${format(server.disk)}`,
+    },
+]
+
 /**
- * The first few servers the account owns, with the same power badge the admin list uses. The full
- * table — searchable, sortable, with the row actions — is one click away on the Servers tab.
+ * The first few servers the account owns, with the same power dot the admin
+ * list uses. The full table, searchable and with the row actions, is on the
+ * Servers tab; the footer links there and counts what is not ready.
  */
-const UserServersCard = ({ userId }: Props) => {
+const UserServersCard = ({ userId, resources }: Props) => {
     const { data, isLoading, isError, refetch } = useServers({
         page: 1,
         perPage: PREVIEW_COUNT,
@@ -53,112 +95,76 @@ const UserServersCard = ({ userId }: Props) => {
 
     const total = data?.pagination.total ?? 0
 
+    if (isError && !data) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Servers</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <CollectionErrorState onRetry={refetch} />
+                </CardContent>
+            </Card>
+        )
+    }
+
+    if (isLoading || !data) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Servers</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className={'h-32 w-full'} />
+                </CardContent>
+            </Card>
+        )
+    }
+
+    /*
+     * Suspension and an unfinished build are separate facts about a server and
+     * a server can be both, so they are listed rather than summed.
+     */
+    const notes = resources
+        ? [
+              resources.suspendedCount > 0 &&
+                  `${resources.suspendedCount} suspended`,
+              resources.unbuiltCount > 0 &&
+                  `${resources.unbuiltCount} not built`,
+          ].filter(Boolean)
+        : []
+
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>Servers</CardTitle>
-                {total > 0 && (
-                    <CardAction>
-                        <Link
-                            className={buttonVariants({
-                                variant: 'outline',
-                                size: 'sm',
-                            })}
-                            to={`/admin/users/${userId}/servers` as string}
-                        >
-                            View all {total}
-                        </Link>
-                    </CardAction>
-                )}
-            </CardHeader>
-            <CardContent
-                className={
-                    isLoading || isError || total === 0
-                        ? 'grid min-h-[12rem] flex-1 place-items-center'
-                        : 'flex flex-1 flex-col'
-                }
-            >
-                {isError && !data ? (
-                    <CollectionErrorState onRetry={refetch} />
-                ) : isLoading || !data ? (
-                    <Skeleton className={'h-40 w-full'} />
-                ) : data.items.length === 0 ? (
+            <CardTable
+                title={'Servers'}
+                caption={'Servers this account owns'}
+                rows={data.items}
+                rowKey={server => server.id}
+                columns={columns}
+                empty={
                     <SimpleEmptyState
+                        illustration={'none'}
                         icon={IconServer}
                         title={'No servers'}
                     />
-                ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Power</TableHead>
-                                <TableHead>vCPU</TableHead>
-                                <TableHead>Memory</TableHead>
-                                <TableHead>Disk</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {data.items.map(server => (
-                                <TableRow key={server.id}>
-                                    <TableCell>
-                                        <span
-                                            className={
-                                                'flex items-center gap-1.5'
-                                            }
-                                        >
-                                            <Link
-                                                className={cn(
-                                                    buttonVariants({
-                                                        variant: 'link',
-                                                    }),
-                                                    'h-auto px-0'
-                                                )}
-                                                to={
-                                                    `/admin/servers/${server.id}` as string
-                                                }
-                                            >
-                                                {server.name}
-                                            </Link>
-                                            {server.suspendedAt && (
-                                                <Badge variant={'destructive'}>
-                                                    Suspended
-                                                </Badge>
-                                            )}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell>
-                                        <PowerStateBadge
-                                            state={server.powerState}
-                                        />
-                                    </TableCell>
-                                    <TableCell
-                                        className={
-                                            'whitespace-nowrap tabular-nums'
-                                        }
-                                    >
-                                        {server.cpu}
-                                    </TableCell>
-                                    <TableCell
-                                        className={
-                                            'whitespace-nowrap tabular-nums'
-                                        }
-                                    >
-                                        {format(server.memory)}
-                                    </TableCell>
-                                    <TableCell
-                                        className={
-                                            'whitespace-nowrap tabular-nums'
-                                        }
-                                    >
-                                        {format(server.disk)}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                )}
-            </CardContent>
+                }
+            />
+            {total > 0 && (
+                <CardFooter>
+                    <span>
+                        {[countOf(total, 'server'), ...notes].join(' · ')}
+                    </span>
+                    <Button asChild variant={'outline'}>
+                        <Link
+                            to={'/admin/users/$userId/servers'}
+                            params={{ userId: String(userId) }}
+                        >
+                            View all
+                        </Link>
+                    </Button>
+                </CardFooter>
+            )}
         </Card>
     )
 }

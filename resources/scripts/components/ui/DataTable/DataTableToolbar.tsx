@@ -1,75 +1,146 @@
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { IconX } from '@tabler/icons-react'
-import { Table } from '@tanstack/react-table'
+import { Column, Table } from '@tanstack/react-table'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { SearchInput } from '@/components/ui/Input'
+import {
+    SegmentedControl,
+    SegmentedControlItem,
+} from '@/components/ui/ToggleGroup'
 
 import DataTableFacetedFilter from './DataTableFacetedFilter.tsx'
-import DataTableViewOptions from './DataTableViewOptions'
 
 interface DataTableToolbarProps<TData> {
     table: Table<TData>
     filterFields?: DataTableFilterField<TData>[]
     searchable?: boolean
+    searchPlaceholder?: string
     rightActions?: ReactNode
 }
 
+/** The All segment's value. It clears the filter rather than being sent. */
+const ALL = '__all__'
+
+/**
+ * A filter as a segmented control: All, then one segment per value, each with
+ * its count when there is one (Servers board). One value at a time; a URL
+ * that carries several (a hand-edited link) shows no segment picked until one
+ * is chosen.
+ */
+const SegmentedFilter = <TData,>({
+    column,
+    field,
+}: {
+    column: Column<TData>
+    field: DataTableFilterField<TData>
+}) => {
+    const selected = (column.getFilterValue() as string[] | undefined) ?? []
+    const value =
+        selected.length === 0 ? ALL : selected.length === 1 ? selected[0]! : ''
+
+    return (
+        // Scrolls sideways on a phone rather than pushing the page wider, its
+        // edges fading where there is more; clip-slack leaves room for the
+        // focus ring inside the scroll box.
+        <div className='clip-slack no-scrollbar scroll-fade-x max-w-full overflow-x-auto'>
+            <SegmentedControl
+                value={value}
+                onValueChange={next =>
+                    column.setFilterValue(next === ALL ? undefined : [next])
+                }
+                aria-label={field.label}
+                className='max-w-none'
+            >
+                <SegmentedControlItem value={ALL} count={field.count}>
+                    All
+                </SegmentedControlItem>
+                {(field.options ?? []).map(option => (
+                    <SegmentedControlItem
+                        key={option.value}
+                        value={option.value}
+                        count={option.count}
+                    >
+                        {option.label}
+                    </SegmentedControlItem>
+                ))}
+            </SegmentedControl>
+        </div>
+    )
+}
+
+/**
+ * The row above a DataTable, in `PageToolbar`'s shape: the 34px search, then
+ * the filters, on the left; actions on the right (Servers and Nodes boards).
+ */
 const DataTableToolbar = <TData,>({
     table,
     filterFields = [],
     searchable,
+    searchPlaceholder,
     rightActions,
 }: DataTableToolbarProps<TData>) => {
-    const isFiltered =
-        table.getState().columnFilters.length > 0 ||
-        !!table.getState().globalFilter
-
     const reset = () => {
         table.resetColumnFilters()
         table.setGlobalFilter('')
     }
 
+    // A segmented filter has its own way back (All), so Reset appears only for
+    // the search and the faceted filters.
+    const isFiltered =
+        !!table.getState().globalFilter ||
+        table
+            .getState()
+            .columnFilters.some(
+                filter =>
+                    filterFields.find(field => field.id === filter.id)
+                        ?.variant !== 'segmented'
+            )
+
     return (
-        <div className='flex flex-wrap items-center gap-2'>
-            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-3'>
+            {/* PageToolbar's filter group: a row of its own on a phone. */}
+            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden max-sm:basis-full'>
                 {searchable && (
-                    <Input
-                        placeholder='Search...'
+                    <SearchInput
                         value={table.getState().globalFilter ?? ''}
                         onChange={e => table.setGlobalFilter(e.target.value)}
-                        className='h-8 w-[150px] bg-background lg:w-[250px]'
+                        placeholder={searchPlaceholder}
+                        className='w-full sm:w-[260px]'
                     />
                 )}
-                {filterFields.map(({ id, label, options }) => {
-                    const column = table.getColumn(id)
+                {filterFields.map(field => {
+                    const column = table.getColumn(field.id)
                     if (!column) return null
 
-                    return (
-                        <DataTableFacetedFilter
-                            key={id}
+                    return field.variant === 'segmented' ? (
+                        <SegmentedFilter
+                            key={field.id}
                             column={column}
-                            title={label}
-                            options={options ?? []}
+                            field={field}
+                        />
+                    ) : (
+                        <DataTableFacetedFilter
+                            key={field.id}
+                            column={column}
+                            title={field.label}
+                            options={field.options ?? []}
                         />
                     )
                 })}
                 {isFiltered && (
-                    <Button
-                        variant='ghost'
-                        onClick={reset}
-                        className='h-8 px-2 lg:px-3'
-                    >
+                    <Button variant='ghost' onClick={reset}>
                         Reset
                         <IconX className={'size-4'} />
                     </Button>
                 )}
             </div>
-            <div className={'ml-auto flex items-center gap-2'}>
-                <DataTableViewOptions table={table} />
-                {rightActions}
-            </div>
+            {rightActions && (
+                <div className={'ml-auto flex items-center gap-2'}>
+                    {rightActions}
+                </div>
+            )}
         </div>
     )
 }

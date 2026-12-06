@@ -1,16 +1,17 @@
 import type { AnchorEnrollment } from '@/features/anchors/types.ts'
-import useClipboard from '@/hooks/use-clipboard.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
-import { IconCopy } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
+import { Alert, AlertAction, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
-import { CardContent } from '@/components/ui/Card'
+import { CardContent, CardFooter } from '@/components/ui/Card'
+import { CopyButton } from '@/components/ui/CopyValue.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import { StatusDot } from '@/components/ui/Status'
 
 interface Props {
-    /** Shown once it arrives, when the build is known. */
+    /** Shown after "Enrolled" once it arrives, when the build is known. */
     version?: string | null
     /**
      * Mints the token. Passed in rather than chosen here, because the same
@@ -65,15 +66,15 @@ const useCountdown = (expiresAt?: string) => {
 }
 
 /**
- * The second half of adding an anchor: the command to run on the box, and the
- * wait for it to call home. Rendered both as step 2 of the create dialog and on
- * its own from the row menu, so it owns the body rather than a dialog of its
- * own.
+ * The command to run on the host and the wait for it to call home, as the
+ * body of a tray: the command in the white card, its state in the tray's
+ * footer (Enroll board). Put it straight inside a `Card`, under the tray's
+ * title; it is used on the enroll page and in the relay dialog.
  *
- * There is deliberately no "waiting for…" line and no status dot. A sentence
- * that never changes is not a status, and a dot only earns its keep in a list
- * where a column of them can be scanned. The arrival announces itself as its
- * own card, which is the signal.
+ * There is deliberately no "waiting for..." line. A sentence that never
+ * changes is not a status; the footer counts down while the command is good,
+ * and the arrival announces itself ("Enrolled", and on the enroll page a card
+ * for the node).
  */
 const EnrollmentPanel = ({
     version,
@@ -82,13 +83,11 @@ const EnrollmentPanel = ({
     subject,
     refresh,
 }: Props) => {
-    const { copy } = useClipboard({ successMessage: 'Install command copied' })
-    const enrolled = done
     const issue = useMutation({ mutationFn: issueToken })
     const remaining = useCountdown(issue.data?.expiresAt)
 
     // Issuing a token is a write, so it happens once per open rather than on
-    // every render StrictMode's double-mount included.
+    // every render, StrictMode's double mount included.
     const issuedFor = useRef<number | string | null>(null)
     useEffect(() => {
         if (issuedFor.current === subject) return
@@ -100,8 +99,8 @@ const EnrollmentPanel = ({
     /*
      * The list already polls every 30s, which is fine for a screen you glance
      * at and far too slow for a screen you are watching. While this is open and
-     * the anchor still hasn't enrolled, poll it hard: the flip to "Enrolled" is
-     * the entire payoff of the flow.
+     * nothing has enrolled yet, poll hard: the flip to "Enrolled" is the
+     * payoff of the flow.
      *
      * `refresh` is read through a ref so a caller that rebuilds the callback
      * each render doesn't restart the interval every render.
@@ -109,122 +108,94 @@ const EnrollmentPanel = ({
     const refreshRef = useRef(refresh)
     refreshRef.current = refresh
     useEffect(() => {
-        if (enrolled) return
+        if (done) return
 
         const interval = setInterval(() => void refreshRef.current(), 5_000)
 
         return () => clearInterval(interval)
-    }, [enrolled])
+    }, [done])
+
+    const command = issue.data?.command
 
     return (
-        <CardContent className={'flex flex-col gap-2.5'}>
-            {issue.isPending && <Skeleton className={'h-12 w-full'} />}
+        <>
+            <CardContent variant={'field'}>
+                {issue.isPending && <Skeleton className={'h-9 w-full'} />}
 
-            {issue.isError && (
-                <div className={'flex items-center justify-between gap-3'}>
-                    <p className={'text-destructive text-sm'}>
-                        {getApiErrorMessage(
-                            issue.error,
-                            'Could not create an install command.'
-                        )}
-                    </p>
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        onClick={() => issue.mutate()}
-                    >
-                        Try again
-                    </Button>
-                </div>
-            )}
+                {issue.isError && (
+                    <Alert variant={'destructive'}>
+                        <AlertTitle className={'mb-0'}>
+                            {getApiErrorMessage(
+                                issue.error,
+                                "Couldn't create an install command."
+                            )}
+                        </AlertTitle>
+                        <AlertAction>
+                            <Button
+                                variant={'outline'}
+                                size={'sm'}
+                                onClick={() => issue.mutate()}
+                            >
+                                Try again
+                            </Button>
+                        </AlertAction>
+                    </Alert>
+                )}
 
-            {issue.data && (
-                <>
-                    {/* An inset field rather than a filled slab. This is one
-                        line pasted once, and a black block was the loudest
-                        object on the screen -- it is still not a text input,
-                        so it stays a `code` with no affordance to type into. */}
+                {command && (
+                    // A read-only value field, not an input: the text is
+                    // pasted once and never typed into. The copy button sits
+                    // 4px inside its top and right edges, centred on the
+                    // first line.
                     <div
                         className={
-                            'bg-muted/70 flex items-start gap-2 rounded-lg border p-2.5 pl-3'
+                            'rounded-control bg-field-off flex items-start gap-2 p-1 pl-3 shadow-[inset_0_0_0_1px_var(--hairline)]'
                         }
                     >
                         <code
                             className={
-                                'min-w-0 flex-1 py-0.5 font-mono text-xs leading-relaxed break-all'
+                                'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all'
                             }
                         >
-                            <span
-                                className={'text-muted-foreground select-none'}
-                            >
-                                #{' '}
-                            </span>
-                            {issue.data.command}
+                            {command}
                         </code>
-                        <Button
-                            variant={'ghost'}
-                            size={'sm'}
-                            aria-label={'Copy install command'}
-                            className={'text-muted-foreground shrink-0'}
-                            onClick={() => copy(issue.data.command)}
-                        >
-                            <IconCopy className={'size-3.5'} />
-                            Copy
-                        </Button>
+                        <CopyButton value={command} label={'install command'} />
                     </div>
+                )}
+            </CardContent>
 
-                    {/*
-                     * One line under the field, hung off its trailing edge so
-                     * it reads against the Copy button rather than opening a
-                     * second left-hand column. Whatever is true right now sits
-                     * on the right; anything that needs saying alongside it is
-                     * pushed to the left with `mr-auto`.
-                     */}
-                    <div
-                        className={
-                            'text-muted-foreground flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs'
-                        }
-                    >
-                        {/* Enrolling rotates the secret, which is the point --
-                            it is how a leaked anchor.toml is revoked -- but it
-                            means running this against a working anchor cuts it
-                            off until it finishes. */}
-                        {enrolled && (
-                            <span className={'mr-auto'}>
-                                Replaces the current secret. The install stops
-                                working until it re-enrolls.
-                            </span>
-                        )}
-
-                        {enrolled ? (
-                            <span>
-                                <span className={'text-success'}>Enrolled</span>
-                                {/* The version answers a different question
-                                    than "did it work", so it trails the state
-                                    as an aside rather than joining it. */}
-                                {version && <> · </>}
-                                {version && (
-                                    <span className={'tabular-nums'}>
-                                        {version}
-                                    </span>
-                                )}
-                            </span>
-                        ) : (
-                            remaining !== null &&
-                            (remaining > 0 ? (
+            {issue.data && (
+                <CardFooter>
+                    {done ? (
+                        <span className={'flex items-center gap-1.5'}>
+                            <StatusDot tone={'success'} strong>
+                                Enrolled
+                            </StatusDot>
+                            {version && (
                                 <span className={'tabular-nums'}>
-                                    expires in {format(remaining)}
+                                    · {version}
                                 </span>
-                            ) : (
-                                <span className={'text-destructive'}>
-                                    Expired. Reload for a new command.
-                                </span>
-                            ))
-                        )}
-                    </div>
-                </>
+                            )}
+                        </span>
+                    ) : remaining === null ? null : remaining > 0 ? (
+                        <span>Expires in {format(remaining)}</span>
+                    ) : (
+                        <>
+                            <span className={'text-danger-text font-medium'}>
+                                Expired
+                            </span>
+                            <Button
+                                variant={'outline'}
+                                loading={issue.isPending}
+                                onClick={() => issue.mutate()}
+                            >
+                                New command
+                            </Button>
+                        </>
+                    )}
+                </CardFooter>
             )}
-        </CardContent>
+        </>
     )
 }
 

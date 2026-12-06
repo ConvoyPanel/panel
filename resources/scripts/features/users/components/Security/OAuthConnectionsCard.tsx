@@ -1,6 +1,5 @@
 import type { OAuthConnection } from '@/features/account/oauth/api.ts'
 import CredentialCard from '@/features/users/components/Security/CredentialCard.tsx'
-import CredentialRow from '@/features/users/components/Security/CredentialRow.tsx'
 import {
     revokeUserOAuthConnection,
     useUserOAuthConnections,
@@ -25,9 +24,9 @@ const OAuthConnectionsCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<OAuthConnection>({
         queryKey: userCredentialQueries.oauthConnections(userId).queryKey,
         remove: connection => revokeUserOAuthConnection(userId, connection.id),
-        question: 'Unlink this login?',
+        question: connection => `Unlink ${connection.label}?`,
         successTitle: 'Login unlinked',
-        errorTitle: 'Failed to unlink login',
+        errorTitle: "Couldn't unlink the login",
         nameOf: connection => `The ${connection.label} login`,
         consequence:
             'The account can still sign in with its password, and can link the provider again.',
@@ -37,34 +36,23 @@ const OAuthConnectionsCard = ({ userId }: Props) => {
     return (
         <CredentialCard
             title={'Linked logins'}
-            description={'Identity providers this account signs in through.'}
             icon={IconPlugConnected}
             isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={'No linked logins'}
-            emptyDescription={'This account signs in with the panel directly.'}
-            rows={connections?.map(connection => (
-                <CredentialRow
-                    key={connection.id}
-                    icon={IconPlugConnected}
-                    name={connection.label}
-                    revokeLabel={`Unlink ${connection.label}`}
-                    onRevoke={() => revoke(connection)}
-                    meta={
-                        <span
-                            className={
-                                'text-muted-foreground truncate text-xs'
-                            }
-                        >
-                            {connection.email ?? connection.name ?? 'Linked'}
-                            {connection.lastUsedAt
-                                ? ` · used ${formatDistanceToNow(connection.lastUsedAt, { addSuffix: true })}`
-                                : ''}
-                        </span>
-                    }
-                />
-            ))}
+            items={connections}
+            rowKey={connection => connection.id}
+            name={connection => connection.label}
+            details={[
+                connection => connection.email ?? connection.name ?? 'Linked',
+                connection =>
+                    connection.lastUsedAt
+                        ? `Used ${formatDistanceToNow(connection.lastUsedAt, { addSuffix: true })}`
+                        : 'Never used',
+            ]}
+            revokeLabel={'Unlink'}
+            onRevoke={revoke}
         />
     )
 }

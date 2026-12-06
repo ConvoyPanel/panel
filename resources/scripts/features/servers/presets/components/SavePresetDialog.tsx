@@ -12,7 +12,7 @@ import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconBookmark } from '@tabler/icons-react'
-import { useState } from 'react'
+import { ReactElement, useState } from 'react'
 import { useForm, useFormContext } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -24,7 +24,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -40,7 +39,7 @@ import { toast } from '@/components/ui/Toast'
  * be a partial answer, and demanding a name and hostname before you can save
  * the shape of a build would defeat the point.
  */
-const SavePresetDialog = () => {
+const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
     const [open, setOpen] = useState(false)
     const { getValues } = useFormContext()
     const mutate = useQueryMutator<ServerPreset[]>(
@@ -73,7 +72,7 @@ const SavePresetDialog = () => {
             setOpen(false)
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save preset', type: 'error' })
+            toast.add({ title: "Couldn't save the preset", type: 'error' })
             console.error(e)
         }
     }
@@ -82,9 +81,11 @@ const SavePresetDialog = () => {
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
-                    <Button type={'button'} variant={'outline'} size={'sm'}>
-                        <IconBookmark className={'size-4'} /> Save as preset
-                    </Button>
+                    trigger ?? (
+                        <Button type={'button'} variant={'outline'} size={'sm'}>
+                            <IconBookmark className={'size-4'} /> Save as preset
+                        </Button>
+                    )
                 }
             />
             <ResponsiveDialogContent>
@@ -92,30 +93,37 @@ const SavePresetDialog = () => {
                     <ResponsiveDialogTitle>
                         Save as preset
                     </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        Everything except the name, hostname, VM ID, owner and
-                        password is remembered.
-                    </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    {/* The dialog is portalled out of the create form in the
+                        DOM but not in React, so its submit would bubble into
+                        that form's handler and create the server. */}
+                    <form
+                        onSubmit={event => {
+                            event.stopPropagation()
+                            void form.handleSubmit(submit)(event)
+                        }}
+                    >
                         <ResponsiveDialogBody className={'space-y-3'}>
                             <InputForm name={'name'} label={'Name'} />
                             <InputForm
                                 name={'description'}
                                 label={'Description'}
-                                description={'Optional.'}
                             />
                             {settings && (
-                                <p className={'text-muted-foreground text-xs'}>
-                                    Saving: {describePresetSettings(settings)}
+                                <p
+                                    className={
+                                        'text-hint text-muted-foreground tabular-nums'
+                                    }
+                                >
+                                    {describePresetSettings(settings)}
                                 </p>
                             )}
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

@@ -25,7 +25,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -98,12 +97,14 @@ const PasskeysMainDialog = () => {
             open={isMainDialogOpen}
             onOpenChange={setMainDialogOpen}
         >
-            <ResponsiveDialogTrigger
-                render={
-                    <AuthSetting
-                        title={'Passkeys'}
-                        description={
-                            'Securely sign in with fingerprint, face, screen lock, or security key'
+            <AuthSetting
+                title={'Passkeys'}
+                action={
+                    <ResponsiveDialogTrigger
+                        render={
+                            <Button variant={'outline'} size={'sm'}>
+                                Manage
+                            </Button>
                         }
                     />
                 }
@@ -111,39 +112,29 @@ const PasskeysMainDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>Passkeys</ResponsiveDialogTitle>
+                </ResponsiveDialogHeader>
 
-                    <ResponsiveDialogDescription>
-                        Securely sign in with fingerprint, face, screen lock, or
-                        security key
-                    </ResponsiveDialogDescription>
-
+                <ResponsiveDialogBody className={'flex flex-col gap-4'}>
+                    {/* Inline, in the body it is about: the browser refuses
+                        to register a passkey outside a secure context. */}
                     {!window.isSecureContext && (
-                        <Alert variant={'destructive'}>
+                        <Alert variant={'warning'}>
                             <AlertDescription>
-                                This site is not operating in a secure context
-                                (HTTPS or localhost), which is required for
-                                passkey registration. Please ensure the site
-                                uses HTTPS to enable this feature.
+                                Passkeys need HTTPS. Open the panel over HTTPS
+                                to add one.
                             </AlertDescription>
                         </Alert>
                     )}
-                </ResponsiveDialogHeader>
-
-                <ResponsiveDialogBody
-                    className={
-                        'relative h-full max-h-[50vh] overflow-x-visible overflow-y-auto'
-                    }
-                >
                     <PasskeyList />
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Close</Button>}
+                        render={<Button variant={'ghost'}>Close</Button>}
                     />
 
                     {/* No "Recovery codes" button here any more: they are not a
                         passkey thing. They have their own row on the security
-                        page — see RecoveryCodesMainDialog. What stays is the
+                        page; see RecoveryCodesMainDialog. What stays is the
                         one-time reveal of the codes the first passkey minted. */}
                     <Button
                         loading={state.loading}

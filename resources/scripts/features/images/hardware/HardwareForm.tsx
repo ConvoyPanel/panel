@@ -1,9 +1,10 @@
 import { useHardwareSchema } from '@/features/images/hardware/api'
 import { HardwareSchema, PveParameter } from '@/types/image.ts'
-import { IconAlertTriangle, IconPlus, IconX } from '@tabler/icons-react'
+import { IconPlus, IconX } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
@@ -87,20 +88,14 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
     }
 
     return (
-        <div className={'space-y-4'}>
+        <div className={'flex flex-col gap-4 [&>button]:self-start'}>
             {schema && schema.nodeId === null && (
-                <p
-                    className={
-                        'text-muted-foreground flex items-start gap-2 text-sm'
-                    }
-                >
-                    <IconAlertTriangle className={'mt-0.5 size-4 shrink-0'} />
-                    <span>
-                        No node answered, so these are Convoy's bundled Proxmox
-                        settings. A node's own schema is more complete and is
-                        what the build is finally judged against.
-                    </span>
-                </p>
+                <Alert variant={'warning'}>
+                    <AlertDescription>
+                        No node responded, so these options come from Convoy’s
+                        bundled copy of the Proxmox settings.
+                    </AlertDescription>
+                </Alert>
             )}
 
             {promoted.map(({ key, parameter }) => (
@@ -139,11 +134,11 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
             ) : (
                 <Button
                     type={'button'}
-                    variant={'secondary'}
+                    variant={'outline'}
                     size={'sm'}
                     onClick={() => setShowAdvanced(true)}
                 >
-                    <IconPlus className={'size-4'} /> Add another setting
+                    <IconPlus className={'size-4'} /> Add setting
                 </Button>
             )}
         </div>
@@ -170,22 +165,24 @@ const HardwareField = ({
     const isSet = value !== undefined && value !== null && value !== ''
     const placeholder =
         inherited !== undefined
-            ? `Inherited — ${String(inherited)}`
+            ? `${String(inherited)} (inherited)`
             : parameter.default !== undefined
-              ? `Proxmox default — ${String(parameter.default)}`
+              ? `${String(parameter.default)} (Proxmox default)`
               : 'Not set'
 
     return (
         <div className={'space-y-1.5'}>
             <div className={'flex items-center justify-between gap-2'}>
-                <Label className={'font-mono text-xs'}>{name}</Label>
+                <Label>{name}</Label>
                 {isSet && (
                     <button
                         type={'button'}
-                        className={'text-muted-foreground text-xs underline'}
+                        className={
+                            'text-hint text-muted-foreground hover:text-foreground underline-offset-4 hover:underline'
+                        }
                         onClick={() => onChange('')}
                     >
-                        {removable ? 'Remove' : 'Reset to inherited'}
+                        {removable ? 'Remove' : 'Reset'}
                     </button>
                 )}
             </div>
@@ -215,7 +212,7 @@ const HardwareField = ({
             )}
 
             {parameter.description && (
-                <p className={'text-muted-foreground text-xs'}>
+                <p className={'text-hint text-muted-foreground'}>
                     {parameter.description}
                 </p>
             )}
@@ -254,7 +251,7 @@ const AddSetting = ({
                     }
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder={'Choose a setting…'} />
+                        <SelectValue placeholder={'Choose a setting'} />
                     </SelectTrigger>
                     <SelectContent>
                         {options.map(key => (

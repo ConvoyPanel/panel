@@ -54,9 +54,11 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         customActions(onConfirm, onCancel)
                     ) : (
                         <>
+                            {/* Ghost, like every dialog's Cancel: the
+                                confirming action is the one with weight. */}
                             <AlertDialogCancel asChild>
                                 <Button
-                                    variant={'outline'}
+                                    variant={'ghost'}
                                     onClick={onCancel}
                                     {...cancelButton}
                                 >

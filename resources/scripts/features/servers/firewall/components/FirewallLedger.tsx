@@ -24,7 +24,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -98,7 +98,7 @@ const FirewallLedger = ({ uuid }: Props) => {
             setOptimisticRules(null)
 
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to reorder the rules'),
+                title: getApiErrorMessage(e, "Couldn't reorder the rules"),
                 type: 'error',
             })
         },
@@ -168,7 +168,7 @@ const FirewallLedger = ({ uuid }: Props) => {
             }
 
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to update the rule'),
+                title: getApiErrorMessage(e, "Couldn't update the rule"),
                 type: 'error',
             })
         },
@@ -183,7 +183,7 @@ const FirewallLedger = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to delete the rule'),
+                title: getApiErrorMessage(e, "Couldn't delete the rule"),
                 type: 'error',
             }),
         onSettled: refreshConfig,
@@ -283,9 +283,11 @@ const FirewallLedger = ({ uuid }: Props) => {
         <>
             {/* divide-y draws the seam between the two chains, so the dialog
                 stays outside the card rather than counting as a third one. */}
-            <Card className={'divide-y'}>
-                <ChainSection {...chainProps('in')} />
-                <ChainSection {...chainProps('out')} />
+            <Card>
+                <CardContent variant={'flush'} className={'divide-y'}>
+                    <ChainSection {...chainProps('in')} />
+                    <ChainSection {...chainProps('out')} />
+                </CardContent>
             </Card>
 
             <RuleFormDialog
