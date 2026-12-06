@@ -1,6 +1,7 @@
 <?php
 
 use App\Data\Admin\Overview\NodeResourceSnapshotData;
+use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
@@ -961,8 +962,35 @@ it('flags a cluster whose reported members share nothing with the record', funct
 
     $cluster->refresh();
     expect($cluster->flagged_at)->not->toBeNull()
-        ->and($cluster->flag_reason)->toContain('old-1')
+        ->and($cluster->flag_reason)->toBe(ClusterFlagReason::DISJOINT_MEMBERS)
+        ->and($cluster->flag_properties)->toBe([
+            'reported' => [$this->node->name, 'new-2'],
+            'recorded' => ['old-1', 'old-2'],
+        ])
         ->and($cluster->member_names)->toBe(['old-1', 'old-2']);
+});
+
+it('clears the cluster flag once the reported members overlap the record again', function () {
+    $cluster = Cluster::factory()->create([
+        'name' => 'prod',
+        'fingerprint' => 'FF:AA',
+        'member_names' => [$this->node->name, 'old-2'],
+        'flagged_at' => now(),
+        'flag_reason' => ClusterFlagReason::DISJOINT_MEMBERS,
+        'flag_properties' => ['reported' => ['new-1', 'new-2'], 'recorded' => [$this->node->name, 'old-2']],
+    ]);
+    $this->node->forceFill(['cluster_id' => $cluster->id])->save();
+
+    $this->clusterStatus = clusteredStatus('prod', [$this->node->name, 'new-2']);
+    $this->caFingerprint = 'FF:AA';
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
+
+    $this->service->handle($this->node);
+
+    expect($cluster->refresh())
+        ->flagged_at->toBeNull()
+        ->flag_reason->toBeNull()
+        ->member_names->toBe([$this->node->name, 'new-2']);
 });
 
 it('severs a confirmed link the cluster no longer reports', function () {

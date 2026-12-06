@@ -129,6 +129,7 @@ class CommitServerMigrationJob implements ShouldQueue
                 // time it is written and would otherwise block the sync below.
                 'flagged_at' => null,
                 'flag_reason' => null,
+                'flag_properties' => null,
             ])->save();
 
             // The operator's own request was audited when they made it; this

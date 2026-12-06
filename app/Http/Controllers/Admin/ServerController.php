@@ -8,6 +8,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
+use App\Exceptions\Http\Server\FlagClearsItselfException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
@@ -219,14 +220,19 @@ class ServerController
     }
 
     /**
-     * Clears a placement flag (see ServerPlacementService) after the operator
-     * has resolved it. The flag blocks network sync while it stands, so this
-     * is the explicit escape hatch for flags no re-home will ever clear --
-     * e.g. an SMBIOS mismatch the operator has investigated and explained.
+     * Clears a flag that only an operator's decision resolves: addresses an
+     * adoption could not claim, which the operator chooses to leave
+     * unmanaged. Placement flags (see ServerPlacementService) are refused:
+     * they clear themselves once the poll finds them resolved, and clearing
+     * one by hand would last only until the next poll.
      */
     public function unflag(Server $server)
     {
-        $server->forceFill(['flagged_at' => null, 'flag_reason' => null])->save();
+        if ($server->flag_reason?->isPlacement()) {
+            throw new FlagClearsItselfException;
+        }
+
+        $server->clearFlag();
 
         Audit::record(
             AuditEvent::ADMIN_SERVER_UPDATED,

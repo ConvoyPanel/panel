@@ -2,6 +2,7 @@
 
 namespace App\Services\Nodes;
 
+use App\Enums\Cluster\ClusterFlagReason;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\Backup;
 use App\Models\Cluster;
@@ -147,24 +148,21 @@ class ClusterIdentityService
      * set is disjoint from the stored one, which is the tripwire: either every
      * member was renamed at once, or two clusters share a CA (a separated node
      * re-clustered on the old certificate). Both deserve a human, so the row
-     * is flagged and the stored members stand as evidence.
+     * is flagged and the stored members stand as evidence. The flag clears
+     * itself once a report overlaps the stored members again.
      */
     private function adoptReport(Cluster $cluster, string $clusterName, array $memberNames): void
     {
         if ($this->isDisjoint($cluster->member_names, $memberNames)) {
-            if ($cluster->flagged_at === null) {
-                $cluster->forceFill([
-                    'flagged_at' => now(),
-                    'flag_reason' => sprintf(
-                        'Reported members [%s] share nothing with recorded members [%s].',
-                        implode(', ', $memberNames),
-                        implode(', ', $cluster->member_names ?? []),
-                    ),
-                ])->save();
-            }
+            $cluster->raiseFlag(ClusterFlagReason::DISJOINT_MEMBERS, [
+                'reported' => $memberNames,
+                'recorded' => $cluster->member_names ?? [],
+            ]);
 
             return;
         }
+
+        $cluster->clearFlag();
 
         if ($cluster->name !== $clusterName || $cluster->member_names !== $memberNames) {
             $cluster->forceFill(['name' => $clusterName, 'member_names' => $memberNames])->save();

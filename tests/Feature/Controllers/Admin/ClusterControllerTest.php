@@ -1,14 +1,17 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Cluster\ClusterFlagReason;
 use App\Models\AuditLog;
 use App\Models\Cluster;
 use App\Models\User;
 
-it('lets a root admin clear a cluster identity flag', function () {
+it('confirms a cluster by adopting the members it reports', function () {
     $cluster = Cluster::factory()->create([
+        'member_names' => ['b'],
         'flagged_at' => now(),
-        'flag_reason' => 'Reported members [a] share nothing with recorded members [b].',
+        'flag_reason' => ClusterFlagReason::DISJOINT_MEMBERS,
+        'flag_properties' => ['reported' => ['a'], 'recorded' => ['b']],
     ]);
     $admin = User::factory()->create(['root_admin' => true]);
 
@@ -16,7 +19,12 @@ it('lets a root admin clear a cluster identity flag', function () {
         ->postJson("/api/admin/clusters/{$cluster->id}/unflag")
         ->assertNoContent();
 
-    expect($cluster->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull();
+    // The next poll compares against the adopted members, so the flag stays down.
+    expect($cluster->fresh())
+        ->flagged_at->toBeNull()
+        ->flag_reason->toBeNull()
+        ->flag_properties->toBeNull()
+        ->member_names->toBe(['a']);
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_CLUSTER_UNFLAGGED)->exists())->toBeTrue();
 });
 

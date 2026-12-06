@@ -2,6 +2,8 @@
 
 use App\Data\Cluster\ServerResourceData;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Cluster\ClusterFlagReason;
+use App\Enums\Server\ServerFlagReason;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -95,7 +97,8 @@ it('clears the interface link and flags when the new node has no such bridge', f
         ->node_id->toBe($this->nodeB->id)
         ->network_interface_id->toBeNull()
         ->flagged_at->not->toBeNull()
-        ->flag_reason->toContain('vmbr0');
+        ->flag_reason->toBe(ServerFlagReason::MISSING_BRIDGE)
+        ->flag_properties->toBe(['node' => 'pve2', 'bridge' => 'vmbr0']);
 });
 
 it('flags instead of re-homing when the guest is on a member Convoy does not manage', function () {
@@ -106,7 +109,8 @@ it('flags instead of re-homing when the guest is on a member Convoy does not man
     expect($server->fresh())
         ->node_id->toBe($this->nodeA->id)
         ->flagged_at->not->toBeNull()
-        ->flag_reason->toContain('pve9');
+        ->flag_reason->toBe(ServerFlagReason::UNREGISTERED_NODE)
+        ->flag_properties->toBe(['vmid' => 150, 'node' => 'pve9']);
 });
 
 it('waits out a guest that is mid-migration', function () {
@@ -129,8 +133,8 @@ it('flags every holder of an ambiguous vmid instead of guessing which one moved'
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve3')]));
 
-    expect($one->fresh())->node_id->toBe($this->nodeA->id)->flagged_at->not->toBeNull();
-    expect($other->fresh())->node_id->toBe($this->nodeB->id)->flagged_at->not->toBeNull();
+    expect($one->fresh())->node_id->toBe($this->nodeA->id)->flag_reason->toBe(ServerFlagReason::DUPLICATE_VMID);
+    expect($other->fresh())->node_id->toBe($this->nodeB->id)->flag_reason->toBe(ServerFlagReason::DUPLICATE_VMID);
 });
 
 it('does nothing for standalone or flagged scopes', function () {
@@ -142,7 +146,7 @@ it('does nothing for standalone or flagged scopes', function () {
     expect($server->fresh())->node_id->toBe($this->nodeA->id);
 
     $this->nodeA->forceFill(['cluster_id' => $this->cluster->id])->save();
-    $this->cluster->forceFill(['flagged_at' => now(), 'flag_reason' => 'disjoint members'])->save();
+    $this->cluster->forceFill(['flagged_at' => now(), 'flag_reason' => ClusterFlagReason::DISJOINT_MEMBERS])->save();
 
     $this->service->reconcile($this->cluster->fresh(), collect([placementGuest(150, 'pve2')]));
     expect($server->fresh())->node_id->toBe($this->nodeA->id);
@@ -185,7 +189,8 @@ it('flags a stamped server whose target guest carries a different identity', fun
     expect($server->fresh())
         ->node_id->toBe($this->nodeA->id)
         ->flagged_at->not->toBeNull()
-        ->flag_reason->toContain('SMBIOS');
+        ->flag_reason->toBe(ServerFlagReason::IDENTITY_MISMATCH)
+        ->flag_properties->toBe(['vmid' => 150, 'node' => 'pve2']);
 });
 
 it('re-homes an unstamped server without asking the target anything', function () {
@@ -204,7 +209,8 @@ it('clears a standing flag when a clean re-home resolves it', function () {
         'node_id' => $this->nodeA->id,
         'vmid' => 150,
         'flagged_at' => now(),
-        'flag_reason' => 'Guest 150 moved to cluster member "pve2", which is not registered in Convoy.',
+        'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
+        'flag_properties' => ['vmid' => 150, 'node' => 'pve2'],
     ]);
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
@@ -212,7 +218,8 @@ it('clears a standing flag when a clean re-home resolves it', function () {
     expect($server->fresh())
         ->node_id->toBe($this->nodeB->id)
         ->flagged_at->toBeNull()
-        ->flag_reason->toBeNull();
+        ->flag_reason->toBeNull()
+        ->flag_properties->toBeNull();
 });
 
 it('scopes vmid uniqueness to the cluster for clustered nodes', function () {
@@ -291,8 +298,8 @@ it('flags a re-home onto a same-named bridge that carries a different pool', fun
         ->node_id->toBe($this->nodeB->id)
         ->network_interface_id->toBe($bridgeB->id)
         ->flagged_at->not->toBeNull()
-        ->flag_reason->toContain('Public /24')
-        ->flag_reason->toContain('vmbr0');
+        ->flag_reason->toBe(ServerFlagReason::UNREACHABLE_ADDRESSES)
+        ->flag_properties->toBe(['node' => 'pve2', 'bridge' => 'vmbr0', 'pools' => ['Public /24']]);
 });
 
 it('flags a re-home onto a same-named bridge with no pools attached at all', function () {
@@ -304,7 +311,9 @@ it('flags a re-home onto a same-named bridge with no pools attached at all', fun
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
 
-    expect($server->fresh())->flagged_at->not->toBeNull()->flag_reason->toContain('Public /24');
+    expect($server->fresh())
+        ->flag_reason->toBe(ServerFlagReason::UNREACHABLE_ADDRESSES)
+        ->flag_properties->pools->toBe(['Public /24']);
 });
 
 it('names every stranded pool when the server holds addresses from more than one', function () {
@@ -325,9 +334,8 @@ it('names every stranded pool when the server holds addresses from more than one
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
 
     expect($server->fresh())
-        ->flagged_at->not->toBeNull()
-        ->flag_reason->toContain('Private /16')
-        ->flag_reason->not->toContain('Public /24');
+        ->flag_reason->toBe(ServerFlagReason::UNREACHABLE_ADDRESSES)
+        ->flag_properties->pools->toBe(['Private /16']);
 });
 
 it('re-homes an addressless server onto a bare bridge without flagging', function () {
@@ -346,4 +354,133 @@ it('re-homes an addressless server onto a bare bridge without flagging', functio
         ->node_id->toBe($this->nodeB->id)
         ->network_interface_id->toBe($bridgeB->id)
         ->flagged_at->toBeNull();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Flags clear themselves
+|--------------------------------------------------------------------------
+|
+| Every placement flag is re-checked on each poll and cleared once its
+| condition no longer holds, so none of them waits on a human to click.
+|
+*/
+
+it('clears a move flag once the guest is back on the recorded node', function (ServerFlagReason $reason) {
+    $server = Server::factory()->create([
+        'node_id' => $this->nodeA->id,
+        'vmid' => 150,
+        'flagged_at' => now(),
+        'flag_reason' => $reason,
+        'flag_properties' => ['vmid' => 150, 'node' => 'pve9'],
+    ]);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve1')]));
+
+    expect($server->fresh())->node_id->toBe($this->nodeA->id)->flagged_at->toBeNull()->flag_reason->toBeNull();
+})->with([
+    ServerFlagReason::DUPLICATE_VMID,
+    ServerFlagReason::UNREGISTERED_NODE,
+    ServerFlagReason::IDENTITY_MISMATCH,
+]);
+
+it('clears a duplicate VMID flag once the duplicate row is gone', function () {
+    $one = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
+    $stale = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+    expect($one->fresh()->flag_reason)->toBe(ServerFlagReason::DUPLICATE_VMID);
+
+    $stale->delete();
+    Cache::flush();
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($one->fresh())->node_id->toBe($this->nodeB->id)->flagged_at->toBeNull();
+});
+
+it('keeps the first flag time while the same condition stands', function () {
+    $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve9')]));
+    $first = $server->fresh()->flagged_at;
+
+    $this->travel(5)->minutes();
+    Cache::flush();
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve9')]));
+
+    expect($server->fresh()->flagged_at->equalTo($first))->toBeTrue();
+});
+
+it('links the bridge and clears a missing bridge flag once the node has it', function () {
+    $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr1']);
+    $server = Server::factory()->create([
+        'node_id' => $this->nodeA->id,
+        'network_interface_id' => $bridgeA->id,
+        'vmid' => 150,
+    ]);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MISSING_BRIDGE);
+
+    // Still missing: the flag stands.
+    Cache::flush();
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MISSING_BRIDGE);
+
+    $bridgeB = NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr1']);
+    Cache::flush();
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($server->fresh())
+        ->network_interface_id->toBe($bridgeB->id)
+        ->flagged_at->toBeNull();
+});
+
+it('swaps a missing bridge flag for an unreachable one when the new bridge lacks the pool', function () {
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
+    $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr1']);
+    $server = serverOnPool($this->nodeA, $bridgeA, $pool);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MISSING_BRIDGE);
+
+    NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr1']);
+    Cache::flush();
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($server->fresh())
+        ->flag_reason->toBe(ServerFlagReason::UNREACHABLE_ADDRESSES)
+        ->flag_properties->toBe(['node' => 'pve2', 'bridge' => 'vmbr1', 'pools' => ['Public /24']]);
+});
+
+it('clears an unreachable addresses flag once the pool is attached to the bridge', function () {
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
+    $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
+    $bridgeB = NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr0']);
+    $server = serverOnPool($this->nodeA, $bridgeA, $pool);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::UNREACHABLE_ADDRESSES);
+
+    $bridgeB->addressBlockGroups()->attach($pool->id);
+    Cache::flush();
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($server->fresh())->flagged_at->toBeNull();
+});
+
+it('leaves an adoption flag alone on a clean re-home', function () {
+    $server = Server::factory()->create([
+        'node_id' => $this->nodeA->id,
+        'vmid' => 150,
+        'flagged_at' => now(),
+        'flag_reason' => ServerFlagReason::UNCLAIMED_ADDRESSES,
+        'flag_properties' => ['node' => 'pve1', 'addresses' => [['ip' => '192.0.2.10', 'verdict' => 'unmanaged']]],
+    ]);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($server->fresh())
+        ->node_id->toBe($this->nodeB->id)
+        ->flag_reason->toBe(ServerFlagReason::UNCLAIMED_ADDRESSES);
 });

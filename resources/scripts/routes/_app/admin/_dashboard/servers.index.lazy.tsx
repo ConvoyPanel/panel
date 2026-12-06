@@ -2,6 +2,7 @@ import { useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
+import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
@@ -94,15 +95,17 @@ const ServersIndex = () => {
                     >
                         {cell.getValue<string>()}
                     </Link>
-                    {cell.row.original.flaggedAt && (
+                    {cell.row.original.flagReason && (
                         <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <IconAlertTriangle className='text-destructive size-4 shrink-0' />
                                 </TooltipTrigger>
                                 <TooltipContent className='max-w-72'>
-                                    {cell.row.original.flagReason ??
-                                        'Flagged for review.'}
+                                    {describeServerFlag(
+                                        cell.row.original.flagReason,
+                                        cell.row.original.flagProperties
+                                    )}
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\OveragePenaltyCast;
 use App\Data\Server\OveragePenaltyData;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property ?string $external_id
  * @property ?CarbonImmutable $suspended_at
  * @property ?CarbonImmutable $flagged_at
- * @property ?string $flag_reason
+ * @property ?ServerFlagReason $flag_reason
+ * @property ?array<string, mixed> $flag_properties
  * @property int $cpu
  * @property int $memory
  * @property int $disk
@@ -102,6 +104,8 @@ class Server extends Model
             'lifecycle' => ServerLifecycle::class,
             'suspended_at' => 'immutable_datetime',
             'flagged_at' => 'immutable_datetime',
+            'flag_reason' => ServerFlagReason::class,
+            'flag_properties' => 'array',
             'memory' => 'integer',
             'disk' => 'integer',
             'bandwidth_usage' => 'integer',
@@ -113,6 +117,39 @@ class Server extends Model
             'vlan_tag' => 'integer',
             'ipconfig_managed' => 'boolean',
         ];
+    }
+
+    /**
+     * Flag the server for a human. Re-raising the same reason keeps the first
+     * timestamp, so the flag says how long the condition has stood, and only
+     * refreshes its properties. A different reason replaces it.
+     *
+     * @param  array<string, mixed>  $properties
+     */
+    public function raiseFlag(ServerFlagReason $reason, array $properties): void
+    {
+        if ($this->flag_reason === $reason) {
+            if ($this->flag_properties !== $properties) {
+                $this->forceFill(['flag_properties' => $properties])->save();
+            }
+
+            return;
+        }
+
+        $this->forceFill([
+            'flagged_at' => now(),
+            'flag_reason' => $reason,
+            'flag_properties' => $properties,
+        ])->save();
+    }
+
+    public function clearFlag(): void
+    {
+        if ($this->flagged_at === null && $this->flag_reason === null) {
+            return;
+        }
+
+        $this->forceFill(['flagged_at' => null, 'flag_reason' => null, 'flag_properties' => null])->save();
     }
 
     /**

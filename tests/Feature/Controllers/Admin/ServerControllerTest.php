@@ -3,6 +3,7 @@
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\AuditLog;
 use App\Models\Backup;
@@ -173,35 +174,63 @@ it('clears a server speed cap and overage override back to inherited defaults', 
         ->and($server->overage_penalty)->toBeNull();
 });
 
-it('lets a root admin clear a placement flag', function () {
+it('lets a root admin leave unclaimed addresses unmanaged', function () {
     [$_owner, $_, $_, $server] = createServerModel();
-    $server->forceFill(['flagged_at' => now(), 'flag_reason' => 'Guest 150 moved to "pve9".'])->save();
+    $server->forceFill([
+        'flagged_at' => now(),
+        'flag_reason' => ServerFlagReason::UNCLAIMED_ADDRESSES,
+        'flag_properties' => ['node' => 'pve1', 'addresses' => [['ip' => '192.0.2.10', 'verdict' => 'unmanaged']]],
+    ])->save();
     $admin = User::factory()->create(['root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/settings/unflag")
         ->assertNoContent();
 
-    expect($server->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull();
+    expect($server->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull()->flag_properties->toBeNull();
+});
+
+it('refuses to clear a placement flag by hand', function () {
+    [$_owner, $_, $_, $server] = createServerModel();
+    $server->forceFill([
+        'flagged_at' => now(),
+        'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
+        'flag_properties' => ['vmid' => 150, 'node' => 'pve9'],
+    ])->save();
+    $admin = User::factory()->create(['root_admin' => true]);
+
+    // It would only last until the next poll raised it again.
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/{$server->uuid}/settings/unflag")
+        ->assertConflict()
+        ->assertJsonPath('code', 'flag_clears_itself');
+
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::UNREGISTERED_NODE);
 });
 
 it('hides the flag reason from the owning client', function () {
     [$owner, $_, $_, $server] = createServerModel();
-    $server->forceFill(['flagged_at' => now(), 'flag_reason' => 'Guest moved to node "pve9".'])->save();
+    $server->forceFill([
+        'flagged_at' => now(),
+        'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
+        'flag_properties' => ['vmid' => 150, 'node' => 'pve9'],
+    ])->save();
 
-    // The reason names physical nodes; the owner sees neither field.
+    // The properties name physical nodes; the owner sees none of the fields.
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.flaggedAt', null)
-        ->assertJsonPath('data.flagReason', null);
+        ->assertJsonPath('data.flagReason', null)
+        ->assertJsonPath('data.flagProperties', null);
 
     $admin = User::factory()->create(['root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.flagReason', 'Guest moved to node "pve9".');
+        ->assertJsonPath('data.flagReason', 'unregistered_node')
+        ->assertJsonPath('data.flagProperties.node', 'pve9');
 });
 
 it('records only the fields a server update changed', function () {
@@ -258,7 +287,7 @@ it('filters the admin server list by status', function () {
 
     $healthy = $makeServer();
     $suspended = $makeServer(['suspended_at' => now()]);
-    $flagged = $makeServer(['flagged_at' => now(), 'flag_reason' => 'Guest moved.']);
+    $flagged = $makeServer(['flagged_at' => now(), 'flag_reason' => ServerFlagReason::UNREGISTERED_NODE]);
     $backupFailed = $makeServer();
     Backup::factory()->for($backupFailed)->create([
         'storage_id' => $failed->storage_id,

@@ -1,6 +1,10 @@
 import { useServer, useUnflagServer } from '@/features/servers/admin/api.ts'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
+import {
+    describeServerFlag,
+    isClearableFlag,
+} from '@/features/servers/flag-copy.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { ServerLifecycle } from '@/types/server.ts'
 import { IconBolt } from '@tabler/icons-react'
@@ -166,14 +170,17 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                     {server?.suspendedAt && (
                         <Badge variant='destructive'>Suspended</Badge>
                     )}
-                    {server?.flaggedAt && (
+                    {server?.flagReason && (
                         <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Badge variant='destructive'>Flagged</Badge>
                                 </TooltipTrigger>
                                 <TooltipContent className='max-w-72'>
-                                    {server.flagReason ?? 'Flagged for review.'}
+                                    {describeServerFlag(
+                                        server.flagReason,
+                                        server.flagProperties
+                                    )}
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
@@ -192,29 +199,31 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                         <>
                             {/* Clearing the flag is an action, so it sits with
                                 the other actions; the badge above still says
-                                why the server is flagged. */}
-                            {server.flaggedAt && (
-                                <Button
-                                    variant='outline'
-                                    disabled={unflagServer.isPending}
-                                    onClick={() =>
-                                        unflagServer.mutate(server.uuid, {
-                                            onSuccess: () =>
-                                                toast.add({
-                                                    title: 'Flag cleared',
-                                                    type: 'success',
-                                                }),
-                                            onError: () =>
-                                                toast.add({
-                                                    title: 'Failed to clear the flag',
-                                                    type: 'error',
-                                                }),
-                                        })
-                                    }
-                                >
-                                    Clear flag
-                                </Button>
-                            )}
+                                why the server is flagged. Placement flags
+                                clear themselves and get no button. */}
+                            {server.flagReason &&
+                                isClearableFlag(server.flagReason) && (
+                                    <Button
+                                        variant='outline'
+                                        disabled={unflagServer.isPending}
+                                        onClick={() =>
+                                            unflagServer.mutate(server.uuid, {
+                                                onSuccess: () =>
+                                                    toast.add({
+                                                        title: 'Flag cleared',
+                                                        type: 'success',
+                                                    }),
+                                                onError: () =>
+                                                    toast.add({
+                                                        title: "Couldn't clear the flag",
+                                                        type: 'error',
+                                                    }),
+                                            })
+                                        }
+                                    >
+                                        Clear flag
+                                    </Button>
+                                )}
                             <MigrateServerModal server={server} />
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>

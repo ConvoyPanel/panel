@@ -29,12 +29,14 @@ export interface Node {
     clusterName: string | null
     clusterId: number | null
     /**
-     * When the cluster identity tripwire flagged this node's scope, and why.
-     * While it stands, storage adoption and server placement reconciliation
-     * for the whole cluster are on hold.
+     * When the cluster identity tripwire flagged this node's scope, why, and the
+     * values its wording needs (see `features/nodes/cluster-flag-copy.ts`). While it
+     * stands, storage adoption and server placement reconciliation for the whole
+     * cluster are on hold.
      */
     clusterFlaggedAt: string | null
-    clusterFlagReason: string | null
+    clusterFlagReason: App.Enums.Cluster.ClusterFlagReason | null
+    clusterFlagProperties: Record<string, unknown> | null
     status: App.Enums.Node.NodeStatus
     /** Why it is unreachable. Only sent alongside an `unreachable` status. */
     statusCode: App.Enums.Node.ConnectionErrorCode | null

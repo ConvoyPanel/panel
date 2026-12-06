@@ -3,6 +3,7 @@ import {
     useNodeStatus,
     useUnflagCluster,
 } from '@/features/nodes/api.ts'
+import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import { getApiErrorCode } from '@/utils/http.ts'
@@ -12,11 +13,7 @@ import { useState } from 'react'
 
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
-import {
-    Alert,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
@@ -130,17 +127,16 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                 )}
             </div>
 
-            {node?.clusterFlaggedAt && (
+            {node?.clusterFlagReason && (
                 <Alert variant='destructive'>
                     <IconAlertTriangle className='size-4' />
                     <AlertTitle>Cluster identity needs review</AlertTitle>
                     <AlertDescription>
                         <p>
-                            {node.clusterFlagReason ??
-                                'The cluster reported members that share nothing with what Convoy has recorded.'}{' '}
-                            Storage adoption and server placement reconciliation
-                            are paused for this cluster until the flag is
-                            cleared.
+                            {describeClusterFlag(
+                                node.clusterFlagReason,
+                                node.clusterFlagProperties
+                            )}
                         </p>
                         <Button
                             variant='outline'
@@ -152,18 +148,18 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                 unflagCluster.mutate(node.clusterId, {
                                     onSuccess: () =>
                                         toast.add({
-                                            title: 'Cluster flag cleared',
+                                            title: 'Members confirmed',
                                             type: 'success',
                                         }),
                                     onError: () =>
                                         toast.add({
-                                            title: 'Failed to clear the flag',
+                                            title: "Couldn't confirm the members",
                                             type: 'error',
                                         }),
                                 })
                             }
                         >
-                            Clear flag
+                            Confirm members
                         </Button>
                     </AlertDescription>
                 </Alert>

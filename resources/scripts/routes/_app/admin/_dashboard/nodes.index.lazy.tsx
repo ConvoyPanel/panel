@@ -1,4 +1,5 @@
 import { useNodes } from '@/features/nodes/api.ts'
+import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Node } from '@/types/node.ts'
@@ -7,8 +8,6 @@ import { IconAlertTriangle, IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
-
-import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -73,7 +72,7 @@ function NodesIndex() {
                         {cell.getValue<string>()}
                     </Link>
                     {/* The cluster identity tripwire; the node's own detail
-                        page carries the reason and the clear action. */}
+                        page carries the reason and the confirm action. */}
                     {cell.row.original.clusterFlaggedAt && (
                         <IconAlertTriangle className='text-destructive size-4 shrink-0' />
                     )}

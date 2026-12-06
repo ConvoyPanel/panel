@@ -323,7 +323,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.node.storage-updated': { verb: 'updated a storage' },
     'admin.node.storage-deleted': { verb: 'removed a storage' },
     'admin.cluster.unflagged': {
-        verb: 'cleared a cluster identity flag',
+        verb: "confirmed a cluster's members",
         detail: defaultDetail,
     },
     'admin.node.storage-backup-order-updated': {

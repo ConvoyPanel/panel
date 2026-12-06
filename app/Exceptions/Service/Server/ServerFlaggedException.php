@@ -15,9 +15,9 @@ class ServerFlaggedException extends ConflictHttpException implements HasErrorCo
     public function __construct(Server $server)
     {
         parent::__construct(sprintf(
-            'Server %s is flagged: %s Resolve the flag before retrying.',
+            'Server %s is flagged (%s). Resolve the flag, then try again.',
             $server->uuid_short,
-            rtrim((string) $server->flag_reason, '.').'.',
+            $server->flag_reason?->value ?? 'unknown',
         ));
     }
 

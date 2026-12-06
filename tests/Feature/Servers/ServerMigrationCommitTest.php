@@ -5,6 +5,7 @@ use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\CommitServerMigrationJob;
@@ -226,7 +227,7 @@ it('refuses to migrate a server whose placement is flagged', function () {
     $admin = User::factory()->create(['root_admin' => true]);
     $this->server->forceFill([
         'flagged_at' => now(),
-        'flag_reason' => 'Guest 150 moved to a member Convoy does not manage.',
+        'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
     ])->save();
 
     $this->actingAs($admin)
@@ -254,7 +255,8 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
 
     $this->server->forceFill([
         'flagged_at' => now(),
-        'flag_reason' => 'Re-homed to "pve2", but its bridge is not attached to "Public /24".',
+        'flag_reason' => ServerFlagReason::UNREACHABLE_ADDRESSES,
+        'flag_properties' => ['node' => 'pve2', 'bridge' => 'vmbr0', 'pools' => ['Public /24']],
     ])->save();
 
     (new CommitServerMigrationJob(

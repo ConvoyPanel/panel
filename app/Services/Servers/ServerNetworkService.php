@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Enums\Network\AddressState;
+use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Models\Address;
@@ -203,6 +204,27 @@ class ServerNetworkService
                 ->where('server_id', $server->id)
                 ->whereIn('id', $addressesToRemove)
                 ->update(['server_id' => null, 'state' => AddressState::Available, 'state_reason' => null]);
+        }
+
+        $this->clearSettledAdoptionFlag($server);
+    }
+
+    /**
+     * An adoption flag names the addresses the guest uses that the server did
+     * not get. Once the server holds every one of them, nothing is left to
+     * resolve.
+     */
+    private function clearSettledAdoptionFlag(Server $server): void
+    {
+        if ($server->flag_reason !== ServerFlagReason::UNCLAIMED_ADDRESSES) {
+            return;
+        }
+
+        $unclaimed = array_column($server->flag_properties['addresses'] ?? [], 'ip');
+        $held = $server->addresses()->pluck('ip')->all();
+
+        if (array_diff($unclaimed, $held) === []) {
+            $server->clearFlag();
         }
     }
 }

@@ -56,7 +56,7 @@ class GuestAdoptionController
                 'node' => $node->name,
                 'vmid' => $vmid,
                 'addresses_claimed' => $server->addresses()->count(),
-                'unclaimed' => $server->flag_reason,
+                'unclaimed' => array_column($server->flag_properties['addresses'] ?? [], 'ip'),
             ],
         );
 
