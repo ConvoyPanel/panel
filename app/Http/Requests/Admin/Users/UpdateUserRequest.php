@@ -49,7 +49,7 @@ class UpdateUserRequest extends BaseApiRequest
             'type' => $rules['type'],
             'admin_role_id' => $rules['admin_role_id'],
             // See StoreUserRequest: the old spelling still works.
-            'root_admin' => $rules['root_admin'],
+            'is_root_admin' => $rules['is_root_admin'],
         ];
     }
 }

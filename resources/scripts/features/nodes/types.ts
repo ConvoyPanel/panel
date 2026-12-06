@@ -23,7 +23,7 @@ export interface Storage {
     // What Proxmox reports this storage is, recorded by the node poll. Null
     // until a node has reported it at least once.
     pveType: string | null
-    pveShared: boolean | null
+    isPveShared: boolean | null
     pveContent: string | null
     /**
      * Whether committed may legitimately exceed physical usage — thin backends

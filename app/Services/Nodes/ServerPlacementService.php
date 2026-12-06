@@ -5,6 +5,7 @@ namespace App\Services\Nodes;
 use App\Data\Cluster\ServerResourceData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\ProxmoxLock;
+use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
@@ -55,6 +56,10 @@ use Illuminate\Support\Str;
  * `address_block_group_to_network_interface`. So re-homing also re-checks
  * {@see AddressReachabilityService} against the bridge it matched, and flags
  * when the server's addresses are not routable from it.
+ *
+ * Every flag raised here is re-checked on each poll and cleared once its
+ * condition is gone: the guest back on the recorded node, the node
+ * registered, the duplicate row deleted, the bridge added, the pool attached.
  */
 class ServerPlacementService
 {
@@ -114,17 +119,22 @@ class ServerPlacementService
 
             // A guest missing from the snapshot entirely is the existing
             // "removed outside Convoy" story (see GuestStateCache), not a
-            // placement question; a guest on the recorded node is in place.
-            if ($guest === null || $guest->nodeName === $server->node->name) {
+            // placement question.
+            if ($guest === null) {
+                continue;
+            }
+
+            if ($guest->nodeName === $server->node->name) {
+                $this->recheckInPlace($server);
+
                 continue;
             }
 
             if ($vmidCounts[$server->vmid] > 1) {
-                $this->flag($server, sprintf(
-                    'VMID %d is held by more than one server in this cluster; cannot tell which one moved to %s.',
-                    $server->vmid,
-                    $guest->nodeName,
-                ));
+                $server->raiseFlag(ServerFlagReason::DUPLICATE_VMID, [
+                    'vmid' => $server->vmid,
+                    'node' => $guest->nodeName,
+                ]);
 
                 continue;
             }
@@ -141,11 +151,10 @@ class ServerPlacementService
                 ->first();
 
             if ($target === null) {
-                $this->flag($server, sprintf(
-                    'Guest %d moved to cluster member "%s", which is not registered in Convoy.',
-                    $server->vmid,
-                    $guest->nodeName,
-                ));
+                $server->raiseFlag(ServerFlagReason::UNREGISTERED_NODE, [
+                    'vmid' => $server->vmid,
+                    'node' => $guest->nodeName,
+                ]);
 
                 continue;
             }
@@ -159,11 +168,10 @@ class ServerPlacementService
             }
 
             if (! $confirmed) {
-                $this->flag($server, sprintf(
-                    'Guest %d on "%s" does not carry this server\'s SMBIOS UUID; refusing to re-home.',
-                    $server->vmid,
-                    $guest->nodeName,
-                ));
+                $server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, [
+                    'vmid' => $server->vmid,
+                    'node' => $guest->nodeName,
+                ]);
 
                 continue;
             }
@@ -205,6 +213,46 @@ class ServerPlacementService
     }
 
     /**
+     * The guest is on the node Convoy has recorded. Whatever move a flag
+     * described is over, so a move flag clears; a flag about the network on
+     * the node it landed on clears once that network holds up.
+     */
+    private function recheckInPlace(Server $server): void
+    {
+        match ($server->flag_reason) {
+            ServerFlagReason::DUPLICATE_VMID,
+            ServerFlagReason::UNREGISTERED_NODE,
+            ServerFlagReason::IDENTITY_MISMATCH => $server->clearFlag(),
+            ServerFlagReason::MISSING_BRIDGE,
+            ServerFlagReason::UNREACHABLE_ADDRESSES => $this->recheckNetwork($server),
+            // Not a placement question; see ServerNetworkService::syncAddresses().
+            ServerFlagReason::UNCLAIMED_ADDRESSES, null => null,
+        };
+    }
+
+    /**
+     * Re-run the network half of a re-home. A link cleared for want of a
+     * bridge is restored by name once the node has one, which is the same
+     * resolution {@see rehome()} would have made had the bridge been there.
+     */
+    private function recheckNetwork(Server $server): void
+    {
+        $interface = $server->networkInterface;
+        $bridge = $interface?->name ?? $server->flag_properties['bridge'] ?? null;
+
+        if ($interface === null && $bridge !== null) {
+            $interface = $this->interfaceNamed($server->node, $bridge);
+
+            if ($interface !== null) {
+                $server->forceFill(['network_interface_id' => $interface->id])->save();
+                $server->setRelation('networkInterface', $interface);
+            }
+        }
+
+        $this->settleNetwork($server, $server->node, $bridge, $interface);
+    }
+
+    /**
      * Point the row at where the guest actually is. The interface link moves
      * with it by bridge name -- or is cleared and the server flagged when the
      * target has no such bridge, because a network sync through a bridge the
@@ -223,25 +271,12 @@ class ServerPlacementService
     {
         $previous = $server->node;
         $bridge = $server->networkInterface?->name;
-
-        $interface = $bridge === null ? null : NetworkInterface::query()
-            ->where('node_id', $target->id)
-            ->where('name', $bridge)
-            ->first();
-
-        $stranded = $interface === null
-            ? new Collection
-            : $this->reachability->unreachableGroupsFor($server, $interface);
+        $interface = $bridge === null ? null : $this->interfaceNamed($target, $bridge);
 
         $this->connection->transaction(function () use ($server, $target, $previous, $interface) {
             $server->forceFill([
                 'node_id' => $target->id,
                 'network_interface_id' => $interface?->id,
-                // A clean re-home resolves whatever placement anomaly was
-                // flagged before (e.g. the target node has since been
-                // registered); a missing bridge immediately re-flags below.
-                'flagged_at' => null,
-                'flag_reason' => null,
             ])->save();
 
             $this->audit->record(
@@ -252,38 +287,53 @@ class ServerPlacementService
             );
         });
 
-        if ($bridge !== null && $interface === null) {
-            $this->flag($server, sprintf(
-                'Re-homed to "%s", but it has no bridge named "%s"; the interface link was cleared and network sync is blocked until an operator resolves it.',
-                $target->name,
-                $bridge,
-            ));
+        $server->setRelation('node', $target);
+        $server->setRelation('networkInterface', $interface);
 
-            return;
-        }
-
-        if ($stranded->isNotEmpty()) {
-            $this->flag($server, sprintf(
-                'Re-homed to "%s", but its bridge "%s" there is not attached to %s. This server\'s addresses are not routable from "%s"; attach the pool to that bridge or move the server back. Network sync is blocked until then.',
-                $target->name,
-                $bridge,
-                $stranded->map(fn (AddressBlockGroup $group) => '"'.$group->name.'"')->join(', ', ' and '),
-                $target->name,
-            ));
-        }
+        $this->settleNetwork($server, $target, $bridge, $interface);
     }
 
     /**
-     * Record why this row was left alone. First observation wins -- the same
-     * anomaly is re-observed every poll, and overwriting the timestamp each
-     * minute would hide how long it has been standing.
+     * Flag the server when its network does not hold up on `$node`, and clear
+     * a standing placement flag when it does. A clean re-home resolves
+     * whatever placement anomaly was flagged before it (e.g. the target node
+     * has since been registered).
      */
-    private function flag(Server $server, string $reason): void
+    private function settleNetwork(Server $server, Node $node, ?string $bridge, ?NetworkInterface $interface): void
     {
-        if ($server->flagged_at !== null) {
+        if ($bridge !== null && $interface === null) {
+            $server->raiseFlag(ServerFlagReason::MISSING_BRIDGE, [
+                'node' => $node->name,
+                'bridge' => $bridge,
+            ]);
+
             return;
         }
 
-        $server->forceFill(['flagged_at' => now(), 'flag_reason' => $reason])->save();
+        $stranded = $interface === null
+            ? new Collection
+            : $this->reachability->unreachableGroupsFor($server, $interface);
+
+        if ($stranded->isNotEmpty()) {
+            $server->raiseFlag(ServerFlagReason::UNREACHABLE_ADDRESSES, [
+                'node' => $node->name,
+                'bridge' => $interface->name,
+                'pools' => $stranded->map(fn (AddressBlockGroup $group) => $group->name)->values()->all(),
+            ]);
+
+            return;
+        }
+
+        if ($server->flag_reason?->isPlacement()) {
+            $server->clearFlag();
+        }
+    }
+
+    private function interfaceNamed(Node $node, string $bridge): ?NetworkInterface
+    {
+        return NetworkInterface::query()
+            ->where('node_id', $node->id)
+            ->where('name', $bridge)
+            ->first();
     }
 }

@@ -28,7 +28,7 @@ class StorageRequest extends BaseApiRequest
 
         // Always optional. This used to be required when the operator ticked
         // "shareable", but that flag is gone -- whether a storage is shared is
-        // Proxmox's answer (`pve_shared`), and it is not known at registration
+        // Proxmox's answer (`is_pve_shared`), and it is not known at registration
         // because nothing has polled the node yet.
         $rules['display_name'] = 'nullable|string|max:40';
 

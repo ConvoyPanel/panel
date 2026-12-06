@@ -40,7 +40,7 @@ it('does not list other users servers for root admins', function () {
     // servers they do not own here (the admin area is for that).
     [$_owner, $_, $_server] = createServerModel();
 
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson('/api/client/servers')
@@ -270,7 +270,7 @@ it('serves the latest deployment with its image and steps', function () {
         'image_version_id' => null,
         'type' => DeploymentType::INSTALL,
         'status' => DeploymentStatus::RUNNING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
     $deployment->steps()->create(['name' => 'configure', 'status' => DeploymentStatus::PENDING]);

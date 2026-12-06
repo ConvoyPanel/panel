@@ -9,7 +9,7 @@ use App\Models\Node;
 use App\Models\User;
 
 it('can filter address block groups by node', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
     $otherNode = Node::factory()->create();
 

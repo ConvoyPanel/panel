@@ -188,9 +188,8 @@ class OverviewService
     /**
      * Suspended servers, counted separately because suspension is not a lifecycle bucket.
      *
-     * These rows are *also* counted under whatever lifecycle they're in, so this figure
-     * overlaps the breakdown rather than partitioning it -- it must never be summed with
-     * the lifecycle counts to get a total.
+     * The ready count leaves these out. A suspended server in any other stage (installing,
+     * failed, deleting) is still counted under that stage as well.
      */
     private function countSuspendedServers(): int
     {
@@ -214,7 +213,11 @@ class OverviewService
     {
         return new ServerBreakdownData(
             total: (int) $lifecycles->sum(),
-            ready: (int) ($lifecycles[ServerLifecycle::READY->value] ?? 0),
+            // A suspended server is not ready for use, so it counts under Suspended alone.
+            ready: Server::query()
+                ->where('lifecycle', '=', ServerLifecycle::READY)
+                ->whereNull('suspended_at')
+                ->count(),
             installing: (int) ($lifecycles[ServerLifecycle::INSTALLING->value] ?? 0),
             restoring: (int) ($lifecycles[ServerLifecycle::RESTORING_BACKUP->value] ?? 0),
             deleting: (int) ($lifecycles[ServerLifecycle::DELETING->value] ?? 0),

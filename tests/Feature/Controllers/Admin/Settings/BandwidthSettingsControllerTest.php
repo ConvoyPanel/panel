@@ -4,7 +4,7 @@ use App\Models\User;
 use App\Settings\BandwidthSettings;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
 it('returns the global bandwidth defaults', function () {
@@ -59,7 +59,7 @@ it('rejects an unknown action', function () {
 });
 
 it('forbids a non-admin', function () {
-    $user = User::factory()->create(['root_admin' => false]);
+    $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)
         ->getJson('/api/admin/settings/bandwidth')

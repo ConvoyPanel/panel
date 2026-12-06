@@ -19,7 +19,7 @@ export const rawDataToAuthenticatedUser = (data: any): AuthenticatedUser => ({
     email: data.email,
     avatarUrl: data.avatarUrl ?? null,
     type: data.type ?? 'standard',
-    rootAdmin: data.rootAdmin,
+    isRootAdmin: data.isRootAdmin,
     adminRole: data.adminRole ?? null,
     accountCapabilities: data.accountCapabilities ?? UNRESTRICTED,
     // The opposite default to the capabilities above, and deliberately so: a missing capability

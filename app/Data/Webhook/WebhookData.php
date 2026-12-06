@@ -15,7 +15,7 @@ class WebhookData extends Data
         public string $url,
         /** @var list<string> */
         public array $events,
-        public bool $enabled,
+        public bool $isEnabled,
         public ?WebhookDeliveryData $latestDelivery,
         public CarbonImmutable $createdAt,
         public CarbonImmutable $updatedAt,
@@ -30,7 +30,7 @@ class WebhookData extends Data
             description: $webhook->description,
             url: $webhook->url,
             events: $webhook->events ?? [],
-            enabled: $webhook->enabled,
+            isEnabled: $webhook->is_enabled,
             latestDelivery: $webhook->relationLoaded('latestDelivery') && $webhook->latestDelivery !== null
                 ? WebhookDeliveryData::fromModel($webhook->latestDelivery)
                 : null,

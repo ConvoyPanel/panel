@@ -7,6 +7,7 @@ import PowerButtons, {
     phonePowerActions,
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
+import { isClearableFlag } from '@/features/servers/flag-copy.ts'
 import {
     type ServerStateData,
     useSendPowerCommand,
@@ -77,7 +78,9 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const busy =
         state?.pendingPowerAction?.command ??
         (power.isPending ? power.variables : undefined)
-    const flagged = !!server.flaggedAt
+    // Placement flags clear themselves once fixed, and the API refuses to
+    // clear them by hand, so only a flag an operator decides gets the item.
+    const clearable = !!server.flagReason && isClearableFlag(server.flagReason)
     const phonePower = phonePowerActions(powerState, () => true).length > 0
 
     return (
@@ -102,7 +105,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align={'end'} className={'w-48'}>
-                            {flagged && (
+                            {clearable && (
                                 <DropdownMenuItem
                                     disabled={unflag.isPending}
                                     onClick={clearFlag}
@@ -111,7 +114,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     Clear flag
                                 </DropdownMenuItem>
                             )}
-                            {flagged && phonePower && (
+                            {clearable && phonePower && (
                                 <DropdownMenuSeparator
                                     className={'sm:hidden'}
                                 />
@@ -122,9 +125,9 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 allowed={() => true}
                                 onAction={onAction}
                             />
-                            {(flagged || phonePower) && (
+                            {(clearable || phonePower) && (
                                 <DropdownMenuSeparator
-                                    className={cn(!flagged && 'sm:hidden')}
+                                    className={cn(!clearable && 'sm:hidden')}
                                 />
                             )}
                             <KillMenuItem

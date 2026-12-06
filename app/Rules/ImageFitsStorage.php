@@ -38,7 +38,8 @@ class ImageFitsStorage implements DataAwareRule, ValidationRule
             return;
         }
 
-        $version = ImageDefinition::where('uuid', $value)->first()?->latestVersion();
+        $version = ImageDefinition::where('uuid', $value)->first()
+            ?->offeredVersion(Arr::get($this->data, 'image_version_uuid'));
 
         if (! $version) {
             return;

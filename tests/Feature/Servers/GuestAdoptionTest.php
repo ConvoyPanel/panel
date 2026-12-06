@@ -5,6 +5,7 @@ use App\Enums\Network\AddressOrigin;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\AddressAdoptionVerdict;
+use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Service\Server\AdoptionRefusedException;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -16,6 +17,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Servers\GuestAdoptionService;
+use App\Services\Servers\ServerNetworkService;
 use Illuminate\Support\Facades\Http;
 
 /** One `type=qemu` row as `/cluster/resources` reports it. */
@@ -296,13 +298,25 @@ it('adopts a guest with an unresolvable address anyway, flagged', function () {
 
     expect($server->addresses()->count())->toBe(0)
         ->and($server->flagged_at)->not->toBeNull()
-        ->and($server->flag_reason)->toContain('1.1.1.2')
+        ->and($server->flag_reason)->toBe(ServerFlagReason::UNCLAIMED_ADDRESSES)
+        ->and($server->flag_properties)->toBe([
+            'node' => 'pve1',
+            'addresses' => [['ip' => '1.1.1.2', 'verdict' => 'conflict']],
+        ])
         // The panel does not own an address it could not claim, so it must not
         // rewrite ipconfig0 out from under the running guest.
         ->and($server->ipconfig_managed)->toBeFalse();
 
     // And the other server still has it.
-    expect(Address::query()->where('ip', '1.1.1.2')->sole()->server_id)->toBe($other->id);
+    $address = Address::query()->where('ip', '1.1.1.2')->sole();
+    expect($address->server_id)->toBe($other->id);
+
+    // Once the operator moves it over, nothing is left unresolved.
+    $network = app(ServerNetworkService::class);
+    $network->syncAddresses($other, []);
+    $network->syncAddresses($server, [$address->id]);
+
+    expect($server->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull();
 });
 
 it('leaves a dhcp guest with ipconfig unmanaged so nothing overwrites its lease', function () {
@@ -329,7 +343,7 @@ it('refuses a vmid the cluster already holds', function () {
 
 it('serves the list and adopts over the admin API', function () {
     fakeAdoptionReads([clusterGuest(101, 'pve1')]);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson('/api/admin/adoptable-guests')

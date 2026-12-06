@@ -65,7 +65,7 @@ it('records which fields a user update touched without recording their values', 
             'name' => $target->name,
             'email' => 'after@example.com',
             'password' => 'Brand-New-Passw0rd!',
-            'root_admin' => false,
+            'is_root_admin' => false,
         ])
         ->assertSuccessful();
 

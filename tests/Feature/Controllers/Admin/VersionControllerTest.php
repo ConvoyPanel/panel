@@ -16,7 +16,7 @@ $release = fn () => Http::fake(['api.github.com/*' => Http::response([
 ])]);
 
 it('serves the last completed check without touching GitHub', function () use ($release) {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $release();
     $this->artisan('updates:check')->assertSuccessful();
@@ -35,7 +35,7 @@ it('serves the last completed check without touching GitHub', function () use ($
 });
 
 it('reports an unknown status rather than failing before the first check', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->getJson('/api/admin/version')
         ->assertOk()
@@ -44,7 +44,7 @@ it('reports an unknown status rather than failing before the first check', funct
 });
 
 it('checks on demand', function () use ($release) {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $release();
 
     // 201 rather than 200 because that is what every POST returning a Data
@@ -55,7 +55,7 @@ it('checks on demand', function () use ($release) {
 });
 
 it('surfaces a failed on-demand check as unavailable', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     Http::fake(['api.github.com/*' => Http::response(status: 403)]);
 
     $this->actingAs($admin)->postJson('/api/admin/version/check')

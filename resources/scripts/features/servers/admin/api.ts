@@ -203,7 +203,7 @@ export const serverSchema = z
         provisionerFields: z
             .record(z.string(), z.string().optional())
             .optional(),
-        startOnCompletion: z.boolean(),
+        shouldStartOnCompletion: z.boolean(),
 
         // Form state only, never sent: the image picker's group, the preset
         // the sizes came from, and whether the node is the panel's own pick.
@@ -374,7 +374,7 @@ export const createServer = async ({
     accountPassword,
     imageUuid,
     provisionerFields,
-    startOnCompletion,
+    shouldStartOnCompletion,
 }: z.infer<typeof serverSchema>) =>
     rawDataToServer(
         (
@@ -424,7 +424,7 @@ export const createServer = async ({
                         shouldCreateVm && !deferredOsSelection
                             ? provisionerFields
                             : undefined,
-                    start_on_completion: startOnCompletion,
+                    should_start_on_completion: shouldStartOnCompletion,
                 },
             })
         ).data

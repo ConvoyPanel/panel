@@ -65,7 +65,7 @@ export const webhookSchema = z
             .max(191, 'Must be at most 191 characters'),
         allEvents: z.boolean(),
         events: z.array(z.string()),
-        enabled: z.boolean(),
+        isEnabled: z.boolean(),
     })
     .refine(data => data.allEvents || data.events.length > 0, {
         message: 'Pick at least one event.',
@@ -79,12 +79,12 @@ const payload = ({
     description,
     allEvents,
     events,
-    enabled,
+    isEnabled,
 }: WebhookInput) => ({
     url,
     description: description === '' ? null : description,
     events: allEvents ? [ALL_EVENTS] : events,
-    enabled,
+    is_enabled: isEnabled,
 })
 
 const getWebhookEvents = async (): Promise<string[]> =>

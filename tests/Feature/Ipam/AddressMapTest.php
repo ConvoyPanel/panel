@@ -11,7 +11,7 @@ use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 });
 

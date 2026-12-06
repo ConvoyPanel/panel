@@ -96,7 +96,7 @@ class ServerPresetRequest extends BaseApiRequest
             // and a preset is saved long before that build exists.
             'settings.image_uuid' => 'nullable|string|exists:image_definitions,uuid',
             'settings.image_group_uuid' => 'nullable|string|exists:image_groups,uuid',
-            'settings.start_on_completion' => 'nullable|boolean',
+            'settings.should_start_on_completion' => 'nullable|boolean',
         ];
     }
 

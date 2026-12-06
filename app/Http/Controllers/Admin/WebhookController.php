@@ -41,7 +41,7 @@ class WebhookController
             'url' => $request->string('url')->toString(),
             'description' => $request->input('description'),
             'events' => array_values($request->input('events')),
-            'enabled' => $request->boolean('enabled', true),
+            'is_enabled' => $request->boolean('is_enabled', true),
             'secret' => Webhook::generateSecret(),
             'created_by' => $request->user() instanceof User ? $request->user()->id : null,
         ]);
@@ -62,7 +62,7 @@ class WebhookController
 
     public function update(WebhookRequest $request, Webhook $webhook)
     {
-        $webhook->fill($request->safe()->only(['url', 'description', 'events', 'enabled']));
+        $webhook->fill($request->safe()->only(['url', 'description', 'events', 'is_enabled']));
 
         $rotated = $request->boolean('rotate_secret');
 

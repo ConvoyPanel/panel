@@ -10,7 +10,7 @@ class MediaData extends Data
         public string $uuid,
         public string $name,
         public int $size,
-        public bool $hidden,
+        public bool $isAdminOnly,
         public bool $mounted,
     ) {}
 }

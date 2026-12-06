@@ -28,7 +28,7 @@ const OperatingSystemStep = () => {
 
         wasDeferred.current = deferredOsSelection
         setValue('shouldCreateVm', !deferredOsSelection)
-        setValue('startOnCompletion', !deferredOsSelection)
+        setValue('shouldStartOnCompletion', !deferredOsSelection)
     }, [deferredOsSelection, setValue])
 
     const builds = !deferredOsSelection && shouldCreateVm
@@ -52,7 +52,7 @@ const OperatingSystemStep = () => {
                     )}
                     {builds && (
                         <CheckboxForm
-                            name={'startOnCompletion'}
+                            name={'shouldStartOnCompletion'}
                             label={'Start once the install finishes'}
                         />
                     )}

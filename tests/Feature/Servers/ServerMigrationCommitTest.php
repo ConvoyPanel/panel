@@ -5,6 +5,7 @@ use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\CommitServerMigrationJob;
@@ -208,7 +209,7 @@ it('frees the reservation when the rebind fails for good', function () {
 it('refuses to stack a migration on a server that is already busy', function () {
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $this->server->forceFill(['lifecycle' => ServerLifecycle::INSTALLING])->save();
 
     $this->actingAs($admin)
@@ -221,10 +222,10 @@ it('refuses to migrate a server whose placement is flagged', function () {
     // the panel saying it is not sure that column is true.
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $this->server->forceFill([
         'flagged_at' => now(),
-        'flag_reason' => 'Guest 150 moved to a member Convoy does not manage.',
+        'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
     ])->save();
 
     $this->actingAs($admin)
@@ -252,7 +253,8 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
 
     $this->server->forceFill([
         'flagged_at' => now(),
-        'flag_reason' => 'Re-homed to "pve2", but its bridge is not attached to "Public /24".',
+        'flag_reason' => ServerFlagReason::UNREACHABLE_ADDRESSES,
+        'flag_properties' => ['node' => 'pve2', 'bridge' => 'vmbr0', 'pools' => ['Public /24']],
     ])->save();
 
     (new CommitServerMigrationJob(
@@ -273,7 +275,7 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
 it('serves the plan and the preview over the admin API', function () {
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // Nested data collections are wrapped by spatie/laravel-data the same way
     // a deployment's steps are (`data.steps.data.0`); the client unwraps it.

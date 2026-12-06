@@ -6,20 +6,20 @@ use App\Models\AdminRole;
 use App\Models\User;
 
 /**
- * Fine-grained admin permissions, in place of the single `root_admin` bit.
+ * Fine-grained admin permissions, in place of the single `is_root_admin` bit.
  */
 beforeEach(function () {
     fakeProxmox();
 });
 
 it('migrates an existing root admin onto the unrestricted role', function () {
-    // `root_admin` is no longer a column; the accessor over `admin_role_id` is what keeps the
+    // `is_root_admin` is no longer a column; the accessor over `admin_role_id` is what keeps the
     // provisioning paths that say it -- p:make-user, the seeders, the Application API -- meaning
     // what they always meant.
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     expect($admin->admin_role_id)->toBe(AdminRole::superadmin()->id)
-        ->and($admin->root_admin)->toBeTrue()
+        ->and($admin->is_root_admin)->toBeTrue()
         ->and($admin->isAdmin())->toBeTrue();
 
     foreach (AdminPermission::cases() as $permission) {
@@ -243,14 +243,14 @@ describe('assigning a role', function () {
         expect($self->fresh()->isAdmin())->toBeTrue();
     });
 
-    it('still accepts the root_admin field the Application API has always taken', function () {
+    it('still accepts the is_root_admin field the Application API has always taken', function () {
         $target = User::factory()->create();
 
         $this->actingAs(admin())
             ->patchJson("/api/admin/users/{$target->id}", [
                 'name' => $target->name,
                 'email' => $target->email,
-                'root_admin' => true,
+                'is_root_admin' => true,
             ])
             ->assertSuccessful();
 

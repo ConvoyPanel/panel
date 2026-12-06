@@ -38,7 +38,7 @@ class StoreUserRequest extends FormRequest
             'admin_role_id' => $rules['admin_role_id'],
             // Still accepted, and still meaning the Superadmin role: the Application API has
             // taken this field since before roles existed. See ResolvesAdminRole.
-            'root_admin' => $rules['root_admin'],
+            'is_root_admin' => $rules['is_root_admin'],
         ];
     }
 }

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?int $image_version_id
  * @property DeploymentType $type
  * @property DeploymentStatus $status
- * @property bool $start_on_completion
+ * @property bool $should_start_on_completion
  * @property Server $server
  * @property ?ImageDefinition $imageDefinition
  * @property ?ImageVersion $imageVersion
@@ -45,7 +45,7 @@ class Deployment extends Model
         'image_version_id' => 'nullable|exists:image_versions,id',
         'type' => 'required|string|in:install,reinstall,delete,import,migrate',
         'status' => 'required|string|in:pending,running,completed,failed',
-        'start_on_completion' => 'required|boolean',
+        'should_start_on_completion' => 'required|boolean',
         'requested_at' => 'required|date',
         'started_at' => 'nullable|date',
         'completed_at' => 'nullable|date',
@@ -57,7 +57,7 @@ class Deployment extends Model
             'type' => DeploymentType::class,
             'status' => DeploymentStatus::class,
             'should_create_vm' => 'boolean',
-            'start_on_completion' => 'boolean',
+            'should_start_on_completion' => 'boolean',
             'requested_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',

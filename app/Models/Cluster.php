@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Cluster\ClusterFlagReason;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?string $name
  * @property ?array<int, string> $member_names
  * @property ?CarbonImmutable $flagged_at
- * @property ?string $flag_reason
+ * @property ?ClusterFlagReason $flag_reason
+ * @property ?array<string, mixed> $flag_properties
  */
 class Cluster extends Model
 {
@@ -34,6 +36,8 @@ class Cluster extends Model
         return [
             'member_names' => 'array',
             'flagged_at' => 'immutable_datetime',
+            'flag_reason' => ClusterFlagReason::class,
+            'flag_properties' => 'array',
         ];
     }
 
@@ -51,6 +55,35 @@ class Cluster extends Model
     public function storages(): HasMany
     {
         return $this->hasMany(Storage::class);
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     */
+    public function raiseFlag(ClusterFlagReason $reason, array $properties): void
+    {
+        if ($this->flag_reason === $reason) {
+            if ($this->flag_properties !== $properties) {
+                $this->forceFill(['flag_properties' => $properties])->save();
+            }
+
+            return;
+        }
+
+        $this->forceFill([
+            'flagged_at' => now(),
+            'flag_reason' => $reason,
+            'flag_properties' => $properties,
+        ])->save();
+    }
+
+    public function clearFlag(): void
+    {
+        if ($this->flagged_at === null && $this->flag_reason === null) {
+            return;
+        }
+
+        $this->forceFill(['flagged_at' => null, 'flag_reason' => null, 'flag_properties' => null])->save();
     }
 
     public function isStandalone(): bool

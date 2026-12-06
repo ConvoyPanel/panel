@@ -82,8 +82,15 @@ class SettingsController
 
             // An image with no published version cannot be installed, so
             // offering it would only produce a validation error later.
+            // Only the builds a customer may pick: retired ones stay hidden.
             $query->whereHas('versions', fn ($versions) => $versions->where('is_active', true))
-                ->with(['versions', 'provisioners']);
+                ->with([
+                    'versions' => fn ($versions) => $versions->where('is_active', true)
+                        ->orderByDesc('version_major')
+                        ->orderByDesc('version_minor')
+                        ->orderByDesc('version_patch'),
+                    'provisioners',
+                ]);
         }])->get();
 
         return ImageGroupData::collect($groups, DataCollection::class)
@@ -94,13 +101,14 @@ class SettingsController
     {
         $this->connection->transaction(function () use ($server, $request) {
             $image = ImageDefinition::where('uuid', '=', $request->image_uuid)->firstOrFail();
+            $version = $image->offeredVersion($request->input('image_version_uuid'));
 
             $deployment = $server->deployments()->create([
                 'image_definition_id' => $image->id,
-                'image_version_id' => $image->latestVersion()?->id,
+                'image_version_id' => $version?->id,
                 'type' => DeploymentType::REINSTALL,
                 'status' => DeploymentStatus::PENDING,
-                'start_on_completion' => $request->boolean('start_on_completion'),
+                'should_start_on_completion' => $request->boolean('should_start_on_completion'),
                 'requested_at' => now(),
             ]);
 
@@ -121,7 +129,8 @@ class SettingsController
                 properties: [
                     'image' => $image->name,
                     'image_uuid' => $image->uuid,
-                    'start_on_completion' => $request->boolean('start_on_completion'),
+                    'image_version' => $version?->version,
+                    'should_start_on_completion' => $request->boolean('should_start_on_completion'),
                 ],
             );
         });
@@ -196,14 +205,14 @@ class SettingsController
         $query = ISO::query();
 
         if (! $request->user()->isAdmin()) {
-            $query->where('hidden', '=', false);
+            $query->where('is_admin_only', '=', false);
         }
 
         return $query->get()->map(fn (ISO $iso) => [
             'uuid' => $iso->uuid,
             'name' => $iso->name,
             'size' => $iso->size,
-            'hidden' => $iso->hidden,
+            'isAdminOnly' => $iso->is_admin_only,
             // Matched on the backing volume, the same way mount and unmount
             // locate it. The previous check compared a `media_name` property
             // DiskData has never had, so every ISO reported itself unmounted.

@@ -1,10 +1,11 @@
 import { useUser } from '@/features/auth/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import { useServers } from '@/features/servers/admin/api.ts'
-import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
+import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
@@ -112,7 +113,7 @@ const ServerName = ({ server }: { server: Server }) => (
         >
             {server.name}
         </Link>
-        {server.flaggedAt && (
+        {server.flagReason && (
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
@@ -120,7 +121,10 @@ const ServerName = ({ server }: { server: Server }) => (
                         <span className='sr-only'>Flagged</span>
                     </TooltipTrigger>
                     <TooltipContent className='max-w-72'>
-                        {server.flagReason ?? 'Flagged for review.'}
+                        {describeServerFlag(
+                            server.flagReason,
+                            server.flagProperties
+                        )}
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>

@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
  * @property int $size
  * @property ?int $reserved_bytes
  * @property ?string $pve_type
- * @property ?bool $pve_shared
+ * @property ?bool $is_pve_shared
  * @property ?string $pve_content
  * @property bool $stores_kvm
  * @property bool $stores_lxc
@@ -70,7 +70,7 @@ class Storage extends Model
         return [
             'size' => 'integer',
             'reserved_bytes' => 'integer',
-            'pve_shared' => 'boolean',
+            'is_pve_shared' => 'boolean',
         ];
     }
 
@@ -123,7 +123,7 @@ class Storage extends Model
             return ['total' => null, 'used' => null, 'at' => null];
         }
 
-        if ($node !== null || $this->pve_shared) {
+        if ($node !== null || $this->is_pve_shared) {
             /** @var StorageToNode $freshest */
             $freshest = $observed->sortByDesc('discovered_at')->first();
 

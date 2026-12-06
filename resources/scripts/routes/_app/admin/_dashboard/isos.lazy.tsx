@@ -52,9 +52,9 @@ function IsoLibrary() {
 
     const isos = data?.items ?? []
 
-    const setHidden = async (iso: ISO, hidden: boolean) => {
+    const setAdminOnly = async (iso: ISO, isAdminOnly: boolean) => {
         try {
-            await updateISO(iso.uuid, { name: iso.name, hidden })
+            await updateISO(iso.uuid, { name: iso.name, isAdminOnly })
             await refresh()
         } catch {
             toast.add({ title: 'Couldn’t update the ISO.', type: 'error' })
@@ -94,7 +94,7 @@ function IsoLibrary() {
                     >
                         {iso.name}
                     </span>
-                    {iso.hidden && <Tag>Admin only</Tag>}
+                    {iso.isAdminOnly && <Tag>Admin only</Tag>}
                 </span>
             ),
         },
@@ -133,9 +133,9 @@ function IsoLibrary() {
             cell: iso => (
                 <Actions>
                     <DropdownMenuItem
-                        onClick={() => void setHidden(iso, !iso.hidden)}
+                        onClick={() => void setAdminOnly(iso, !iso.isAdminOnly)}
                     >
-                        {iso.hidden
+                        {iso.isAdminOnly
                             ? 'Show to customers'
                             : 'Hide from customers'}
                     </DropdownMenuItem>

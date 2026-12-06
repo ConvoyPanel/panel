@@ -5,6 +5,7 @@ namespace App\Actions\Server;
 use App\Data\Server\Adoption\AdoptionAddressData;
 use App\Data\Server\Adoption\GuestAdoptionPreviewData;
 use App\Enums\Network\AddressVersion;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\AdoptionRefusedException;
 use App\Models\Address;
@@ -114,10 +115,13 @@ class AdoptGuestAction
                 )?->id,
             ])->save();
 
-            $unresolved = $this->unresolved($preview);
+            $unclaimed = $this->unclaimed($preview);
 
-            if ($unresolved !== null) {
-                $server->forceFill(['flagged_at' => now(), 'flag_reason' => $unresolved])->save();
+            if ($unclaimed !== []) {
+                $server->raiseFlag(ServerFlagReason::UNCLAIMED_ADDRESSES, [
+                    'node' => $preview->nodeName,
+                    'addresses' => $unclaimed,
+                ]);
             }
 
             return $server;
@@ -131,22 +135,21 @@ class AdoptGuestAction
                 ->every(fn (AdoptionAddressData $candidate) => $candidate->verdict->claimsTheAddress());
     }
 
-    /** One sentence naming every address the panel refused to claim, or null. */
-    private function unresolved(GuestAdoptionPreviewData $preview): ?string
+    /**
+     * Every address the panel refused to claim, with the verdict that says why.
+     *
+     * @return array<int, array{ip: string, verdict: string}>
+     */
+    private function unclaimed(GuestAdoptionPreviewData $preview): array
     {
-        $unclaimed = collect($preview->addresses)
-            ->reject(fn (AdoptionAddressData $candidate) => $candidate->verdict->claimsTheAddress());
-
-        if ($unclaimed->isEmpty()) {
-            return null;
-        }
-
-        return Str::limit(sprintf(
-            'Adopted from %s with %s unclaimed: %s',
-            $preview->nodeName,
-            $unclaimed->count() === 1 ? 'one address' : $unclaimed->count().' addresses',
-            $unclaimed->map(fn (AdoptionAddressData $candidate) => $candidate->ip.' ('.$candidate->verdict->value.')')->join(', '),
-        ), 188);
+        return collect($preview->addresses)
+            ->reject(fn (AdoptionAddressData $candidate) => $candidate->verdict->claimsTheAddress())
+            ->map(fn (AdoptionAddressData $candidate) => [
+                'ip' => $candidate->ip,
+                'verdict' => $candidate->verdict->value,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

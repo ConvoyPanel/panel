@@ -52,7 +52,7 @@ const CreateISOModal = () => {
             path: null,
             sha256: null,
             size: null,
-            hidden: false,
+            isAdminOnly: false,
         },
     })
 
@@ -198,7 +198,7 @@ const CreateISOModal = () => {
                                 description={'The name on each node.'}
                             />
                             <CheckboxForm
-                                name={'hidden'}
+                                name={'isAdminOnly'}
                                 label={'Admin only'}
                                 description={'Hidden from customers.'}
                             />

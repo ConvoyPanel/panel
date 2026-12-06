@@ -14,6 +14,7 @@ use App\Models\AddressBlockGroup;
 use App\Models\Deployment;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
+use App\Models\ImageVersion;
 use App\Models\Provisioner;
 use App\Models\ProvisioningRun;
 use App\Services\Provisioners\ProvisioningService;
@@ -88,7 +89,7 @@ beforeEach(function () {
         'image_version_id' => $this->image->latestVersion()->id,
         'type' => DeploymentType::REINSTALL,
         'status' => DeploymentStatus::RUNNING,
-        'start_on_completion' => true,
+        'should_start_on_completion' => true,
         'requested_at' => now(),
     ]);
 });
@@ -193,7 +194,7 @@ it('reuses the run when the step is retried, with a fresh token', function () {
 
 it('starts the clock at the first start when the build does not start the server', function () {
     fakeNode();
-    $this->deployment->update(['start_on_completion' => false]);
+    $this->deployment->update(['should_start_on_completion' => false]);
 
     $run = app(ProvisioningService::class)->prepare($this->deployment, ['domain' => 'example.com']);
     expect($run->deadline_at)->toBeNull();
@@ -450,7 +451,7 @@ function reinstall(array $body = []): TestResponse
         ->postJson('/api/client/servers/'.test()->server->uuid.'/settings/reinstall', array_merge([
             'image_uuid' => test()->image->uuid,
             'account_password' => 'correct-horse-battery',
-            'start_on_completion' => true,
+            'should_start_on_completion' => true,
         ], $body));
 }
 
@@ -485,6 +486,65 @@ it('refuses a reinstall onto a node that cannot run the scripts', function () {
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('image_uuid');
+});
+
+/** A second, newer build of the image, so there is an older one to pick. */
+function newerBuild(array $attributes = []): ImageVersion
+{
+    return test()->image->versions()->create(array_merge([
+        'version' => '1.1.0',
+        'disks' => test()->image->latestVersion()->disks,
+    ], $attributes));
+}
+
+it('installs the newest build when none is picked', function () {
+    $newer = newerBuild();
+
+    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertNoContent();
+
+    expect($this->server->deployments()->latest('id')->first()->image_version_id)->toBe($newer->id);
+});
+
+it('installs an older build a customer picks', function () {
+    $older = $this->image->latestVersion();
+    newerBuild();
+
+    reinstall([
+        'image_version_uuid' => $older->uuid,
+        'provisioner_fields' => ['domain' => 'example.com'],
+    ])->assertNoContent();
+
+    expect($this->server->deployments()->latest('id')->first()->image_version_id)->toBe($older->id);
+});
+
+it('refuses a retired build', function () {
+    $retired = newerBuild(['is_active' => false]);
+
+    reinstall([
+        'image_version_uuid' => $retired->uuid,
+        'provisioner_fields' => ['domain' => 'example.com'],
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('image_version_uuid');
+});
+
+it('refuses a build of another image', function () {
+    $other = ImageDefinition::create([
+        'image_group_id' => $this->image->image_group_id,
+        'name' => 'Ubuntu 22.04',
+        'ostype' => 'l26',
+    ]);
+    $elsewhere = $other->versions()->create([
+        'version' => '1.0.0',
+        'disks' => $this->image->latestVersion()->disks,
+    ]);
+
+    reinstall([
+        'image_version_uuid' => $elsewhere->uuid,
+        'provisioner_fields' => ['domain' => 'example.com'],
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('image_version_uuid');
 });
 
 it('asks for the fields when an admin creates a server from the image', function () {

@@ -6,7 +6,7 @@ use App\Models\User;
 use App\Settings\AccountSettings;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
 it('starts permissive on every switch', function () {
@@ -86,7 +86,7 @@ it('refuses a partial policy', function () {
 });
 
 it('is closed to a non-admin', function () {
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/settings/account')
         ->assertForbidden();
 });

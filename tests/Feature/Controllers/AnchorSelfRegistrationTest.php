@@ -99,7 +99,7 @@ it('creates a node from what the host reports', function () {
         ->and($node->display_name)->toBe('pve-07.example.com')
         ->and($node->fqdn)->toBe('pve-07.example.com')
         ->and($node->port)->toBe(8006)
-        ->and($node->verify_tls)->toBeTrue()
+        ->and($node->should_verify_tls)->toBeTrue()
         // The system trust store was enough, so the cluster CA is not pinned.
         ->and($node->tls_ca)->toBeNull()
         ->and($node->token_id)->toBe('root@pam!convoy-anchor-0a1b2c3d')
@@ -150,7 +150,7 @@ it('verifies TLS with the cluster CA when the system trust store rejects the hos
 
     $node = Node::sole();
 
-    expect($node->verify_tls)->toBeTrue()
+    expect($node->should_verify_tls)->toBeTrue()
         ->and($node->tls_ca)->toBe(CLUSTER_CA)
         ->and($node->status)->toBe(NodeStatus::ONLINE);
 });

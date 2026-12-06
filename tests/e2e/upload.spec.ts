@@ -34,7 +34,7 @@ const recordOffsets = (page: Page) => {
     return offsets
 }
 
-/** Images → the group's name opens its sheet → the image's name opens its versions dialog. */
+/** Images → the group's name opens its sheet → the image's name opens its versions sheet over it. */
 const openVersions = async (page: Page) => {
     await page.goto('/admin/images')
     await page.getByRole('button', { name: UPLOAD_GROUP, exact: true }).click()

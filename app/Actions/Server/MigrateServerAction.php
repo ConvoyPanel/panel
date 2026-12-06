@@ -160,7 +160,7 @@ class MigrateServerAction
             $deployment = $server->deployments()->create([
                 'type' => DeploymentType::MIGRATE,
                 'status' => DeploymentStatus::PENDING,
-                'start_on_completion' => false,
+                'should_start_on_completion' => false,
                 'requested_at' => now(),
             ]);
 

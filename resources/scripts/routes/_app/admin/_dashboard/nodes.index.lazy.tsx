@@ -1,4 +1,5 @@
 import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
@@ -85,8 +86,8 @@ const NodeName = ({ node }: { node: Node }) => (
             {node.displayName}
         </Link>
         {/* The cluster identity tripwire; the node's own page carries the
-            clear action. */}
-        {node.clusterFlaggedAt && (
+            confirm action. */}
+        {node.clusterFlagReason && (
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
@@ -94,8 +95,10 @@ const NodeName = ({ node }: { node: Node }) => (
                         <span className='sr-only'>Flagged</span>
                     </TooltipTrigger>
                     <TooltipContent className='max-w-72'>
-                        {node.clusterFlagReason ??
-                            'Cluster identity needs review.'}
+                        {describeClusterFlag(
+                            node.clusterFlagReason,
+                            node.clusterFlagProperties
+                        )}
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>

@@ -7,7 +7,7 @@ export const rawDataToAdminUser = (data: any): AdminUser => ({
     externalId: data.externalId ?? null,
     avatarUrl: data.avatarUrl ?? null,
     type: data.type ?? 'standard',
-    rootAdmin: data.rootAdmin,
+    isRootAdmin: data.isRootAdmin,
     adminRole: data.adminRole ?? null,
     serversCount: data.serversCount,
     createdAt: data.createdAt ?? null,

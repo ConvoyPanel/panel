@@ -3,6 +3,7 @@ import {
     useNodeStatus,
     useUnflagCluster,
 } from '@/features/nodes/api.ts'
+import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
@@ -262,7 +263,7 @@ const SystemRows = ({
     node: Node
     status: NodeStatus | undefined
 }) => {
-    const tls = node.verifyTls ? 'Enabled' : 'Disabled'
+    const tls = node.shouldVerifyTls ? 'Enabled' : 'Disabled'
     // Standalone is an answer, not a blank. It also explains an empty
     // "Attach existing" list: a host in no cluster shares no storage.
     const cluster = node.clusterName ?? 'Standalone'
@@ -306,7 +307,8 @@ const SystemRows = ({
 /**
  * The cluster identity flag, inside the card it is about: System holds the
  * node's cluster. While it stands, storage adoption and placement checks for
- * the whole cluster are on hold, so the way to clear it sits right on it.
+ * the whole cluster are on hold, so the way to confirm it sits right on it.
+ * Confirming adopts the members Proxmox reports.
  */
 const ClusterFlagNotice = ({ node }: { node: Node }) => {
     const unflagCluster = useUnflagCluster()
@@ -315,8 +317,11 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
         <Alert variant={'destructive'}>
             <AlertTitle>Cluster identity flagged</AlertTitle>
             <AlertDescription>
-                {node.clusterFlagReason ??
-                    "Its members don't match the ones Convoy recorded."}
+                {node.clusterFlagReason &&
+                    describeClusterFlag(
+                        node.clusterFlagReason,
+                        node.clusterFlagProperties
+                    )}
             </AlertDescription>
             <AlertAction>
                 <Button
@@ -328,18 +333,18 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
                         unflagCluster.mutate(node.clusterId, {
                             onSuccess: () =>
                                 toast.add({
-                                    title: 'Cluster flag cleared',
+                                    title: 'Members confirmed',
                                     type: 'success',
                                 }),
                             onError: () =>
                                 toast.add({
-                                    title: "Couldn't clear the flag",
+                                    title: "Couldn't confirm the members",
                                     type: 'error',
                                 }),
                         })
                     }
                 >
-                    Clear flag
+                    Confirm members
                 </Button>
             </AlertAction>
         </Alert>

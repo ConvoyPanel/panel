@@ -93,7 +93,7 @@ class WebhookDispatcher
     {
         /** @var array<int, list<string>> $subscriptions */
         $subscriptions = Cache::rememberForever(Webhook::CACHE_KEY, fn () => Webhook::query()
-            ->where('enabled', true)
+            ->where('is_enabled', true)
             ->pluck('events', 'id')
             ->map(fn ($events) => is_array($events) ? $events : (json_decode((string) $events, true) ?? []))
             ->all());

@@ -25,7 +25,7 @@ class AdminRoleFormRequest extends BaseApiRequest
     {
         $actor = $this->actor();
 
-        if (! $actor instanceof SystemActor && ! $actor->root_admin) {
+        if (! $actor instanceof SystemActor && ! $actor->is_root_admin) {
             throw new AccessDeniedHttpException('Only a full administrator can author roles.');
         }
 

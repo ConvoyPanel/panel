@@ -4,6 +4,7 @@ namespace App\Data\Server;
 
 use App\Data\Node\NodeData;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
 use App\Models\Server;
@@ -50,13 +51,15 @@ class ServerData extends Data
          */
         public ?CarbonImmutable $suspendedAt,
         /**
-         * When the placement reconciler flagged this server for a human, and
-         * why -- see ServerPlacementService. Admin-only: the reason names
-         * nodes and bridges, and both fields read as null to clients (same
-         * treatment as BackupEloquentData::$errorMessage).
+         * When this server was flagged for a human, why, and the values the
+         * frontend words the reason with (see ServerFlagReason). Admin-only:
+         * the properties name nodes and bridges, and all three read as null to
+         * clients (same treatment as BackupEloquentData::$errorMessage).
          */
         public ?CarbonImmutable $flaggedAt,
-        public ?string $flagReason,
+        public ?ServerFlagReason $flagReason,
+        /** @var array<string, mixed>|null */
+        public ?array $flagProperties,
         /**
          * Power state as of the last poll, or null for "we cannot say".
          *
@@ -118,6 +121,7 @@ class ServerData extends Data
             suspendedAt: $server->suspended_at,
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
+            flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
             powerState: app(GuestStateCache::class)->stateFor($server),
             cpu: $server->cpu,
             memory: (int) $server->memory,

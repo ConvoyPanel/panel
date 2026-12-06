@@ -8,10 +8,8 @@ use App\Models\User;
 /**
  * Reads the admin role out of a user payload, in either spelling.
  *
- * `admin_role_id` is what the panel sends. `root_admin` is what the Application API has always
- * taken, and external callers (billing extensions, provisioning scripts) still send it -- it now
- * means the Superadmin role, which is exactly what it meant before. Accepting both is what keeps
- * an integration working across the upgrade.
+ * `admin_role_id` is what the panel sends. `is_root_admin` is the Application API's yes-or-no
+ * spelling for billing extensions and provisioning scripts: true means the Superadmin role.
  *
  * `admin_role_id` wins when both are present, so a caller that has moved on is never second-guessed.
  */
@@ -25,8 +23,8 @@ trait ResolvesAdminRole
             return $id === null || $id === '' ? null : (int) $id;
         }
 
-        if ($this->has('root_admin')) {
-            return $this->boolean('root_admin') ? AdminRole::superadmin()->id : null;
+        if ($this->has('is_root_admin')) {
+            return $this->boolean('is_root_admin') ? AdminRole::superadmin()->id : null;
         }
 
         return $existing?->admin_role_id;

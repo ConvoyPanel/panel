@@ -8,6 +8,7 @@ import SpecificationsCard, {
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
 import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
+import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
@@ -168,13 +169,15 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 <SpecificationsCard
                     rows={server && specifications(server)}
                     notice={
-                        server?.flaggedAt && (
+                        server?.flagReason && (
                             <CardContent>
                                 <Alert variant={'warning'}>
                                     <AlertTitle>Flagged</AlertTitle>
                                     <AlertDescription>
-                                        {server.flagReason ??
-                                            'Flagged for review.'}
+                                        {describeServerFlag(
+                                            server.flagReason,
+                                            server.flagProperties
+                                        )}
                                     </AlertDescription>
                                 </Alert>
                             </CardContent>

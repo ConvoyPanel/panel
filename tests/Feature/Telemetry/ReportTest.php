@@ -68,7 +68,7 @@ it('carries no names, addresses, hostnames or secrets', function () use ($build,
         'agent_reported_facts' => ['pve_version' => '8.4.1', 'hostname' => 'pve1.secret-host.example.com'],
     ]);
     Server::factory()->create(['node_id' => $node->id, 'hostname' => 'customer-vm.example.net', 'name' => 'Customer VM']);
-    User::factory()->create(['email' => 'jane@customer.example', 'name' => 'Jane Customer', 'root_admin' => true]);
+    User::factory()->create(['email' => 'jane@customer.example', 'name' => 'Jane Customer', 'is_root_admin' => true]);
     $event(AuditEvent::ADMIN_NODE_UPDATED, CarbonImmutable::now()->subMinute());
 
     $json = json_encode($build());
@@ -116,7 +116,7 @@ it('counts accounts and the distinct accounts active in each window', function (
     User::factory()->create(['last_active_at' => now()->subDays(20)]);
     User::factory()->create(['last_active_at' => now()->subDays(45)]);
     User::factory()->create(['last_active_at' => null]);
-    User::factory()->create(['root_admin' => true, 'last_active_at' => now()->subMinutes(5)]);
+    User::factory()->create(['is_root_admin' => true, 'last_active_at' => now()->subMinutes(5)]);
     // Any admin role counts, not only Superadmin.
     User::factory()->create([
         'admin_role_id' => AdminRole::query()->where('name', 'Support')->value('id'),

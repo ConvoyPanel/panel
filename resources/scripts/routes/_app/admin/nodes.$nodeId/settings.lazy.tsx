@@ -36,7 +36,7 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         fqdn: node.fqdn,
         port: String(node.port),
         name: node.name,
-        verifyTls: node.verifyTls,
+        shouldVerifyTls: node.shouldVerifyTls,
         tokenId: '',
         tokenSecret: '',
         socketCount: String(node.socketCount),

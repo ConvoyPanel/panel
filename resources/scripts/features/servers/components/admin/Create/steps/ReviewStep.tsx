@@ -189,7 +189,7 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                             {values.accountPassword ? 'Set' : null}
                         </CardDetail>
                         <CardDetail label={'Start once installed'}>
-                            {values.startOnCompletion ? 'Yes' : 'No'}
+                            {values.shouldStartOnCompletion ? 'Yes' : 'No'}
                         </CardDetail>
                     </>
                 )}

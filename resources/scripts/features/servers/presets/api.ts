@@ -74,7 +74,7 @@ const settingsPayload = (settings: Partial<ServerPresetSettings>) => {
         should_create_vm: settings.shouldCreateVm,
         image_group_uuid: settings.imageGroupUuid,
         image_uuid: settings.imageUuid,
-        start_on_completion: settings.startOnCompletion,
+        should_start_on_completion: settings.shouldStartOnCompletion,
     }
 
     return Object.fromEntries(

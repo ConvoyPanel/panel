@@ -50,7 +50,7 @@ export const serverFormDefaults: ServerFormInput = {
     imageGroupId: '',
     imageUuid: '',
     provisionerFields: {},
-    startOnCompletion: true,
+    shouldStartOnCompletion: true,
     presetUuid: '',
     nodeAuto: true,
 }
@@ -311,7 +311,7 @@ export const steps: Step[] = [
         fields: [
             'deferredOsSelection',
             'shouldCreateVm',
-            'startOnCompletion',
+            'shouldStartOnCompletion',
             'imageUuid',
             'accountPassword',
             'provisionerFields',

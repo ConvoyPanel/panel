@@ -4,6 +4,7 @@ namespace App\Data\Node;
 
 use App\Data\Server\OveragePenaltyData;
 use App\Enums\Anchor\AnchorCompatibility;
+use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Models\Node;
@@ -34,14 +35,17 @@ class NodeData extends Data
         /** The cluster row's id, so the frontend can address cluster actions (unflag). */
         public ?int $clusterId,
         /**
-         * When the identity tripwire flagged this node's cluster, and why --
-         * see ClusterIdentityService. While it stands, storage adoption and
-         * server placement reconciliation for the whole scope are on hold, so
-         * the operator has to see it to clear it.
+         * When the identity tripwire flagged this node's cluster, why, and
+         * the values the frontend words it with -- see ClusterIdentityService.
+         * While it stands, storage adoption and server placement
+         * reconciliation for the whole scope are on hold, so the operator has
+         * to see it to confirm it.
          */
         public ?string $clusterFlaggedAt,
-        public ?string $clusterFlagReason,
-        public bool $verifyTls,
+        public ?ClusterFlagReason $clusterFlagReason,
+        /** @var array<string, mixed>|null */
+        public ?array $clusterFlagProperties,
+        public bool $shouldVerifyTls,
         public string $fqdn,
         public int $port,
         public int $socketCount,
@@ -99,7 +103,8 @@ class NodeData extends Data
             clusterId: $node->cluster_id,
             clusterFlaggedAt: $node->cluster?->flagged_at?->toIso8601String(),
             clusterFlagReason: $node->cluster?->flag_reason,
-            verifyTls: $node->verify_tls,
+            clusterFlagProperties: $node->cluster?->flag_properties,
+            shouldVerifyTls: $node->should_verify_tls,
             fqdn: $node->fqdn,
             port: $node->port,
             socketCount: $node->socket_count,

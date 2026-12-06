@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 /** @param list<string> $allowedNetworks */
 function networkRestrictedToken(array $allowedNetworks): string
 {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)
         ->handle($admin, 'integration', ['isos:read'], $allowedNetworks)
@@ -75,7 +75,7 @@ it('uses the forwarded client address when the immediate proxy is trusted', func
 });
 
 it('stores normalized network restrictions when creating a token', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->postJson('/api/admin/tokens', [
         'name' => 'deploy-bot',
@@ -88,7 +88,7 @@ it('stores normalized network restrictions when creating a token', function () {
 });
 
 it('rejects invalid addresses and CIDR ranges when creating a token', function (string $rule) {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->postJson('/api/admin/tokens', [
         'name' => 'bad-network',
@@ -104,7 +104,7 @@ it('rejects invalid addresses and CIDR ranges when creating a token', function (
 ]);
 
 it('applies edited restrictions immediately and can clear them', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $newToken = app(CreateApplicationTokenService::class)
         ->handle($admin, 'rotating-integration', ['isos:read'], ['198.51.100.10']);
     $token = $newToken->accessToken;
@@ -134,7 +134,7 @@ it('applies edited restrictions immediately and can clear them', function () {
 });
 
 it('does not allow the admin token endpoint to edit an account PAT', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $accountToken = app(CreateAccountTokenService::class)->handle($admin, 'account');
 
     expect($accountToken->accessToken)

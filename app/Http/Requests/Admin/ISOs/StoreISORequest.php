@@ -15,7 +15,7 @@ class StoreISORequest extends BaseApiRequest
         return [
             'name' => $rules['name'],
             'file_name' => $rules['file_name'],
-            'hidden' => $rules['hidden'],
+            'is_admin_only' => $rules['is_admin_only'],
 
             // A link the operator hosts, or a file they uploaded. Exactly one:
             // both answer the same question, so accepting both would only leave

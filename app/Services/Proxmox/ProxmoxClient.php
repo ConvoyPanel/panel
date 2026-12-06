@@ -66,8 +66,8 @@ abstract class ProxmoxClient
      */
     public static function tlsVerification(Node $node): bool|string
     {
-        if (! $node->verify_tls || blank($node->tls_ca)) {
-            return (bool) $node->verify_tls;
+        if (! $node->should_verify_tls || blank($node->tls_ca)) {
+            return (bool) $node->should_verify_tls;
         }
 
         $path = storage_path('app/proxmox-ca/'.hash('sha256', $node->tls_ca).'.pem');
