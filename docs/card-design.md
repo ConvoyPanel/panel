@@ -360,6 +360,109 @@ A few deliberate choices that are easy to mistake for drift:
 - `SelectContent` keeps `alignItemWithTrigger`; pass `false` only when the popup must
   behave as a menu below the trigger.
 
+## Dialogs: centred or from the trigger
+
+A dialog either opens where it rests, in the middle of the screen, or grows out of the
+button that opened it (the Motion board's "Dialog from its trigger").
+
+- **Centred.** It fades in and scales up from 96% in place. This is the default for
+  `DialogContent`, `AlertDialogContent` and `ConfirmDialog`, and it is right for forms
+  and anything with fields, the identity and password check, type-the-name confirmations
+  (`RebuildConfirmDialog`, `DeleteServerDialog`), confirmations with `customActions`, and
+  anything opened from a ⋯ menu item or a popover (the trigger goes away when the menu
+  closes), from inside another dialog, or with no press at all. The command bar opens in
+  place too. No dialog flies in from the control that opened it.
+- **From the trigger.** The button itself grows into the dialog card and shrinks back
+  into it on close. There are two of these:
+    - a quick yes or no from a visible button that stays on the page: `TriggerConfirm`,
+      picked by `confirm()` (below);
+    - a short chooser or panel opened from a visible button whose purpose it continues:
+      `DialogContent placement='trigger'`. The console picker grows out of Open console.
+      Forms stay centred, even when a button opens them.
+
+### Choosers and panels: `placement='trigger'`
+
+`DialogContent placement='trigger'` (and `ResponsiveDialogContent placement='trigger'`,
+which passes it on at desktop widths only) grows the dialog out of the button pressed to
+open it. It is still a Base UI dialog: the focus trap, Escape, outside presses, the
+backdrop and nested dialogs behave as in a centred one, and focus goes back to the
+button when it closes.
+
+- It takes the trigger only when the dialog opens within a second of a press on a button
+  or link that is still on screen and not inside a menu, listbox, popover or open dialog.
+  Otherwise it opens centred, so the same dialog opened from a ⋯ menu entry ("Console
+  options…") or a shortcut needs nothing extra.
+- Phones keep the drawer. `ResponsiveDialogContent` drops `placement` below `md`.
+- The card is 400px wide (the centred dialog is 520px): a chooser stays close to the
+  button it came from. It has the solid surface's padding and rows, and the caller's
+  `className` applies to the content inside the card. Only the solid surface grows; the
+  glass command bar ignores `placement='trigger'`.
+- The scrim is the faint one `TriggerConfirm` uses (`bg-black/6`, `bg-black/30` in dark
+  mode) rather than the centred dialog's grey wash, on the morph's 340ms and 220ms.
+- If the content changes height after it opens (a notice that loads), the card follows
+  it, keeping the edge it grew from. On a window resize it moves with the button.
+
+Other dialogs that fit the rule but have not been moved: the account security panels
+opened from their row buttons (Passkeys "Manage" in `PasskeysMainDialog`, Recovery codes
+"View" in `RecoveryCodesMainDialog`, Authenticator app "Manage" in
+`AuthenticatorMainDialog`). Ones that do not: the create and edit forms; `WebhookSecret`,
+which opens with no press after a webhook is saved; `TestConnectionButton`'s result,
+which arrives after the test rather than on the press; and the wide
+`TelemetryReportDialog`.
+
+### Confirmations: `TriggerConfirm` or `ConfirmDialog`
+
+`useConfirmationStore().confirm()` picks between the trigger card and the centred
+dialog on its own. The trigger card (`TriggerConfirm`) grows into a 256px card, centred
+on the button and 14px higher, holding the title, at most one short line and the
+confirming action: a full-width grey button, with a red label when the action is
+destructive. There is no Cancel. The scrim, Escape, scrolling the button away and
+resizing the window answer "no", and the card shrinks back into the button.
+
+`confirm()` takes the trigger card on the same press rule as `placement='trigger'`
+above, and only when the call has no `customActions`. Otherwise it takes the centred
+dialog. Per call, `placement: 'center'` forces the dialog and `placement: 'trigger'`
+forces the card when the last pressed control is on screen.
+
+The card has 224px for text. A description longer than about three lines there should
+be tightened first; if it really needs the room, pass `placement: 'center'`. A refusal
+with a disabled confirming button (a user who still owns servers) passes
+`placement: 'center'` too, so it gets the dialog's Close.
+
+- It is a `role='alertdialog'` labelled by its title and described by its line. Focus
+  goes to the card itself, not the confirming button, so Enter can't confirm by
+  accident; Tab reaches the button.
+- Callers `await confirm()` and then start their work, so on confirm the card shrinks
+  back into the button, which then shows its own pending label (Restart, then
+  Restarting).
+
+### How the card moves
+
+Both use one engine, `useTriggerMorph` in `components/ui/Dialog/trigger-morph.ts`; the
+press rule is `pressedTrigger` in `components/ui/Dialog/pressed-trigger.ts`.
+
+- The card is `position: fixed` and starts as the button's exact box: its rect,
+  `border-radius`, `box-shadow` and background, read with `getComputedStyle` when it
+  opens. The background is the button's colour laid over whatever its ancestors paint,
+  so a hovered, translucent button (`bg-primary/88`) starts opaque and the page does not
+  show through the card mid-way. It ends as `bg-popover`, `rounded-dialog` and
+  `shadow-dialog`. Size, position, radius, shadow and colour move together: 340ms to
+  open and 220ms to close, on `ease-drawer`. The console picker starts ink and turns
+  white (dark in dark mode) on the way.
+- The button's label is an inert, `aria-hidden` copy of the button. It fades out with a
+  3px blur in 90ms; the content fades in over 220ms after 70ms. Closing reverses this
+  (90ms out, then the label back in 160ms after 80ms). The real button is hidden with
+  `visibility: hidden` until the close finishes, then shown and focused again.
+- The content is laid out at its final width the whole time, so nothing reflows while
+  the box grows. The card is centred on the button with its top 14px above the button's,
+  stays 8px inside the viewport, and grows upwards when there is no room below, with its
+  bottom edge 14px below the button's.
+- The content takes clicks only once the card has finished growing: a card that grows
+  upwards puts its content where the trigger was, and the second click of a double click
+  must not act on it.
+- Under `prefers-reduced-motion` it does not grow: it fades in and out in place, over
+  the button, which stays visible.
+
 ## Auth screens
 
 The auth screens use the same tray as every other card, at `sm:w-96`, under the Convoy

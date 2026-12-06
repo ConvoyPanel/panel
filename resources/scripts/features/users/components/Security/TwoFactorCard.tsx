@@ -50,7 +50,8 @@ const TwoFactorCard = ({ userId }: Props) => {
     const handleDisable = async () => {
         const confirmed = await confirm({
             title: 'Turn off two-factor?',
-            description: `${user?.name ?? 'This account'} will sign in without an authenticator code until they set it up again. Their recovery codes are cleared too, unless a passkey remains.`,
+            description:
+                'Recovery codes are cleared too, unless a passkey remains.',
             confirmText: 'Turn off',
             confirmButton: { variant: 'destructive' },
         })

@@ -8,6 +8,7 @@ import {
     createContext,
     useCallback,
     useContext,
+    useEffect,
     useId,
     useLayoutEffect,
     useMemo,
@@ -15,7 +16,8 @@ import {
 } from 'react'
 
 import { DialogOverlay, DialogPortal } from '@/components/ui/Dialog'
-import { useGrowFromTrigger } from '@/components/ui/Dialog/dialog-motion.ts'
+import { pressedTrigger } from '@/components/ui/Dialog/pressed-trigger.ts'
+import { useTriggerMorph } from '@/components/ui/Dialog/trigger-morph.ts'
 
 type DialogPopupProps = ComponentProps<typeof DialogPrimitive.Popup>
 type ReportDialogHeight = (id: string, height: number | null) => void
@@ -28,17 +30,21 @@ type DialogStackStyle = CSSProperties & {
 }
 
 /*
- * Grow out of the trigger (dialog-motion.ts): the starting and ending styles
- * sit on the trigger at its width, and the open state is the popup's own
- * placement. Opening takes 340ms on the shell's easing and closing is faster,
- * with the fade shorter than the move so the popup is solid well before it
- * lands. Under reduced motion only the fade is left.
+ * A centred dialog opens where it rests: it fades in and scales up from 96%.
+ * Opening takes 340ms on the shell's easing and closing is faster, with the
+ * fade shorter than the scale so the popup is solid well before it settles.
+ * `top` is in the list for the nested-dialog stack (app.css, `.dialog-popup`).
+ * Under reduced motion only the fade is left.
+ *
+ * `placement='trigger'` grows the dialog out of the button that opened it
+ * instead (see `TriggerPopup` below). A quick yes or no from a button is
+ * `TriggerConfirm`, on the same morph.
  */
 const motion = [
     'data-starting-style:opacity-0 data-ending-style:opacity-0',
-    'motion-safe:data-starting-style:[scale:var(--dialog-from-scale,0.96)] motion-safe:data-ending-style:[scale:var(--dialog-from-scale,0.96)]',
-    '[transition:opacity_200ms_ease-out,translate_340ms_var(--ease-drawer),scale_340ms_var(--ease-drawer),top_340ms_var(--ease-drawer)]',
-    'data-ending-style:[transition:opacity_150ms_ease-in,translate_220ms_var(--ease-drawer),scale_220ms_var(--ease-drawer),top_220ms_var(--ease-drawer)]',
+    'motion-safe:data-starting-style:[scale:0.96] motion-safe:data-ending-style:[scale:0.96]',
+    '[transition:opacity_200ms_ease-out,scale_340ms_var(--ease-drawer),top_340ms_var(--ease-drawer)]',
+    'data-ending-style:[transition:opacity_150ms_ease-in,scale_220ms_var(--ease-drawer),top_220ms_var(--ease-drawer)]',
     'motion-reduce:[transition:opacity_150ms_ease-out]',
 ]
 
@@ -56,17 +62,36 @@ const placements = {
      */
     center: [
         'dialog-popup left-1/2 max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2',
-        'motion-safe:data-starting-style:[translate:calc(-50%_+_var(--dialog-from-x,0px))_calc(-50%_+_var(--dialog-from-y,0px))]',
-        'motion-safe:data-ending-style:[translate:calc(-50%_+_var(--dialog-from-x,0px))_calc(-50%_+_var(--dialog-from-y,0px))]',
     ],
     // Anchored near the top, for the command bar: its list grows downwards
     // as results arrive instead of the whole popup re-centring.
-    top: [
-        'top-[12vh] left-1/2 max-h-[76dvh] -translate-x-1/2',
-        'motion-safe:data-starting-style:[translate:calc(-50%_+_var(--dialog-from-x,0px))_var(--dialog-from-y,0px)]',
-        'motion-safe:data-ending-style:[translate:calc(-50%_+_var(--dialog-from-x,0px))_var(--dialog-from-y,0px)]',
-    ],
+    top: ['top-[12vh] left-1/2 max-h-[76dvh] -translate-x-1/2'],
 }
+
+/*
+ * A nested dialog has no backdrop of its own, so tint the measured and offset
+ * parent to make the stack legible.
+ */
+const nestedTint =
+    'after:bg-foreground/5 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity after:duration-200 data-nested-dialog-open:after:opacity-100'
+
+/** A footer with its own way out (Cancel, Close) drops the corner close. */
+const footerHidesCornerClose =
+    '[&:has([data-slot=dialog-footer]_[data-dialog-close])>[data-slot=dialog-corner-close]]:hidden'
+
+/*
+ * A dialog grown from its trigger is a short chooser rather than a form, so
+ * it takes one width narrower than the centred 520px: the card stays close to
+ * the button it came from.
+ */
+const TRIGGER_WIDTH = 400
+
+/*
+ * The page stays in view behind a dialog that grew from a button on it: the
+ * faint scrim of `TriggerConfirm`, on the morph's timing.
+ */
+const triggerBackdrop =
+    'bg-black/6 dark:bg-black/30 duration-[340ms] data-ending-style:duration-[220ms] motion-reduce:duration-150'
 
 const surfaces = {
     // Dialogs are solid (handoff section 6): white, radius 18, the ring and
@@ -78,8 +103,13 @@ const surfaces = {
 }
 
 interface DialogContentProps extends DialogPopupProps {
-    /** `center` for dialogs; `top` keeps a growing list from re-centring. */
-    placement?: keyof typeof placements
+    /**
+     * `center` for dialogs; `top` keeps a growing list from re-centring.
+     * `trigger` grows a short chooser out of the button pressed to open it,
+     * and opens centred when there is none on screen (a menu entry, a
+     * shortcut). Only the solid surface grows.
+     */
+    placement?: keyof typeof placements | 'trigger'
     /** `solid` for every dialog; `glass` only for the command bar. */
     surface?: keyof typeof surfaces
     /**
@@ -111,10 +141,6 @@ const DialogContent = ({
     >(null)
     const descendantHeights = useMemo(() => new Map<string, number>(), [])
     const mergedRef = useMergedRefs(ref, setPopup)
-
-    // Before the height measurement below: it forces a layout, and the start
-    // position has to be in place by the first one this effect can control.
-    useGrowFromTrigger(popup)
 
     useLayoutEffect(() => {
         if (!popup) return
@@ -163,27 +189,13 @@ const DialogContent = ({
 
     return (
         <DialogPortal>
-            <DialogOverlay className={backdropClassName} />
-            <DialogPrimitive.Popup
+            <DialogLayer
                 ref={mergedRef}
-                data-slot={'dialog-content'}
                 style={stackStyle}
-                className={cn(
-                    // `grid-cols-[minmax(0,1fr)]` rather than the implicit
-                    // `auto` column: a grid item's automatic minimum size is
-                    // its min-content, so one unbreakable string (an SSH key,
-                    // a token) sized the column past the max width and the
-                    // header, fields and footer rendered wider than the popup.
-                    'text-popover-foreground fixed z-50 grid w-full max-w-[calc(100%-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto text-sm outline-none',
-                    surfaces[surface],
-                    placements[placement],
-                    motion,
-                    // A nested dialog has no backdrop of its own, so tint the
-                    // measured and offset parent to make the stack legible.
-                    'after:bg-foreground/5 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity after:duration-200 data-nested-dialog-open:after:opacity-100',
-                    '[&:has([data-slot=dialog-footer]_[data-dialog-close])>[data-slot=dialog-corner-close]]:hidden',
-                    className
-                )}
+                className={className}
+                placement={placement}
+                surface={surface}
+                backdropClassName={backdropClassName}
                 {...props}
             >
                 <DialogStackContext.Provider value={reportDescendantHeight}>
@@ -201,10 +213,148 @@ const DialogContent = ({
                         <span className={'sr-only'}>Close</span>
                     </DialogPrimitive.Close>
                 )}
-            </DialogPrimitive.Popup>
+            </DialogLayer>
         </DialogPortal>
     )
 }
 DialogContent.displayName = 'DialogContent'
+
+/**
+ * The backdrop and popup. It sits inside the portal, which mounts it on every
+ * open, so the button a `trigger` dialog grows from is the one pressed for
+ * this open.
+ */
+const DialogLayer = ({
+    className,
+    placement,
+    surface,
+    backdropClassName,
+    finalFocus,
+    ...props
+}: Omit<DialogContentProps, 'showCloseButton'> & {
+    placement: NonNullable<DialogContentProps['placement']>
+    surface: NonNullable<DialogContentProps['surface']>
+}) => {
+    const [trigger] = useState(() =>
+        placement === 'trigger' && surface === 'solid' ? pressedTrigger() : null
+    )
+
+    if (trigger) {
+        return (
+            <>
+                <DialogOverlay
+                    className={cn(triggerBackdrop, backdropClassName)}
+                />
+                <DialogPrimitive.Popup
+                    data-slot={'dialog-content'}
+                    className={className}
+                    // The button was hidden while the dialog stood in for
+                    // it, and blurred when it grew; focus goes back to it.
+                    finalFocus={finalFocus ?? (() => trigger)}
+                    render={(popupProps, { open }) => (
+                        <TriggerPopup
+                            {...popupProps}
+                            trigger={trigger}
+                            open={open}
+                        />
+                    )}
+                    {...props}
+                />
+            </>
+        )
+    }
+
+    return (
+        <>
+            <DialogOverlay className={backdropClassName} />
+            <DialogPrimitive.Popup
+                data-slot={'dialog-content'}
+                finalFocus={finalFocus}
+                className={cn(
+                    // `grid-cols-[minmax(0,1fr)]` rather than the implicit
+                    // `auto` column: a grid item's automatic minimum size is
+                    // its min-content, so one unbreakable string (an SSH key,
+                    // a token) sized the column past the max width and the
+                    // header, fields and footer rendered wider than the popup.
+                    'text-popover-foreground fixed z-50 grid w-full max-w-[calc(100%-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto text-sm outline-none',
+                    surfaces[surface],
+                    placements[placement === 'trigger' ? 'center' : placement],
+                    motion,
+                    nestedTint,
+                    footerHidesCornerClose,
+                    className
+                )}
+                {...props}
+            />
+        </>
+    )
+}
+
+/**
+ * The dialog grown from its trigger, on the morph `TriggerConfirm` uses
+ * (`trigger-morph.ts`). The popup Base UI renders is the morphing box, so the
+ * focus trap, Escape, the backdrop and nested dialogs work as in any dialog,
+ * and Base UI unmounts it once the box has shrunk back into the button.
+ *
+ * Inside the box, the dialog's own content keeps the solid surface's padding
+ * and rows and the caller's class names, laid out at its final 400px the
+ * whole time. It follows the button if the window is resized.
+ */
+const TriggerPopup = ({
+    trigger,
+    open,
+    ref,
+    className,
+    style,
+    children,
+    ...props
+}: ComponentProps<'div'> & { trigger: HTMLElement; open: boolean }) => {
+    const morph = useTriggerMorph({ trigger, open, minWidth: TRIGGER_WIDTH })
+    const boxRef = useMergedRefs(ref, morph.boxRef)
+    const { phase, reposition, styles } = morph
+
+    useEffect(() => {
+        if (phase !== 'open') return
+
+        window.addEventListener('resize', reposition)
+
+        return () => window.removeEventListener('resize', reposition)
+    }, [phase, reposition])
+
+    return (
+        <div
+            ref={boxRef}
+            {...props}
+            className={cn(
+                'text-popover-foreground fixed top-0 left-0 z-50 overflow-hidden text-sm outline-none',
+                nestedTint
+            )}
+            style={{
+                ...style,
+                ...styles.box,
+                // Back in the button, waiting for Base UI to unmount it.
+                ...(phase === 'done' ? { visibility: 'hidden' } : null),
+            }}
+        >
+            <div
+                ref={morph.labelRef}
+                aria-hidden={'true'}
+                className={'absolute left-1/2'}
+                style={styles.label}
+            />
+            <div
+                ref={morph.contentRef}
+                className={cn(
+                    'absolute left-1/2 grid max-h-[calc(100dvh-1rem)] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-5',
+                    footerHidesCornerClose,
+                    className
+                )}
+                style={styles.content}
+            >
+                {children}
+            </div>
+        </div>
+    )
+}
 
 export default DialogContent

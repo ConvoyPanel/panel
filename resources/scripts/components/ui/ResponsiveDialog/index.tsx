@@ -157,22 +157,32 @@ const ResponsiveDialogClose = (
 }
 
 /**
- * `showCloseButton` only means something on desktop: a drawer closes by its
- * grabber and a swipe, so it is dropped there.
+ * `showCloseButton` and `placement` only mean something on desktop: a drawer
+ * closes by its grabber and a swipe, and always rises from the bottom edge,
+ * so both are dropped there.
  */
 const ResponsiveDialogContent = ({
     showCloseButton,
+    placement,
     ...props
 }: SharedProps<
     Omit<
         ComponentProps<typeof DialogContent>,
         'placement' | 'surface' | 'backdropClassName'
     >
->) => {
+> & {
+    /** `trigger` grows a short chooser out of its button on desktop. */
+    placement?: 'center' | 'trigger'
+}) => {
     const isDesktop = useIsDesktopDialog()
     const Content = isDesktop ? DialogContent : DrawerContent
 
-    return <Content {...props} {...(isDesktop ? { showCloseButton } : {})} />
+    return (
+        <Content
+            {...props}
+            {...(isDesktop ? { showCloseButton, placement } : {})}
+        />
+    )
 }
 
 const ResponsiveDialogTitle = (

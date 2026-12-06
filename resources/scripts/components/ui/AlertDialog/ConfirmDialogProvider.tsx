@@ -1,39 +1,65 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 
+import TriggerConfirm from '@/components/ui/AlertDialog/TriggerConfirm.tsx'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
-// Starts listening for presses now: the dialog itself loads lazily, after the
-// press that first opens it, and it grows out of that press.
-import '@/components/ui/Dialog/dialog-motion.ts'
 
 const ConfirmDialog = lazy(() => import('./ConfirmDialog.tsx'))
 
+/**
+ * Renders `confirm()`: the card that grows out of the button that asked when
+ * the store found one (`TriggerConfirm`), the centred `ConfirmDialog`
+ * otherwise. Both answer "no" on Escape and on the scrim, rather than leaving
+ * the caller's promise waiting forever.
+ */
 const ConfirmDialogProvider = () => {
     const [activated, setActivated] = useState(false)
-    const { isOpen, setIsOpen, options, handleConfirm, handleCancel } =
-        useConfirmationStore()
+    const {
+        isOpen,
+        setIsOpen,
+        options,
+        trigger,
+        openCount,
+        handleConfirm,
+        handleCancel,
+    } = useConfirmationStore()
 
     useEffect(() => {
-        if (isOpen) {
+        if (isOpen && !trigger) {
             setActivated(true)
         }
-    }, [isOpen])
+    }, [isOpen, trigger])
 
     return (
-        activated && (
-            <Suspense fallback={null}>
-                <ConfirmDialog
-                    isOpen={isOpen}
-                    // Escape and the scrim answer "no" too, rather than
-                    // leaving the caller's promise waiting forever.
-                    onOpenChange={open =>
-                        open ? setIsOpen(true) : handleCancel()
-                    }
-                    config={options}
+        <>
+            {activated && (
+                <Suspense fallback={null}>
+                    <ConfirmDialog
+                        isOpen={isOpen && !trigger}
+                        onOpenChange={open =>
+                            open ? setIsOpen(true) : handleCancel()
+                        }
+                        config={options}
+                        onConfirm={handleConfirm}
+                        onCancel={handleCancel}
+                    />
+                </Suspense>
+            )}
+            {trigger && (
+                <TriggerConfirm
+                    // A fresh card for every confirm(), even from the same
+                    // button.
+                    key={openCount}
+                    trigger={trigger}
+                    open={isOpen}
+                    title={options.title}
+                    description={options.description}
+                    confirmText={options.confirmText}
+                    confirmButton={options.confirmButton}
                     onConfirm={handleConfirm}
                     onCancel={handleCancel}
                 />
-            </Suspense>
-        )
+            )}
+        </>
     )
 }
 

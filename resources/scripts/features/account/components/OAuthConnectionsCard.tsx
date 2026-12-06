@@ -76,7 +76,7 @@ const OAuthConnectionsCard = () => {
     const handleDisconnect = async (connection: OAuthConnection) => {
         const confirmed = await confirm({
             title: `Disconnect ${connection.label}?`,
-            description: `You won't be able to sign in with ${connection.label} anymore. Check that you can sign in another way first.`,
+            description: 'Check that you can sign in another way first.',
             confirmText: 'Disconnect',
             confirmButton: { variant: 'destructive' },
         })

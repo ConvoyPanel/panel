@@ -118,8 +118,7 @@ const AddressBulkActions = ({
         const count = selection.filter(isDeletable).length
         const confirmed = await confirm({
             title: `Delete ${count.toLocaleString()} ${plural(count)}?`,
-            description:
-                'Deleting these addresses removes them from the block. Assigned addresses are skipped.',
+            description: 'Assigned addresses are skipped.',
             confirmText: 'Delete',
             confirmButton: { variant: 'destructive' },
         })
