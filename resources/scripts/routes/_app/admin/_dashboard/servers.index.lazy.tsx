@@ -1,4 +1,5 @@
 import { useServers } from '@/features/servers/admin/api.ts'
+import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
@@ -6,7 +7,7 @@ import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
-import { IconAlertTriangle, IconPlus, IconServer } from '@tabler/icons-react'
+import { IconAlertTriangle, IconServer } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
@@ -172,15 +173,7 @@ const ServersIndex = () => {
                 bulkActions={servers => (
                     <ServerBulkPowerActions servers={servers} />
                 )}
-                rightActions={
-                    <Link
-                        className={buttonVariants()}
-                        to='/admin/servers/create'
-                    >
-                        <IconPlus className={'size-4'} />
-                        Add server
-                    </Link>
-                }
+                rightActions={<NewServerButton />}
                 emptyState={
                     <SimpleEmptyState
                         icon={IconServer}
@@ -188,15 +181,7 @@ const ServersIndex = () => {
                         description={
                             'Servers you provision across your nodes appear here.'
                         }
-                        action={
-                            <Link
-                                className={buttonVariants()}
-                                to='/admin/servers/create'
-                            >
-                                <IconPlus className={'size-4'} />
-                                Add server
-                            </Link>
-                        }
+                        action={<NewServerButton />}
                     />
                 }
                 mobileRow={row => {
