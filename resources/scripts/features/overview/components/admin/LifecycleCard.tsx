@@ -14,9 +14,7 @@ import { num } from './overview-helpers'
 type Breakdown = App.Data.Admin.Overview.ServerBreakdownData
 
 /*
- * The lifecycle buckets partition the fleet and add up to the total.
- * Suspension is a separate axis that overlaps all of them, so its row says
- * so instead of competing for the same servers.
+ * Ready leaves out suspended servers, which the Suspended row counts instead.
  */
 const LIFECYCLE: ReadonlyArray<
     [keyof Omit<Breakdown, 'total' | 'lifecycles' | 'flagged'>, string, string]
@@ -48,11 +46,6 @@ const LifecycleCard = ({ servers }: { servers: Breakdown }) => (
                             )}
                         />
                         <span className={'text-foreground'}>{label}</span>
-                        {key === 'suspended' && (
-                            <span className={'text-hint text-faint truncate'}>
-                                also counted above
-                            </span>
-                        )}
                     </span>
                     <span
                         className={'text-foreground font-medium tabular-nums'}

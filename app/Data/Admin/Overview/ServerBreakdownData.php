@@ -5,11 +5,11 @@ namespace App\Data\Admin\Overview;
 use Spatie\LaravelData\Data;
 
 /**
- * Fleet-wide server counts, across two independent axes.
+ * Fleet-wide server counts.
  *
- * `$lifecycles` (and the named buckets drawn from it) partition the fleet -- every server is
- * in exactly one. `$suspended` does not: it counts along a separate axis and overlaps every
- * bucket, so it must not be charted as a slice alongside them or added into `$total`.
+ * `$lifecycles` partitions the fleet -- every server is in exactly one lifecycle. `$ready`
+ * leaves out suspended servers, which `$suspended` counts instead. `$suspended` counts every
+ * suspended server, so one that is also installing, failed or deleting is counted in both.
  */
 class ServerBreakdownData extends Data
 {

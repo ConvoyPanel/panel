@@ -104,7 +104,7 @@ it('exposes lifecycle and suspension as separate fields', function () {
         ->assertJsonPath('data.suspendedAt', fn ($value) => $value !== null);
 });
 
-it('counts suspended servers alongside their lifecycle rather than instead of it', function () {
+it('counts a suspended ready server as suspended rather than ready', function () {
     $admin = User::factory()->create(['root_admin' => true]);
     [$_owner, $node, $server] = createServerModel();
     $server->update([
@@ -113,12 +113,12 @@ it('counts suspended servers alongside their lifecycle rather than instead of it
     ]);
     Server::factory()->for($node)->for($admin)->create(['lifecycle' => ServerLifecycle::READY]);
 
-    // Two ready servers, one of which is also suspended. The suspended count overlaps the
-    // ready count instead of carving a server out of it.
+    // Two ready servers, one of which is also suspended. The suspended one is carved out of
+    // the ready count.
     $this->actingAs($admin)
         ->getJson('/api/admin/overview')
         ->assertOk()
         ->assertJsonPath('data.servers.total', 2)
-        ->assertJsonPath('data.servers.ready', 2)
+        ->assertJsonPath('data.servers.ready', 1)
         ->assertJsonPath('data.servers.suspended', 1);
 });
