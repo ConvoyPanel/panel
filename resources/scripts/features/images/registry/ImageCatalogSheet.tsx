@@ -3,6 +3,7 @@ import ImageGroupMark from '@/features/images/components/ImageGroupMark.tsx'
 import {
     importRegistryTemplates,
     registryQueries,
+    useRefreshRegistryCatalog,
     useRegistryCatalog,
 } from '@/features/images/registry/api.ts'
 import { formatBytes } from '@/features/servers/storage/api.ts'
@@ -12,14 +13,13 @@ import {
     RegistryImportStatus,
     RegistryTemplate,
 } from '@/types/image.ts'
-import { IconRefresh } from '@tabler/icons-react'
+import { IconCheck, IconRefresh } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
+import { format, isThisYear } from 'date-fns'
 import { Fragment } from 'react'
 
-import { Badge, Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -27,11 +27,19 @@ import {
 import {
     Sheet,
     SheetContent,
-    SheetDescription,
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import { StatusDot } from '@/components/ui/Status'
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/Table'
 import { toast } from '@/components/ui/Toast'
 
 interface Props {
@@ -53,16 +61,31 @@ const iconFor = (slug: string): ImageIcon | null => {
     )
 }
 
+/** The year only when it is not this one, so the column stays narrow. */
+const builtOn = (builtAt: string) => {
+    const date = new Date(builtAt)
+
+    return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy')
+}
+
+/** Newest release first: 10, 9, 8 rather than the catalogue's 10, 8, 9. */
+const newestFirst = (templates: RegistryTemplate[]) =>
+    [...templates].sort((a, b) =>
+        b.display.localeCompare(a.display, undefined, { numeric: true })
+    )
+
 /**
  * Browses a published catalogue and copies entries into the panel.
  *
- * Reads as the images list it feeds, because that is what an entry becomes:
- * importing writes an ordinary image group, definition and version, which the
- * operator then owns outright.
+ * One table for the whole catalogue, its groups as divider rows. Importing
+ * writes an ordinary image group, definition and version, which the operator
+ * then owns outright.
  */
 const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
     const queryClient = useQueryClient()
     const { data: catalog, isLoading, isError, refetch } = useRegistryCatalog()
+    const { mutate: refresh, isPending: refreshing } =
+        useRefreshRegistryCatalog()
 
     const { mutateAsync, isPending, variables } = useMutation({
         mutationFn: (template: RegistryTemplate) =>
@@ -94,23 +117,33 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
-                className={'flex w-11/12 flex-col overflow-y-auto sm:max-w-xl'}
+                className={'flex w-11/12 flex-col overflow-y-auto sm:max-w-2xl'}
                 side={'right'}
             >
-                <SheetHeader>
-                    <SheetTitle className={'truncate'}>
+                <SheetHeader className={'flex-row items-center gap-1.5'}>
+                    <SheetTitle className={'min-w-0 grow truncate'}>
                         {catalog?.name ?? 'Image catalogue'}
                     </SheetTitle>
-                    <SheetDescription className={'truncate'}>
-                        {catalog?.url}
-                    </SheetDescription>
+                    {/* Beside the close button and on its line: 28px on the
+                        title's 24px, so it overhangs 2px each way. */}
+                    <Button
+                        variant={'ghost'}
+                        size={'icon-sm'}
+                        className={'text-faint -my-0.5'}
+                        aria-label={'Refresh'}
+                        icon={<IconRefresh />}
+                        loading={refreshing}
+                        onClick={() =>
+                            refresh(undefined, {
+                                onError: () =>
+                                    toast.add({
+                                        title: 'Couldn’t refresh the catalogue.',
+                                        type: 'error',
+                                    }),
+                            })
+                        }
+                    />
                 </SheetHeader>
-
-                <div className={'flex justify-end'}>
-                    <Button variant={'outline'} onClick={() => void refetch()}>
-                        <IconRefresh className={'size-4'} /> Refresh
-                    </Button>
-                </div>
 
                 {isError ? (
                     <Card>
@@ -136,28 +169,83 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         </CardContent>
                     </Card>
                 ) : (
-                    catalog.groups.map((group: RegistryGroup) => (
-                        <Card key={group.slug}>
-                            <CardHeader>
-                                <CardTitle>{group.name}</CardTitle>
-                            </CardHeader>
-                            <CardContent variant={'rows'}>
-                                {group.templates.map(template => (
-                                    <CatalogRow
-                                        key={template.slug}
-                                        template={template}
-                                        busy={
-                                            isPending &&
-                                            variables?.slug === template.slug
-                                        }
-                                        onImport={() =>
-                                            void mutateAsync(template)
-                                        }
-                                    />
+                    <Card>
+                        <Table variant={'tray'}>
+                            <caption className={'sr-only'}>
+                                Images in this catalogue
+                            </caption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className={'w-full'}>
+                                        Image
+                                    </TableHead>
+                                    <TableHead className={'max-sm:hidden'}>
+                                        Built
+                                    </TableHead>
+                                    <TableHead
+                                        className={'text-right max-sm:hidden'}
+                                    >
+                                        Download
+                                    </TableHead>
+                                    <TableHead
+                                        className={'text-right max-sm:hidden'}
+                                    >
+                                        Disk
+                                    </TableHead>
+                                    <TableHead>
+                                        <span className={'sr-only'}>
+                                            Status
+                                        </span>
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {catalog.groups.map((group: RegistryGroup) => (
+                                    <Fragment key={group.slug}>
+                                        <TableRow>
+                                            <TableCell
+                                                colSpan={5}
+                                                className={
+                                                    'bg-panel! text-hint h-9 py-0 font-medium'
+                                                }
+                                            >
+                                                <span
+                                                    className={
+                                                        'flex items-center gap-2'
+                                                    }
+                                                >
+                                                    <ImageGroupMark
+                                                        icon={iconFor(
+                                                            group.slug
+                                                        )}
+                                                    />
+                                                    {group.name}
+                                                </span>
+                                            </TableCell>
+                                        </TableRow>
+                                        {newestFirst(group.templates).map(
+                                            template => (
+                                                <CatalogRow
+                                                    key={template.slug}
+                                                    template={template}
+                                                    busy={
+                                                        isPending &&
+                                                        variables?.slug ===
+                                                            template.slug
+                                                    }
+                                                    onImport={() =>
+                                                        void mutateAsync(
+                                                            template
+                                                        )
+                                                    }
+                                                />
+                                            )
+                                        )}
+                                    </Fragment>
                                 ))}
-                            </CardContent>
-                        </Card>
-                    ))
+                            </TableBody>
+                        </Table>
+                    </Card>
                 )}
             </SheetContent>
         </Sheet>
@@ -172,56 +260,70 @@ const CatalogRow = ({
     template: RegistryTemplate
     busy: boolean
     onImport: () => void
-}) => (
-    <div className={'flex min-h-14 items-center gap-3 py-2 pr-2 pl-4'}>
-        <ImageGroupMark icon={iconFor(template.groupSlug)} />
-        <div className={'flex min-w-0 grow flex-col'}>
-            <span className={'flex min-w-0 items-center gap-1.5'}>
-                <span className={'text-foreground truncate font-medium'}>
-                    {template.display}
-                </span>
-                {template.status === RegistryImportStatus.IMPORTED && (
-                    <Tag>Imported</Tag>
-                )}
-                {template.status === RegistryImportStatus.UPDATE_AVAILABLE && (
-                    <Badge variant={'info'}>Rebuilt</Badge>
-                )}
-            </span>
-            <span className={'text-hint text-muted-foreground'}>
-                {/* The build date, not a version: the catalogue publishes no
-                    version, and the number beside an imported entry is the
-                    panel's own count of the builds it holds. Each fact keeps
-                    to one line, so a wrap falls between them. */}
-                {[
-                    `Built ${format(new Date(template.builtAt), 'd MMM yyyy')}`,
-                    `${formatBytes(template.size)} to transfer`,
-                    `${formatBytes(template.minimumDisk)} provisioned`,
-                    template.importedVersion &&
-                        `you have build ${template.importedVersion}`,
-                ]
-                    .filter(Boolean)
-                    .map((fact, index) => (
-                        <Fragment key={index}>
-                            {index > 0 && ' · '}
-                            <span className={'whitespace-nowrap'}>{fact}</span>
-                        </Fragment>
-                    ))}
-            </span>
-        </div>
-        {template.status !== RegistryImportStatus.IMPORTED && (
-            <Button
-                size={'sm'}
-                variant={'outline'}
-                className={'shrink-0'}
-                loading={busy}
-                onClick={onImport}
+}) => {
+    const updatable = template.status === RegistryImportStatus.UPDATE_AVAILABLE
+
+    return (
+        <TableRow>
+            {/* max-w-0 lets a long name truncate instead of widening the
+                table. On a phone the three facts are dropped, so the name
+                and its action fit without scrolling sideways. */}
+            <TableCell
+                className={'w-full max-w-0 min-w-44 truncate font-medium'}
             >
-                {template.status === RegistryImportStatus.UPDATE_AVAILABLE
-                    ? 'Update'
-                    : 'Import'}
-            </Button>
-        )}
-    </div>
-)
+                {template.display}
+            </TableCell>
+            {/* The build date, not a version: the catalogue publishes no
+                version. A build newer than the imported one is marked, and
+                the other dates are inset to line up with it. */}
+            <TableCell className={'whitespace-nowrap max-sm:hidden'}>
+                {updatable ? (
+                    <StatusDot tone={'info'} strong>
+                        {builtOn(template.builtAt)}
+                    </StatusDot>
+                ) : (
+                    <span className={'text-muted-foreground pl-3.5'}>
+                        {builtOn(template.builtAt)}
+                    </span>
+                )}
+            </TableCell>
+            <TableCell
+                className={
+                    'text-muted-foreground text-right whitespace-nowrap tabular-nums max-sm:hidden'
+                }
+            >
+                {formatBytes(template.size)}
+            </TableCell>
+            <TableCell
+                className={
+                    'text-muted-foreground text-right whitespace-nowrap tabular-nums max-sm:hidden'
+                }
+            >
+                {formatBytes(template.minimumDisk)}
+            </TableCell>
+            <TableCell className={'text-center'}>
+                {template.status === RegistryImportStatus.IMPORTED ? (
+                    <span
+                        title={'Imported'}
+                        className={'text-muted-foreground flex justify-center'}
+                    >
+                        <IconCheck aria-hidden className={'size-4'} />
+                        <span className={'sr-only'}>Imported</span>
+                    </span>
+                ) : (
+                    <Button
+                        size={'sm'}
+                        variant={'outline'}
+                        className={'w-full'}
+                        loading={busy}
+                        onClick={onImport}
+                    >
+                        {updatable ? 'Update' : 'Import'}
+                    </Button>
+                )}
+            </TableCell>
+        </TableRow>
+    )
+}
 
 export default ImageCatalogSheet

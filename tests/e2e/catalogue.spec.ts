@@ -35,11 +35,9 @@ const openCatalogue = async (page: Page) => {
     return sheet
 }
 
-/** An entry's row: each catalogue group is a card whose rows are its builds. */
+/** An entry's row in the catalogue's table. */
 const row = (sheet: Locator, display: string) =>
-    sheet
-        .locator('[data-slot="card-content"] > div')
-        .filter({ hasText: display })
+    sheet.getByRole('row').filter({ hasText: display })
 
 /** Clicks Import on a catalogue row and returns what the panel made of it. */
 const importFromSheet = async (page: Page, display: string) => {
@@ -77,7 +75,7 @@ test('importing an entry once creates one version', async ({ page }) => {
         page.getByText(`Imported build ${result.version}`)
     ).toBeVisible()
 
-    // An imported entry is tagged and loses its Import button.
+    // An imported entry is checked off and loses its Import button.
     const debian = row(sheet, 'Debian 13')
     await expect(debian.getByText('Imported', { exact: true })).toBeVisible()
     await expect(debian.getByRole('button', { name: 'Import' })).toHaveCount(0)
