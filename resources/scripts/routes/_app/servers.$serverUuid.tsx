@@ -87,6 +87,7 @@ const ServerLayout = () => {
         },
         groups: [
             {
+                label: 'Server',
                 items: [
                     {
                         icon: IconLayoutGrid,

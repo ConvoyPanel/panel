@@ -8,7 +8,7 @@ const DrawerHeader = ({
     <div
         data-slot={'drawer-header'}
         // The DialogHeader stack: title over description, left-aligned.
-        className={cn('flex flex-col gap-1 p-4 text-left', className)}
+        className={cn('flex shrink-0 flex-col gap-1 p-4 text-left', className)}
         {...props}
     />
 )

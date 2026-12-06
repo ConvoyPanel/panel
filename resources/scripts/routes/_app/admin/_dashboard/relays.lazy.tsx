@@ -63,9 +63,7 @@ const Relays = () => {
                     ? `Deleting this relay stops console sessions through it for ${relay.nodesCount === 1 ? 'the node' : `the ${relay.nodesCount} nodes`} that use it.`
                     : 'Deleting this relay removes it from Convoy.',
             confirmText: 'Delete relay',
-            cancelText: 'Cancel',
             confirmButton: { variant: 'destructive' },
-            cancelButton: { variant: 'ghost' },
         })
 
         if (confirmed) remove.mutate(relay.id)

@@ -109,11 +109,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody
-                            className={
-                                'max-sm:max-h-[60vh] max-sm:overflow-y-auto'
-                            }
-                        >
+                        <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={'Name'} />
                                 <TextareaForm

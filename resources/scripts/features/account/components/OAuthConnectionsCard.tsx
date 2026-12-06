@@ -79,7 +79,6 @@ const OAuthConnectionsCard = () => {
             description: `You won't be able to sign in with ${connection.label} anymore. Check that you can sign in another way first.`,
             confirmText: 'Disconnect',
             confirmButton: { variant: 'destructive' },
-            cancelButton: { variant: 'ghost' },
         })
         if (!confirmed) return
 

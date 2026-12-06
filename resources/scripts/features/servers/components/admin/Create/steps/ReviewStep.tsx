@@ -1,3 +1,4 @@
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -13,7 +14,6 @@ import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 import { formatGib, steps } from '../form'
 import ImageMark from '../pickers/ImageMark'
-import { NodeGlyph } from '../pickers/NodePicker'
 import { describeAddressCounts, useChosen } from './use-step-summary'
 
 const ReviewCard = ({
@@ -100,7 +100,7 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                 <CardDetail label={'Hostname'}>{values.hostname}</CardDetail>
                 <CardDetail label={'Node'}>
                     {node && (
-                        <Marked mark={<NodeGlyph />}>{node.displayName}</Marked>
+                        <Marked mark={<NodeMark />}>{node.displayName}</Marked>
                     )}
                 </CardDetail>
                 <CardDetail label={'Storage'}>

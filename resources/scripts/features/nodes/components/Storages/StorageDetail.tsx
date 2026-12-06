@@ -251,7 +251,6 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                 'Deleting this backup removes it from Proxmox. Its server can no longer be restored from it.',
             confirmText: 'Delete backup',
             confirmButton: { variant: 'destructive' },
-            cancelButton: { variant: 'ghost' },
         })
 
         if (ok) {

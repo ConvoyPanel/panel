@@ -30,9 +30,7 @@ const IconOption = ({
         <ImageIconDisplay
             icon={icon}
             defaultIcon={IconStack2}
-            className={
-                'text-muted-foreground size-4 [&:not(.tabler-icon)]:fill-current'
-            }
+            className={'text-muted-foreground size-4'}
         />
         <span>{label}</span>
     </span>

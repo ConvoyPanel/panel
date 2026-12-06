@@ -64,7 +64,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>ISO Library</CardTitle>
+                <CardTitle>ISO library</CardTitle>
                 <CardDescription>
                     Mount installation media to this server’s CD/DVD drive.
                 </CardDescription>
@@ -77,7 +77,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                 ) : media.length > 0 ? (
                     <OverflowItemGroup
                         max={4}
-                        title={'ISO Library'}
+                        title={'ISO library'}
                         rows={media.map(iso => {
                             const size = byteSize(iso.size, {
                                 units: 'iec',

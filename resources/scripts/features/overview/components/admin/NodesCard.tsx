@@ -1,3 +1,4 @@
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { IconServer2 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 
@@ -82,14 +83,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
         headerClassName: 'w-[31.3%]',
         cell: node => (
             <span className={'flex min-w-0 items-center gap-2'}>
-                <span
-                    aria-hidden
-                    className={
-                        'bg-hover text-muted-foreground grid size-5 shrink-0 place-items-center rounded-[5px]'
-                    }
-                >
-                    <IconServer2 className={'size-[13px]'} stroke={1.75} />
-                </span>
+                <NodeMark />
                 <Link
                     to={'/admin/nodes/$nodeId'}
                     params={{ nodeId: String(node.id) }}

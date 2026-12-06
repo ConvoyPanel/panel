@@ -1,16 +1,21 @@
+import { serverUsageQueries as adminUsageQueries } from '@/features/servers/admin/api.ts'
 import { type TimeRange, serverQueries } from '@/features/servers/detail/api.ts'
-import type { Server } from '@/types/server'
-import { useQuery } from '@tanstack/react-query'
+import type {
+    Server,
+    ServerResources,
+    ServerTimepointData,
+} from '@/types/server'
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query'
 import byteSize from 'byte-size'
 import { format } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import type { MetricChartProps } from '@/components/ui/Chart/MetricChart.tsx'
 import {
+    type MetricChartProps,
     byteRateAxis,
     bytesAxis,
     percentAxis,
-} from '@/components/ui/Chart/axis.ts'
+} from '@/components/ui/Chart'
 
 /** The range control's labels. The API has these five presets and no others. */
 export const rangeLabels: Record<TimeRange, string> = {
@@ -129,6 +134,31 @@ interface Options {
     liveUnknown: boolean
     range: TimeRange
     size?: MetricChartProps['size']
+    /**
+     * Which API to read history and disk use from: the client one on a
+     * customer's screen, the admin one on the admin overview, where the
+     * client endpoints refuse an administrator who may only read servers.
+     */
+    source?: UsageSource
+}
+
+export type UsageSource = 'client' | 'admin'
+
+// The key's type is the only difference between the two APIs' queries, and
+// it is what keeps a union of them from reaching `useQuery`.
+type UsageQuery<T> = UseQueryOptions<T, Error, T, any>
+
+interface UsageQueries {
+    statistics: (
+        uuid: string,
+        range: TimeRange
+    ) => UsageQuery<ServerTimepointData[]>
+    resources: (uuid: string) => UsageQuery<ServerResources>
+}
+
+const usageQueries: Record<UsageSource, UsageQueries> = {
+    client: serverQueries,
+    admin: adminUsageQueries,
 }
 
 export type UsageChart = MetricChartProps & { key: string }
@@ -149,12 +179,14 @@ export const useServerUsage = ({
     liveUnknown,
     range,
     size = 'default',
+    source = 'client',
 }: Options): UsageChart[] => {
+    const queries = usageQueries[source]
     const statistics = useQuery({
-        ...serverQueries.statistics(uuid, range),
+        ...queries.statistics(uuid, range),
         refetchInterval: 60_000,
     })
-    const resources = useQuery(serverQueries.resources(uuid))
+    const resources = useQuery(queries.resources(uuid))
 
     const history = useMemo(() => {
         const points = statistics.data ?? []

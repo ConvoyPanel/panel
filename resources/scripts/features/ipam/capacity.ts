@@ -105,14 +105,3 @@ export const addressCapacity = (
  */
 export const addressCapacityReason = (view: AddressCapacityView): string =>
     view.isSparse ? 'On demand' : 'Not generated'
-
-/**
- * The "in use" figure: taken against what can ever be handed out.
- *
- * A sparse block has no denominator, so it states the count on its own rather than inventing a
- * total to divide by.
- */
-export const addressInUseLabel = (view: AddressCapacityView): string =>
-    view.usable === null
-        ? `${view.inUse.toLocaleString()} in use`
-        : `${view.inUse.toLocaleString()} of ${view.usable.toLocaleString()}`

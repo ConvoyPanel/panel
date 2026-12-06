@@ -21,7 +21,9 @@ const trayTable = [
     '[&>thead>tr>th]:h-auto [&>thead>tr>th]:pt-1.5 [&>thead>tr>th]:pb-2',
     '[&>tbody>tr>td]:bg-card',
     '[&>tbody>tr:first-child>td]:border-t [&>tbody>tr:first-child>td]:border-t-edge',
-    '[&>tbody>tr:not(:first-child)>td]:border-t',
+    // No hairline over CardTable's filler: the spare height under the last
+    // row is the card going on, not another row.
+    '[&>tbody>tr:not(:first-child):not([data-slot=table-filler])>td]:border-t',
     '[&>tbody>tr:last-child>td]:border-b [&>tbody>tr:last-child>td]:border-b-edge',
     '[&>tbody>tr>td:first-child]:border-l [&>tbody>tr>td:first-child]:border-l-edge',
     '[&>tbody>tr>td:last-child]:border-r [&>tbody>tr>td:last-child]:border-r-edge',
@@ -29,7 +31,7 @@ const trayTable = [
     '[&>tbody>tr:first-child>td:last-child]:rounded-tr-card',
     '[&>tbody>tr:last-child>td:first-child]:rounded-bl-card',
     '[&>tbody>tr:last-child>td:last-child]:rounded-br-card',
-    '[&>tbody>tr:hover>td]:bg-panel',
+    '[&>tbody>tr:not([data-slot=table-filler]):hover>td]:bg-panel',
     '[&>tbody>tr[data-state=selected]>td]:bg-[color-mix(in_srgb,var(--focus)_5%,var(--card))]',
 ].join(' ')
 

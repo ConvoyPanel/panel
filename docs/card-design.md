@@ -72,7 +72,9 @@ Every card-shaped surface is two layers:
    pads itself, `rows` for a list of rows. A `className` on a part is for layout inside it
    (`flex flex-col gap-4`), not for its padding.
 5. **Rows are divided by hairlines, not gaps.** Use `variant='rows'`; it draws the line
-   between rows. Key/value rows are 44px (`CardDetail`), table rows 48px.
+   between rows. Key/value rows are 44px (`CardDetail`), table rows 48px. The line is an
+   inset box-shadow on the row, not a border, so it adds no height: a row holding a 28px
+   control is still 44px, with no negative margin on the control.
 6. **Buttons in a tray are 28px.** The title row and the footer size any `Button` inside
    them to 28px with 13px labels, so a page-sized button cannot end up in a footer by a
    missing `size` prop. On the page, buttons are 34px.
@@ -91,12 +93,19 @@ Every card-shaped surface is two layers:
 
 A grid row stretches every tray to the tallest one. The tray is `flex-col` and
 `CardContent` is `flex-1`, so the shorter tray's card takes the extra height instead of
-leaving grey under it. In a `rows` card the rows are `flex-1` too, so they split the spare
-height evenly rather than leaving it under the last row. Nothing to opt into: use
-`variant='rows'` and put the trays in a grid.
+leaving grey under it. Nothing to opt into: use `variant='rows'` and put the trays in a
+grid.
+
+In a `rows` card the rows split the spare height evenly, but each grows by half its own
+height at most (a 44px row to 66px). What is left stays white under the last row. A
+single row beside a tall card used to become 200px with its content floating in the
+middle. `CardContent` measures the rows to do this (`useRowCap`), since a CSS cap on a
+row's height would also squeeze a row whose content is taller than the cap. A stretched
+`CardTable` does the same: its rows grow to 72px and the rest of the height is an empty
+row under them.
 
 Put two cards side by side only when they hold comparable amounts. Pairing a two-row card
-with a ten-row card gives you five-row-tall rows in the short one; stack them instead.
+with a ten-row card leaves most of the short one blank; stack them instead.
 
 ## Tables
 
@@ -139,6 +148,8 @@ What it decides:
   the tray; at 390px wide a four-column table scrolls, the page does not.
 - **`maxHeight`** caps the rows (`max-h-72` is about five) and makes the labels sticky,
   as glass, for a card that sits beside something it must not push down.
+- **`stretch`** lets the card fill a tray stretched beside a taller one. Rows grow to
+  72px at most; the rest stays white under the last row.
 - **`footer`** is text in the tray: shared facts on the left, a count on the right. An
   action goes in a `CardFooter` after the table.
 
@@ -153,7 +164,8 @@ wrap it in one.
 
 - **Toolbar** (`DataTableToolbar`, the same shape as `PageToolbar`): search at 34px on the
   left, then filters (`DataTableFacetedFilter`, a secondary button with a count), page
-  actions on the right.
+  actions on the right. Below `sm` the filters take a full-width row of their own, so
+  the search and actions keep theirs; do not add a local `basis-full` for it.
 - **Labels** in the tray, 13px muted. Sortable labels are plain text buttons with an
   arrow when sorted.
 - **Rows** 48px in the white card, hairlines between them, hover `bg-panel`.
@@ -200,8 +212,8 @@ Three shapes, for three kinds of fact (Components board, "Status"):
 
 `LinearProgressBar` is a 4px track (`bg-segment`, radius 2) with a fill. The fill is ink
 unless you give it a colour: a resource's series colour (`bg-chart-cpu`, `-memory`,
-`-disk`, `-bandwidth`), and a capacity tone when it runs hot (`bg-warning`, `bg-danger`;
-`meterIndicatorClass` in the admin overview helpers).
+`-disk`, `-bandwidth`), and `bg-danger` when it runs hot (`meterFill` in the admin
+overview helpers switches a series fill to danger at 90%).
 
 A new value retargets in 500ms ease-in-out, on the transform only. The figure beside it
 changes at once: digits snap, they do not count up. Both respect
@@ -249,26 +261,11 @@ with the `alert` scene and a Retry button.
 `IsoArt` and `buildIsoScene` draw other scenes from rounded slabs if a page needs its
 own; colours come from CSS variables on the `svg`, so dark mode follows the theme.
 
-## Statistic cards
-
-`StatisticCard` (`features/servers/components/client/Overview/`) is the number-and-label
-tile on the server overview.
-
-1. **A meter goes in the `meter` slot, not a `CardFooter`.** The footer sits in the tray,
-   under the card, apart from the number it measures. The slot draws the bar in a rail at
-   the bottom of the white card, the same height on every tile whether or not it is used,
-   so a row of tiles lines up.
-2. **Only draw a meter when there is a real ratio.**
-3. **The value slot holds a number.** When the preferred figure is unavailable, fall back
-   to one you do have and say so in the muted line under it.
-
-Every tile in a statistic row uses `StatisticCard`; a plain card between two tiles will
-not line up with them.
-
 ## Forms in cards
 
-- Group fields with `FieldGroup`, which owns the vertical rhythm. Do not hand-space fields
-  with `space-y-*`. Multi-column rows are `grid grid-cols-2 gap-3` inside the group.
+- Group fields with `FieldGroup`, which owns the vertical rhythm: 16px between fields.
+  Do not hand-space fields with `space-y-*`. Multi-column rows are
+  `grid grid-cols-2 gap-3` inside the group.
 - Mixing a field group with something else (an inline notice, a preview, a second group):
   `CardContent className='flex flex-col gap-4'`.
 - The primary action goes in the `CardFooter`; header-level actions go in `CardAction`.
@@ -341,6 +338,13 @@ A few deliberate choices that are easy to mistake for drift:
   (`getInitialValueInEffect: false`); otherwise a desktop Dialog mounts as a Drawer for a
   frame and remounts. Use `ResponsiveDialogBody` and `ResponsiveDialogFooter` rather than
   branching classes at the call site.
+- Cancel and Close in a dialog footer are `ghost`; the confirming action carries the
+  weight. `ConfirmDialog` (`useConfirmationStore().confirm`) does this by default, so do
+  not pass `cancelButton: { variant: 'ghost' }`.
+- On a phone `ResponsiveDialog` is a Drawer capped at the viewport height less 6rem.
+  The header and footer stay put and `ResponsiveDialogBody` scrolls; a form around the
+  body and footer is made a flex column so this holds through it. Do not add a local
+  `max-h-*`/`overflow-y-auto` to the body.
 - `TabsList` keeps `activateOnFocus` off: arrow keys move focus, Enter or Space
   activates, so moving past a tab cannot trigger its side effects (the passkey tab starts
   a WebAuthn ceremony).
@@ -349,9 +353,12 @@ A few deliberate choices that are easy to mistake for drift:
 
 ## Auth screens
 
-The auth screens use the same tray as every other card, at `sm:w-96`: the card holds two
-fields and a button, and more width is dead space. The login footer holds the submit and
-the passkey button, nothing else; providers sit above the fields, so an account that signs
-in through one does not read past a form it can never submit. Two earlier attempts at a
+The auth screens use the same tray as every other card, at `sm:w-96`, under the Convoy
+wordmark: the card holds two fields and a button, and more width is dead space. The
+title ("Sign in") is the tray's title row, as an `h1`. The submit is a full-width 34px
+button at the bottom of the white card, since it is the page's one primary; the tray
+footer holds only the ghost passkey button. Providers sit above the fields, so an
+account that signs in through one does not read past a form it can never submit. Two
+earlier attempts at a
 separate auth style (an underline-only input, a mono label and display title) were removed
 because the screens stopped reading as the same app; do not reintroduce them.

@@ -23,12 +23,14 @@ const PageToolbar = ({
         className={cn('flex flex-wrap items-center gap-3', className)}
         {...props}
     >
-        {/* Hidden when empty, so actions that wrap on a narrow screen do not
-            leave a blank line above them. */}
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden'>
+        {/* On a phone the filters take a row of their own and the actions
+            wrap under them, so a search field is never squeezed beside a
+            button with its placeholder cut off. Either group is hidden when
+            empty, so it never wraps onto a blank line of its own. */}
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden max-sm:basis-full'>
             {children}
         </div>
-        <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2'>
+        <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden'>
             {actions}
         </div>
     </div>

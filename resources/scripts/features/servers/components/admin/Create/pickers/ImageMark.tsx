@@ -39,7 +39,7 @@ const ImageMark = ({ icon, name, size = 'md', className }: Props) => (
     <span
         aria-hidden
         className={cn(
-            'grid shrink-0 place-items-center leading-none font-medium [&_svg:not([fill])]:fill-current',
+            'grid shrink-0 place-items-center leading-none font-medium',
             sizes[size],
             icon ? tones[icon] : 'bg-hover text-muted-foreground',
             className

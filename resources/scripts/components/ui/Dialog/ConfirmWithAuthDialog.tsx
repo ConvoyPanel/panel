@@ -74,7 +74,7 @@ const ConfirmWithAuthDialog = <T,>({
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         loading={state.loading}

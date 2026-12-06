@@ -68,7 +68,6 @@ function IsoLibrary() {
                 'Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.',
             confirmText: 'Delete ISO',
             confirmButton: { variant: 'destructive' },
-            cancelButton: { variant: 'ghost' },
         })
 
         if (!ok) return

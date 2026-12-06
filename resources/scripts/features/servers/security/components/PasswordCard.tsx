@@ -78,7 +78,7 @@ const PasswordCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Root Password</CardTitle>
+                <CardTitle>Root password</CardTitle>
                 <CardDescription>
                     Set a new password for the server’s default user. Applied on
                     the next boot via cloud-init.

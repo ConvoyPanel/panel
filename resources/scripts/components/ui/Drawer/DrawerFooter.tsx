@@ -14,7 +14,10 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
 const DrawerFooter = ({ className, secondary, children, ...props }: Props) => (
     <div
         data-slot={'drawer-footer'}
-        className={cn('mt-auto flex flex-col-reverse gap-2 p-4', className)}
+        className={cn(
+            'mt-auto flex shrink-0 flex-col-reverse gap-2 p-4',
+            className
+        )}
         {...props}
     >
         {secondary && (

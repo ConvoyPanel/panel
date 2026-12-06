@@ -96,9 +96,10 @@ const specifications = (server: Server): Specification[] => [
  * with what an administrator works from: where it runs, who owns it and how
  * Proxmox and integrations know it.
  *
- * Usage history and addresses are read through the client API, which lets an
- * administrator who manages servers through; for one who can only read them
- * those requests are refused and the trays say so or stay out.
+ * Usage history and disk use come from the admin API. Addresses have no
+ * admin endpoint, so they are still read through the client API, which
+ * refuses an administrator without servers.manage; the Addresses tray then
+ * stays out rather than showing an error.
  */
 const ServerDetailOverview = ({ serverId }: Props) => {
     const { data: server } = useServer(serverId)
@@ -110,6 +111,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
         enabled: !!server?.uuid && isReady,
         refetchInterval: 2_000,
     })
+    // No admin endpoint lists a server's addresses (see above).
     const { data: addresses, isError: addressesFailed } = useQuery({
         ...clientServerQueries.addresses(server?.uuid ?? ''),
         enabled: !!server?.uuid && isReady,
@@ -150,6 +152,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
 
             {server && isReady && (
                 <UsageCard
+                    source={'admin'}
                     uuid={server.uuid}
                     server={server}
                     live={state.data}

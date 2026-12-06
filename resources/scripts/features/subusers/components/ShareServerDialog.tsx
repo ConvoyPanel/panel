@@ -158,7 +158,7 @@ const ShareServerDialog = ({ server }: Props) => {
                                     <ResponsiveDialogClose
                                         render={
                                             <Button
-                                                variant={'outline'}
+                                                variant={'ghost'}
                                                 type={'button'}
                                             >
                                                 Cancel

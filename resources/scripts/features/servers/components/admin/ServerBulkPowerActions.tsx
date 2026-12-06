@@ -26,7 +26,7 @@ const sendPowerCommandRoute =
 const labels: Record<PowerAction, string> = {
     start: 'Start',
     restart: 'Restart',
-    shutdown: 'Shutdown',
+    shutdown: 'Shut down',
     kill: 'Kill',
 }
 
@@ -45,7 +45,11 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
     const run = async (action: PowerAction) => {
         const confirmed = await confirm({
             title: `${labels[action]} ${servers.length} server(s)?`,
-            description: `This will ${action} every selected server.`,
+            description: `This will ${labels[action].toLowerCase()} every selected server.`,
+            confirmText: labels[action],
+            ...(action === 'kill' && {
+                confirmButton: { variant: 'destructive' },
+            }),
         })
         setTimeout(() => {
             document.body.style.pointerEvents = 'auto'

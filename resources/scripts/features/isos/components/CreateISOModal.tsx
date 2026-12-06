@@ -171,7 +171,6 @@ const CreateISOModal = () => {
                                         <Input
                                             type={'file'}
                                             accept={'.iso'}
-                                            className={'py-1.5'}
                                             disabled={uploading}
                                             onChange={event => {
                                                 const file =

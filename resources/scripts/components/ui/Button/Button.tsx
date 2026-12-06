@@ -154,9 +154,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
         return (
             <Comp
-                // nova keys its group/joining selectors off `[data-slot]`
-                // (see ButtonGroup): without this they compile and then match
-                // nothing, which is silent rather than loud.
+                // The tray keys its 28px sizing off `[data-slot]` (Card/tray.ts,
+                // CardFooter, CardAction): without this those selectors compile
+                // and then match nothing, which is silent rather than loud.
                 data-slot={'button'}
                 data-icon-start={iconStart || undefined}
                 aria-busy={loading || undefined}

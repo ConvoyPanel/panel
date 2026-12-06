@@ -1,6 +1,6 @@
 import { cn } from '@/utils'
 import { clsx } from 'clsx'
-import { Key, ReactNode } from 'react'
+import { Key, ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 import {
     CardContent,
@@ -96,10 +96,73 @@ interface Props<T> {
     /**
      * Fill the tray's height when a grid row stretches it beside a taller
      * card: the rows share out the spare height, as `CardContent
-     * variant='rows'` does, instead of leaving grey under the table.
+     * variant='rows'` does, instead of leaving grey under the table. A row
+     * grows to 72px at most (1.5 times its 48px); past that the rest stays
+     * white under the last row.
      */
     stretch?: boolean
     className?: string
+}
+
+/** A stretched row grows to 1.5 times its 48px and no further. */
+const GROWN_ROW = 72
+
+/**
+ * The least spare height worth a white space of its own under the rows: it
+ * carries the card's 8px bottom corners. Less than that the rows take too.
+ * The filler appears at 12px and goes at 8px, so a pixel of rounding cannot
+ * flip it back and forth.
+ */
+const SPARE_ON = 12
+const SPARE_OFF = 8
+
+/**
+ * Whether a stretched table's rows have reached their cap, so the rest of the
+ * spare height goes to an empty row under them.
+ *
+ * A table cannot cap its rows in CSS: it hands spare height to its rows with
+ * no notion of a maximum, and `max-height` on a row does nothing. So the
+ * table measures itself whenever its box changes size. Uncapped, the rows
+ * share the spare height and the first one says whether they passed the cap;
+ * capped, the rows are 72px and the filler's height says whether there is
+ * still enough left over for it.
+ */
+const useCappedRows = (enabled: boolean, rowCount: number) => {
+    const tableRef = useRef<HTMLTableElement>(null)
+    const [capped, setCapped] = useState(false)
+
+    useLayoutEffect(() => {
+        const table = tableRef.current
+        const container = table?.parentElement
+
+        if (!enabled || !table || !container || rowCount === 0) {
+            setCapped(false)
+
+            return
+        }
+
+        const measure = () => {
+            const body = table.tBodies[0]
+            const filler = body?.querySelector<HTMLElement>(
+                '[data-slot=table-filler]'
+            )
+
+            if (filler) {
+                setCapped(filler.offsetHeight >= SPARE_OFF)
+            } else if (body?.rows[0]) {
+                setCapped(
+                    body.rows[0].offsetHeight > GROWN_ROW + SPARE_ON / rowCount
+                )
+            }
+        }
+
+        const observer = new ResizeObserver(measure)
+        observer.observe(container)
+
+        return () => observer.disconnect()
+    }, [enabled, rowCount, capped])
+
+    return { tableRef, capped: enabled && capped }
 }
 
 const CardTable = <T,>({
@@ -131,6 +194,8 @@ const CardTable = <T,>({
 
     const footerStrip = footer && <CardFooter>{footer}</CardFooter>
 
+    const { tableRef, capped } = useCappedRows(stretch, rows.length)
+
     if (rows.length === 0 && empty) {
         return (
             <>
@@ -150,6 +215,7 @@ const CardTable = <T,>({
     return (
         <>
             <Table
+                ref={tableRef}
                 variant={'tray'}
                 // A title row is the tray's 36px title row: 8px above the
                 // title rather than the label row's 6px.
@@ -214,6 +280,7 @@ const CardTable = <T,>({
                                         width(index),
                                         column.align === 'right' &&
                                             'text-right',
+                                        capped && 'h-[4.5rem]',
                                         column.className
                                     )}
                                 >
@@ -225,6 +292,16 @@ const CardTable = <T,>({
                             {fill < 0 && <td className={'w-full'} />}
                         </TableRow>
                     ))}
+                    {/* The spare height past the rows' cap: the card goes on
+                        under the last row, its edge and corners drawn here. */}
+                    {capped && (
+                        <tr aria-hidden data-slot={'table-filler'}>
+                            <td
+                                colSpan={columns.length + (fill < 0 ? 1 : 0)}
+                                className={'pointer-events-none p-0'}
+                            />
+                        </tr>
+                    )}
                 </TableBody>
             </Table>
             {footerStrip}

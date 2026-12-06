@@ -109,7 +109,7 @@ const RelayForm = ({
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
                         render={
-                            <Button variant={'outline'} type={'button'}>
+                            <Button variant={'ghost'} type={'button'}>
                                 Cancel
                             </Button>
                         }
@@ -145,9 +145,14 @@ const RelayInstall = ({ relayId }: { relayId: number }) => {
                 />
             </Card>
             <ResponsiveDialogFooter className={'mt-2'}>
+                {/* Close is a dialog's quiet way out; Done, once the relay
+                    has enrolled, is the one thing left to do. */}
                 <ResponsiveDialogClose
                     render={
-                        <Button variant={'outline'} type={'button'}>
+                        <Button
+                            variant={enrolled ? 'default' : 'ghost'}
+                            type={'button'}
+                        >
                             {enrolled ? 'Done' : 'Close'}
                         </Button>
                     }

@@ -6,6 +6,8 @@ import {
 import PowerButtons, {
     KillMenuItem,
     type PowerAction,
+    PowerMenuItems,
+    phonePowerActions,
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import {
@@ -14,6 +16,7 @@ import {
     useServerState,
 } from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
+import { cn } from '@/utils'
 import {
     IconDots,
     IconExternalLink,
@@ -45,7 +48,8 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
 /**
  * The overview's actions, on the row under the heading: Open console (the
  * page's one primary), Restart and Shut down (Start once it has stopped), and
- * a ⋯ menu with the other ways into the console and Kill. Anything the account
+ * a ⋯ menu with the other ways into the console and Kill. On a phone Restart
+ * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
  * may not do on this server is left out rather than disabled.
  */
 const Toolbar = () => {
@@ -80,15 +84,18 @@ const Toolbar = () => {
 
     const powerState = isUnknown ? undefined : state?.powerState
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
-    const canConsole = can('console.session')
-    const hasMenu = canConsole || allowed('kill')
+    const canConsole = can('console.session') && !!server
+    const canKill = allowed('kill')
+    const phonePower = phonePowerActions(powerState, allowed).length > 0
+    // Wider than a phone the menu holds only the console links and Kill.
+    const desktopMenu = canConsole || canKill
 
     return (
         <>
             <PageToolbar
                 actions={
                     <>
-                        {canConsole && (
+                        {can('console.session') && (
                             <Button disabled={!server} onClick={launcher.open}>
                                 <IconTerminal2 />
                                 Open console
@@ -100,12 +107,15 @@ const Toolbar = () => {
                             allowed={allowed}
                             onAction={onAction}
                         />
-                        {hasMenu && (
+                        {(desktopMenu || phonePower) && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant={'ghost'}
                                         size={'icon'}
+                                        className={cn(
+                                            !desktopMenu && 'sm:hidden'
+                                        )}
                                         aria-label={'More actions'}
                                     >
                                         <IconDots />
@@ -145,10 +155,25 @@ const Toolbar = () => {
                                             </DropdownMenuItem>
                                         </>
                                     )}
-                                    {canConsole && allowed('kill') && (
-                                        <DropdownMenuSeparator />
+                                    {canConsole && phonePower && (
+                                        <DropdownMenuSeparator
+                                            className={'sm:hidden'}
+                                        />
                                     )}
-                                    {allowed('kill') && (
+                                    <PowerMenuItems
+                                        powerState={powerState}
+                                        busy={busy}
+                                        allowed={allowed}
+                                        onAction={onAction}
+                                    />
+                                    {canKill && (canConsole || phonePower) && (
+                                        <DropdownMenuSeparator
+                                            className={cn(
+                                                !canConsole && 'sm:hidden'
+                                            )}
+                                        />
+                                    )}
+                                    {canKill && (
                                         <KillMenuItem
                                             powerState={powerState}
                                             busy={busy}

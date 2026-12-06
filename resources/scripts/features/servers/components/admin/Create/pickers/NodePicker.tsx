@@ -1,7 +1,7 @@
 import { useNodes } from '@/features/nodes/api.ts'
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { Node } from '@/types/node.ts'
-import { cn } from '@/utils'
-import { IconCheck, IconServer2 } from '@tabler/icons-react'
+import { IconCheck } from '@tabler/icons-react'
 import { ReactNode, useCallback, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -33,21 +33,6 @@ import PickerTrigger from './PickerTrigger'
 
 /** Every node the picker can offer. The list endpoint caps a page at 100. */
 export const useNodeOptions = () => useNodes({ perPage: 100 })
-
-/** A node's glyph on a neutral tile (Components board, "Node"). */
-export const NodeGlyph = ({ size = 'sm' }: { size?: 'sm' | 'md' }) => (
-    <span
-        aria-hidden
-        className={cn(
-            'bg-hover text-muted-foreground grid shrink-0 place-items-center',
-            size === 'md'
-                ? 'rounded-tile size-6 [&_svg]:size-[15px]'
-                : 'size-5 rounded-[5px] [&_svg]:size-[13px]'
-        )}
-    >
-        <IconServer2 stroke={1.75} />
-    </span>
-)
 
 /** A node's tags as outlined pills, beside its name. */
 export const NodeTags = ({
@@ -117,7 +102,7 @@ export const NodeList = ({
                     ]}
                     onSelect={() => onPick(node)}
                 >
-                    <NodeGlyph />
+                    <NodeMark />
                     <span className={'truncate font-medium'}>
                         {node.displayName}
                     </span>
@@ -206,7 +191,7 @@ const NodePicker = () => {
                                         ref={field.ref}
                                         onBlur={field.onBlur}
                                         mark={
-                                            selected ? <NodeGlyph /> : undefined
+                                            selected ? <NodeMark /> : undefined
                                         }
                                         title={
                                             selected ? (

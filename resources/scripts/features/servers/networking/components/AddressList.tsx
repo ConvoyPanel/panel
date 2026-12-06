@@ -20,9 +20,7 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
  * keeps the nameservers form beside it from being pushed down the page belongs
  * to the component rather than to this file.
  *
- * Three rules keep the rows short, and they are the same ones the overview card
- * (`AddressRows`) applies — the two differ in what they hold, not in how a row
- * is written:
+ * Three rules keep the rows short:
  *
  *  - A fact every address shares is said once, under the list, and its column
  *    disappears: a server handed a run of addresses off one block would

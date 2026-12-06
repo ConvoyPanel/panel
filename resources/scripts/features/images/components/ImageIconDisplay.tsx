@@ -14,6 +14,11 @@ import IconBrandCentos from '@/components/ui/Icons/IconBrandCentos'
 import IconBrandFedora from '@/components/ui/Icons/IconBrandFedora'
 import IconBrandRockyLinux from '@/components/ui/Icons/IconBrandRockyLinux'
 
+/**
+ * Tabler's marks are strokes and the brand marks in `components/ui/Icons` are
+ * fills; both draw in `currentColor`, so a mark takes its colour from the
+ * text around it in either theme.
+ */
 export const ImageIconMap: Record<ImageIcon, ElementType> = {
     [ImageIcon.UBUNTU]: IconBrandUbuntu,
     [ImageIcon.DEBIAN]: IconBrandDebian,

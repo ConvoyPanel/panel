@@ -28,7 +28,16 @@ const DrawerContent = ({
                     // DialogContent carries it: Base UI moves focus to the
                     // popup when it opens, and without this the browser draws
                     // its own focus ring around the entire sheet.
-                    'rounded-t-dialog bg-popover text-popover-foreground shadow-dialog fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col text-sm outline-none',
+                    'rounded-t-dialog bg-popover text-popover-foreground shadow-dialog fixed inset-x-0 bottom-0 z-50 flex h-auto flex-col text-sm outline-none',
+                    // Never taller than the screen less a 6rem strip of scrim:
+                    // the header and footer stay put and the body scrolls
+                    // (`ResponsiveDialogBody`, straight inside or inside the
+                    // form that wraps it). Base UI still closes on a swipe
+                    // down once the body is scrolled to its top.
+                    'max-h-[calc(100dvh-6rem)]',
+                    '[&>form]:flex [&>form]:min-h-0 [&>form]:flex-col',
+                    '[&>[data-slot=responsive-dialog-body]]:min-h-0 [&>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>[data-slot=responsive-dialog-body]]:overscroll-contain',
+                    '[&>form>[data-slot=responsive-dialog-body]]:min-h-0 [&>form>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>form>[data-slot=responsive-dialog-body]]:overscroll-contain',
                     // Depth cue for nested drawers, the drawer-side counterpart
                     // of DialogContent's offset/scale/tint. Base UI hides a
                     // nested drawer's backdrop exactly like a nested dialog's, so

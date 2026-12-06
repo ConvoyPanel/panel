@@ -4,12 +4,13 @@ import {
 } from '@/features/anchors/api'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
 import { nodeQueries, tagsSchema, useNodeTags } from '@/features/nodes/api.ts'
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import type { Node } from '@/types/node.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconArrowRight, IconServer2 } from '@tabler/icons-react'
+import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -53,14 +54,7 @@ const EnrolledNode = ({ node }: { node: Node }) => {
                 }
             >
                 <span className={'flex min-w-0 items-center gap-3'}>
-                    <span
-                        aria-hidden
-                        className={
-                            'bg-hover text-muted-foreground rounded-control grid size-8 shrink-0 place-items-center'
-                        }
-                    >
-                        <IconServer2 className={'size-4'} />
-                    </span>
+                    <NodeMark size={'lg'} />
                     <span className={'flex min-w-0 flex-col'}>
                         <span
                             className={'text-foreground truncate font-medium'}

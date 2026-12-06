@@ -66,7 +66,6 @@ const SessionListCard = () => {
             description: `${session.device} is signed out right away.`,
             confirmText: 'Revoke',
             confirmButton: { variant: 'destructive' },
-            cancelButton: { variant: 'ghost' },
         })
         if (!confirmed) return
 

@@ -1,5 +1,6 @@
 import {
     type LiveUsage,
+    type UsageSource,
     rangeLabels,
     useHeldValue,
     useServerUsage,
@@ -15,8 +16,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
-import ChartGrid from '@/components/ui/Chart/ChartGrid.tsx'
-import MetricChart from '@/components/ui/Chart/MetricChart.tsx'
+import { ChartGrid, MetricChart } from '@/components/ui/Chart'
 import {
     SegmentedControl,
     SegmentedControlItem,
@@ -31,6 +31,8 @@ interface Props {
     ranges?: TimeRange[]
     size?: 'default' | 'lg'
     columns?: 1 | 2
+    /** `admin` on the admin overview (see `useServerUsage`). */
+    source?: UsageSource
 }
 
 /**
@@ -46,6 +48,7 @@ const UsageCard = ({
     ranges = ['hour', 'day', 'week'],
     size = 'default',
     columns = 2,
+    source,
 }: Props) => {
     const [range, setRange] = useState<TimeRange>(ranges[0])
 
@@ -58,6 +61,7 @@ const UsageCard = ({
         liveUnknown,
         range,
         size,
+        source,
     })
 
     return (

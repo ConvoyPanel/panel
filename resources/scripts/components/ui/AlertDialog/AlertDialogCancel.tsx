@@ -16,7 +16,7 @@ const AlertDialogCancel = forwardRef<
         className={
             asChild
                 ? className
-                : cn(buttonVariants({ variant: 'outline' }), className)
+                : cn(buttonVariants({ variant: 'ghost' }), className)
         }
         {...props}
     />

@@ -4,9 +4,21 @@ import {
     overagePenaltyPayload,
     refineOveragePenalty,
 } from '@/features/bandwidth/overage-penalty.ts'
-import type { PaginatedServers, Server } from '@/types/server'
+import type {
+    ConsolidatorFn,
+    TimeRange,
+} from '@/features/servers/detail/api.ts'
+import { rawDataToServerResources } from '@/features/servers/transforms'
+import type {
+    PaginatedServers,
+    Server,
+    ServerResources,
+    ServerTimepointData,
+} from '@/types/server'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/ResourceController'
+import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/StatisticController'
 import {
     keepPreviousData,
     queryOptions,
@@ -17,7 +29,10 @@ import { z } from 'zod'
 
 import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
 import { queryClient } from '@/lib/query-client.ts'
-import { rawDataToServer } from '@/lib/transformers/server.ts'
+import {
+    rawDataToServer,
+    rawDataToServerTimepointData,
+} from '@/lib/transformers/server.ts'
 
 export type ServerQueryParams = QueryBuilderParams<
     '*' | 'name' | 'hostname' | 'node_id' | 'user_id'
@@ -258,6 +273,55 @@ export const serverQueries = {
             queryKey: [...serverQueries.details(), id] as const,
             queryFn: () => getServer(id!),
             enabled: id != null,
+        }),
+}
+
+const statisticsRoute =
+    StatisticController['/api/admin/servers/{server}/statistics']
+const resourcesRoute =
+    ResourceController['/api/admin/servers/{server}/resources']
+
+/**
+ * A server's usage history and disk use through the admin API, for the admin
+ * overview's Usage tray. The client endpoints serve the same data but refuse
+ * an administrator who may only read servers. Same signatures as the client
+ * `serverQueries.statistics` and `.resources`, so the tray takes either.
+ */
+export const serverUsageQueries = {
+    statistics: (
+        uuid: string,
+        from: TimeRange,
+        consolidator: ConsolidatorFn = 'AVERAGE'
+    ) =>
+        queryOptions({
+            queryKey: [
+                ...serverQueries.all(),
+                uuid,
+                'statistics',
+                from,
+                consolidator,
+            ] as const,
+            queryFn: async (): Promise<ServerTimepointData[]> => {
+                const { data } = await apiFetch<DataResponse<unknown[]>>(
+                    statisticsRoute(uuid),
+                    { params: { from, consolidator } }
+                )
+
+                return data.map(rawDataToServerTimepointData)
+            },
+        }),
+    resources: (uuid: string) =>
+        queryOptions({
+            queryKey: [...serverQueries.all(), uuid, 'resources'] as const,
+            queryFn: async (): Promise<ServerResources> =>
+                rawDataToServerResources(
+                    (
+                        await apiFetch<DataResponse<unknown>>(
+                            resourcesRoute(uuid)
+                        )
+                    ).data
+                ),
+            refetchInterval: 60000,
         }),
 }
 

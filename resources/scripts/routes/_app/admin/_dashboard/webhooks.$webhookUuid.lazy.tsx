@@ -308,10 +308,7 @@ const WebhookDetail = () => {
                 </div>
             </div>
 
-            {/* On a phone the filters take their own row and the actions
-                wrap under them, instead of squeezing beside each other. */}
             <PageToolbar
-                className={'max-sm:[&>div:first-child]:basis-full'}
                 actions={
                     <>
                         {testButton}

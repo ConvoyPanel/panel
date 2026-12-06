@@ -81,13 +81,10 @@ const AddressesCard = ({ addresses }: Props) => {
                             <span className={'text-muted-foreground'}>
                                 {row.kind}
                             </span>
-                            {/* -my-1: the 28px button and the row's 8px
-                                padding would make a divided row 45px. */}
                             <CopyButton
                                 value={row.ip}
                                 label={`${row.kind.toLowerCase()} address`}
                                 tone={'ghost'}
-                                className={'-my-1'}
                             />
                         </CardRow>
                     ))

@@ -100,7 +100,8 @@ const DataTableToolbar = <TData,>({
 
     return (
         <div className='flex flex-wrap items-center gap-3'>
-            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3'>
+            {/* PageToolbar's filter group: a row of its own on a phone. */}
+            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden max-sm:basis-full'>
                 {searchable && (
                     <SearchInput
                         value={table.getState().globalFilter ?? ''}

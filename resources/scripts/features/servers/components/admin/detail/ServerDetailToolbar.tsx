@@ -3,6 +3,8 @@ import MigrateServerModal from '@/features/servers/components/admin/detail/Migra
 import PowerButtons, {
     KillMenuItem,
     type PowerAction,
+    PowerMenuItems,
+    phonePowerActions,
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import {
@@ -10,6 +12,7 @@ import {
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
 import type { Server } from '@/types/server.ts'
+import { cn } from '@/utils'
 import { IconDots, IconFlagOff } from '@tabler/icons-react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
@@ -40,7 +43,8 @@ interface Props {
 
 /**
  * The admin overview's actions, under the heading: Migrate, Restart and Shut
- * down (Start once stopped), and a ⋯ menu with Clear flag and Kill.
+ * down (Start once stopped), and a ⋯ menu with Clear flag and Kill. On a
+ * phone Restart and Shut down are in the ⋯ menu too, so the row fits.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const confirm = useConfirmationStore(store => store.confirm)
@@ -73,6 +77,8 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const busy =
         state?.pendingPowerAction?.command ??
         (power.isPending ? power.variables : undefined)
+    const flagged = !!server.flaggedAt
+    const phonePower = phonePowerActions(powerState, () => true).length > 0
 
     return (
         <PageToolbar
@@ -96,17 +102,30 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align={'end'} className={'w-48'}>
-                            {server.flaggedAt && (
-                                <>
-                                    <DropdownMenuItem
-                                        disabled={unflag.isPending}
-                                        onClick={clearFlag}
-                                    >
-                                        <IconFlagOff />
-                                        Clear flag
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                </>
+                            {flagged && (
+                                <DropdownMenuItem
+                                    disabled={unflag.isPending}
+                                    onClick={clearFlag}
+                                >
+                                    <IconFlagOff />
+                                    Clear flag
+                                </DropdownMenuItem>
+                            )}
+                            {flagged && phonePower && (
+                                <DropdownMenuSeparator
+                                    className={'sm:hidden'}
+                                />
+                            )}
+                            <PowerMenuItems
+                                powerState={powerState}
+                                busy={busy}
+                                allowed={() => true}
+                                onAction={onAction}
+                            />
+                            {(flagged || phonePower) && (
+                                <DropdownMenuSeparator
+                                    className={cn(!flagged && 'sm:hidden')}
+                                />
                             )}
                             <KillMenuItem
                                 powerState={powerState}

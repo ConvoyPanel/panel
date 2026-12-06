@@ -356,7 +356,7 @@ const MigrateServerModal = ({ server }: Props) => {
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
                         render={
-                            <Button variant={'outline'} type={'button'}>
+                            <Button variant={'ghost'} type={'button'}>
                                 Cancel
                             </Button>
                         }

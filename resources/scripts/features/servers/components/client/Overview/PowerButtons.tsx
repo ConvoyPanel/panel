@@ -1,4 +1,8 @@
-import { IconPlayerStop } from '@tabler/icons-react'
+import {
+    IconPlayerStop,
+    IconPower,
+    IconRotateClockwise,
+} from '@tabler/icons-react'
 
 import type { ConfirmOptions } from '@/components/ui/AlertDialog/ConfirmDialog.types.ts'
 import { Button } from '@/components/ui/Button'
@@ -51,6 +55,9 @@ interface Props {
  * has stopped. The button for the action in flight says so (Restart becomes
  * Restarting) and the rest wait until it clears. Kill is not here: it goes in
  * the page's ⋯ menu as `KillMenuItem`.
+ *
+ * Below `sm` Restart and Shut down move into the ⋯ menu (`PowerMenuItems`) so
+ * the toolbar fits on one row; Start stays a button.
  */
 const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
     if (powerState === 'stopped') {
@@ -75,6 +82,7 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
             {allowed('restart') && (
                 <Button
                     variant={'outline'}
+                    className={'max-sm:hidden'}
                     holdWidth={false}
                     loading={busy === 'restart'}
                     pendingLabel={'Restarting'}
@@ -87,6 +95,7 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
             {allowed('shutdown') && (
                 <Button
                     variant={'outline'}
+                    className={'max-sm:hidden'}
                     holdWidth={false}
                     loading={busy === 'shutdown'}
                     pendingLabel={'Shutting down'}
@@ -99,6 +108,54 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
         </>
     )
 }
+
+/** The actions `PowerMenuItems` shows on a phone: none once stopped. */
+export const phonePowerActions = (
+    powerState: string | undefined,
+    allowed: (action: PowerAction) => boolean
+): ('restart' | 'shutdown')[] =>
+    powerState === 'stopped'
+        ? []
+        : (['restart', 'shutdown'] as const).filter(allowed)
+
+const menuItems = {
+    restart: {
+        icon: IconRotateClockwise,
+        label: 'Restart',
+        pending: 'Restarting…',
+    },
+    shutdown: {
+        icon: IconPower,
+        label: 'Shut down',
+        pending: 'Shutting down…',
+    },
+} as const
+
+/**
+ * Restart and Shut down as ⋯ menu items, shown only below `sm`, where
+ * `PowerButtons` hides them. The page puts `sm:hidden` separators round them.
+ */
+export const PowerMenuItems = ({
+    powerState,
+    busy,
+    allowed,
+    onAction,
+}: Props) =>
+    phonePowerActions(powerState, allowed).map(action => {
+        const { icon: Icon, label, pending } = menuItems[action]
+
+        return (
+            <DropdownMenuItem
+                key={action}
+                className={'sm:hidden'}
+                disabled={powerState !== 'running' || !!busy}
+                onClick={() => onAction(action)}
+            >
+                <Icon />
+                {busy === action ? pending : label}
+            </DropdownMenuItem>
+        )
+    })
 
 export const KillMenuItem = ({
     powerState,

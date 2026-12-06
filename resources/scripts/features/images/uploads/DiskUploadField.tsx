@@ -25,7 +25,6 @@ const DiskUploadField = ({ onUploaded }: Props) => {
             <Input
                 type={'file'}
                 accept={'.qcow2,.img,.raw'}
-                className={'py-1.5'}
                 disabled={upload.isBusy}
                 onChange={event => {
                     const file = event.target.files?.[0]

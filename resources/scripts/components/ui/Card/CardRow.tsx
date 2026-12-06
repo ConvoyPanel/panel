@@ -4,7 +4,9 @@ import { HTMLAttributes, ReactNode, forwardRef } from 'react'
 /**
  * One row of a `CardContent variant='rows'`: at least 44px, 16px in from the
  * card's edges, contents spread across the row. Rows are divided by the
- * card's hairlines, never by gaps.
+ * card's hairlines, never by gaps. The hairline is an inset shadow, so a 28px
+ * control in the row (a copy button) keeps it at 44px without a negative
+ * margin.
  */
 const CardRow = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
     ({ className, ...props }, ref) => (

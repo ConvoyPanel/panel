@@ -10,9 +10,7 @@ import { IconStack2 } from '@tabler/icons-react'
 const ImageGroupMark = ({ icon }: { icon: ImageIcon | null }) => (
     <span
         aria-hidden
-        // The brand marks carry no fill of their own and would draw black on
-        // the dark theme's tile; the Tabler ones are strokes and keep theirs.
-        className='bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px] [&>svg:not(.tabler-icon)]:fill-current'
+        className='bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
     >
         <ImageIconDisplay
             icon={icon}

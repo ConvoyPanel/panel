@@ -1,3 +1,4 @@
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { cn } from '@/utils'
 import { IconCheck, IconSelector } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -27,7 +28,6 @@ import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 import { formatGib, pickNode } from './form'
 import {
-    NodeGlyph,
     NodeList,
     NodeTags,
     allocatedPercent,
@@ -125,7 +125,7 @@ const PlacementCard = () => {
                                                 'rounded-control flex h-11 w-full min-w-0 cursor-default items-center gap-2.5 px-2.5 text-left outline-none'
                                             }
                                         >
-                                            <NodeGlyph size={'md'} />
+                                            <NodeMark size={'md'} />
                                             {node ? (
                                                 <>
                                                     <span

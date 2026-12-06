@@ -55,7 +55,6 @@ const Provisioners = () => {
                     : 'Deleting this provisioner removes its script and fields. This can’t be undone.',
             confirmText: 'Delete provisioner',
             confirmButton: { variant: 'destructive' },
-            cancelButton: { variant: 'ghost' },
         })
 
         if (!confirmed) return

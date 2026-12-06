@@ -1,10 +1,11 @@
 import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Node } from '@/types/node.ts'
-import { IconAlertTriangle, IconPlus, IconServer } from '@tabler/icons-react'
+import { IconAlertTriangle, IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
@@ -73,19 +74,9 @@ const MemoryAllocation = ({ node }: { node: Node }) => {
     )
 }
 
-/** The node's mark: a server glyph on a neutral tile (Nodes board). */
-const NodeGlyph = () => (
-    <span
-        aria-hidden
-        className='bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
-    >
-        <IconServer className='size-4' stroke={1.75} />
-    </span>
-)
-
 const NodeName = ({ node }: { node: Node }) => (
     <span className='flex min-w-0 items-center gap-2.5'>
-        <NodeGlyph />
+        <NodeMark size='md' />
         <Link
             className='text-foreground truncate font-medium underline-offset-4 hover:underline'
             to='/admin/nodes/$nodeId'

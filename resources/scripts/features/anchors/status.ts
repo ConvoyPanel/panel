@@ -14,17 +14,6 @@ export interface AnchorStatus {
     detail: string
 }
 
-/**
- * Colour means state and nothing else, so this is the only palette on the page.
- * Amber has no token yet (only `--success` and `--destructive` do), so the
- * waiting tone uses the same literal pair the node cards already use.
- */
-export const toneDotClass: Record<AnchorTone, string> = {
-    online: 'bg-success',
-    waiting: 'bg-amber-500 dark:bg-amber-400',
-    down: 'bg-destructive',
-}
-
 const relative = (value: string) =>
     formatDistanceToNowStrict(new Date(value), { addSuffix: true })
 
