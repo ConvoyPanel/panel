@@ -306,13 +306,19 @@ const VersionRow = ({
     const [confirming, setConfirming] = useState(false)
     const [busy, setBusy] = useState(false)
 
-    // A catalogue image has no version of its own, so the number is the
-    // panel's count of the builds it holds. "Build 2" keeps it from reading
-    // as a release the publisher named.
+    // A catalogue publishes no version, only when it built the image, so a
+    // catalogue build is named by that date. The panel's own build count
+    // means nothing outside this panel.
+    const builtOn =
+        version.source === ImageSource.REGISTRY && version.builtAt
+            ? format(new Date(version.builtAt), 'd MMM yyyy')
+            : null
     const label =
-        version.source === ImageSource.REGISTRY
-            ? `Build ${version.version}`
-            : version.version
+        version.source !== ImageSource.REGISTRY
+            ? version.version
+            : builtOn
+              ? `Built ${builtOn}`
+              : 'Undated build'
 
     if (confirming) {
         return (
@@ -322,7 +328,9 @@ const VersionRow = ({
                 }
             >
                 <p className={'text-foreground min-w-0 flex-1 font-medium'}>
-                    Delete {label}?
+                    {builtOn
+                        ? `Delete the build from ${builtOn}?`
+                        : `Delete ${label}?`}
                 </p>
                 <div className={'flex gap-2'}>
                     <Button
@@ -370,8 +378,6 @@ const VersionRow = ({
                     }
                 >
                     {[
-                        version.builtAt &&
-                            `Built ${format(new Date(version.builtAt), 'd MMM yyyy')}`,
                         `${formatBytes(version.size)} to transfer`,
                         `${formatBytes(version.minimumDisk)} provisioned`,
                     ]
