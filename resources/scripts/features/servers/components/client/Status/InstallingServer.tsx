@@ -232,7 +232,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     const headlineDetail = () => {
         if (isFailed) return 'Nothing after this step ran'
         if (allComplete)
-            return deployment?.startOnCompletion
+            return deployment?.shouldStartOnCompletion
                 ? 'Starting the server'
                 : 'The server is ready and stays powered off'
         if (!runningStep) return 'Waiting for the node to pick it up'

@@ -34,7 +34,7 @@ const rawDataToSettings = (raw: any): ServerPresetSettings => ({
     shouldCreateVm: raw?.shouldCreateVm ?? null,
     imageGroupUuid: raw?.imageGroupUuid ?? null,
     imageUuid: raw?.imageUuid ?? null,
-    startOnCompletion: raw?.startOnCompletion ?? null,
+    shouldStartOnCompletion: raw?.shouldStartOnCompletion ?? null,
 })
 
 export const rawDataToServerPreset = (raw: any): ServerPreset => ({

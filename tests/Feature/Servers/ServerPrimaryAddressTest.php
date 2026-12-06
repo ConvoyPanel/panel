@@ -42,7 +42,7 @@ it('records the allocated addresses as the server primaries', function () {
         'description' => null,
         'deferred_os_selection' => true,
         'should_create_vm' => false,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'account_password' => null,
         'template_uuid' => null,
         'limits' => [

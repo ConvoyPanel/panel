@@ -60,7 +60,7 @@ class StorageDiscoveryService
 
             $storage->forceFill([
                 'pve_type' => $live->type,
-                'pve_shared' => $live->shared,
+                'is_pve_shared' => $live->shared,
                 // The list itself is the record: what a storage can hold is read
                 // off it on demand rather than projected into columns that could
                 // then disagree with it.

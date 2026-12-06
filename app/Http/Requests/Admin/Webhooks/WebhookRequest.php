@@ -27,7 +27,7 @@ class WebhookRequest extends BaseApiRequest
                     }
                 },
             ],
-            'enabled' => ['sometimes', 'boolean'],
+            'is_enabled' => ['sometimes', 'boolean'],
             // Issues a new signing secret, returned once. The old one stops working at once.
             'rotate_secret' => ['sometimes', 'boolean'],
         ];

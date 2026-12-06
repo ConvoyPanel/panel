@@ -21,7 +21,7 @@ export type UserQueryParams = QueryBuilderParams<
     | 'name'
     | 'email'
     | 'type'
-    | 'rootAdmin'
+    | 'isRootAdmin'
     | 'serversCount'
     | 'createdAt'
 >
@@ -70,8 +70,8 @@ const payload = ({
     email,
     type,
     external_id: externalId === '' ? null : externalId,
-    // `''` is the select's "no admin access", which the API takes as null. The old `root_admin`
-    // boolean is still accepted by the endpoint for external callers; the panel has moved on.
+    // `''` is the select's "no admin access", which the API takes as null. The endpoint also
+    // takes an `is_root_admin` boolean, for external callers.
     admin_role_id: adminRoleId === '' ? null : Number(adminRoleId),
     ...(password === '' ? {} : { password }),
 })

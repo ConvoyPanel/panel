@@ -158,7 +158,7 @@ const ConnectionSection = ({ mode, nodeId }: Props) => {
                     </>
                 )}
                 <SwitchRow
-                    name={'verifyTls'}
+                    name={'shouldVerifyTls'}
                     label={'Verify TLS certificate'}
                     description={'Turn off only on a trusted private network.'}
                 />

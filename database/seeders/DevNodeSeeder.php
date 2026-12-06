@@ -61,7 +61,7 @@ class DevNodeSeeder extends Seeder
             'name' => $nodeName,
             'fqdn' => $fqdn,
             'port' => (int) env('PROXMOX_PORT', 8006),
-            'verify_tls' => filter_var(env('PROXMOX_VERIFY_TLS', false), FILTER_VALIDATE_BOOLEAN),
+            'should_verify_tls' => filter_var(env('PROXMOX_VERIFY_TLS', false), FILTER_VALIDATE_BOOLEAN),
             'token_id' => $tokenId,
             'token_secret' => $tokenSecret, // encrypted by the model cast on save
         ]);

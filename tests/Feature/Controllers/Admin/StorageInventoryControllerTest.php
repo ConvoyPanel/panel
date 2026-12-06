@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
 it('lists every storage across every node', function () {
@@ -76,7 +76,7 @@ it('omits a storage no node reaches', function () {
 });
 
 it('requires an admin user', function () {
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/storages')
         ->assertForbidden();
 });

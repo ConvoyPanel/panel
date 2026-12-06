@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\Backups\BackupDeletionService;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
     $node->storages()->attach($this->storage);
@@ -55,7 +55,7 @@ it('requires an admin user', function () {
         'storage_id' => $this->storage->id,
     ]);
 
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->deleteJson("/api/admin/backups/{$backup->uuid}")
         ->assertForbidden();
 });

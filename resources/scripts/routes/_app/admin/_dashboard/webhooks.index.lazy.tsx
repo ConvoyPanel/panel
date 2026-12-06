@@ -56,8 +56,8 @@ const WebhookLink = ({ webhook }: { webhook: Webhook }) => (
 
 /** On or off is the webhook's own state: a dot, like a server's power. */
 const WebhookState = ({ webhook }: { webhook: Webhook }) => (
-    <StatusDot tone={webhook.enabled ? 'success' : 'neutral'}>
-        {webhook.enabled ? 'Enabled' : 'Disabled'}
+    <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
+        {webhook.isEnabled ? 'Enabled' : 'Disabled'}
     </StatusDot>
 )
 
@@ -128,7 +128,7 @@ const WebhooksIndex = () => {
         },
         {
             header: 'State',
-            accessorKey: 'enabled',
+            accessorKey: 'isEnabled',
             size: 120,
             meta: { skeletonWidth: '4rem' },
             cell: ({ row }) => (

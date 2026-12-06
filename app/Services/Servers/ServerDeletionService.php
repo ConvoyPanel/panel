@@ -26,7 +26,7 @@ class ServerDeletionService
         $deployment = $server->deployments()->create([
             'type' => DeploymentType::DELETE,
             'status' => DeploymentStatus::PENDING,
-            'start_on_completion' => false,
+            'should_start_on_completion' => false,
             'requested_at' => now(),
         ]);
 

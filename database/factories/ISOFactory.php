@@ -25,7 +25,7 @@ class ISOFactory extends Factory
             'path' => null,
             'sha256' => hash('sha256', $this->faker->unique()->word()),
             'size' => $this->faker->randomNumber(),
-            'hidden' => false,
+            'is_admin_only' => false,
         ];
     }
 

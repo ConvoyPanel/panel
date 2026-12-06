@@ -36,7 +36,7 @@ function passkeyFor(User $user, string $name = 'yubikey'): Passkey
 }
 
 it('lists the account keys but not application tokens', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
     $target->createToken('deploy-bot', ApiKeyType::ACCOUNT);
@@ -51,7 +51,7 @@ it('lists the account keys but not application tokens', function () {
 });
 
 it('revokes an SSH key and records it against the account it belonged to', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $key = sshKeyFor($target);
 
@@ -74,7 +74,7 @@ it('revokes an SSH key and records it against the account it belonged to', funct
 });
 
 it('revokes a passkey and an oauth connection', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
     $passkey = passkeyFor($target);
@@ -96,7 +96,7 @@ it('revokes a passkey and an oauth connection', function () {
 });
 
 it('404s a credential that belongs to a different account', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $bystander = User::factory()->create();
 
@@ -112,7 +112,7 @@ it('404s a credential that belongs to a different account', function () {
 });
 
 it('404s an application token addressed as an account key', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
     $token = $target->createToken('panel integration', ApiKeyType::APPLICATION);
@@ -123,7 +123,7 @@ it('404s an application token addressed as an account key', function () {
 });
 
 it('refuses to touch the signed-in admin own credentials', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $key = sshKeyFor($admin, 'my-own');
 
     // The client-side route for this sits behind identity confirmation; reaching it through the
@@ -140,7 +140,7 @@ it('refuses to touch the signed-in admin own credentials', function () {
 });
 
 it('disables an account two-factor authenticator', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create([
         'two_factor_secret' => encrypt('secret'),
         'two_factor_recovery_codes' => encrypt(json_encode(['code-one'])),
@@ -165,7 +165,7 @@ it('disables an account two-factor authenticator', function () {
 });
 
 it('keeps non-admins out', function () {
-    $user = User::factory()->create(['root_admin' => false]);
+    $user = User::factory()->create(['is_root_admin' => false]);
     $target = User::factory()->create();
 
     $this->actingAs($user)

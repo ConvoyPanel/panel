@@ -15,7 +15,7 @@ class TestNodeConnectionRequest extends BaseApiRequest
 
         return [
             'name' => Node::$validationRules['name'],
-            'verify_tls' => 'required|boolean',
+            'should_verify_tls' => 'required|boolean',
             'fqdn' => 'required|string',
             'token_id' => $credentialRules,
             'token_secret' => $credentialRules,

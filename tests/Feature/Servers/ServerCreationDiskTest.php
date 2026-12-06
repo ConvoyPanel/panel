@@ -30,7 +30,7 @@ function creationData(int $userId, int $nodeId, int $storageId): array
         'description' => null,
         'deferred_os_selection' => true,
         'should_create_vm' => false,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'account_password' => null,
         'template_uuid' => null,
         'limits' => [
@@ -139,7 +139,7 @@ it('creates an addressless deferred server through the API', function () {
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
     ]);
-    $this->user->update(['root_admin' => true]);
+    $this->user->update(['is_root_admin' => true]);
     $interface = NetworkInterface::create([
         'node_id' => $this->node->id,
         'name' => 'vmbr0',

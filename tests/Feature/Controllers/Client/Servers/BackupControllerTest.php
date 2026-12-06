@@ -33,7 +33,7 @@ function testCreateBackup(
 
         if ($useSecondUser) {
             $user = User::factory()->create([
-                'root_admin' => $secondUserIsAdmin,
+                'is_root_admin' => $secondUserIsAdmin,
             ]);
         }
 
@@ -72,7 +72,7 @@ function testRestoreBackups(
 
         if ($useSecondUser) {
             $user = User::factory()->create([
-                'root_admin' => $secondUserIsAdmin,
+                'is_root_admin' => $secondUserIsAdmin,
             ]);
         }
 
@@ -110,7 +110,7 @@ function testDeleteBackups(
 
         if ($useSecondUser) {
             $user = User::factory()->create([
-                'root_admin' => $secondUserIsAdmin,
+                'is_root_admin' => $secondUserIsAdmin,
             ]);
         }
 

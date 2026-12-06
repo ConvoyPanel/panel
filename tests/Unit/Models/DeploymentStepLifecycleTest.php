@@ -17,7 +17,7 @@ function makeStep(DeploymentStatus $status = DeploymentStatus::PENDING): Deploym
         'server_id' => $server->id,
         'type' => DeploymentType::INSTALL,
         'status' => DeploymentStatus::PENDING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
 

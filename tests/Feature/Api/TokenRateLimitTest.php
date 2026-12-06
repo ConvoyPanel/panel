@@ -12,7 +12,7 @@ beforeEach(function () {
 });
 
 it('limits an application token per minute', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci')->plainTextToken;
 
     foreach (range(1, 3) as $_) {
@@ -38,7 +38,7 @@ it('limits a personal token on the client api', function () {
 });
 
 it('counts each token separately', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $service = app(CreateApplicationTokenService::class);
     $first = $service->handle($admin, 'one')->plainTextToken;
     $second = $service->handle($admin, 'two')->plainTextToken;
@@ -61,7 +61,7 @@ it('does not limit the panel session', function () {
 });
 
 it('does not limit an application token restricted to an allowlist', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)
         ->handle($admin, 'billing', allowedNetworks: ['127.0.0.1/32'])
         ->plainTextToken;
@@ -74,7 +74,7 @@ it('does not limit an application token restricted to an allowlist', function ()
 });
 
 it('refuses an allowlisted token from elsewhere before the limit is skipped', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)
         ->handle($admin, 'billing', allowedNetworks: ['203.0.113.0/24'])
         ->plainTextToken;
@@ -86,7 +86,7 @@ it('refuses an allowlisted token from elsewhere before the limit is skipped', fu
 
 it('can be turned off', function () {
     config(['convoy.api.rate_limit' => 0]);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci')->plainTextToken;
 
     foreach (range(1, 5) as $_) {

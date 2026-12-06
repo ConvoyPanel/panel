@@ -10,7 +10,7 @@ use App\Models\Storage;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 
     // A /24 handing out individual addresses: 256 units, of which .0, .255 and the gateway are

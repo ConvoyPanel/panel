@@ -88,7 +88,7 @@ beforeEach(function () {
         'image_version_id' => $this->image->latestVersion()->id,
         'type' => DeploymentType::REINSTALL,
         'status' => DeploymentStatus::RUNNING,
-        'start_on_completion' => true,
+        'should_start_on_completion' => true,
         'requested_at' => now(),
     ]);
 });
@@ -193,7 +193,7 @@ it('reuses the run when the step is retried, with a fresh token', function () {
 
 it('starts the clock at the first start when the build does not start the server', function () {
     fakeNode();
-    $this->deployment->update(['start_on_completion' => false]);
+    $this->deployment->update(['should_start_on_completion' => false]);
 
     $run = app(ProvisioningService::class)->prepare($this->deployment, ['domain' => 'example.com']);
     expect($run->deadline_at)->toBeNull();
@@ -450,7 +450,7 @@ function reinstall(array $body = []): TestResponse
         ->postJson('/api/client/servers/'.test()->server->uuid.'/settings/reinstall', array_merge([
             'image_uuid' => test()->image->uuid,
             'account_password' => 'correct-horse-battery',
-            'start_on_completion' => true,
+            'should_start_on_completion' => true,
         ], $body));
 }
 

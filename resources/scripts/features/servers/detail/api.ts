@@ -39,7 +39,7 @@ export type PowerAction = 'start' | 'shutdown' | 'kill' | 'restart'
 export interface ReinstallServerRequest {
     imageUuid: string
     accountPassword?: string
-    startOnCompletion?: boolean
+    shouldStartOnCompletion?: boolean
     /** By field key, for the image's provisioners. */
     provisionerFields?: Record<string, string | undefined>
 }
@@ -64,7 +64,7 @@ export const reinstallServerSchema = z
         accountPasswordConfirmation: z
             .string()
             .min(1, 'Please confirm the password'),
-        startOnCompletion: z.boolean(),
+        shouldStartOnCompletion: z.boolean(),
         provisionerFields: z.record(z.string(), z.string().optional()),
     })
     .refine(data => data.accountPassword === data.accountPasswordConfirmation, {
@@ -174,7 +174,7 @@ export const getServerDeployment = async (
         imageVersionId: data.imageVersionId,
         status: data.status,
         type: data.type,
-        startOnCompletion: data.startOnCompletion,
+        shouldStartOnCompletion: data.shouldStartOnCompletion,
         requestedAt: new Date(data.requestedAt),
         completedAt: data.completedAt ? new Date(data.completedAt) : null,
         image: imageData
@@ -333,7 +333,7 @@ export const reinstallServer = async (
         body: {
             image_uuid: data.imageUuid,
             account_password: data.accountPassword,
-            start_on_completion: data.startOnCompletion,
+            should_start_on_completion: data.shouldStartOnCompletion,
             provisioner_fields: data.provisionerFields,
         },
     })

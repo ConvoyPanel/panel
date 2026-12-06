@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  * @property string $url
  * @property string $secret
  * @property list<string> $events
- * @property bool $enabled
+ * @property bool $is_enabled
  * @property ?int $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -34,7 +34,7 @@ class Webhook extends Model
         'url',
         'secret',
         'events',
-        'enabled',
+        'is_enabled',
         'created_by',
     ];
 
@@ -45,7 +45,7 @@ class Webhook extends Model
         return [
             'secret' => 'encrypted',
             'events' => 'array',
-            'enabled' => 'boolean',
+            'is_enabled' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

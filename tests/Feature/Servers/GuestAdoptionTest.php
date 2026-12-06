@@ -329,7 +329,7 @@ it('refuses a vmid the cluster already holds', function () {
 
 it('serves the list and adopts over the admin API', function () {
     fakeAdoptionReads([clusterGuest(101, 'pve1')]);
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson('/api/admin/adoptable-guests')

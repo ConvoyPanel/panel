@@ -262,7 +262,7 @@ const SystemRows = ({
     node: Node
     status: NodeStatus | undefined
 }) => {
-    const tls = node.verifyTls ? 'Enabled' : 'Disabled'
+    const tls = node.shouldVerifyTls ? 'Enabled' : 'Disabled'
     // Standalone is an answer, not a blank. It also explains an empty
     // "Attach existing" list: a host in no cluster shares no storage.
     const cluster = node.clusterName ?? 'Standalone'

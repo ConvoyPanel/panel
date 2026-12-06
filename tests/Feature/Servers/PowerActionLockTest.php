@@ -93,7 +93,7 @@ it('rejects a second power command while one is already in flight', function () 
     fakeProxmox();
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // First command claims the lock and reaches Proxmox.
     $this->actingAs($admin)
@@ -116,7 +116,7 @@ it('surfaces the pending power action on the server state', function () {
     fakeProxmoxTask('running');
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // No action in flight yet.
     $this->actingAs($admin)
@@ -140,7 +140,7 @@ it('clears the pending action once the Proxmox task finishes', function () {
     fakeProxmoxTask('running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'kill'])
@@ -172,7 +172,7 @@ it('surfaces a successful outcome once the task finishes, tied to the action tha
     fakeProxmoxTask('running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'start'])
@@ -200,7 +200,7 @@ it('surfaces a failed outcome with the Proxmox exit string', function () {
     fakeProxmoxTaskFailing("command 'qm shutdown 100' failed: got timeout", 'running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'shutdown'])
@@ -231,7 +231,7 @@ it('clears a reboot as soon as its task finishes, even if the guest never appear
     fakeProxmoxTask('running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'restart'])
@@ -266,7 +266,7 @@ it('keeps the lock in place when Proxmox cannot report on the task', function ()
     ]);
 
     [$_owner, $_, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'shutdown'])
@@ -283,7 +283,7 @@ it('lets a different server be powered while another holds its lock', function (
 
     [$_owner, $_, $serverA] = createServerModel();
     [$_owner2, $_, $serverB] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // Lock is per-server, so B is unaffected by A's in-flight action.
     $this->actingAs($admin)

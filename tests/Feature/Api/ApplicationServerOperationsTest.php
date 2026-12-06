@@ -18,7 +18,7 @@ use phpseclib3\Crypt\EC;
  */
 function serverOpsToken(array $abilities = ['*']): string
 {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)
         ->handle($admin, 'billing', $abilities)
@@ -83,7 +83,7 @@ it('rebuilds a server without an identity confirmation', function () {
         ->postJson("/api/application/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => $image->uuid,
             'account_password' => 'Correct-Horse-9',
-            'start_on_completion' => true,
+            'should_start_on_completion' => true,
         ])
         ->assertNoContent();
 

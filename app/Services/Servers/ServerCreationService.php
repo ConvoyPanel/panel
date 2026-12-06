@@ -139,7 +139,7 @@ class ServerCreationService
                     'image_version_id' => $definition?->latestVersion()?->id,
                     'type' => $data['should_create_vm'] ? DeploymentType::INSTALL : DeploymentType::IMPORT,
                     'status' => DeploymentStatus::PENDING,
-                    'start_on_completion' => $data['start_on_completion'],
+                    'should_start_on_completion' => $data['should_start_on_completion'],
                     'requested_at' => now(),
                 ]);
 

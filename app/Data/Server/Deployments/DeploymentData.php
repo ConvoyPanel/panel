@@ -24,7 +24,7 @@ class DeploymentData extends Data
         public ?int $imageVersionId,
         public DeploymentStatus $status,
         public DeploymentType $type,
-        public bool $startOnCompletion,
+        public bool $shouldStartOnCompletion,
         public CarbonImmutable $requestedAt,
         public ?CarbonImmutable $completedAt,
         #[LoadRelation]
@@ -43,7 +43,7 @@ class DeploymentData extends Data
             imageVersionId: $deployment->image_version_id,
             status: $deployment->status,
             type: $deployment->type,
-            startOnCompletion: (bool) $deployment->start_on_completion,
+            shouldStartOnCompletion: (bool) $deployment->should_start_on_completion,
             requestedAt: CarbonImmutable::parse($deployment->requested_at),
             completedAt: $deployment->completed_at
                 ? CarbonImmutable::parse($deployment->completed_at)

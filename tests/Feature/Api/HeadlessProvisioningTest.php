@@ -26,7 +26,7 @@ beforeEach(function () {
     ]);
     Bus::fake();
 
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $this->token = app(CreateApplicationTokenService::class)->handle($admin, 'billing')->plainTextToken;
     $this->owner = User::factory()->create();
 });
@@ -39,7 +39,7 @@ function provisioningPayload(array $overrides = [], array $limits = []): array
         'name' => 'Web 1',
         'deferred_os_selection' => true,
         'should_create_vm' => false,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'limits' => array_replace([
             'cpu' => 2,
             'memory' => 2 * 1024 * 1024 * 1024,
@@ -171,7 +171,7 @@ describe('idempotency keys', function () {
     });
 
     it('keeps keys apart between tokens', function () {
-        $admin = User::factory()->create(['root_admin' => true]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
         $other = app(CreateApplicationTokenService::class)->handle($admin, 'other')->plainTextToken;
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', 'shared')

@@ -32,7 +32,7 @@ const defaultValues: ReinstallServerInput = {
     imageUuid: '',
     accountPassword: '',
     accountPasswordConfirmation: '',
-    startOnCompletion: true,
+    shouldStartOnCompletion: true,
     provisionerFields: {},
 }
 
@@ -80,7 +80,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             reinstallServer(server.uuid, {
                 imageUuid: data.imageUuid,
                 accountPassword: data.accountPassword,
-                startOnCompletion: data.startOnCompletion,
+                shouldStartOnCompletion: data.shouldStartOnCompletion,
                 provisionerFields: data.provisionerFields,
             }),
         onSuccess: () => {
@@ -161,7 +161,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         autoComplete={'new-password'}
                     />
                     <CheckboxForm
-                        name={'startOnCompletion'}
+                        name={'shouldStartOnCompletion'}
                         label={'Start the server when the install finishes'}
                         description={
                             'Leave it off to attach an ISO or change settings before the first boot.'

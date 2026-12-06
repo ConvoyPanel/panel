@@ -23,7 +23,7 @@ function setAccountPolicy(array $overrides): void
 it('tells the account what it may change about itself', function () {
     setAccountPolicy(['allow_email_change' => false]);
 
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/client/user')
         ->assertOk()
         ->assertJsonPath('data.accountCapabilities.canChangeName', true)
@@ -35,7 +35,7 @@ it('tells the account what it may change about itself', function () {
 it('refuses a name change once the operator turns it off', function () {
     setAccountPolicy(['allow_name_change' => false]);
 
-    $user = User::factory()->create(['root_admin' => false, 'name' => 'Unchanged']);
+    $user = User::factory()->create(['is_root_admin' => false, 'name' => 'Unchanged']);
 
     $this->actingAs($user)
         ->patchJson('/api/client/account/profile', ['name' => 'Something Else'])
@@ -47,7 +47,7 @@ it('refuses a name change once the operator turns it off', function () {
 it('refuses an email change once the operator turns it off', function () {
     setAccountPolicy(['allow_email_change' => false]);
 
-    $user = User::factory()->create(['root_admin' => false, 'email' => 'old@example.com']);
+    $user = User::factory()->create(['is_root_admin' => false, 'email' => 'old@example.com']);
 
     // Confirmed, so what is being tested is the policy rather than the identity gate in front of it.
     $this->actingAs($user)
@@ -62,7 +62,7 @@ it('refuses a password change once the operator turns it off', function () {
     setAccountPolicy(['allow_password_change' => false]);
 
     $user = User::factory()->create([
-        'root_admin' => false,
+        'is_root_admin' => false,
         'password' => 'Password123!',
     ]);
 
@@ -80,7 +80,7 @@ it('refuses a password change once the operator turns it off', function () {
 it('refuses a picture upload once the operator turns it off', function () {
     setAccountPolicy(['allow_avatar_change' => false]);
 
-    $user = User::factory()->create(['root_admin' => false]);
+    $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)
         ->postJson('/api/client/account/avatar', [
@@ -97,7 +97,7 @@ it('refuses removing a picture once the operator turns it off', function () {
     setAccountPolicy(['allow_avatar_change' => false]);
 
     $user = User::factory()->create([
-        'root_admin' => false,
+        'is_root_admin' => false,
         'avatar_path' => 'avatars/whatever.webp',
     ]);
 
@@ -119,7 +119,7 @@ it('never binds an admin to the policy', function () {
         'allow_avatar_change' => false,
     ]);
 
-    $admin = User::factory()->create(['root_admin' => true, 'name' => 'Before']);
+    $admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Before']);
 
     $this->actingAs($admin)
         ->getJson('/api/client/user')
@@ -135,7 +135,7 @@ it('never binds an admin to the policy', function () {
 });
 
 it('leaves an unrestricted install exactly as it was', function () {
-    $user = User::factory()->create(['root_admin' => false, 'name' => 'Before']);
+    $user = User::factory()->create(['is_root_admin' => false, 'name' => 'Before']);
 
     $this->actingAs($user)
         ->patchJson('/api/client/account/profile', ['name' => 'After'])
@@ -150,7 +150,7 @@ it('lets an admin change a password the policy has taken away from everyone else
     setAccountPolicy(['allow_password_change' => false]);
 
     $admin = User::factory()->create([
-        'root_admin' => true,
+        'is_root_admin' => true,
         'password' => 'Password123!',
     ]);
 

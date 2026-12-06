@@ -292,8 +292,8 @@ const WebhookDetail = () => {
                         'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
                     }
                 >
-                    <StatusDot tone={webhook.enabled ? 'success' : 'neutral'}>
-                        {webhook.enabled ? 'Enabled' : 'Disabled'}
+                    <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
+                        {webhook.isEnabled ? 'Enabled' : 'Disabled'}
                     </StatusDot>
                     {webhook.description && (
                         <>

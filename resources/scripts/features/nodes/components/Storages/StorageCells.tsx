@@ -92,7 +92,7 @@ export const StorageType = ({ storage }: { storage: Storage }) => {
             {storage.isThin && (
                 <Tag>{storage.pveType === 'pbs' ? 'deduplicating' : 'thin'}</Tag>
             )}
-            {storage.pveShared && <Tag>shared</Tag>}
+            {storage.isPveShared && <Tag>shared</Tag>}
         </span>
     )
 }

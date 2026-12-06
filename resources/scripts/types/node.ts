@@ -5,7 +5,7 @@ export interface Node {
     tags: string[]
     displayName: string
     name: string
-    verifyTls: boolean
+    shouldVerifyTls: boolean
     fqdn: string
     port: number
     socketCount: number

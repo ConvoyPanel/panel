@@ -13,7 +13,7 @@ it('creates a non-admin user when the admin option is false', function () {
 
     $user = User::where('email', 'cli@example.com')->firstOrFail();
 
-    expect($user->root_admin)->toBeFalse()
+    expect($user->is_root_admin)->toBeFalse()
         ->and(Hash::check('Password1!', $user->password))->toBeTrue();
 });
 
