@@ -18,7 +18,7 @@ use App\Models\User;
 beforeEach(function () {
     fakeProxmox();
 
-    [$this->owner, , , $this->server] = createServerModel();
+    [$this->owner, , $this->server] = createServerModel();
 });
 
 /** @return array<string, array{ServerPermission, string, string, array<string, mixed>}> */
@@ -184,7 +184,7 @@ it('lists a shared server alongside the ones they own', function () {
         ->assertJsonPath('items.0.uuid', $this->server->uuid);
 
     // And still not anyone else's.
-    [, , , $other] = createServerModel();
+    [, , $other] = createServerModel();
 
     $this->actingAs($user)
         ->getJson('/api/client/servers')

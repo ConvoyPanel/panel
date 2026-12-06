@@ -92,7 +92,7 @@ Don't hand-roll what the wrappers already do. Per `features/<domain>/api.ts`:
   `Input`/`Select` + `useState`.
 - **Clipboard** goes through the `useClipboard` hook, not `navigator.clipboard` directly.
 
-Reference: `features/locations`, `features/template-groups`. Admin controllers are served under both
+Reference: `features/template-groups`. Admin controllers are served under both
 `/api/admin` and `/api/application`, so Wayfinder emits URI-keyed dicts — reference the admin URI
 explicitly (see `features/tokens/api.ts`).
 

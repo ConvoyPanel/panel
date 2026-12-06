@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Backup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -10,7 +9,7 @@ use App\Services\Backups\BackupDeletionService;
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['root_admin' => true]);
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
     $node->storages()->attach($this->storage);
     $this->server = Server::factory()->for($node)->for($this->admin)->create();

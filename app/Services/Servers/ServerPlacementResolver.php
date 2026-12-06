@@ -14,11 +14,11 @@ use Illuminate\Support\Collection;
 /**
  * Picks the node, storage and bridge for a new server when the caller did not.
  *
- * An integration selling "a 2 GB server in Frankfurt" knows the location and the size, not
- * which of the location's hosts has room. Given a location it tries every node there, emptiest
- * first by memory, and takes the first that has a KVM storage with space for the disk and a
- * bridge with enough free addresses. Given a node it only fills in whichever of the storage and
- * bridge was left out.
+ * An integration selling "a 2 GB server in Frankfurt" knows the region and the size, not
+ * which host has room. Given tags it tries every node carrying all of them (every node, for an
+ * empty list), emptiest first by memory, and takes the first that has a KVM storage with space
+ * for the disk and a bridge with enough free addresses. Given a node it only fills in whichever
+ * of the storage and bridge was left out.
  *
  * The result goes back through the create request's validation like any hand-picked placement,
  * so the capacity rules stay the last word. This only has to make a sensible first choice.
@@ -31,10 +31,11 @@ class ServerPlacementResolver
     ) {}
 
     /**
+     * @param  list<string>|null  $tags  Null when the caller named a node.
      * @return array{node_id: int, storage_id: int, network_interface_id: int}|null
      */
     public function resolve(
-        ?int $locationId,
+        ?array $tags,
         ?int $nodeId,
         ?int $storageId,
         ?int $networkInterfaceId,
@@ -46,7 +47,7 @@ class ServerPlacementResolver
     ): ?array {
         $candidates = $nodeId !== null
             ? Node::query()->whereKey($nodeId)->get()
-            : $this->nodesWithRoom($locationId, $cpu, $memory);
+            : $this->nodesWithRoom($tags, $cpu, $memory);
 
         foreach ($candidates as $node) {
             $storage = $this->storageFor($node, $storageId, $disk);
@@ -65,7 +66,7 @@ class ServerPlacementResolver
     }
 
     /**
-     * Nodes in the location that can take the server's CPU and memory, emptiest first.
+     * Nodes carrying every tag that can take the server's CPU and memory, emptiest first.
      *
      * Memory is counted against what is already allocated, which is stricter than the
      * hand-picked path's per-request check: a scheduler that only asked "is this server smaller
@@ -73,14 +74,19 @@ class ServerPlacementResolver
      *
      * @return Collection<int, Node>
      */
-    private function nodesWithRoom(?int $locationId, int $cpu, int $memory): Collection
+    private function nodesWithRoom(?array $tags, int $cpu, int $memory): Collection
     {
-        if ($locationId === null) {
+        if ($tags === null) {
             return collect();
         }
 
-        return Node::query()
-            ->where('location_id', $locationId)
+        $query = Node::query();
+
+        foreach ($tags as $tag) {
+            $query->whereJsonContains('tags', $tag);
+        }
+
+        return $query
             ->withSum('servers as allocated_memory', 'memory')
             ->get()
             ->reject(fn (Node $node) => $node->currentStatus() === NodeStatus::UNREACHABLE)

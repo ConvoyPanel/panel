@@ -30,7 +30,6 @@ final class AdminPermissions
         // `overview.read` -- see the fallback in self::requiredFor().
         'version' => 'overview',
         'audit-logs' => 'audit-logs',
-        'locations' => 'locations',
         'nodes' => 'nodes',
         'storages' => 'nodes',
         'clusters' => 'nodes',

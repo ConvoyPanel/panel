@@ -19,7 +19,7 @@ it('lets an application token reach shared admin endpoints', function () {
     $token = applicationToken();
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertOk();
 });
 
@@ -43,6 +43,6 @@ it('rejects a non-admin application token', function () {
     $token = applicationToken(admin: false);
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertForbidden();
 });

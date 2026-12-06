@@ -61,7 +61,7 @@ function resizeCallsSent(): int
 
 it('waits for the resize task instead of returning as soon as PVE accepts it', function () {
     fakeResizeRun([resizeRunning(), []]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 
@@ -78,7 +78,7 @@ it('waits for the resize task instead of returning as soon as PVE accepts it', f
 
 it('retries once when the node times out on qemu-img, and succeeds', function () {
     fakeResizeRun([resizeFailed(RESIZE_TIMEOUT), []]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 
@@ -95,7 +95,7 @@ it('retries a config lock it could not take, which is the same race seen from th
         resizeFailed("can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout"),
         [],
     ]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 
@@ -104,7 +104,7 @@ it('retries a config lock it could not take, which is the same race seen from th
 
 it('gives up and reports the node error when the retry times out too', function () {
     fakeResizeRun([resizeFailed(RESIZE_TIMEOUT), resizeFailed(RESIZE_TIMEOUT)]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     expect(fn () => app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES))
         ->toThrow(DiskResizeFailedException::class, RESIZE_TIMEOUT);
@@ -114,7 +114,7 @@ it('gives up and reports the node error when the retry times out too', function 
 
 it('does not retry a failure that is not the timeout race', function () {
     fakeResizeRun([resizeFailed('unable to allocate space on storage')]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     expect(fn () => app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES))
         ->toThrow(DiskResizeFailedException::class);
@@ -129,7 +129,7 @@ it('leaves a task that is still running when the window closes, rather than stac
         '*/tasks/*/status' => Http::response(taskStatusFixture(resizeRunning()), 200),
         '*/resize' => Http::response(['data' => RESIZE_UPID], 200),
     ]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 
@@ -141,7 +141,7 @@ it('leaves a task that is still running when the window closes, rather than stac
 
 it('treats a node that resized inline, returning no task, as done', function () {
     Http::fake(['*/resize' => Http::response(['data' => null], 200)]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 

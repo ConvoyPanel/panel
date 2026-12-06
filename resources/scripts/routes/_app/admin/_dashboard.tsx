@@ -7,7 +7,6 @@ import {
     IconHistory,
     IconHome,
     IconKey,
-    IconMapPin,
     IconMapPins,
     IconServer,
     IconServer2,
@@ -62,12 +61,6 @@ const sections: GatedGroup[] = [
     {
         label: 'Infrastructure',
         items: [
-            {
-                icon: IconMapPin,
-                label: 'Locations',
-                path: '/admin/locations',
-                permission: 'locations.read',
-            },
             {
                 icon: IconServer,
                 label: 'Nodes',

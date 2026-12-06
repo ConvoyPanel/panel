@@ -105,7 +105,6 @@ return new class extends Migration
                 'permissions' => [
                     AdminPermission::OVERVIEW_READ,
                     AdminPermission::AUDIT_LOGS_READ,
-                    AdminPermission::LOCATIONS_READ,
                     AdminPermission::NODES_READ,
                     AdminPermission::SERVERS_READ,
                     AdminPermission::SERVERS_POWER,
@@ -130,11 +129,9 @@ return new class extends Migration
             ],
             [
                 'name' => 'Network',
-                'description' => 'Owns nodes, locations and address space.',
+                'description' => 'Owns nodes and address space.',
                 'permissions' => [
                     AdminPermission::OVERVIEW_READ,
-                    AdminPermission::LOCATIONS_READ,
-                    AdminPermission::LOCATIONS_MANAGE,
                     AdminPermission::NODES_READ,
                     AdminPermission::NODES_MANAGE,
                     AdminPermission::ADDRESS_BLOCK_GROUPS_READ,

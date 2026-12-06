@@ -4,16 +4,14 @@ use App\Enums\Audit\AuditEvent;
 use App\Models\AddressBlockGroup;
 use App\Models\AddressBlockGroupToInterface;
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\User;
 
 it('can filter address block groups by node', function () {
     $admin = User::factory()->create(['root_admin' => true]);
-    $location = Location::factory()->create();
-    $node = Node::factory()->for($location)->create();
-    $otherNode = Node::factory()->for($location)->create();
+    $node = Node::factory()->create();
+    $otherNode = Node::factory()->create();
 
     $matchingGroup = AddressBlockGroup::factory()->create(['name' => 'matching']);
     $otherGroup = AddressBlockGroup::factory()->create(['name' => 'other']);

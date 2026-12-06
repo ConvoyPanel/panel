@@ -4,7 +4,6 @@ use App\Enums\Network\AddressState;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -24,7 +23,7 @@ beforeEach(function () {
     ]);
 
     $server = Server::factory()
-        ->for(Node::factory()->for(Location::factory()))
+        ->for(Node::factory())
         ->for(Storage::factory())
         ->create();
 

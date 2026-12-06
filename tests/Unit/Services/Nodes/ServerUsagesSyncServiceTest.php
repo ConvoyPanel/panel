@@ -16,7 +16,7 @@ it('can sync server usages', function () {
         ),
     ]);
 
-    [$_, $_, $node, $server] = createServerModel();
+    [$_, $node, $server] = createServerModel();
 
     // generate a carbon date on the first of March 2023
     $server->update([

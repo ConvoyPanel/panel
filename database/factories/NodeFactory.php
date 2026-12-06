@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Models\Location;
 use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -12,7 +11,6 @@ class NodeFactory extends Factory
     public function definition(): array
     {
         return [
-            'location_id' => Location::factory(),
             'display_name' => $this->faker->words(2, true),
             'name' => $this->faker->word(),
             'verify_tls' => true,

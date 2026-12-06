@@ -22,7 +22,7 @@ it('throttles an over-quota server to the resolved penalty rate', function () {
     BandwidthSettings::fake(['overage_action' => 'throttle', 'overage_rate' => 2_000_000]);
     fakeProxmox();
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->update(['bandwidth_usage' => 100 * 1048576, 'bandwidth_limit' => 50 * 1048576]);
 
     syncRateLimit($server);
@@ -36,7 +36,7 @@ it('disconnects an over-quota server on a disconnect penalty', function () {
     BandwidthSettings::fake(['overage_action' => 'disconnect', 'overage_rate' => 1_000_000]);
     fakeProxmox();
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->update(['bandwidth_usage' => 100 * 1048576, 'bandwidth_limit' => 50 * 1048576]);
 
     syncRateLimit($server);
@@ -47,7 +47,7 @@ it('disconnects an over-quota server on a disconnect penalty', function () {
 it('enforces the persistent speed cap when under quota', function () {
     fakeProxmox();
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->update(['bandwidth_usage' => 0, 'bandwidth_limit' => -1, 'speed_limit' => 100_000_000]);
 
     syncRateLimit($server);
@@ -58,7 +58,7 @@ it('enforces the persistent speed cap when under quota', function () {
 it('issues no write when under quota with no speed cap (idempotent)', function () {
     fakeProxmox();
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->update(['bandwidth_usage' => 0, 'bandwidth_limit' => -1, 'speed_limit' => null]);
 
     syncRateLimit($server);

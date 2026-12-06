@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\Server\ServerLifecycle;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Storage;
@@ -11,8 +10,7 @@ use Illuminate\Support\Carbon;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
-    $this->location = Location::factory()->create();
-    $this->node = Node::factory()->for($this->location)->create();
+    $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
     $this->node->storages()->attach($this->storage);
 });

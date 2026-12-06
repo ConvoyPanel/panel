@@ -2,7 +2,7 @@ import { approveEnrollment, useEnrollment } from '@/features/anchors/api'
 import OverallocatePresets from '@/features/anchors/components/OverallocatePresets.tsx'
 import ReportedFactsCard from '@/features/anchors/components/ReportedFactsCard.tsx'
 import { approveNodeSchema } from '@/features/anchors/types.ts'
-import { useLocations } from '@/features/locations/api.ts'
+import { useNodeTags } from '@/features/nodes/api.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCheck } from '@tabler/icons-react'
@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm, SelectForm } from '@/components/ui/Forms'
+import { InputForm, TagsForm } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading, StatLabel } from '@/components/ui/Typography'
@@ -37,13 +37,13 @@ function ApproveEnrollmentPage() {
     const { anchorId } = Route.useParams()
     const navigate = useNavigate()
     const { data: enrollment, isPending } = useEnrollment(Number(anchorId))
-    const { data: locations } = useLocations({})
+    const { data: tags } = useNodeTags()
     const [editingFacts, setEditingFacts] = useState(false)
 
     const form = useForm<z.input<typeof approveNodeSchema>>({
         resolver: zodResolver(approveNodeSchema),
         defaultValues: {
-            locationId: '',
+            tags: [],
             memoryOverallocate: '0',
             relayId: 'none',
             fqdn: '',
@@ -69,7 +69,8 @@ function ApproveEnrollmentPage() {
         const s = enrollment.suggestions as Record<string, unknown>
         const pick = (...keys: string[]) => {
             for (const key of keys) {
-                if (s[key] !== undefined && s[key] !== null) return String(s[key])
+                if (s[key] !== undefined && s[key] !== null)
+                    return String(s[key])
             }
 
             return ''
@@ -98,7 +99,7 @@ function ApproveEnrollmentPage() {
     const submit = async (data: z.infer<typeof approveNodeSchema>) => {
         try {
             const node = await approveEnrollment(Number(anchorId), {
-                location_id: data.locationId,
+                tags: data.tags,
                 memory_overallocate: data.memoryOverallocate,
                 relay_id: data.relayId === 'none' ? null : Number(data.relayId),
                 fqdn: data.fqdn,
@@ -126,7 +127,10 @@ function ApproveEnrollmentPage() {
             // The reported fields are hidden by default, so a validation error
             // on one of them would otherwise point at nothing.
             setEditingFacts(true)
-            toast.add({ title: 'Could not approve this machine', type: 'error' })
+            toast.add({
+                title: 'Could not approve this machine',
+                type: 'error',
+            })
         }
     }
 
@@ -140,27 +144,17 @@ function ApproveEnrollmentPage() {
                         'mx-auto grid w-full max-w-5xl items-start gap-6 lg:grid-cols-5'
                     }
                 >
-                    <div
-                        className={'flex flex-col gap-4 lg:col-span-3'}
-                    >
+                    <div className={'flex flex-col gap-4 lg:col-span-3'}>
                         <div>
                             <Heading>Let {enrollment.name} join?</Heading>
                         </div>
 
                         <Card>
-                            <CardContent
-                                className={'flex flex-col gap-5 p-5'}
-                            >
-                                <SelectForm
-                                    name={'locationId'}
-                                    label={'Which location?'}
-                                    placeholder={'Select a location'}
-                                    items={(locations?.items ?? []).map(
-                                        location => ({
-                                            label: location.shortCode,
-                                            value: String(location.id),
-                                        })
-                                    )}
+                            <CardContent className={'flex flex-col gap-5 p-5'}>
+                                <TagsForm
+                                    name={'tags'}
+                                    label={'Tags'}
+                                    suggestions={tags}
                                 />
 
                                 <OverallocatePresets
@@ -169,7 +163,7 @@ function ApproveEnrollmentPage() {
 
                                 <div
                                     className={
-                                        'flex flex-col gap-3 border-t border-border pt-5'
+                                        'border-border flex flex-col gap-3 border-t pt-5'
                                     }
                                 >
                                     <div
@@ -177,9 +171,7 @@ function ApproveEnrollmentPage() {
                                             'flex flex-wrap items-center gap-2'
                                         }
                                     >
-                                        <span
-                                            className={'text-sm font-medium'}
-                                        >
+                                        <span className={'text-sm font-medium'}>
                                             Proxmox API token
                                         </span>
                                         <StatLabel
@@ -192,9 +184,7 @@ function ApproveEnrollmentPage() {
                                         </StatLabel>
                                     </div>
                                     <div
-                                        className={
-                                            'grid gap-3 sm:grid-cols-2'
-                                        }
+                                        className={'grid gap-3 sm:grid-cols-2'}
                                     >
                                         <InputForm
                                             name={'tokenId'}

@@ -77,7 +77,7 @@ describe('the tokens:create command', function () {
         Artisan::call('tokens:create', ['--name' => 'bootstrap', '--plain' => true]);
 
         $this->withToken(trim(Artisan::output()))
-            ->getJson('/api/application/locations')
+            ->getJson('/api/application/isos')
             ->assertOk();
     });
 

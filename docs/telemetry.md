@@ -85,7 +85,7 @@ The connect timeout is 5 seconds and the whole request has 10.
         "active_admins": { "day": 2, "week": 3, "month": 3 }
     },
     "nodes": [{ "proxmox": "8.4.1", "agent": "1.2.0", "cpus": 64, "memory_gib": 256, "servers": 80 }],
-    "resources": { "backups": 410, "locations": 3 },
+    "resources": { "backups": 410, "node_tags": 3 },
     "features": { "mail": true, "oauth.github": false },
     "activity": { "auth.login.succeeded": 55 },
     "views": { "servers.show": 300 }
@@ -169,7 +169,7 @@ Counts of things that exist right now.
 | `image_versions` | Versions across all image definitions. |
 | `invites.pending` | Account invitations that haven't expired. |
 | `isos` | ISOs in the library. |
-| `locations` | Locations. |
+| `node_tags` | Distinct tags across nodes. |
 | `passkeys` | Registered passkeys. |
 | `relays` | Enrolled Anchor relays. |
 | `server_presets` | Server presets. |

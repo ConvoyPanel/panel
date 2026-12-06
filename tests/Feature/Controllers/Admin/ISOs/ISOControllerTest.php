@@ -3,7 +3,6 @@
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\ISO;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Models\User;
@@ -11,8 +10,7 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->user = User::factory()->create(['root_admin' => true]);
-    $this->location = Location::factory()->create();
-    $this->node = Node::factory()->for($this->location)->create();
+    $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create(['pve_content' => 'images,iso']);
     $this->node->storages()->attach($this->storage);
 });

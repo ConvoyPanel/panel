@@ -17,7 +17,7 @@ it('surfaces a proxmox digest mismatch as a ConfigModifiedException', function (
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     expect(fn () => app(ServerNetworkBandwidthService::class)->setRateLimit($server, 1))
         ->toThrow(ConfigModifiedException::class);

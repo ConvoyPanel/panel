@@ -7,6 +7,7 @@ import ResourceComboboxForm from './ResourceComboboxForm'
 import { type ResourceComboBoxFormProps } from './ResourceComboboxForm'
 import SelectForm, { type SelectFormItem } from './SelectForm'
 import SwitchForm from './SwitchForm'
+import TagsForm from './TagsForm'
 import TextareaForm from './TextareaForm'
 
 export {
@@ -20,5 +21,6 @@ export {
     SelectForm,
     type SelectFormItem,
     SwitchForm,
+    TagsForm,
     TextareaForm,
 }

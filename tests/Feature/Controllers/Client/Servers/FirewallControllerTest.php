@@ -66,7 +66,7 @@ function testListFirewallRules(
     return function () use ($useSecondUser, $secondUserIsAdmin) {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
             $user = User::factory()->create(['root_admin' => $secondUserIsAdmin]);
@@ -101,7 +101,7 @@ function testCreateFirewallRule(
     return function () use ($useSecondUser, $secondUserIsAdmin) {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
             $user = User::factory()->create(['root_admin' => $secondUserIsAdmin]);
@@ -156,7 +156,7 @@ function testDeleteFirewallRule(
     return function () use ($useSecondUser, $secondUserIsAdmin) {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
             $user = User::factory()->create(['root_admin' => $secondUserIsAdmin]);
@@ -199,7 +199,7 @@ describe('rules', function () {
     it('names dropped fields in the delete list rather than omitting them', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         // Rule 0 has a comment and a source; this update keeps neither.
         $response = $this->actingAs($user)->putJson(
@@ -230,7 +230,7 @@ describe('rules', function () {
     it('moves a rule without sending any other field', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
             "/api/client/servers/{$server->uuid}/firewall/rules/1/move",
@@ -251,7 +251,7 @@ describe('rules', function () {
     it('offsets a downward move to account for the rule leaving its own slot', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         // Rule 0 to the bottom of a two-rule set: the user means index 1, but
         // `moveto` is read against the list before the rule is lifted out.
@@ -268,7 +268,7 @@ describe('rules', function () {
     it('404s on a position that does not exist', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->deleteJson(
             "/api/client/servers/{$server->uuid}/firewall/rules/99",
@@ -278,7 +278,7 @@ describe('rules', function () {
     it('rejects a macro combined with a protocol', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->postJson(
             "/api/client/servers/{$server->uuid}/firewall/rules",
@@ -295,7 +295,7 @@ describe('rules', function () {
     it('rejects an icmp type on a non-icmp rule', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->postJson(
             "/api/client/servers/{$server->uuid}/firewall/rules",
@@ -317,7 +317,7 @@ describe('options', function () {
             '*/firewall/options' => Http::response(['data' => ['enable' => 1]], 200),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->getJson(
             "/api/client/servers/{$server->uuid}/firewall/options",
@@ -333,7 +333,7 @@ describe('options', function () {
     it('never writes the Convoy-managed options', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
             "/api/client/servers/{$server->uuid}/firewall/options",
@@ -365,7 +365,7 @@ describe('rule concurrency', function () {
     it('sends the digest on a delete so a stale position cannot hit the wrong rule', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->deleteJson(
             "/api/client/servers/{$server->uuid}/firewall/rules/0",
@@ -389,7 +389,7 @@ describe('rule concurrency', function () {
             ),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->deleteJson(
             "/api/client/servers/{$server->uuid}/firewall/rules/0",
@@ -402,7 +402,7 @@ describe('options concurrency', function () {
     it('round-trips the digest so a stale edit is rejected', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
             "/api/client/servers/{$server->uuid}/firewall/options",
@@ -429,7 +429,7 @@ describe('options concurrency', function () {
                 ->push(['data' => ['enable' => 1, 'digest' => 'def456']], 200),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
             "/api/client/servers/{$server->uuid}/firewall/options",
@@ -455,7 +455,7 @@ describe('log', function () {
             ),
         ]);
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->getJson(
             "/api/client/servers/{$server->uuid}/firewall/log",
@@ -467,7 +467,7 @@ describe('log', function () {
     it('parses a raw iptables line into readable fields', function () {
         fakeFirewallHttp();
 
-        [$user, $_, $_, $server] = createServerModel();
+        [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->getJson(
             "/api/client/servers/{$server->uuid}/firewall/log",

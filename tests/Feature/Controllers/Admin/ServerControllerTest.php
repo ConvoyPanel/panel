@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 beforeEach(fn () => Cache::flush());
 
 it('returns cached guest power state in the admin server list', function () {
-    [$_owner, $_location, $node, $server] = createServerModel();
+    [$_owner, $node, $server] = createServerModel();
     $admin = User::factory()->create(['root_admin' => true]);
 
     app(GuestStateCache::class)->put($node, [$server->vmid => PowerState::RUNNING->value]);
@@ -32,7 +32,7 @@ it('lets a root admin send a power command to any server', function () {
 
     // The admin is deliberately NOT the server's owner — the admin surface is
     // scoped to root_admin, not ownership.
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['root_admin' => true]);
 
     $this->actingAs($admin)
@@ -56,7 +56,7 @@ it('lets a root admin read any server state', function () {
         ]], 200),
     ]);
 
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['root_admin' => true]);
 
     $this->actingAs($admin)
@@ -70,7 +70,7 @@ it('rejects a non-admin from the admin power endpoint', function () {
 
     // Even the server's own owner must not reach the ADMIN surface; the admin
     // route group is gated by AdminAuthenticate (root_admin only).
-    [$owner, $_, $_, $server] = createServerModel();
+    [$owner, $_, $server] = createServerModel();
 
     $this->actingAs($owner)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'start'])
@@ -82,7 +82,7 @@ it('rejects a non-admin from the admin power endpoint', function () {
 it('validates the power command', function () {
     fakeProxmox();
 
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['root_admin' => true]);
 
     $this->actingAs($admin)
@@ -97,7 +97,7 @@ it('updates build limits and server bandwidth overrides without touching address
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
 
-    [$_owner, $_location, $node, $server] = createServerModel();
+    [$_owner, $node, $server] = createServerModel();
     $admin = User::factory()->create(['root_admin' => true]);
 
     $node->update([
@@ -144,7 +144,7 @@ it('clears a server speed cap and overage override back to inherited defaults', 
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
 
-    [$_owner, $_location, $_node, $server] = createServerModel();
+    [$_owner, $_node, $server] = createServerModel();
     $admin = User::factory()->create(['root_admin' => true]);
 
     $server->update([
@@ -174,7 +174,7 @@ it('clears a server speed cap and overage override back to inherited defaults', 
 });
 
 it('lets a root admin clear a placement flag', function () {
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
     $server->forceFill(['flagged_at' => now(), 'flag_reason' => 'Guest 150 moved to "pve9".'])->save();
     $admin = User::factory()->create(['root_admin' => true]);
 
@@ -186,7 +186,7 @@ it('lets a root admin clear a placement flag', function () {
 });
 
 it('hides the flag reason from the owning client', function () {
-    [$owner, $_, $_, $server] = createServerModel();
+    [$owner, $_, $server] = createServerModel();
     $server->forceFill(['flagged_at' => now(), 'flag_reason' => 'Guest moved to node "pve9".'])->save();
 
     // The reason names physical nodes; the owner sees neither field.
@@ -205,7 +205,7 @@ it('hides the flag reason from the owning client', function () {
 });
 
 it('records only the fields a server update changed', function () {
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
 
     $this->travel(5)->seconds();
 
@@ -222,7 +222,7 @@ it('records only the limits a build update changed', function () {
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
 
-    [$_owner, $_, $_, $server] = createServerModel();
+    [$_owner, $_, $server] = createServerModel();
     $server->refresh();
 
     $this->travel(5)->seconds();
@@ -247,7 +247,7 @@ it('records only the limits a build update changed', function () {
 });
 
 it('filters the admin server list by status', function () {
-    [$owner, $_, $node, $failed] = createServerModel();
+    [$owner, $node, $failed] = createServerModel();
     $failed->forceFill(['lifecycle' => ServerLifecycle::INSTALL_FAILED])->save();
 
     $makeServer = fn (array $attributes = []) => Server::factory()->create([

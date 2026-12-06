@@ -19,7 +19,7 @@ function revealStaffIdentity(bool $reveal): void
 }
 
 it('returns the audit feed for a server the caller owns', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
 
     $this->actingAs($user)
@@ -31,7 +31,7 @@ it('returns the audit feed for a server the caller owns', function () {
 });
 
 it('hides admin-only events from the owner', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
     recordFor($server, AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, admin());
 
@@ -43,7 +43,7 @@ it('hides admin-only events from the owner', function () {
 });
 
 it('masks the admin who acted on a customer server by default', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
 
@@ -60,7 +60,7 @@ it('masks the admin who acted on a customer server by default', function () {
 });
 
 it('names the admin once the operator turns identity reveal on', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
 
@@ -75,7 +75,7 @@ it('names the admin once the operator turns identity reveal on', function () {
 });
 
 it('never masks anything from an admin viewer', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
 
@@ -89,7 +89,7 @@ it('never masks anything from an admin viewer', function () {
 });
 
 it('shows a viewer their own address but not anyone else\'s', function () {
-    [$user, , , $server] = createServerModel();
+    [$user, , $server] = createServerModel();
     $other = User::factory()->create();
 
     $mine = recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
@@ -109,8 +109,8 @@ it('shows a viewer their own address but not anyone else\'s', function () {
 });
 
 it('keeps one server\'s feed out of another\'s', function () {
-    [$user, , , $server] = createServerModel();
-    [, , , $otherServer] = createServerModel();
+    [$user, , $server] = createServerModel();
+    [, , $otherServer] = createServerModel();
 
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
     recordFor($otherServer, AuditEvent::SERVER_POWER_SENT, $user);
@@ -122,7 +122,7 @@ it('keeps one server\'s feed out of another\'s', function () {
 });
 
 it('serves the panel-wide feed to admins, filterable by area', function () {
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $staff = admin();
 
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $staff);

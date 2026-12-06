@@ -3,7 +3,6 @@
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\OveragePenaltyAction;
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
@@ -14,14 +13,12 @@ beforeEach(function () {
     $this->user = User::factory()->create([
         'root_admin' => true,
     ]);
-    $this->location = Location::factory()->create();
-    $this->node = Node::factory()->for($this->location)->create();
+    $this->node = Node::factory()->create();
 });
 
 function nodePayload(array $overrides = []): array
 {
     return array_merge([
-        'location_id' => test()->location->id,
         'display_name' => 'Test Node',
         'name' => 'test-node',
         'fqdn' => 'example.com',
@@ -228,6 +225,38 @@ it('can update a node', function () {
     $response->assertOk();
 });
 
+it('stores tags lowercased, de-duplicated and sorted', function () {
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['tags' => ['NVMe', ' fra ', 'fra']]))
+        ->assertOk()
+        ->assertJsonPath('data.tags', ['fra', 'nvme']);
+
+    expect($this->node->fresh()->tags)->toBe(['fra', 'nvme']);
+});
+
+it('refuses a tag with spaces or symbols', function () {
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['tags' => ['frankfurt 1']]))
+        ->assertJsonValidationErrors('tags.0');
+});
+
+it('filters nodes by every tag given, and lists the tags in use', function () {
+    $fra = Node::factory()->create(['tags' => ['fra', 'nvme']]);
+    Node::factory()->create(['tags' => ['fra']]);
+    Node::factory()->create(['tags' => ['ams', 'nvme']]);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/admin/nodes?filter[tags]=fra,nvme')
+        ->assertOk()
+        ->assertJsonCount(1, 'items')
+        ->assertJsonPath('items.0.id', $fra->id);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/admin/nodes/tags')
+        ->assertOk()
+        ->assertExactJson(['data' => ['ams', 'fra', 'nvme']]);
+});
+
 it('persists a per-node overage penalty override', function () {
     $response = $this->actingAs($this->user)->putJson(
         "/api/admin/nodes/{$this->node->id}",
@@ -287,7 +316,7 @@ it('reports a null override when the node inherits', function () {
 });
 
 it("can't downsize memory below what's allocated", function () {
-    $node = Node::factory()->for($this->location)->create([
+    $node = Node::factory()->create([
         'memory' => 64 * 1024 * 1024 * 1024, // 64GB
     ]);
 
@@ -304,7 +333,7 @@ it("can't downsize memory below what's allocated", function () {
 });
 
 it('can update node without false positive overallocation', function () {
-    $node = Node::factory()->for($this->location)->create([
+    $node = Node::factory()->create([
         'memory' => 64 * 1024 * 1024 * 1024, // 64GB
     ]);
 

@@ -44,7 +44,7 @@ it('threads the config digest through mountISO and surfaces a mismatch as a 409'
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     withISOStorage($node);
 
     expect(fn () => app(AllocationService::class)->mountISO($server, testISO()))
@@ -58,7 +58,7 @@ it('rejects mounting an ISO that is already mounted', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     withISOStorage($node);
 
     expect(fn () => app(AllocationService::class)->mountISO($server, testISO()))
@@ -71,7 +71,7 @@ it('unmounts a mounted ISO by deleting its interface, with the digest', function
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     withISOStorage($node);
 
     app(AllocationService::class)->unmountISO($server, testISO());
@@ -90,7 +90,7 @@ it('rejects unmounting an ISO that is not mounted', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     withISOStorage($node);
 
     expect(fn () => app(AllocationService::class)->unmountISO($server, testISO()))
@@ -104,7 +104,7 @@ it('skips the hardware write when cores and memory already match the config', fu
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->cpu = 2;
     $server->memory = 2000 * 1024 * 1024;  // 2000 MiB in bytes — matches the config
     $server->disk = 1024 * 1024 * 1024;    // below the fixture disk, so no resize fires
@@ -123,7 +123,7 @@ it('writes only the hardware fields that changed', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->cpu = 4;                      // changed from the fixture's 2
     $server->memory = 2000 * 1024 * 1024;  // unchanged
     $server->disk = 1024 * 1024 * 1024;
@@ -151,7 +151,7 @@ it('adds a serial device when the VM has none, so the terminal console can attac
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     // Matches the fixture, so the serial device is the only reason to write.
     $server->cpu = 2;
     $server->memory = 2000 * 1024 * 1024;
@@ -170,7 +170,7 @@ it('leaves an existing serial device alone', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     $server->cpu = 4;  // forces a write, so this proves the key is absent from it
     $server->memory = 2000 * 1024 * 1024;
     $server->disk = 1024 * 1024 * 1024;

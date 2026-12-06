@@ -17,7 +17,8 @@ class NodeData extends Data
 {
     public function __construct(
         public int $id,
-        public int $locationId,
+        /** @var list<string> */
+        public array $tags,
         public string $displayName,
         public string $name,
         /**
@@ -91,7 +92,7 @@ class NodeData extends Data
     {
         return new self(
             id: $node->id,
-            locationId: $node->location_id,
+            tags: $node->tags ?? [],
             displayName: $node->display_name,
             name: $node->name,
             clusterName: $node->cluster?->name,

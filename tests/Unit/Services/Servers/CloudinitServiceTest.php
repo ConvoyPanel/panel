@@ -47,7 +47,7 @@ it('skips the hostname write when name and searchdomain already match', function
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(CloudinitService::class)->setHostname($server, 'windows.com');
 
@@ -61,7 +61,7 @@ it('writes name and searchdomain when the hostname changed', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(CloudinitService::class)->setHostname($server, 'example.com');
 
@@ -78,7 +78,7 @@ it('skips ipconfig writes for NICs already at the desired address', function () 
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(CloudinitService::class)->setIpConfig($server, fakeIpv4('1.1.1.2', 24, '127.0.0.1'), null);
 
@@ -92,7 +92,7 @@ it('writes ipconfig for a NIC whose address changed', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(CloudinitService::class)->setIpConfig($server, fakeIpv4('9.9.9.9', 24, '127.0.0.1'), null);
 
@@ -114,7 +114,7 @@ it('threads the config digest through setIpConfig and surfaces a mismatch as a 4
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     expect(fn () => app(CloudinitService::class)->setIpConfig($server, null, null))
         ->toThrow(ConfigModifiedException::class);

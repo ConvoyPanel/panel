@@ -24,6 +24,7 @@ use App\Rules\VMIDIsAvailable;
 use App\Services\Addresses\AddressAvailabilityService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Servers\ServerPlacementResolver;
+use App\Support\NodeTags;
 use App\Support\Provisioners\ProvisionerFieldRules;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class StoreServerRequest extends BaseApiRequest
     /** Bytes per MB, decimal, the unit the preset form stores a speed limit in. */
     private const MB = 1_000_000;
 
-    /** Set when a location was asked for and none of its nodes could take the server. */
+    /** Set when `node_tags` was sent and no node carrying them could take the server. */
     private bool $placementFailed = false;
 
     public function rules(
@@ -54,16 +55,19 @@ class StoreServerRequest extends BaseApiRequest
             // A preset fills in whatever the request leaves out. See applyPreset().
             'server_preset_uuid' => ['sometimes', 'nullable', 'string', 'exists:server_presets,uuid'],
 
-            // Placement. Either name the node (storage and bridge are then optional), or name
-            // a location and let ServerPlacementResolver pick all three.
-            'location_id' => [
+            // Placement. Either name the node (storage and bridge are then optional), or send
+            // `node_tags` and let ServerPlacementResolver pick all three from the nodes carrying
+            // every one of them. An empty list means any node.
+            ...NodeTags::rules('node_tags'),
+            'node_tags' => [
                 'sometimes',
-                'nullable',
-                'integer',
-                'exists:locations,id',
+                'array',
+                'max:'.NodeTags::MAX_COUNT,
                 function (string $attribute, mixed $value, $fail) {
                     if ($this->placementFailed) {
-                        $fail('No node in this location has room for this server.');
+                        $fail($value === []
+                            ? 'No node has room for this server.'
+                            : 'No node with these tags has room for this server.');
                     }
                 },
             ],
@@ -100,7 +104,7 @@ class StoreServerRequest extends BaseApiRequest
 
             // IP addresses
             'limits.network_interface_id' => [
-                'required_without:location_id',
+                Rule::requiredIf(fn () => ! $this->placesByTag()),
                 'integer',
                 'exists:network_interfaces,id',
                 new NetworkInterfaceBelongsToNode($this->input('node_id')),
@@ -205,19 +209,32 @@ class StoreServerRequest extends BaseApiRequest
     }
 
     /**
-     * A rule that is required unless a location is doing the picking, in which case it is
-     * filled in by prepareForValidation() or reported against `location_id`.
+     * A rule that is required unless tags are doing the picking, in which case it is filled in
+     * by prepareForValidation() or reported against `node_tags`.
      *
      * @param  list<mixed>  $rule
      * @return list<mixed>
      */
     private function unlessLocated(array $rule): array
     {
-        return array_map(fn ($part) => $part === 'required' ? 'required_without:location_id' : $part, $rule);
+        return array_map(
+            fn ($part) => $part === 'required' ? Rule::requiredIf(fn () => ! $this->placesByTag()) : $part,
+            $rule,
+        );
+    }
+
+    /** Whether the request asks for a node by tag and has not named one. */
+    private function placesByTag(): bool
+    {
+        return is_array($this->input('node_tags')) && blank($this->input('node_id'));
     }
 
     protected function prepareForValidation(): void
     {
+        if ($this->has('node_tags')) {
+            $this->merge(['node_tags' => NodeTags::normalize($this->input('node_tags'))]);
+        }
+
         $this->applyPreset();
         $this->resolvePlacement();
 
@@ -305,8 +322,8 @@ class StoreServerRequest extends BaseApiRequest
             unset($fill['storage_id'], $fill['limits.network_interface_id'], $fill['limits.vlan_tag'], $fill['limits.disks']);
         }
 
-        // Likewise a location: the preset's node may not be in it.
-        if (filled(Arr::get($input, 'location_id')) && ! Arr::has($input, 'node_id')) {
+        // Likewise tags: the preset's node may not carry them.
+        if (is_array(Arr::get($input, 'node_tags')) && ! Arr::has($input, 'node_id')) {
             unset($fill['node_id'], $fill['storage_id'], $fill['limits.network_interface_id'], $fill['limits.vlan_tag'], $fill['limits.disks']);
         }
 
@@ -328,12 +345,12 @@ class StoreServerRequest extends BaseApiRequest
     private function resolvePlacement(): void
     {
         $input = $this->all();
-        $locationId = Arr::get($input, 'location_id');
+        $tags = Arr::get($input, 'node_tags');
         $nodeId = Arr::get($input, 'node_id');
         $storageId = Arr::get($input, 'storage_id');
         $interfaceId = Arr::get($input, 'limits.network_interface_id');
 
-        $wantsNode = blank($nodeId) && is_numeric($locationId);
+        $wantsNode = blank($nodeId) && is_array($tags) && array_filter($tags, 'is_string') === $tags;
         $wantsParts = is_numeric($nodeId) && (blank($storageId) || blank($interfaceId));
 
         // Without a disk size there is nothing to size a storage against; the request fails
@@ -345,7 +362,7 @@ class StoreServerRequest extends BaseApiRequest
         $int = fn (mixed $value) => is_numeric($value) ? (int) $value : null;
 
         $placement = app(ServerPlacementResolver::class)->resolve(
-            locationId: $int($locationId),
+            tags: $wantsNode ? array_values($tags) : null,
             nodeId: $int($nodeId),
             storageId: $int($storageId),
             networkInterfaceId: $int($interfaceId),

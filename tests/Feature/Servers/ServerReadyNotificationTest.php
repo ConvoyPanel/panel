@@ -17,7 +17,7 @@ beforeEach(function () {
     $mail->host = 'smtp.example.com';
     $mail->save();
 
-    [$this->owner, , , $this->server] = createServerModel();
+    [$this->owner, , $this->server] = createServerModel();
 });
 
 /**

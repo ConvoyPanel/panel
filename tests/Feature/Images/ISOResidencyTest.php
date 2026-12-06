@@ -33,7 +33,7 @@ function fakeISOContent(array $volids, ?callable $onDownload = null): void
 }
 
 it('fetches an ISO the node has never seen', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     isoStorageOn($node);
 
     $sent = null;
@@ -56,7 +56,7 @@ it('fetches an ISO the node has never seen', function () {
 });
 
 it('does nothing when the node already has the file', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $storage = isoStorageOn($node);
 
     fakeISOContent(["{$storage->name}:iso/debian-12.iso"]);
@@ -71,7 +71,7 @@ it('does nothing when the node already has the file', function () {
 it('sends no checksum when the library has no hash', function () {
     // A hash is optional -- an operator may only have a link -- and sending an
     // empty one would make Proxmox reject a download that would have worked.
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     isoStorageOn($node);
 
     $sent = null;
@@ -88,7 +88,7 @@ it('sends no checksum when the library has no hash', function () {
 });
 
 it('names the volume a mount will point at', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $storage = isoStorageOn($node);
 
     $iso = ISO::factory()->create(['file_name' => 'debian-12.iso']);
@@ -98,7 +98,7 @@ it('names the volume a mount will point at', function () {
 });
 
 it('refuses when the node has nowhere to put an ISO', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     Storage::query()->update(['pve_content' => 'images']);
 
     expect(fn () => app(ISOResidencyService::class)->volume($node, ISO::factory()->create()))

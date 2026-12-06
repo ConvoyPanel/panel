@@ -3,11 +3,11 @@
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Audit\AuditVisibility;
 use App\Models\AuditLog;
-use App\Models\Location;
+use App\Models\Relay;
 use App\Models\User;
 
 it('records a suspension against the server so the owner can see it', function () {
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
     fakeProxmox();
 
     $this->actingAs(admin())
@@ -26,19 +26,19 @@ it('survives the deletion of the admin who performed the action', function () {
     $staff = admin();
     $staff->forceFill(['name' => 'Departing Admin'])->save();
 
-    $location = Location::factory()->create();
+    $relay = Relay::factory()->create();
 
     $this->actingAs($staff)
-        ->deleteJson("/api/admin/locations/{$location->id}")
+        ->deleteJson("/api/admin/relays/{$relay->id}")
         ->assertSuccessful();
 
     $staff->delete();
 
-    $log = AuditLog::query()->forEvent(AuditEvent::ADMIN_LOCATION_DELETED)->sole();
+    $log = AuditLog::query()->forEvent(AuditEvent::ADMIN_RELAY_DELETED)->sole();
 
     expect($log->actor)->toBeNull()
         ->and($log->actor_label)->toBe('Departing Admin')
-        ->and($log->properties['short_code'])->toBe($location->short_code);
+        ->and($log->properties['name'])->toBe($relay->name);
 });
 
 it('never records the plaintext value of an application token', function () {

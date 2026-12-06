@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
-    [$this->owner, , $this->node, $this->server] = createServerModel();
+    [$this->owner, $this->node, $this->server] = createServerModel();
 
     $this->node->forceFill([
         'agent_uuid' => (string) Str::uuid(),

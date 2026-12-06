@@ -13,7 +13,7 @@ function networkRestrictedToken(array $allowedNetworks): string
     $admin = User::factory()->create(['root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)
-        ->handle($admin, 'integration', ['locations:read'], $allowedNetworks)
+        ->handle($admin, 'integration', ['isos:read'], $allowedNetworks)
         ->plainTextToken;
 }
 
@@ -22,7 +22,7 @@ function callApplicationFrom(string $token, string $ip)
     return test()
         ->withServerVariables(['REMOTE_ADDR' => $ip])
         ->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/locations');
+        ->getJson('/api/application/isos');
 }
 
 it('keeps an empty application-token allowlist unrestricted', function () {
@@ -59,7 +59,7 @@ it('does not trust a forwarded client address from an untrusted proxy', function
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
         ->withHeader('X-Forwarded-For', '198.51.100.10')
         ->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertForbidden();
 });
 
@@ -70,7 +70,7 @@ it('uses the forwarded client address when the immediate proxy is trusted', func
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
         ->withHeader('X-Forwarded-For', '198.51.100.10')
         ->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertOk();
 });
 
@@ -106,7 +106,7 @@ it('rejects invalid addresses and CIDR ranges when creating a token', function (
 it('applies edited restrictions immediately and can clear them', function () {
     $admin = User::factory()->create(['root_admin' => true]);
     $newToken = app(CreateApplicationTokenService::class)
-        ->handle($admin, 'rotating-integration', ['locations:read'], ['198.51.100.10']);
+        ->handle($admin, 'rotating-integration', ['isos:read'], ['198.51.100.10']);
     $token = $newToken->accessToken;
 
     expect($token)->toBeInstanceOf(PersonalAccessToken::class);

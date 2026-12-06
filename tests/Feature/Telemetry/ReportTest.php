@@ -3,7 +3,6 @@
 use App\Enums\Audit\AuditEvent;
 use App\Models\AdminRole;
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
@@ -187,8 +186,7 @@ it('documents every resource and feature key it sends', function () use ($build)
 // The console refuses a whole report with one value past its limits, so the
 // builder caps instead of sending them (docs/telemetry.md, "General rules").
 it('sends at most the 500 nodes the console accepts', function () use ($build) {
-    $location = Location::factory()->create();
-    Node::factory()->count(TelemetryReportBuilder::MAX_NODES + 1)->create(['location_id' => $location->id]);
+    Node::factory()->count(TelemetryReportBuilder::MAX_NODES + 1)->create();
 
     $report = $build();
 

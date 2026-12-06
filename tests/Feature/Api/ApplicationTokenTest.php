@@ -5,7 +5,6 @@ use App\Enums\Api\ApiKeyType;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\PersonalAccessToken;
@@ -55,7 +54,7 @@ it('keeps the token working after the creating admin is deleted', function () {
 
     // It still authenticates and reaches the admin surface.
     $this->withHeader('Authorization', "Bearer {$plain}")
-        ->getJson('/api/application/locations')
+        ->getJson('/api/application/isos')
         ->assertOk();
 });
 
@@ -87,7 +86,7 @@ function applicationBearer(): string
 }
 
 it('creates a network interface with an application token', function () {
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
 
     $this->withToken(applicationBearer())
         ->postJson("/api/application/nodes/{$node->id}/network-interfaces", [
@@ -98,7 +97,7 @@ it('creates a network interface with an application token', function () {
 });
 
 it('deletes a network interface with an application token', function () {
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
     $interface = NetworkInterface::factory()->for($node)->create();
 
     $this->withToken(applicationBearer())
@@ -107,7 +106,7 @@ it('deletes a network interface with an application token', function () {
 });
 
 it('attaches and detaches a node with an application token', function () {
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
     $interface = NetworkInterface::factory()->for($node)->create();
     $group = AddressBlockGroup::factory()->create();
     $token = applicationBearer();
@@ -126,7 +125,7 @@ it('attaches and detaches a node with an application token', function () {
 });
 
 it('refuses to detach a node whose servers use the group with an application token', function () {
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $interface = NetworkInterface::factory()->for($node)->create();
     $group = AddressBlockGroup::factory()->create();
     $group->networkInterfaces()->attach($interface);
@@ -166,7 +165,7 @@ it('creates an admin role with an application token', function () {
 
 it('sends a power command with an application token', function () {
     fakeProxmox();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $this->withToken(applicationBearer())
         ->postJson("/api/application/servers/{$server->uuid}/power", ['command' => 'start'])
@@ -176,7 +175,7 @@ it('sends a power command with an application token', function () {
 it('keeps an application token out of the client server API', function () {
     fakeProxmox();
     $token = applicationBearer();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     // The owner shares the system actor's id, which is what used to let the token through.
     $actorId = SystemActor::instance()->id;

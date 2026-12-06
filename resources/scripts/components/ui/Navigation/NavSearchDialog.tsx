@@ -10,7 +10,6 @@ import {
     IconHome,
     IconKey,
     IconLock,
-    IconMapPin,
     IconMapPins,
     IconPlus,
     IconSearch,
@@ -79,11 +78,6 @@ const adminGroups: NavGroup[] = [
                 label: 'Dashboard',
                 path: '/admin',
                 activeOptions: { exact: true },
-            },
-            {
-                icon: IconMapPin,
-                label: 'Locations',
-                path: '/admin/locations',
             },
             {
                 icon: IconServer,
@@ -194,7 +188,8 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
      * that opens those endpoints rather than on being an unrestricted admin -- a Support role can
      * read both and would otherwise search only its own servers.
      */
-    const canSearchFleet = user?.adminPermissions?.includes('servers.read') === true
+    const canSearchFleet =
+        user?.adminPermissions?.includes('servers.read') === true
     const canReachAdmin = (user?.adminPermissions?.length ?? 0) > 0
 
     const clientServers = useQuery({

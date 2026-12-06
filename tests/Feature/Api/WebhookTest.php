@@ -9,7 +9,7 @@ use App\Facades\Audit;
 use App\Jobs\Webhooks\DeliverWebhookJob;
 use App\Models\AuditLog;
 use App\Models\Backup;
-use App\Models\Location;
+use App\Models\Relay;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
@@ -39,16 +39,17 @@ function deliverNow(WebhookDelivery $delivery): void
 
 describe('subscriptions', function () {
     it('queues a delivery for an audit event a webhook subscribes to', function () {
-        $hook = webhook(['admin.location.*']);
-        $location = Location::factory()->create();
+        $hook = webhook(['admin.relay.*']);
 
-        Audit::record(AuditEvent::ADMIN_LOCATION_CREATED, subject: $location);
+        $relay = Relay::factory()->create();
+
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: $relay);
 
         $delivery = WebhookDelivery::query()->sole();
         expect($delivery->webhook_id)->toBe($hook->id)
-            ->and($delivery->event)->toBe('admin.location.created')
+            ->and($delivery->event)->toBe('admin.relay.created')
             ->and($delivery->payload['id'])->toBe($delivery->uuid)
-            ->and($delivery->payload['data']['subject']['id'])->toBe($location->id);
+            ->and($delivery->payload['data']['subject']['id'])->toBe($relay->id);
 
         Queue::assertPushed(DeliverWebhookJob::class);
     });
@@ -57,7 +58,7 @@ describe('subscriptions', function () {
         webhook(['server.backup.completed']);
         webhook(['*'], ['enabled' => false]);
 
-        Audit::record(AuditEvent::ADMIN_LOCATION_CREATED, subject: Location::factory()->create());
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
 
         expect(WebhookDelivery::query()->count())->toBe(0);
         Queue::assertNotPushed(DeliverWebhookJob::class);
@@ -68,7 +69,7 @@ describe('subscriptions', function () {
 
         try {
             DB::transaction(function () {
-                Audit::record(AuditEvent::ADMIN_LOCATION_CREATED, subject: Location::factory()->create());
+                Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
 
                 throw new RuntimeException('rolled back');
             });
@@ -81,7 +82,7 @@ describe('subscriptions', function () {
 
     it('reports a finished install', function () {
         webhook([WebhookEvents::SERVER_INSTALLATION_COMPLETED]);
-        [, , , $server] = createServerModel();
+        [, , $server] = createServerModel();
         $server->update(['external_id' => 'whmcs-9']);
         $deployment = $server->deployments()->create([
             'type' => DeploymentType::INSTALL,
@@ -100,7 +101,7 @@ describe('subscriptions', function () {
 
     it('reports a failed backup once', function () {
         webhook(['server.backup.*']);
-        [, , , $server] = createServerModel();
+        [, , $server] = createServerModel();
         $backup = Backup::factory()->for($server)->create(['completed_at' => null]);
 
         $backup->update(['completed_at' => now(), 'error_code' => 'timeout', 'error_message' => 'took too long']);
@@ -117,7 +118,7 @@ describe('delivery', function () {
         Http::fake(['hooks.example.test/*' => Http::response('ok')]);
         $hook = webhook();
 
-        Audit::record(AuditEvent::ADMIN_LOCATION_CREATED, subject: Location::factory()->create());
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
         deliverNow(WebhookDelivery::query()->sole());
 
         $delivery = WebhookDelivery::query()->sole()->fresh();
@@ -129,7 +130,7 @@ describe('delivery', function () {
             preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $request->header('Convoy-Signature')[0], $parts);
             $expected = app(WebhookSigner::class)->sign($hook->secret, (int) $parts[1], $request->body());
 
-            return $request->header('Convoy-Event')[0] === 'admin.location.created'
+            return $request->header('Convoy-Event')[0] === 'admin.relay.created'
                 && $request->header('Convoy-Delivery')[0] === $delivery->uuid
                 && hash_equals($expected, $parts[2])
                 && $request['id'] === $delivery->uuid;
@@ -140,7 +141,7 @@ describe('delivery', function () {
         Http::fake(['hooks.example.test/*' => Http::response('nope', 500)]);
         webhook();
 
-        Audit::record(AuditEvent::ADMIN_LOCATION_CREATED, subject: Location::factory()->create());
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
         deliverNow(WebhookDelivery::query()->sole());
 
         $delivery = WebhookDelivery::query()->sole()->fresh();

@@ -3,7 +3,6 @@
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Models\StorageToNode;
@@ -17,10 +16,9 @@ beforeEach(function () {
     Cache::flush();
 
     $this->user = User::factory()->create(['root_admin' => true]);
-    $this->location = Location::factory()->create();
     // A resolved scope, as registration's immediate poll leaves it: storing a
     // storage files the definition under the node's cluster.
-    $this->node = Node::factory()->for($this->location)->create([
+    $this->node = Node::factory()->create([
         'cluster_id' => Cluster::factory()->standalone()->create()->id,
     ]);
 
@@ -214,7 +212,7 @@ it('deletes a storage and its node pivot', function () {
 });
 
 it('does not delete a storage through an unrelated node', function () {
-    $otherNode = Node::factory()->for($this->location)->create();
+    $otherNode = Node::factory()->create();
 
     $this->actingAs($this->user)
         ->deleteJson("/api/admin/nodes/{$otherNode->id}/storages/{$this->storage->id}")
@@ -230,7 +228,7 @@ it('does not delete a storage through an unrelated node', function () {
 });
 
 it('detaches a shared storage instead of deleting it off every node', function () {
-    $other = Node::factory()->for($this->location)->create();
+    $other = Node::factory()->create();
     $other->storages()->attach($this->storage);
 
     $this->actingAs($this->user)
@@ -258,7 +256,7 @@ it('orders backups per node rather than across all of them', function () {
     Http::fake(fn () => throw new ConnectionException('node down'));
 
     // One pool reachable from two nodes: a drag on one must not reorder the other.
-    $other = Node::factory()->for($this->location)->create();
+    $other = Node::factory()->create();
     $second = Storage::factory()->create(['pve_content' => 'images,backup']);
     $this->storage->update(['pve_content' => 'images,backup']);
 
@@ -286,7 +284,7 @@ it('orders backups per node rather than across all of them', function () {
 });
 
 it('names the other nodes a shared storage reaches', function () {
-    $peer = Node::factory()->for($this->location)->create(['display_name' => 'pve-2']);
+    $peer = Node::factory()->create(['display_name' => 'pve-2']);
     $peer->storages()->attach($this->storage);
     fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
 

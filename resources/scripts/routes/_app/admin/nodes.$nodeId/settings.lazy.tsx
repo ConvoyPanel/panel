@@ -37,7 +37,7 @@ const mebibytes = 1024 * 1024
 const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
     ({
         displayName: node.displayName,
-        locationId: String(node.locationId),
+        tags: node.tags,
         fqdn: node.fqdn,
         port: String(node.port),
         name: node.name,

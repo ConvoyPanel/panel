@@ -1,14 +1,14 @@
-import { useNodes } from '@/features/nodes/api.ts'
+import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
+import { DataTableFilterField } from '@/types/data-table.ts'
 import { Node } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
-
-import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -30,6 +30,22 @@ export const Route = createLazyFileRoute('/_app/admin/_dashboard/nodes/')({
     component: NodesIndex,
 })
 
+const NodeTags = ({ tags }: { tags: string[] }) =>
+    tags.length === 0 ? null : (
+        <span className={'flex flex-wrap gap-1'}>
+            {tags.map(tag => (
+                <span
+                    key={tag}
+                    className={
+                        'bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs font-medium'
+                    }
+                >
+                    {tag}
+                </span>
+            ))}
+        </span>
+    )
+
 const formatMemory = (value: number) => {
     const memory = byteSize(value, { units: 'iec' })
 
@@ -40,6 +56,13 @@ function NodesIndex() {
     const { copy } = useClipboard()
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
+    const { data: tags } = useNodeTags()
+
+    const tagFilter: DataTableFilterField<Node> = {
+        id: 'tags',
+        label: 'Tags',
+        options: (tags ?? []).map(tag => ({ label: tag, value: tag })),
+    }
 
     const renderActions = (node: Node) => (
         <>
@@ -88,6 +111,15 @@ function NodesIndex() {
             },
         },
         {
+            id: 'tags',
+            header: 'Tags',
+            accessorKey: 'tags',
+            meta: {
+                skeletonWidth: '4rem',
+            },
+            cell: ({ row }) => <NodeTags tags={row.original.tags} />,
+        },
+        {
             header: 'Status',
             accessorKey: 'status',
             // Written by `nodes:poll`, so this costs no PVE call per row — see
@@ -117,6 +149,7 @@ function NodesIndex() {
                 toolbar
                 data={data}
                 columns={columns}
+                filterFields={tags?.length ? [tagFilter] : []}
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
@@ -151,6 +184,7 @@ function NodesIndex() {
                                 >
                                     {node.fqdn}
                                 </ItemDescription>
+                                <NodeTags tags={node.tags} />
                                 <ItemDescription className={'flex gap-2'}>
                                     <NodeStatusIndicator node={node} />
                                     <span aria-hidden>·</span>

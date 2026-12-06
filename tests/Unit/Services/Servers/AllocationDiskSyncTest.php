@@ -9,7 +9,7 @@ const DISK_GIB = 1024 * 1024 * 1024;
 
 it('allocates a secondary disk on the next free scsi slot, with the digest', function () {
     fakeProxmox();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $storage = Storage::factory()->create(['name' => 'fast-nvme']);
     ServerDisk::factory()->for($server)->for($storage)->secondary()->create([
@@ -31,7 +31,7 @@ it('allocates a secondary disk on the next free scsi slot, with the digest', fun
 
 it('batches multiple secondary disks into one write on consecutive scsi slots', function () {
     fakeProxmox();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $a = Storage::factory()->create(['name' => 'nvme']);
     $b = Storage::factory()->create(['name' => 'hdd']);
@@ -52,7 +52,7 @@ it('skips a disk already present on the VM (idempotent)', function () {
         serverConfigFixture(['scsi0' => 'fast-nvme:vm-1-disk-1,size=50G']),
         200,
     )]);
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $storage = Storage::factory()->create(['name' => 'fast-nvme']);
     ServerDisk::factory()->for($server)->for($storage)->secondary()->create([
@@ -69,7 +69,7 @@ it('skips a disk already present on the VM (idempotent)', function () {
 
 it('does nothing (no config read) when there are no secondary disks', function () {
     fakeProxmox();
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(AllocationService::class)->syncDisks($server);
 

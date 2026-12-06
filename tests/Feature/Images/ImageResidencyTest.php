@@ -51,7 +51,7 @@ function fakeImportContent(array $volids, ?callable $onDownload = null): void
 }
 
 it('downloads a disk the node does not have', function () {
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $node->storages()->first()->update(['pve_content' => 'images,import']);
 
     $sent = null;
@@ -71,7 +71,7 @@ it('downloads a disk the node does not have', function () {
 });
 
 it('does nothing when the node already holds that exact build', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $storage = $node->storages()->first();
     $storage->update(['pve_content' => 'images,import']);
 
@@ -86,7 +86,7 @@ it('does nothing when the node already holds that exact build', function () {
 });
 
 it('treats a different build of the same image as absent', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $storage = $node->storages()->first();
     $storage->update(['pve_content' => 'images,import']);
 
@@ -96,7 +96,7 @@ it('treats a different build of the same image as absent', function () {
 });
 
 it('names the volid qm create will import from', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $storage = $node->storages()->first();
     $storage->update(['pve_content' => 'images,import']);
 
@@ -107,7 +107,7 @@ it('names the volid qm create will import from', function () {
 });
 
 it('says what to fix when no storage accepts images', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     Storage::query()->update(['pve_content' => 'images']);
 
     // PVE keeps `import` off by default, so this is the ordinary first-run

@@ -3,7 +3,6 @@
 use App\Enums\Audit\AuditEvent;
 use App\Models\AnchorEnrollment;
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Models\User;
@@ -12,7 +11,6 @@ use App\Models\User;
 function approvalPayload(array $overrides = []): array
 {
     return [
-        'location_id' => Location::factory()->create()->id,
         'memory_overallocate' => 0,
         'fqdn' => 'pve-new.example.com',
         'port' => 8006,
@@ -72,20 +70,6 @@ it('carries over what the machine reported without asking again', function () {
     // and the host has no view on it.
     expect($suggestions)->not->toHaveKey('memoryOverallocate')
         ->and($suggestions)->not->toHaveKey('locationId');
-});
-
-it('will not let a machine choose its own location', function () {
-    $enrollment = AnchorEnrollment::factory()->create();
-
-    $this->actingAs(admin())
-        ->postJson(
-            "/api/admin/anchors/enrollments/{$enrollment->id}/approve",
-            collect(approvalPayload())->except('location_id')->all(),
-        )
-        ->assertJsonValidationErrors('location_id');
-
-    expect(Node::count())->toBe(0)
-        ->and(AnchorEnrollment::count())->toBe(1);
 });
 
 it('requires the address the machine could not know', function () {

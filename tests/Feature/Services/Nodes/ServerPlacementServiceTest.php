@@ -7,7 +7,6 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
 use App\Models\Cluster;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -34,9 +33,9 @@ beforeEach(function () {
     Cache::flush();
 
     $this->cluster = Cluster::factory()->create();
-    $this->nodeA = Node::factory()->for(Location::factory())
+    $this->nodeA = Node::factory()
         ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
-    $this->nodeB = Node::factory()->for(Location::factory())
+    $this->nodeB = Node::factory()
         ->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
 
     $this->service = app(ServerPlacementService::class);
@@ -124,7 +123,7 @@ it('flags every holder of an ambiguous vmid instead of guessing which one moved'
     $other = Server::factory()->create(['node_id' => $this->nodeB->id, 'vmid' => 150]);
 
     // Reported on a third member, so *both* rows mismatch and neither wins.
-    $nodeC = Node::factory()->for(Location::factory())
+    $nodeC = Node::factory()
         ->create(['name' => 'pve3', 'cluster_id' => $this->cluster->id]);
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve3')]));
@@ -223,7 +222,7 @@ it('scopes vmid uniqueness to the cluster for clustered nodes', function () {
 
     // A standalone node elsewhere only answers for itself.
     $standalone = Cluster::factory()->standalone()->create();
-    $lone = Node::factory()->for(Location::factory())
+    $lone = Node::factory()
         ->create(['name' => 'solo', 'cluster_id' => $standalone->id]);
 
     expect(Server::isUniqueVmId($lone, 150))->toBeTrue();

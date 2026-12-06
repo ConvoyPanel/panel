@@ -17,7 +17,7 @@ it('does not rewrite NICs that are already in the desired state', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(ServerNetworkService::class)->syncSettings($server);
 
@@ -44,7 +44,7 @@ it('writes the selected interface default VLAN tag to NICs', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create([
         'node_id' => $node->id,
         'name' => 'vmbr1',
@@ -72,7 +72,7 @@ it('uses a server VLAN override before the interface default', function () {
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create([
         'node_id' => $node->id,
         'name' => 'vmbr1',
@@ -103,7 +103,7 @@ it('clears a NIC VLAN tag when the selected interface has no desired tag', funct
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , $node, $server] = createServerModel();
+    [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create([
         'node_id' => $node->id,
         'name' => 'vmbr1',
@@ -130,7 +130,7 @@ it('preserves existing NIC VLAN tags when no network interface is selected or in
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     app(ServerNetworkService::class)->syncSettings($server);
 

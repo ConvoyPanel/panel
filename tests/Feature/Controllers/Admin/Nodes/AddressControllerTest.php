@@ -2,7 +2,6 @@
 
 use App\Models\AddressBlockGroup;
 use App\Models\AddressBlockGroupToInterface;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\User;
@@ -11,8 +10,7 @@ beforeEach(function () {
     $this->user = User::factory()->create([
         'root_admin' => true,
     ]);
-    $this->location = Location::factory()->create();
-    $this->node = Node::factory()->for($this->location)->create();
+    $this->node = Node::factory()->create();
     $this->pool = AddressBlockGroup::factory()->create();
     $interface = NetworkInterface::create([
         'node_id' => $this->node->id,

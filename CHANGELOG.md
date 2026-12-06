@@ -40,6 +40,7 @@ running throughout. Only the panel is offline.
 | SSO | `generate-sso-token` returns `token`, redeemed at `consume-token` | Returns `link`, a single-use signed URL that expires after `sso.link_ttl`. `consume-token` is gone. Each use is audited. |
 | IP pools | `/api/application/address-pools` | Address block groups |
 | Nodes | `POST /api/application/nodes` | Removed. Nodes join through Anchor enrollment. |
+| Locations | `/api/application/locations`, and `location_id` on nodes | Removed. Nodes have `tags`. Each node's location short code becomes a tag on upgrade. |
 | Templates | `/api/application/nodes/{node}/template-groups` | Removed. Servers are built from images. |
 
 ### Added
@@ -79,6 +80,8 @@ running throughout. Only the panel is offline.
   records each guest's power state.
   - An unreachable node says why: powered off, firewalled, untrusted TLS certificate and so on.
   - A status the poll hasn't refreshed reads Unknown, so a stopped scheduler or queue shows up.
+- **Tags.** Nodes have optional tags, such as `fra` or `nvme`, set in node settings. They replace locations and their
+  page. The node list filters by tag.
 - **Connection test.** Node settings can test the saved connection and fill in sockets, cores, CPUs and memory from the
   host.
 - **Network interfaces.** Create, edit and delete them, and see each node's bridges and VLANs in a topology view.
@@ -200,8 +203,8 @@ running throughout. Only the panel is offline.
 - **`tokens:create`.** Creates an application token on the command line, so a new install can be set up without a
   browser.
 - **External IDs** on servers and users, unique, and usable as a list filter.
-- **Placement on create.** A server can be created with a `location_id` and the panel picks the node, storage and
-  bridge. With a `node_id` alone it picks the storage and bridge. `server_preset_uuid` fills in a saved preset.
+- **Placement on create.** A server can be created with `node_tags` and the panel picks a node that has those tags,
+  then its storage and bridge. With a `node_id` alone it picks the storage and bridge. `server_preset_uuid` fills in a saved preset.
 - **SSH keys on create and rebuild,** in place of a password.
 - **Safe config writes.** Writes carry Proxmox's config digest, so a change made on the node in between gets a 409
   instead of being overwritten.

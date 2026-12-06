@@ -30,15 +30,24 @@ import {
 } from '@/lib/transformers/node.ts'
 
 export type NodeQueryParams = QueryBuilderParams<
-    '*' | 'id' | 'display_name' | 'fqdn' | 'location_id' | 'anchor_id'
+    '*' | 'id' | 'display_name' | 'fqdn' | 'tags' | 'anchor_id'
 >
+
+/** Lowercase letters, digits and hyphens, as the panel stores them. */
+export const tagsSchema = z
+    .array(z.string())
+    .max(32, 'A node can have up to 32 tags')
+    .refine(
+        tags => tags.every(tag => /^[a-z0-9][a-z0-9-]{0,62}$/.test(tag)),
+        'Tags can only use lowercase letters, digits and hyphens'
+    )
 
 export const nodeSchema = z.object({
     displayName: z
         .string()
         .min(1, 'Display name is required')
         .max(50, "Display name can't exceed 50 characters"),
-    locationId: z.coerce.number().positive('Location is required'),
+    tags: tagsSchema,
     fqdn: hostname().min(1).max(191),
     port: z.coerce.number().int().min(1, 'Invalid').max(65535, 'Invalid'),
     name: z.string().min(1).max(191),
@@ -62,6 +71,7 @@ const indexRoute = NodeController.index['/api/admin/nodes']
 const showRoute = NodeController.show['/api/admin/nodes/{node}']
 const statusRoute = NodeStatusController['/api/admin/nodes/{node}/status']
 const updateRoute = NodeController.update['/api/admin/nodes/{node}']
+const tagsRoute = NodeController.tags['/api/admin/nodes/tags']
 const testConnectionRoute =
     NodeConnectionTestController['/api/admin/nodes/test-connection']
 const testSavedConnectionRoute =
@@ -146,6 +156,16 @@ export const nodeQueries = {
         }),
 }
 
+const getNodeTags = async (): Promise<string[]> =>
+    (await apiFetch<DataResponse<string[]>>(tagsRoute())).data
+
+/** Every tag in use across nodes, for suggesting one while tagging. */
+export const useNodeTags = () =>
+    useQuery({
+        queryKey: [...nodeQueries.all(), 'tags'] as const,
+        queryFn: getNodeTags,
+    })
+
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))
 
@@ -172,7 +192,7 @@ export const updateNode = async (
 ): Promise<Node> => {
     const {
         displayName,
-        locationId,
+        tags,
         fqdn,
         port,
         name,
@@ -189,7 +209,7 @@ export const updateNode = async (
 
     const body: Record<string, unknown> = {
         display_name: displayName,
-        location_id: locationId,
+        tags,
         fqdn,
         port,
         name,

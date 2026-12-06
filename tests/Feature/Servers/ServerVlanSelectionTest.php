@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -16,8 +15,7 @@ beforeEach(function () {
     ]);
 
     $this->user = User::factory()->create(['root_admin' => true]);
-    $this->location = Location::factory()->create();
-    $this->node = Node::factory()->for($this->location)->create();
+    $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
     $this->node->storages()->attach($this->storage);
 

@@ -19,7 +19,7 @@ it('flips the server to ready once the chain finishes', function () {
     Queue::clearResolvedInstance('queue');
     config()->set('queue.default', 'sync');
 
-    [, , , $server] = createServerModel();
+    [, , $server] = createServerModel();
 
     $deployment = Deployment::create([
         'server_id' => $server->id,

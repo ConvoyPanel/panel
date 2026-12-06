@@ -180,7 +180,7 @@ it('leaves the targeted rotation path alone', function () {
     // Two credentials, told apart by shape rather than by which lookup happens
     // to hit -- a mistyped rotation token must not be evaluated as an attempt
     // to enroll a stranger.
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
 
     $token = $this->actingAs(admin())
@@ -196,7 +196,7 @@ it('leaves the targeted rotation path alone', function () {
 });
 
 it('stops mirroring the panel-side address into the agent config', function () {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
 
     $token = $this->actingAs(admin())

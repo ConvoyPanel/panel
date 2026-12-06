@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 /** A node whose agent last reported in an hour ago. */
 function staleNode(string $host, array $attributes = []): Node
 {
-    [, , $node] = createServerModel();
+    [, $node] = createServerModel();
 
     $node->update([
         ...Node::factory()->withAgent()->raw(),

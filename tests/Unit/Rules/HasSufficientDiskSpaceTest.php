@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Location;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Rules\HasSufficientDiskSpace;
@@ -10,8 +9,7 @@ use Illuminate\Support\Facades\Cache;
 beforeEach(function () {
     Cache::flush();
 
-    $this->location = Location::factory()->create();
-    $this->node = Node::factory()->for($this->location)->create();
+    $this->node = Node::factory()->create();
     // 100 MiB reserve buffer.
     $this->storageA = Storage::factory()->create(['reserved_bytes' => 100 * 1048576]);
     $this->storageB = Storage::factory()->create();

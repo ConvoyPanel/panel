@@ -14,7 +14,6 @@ const PERMISSIONS = [
 ]
 const VISIBLE = ['Dashboard', 'Images', 'Users', 'Roles']
 const HIDDEN = [
-    'Locations',
     'Nodes',
     'Servers',
     'ISOs',
@@ -132,7 +131,7 @@ test.describe('as the plain user holding the limited role', () => {
 
         for (const url of [
             '/api/admin/nodes',
-            '/api/admin/locations',
+            '/api/admin/isos',
             '/api/admin/servers',
             '/api/admin/settings/permissions',
         ]) {

@@ -1,3 +1,4 @@
+import { tagsSchema } from '@/features/nodes/api.ts'
 import type { PaginatedResult } from '@/utils/http.ts'
 import { z } from 'zod'
 
@@ -30,7 +31,7 @@ export const relaySchema = z.object({
  * reported and is only confirming.
  */
 export const approveNodeSchema = z.object({
-    locationId: z.coerce.number().positive('Location is required'),
+    tags: tagsSchema,
     memoryOverallocate: z.coerce.number().int().min(0),
     relayId: z.string().default('none'),
 

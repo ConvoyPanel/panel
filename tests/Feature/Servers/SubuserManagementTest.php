@@ -17,7 +17,7 @@ beforeEach(function () {
     fakeProxmox();
     Notification::fake();
 
-    [$this->owner, , , $this->server] = createServerModel();
+    [$this->owner, , $this->server] = createServerModel();
     $this->endpoint = "/api/client/servers/{$this->server->uuid}/subusers";
 });
 
@@ -171,7 +171,7 @@ it('lets an operator who manages servers unpick a share', function () {
 });
 
 it('does not resolve a grant belonging to another server', function () {
-    [, , , $other] = createServerModel();
+    [, , $other] = createServerModel();
     $elsewhere = subuser($other, []);
     $grant = $other->subusers()->where('user_id', $elsewhere->id)->firstOrFail();
 

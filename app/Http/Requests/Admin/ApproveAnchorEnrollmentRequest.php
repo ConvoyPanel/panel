@@ -6,6 +6,7 @@ use App\Enums\Anchor\AnchorMode;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AnchorEnrollment;
 use App\Models\Node;
+use App\Support\NodeTags;
 use App\Rules\Hostname;
 
 /**
@@ -38,7 +39,7 @@ class ApproveAnchorEnrollmentRequest extends BaseApiRequest
 
         return [
             // Operator policy. Nothing the host reports may supply these.
-            'location_id' => $node['location_id'],
+            ...NodeTags::rules(),
             'memory_overallocate' => $node['memory_overallocate'],
             'relay_id' => ['sometimes', 'nullable', 'integer', 'exists:relays,id'],
 

@@ -47,26 +47,6 @@ Route::post('/version/check', [Admin\VersionController::class, 'check'])
 
 /*
 |--------------------------------------------------------------------------
-| Location Controller Routes
-|--------------------------------------------------------------------------
-|
-| Endpoint: /api/admin/locations
-|
-*/
-Route::prefix('/locations')->group(function () {
-    Route::get('/', [Admin\LocationController::class, 'index']);
-    Route::post('/', [Admin\LocationController::class, 'store']);
-
-    Route::prefix('/{location}')->group(function () {
-        Route::get('/', [Admin\LocationController::class, 'show']);
-        Route::get('/nodes', [Admin\LocationController::class, 'showAttachedNodes']);
-        Route::put('/', [Admin\LocationController::class, 'update']);
-        Route::delete('/', [Admin\LocationController::class, 'destroy']);
-    });
-});
-
-/*
-|--------------------------------------------------------------------------
 | Node Controller Routes
 |--------------------------------------------------------------------------
 |
@@ -85,6 +65,7 @@ Route::post('/clusters/{cluster}/unflag', [Admin\ClusterController::class, 'unfl
 
 Route::prefix('/nodes')->group(function () {
     Route::get('/', [Admin\Nodes\NodeController::class, 'index']);
+    Route::get('/tags', [Admin\Nodes\NodeController::class, 'tags']);
     Route::post('/test-connection', Admin\Nodes\NodeConnectionTestController::class);
 
     Route::prefix('/{node}')->group(function () {

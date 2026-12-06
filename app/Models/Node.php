@@ -9,6 +9,7 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Support\NodeTags;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
 /**
  * @property int $id
- * @property int $location_id
+ * @property list<string> $tags
  * @property string $display_name
  * @property string $name
  * @property bool $verify_tls
@@ -81,8 +82,12 @@ class Node extends Model
      */
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'tags' => '[]',
+    ];
+
     public static array $validationRules = [
-        'location_id' => 'required|integer|exists:locations,id',
         'display_name' => 'required|string|max:191',
         'name' => 'required|string|max:191',
         'verify_tls' => 'sometimes|boolean',
@@ -115,6 +120,11 @@ class Node extends Model
      *
      * @return array<string, string>
      */
+    public static function getRules(): array
+    {
+        return [...parent::getRules(), ...NodeTags::rules()];
+    }
+
     protected function casts(): array
     {
         return [
@@ -126,6 +136,7 @@ class Node extends Model
             'agent_protocol_min' => 'integer',
             'agent_protocol_max' => 'integer',
             'agent_capabilities' => 'array',
+            'tags' => 'array',
             'agent_reported_facts' => 'array',
             'memory' => 'integer',
             'token_secret' => 'encrypted',
@@ -203,17 +214,6 @@ class Node extends Model
                 'id',                     // address_blocks.id
             ],
         );
-    }
-
-    /**
-     * Gets the location associated with a node.
-     */
-    /**
-     * @return BelongsTo<Location, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(Location::class);
     }
 
     /**

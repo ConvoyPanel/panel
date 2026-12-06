@@ -8,7 +8,6 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AddressBlockGroupToInterface;
-use App\Models\Location;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -23,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 function interfaceWithBlock(AddressVersion $version, int $free, int $assigned = 0): array
 {
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
     $group = AddressBlockGroup::factory()->create();
     $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
     AddressBlockGroupToInterface::create([
@@ -78,7 +77,7 @@ it('allocates the requested number of free IPv4 addresses from pre-materialized 
 });
 
 it('allocates a mix of IPv4 and IPv6 across the same interface', function () {
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
     $group = AddressBlockGroup::factory()->create();
     $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
     AddressBlockGroupToInterface::create([
@@ -164,7 +163,7 @@ it('never materializes new rows for a dense block (pure consume)', function () {
  */
 function interfaceWithSparseBlock(AddressVersion $version, string $baseIp, int $from): array
 {
-    $node = Node::factory()->for(Location::factory())->create();
+    $node = Node::factory()->create();
     $group = AddressBlockGroup::factory()->create();
     $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
     AddressBlockGroupToInterface::create([

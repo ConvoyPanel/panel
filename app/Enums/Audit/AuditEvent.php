@@ -137,6 +137,7 @@ enum AuditEvent: string
     case ADMIN_NODE_STORAGE_BACKUP_ORDER_UPDATED = 'admin.node.storage-backup-order-updated';
     // The operator cleared the cluster identity tripwire (see ClusterIdentityService).
     case ADMIN_CLUSTER_UNFLAGGED = 'admin.cluster.unflagged';
+    // Retired: locations were replaced by node tags. See self::isRetired().
     case ADMIN_LOCATION_CREATED = 'admin.location.created';
     case ADMIN_LOCATION_UPDATED = 'admin.location.updated';
     case ADMIN_LOCATION_DELETED = 'admin.location.deleted';
@@ -281,6 +282,19 @@ enum AuditEvent: string
             self::ADMIN_ANCHOR_SELF_ENROLLED => AuditRetention::FOREVER,
             default => AuditRetention::STANDARD,
         };
+    }
+
+    /**
+     * Nothing records this event any more. It stays a case so older log
+     * entries still load, but it is not offered as a webhook subscription.
+     */
+    public function isRetired(): bool
+    {
+        return in_array($this, [
+            self::ADMIN_LOCATION_CREATED,
+            self::ADMIN_LOCATION_UPDATED,
+            self::ADMIN_LOCATION_DELETED,
+        ], true);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Nodes;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Node;
+use App\Support\NodeTags;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Validator;
 
@@ -18,6 +19,13 @@ class UpdateNodeRequest extends BaseApiRequest
             'token_id' => 'sometimes|string|max:191',
             'token_secret' => 'sometimes|string|max:191',
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('tags')) {
+            $this->merge(['tags' => NodeTags::normalize($this->input('tags'))]);
+        }
     }
 
     public function after(): array

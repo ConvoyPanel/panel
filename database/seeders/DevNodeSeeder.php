@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Location;
 use App\Models\Node;
 use Illuminate\Database\Seeder;
 
@@ -48,9 +47,6 @@ class DevNodeSeeder extends Seeder
             return;
         }
 
-        // Reuse a location if one exists, otherwise create one with factory defaults.
-        $location = Location::query()->first() ?? Location::factory()->create();
-
         // `name` is the *PVE cluster node name* used verbatim in the API path
         // (`/nodes/{name}/...`), NOT a friendly label — get it wrong and every
         // node call fails with "hostname lookup '<name>' failed". It defaults to
@@ -60,7 +56,7 @@ class DevNodeSeeder extends Seeder
 
         // Factory supplies sane resource defaults (cpu/memory/etc.); we override
         // only the connection details from the environment.
-        $node = Node::factory()->for($location)->create([
+        $node = Node::factory()->create([
             'display_name' => 'Dev Proxmox',
             'name' => $nodeName,
             'fqdn' => $fqdn,

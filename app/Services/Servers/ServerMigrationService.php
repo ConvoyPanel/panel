@@ -139,7 +139,6 @@ class ServerMigrationService
         return Node::query()
             ->where('cluster_id', $cluster->id)
             ->whereKeyNot($source->id)
-            ->with('location')
             ->orderBy('name')
             ->get();
     }
@@ -161,7 +160,6 @@ class ServerMigrationService
                     ->whereNull('cluster_id')
                     ->orWhere('cluster_id', '!=', $cluster->id),
             ))
-            ->with('location')
             ->orderBy('name')
             ->get();
     }
@@ -265,7 +263,7 @@ class ServerMigrationService
         $blocked = fn (string $reason) => new MigrationCandidateData(
             nodeId: $target->id,
             nodeName: $target->name,
-            locationName: $target->location->short_code ?? $target->location->name ?? '',
+            nodeTags: $target->tags ?? [],
             disposition: MigrationDisposition::Blocked,
             transport: $transport,
             estimatedTransferBytes: $anchor ? $server->disk : null,
@@ -360,7 +358,7 @@ class ServerMigrationService
         return new MigrationCandidateData(
             nodeId: $target->id,
             nodeName: $target->name,
-            locationName: $target->location->short_code ?? $target->location->name ?? '',
+            nodeTags: $target->tags ?? [],
             disposition: MigrationDisposition::Reallocate,
             transport: $transport,
             estimatedTransferBytes: $anchor ? $server->disk : null,
@@ -382,7 +380,7 @@ class ServerMigrationService
         return new MigrationCandidateData(
             nodeId: $target->id,
             nodeName: $target->name,
-            locationName: $target->location->short_code ?? $target->location->name ?? '',
+            nodeTags: $target->tags ?? [],
             disposition: MigrationDisposition::Preserve,
             transport: $transport,
             estimatedTransferBytes: $transport === MigrationTransport::Anchor ? $server->disk : null,

@@ -19,7 +19,7 @@ it('reports the display the graphical console would attach to', function () {
     // changes, which is what the picker and the failed console both ask about.
     fakeSerialDisplay();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/settings/hardware/display-console")
@@ -31,7 +31,7 @@ it('reports the display the graphical console would attach to', function () {
 it('can give a server a display', function () {
     fakeSerialDisplay();
 
-    [$user, $_, $_, $server] = createServerModel();
+    [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)
         ->postJson("/api/client/servers/{$server->uuid}/settings/hardware/display-console")

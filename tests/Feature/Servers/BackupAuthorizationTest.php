@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Gate;
 beforeEach(function () {
     fakeProxmox();
 
-    [$this->owner, , , $this->server] = createServerModel();
+    [$this->owner, , $this->server] = createServerModel();
     $this->backup = Backup::factory()->create(['server_id' => $this->server->id]);
 });
 

@@ -2,7 +2,7 @@ import { PaginatedResult } from '@/utils/http.ts'
 
 export interface Node {
     id: number
-    locationId: number
+    tags: string[]
     displayName: string
     name: string
     verifyTls: boolean

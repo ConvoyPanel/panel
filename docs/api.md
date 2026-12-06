@@ -122,9 +122,10 @@ records up by it with `GET /api/application/servers?filter[external_id]=...` or
 
 `POST /api/application/servers` can choose where a server goes for you:
 
-- **`location_id`** instead of `node_id`. The panel picks the location's node with the most free memory that has room
-  for the server's CPU and memory, a storage with room for the disk, and a bridge with enough free addresses. If no
-  node fits, the error is on `location_id`.
+- **`node_tags`** instead of `node_id`, such as `["fra"]`. The panel looks at the nodes that have every tag in the
+  list, or every node if the list is empty. It picks the one with the most free memory that has room for the server's
+  CPU and memory, a storage with room for the disk, and a bridge with enough free addresses. If no node fits, the
+  error is on `node_tags`. `GET /api/application/nodes/tags` lists the tags in use.
 - **`node_id` alone.** If you leave out `storage_id` or `limits.network_interface_id`, the panel picks them on that
   node.
 - **`server_preset_uuid`.** Fills in everything a saved preset holds. Anything you also send overrides the preset.
