@@ -86,7 +86,8 @@ class AnchorSchemaService
         }
 
         try {
-            $response = Http::timeout(self::TIMEOUT_SECONDS)
+            $response = Http::withOptions($node->anchorHttpOptions())
+                ->timeout(self::TIMEOUT_SECONDS)
                 ->withToken($this->token($node))
                 ->get(rtrim($base, '/').'/api/v1/pve/schema');
         } catch (\Throwable $exception) {

@@ -112,7 +112,9 @@ it('creates a node from what the host reports', function () {
         ->and($node->tags)->toBe([])
         ->and($node->relay_id)->toBeNull()
         ->and($node->status)->toBe(NodeStatus::ONLINE)
-        ->and($node->agent_public_url)->toBe('https://pve-07.example.com:2115')
+        // No override: the agent is reached at the node's own address.
+        ->and($node->agent_public_url)->toBeNull()
+        ->and($node->anchorPublicUrl())->toBe('https://pve-07.example.com:2115')
         ->and($node->agent_version)->toBe('0.2.0')
         ->and($response->json('config.installation_id'))->toBe($node->agent_uuid)
         ->and($response->json('config.secret'))->toBe($node->agent_secret);

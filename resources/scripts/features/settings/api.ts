@@ -87,6 +87,8 @@ const anchorUpdateRoute =
  */
 export const anchorSettingsSchema = z.object({
     panelUrl: z.union([z.url(), z.literal('')]),
+    /** A relay's id, or `none` to send consoles straight to the agent. */
+    defaultRelayId: z.string(),
 })
 
 const getAnchorSettings = async (): Promise<AnchorSettings> =>
@@ -107,6 +109,10 @@ export const updateAnchorSettings = async (
         await apiFetch<DataResponse<AnchorSettings>>(anchorUpdateRoute(), {
             body: {
                 panel_url: payload.panelUrl === '' ? null : payload.panelUrl,
+                default_relay_id:
+                    payload.defaultRelayId === 'none'
+                        ? null
+                        : Number(payload.defaultRelayId),
             },
         })
     ).data

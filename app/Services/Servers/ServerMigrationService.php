@@ -21,6 +21,7 @@ use App\Services\Addresses\AddressAllocationService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
+use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -420,6 +421,12 @@ class ServerMigrationService
 
         if (! $this->advertises($target, AnchorMigrationProtocol::INSTALL_CAPABILITY)) {
             return sprintf('Anchor on %s is too old to install a migrated guest. Upgrade it first.', $target->name);
+        }
+
+        if ($source->agentTrustedCa() !== null
+            && $this->advertises($source, AnchorProtocol::TLS_CAPABILITY)
+            && ! $this->advertises($target, AnchorMigrationProtocol::INSTALL_CA_CAPABILITY)) {
+            return sprintf('Anchor on %s is too old to download from %s. Upgrade it first.', $target->name, $source->name);
         }
 
         if ($this->destinationStorage($server, $target) === null) {

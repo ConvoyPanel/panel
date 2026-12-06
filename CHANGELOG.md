@@ -226,16 +226,25 @@ running throughout. Only the panel is offline.
   Proxmox host that carries the browser consoles and reports on its host.
   - To add a node, run the install command from the panel on the host as root. The node is created when the host
     enrolls, from the hardware it reports and a Proxmox API token Anchor creates on it. Tags entered on the enroll
-    page are added to the node. Oversubscription starts at none and, like the relay, is set in node settings.
+    page are added to the node. Oversubscription starts at none and is set in node settings.
   - If the panel can't reach the host's Proxmox API when it enrolls, the node is still created and shows as
     unreachable with the reason. Correct its address in node settings.
   - TLS to an enrolled node is verified against its cluster's CA, so Proxmox's own certificate works without turning
-    verification off.
+    verification off. The hostname isn't checked against that CA, so a node reached over a VPN or tailnet address
+    works too.
+  - Anchor serves HTTPS on port 2115 with the node's Proxmox certificate, and the panel and relays reach it at the
+    node's own address. Open that port to the panel and any relays. Browsers don't connect to it.
+  - Anchor's settings are edited in the panel and reach each host with its next heartbeat. If a host can't start with
+    new settings, it goes back to the old ones and the node page says why.
   - Enrollment keys are single-use and expire by default, and can be revoked.
   - The installation secret rotates on every enrollment, so a leaked `anchor.toml` stops working. Re-enrolling a node
     also replaces its API token.
   - An Anchor can reach the panel at a URL other than `APP_URL`.
   - Relays have their own screen. Add one with its public URL, then run the install command it shows.
+  - A relay ships with the panel. The compose stack runs it at `/relay` on the panel's domain, and it's the default
+    relay for nodes without one of their own. The default is set in Anchor settings.
+  - Each node page has a Connectivity card. It shows whether the panel, the node's agent and browsers can reach each
+    other and why not, and it's where the node's agent address, panel address and relay are changed.
 
 #### Servers
 

@@ -5,6 +5,7 @@ import {
 } from '@/features/nodes/api.ts'
 import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
+import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
@@ -502,38 +503,45 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                     </Card>
                 </div>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>System</CardTitle>
-                    </CardHeader>
-                    {node && (liveStatus || failure) ? (
-                        <CardContent
-                            variant={'flush'}
-                            className={'flex flex-col overflow-clip'}
-                        >
-                            {node.clusterFlaggedAt && (
-                                <div
-                                    className={
-                                        'p-3 shadow-[inset_0_-1px_0_var(--hairline)]'
-                                    }
-                                >
-                                    <ClusterFlagNotice node={node} />
-                                </div>
-                            )}
-                            <dl
-                                className={cardContentVariants({
-                                    variant: 'rows',
-                                })}
+                <div className={'flex min-w-0 flex-col gap-5'}>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>System</CardTitle>
+                        </CardHeader>
+                        {node && (liveStatus || failure) ? (
+                            <CardContent
+                                variant={'flush'}
+                                className={'flex flex-col overflow-clip'}
                             >
-                                <SystemRows node={node} status={liveStatus} />
-                            </dl>
-                        </CardContent>
-                    ) : (
-                        <CardContent>
-                            <Skeleton className={'h-40 w-full'} />
-                        </CardContent>
-                    )}
-                </Card>
+                                {node.clusterFlaggedAt && (
+                                    <div
+                                        className={
+                                            'p-3 shadow-[inset_0_-1px_0_var(--hairline)]'
+                                        }
+                                    >
+                                        <ClusterFlagNotice node={node} />
+                                    </div>
+                                )}
+                                <dl
+                                    className={cardContentVariants({
+                                        variant: 'rows',
+                                    })}
+                                >
+                                    <SystemRows
+                                        node={node}
+                                        status={liveStatus}
+                                    />
+                                </dl>
+                            </CardContent>
+                        ) : (
+                            <CardContent>
+                                <Skeleton className={'h-40 w-full'} />
+                            </CardContent>
+                        )}
+                    </Card>
+
+                    <ConnectivityCard nodeId={nodeId} />
+                </div>
             </div>
         </>
     )

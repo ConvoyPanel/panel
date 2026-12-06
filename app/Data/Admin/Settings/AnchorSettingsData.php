@@ -2,6 +2,7 @@
 
 namespace App\Data\Admin\Settings;
 
+use App\Settings\AnchorSettings;
 use Spatie\LaravelData\Data;
 
 /**
@@ -13,5 +14,14 @@ class AnchorSettingsData extends Data
 {
     public function __construct(
         public ?string $panelUrl,
+        public ?int $defaultRelayId,
     ) {}
+
+    public static function fromSettings(AnchorSettings $settings): self
+    {
+        return new self(
+            panelUrl: $settings->panel_url ?: null,
+            defaultRelayId: $settings->default_relay_id,
+        );
+    }
 }

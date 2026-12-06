@@ -89,22 +89,31 @@ const RelayForm = ({
                         label={'Name'}
                         autoComplete={'off'}
                     />
+                    {/* The bundled relay runs beside the panel, so both of
+                        its addresses follow the panel's own. */}
                     <InputForm
                         name={'publicUrl'}
                         label={'Public URL'}
                         placeholder={'https://relay.example.com:2115'}
-                        description={'Where browsers reach this relay.'}
-                        autoComplete={'off'}
-                    />
-                    <InputForm
-                        name={'panelUrlOverride'}
-                        label={'Panel URL'}
-                        placeholder={'Same as the panel setting'}
                         description={
-                            'Only needed when the relay reaches the panel at a different address.'
+                            relay?.bundled
+                                ? 'Follows the panel’s address.'
+                                : 'Where browsers reach this relay.'
                         }
                         autoComplete={'off'}
+                        disabled={relay?.bundled}
                     />
+                    {!relay?.bundled && (
+                        <InputForm
+                            name={'panelUrlOverride'}
+                            label={'Panel URL'}
+                            placeholder={'Same as the panel setting'}
+                            description={
+                                'Only needed when the relay reaches the panel at a different address.'
+                            }
+                            autoComplete={'off'}
+                        />
+                    )}
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose

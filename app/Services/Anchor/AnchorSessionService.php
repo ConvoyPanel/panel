@@ -11,6 +11,7 @@ use App\Models\Server;
 use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Api\JWTService;
+use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -21,6 +22,7 @@ class AnchorSessionService
     public function __construct(
         private JWTService $jwt,
         private AnchorLivenessService $liveness,
+        private AnchorSettings $settings,
     ) {}
 
     public function create(Server $server, User|SystemActor $user, ConsoleType $type): ConsoleSessionData
@@ -51,20 +53,35 @@ class AnchorSessionService
             expiresAt: $expiresAt,
         );
 
-        if ($agent->relay !== null) {
-            $this->ensureCompatible($agent->relay);
+        $relay = $this->relayFor($agent);
+
+        if ($relay !== null) {
+            $this->ensureCompatible($relay);
+            $ca = $agent->agentTrustedCa();
+
+            // A relay that ignores `ca` checks the agent against public roots,
+            // which a Proxmox certificate never chains to. Saying so here beats
+            // a console that opens and closes without a word.
+            if ($ca !== null && $agent->anchorCan(AnchorProtocol::TLS_CAPABILITY)
+                && ! $relay->anchorCan(AnchorProtocol::RELAY_CA_CAPABILITY)) {
+                throw new ConflictHttpException(
+                    "Relay {$relay->anchorName()} is too old to reach this node's agent. Update Anchor on the relay.",
+                );
+            }
+
             $token = $this->issue(
-                anchor: $agent->relay,
+                anchor: $relay,
                 server: $server,
                 user: $user,
                 console: $console,
                 expiresAt: $expiresAt,
-                relay: [
+                relay: array_filter([
                     'url' => $this->websocketUrl($agent),
                     'token' => $agentToken,
-                ],
+                    'ca' => $ca,
+                ], fn (?string $value) => $value !== null),
             );
-            $endpoint = $agent->relay;
+            $endpoint = $relay;
         } else {
             $token = $agentToken;
             $endpoint = $agent;
@@ -77,6 +94,17 @@ class AnchorSessionService
             type: $type,
             password: $password,
         );
+    }
+
+    /**
+     * The relay a console for this node goes through: its own, else the
+     * panel-wide default. Null means the browser connects to the agent.
+     */
+    public function relayFor(Node $agent): ?Relay
+    {
+        $agent->loadMissing('relay');
+
+        return $agent->relay ?? $this->settings->defaultRelay();
     }
 
     /** @param array<string, mixed> $console @param array<string, string>|null $relay */

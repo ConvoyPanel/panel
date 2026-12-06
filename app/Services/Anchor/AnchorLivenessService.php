@@ -48,7 +48,9 @@ class AnchorLivenessService
         $url = rtrim($public, '/').'/api/v1/info';
 
         try {
-            $response = Http::timeout(self::TIMEOUT_SECONDS)->get($url);
+            $response = Http::withOptions($anchor->anchorHttpOptions())
+                ->timeout(self::TIMEOUT_SECONDS)
+                ->get($url);
         } catch (\Throwable $exception) {
             Log::debug('Anchor liveness probe failed.', [
                 'anchor' => $anchor->id,
