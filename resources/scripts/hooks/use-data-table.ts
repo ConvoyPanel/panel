@@ -1,3 +1,4 @@
+import { QueryBuilderParams } from '@/utils/http.ts'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
     ColumnFiltersState,
@@ -15,8 +16,6 @@ import {
 } from 'nuqs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { QueryBuilderParams } from '@/utils/http.ts'
-
 interface UseDataTableOptions {
     /** Rows per page before the user changes it. @default 20 */
     defaultPerPage?: number
@@ -31,6 +30,25 @@ interface UseDataTableOptions {
      */
     urlFilters?: string[]
 }
+
+/**
+ * `useDataTable().queryParams` for a list opened with no search params: what a
+ * route `loader` passes to the list query to start it before the page mounts
+ * (lib/prefetch.ts). It has to stay the same shape as `queryParams` below, or
+ * the prefetched key is not the one the page asks for.
+ */
+export const initialTableParams = ({
+    defaultPerPage = 20,
+    searchKey = '*',
+}: Pick<
+    UseDataTableOptions,
+    'defaultPerPage' | 'searchKey'
+> = {}): QueryBuilderParams => ({
+    page: 1,
+    perPage: defaultPerPage,
+    filters: { [searchKey]: '' },
+    sorts: {},
+})
 
 /**
  * Single source of truth for a server-driven `DataTable` (fetch-explicit model).
@@ -120,8 +138,7 @@ const useDataTable = ({
     }, [sort])
 
     const setSorting = (updater: Updater<SortingState>) => {
-        const next =
-            typeof updater === 'function' ? updater(sorting) : updater
+        const next = typeof updater === 'function' ? updater(sorting) : updater
         const first = next[0]
         void setSort(first ? (first.desc ? `-${first.id}` : first.id) : null)
     }

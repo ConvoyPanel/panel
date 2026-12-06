@@ -166,11 +166,12 @@ const getNodeTags = async (): Promise<string[]> =>
     (await apiFetch<DataResponse<string[]>>(tagsRoute())).data
 
 /** Every tag in use across nodes, for suggesting one while tagging. */
-export const useNodeTags = () =>
-    useQuery({
-        queryKey: [...nodeQueries.all(), 'tags'] as const,
-        queryFn: getNodeTags,
-    })
+export const nodeTagsQuery = queryOptions({
+    queryKey: [...nodeQueries.all(), 'tags'] as const,
+    queryFn: getNodeTags,
+})
+
+export const useNodeTags = () => useQuery(nodeTagsQuery)
 
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))

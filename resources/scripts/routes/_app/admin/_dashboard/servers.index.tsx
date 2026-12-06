@@ -1,7 +1,15 @@
+import { serverQueries } from '@/features/servers/admin/api.ts'
+import { initialTableParams } from '@/hooks/use-data-table.ts'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
+import { isBareList, prefetch } from '@/lib/prefetch.ts'
+
 export const Route = createFileRoute('/_app/admin/_dashboard/servers/')({
+    loader: ({ location }) => {
+        if (isBareList(location))
+            prefetch(serverQueries.list(initialTableParams()))
+    },
     // Declared so a link can open the list filtered. The list reads it through
     // nuqs as a comma-separated list of status tokens.
     validateSearch: z.object({

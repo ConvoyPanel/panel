@@ -582,17 +582,34 @@
     }
 }
 
-/* The surface a row grows into: the row's card going on to become the panel. */
+/*
+ * The surface a row grows into. Its outline is the row's, and it is gone
+ * within the first few frames: an outline that travelled with the box would
+ * read as a second border closing in on the panel's own. What is left is a
+ * plain fill in the panel's colour, which covers the list while that fades
+ * and then clears, so the panel's outline is never sat on when the box
+ * reaches it.
+ */
 @keyframes vt-surface-open {
     from {
+        border-radius: var(--radius-card);
         background-color: var(--card);
         box-shadow: var(--elevation-card);
     }
-    70% {
-        box-shadow: var(--elevation-card);
+    15% {
+        box-shadow:
+            0 0 0 1px transparent,
+            0 1px 2px transparent;
+    }
+    25% {
+        background-color: var(--panel);
+    }
+    55% {
+        background-color: var(--panel);
     }
     to {
-        background-color: var(--panel);
+        border-radius: var(--radius-panel);
+        background-color: transparent;
         box-shadow:
             0 0 0 1px transparent,
             0 1px 2px transparent;
@@ -601,15 +618,25 @@
 
 @keyframes vt-surface-close {
     from {
-        background-color: var(--panel);
+        border-radius: var(--radius-panel);
+        background-color: transparent;
         box-shadow:
             0 0 0 1px transparent,
             0 1px 2px transparent;
     }
-    30% {
-        box-shadow: var(--elevation-card);
+    35% {
+        background-color: var(--panel);
+    }
+    75% {
+        background-color: var(--panel);
+    }
+    85% {
+        box-shadow:
+            0 0 0 1px transparent,
+            0 1px 2px transparent;
     }
     to {
+        border-radius: var(--radius-card);
         background-color: var(--card);
         box-shadow: var(--elevation-card);
     }
@@ -687,7 +714,6 @@ html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-image-pair(
         page
     ) {
     overflow: clip;
-    border-radius: var(--radius-card);
 }
 
 html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-old(page),
@@ -699,7 +725,7 @@ html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-new(page) {
 }
 
 html[data-vt='expand']::view-transition-image-pair(page) {
-    animation: vt-surface-open 320ms var(--ease-drawer) both;
+    animation: vt-surface-open 320ms linear both;
 }
 
 html[data-vt='expand']::view-transition-old(page) {
@@ -711,7 +737,7 @@ html[data-vt='expand']::view-transition-new(page) {
 }
 
 html[data-vt='collapse']::view-transition-image-pair(page) {
-    animation: vt-surface-close 320ms var(--ease-drawer) both;
+    animation: vt-surface-close 320ms linear both;
 }
 
 html[data-vt='collapse']::view-transition-old(page) {

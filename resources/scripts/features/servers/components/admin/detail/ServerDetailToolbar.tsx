@@ -1,4 +1,7 @@
-import { useUnflagServer } from '@/features/servers/admin/api.ts'
+import {
+    useSetServerSuspension,
+    useUnflagServer,
+} from '@/features/servers/admin/api.ts'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
 import PowerButtons, {
     KillMenuItem,
@@ -12,9 +15,14 @@ import {
     type ServerStateData,
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
-import type { Server } from '@/types/server.ts'
+import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
-import { IconDots, IconFlagOff } from '@tabler/icons-react'
+import {
+    IconDots,
+    IconFlagOff,
+    IconLock,
+    IconLockOpen,
+} from '@tabler/icons-react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
@@ -44,13 +52,15 @@ interface Props {
 
 /**
  * The admin overview's actions, under the heading: Migrate, Restart and Shut
- * down (Start once stopped), and a ⋯ menu with Clear flag and Kill. On a
- * phone Restart and Shut down are in the ⋯ menu too, so the row fits.
+ * down (Start once stopped), and a ⋯ menu with Clear flag, Kill and Suspend
+ * (Unsuspend once suspended). On a phone Restart and Shut down are in the ⋯
+ * menu too, so the row fits.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const confirm = useConfirmationStore(store => store.confirm)
     const power = useSendPowerCommand(server.uuid)
     const unflag = useUnflagServer()
+    const suspension = useSetServerSuspension()
 
     const onAction = async (action: PowerAction) => {
         if (!(await confirm(powerConfirmation(action, server.name)))) return
@@ -73,6 +83,53 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
             onError: () =>
                 toast.add({ title: "Couldn't clear the flag", type: 'error' }),
         })
+
+    const suspended = !!server.suspendedAt
+
+    // The API force-stops the guest on suspend and starts it on unsuspend,
+    // so the confirmation says so.
+    const toggleSuspension = async () => {
+        const ok = await confirm(
+            suspended
+                ? {
+                      title: `Unsuspend ${server.name}?`,
+                      description:
+                          'The server starts and its owner can use it again.',
+                      confirmText: 'Unsuspend',
+                  }
+                : {
+                      title: `Suspend ${server.name}?`,
+                      description:
+                          "The server is stopped without shutting down, and its owner can't use it until it's unsuspended. Anything on it that isn't saved is lost.",
+                      confirmText: 'Suspend',
+                      confirmButton: { variant: 'destructive' },
+                  }
+        )
+        if (!ok) return
+
+        try {
+            await suspension.mutateAsync({
+                uuid: server.uuid,
+                suspended: !suspended,
+            })
+            toast.add({
+                title: `${suspended ? 'Unsuspended' : 'Suspended'} ${server.name}`,
+                type: 'success',
+            })
+        } catch {
+            toast.add({
+                title: suspended
+                    ? "Couldn't unsuspend the server"
+                    : "Couldn't suspend the server",
+                type: 'error',
+            })
+        }
+    }
+
+    // The API refuses either while the server is being deleted.
+    const deleting =
+        server.lifecycle === ServerLifecycle.Deleting ||
+        server.lifecycle === ServerLifecycle.DeletionFailed
 
     const powerState = unknown ? undefined : state?.powerState
     const busy =
@@ -135,6 +192,15 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 busy={busy}
                                 onAction={onAction}
                             />
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                variant={suspended ? 'default' : 'destructive'}
+                                disabled={suspension.isPending || deleting}
+                                onClick={toggleSuspension}
+                            >
+                                {suspended ? <IconLockOpen /> : <IconLock />}
+                                {suspended ? 'Unsuspend' : 'Suspend'}
+                            </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </>

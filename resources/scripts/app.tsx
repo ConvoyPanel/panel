@@ -26,6 +26,11 @@ const NotFoundComponent = React.lazy(
 const router = createRouter({
     routeTree,
     context: { queryClient },
+    // Hovering, focusing or touching a link loads the route's code and runs
+    // its loaders, which is where the pages start their first queries
+    // (lib/prefetch.ts). React Query decides what is fresh, not the router.
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 0,
     defaultNotFoundComponent: NotFoundComponent,
     defaultErrorComponent: ErrorComponent,
 })

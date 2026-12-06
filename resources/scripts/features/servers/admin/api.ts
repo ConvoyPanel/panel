@@ -346,6 +346,29 @@ export const useUnflagServer = () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })
 
+const suspendRoute =
+    ServerController.suspend['/api/admin/servers/{server}/settings/suspend']
+const unsuspendRoute =
+    ServerController.unsuspend['/api/admin/servers/{server}/settings/unsuspend']
+
+/**
+ * Suspends a server or lifts its suspension. Suspending force-stops the guest
+ * and shuts the owner out; unsuspending starts the guest again. The live power
+ * state's key sits under `serverQueries.all()`, so it is refetched too.
+ */
+export const useSetServerSuspension = () =>
+    useMutation({
+        mutationFn: ({
+            uuid,
+            suspended,
+        }: {
+            uuid: string
+            suspended: boolean
+        }) => apiFetch((suspended ? suspendRoute : unsuspendRoute)(uuid)),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
+
 export const preloadServer = (id: number) =>
     queryClient.prefetchQuery(serverQueries.detail(id))
 
