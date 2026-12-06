@@ -3,10 +3,12 @@
 namespace Convoy\Http\Requests\Client\Servers\Settings;
 
 use Convoy\Http\Requests\BaseApiRequest;
+use Convoy\Models\Node;
 use Convoy\Models\Server;
 use Convoy\Models\Template;
 use Convoy\Rules\Password;
 use Convoy\Rules\USKeyboardCharacters;
+use Convoy\Rules\WindowsSafePassword;
 
 class ReinstallServerRequest extends BaseApiRequest
 {
@@ -28,7 +30,11 @@ class ReinstallServerRequest extends BaseApiRequest
         return [
             'template_uuid' => 'required|string|exists:templates,uuid',
             'account_password' => ['required', 'string', 'min:8', 'max:191', new Password(
-            ), new USKeyboardCharacters()],
+            ), new USKeyboardCharacters(), new WindowsSafePassword(function () {
+                $template = Template::where('uuid', '=', $this->input('template_uuid'))->first();
+
+                return $template ? [Node::findOrFail($template->group->node_id), $template->vmid] : null;
+            })],
             'start_on_completion' => 'present|boolean',
         ];
     }

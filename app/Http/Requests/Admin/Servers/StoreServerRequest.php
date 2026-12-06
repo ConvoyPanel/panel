@@ -6,8 +6,10 @@ use Convoy\Http\Requests\BaseApiRequest;
 use Convoy\Models\Address;
 use Convoy\Models\Node;
 use Convoy\Models\Server;
+use Convoy\Models\Template;
 use Convoy\Rules\Password;
 use Convoy\Rules\USKeyboardCharacters;
+use Convoy\Rules\WindowsSafePassword;
 use Illuminate\Validation\Validator;
 
 /**
@@ -36,7 +38,7 @@ class StoreServerRequest extends BaseApiRequest
             'limits.address_ids' => 'sometimes|nullable|array',
             'limits.address_ids.*' => 'integer|exists:ip_addresses,id',
             'account_password' => ['required_if_accepted:should_create_server', 'nullable', 'string', 'min:8', 'max:191', new Password(
-            ), new USKeyboardCharacters()],
+            ), new USKeyboardCharacters(), new WindowsSafePassword(fn () => $this->passwordTarget())],
             'should_create_server' => 'present|boolean',
             // Keyed on create_server before, a field that doesn't exist, so a
             // build was accepted without a template. required_if_accepted
@@ -45,6 +47,25 @@ class StoreServerRequest extends BaseApiRequest
             'template_uuid' => 'required_if_accepted:should_create_server|nullable|string|exists:templates,uuid',
             'start_on_completion' => 'present|boolean',
         ];
+    }
+
+    /**
+     * The VM the password ends up on: the template a new server is cloned
+     * from, or the existing VM a server adopts.
+     *
+     * @return array{0: Node, 1: int}|null
+     */
+    private function passwordTarget(): ?array
+    {
+        if ($this->boolean('should_create_server')) {
+            $template = Template::where('uuid', '=', $this->input('template_uuid'))->first();
+
+            return $template ? [Node::findOrFail($template->group->node_id), $template->vmid] : null;
+        }
+
+        $node = Node::find($this->input('node_id'));
+
+        return $node && is_numeric($this->input('vmid')) ? [$node, (int) $this->input('vmid')] : null;
     }
 
     public function withValidator(Validator $validator): void

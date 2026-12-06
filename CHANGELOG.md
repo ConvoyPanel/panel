@@ -16,6 +16,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   `inject_user_password=true` and `first_logon_behaviour=no`. The password goes to the account named by `username` in
   cloudbase-init's config, so set it to `Administrator` to keep the account Convoy used before. Nodes need
   qemu-server 8.2.4 or later (Proxmox VE 8.2 and up). Coport's Windows Server templates are already set up this way.
+- A Windows server's password must start with a letter or number and can't contain a colon. Proxmox passes it to
+  cloudbase-init as written, and other passwords stop cloudbase-init from setting the server's hostname. Other
+  operating systems take the same passwords as before.
 
 ### Fixed
 

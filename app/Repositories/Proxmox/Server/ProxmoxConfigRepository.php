@@ -2,6 +2,7 @@
 
 namespace Convoy\Repositories\Proxmox\Server;
 
+use Convoy\Models\Node;
 use Convoy\Models\Server;
 use Convoy\Repositories\Proxmox\ProxmoxRepository;
 use Webmozart\Assert\Assert;
@@ -31,6 +32,25 @@ class ProxmoxConfigRepository extends ProxmoxRepository
         }
 
         return $parsed;
+    }
+
+    /**
+     * Takes any VMID on the node set with setNode(), so it also reads a
+     * template, which has no Server.
+     */
+    public function getOsType(int $vmid): ?string
+    {
+        Assert::isInstanceOf($this->node, Node::class);
+
+        $response = $this->getHttpClient()
+            ->withUrlParameters([
+                'node' => $this->node->cluster,
+                'server' => $vmid,
+            ])
+            ->get('/api2/json/nodes/{node}/qemu/{server}/config')
+            ->json();
+
+        return $this->getData($response)['ostype'] ?? null;
     }
 
     public function getResources()

@@ -7,6 +7,7 @@ use Convoy\Http\Requests\BaseApiRequest;
 use Convoy\Models\Server;
 use Convoy\Rules\Password;
 use Convoy\Rules\USKeyboardCharacters;
+use Convoy\Rules\WindowsSafePassword;
 use Exception;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
@@ -21,11 +22,13 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
 
     public function rules(): array
     {
+        $server = $this->parameter('server', Server::class);
+
         return [
             'type' => [new Enum(AuthenticationType::class), 'required'],
             'ssh_keys' => ['nullable', 'string', 'exclude_unless:type,ssh_keys'],
             'password' => ['string', 'min:8', 'max:191', new Password(), new USKeyboardCharacters(
-            ), 'exclude_unless:type,password'],
+            ), new WindowsSafePassword(fn () => [$server->node, $server->vmid]), 'exclude_unless:type,password'],
         ];
     }
 

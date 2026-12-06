@@ -109,6 +109,7 @@ return [
     'numeric' => 'The :attribute must be a number.',
     'password' => [
         'default' => 'The :attribute must be at least 8 characters, with an uppercase letter, a lowercase letter, a number and one of !@#$%^&*.',
+        'windows' => 'On Windows, the :attribute must start with a letter or number and can\'t contain a colon.',
         'letters' => 'The :attribute must contain at least one letter.',
         'mixed' => 'The :attribute must contain at least one uppercase and one lowercase letter.',
         'numbers' => 'The :attribute must contain at least one number.',
