@@ -1,12 +1,10 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
-use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\AuditLog;
-use App\Models\Backup;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
@@ -323,18 +321,6 @@ it('filters the admin server list by status', function () {
     $healthy = $makeServer();
     $suspended = $makeServer(['suspended_at' => now()]);
     $flagged = $makeServer(['flagged_at' => now(), 'flag_reason' => ServerFlagReason::UNREGISTERED_NODE]);
-    $backupFailed = $makeServer();
-    Backup::factory()->for($backupFailed)->create([
-        'storage_id' => $failed->storage_id,
-        'completed_at' => now(),
-        'error_code' => BackupErrorCode::cases()[0],
-    ]);
-    // A backup that finished cleanly does not put its server in the list.
-    Backup::factory()->for($healthy)->create([
-        'storage_id' => $failed->storage_id,
-        'completed_at' => now(),
-        'error_code' => null,
-    ]);
 
     $admin = User::factory()->create(['is_root_admin' => true]);
     $ids = fn (string $query) => collect(
@@ -344,7 +330,6 @@ it('filters the admin server list by status', function () {
     expect($ids('filter[status]=failed'))->toBe([$failed->id])
         ->and($ids('filter[status]=suspended'))->toBe([$suspended->id])
         ->and($ids('filter[status]=flagged'))->toBe([$flagged->id])
-        ->and($ids('filter[status]=backup_failed'))->toBe([$backupFailed->id])
         ->and($ids('filter[status]=suspended,flagged'))->toBe(collect([$suspended->id, $flagged->id])->sort()->values()->all())
         ->and($ids('filter[status]=nonsense'))->toBe([]);
 });

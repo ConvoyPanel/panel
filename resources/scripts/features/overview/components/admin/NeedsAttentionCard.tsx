@@ -96,7 +96,7 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
     )
 }
 
-const serversWith = (status: 'failed' | 'flagged' | 'backup_failed') =>
+const serversWith = (status: 'failed' | 'flagged') =>
     ({ to: '/admin/servers', search: { status } }) as LinkProps
 
 /** Real problems worth surfacing, most severe first. Empty when all is well. */
@@ -147,7 +147,7 @@ const deriveAttention = (
             icon: IconArchive,
             title: `${plural(backups.failed, 'backup')} failed`,
             detail: "Backups that didn't complete.",
-            action: { label: 'View', link: serversWith('backup_failed') },
+            action: { label: 'View', link: { to: '/admin/backup-policies' } },
         })
     }
 

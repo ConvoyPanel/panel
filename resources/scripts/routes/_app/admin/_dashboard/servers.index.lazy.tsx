@@ -38,7 +38,6 @@ const STATUS_OPTIONS = [
     { label: 'Failed', value: 'failed' },
     { label: 'Flagged', value: 'flagged' },
     { label: 'Suspended', value: 'suspended' },
-    { label: 'Backup failed', value: 'backup_failed' },
 ] as const
 
 type StatusCounts = Partial<
@@ -48,8 +47,7 @@ type StatusCounts = Partial<
 /**
  * The counts come from the admin overview, which counts each token the same
  * way the list's filter matches it. A role without `overview.read` gets the
- * segments without counts rather than a request that is refused. There is no
- * count of servers with a failed backup, so that segment never has one.
+ * segments without counts rather than a request that is refused.
  */
 const useStatusCounts = (): StatusCounts => {
     const { data: user } = useUser()

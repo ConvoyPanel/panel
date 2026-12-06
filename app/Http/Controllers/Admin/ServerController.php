@@ -15,7 +15,6 @@ use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
 use App\Http\Requests\Admin\Servers\Settings\UpdateGeneralInfoRequest;
 use App\Http\Requests\Admin\Servers\StoreServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
-use App\Models\Backup;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -86,10 +85,6 @@ class ServerController
                                         'failed' => $inner->whereIn('lifecycle', ServerLifecycle::failed()),
                                         'flagged' => $inner->whereNotNull('flagged_at'),
                                         'suspended' => $inner->whereNotNull('suspended_at'),
-                                        'backup_failed' => $inner->whereIn(
-                                            'id',
-                                            Backup::query()->failed()->select('server_id'),
-                                        ),
                                         // An unknown token matches nothing rather than widening the list.
                                         default => $inner->whereRaw('1 = 0'),
                                     };
