@@ -513,7 +513,7 @@ it('records what Proxmox says about a registered storage', function () {
     // this node's link, because capacity is observed per mount.
     expect($storage->refresh())
         ->pve_type->toBe('lvmthin')
-        ->pve_shared->toBeFalse()
+        ->is_pve_shared->toBeFalse()
         ->pve_content->toBe('images,rootdir');
 
     $link = linkFor($this->node, $storage);
@@ -609,7 +609,7 @@ it('identifies a Proxmox Backup Server datastore by its type alone', function ()
 
     expect($storage->refresh())
         ->pve_type->toBe('pbs')
-        ->pve_shared->toBeTrue()
+        ->is_pve_shared->toBeTrue()
         ->pve_content->toBe('backup');
 });
 

@@ -52,7 +52,7 @@ return [
      | match any existing user (by connection or verified email) provisions a
      | brand-new, non-admin Convoy account. Off by default: most panels want a
      | closed door where only pre-existing users may federate. Auto-provisioned
-     | users never receive `root_admin`.
+     | users never receive `is_root_admin`.
      */
     'registration' => (bool) env('OAUTH_REGISTRATION', false),
 

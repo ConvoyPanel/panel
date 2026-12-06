@@ -100,7 +100,7 @@ class SettingsController
                 'image_version_id' => $image->latestVersion()?->id,
                 'type' => DeploymentType::REINSTALL,
                 'status' => DeploymentStatus::PENDING,
-                'start_on_completion' => $request->boolean('start_on_completion'),
+                'should_start_on_completion' => $request->boolean('should_start_on_completion'),
                 'requested_at' => now(),
             ]);
 
@@ -121,7 +121,7 @@ class SettingsController
                 properties: [
                     'image' => $image->name,
                     'image_uuid' => $image->uuid,
-                    'start_on_completion' => $request->boolean('start_on_completion'),
+                    'should_start_on_completion' => $request->boolean('should_start_on_completion'),
                 ],
             );
         });
@@ -196,14 +196,14 @@ class SettingsController
         $query = ISO::query();
 
         if (! $request->user()->isAdmin()) {
-            $query->where('hidden', '=', false);
+            $query->where('is_admin_only', '=', false);
         }
 
         return $query->get()->map(fn (ISO $iso) => [
             'uuid' => $iso->uuid,
             'name' => $iso->name,
             'size' => $iso->size,
-            'hidden' => $iso->hidden,
+            'isAdminOnly' => $iso->is_admin_only,
             // Matched on the backing volume, the same way mount and unmount
             // locate it. The previous check compared a `media_name` property
             // DiskData has never had, so every ISO reported itself unmounted.

@@ -169,7 +169,7 @@ class StoreServerRequest extends BaseApiRequest
                 new ProvisionersCanRunOn,
             ],
             ...ProvisionerFieldRules::for($this->image()),
-            'start_on_completion' => 'required|boolean',
+            'should_start_on_completion' => 'required|boolean',
 
             // Public keys for the guest's default user, written through cloud-init with the
             // install. One key per entry.
@@ -248,7 +248,7 @@ class StoreServerRequest extends BaseApiRequest
 
         if ($this->boolean('deferred_os_selection')) {
             $toMerge['should_create_vm'] = false;
-            $toMerge['start_on_completion'] = false;
+            $toMerge['should_start_on_completion'] = false;
             $toMerge['account_password'] = null;
             $toMerge['image_uuid'] = null;
             $toMerge['provisioner_fields'] = null;
@@ -300,7 +300,7 @@ class StoreServerRequest extends BaseApiRequest
             'deferred_os_selection' => $settings['deferred_os_selection'] ?? null,
             'should_create_vm' => $settings['should_create_vm'] ?? null,
             'image_uuid' => $settings['image_uuid'] ?? null,
-            'start_on_completion' => $settings['start_on_completion'] ?? null,
+            'should_start_on_completion' => $settings['should_start_on_completion'] ?? null,
         ];
 
         if (isset($settings['speed_limit'])) {

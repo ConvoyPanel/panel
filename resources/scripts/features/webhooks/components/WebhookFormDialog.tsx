@@ -55,7 +55,7 @@ const valuesFor = (webhook: Webhook | null): WebhookInput => ({
     description: webhook?.description ?? '',
     allEvents: webhook ? webhook.events.includes(ALL_EVENTS) : false,
     events: webhook?.events.filter(entry => entry !== ALL_EVENTS) ?? [],
-    enabled: webhook?.enabled ?? true,
+    isEnabled: webhook?.isEnabled ?? true,
 })
 
 /**
@@ -165,7 +165,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                         autoComplete={'off'}
                                     />
                                     <SwitchForm
-                                        name={'enabled'}
+                                        name={'isEnabled'}
                                         label={'Enabled'}
                                     />
                                     <SwitchForm

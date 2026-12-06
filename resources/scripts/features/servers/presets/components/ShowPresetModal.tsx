@@ -143,9 +143,9 @@ const PresetSettings = ({ settings }: { settings: ServerPresetSettings }) => {
             {settings.imageUuid != null && (
                 <Row label={'Image'}>{imageName}</Row>
             )}
-            {settings.startOnCompletion != null && (
+            {settings.shouldStartOnCompletion != null && (
                 <Row label={'Start when built'}>
-                    {settings.startOnCompletion ? 'Yes' : 'No'}
+                    {settings.shouldStartOnCompletion ? 'Yes' : 'No'}
                 </Row>
             )}
         </dl>

@@ -52,7 +52,7 @@ class TmpInstallSeeder extends Seeder
             'image_version_id' => $version->id,
             'type' => DeploymentType::INSTALL,
             'status' => DeploymentStatus::RUNNING,
-            'start_on_completion' => true,
+            'should_start_on_completion' => true,
             'requested_at' => now(),
             'started_at' => now(),
         ]);

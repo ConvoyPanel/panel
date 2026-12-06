@@ -11,7 +11,7 @@ it('turns each node\'s location into a tag', function () {
 
     $tagged = Node::factory()->create();
     $untagged = Node::factory()->create();
-    $token = User::factory()->create(['root_admin' => true])
+    $token = User::factory()->create(['is_root_admin' => true])
         ->createToken('billing', ApiKeyType::APPLICATION, ['locations:read', 'nodes:read']);
     $role = DB::table('admin_roles')->insertGetId([
         'uuid' => Str::uuid()->toString(),

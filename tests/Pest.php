@@ -78,7 +78,7 @@ uses(
  */
 function admin(): User
 {
-    return User::factory()->create(['root_admin' => true]);
+    return User::factory()->create(['is_root_admin' => true]);
 }
 
 /**

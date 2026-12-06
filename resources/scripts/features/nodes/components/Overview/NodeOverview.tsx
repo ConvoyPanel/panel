@@ -390,7 +390,9 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                     TLS verification
                                 </dt>
                                 <dd className='text-right'>
-                                    {node.verifyTls ? 'Enabled' : 'Disabled'}
+                                    {node.shouldVerifyTls
+                                        ? 'Enabled'
+                                        : 'Disabled'}
                                 </dd>
                             </dl>
                         ) : !failure ? (
@@ -411,7 +413,9 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                     TLS verification
                                 </dt>
                                 <dd className='text-right'>
-                                    {node.verifyTls ? 'Enabled' : 'Disabled'}
+                                    {node.shouldVerifyTls
+                                        ? 'Enabled'
+                                        : 'Disabled'}
                                 </dd>
                             </dl>
                         ) : (

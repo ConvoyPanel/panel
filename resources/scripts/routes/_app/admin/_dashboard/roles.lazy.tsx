@@ -56,7 +56,7 @@ const Roles = () => {
 
     // Authoring a role is a full administrator's act: three of the permissions are each a path
     // back to full control. Assigning an existing one only needs `users.manage`.
-    const canAuthor = currentUser?.rootAdmin === true
+    const canAuthor = currentUser?.isRootAdmin === true
 
     const { mutate: remove } = useMutation({
         mutationFn: (role: AdminRole) => deleteAdminRole(role.uuid),

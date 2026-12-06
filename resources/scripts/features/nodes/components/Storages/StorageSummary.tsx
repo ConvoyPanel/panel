@@ -42,7 +42,7 @@ const StorageSummary = ({
                 ? 'deduplicating'
                 : 'thin'
             : null,
-        storage.pveShared ? 'shared' : null,
+        storage.isPveShared ? 'shared' : null,
     ].filter(Boolean) as string[]
 
     const before = storage.displayName ? [storage.name] : []

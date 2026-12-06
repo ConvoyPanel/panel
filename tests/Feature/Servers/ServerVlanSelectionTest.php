@@ -14,7 +14,7 @@ beforeEach(function () {
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
     ]);
 
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
     $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
     $this->node->storages()->attach($this->storage);
@@ -37,7 +37,7 @@ $payload = function ($test, array $limits) {
         'description' => null,
         'deferred_os_selection' => true,
         'should_create_vm' => false,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'account_password' => null,
         'template_uuid' => null,
         'limits' => array_merge([

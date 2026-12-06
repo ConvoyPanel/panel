@@ -144,7 +144,7 @@ class UserSeeder extends Seeder
         $demo = User::factory()->create([
             'name' => 'Demo User',
             'email' => 'demo@convoy.test',
-            'root_admin' => true,
+            'is_root_admin' => true,
         ]);
 
         $this->command->info('Created demo login: demo@convoy.test / password');

@@ -85,7 +85,7 @@ function IsoLibrary() {
                                     <span className={'truncate'}>
                                         {iso.name}
                                     </span>
-                                    {iso.hidden && (
+                                    {iso.isAdminOnly && (
                                         <IconLockFilled
                                             className={
                                                 '-mt-0.5 size-4 shrink-0'
@@ -113,12 +113,12 @@ function IsoLibrary() {
                                 onClick={async () => {
                                     await updateISO(iso.uuid, {
                                         name: iso.name,
-                                        hidden: !iso.hidden,
+                                        isAdminOnly: !iso.isAdminOnly,
                                     })
                                     await refresh()
                                 }}
                             >
-                                {iso.hidden
+                                {iso.isAdminOnly
                                     ? 'Show to customers'
                                     : 'Admin only'}
                             </Button>

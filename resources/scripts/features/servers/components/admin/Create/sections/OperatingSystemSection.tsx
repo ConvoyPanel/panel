@@ -69,7 +69,9 @@ const ProvisionerFields = ({
 const OperatingSystemSection = () => {
     const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
     const shouldCreateVm = useWatch({ name: 'shouldCreateVm' })
-    const startOnCompletion = useWatch({ name: 'startOnCompletion' })
+    const shouldStartOnCompletion = useWatch({
+        name: 'shouldStartOnCompletion',
+    })
     const imageGroupId = useWatch({ name: 'imageGroupId' })
     const imageUuid = useWatch({ name: 'imageUuid' })
 
@@ -77,7 +79,7 @@ const OperatingSystemSection = () => {
         ? 'The owner picks the OS · nothing is installed now'
         : !shouldCreateVm
           ? 'Recorded in Convoy only · not built on the node'
-          : startOnCompletion
+          : shouldStartOnCompletion
             ? 'Build now · start when the install finishes'
             : 'Build now · leave it powered off'
 
@@ -95,7 +97,7 @@ const OperatingSystemSection = () => {
                     fields={[
                         'deferredOsSelection',
                         'shouldCreateVm',
-                        'startOnCompletion',
+                        'shouldStartOnCompletion',
                     ]}
                     summary={summary}
                 >
@@ -120,7 +122,7 @@ const OperatingSystemSection = () => {
 
                                 {shouldCreateVm && (
                                     <CheckboxForm
-                                        name={'startOnCompletion'}
+                                        name={'shouldStartOnCompletion'}
                                         label={
                                             'Start once the install finishes'
                                         }

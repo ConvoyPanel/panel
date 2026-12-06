@@ -11,7 +11,7 @@ use Illuminate\Http\Client\Request;
 
 beforeEach(function () {
     $this->user = User::factory()->create([
-        'root_admin' => true,
+        'is_root_admin' => true,
     ]);
     $this->node = Node::factory()->create();
 });
@@ -22,7 +22,7 @@ function nodePayload(array $overrides = []): array
         'display_name' => 'Test Node',
         'name' => 'test-node',
         'fqdn' => 'example.com',
-        'verify_tls' => true,
+        'should_verify_tls' => true,
         'token_id' => 'test-token',
         'token_secret' => 'test-secret',
         'port' => 8006,
@@ -156,7 +156,7 @@ it('tests edited connection settings with the saved credentials without persisti
         'name' => 'stored-node',
         'fqdn' => 'stored.example.test',
         'port' => 8006,
-        'verify_tls' => true,
+        'should_verify_tls' => true,
         'token_id' => 'stored-token-id',
         'token_secret' => 'stored-token-secret',
     ]);
@@ -171,7 +171,7 @@ it('tests edited connection settings with the saved credentials without persisti
             'name' => 'edited-node',
             'fqdn' => 'edited.example.test',
             'port' => 9443,
-            'verify_tls' => false,
+            'should_verify_tls' => false,
             'token_id' => '',
             'token_secret' => null,
         ],
@@ -188,7 +188,7 @@ it('tests edited connection settings with the saved credentials without persisti
     expect($this->node->name)->toBe('stored-node')
         ->and($this->node->fqdn)->toBe('stored.example.test')
         ->and($this->node->port)->toBe(8006)
-        ->and($this->node->verify_tls)->toBeTrue();
+        ->and($this->node->should_verify_tls)->toBeTrue();
 });
 
 it('tests a saved node with replacement credentials when supplied', function () {
@@ -202,7 +202,7 @@ it('tests a saved node with replacement credentials when supplied', function () 
             'name' => $this->node->name,
             'fqdn' => $this->node->fqdn,
             'port' => $this->node->port,
-            'verify_tls' => $this->node->verify_tls,
+            'should_verify_tls' => $this->node->should_verify_tls,
             'token_id' => 'replacement-token-id',
             'token_secret' => 'replacement-token-secret',
         ],

@@ -42,6 +42,7 @@ running throughout. Only the panel is offline.
 | Nodes | `POST /api/application/nodes` | Removed. Nodes join through Anchor enrollment. |
 | Locations | `/api/application/locations`, and `location_id` on nodes | Removed. Nodes have `tags`. Each node's location short code becomes a tag on upgrade. |
 | Templates | `/api/application/nodes/{node}/template-groups` | Removed. Servers are built from images. |
+| Yes-or-no fields | `root_admin` on users, `verify_tls` on nodes, `hidden` on ISOs, `start_on_completion` on server builds | `is_root_admin`, `should_verify_tls`, `is_admin_only` and `should_start_on_completion`. Responses spell them `isRootAdmin`, `shouldVerifyTls`, `isAdminOnly` and `shouldStartOnCompletion`. |
 
 ### Added
 

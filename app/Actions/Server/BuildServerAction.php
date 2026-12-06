@@ -179,7 +179,7 @@ class BuildServerAction
             $jobs[] = new PrepareProvisionersJob($step, $provisionerFields);
         }
 
-        if ($deployment->start_on_completion) {
+        if ($deployment->should_start_on_completion) {
             $step = $deployment->addSteps([
                 [
                     'name' => 'start-vm',

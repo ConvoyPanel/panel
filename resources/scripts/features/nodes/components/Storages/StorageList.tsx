@@ -98,7 +98,7 @@ const qualifier = (
 const SharedWith = ({ storage }: { storage: NodeStorage }) =>
     storage.sharedWith.length > 0 ? (
         <StatLabel className='mt-1 block text-xs'>
-            {storage.pveShared === false
+            {storage.isPveShared === false
                 ? // One definition, N physically separate disks: the other
                   // nodes' figures are their own, so the warning would be
                   // exactly backwards here.

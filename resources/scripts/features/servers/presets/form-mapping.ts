@@ -25,7 +25,7 @@ export interface PresetFormValues {
     shouldCreateVm?: boolean
     imageGroupId?: string
     imageUuid?: string
-    startOnCompletion?: boolean
+    shouldStartOnCompletion?: boolean
 }
 
 /** `''`, null and undefined all mean "the operator left this alone". */
@@ -88,7 +88,7 @@ export const presetSettingsFromForm = (
         shouldCreateVm: values.shouldCreateVm ?? null,
         imageGroupUuid: stringOrNull(values.imageGroupId),
         imageUuid: stringOrNull(values.imageUuid),
-        startOnCompletion: values.startOnCompletion ?? null,
+        shouldStartOnCompletion: values.shouldStartOnCompletion ?? null,
     }
 }
 
@@ -143,7 +143,7 @@ export const applyPresetSettings = (
     set('shouldCreateVm', settings.shouldCreateVm)
     set('imageGroupId', settings.imageGroupUuid)
     set('imageUuid', settings.imageUuid)
-    set('startOnCompletion', settings.startOnCompletion)
+    set('shouldStartOnCompletion', settings.shouldStartOnCompletion)
 }
 
 /**

@@ -57,7 +57,7 @@ export const nodeSchema = z.object({
     fqdn: hostname().min(1).max(191),
     port: z.coerce.number().int().min(1, 'Invalid').max(65535, 'Invalid'),
     name: z.string().min(1).max(191),
-    verifyTls: z.boolean(),
+    shouldVerifyTls: z.boolean(),
     tokenId: z.string().min(1).max(191),
     tokenSecret: z.string().min(1).max(191),
     rootPrivileges: z.literal(true),
@@ -202,7 +202,7 @@ export const updateNode = async (
         fqdn,
         port,
         name,
-        verifyTls,
+        shouldVerifyTls,
         tokenId,
         tokenSecret,
         socketCount,
@@ -219,7 +219,7 @@ export const updateNode = async (
         fqdn,
         port,
         name,
-        verify_tls: verifyTls,
+        should_verify_tls: shouldVerifyTls,
         socket_count: socketCount,
         core_count: coreCount,
         cpu_count: cpuCount,
@@ -244,7 +244,7 @@ const connectionTestSchema = nodeSchema
         name: true,
         fqdn: true,
         port: true,
-        verifyTls: true,
+        shouldVerifyTls: true,
     })
     .extend({
         tokenId: optionalCredential,
@@ -259,7 +259,14 @@ export type ConnectionTestForm = ConnectionTestInput &
     >
 
 export const testConnection = async (
-    { name, fqdn, port, verifyTls, tokenId, tokenSecret }: ConnectionTestInput,
+    {
+        name,
+        fqdn,
+        port,
+        shouldVerifyTls,
+        tokenId,
+        tokenSecret,
+    }: ConnectionTestInput,
     nodeId?: number
 ) => {
     const { data } = await apiFetch<DataResponse<unknown>>(
@@ -271,7 +278,7 @@ export const testConnection = async (
                 name,
                 fqdn,
                 port,
-                verify_tls: verifyTls,
+                should_verify_tls: shouldVerifyTls,
                 token_id: tokenId || undefined,
                 token_secret: tokenSecret || undefined,
             },

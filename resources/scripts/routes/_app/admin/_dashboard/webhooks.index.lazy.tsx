@@ -140,7 +140,7 @@ const WebhooksIndex = () => {
         },
         {
             header: 'Status',
-            accessorKey: 'enabled',
+            accessorKey: 'isEnabled',
             meta: { skeletonWidth: '4rem' },
             cell: ({ cell }) =>
                 cell.getValue<boolean>() ? (
@@ -211,7 +211,7 @@ const WebhooksIndex = () => {
                                     <Badge variant={'secondary'}>
                                         {summarizeEvents(webhook.events)}
                                     </Badge>
-                                    {!webhook.enabled && (
+                                    {!webhook.isEnabled && (
                                         <Badge variant={'outline'}>
                                             Disabled
                                         </Badge>

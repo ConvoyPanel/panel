@@ -71,6 +71,6 @@ class ServerPresetSettingsData extends Data
          */
         public ?string $templateGroupUuid = null,
         public ?string $templateUuid = null,
-        public ?bool $startOnCompletion = null,
+        public ?bool $shouldStartOnCompletion = null,
     ) {}
 }

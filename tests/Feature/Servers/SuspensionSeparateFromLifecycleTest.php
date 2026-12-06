@@ -91,7 +91,7 @@ it('blocks retrying installation on a suspended server', function () {
 
 it('exposes lifecycle and suspension as separate fields', function () {
     [$_owner, $_node, $server] = createServerModel();
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
         'suspended_at' => now(),
@@ -105,7 +105,7 @@ it('exposes lifecycle and suspension as separate fields', function () {
 });
 
 it('counts suspended servers alongside their lifecycle rather than instead of it', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     [$_owner, $node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::READY,

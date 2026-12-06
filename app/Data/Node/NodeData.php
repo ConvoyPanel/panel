@@ -41,7 +41,7 @@ class NodeData extends Data
          */
         public ?string $clusterFlaggedAt,
         public ?string $clusterFlagReason,
-        public bool $verifyTls,
+        public bool $shouldVerifyTls,
         public string $fqdn,
         public int $port,
         public int $socketCount,
@@ -99,7 +99,7 @@ class NodeData extends Data
             clusterId: $node->cluster_id,
             clusterFlaggedAt: $node->cluster?->flagged_at?->toIso8601String(),
             clusterFlagReason: $node->cluster?->flag_reason,
-            verifyTls: $node->verify_tls,
+            shouldVerifyTls: $node->should_verify_tls,
             fqdn: $node->fqdn,
             port: $node->port,
             socketCount: $node->socket_count,

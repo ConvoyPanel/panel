@@ -43,7 +43,7 @@ export interface Deployment {
     imageVersionId: number | null
     status: DeploymentStatus
     type: DeploymentType
-    startOnCompletion: boolean
+    shouldStartOnCompletion: boolean
     requestedAt: Date
     completedAt: Date | null
     image?: ImageDefinition

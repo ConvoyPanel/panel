@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 
 it('revokes API tokens when an admin is demoted', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $target = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create(['is_root_admin' => true]);
     $target->createToken('test', ApiKeyType::ACCOUNT);
 
     expect($target->tokens()->count())->toBe(1);
@@ -20,7 +20,7 @@ it('revokes API tokens when an admin is demoted', function () {
     $response = $this->actingAs($admin)->putJson("/api/admin/users/{$target->id}", [
         'name' => $target->name,
         'email' => $target->email,
-        'root_admin' => false,
+        'is_root_admin' => false,
     ]);
 
     $response->assertOk();
@@ -28,21 +28,21 @@ it('revokes API tokens when an admin is demoted', function () {
 });
 
 it('keeps API tokens when an update does not demote the user', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
-    $target = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create(['is_root_admin' => true]);
     $target->createToken('test', ApiKeyType::ACCOUNT);
 
     $this->actingAs($admin)->putJson("/api/admin/users/{$target->id}", [
         'name' => 'Renamed',
         'email' => $target->email,
-        'root_admin' => true,
+        'is_root_admin' => true,
     ])->assertOk();
 
     expect($target->fresh()->tokens()->count())->toBe(1);
 });
 
 it('deletes users through the deletion service cleanup path', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $target->createToken('test', ApiKeyType::ACCOUNT);
 
@@ -68,7 +68,7 @@ it('deletes users through the deletion service cleanup path', function () {
 });
 
 it('mints a single-use signed SSO link for a user', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
     $response = $this->actingAs($admin)
@@ -103,18 +103,18 @@ function allowBreachCheck(): void
 }
 
 it('creates a user under the panel password policy', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     allowBreachCheck();
 
     $response = $this->actingAs($admin)->postJson('/api/admin/users', [
         'name' => 'Wren Alcott',
         'email' => 'wren@example.com',
         'password' => ADMIN_SET_PASSPHRASE,
-        'root_admin' => false,
+        'is_root_admin' => false,
     ])->assertSuccessful();
 
     $response->assertJsonPath('data.email', 'wren@example.com')
-        ->assertJsonPath('data.rootAdmin', false)
+        ->assertJsonPath('data.isRootAdmin', false)
         ->assertJsonPath('data.serversCount', 0);
 
     $created = User::query()->where('email', 'wren@example.com')->sole();
@@ -122,7 +122,7 @@ it('creates a user under the panel password policy', function () {
 });
 
 it('holds an admin-set password to the same policy as a self-chosen one', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     allowBreachCheck();
 
     // Eight characters cleared Laravel's `Password::defaults()`, which is what these endpoints
@@ -131,7 +131,7 @@ it('holds an admin-set password to the same policy as a self-chosen one', functi
         'name' => 'Wren Alcott',
         'email' => 'wren@example.com',
         'password' => 'Sh0rt!pw',
-        'root_admin' => false,
+        'is_root_admin' => false,
     ])->assertJsonValidationErrors('password');
 
     // bcrypt hashes at most 72 bytes and ignores the rest, so a longer one would be accepted while
@@ -140,14 +140,14 @@ it('holds an admin-set password to the same policy as a self-chosen one', functi
         'name' => 'Wren Alcott',
         'email' => 'wren@example.com',
         'password' => str_repeat('a', 73),
-        'root_admin' => false,
+        'is_root_admin' => false,
     ])->assertJsonValidationErrors('password');
 
     expect(User::query()->where('email', 'wren@example.com')->exists())->toBeFalse();
 });
 
 it('leaves the password alone when the field is left blank', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['password' => Hash::make('Password123!')]);
     $before = $target->password;
 
@@ -155,7 +155,7 @@ it('leaves the password alone when the field is left blank', function () {
     $this->actingAs($admin)->putJson("/api/admin/users/{$target->id}", [
         'name' => 'Renamed',
         'email' => $target->email,
-        'root_admin' => false,
+        'is_root_admin' => false,
         'password' => '',
     ])->assertOk();
 
@@ -163,14 +163,14 @@ it('leaves the password alone when the field is left blank', function () {
 });
 
 it('resets another account password when one is supplied', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['password' => Hash::make('Password123!')]);
     allowBreachCheck();
 
     $this->actingAs($admin)->putJson("/api/admin/users/{$target->id}", [
         'name' => $target->name,
         'email' => $target->email,
-        'root_admin' => false,
+        'is_root_admin' => false,
         'password' => ADMIN_SET_PASSPHRASE,
     ])->assertOk();
 
@@ -178,24 +178,24 @@ it('resets another account password when one is supplied', function () {
 });
 
 it('refuses to let an admin demote or delete their own account', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // Both are one-way doors: the screen you would undo them from is the one you just lost.
     $this->actingAs($admin)->putJson("/api/admin/users/{$admin->id}", [
         'name' => $admin->name,
         'email' => $admin->email,
-        'root_admin' => false,
+        'is_root_admin' => false,
     ])->assertBadRequest();
 
     $this->actingAs($admin)->deleteJson("/api/admin/users/{$admin->id}")
         ->assertBadRequest();
 
-    expect($admin->fresh()->root_admin)->toBeTrue()
+    expect($admin->fresh()->is_root_admin)->toBeTrue()
         ->and(User::query()->whereKey($admin->id)->exists())->toBeTrue();
 });
 
 it('searches users by name, email fragment and id', function () {
-    $admin = User::factory()->create(['root_admin' => true, 'name' => 'Operator', 'email' => 'ops@example.com']);
+    $admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Operator', 'email' => 'ops@example.com']);
     $target = User::factory()->create(['name' => 'Wren Alcott', 'email' => 'wren@contoso.test']);
 
     $emails = fn (string $term) => collect(
@@ -213,7 +213,7 @@ it('searches users by name, email fragment and id', function () {
 });
 
 it('sorts the list by the columns the admin table offers', function () {
-    $admin = User::factory()->create(['root_admin' => true, 'name' => 'Beatrix']);
+    $admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Beatrix']);
     $other = User::factory()->create(['name' => 'Aurelio']);
 
     // The table sends the column it sorted by, which is named after the response property.
@@ -225,13 +225,13 @@ it('sorts the list by the columns the admin table offers', function () {
         ->and($names('-name'))->toBe(['Beatrix', 'Aurelio'])
         ->and($names('serversCount'))->toHaveCount(2)
         ->and($names('createdAt'))->toHaveCount(2)
-        ->and($names('rootAdmin'))->toHaveCount(2);
+        ->and($names('isRootAdmin'))->toHaveCount(2);
 
     expect($other->fresh())->not->toBeNull();
 });
 
 it('reports what the account owns as one aggregate, in bytes', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $node = Node::factory()->create();
 
@@ -272,7 +272,7 @@ it('reports what the account owns as one aggregate, in bytes', function () {
 });
 
 it('reports no bandwidth ceiling once a server is unmetered', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
     Server::factory()->for($target)->create(['bandwidth_limit' => 1024 * 1024 * 1024]);
@@ -290,7 +290,7 @@ it('reports no bandwidth ceiling once a server is unmetered', function () {
 });
 
 it('counts the credentials on the account and finds its last sign-in', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
     $target->createToken('deploy-bot', ApiKeyType::ACCOUNT);
@@ -313,7 +313,7 @@ it('counts the credentials on the account and finds its last sign-in', function 
 });
 
 it('keeps the detail fields off the list and the session payload', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     // The same UserData object is the client's own session payload and `createdBy` on an API key.
     // Every detail field is Optional so those responses stay exactly as they were.

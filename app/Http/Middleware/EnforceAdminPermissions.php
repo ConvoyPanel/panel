@@ -37,7 +37,7 @@ class EnforceAdminPermissions
 
         if ($required === null) {
             // Nothing in the catalog covers this path. Only an unrestricted role passes.
-            if (! $actor?->root_admin) {
+            if (! $actor?->is_root_admin) {
                 throw new AccessDeniedHttpException('This area is restricted to full administrators.');
             }
 

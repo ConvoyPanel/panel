@@ -61,10 +61,10 @@ class UserController
                 'id',
                 'name',
                 'email',
-                // `root_admin` is no longer a column, and a query builder cannot see the
+                // `is_root_admin` is not a column, and a query builder cannot see the
                 // accessor that replaced it. Sorting by the role id groups the unassigned
                 // accounts together and the staff by role, which is what the column shows.
-                AllowedSort::field('rootAdmin', 'admin_role_id'),
+                AllowedSort::field('isRootAdmin', 'admin_role_id'),
                 AllowedSort::field('adminRoleId', 'admin_role_id'),
                 'type',
                 AllowedSort::field('serversCount', 'servers_count'),

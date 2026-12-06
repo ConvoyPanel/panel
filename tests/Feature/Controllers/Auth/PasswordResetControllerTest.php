@@ -119,7 +119,7 @@ it('sends nothing to an account that may not change its password', function () {
 it('still lets an admin reset when users may not change their password', function () {
     // Admins are exempt from the self-service policy everywhere else, so here too.
     setPasswordResets(true, allowPasswordChange: false);
-    $admin = User::factory()->create(['email' => 'root@example.com', 'root_admin' => true]);
+    $admin = User::factory()->create(['email' => 'root@example.com', 'is_root_admin' => true]);
 
     $this->postJson('/api/auth/password-reset', ['email' => 'root@example.com'])->assertNoContent();
 

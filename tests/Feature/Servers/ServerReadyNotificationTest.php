@@ -37,7 +37,7 @@ function deploymentOf(DeploymentType $type): Deployment
         'server_id' => test()->server->id,
         'type' => $type,
         'status' => DeploymentStatus::RUNNING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
 }

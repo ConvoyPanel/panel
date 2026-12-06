@@ -12,7 +12,7 @@ use App\Services\Api\CreateApplicationTokenService;
  */
 function scopedToken(array $abilities): string
 {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)->handle($admin, 'scoped', $abilities)->plainTextToken;
 }
@@ -46,7 +46,7 @@ it('lets a wildcard token reach everything', function () {
 });
 
 it('stores the requested abilities when minting a token', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson('/api/admin/tokens', ['name' => 'scoped', 'abilities' => ['servers:read', 'nodes:write']])
@@ -57,7 +57,7 @@ it('stores the requested abilities when minting a token', function () {
 });
 
 it('rejects an unknown ability at mint time', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->postJson('/api/admin/tokens', ['name' => 'bad', 'abilities' => ['bogus:read']])

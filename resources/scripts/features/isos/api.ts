@@ -16,7 +16,7 @@ export interface ISO {
     isHosted: boolean
     sha256: string | null
     size: number | null
-    hidden: boolean
+    isAdminOnly: boolean
     createdAt: string
 }
 
@@ -40,7 +40,7 @@ export const isoSchema = z
             .regex(/^[a-f0-9]{64}$/i)
             .nullable(),
         size: z.coerce.number().min(0).nullable(),
-        hidden: z.boolean(),
+        isAdminOnly: z.boolean(),
     })
     .refine(iso => !!iso.url !== !!iso.path, {
         message: 'Give the ISO a URL or upload a file, not both.',
@@ -77,9 +77,14 @@ export const isoQueries = {
 
 export const useISOs = (search?: string) => useQuery(isoQueries.list(search))
 
-const toBody = ({ fileName, ...rest }: z.infer<typeof isoSchema>) => ({
+const toBody = ({
+    fileName,
+    isAdminOnly,
+    ...rest
+}: z.infer<typeof isoSchema>) => ({
     ...rest,
     file_name: fileName,
+    is_admin_only: isAdminOnly,
 })
 
 export const createISO = async (
@@ -91,10 +96,13 @@ export const createISO = async (
 /** Only the label and its visibility; the source is fixed once nodes have it. */
 export const updateISO = async (
     uuid: string,
-    values: { name: string; hidden: boolean }
+    values: { name: string; isAdminOnly: boolean }
 ): Promise<ISO> =>
-    (await apiFetch<DataResponse<ISO>>(updateRoute(uuid), { body: values }))
-        .data
+    (
+        await apiFetch<DataResponse<ISO>>(updateRoute(uuid), {
+            body: { name: values.name, is_admin_only: values.isAdminOnly },
+        })
+    ).data
 
 export const deleteISO = async (uuid: string): Promise<void> => {
     await apiFetch(destroyRoute(uuid))

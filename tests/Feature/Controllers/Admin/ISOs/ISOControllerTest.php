@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
     $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create(['pve_content' => 'images,iso']);
     $this->node->storages()->attach($this->storage);
@@ -34,7 +34,7 @@ it('adds an ISO from a URL, without downloading anything', function () {
             'file_name' => 'debian-12.iso',
             'url' => 'https://example.invalid/debian-12.iso',
             'sha256' => str_repeat('a', 64),
-            'hidden' => false,
+            'is_admin_only' => false,
         ])
         ->assertCreated()
         ->assertJsonPath('data.isHosted', false);
@@ -47,7 +47,7 @@ it('refuses an ISO with neither a URL nor an uploaded file', function () {
         ->postJson('/api/admin/isos', [
             'name' => 'Nowhere',
             'file_name' => 'nowhere.iso',
-            'hidden' => false,
+            'is_admin_only' => false,
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['url', 'path']);
@@ -62,7 +62,7 @@ it('refuses an ISO claiming both a URL and an upload', function () {
             'file_name' => 'both.iso',
             'url' => 'https://example.invalid/both.iso',
             'path' => 'iso-'.str_repeat('b', 64).'.iso',
-            'hidden' => false,
+            'is_admin_only' => false,
         ])
         ->assertStatus(422);
 });
@@ -75,7 +75,7 @@ it("won't reuse a file name another ISO already answers to", function () {
             'name' => 'Test ISO',
             'file_name' => 'duplicate.iso',
             'url' => 'https://example.invalid/duplicate.iso',
-            'hidden' => false,
+            'is_admin_only' => false,
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors('file_name');

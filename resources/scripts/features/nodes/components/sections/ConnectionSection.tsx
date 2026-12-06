@@ -156,7 +156,7 @@ const ConnectionSection = ({ mode, nodeId }: Props) => {
                         </>
                     )}
                     <SwitchForm
-                        name={'verifyTls'}
+                        name={'shouldVerifyTls'}
                         label={'Verify TLS certificate'}
                         description={'Only disable on a trusted private path.'}
                         formItemProps={{ className: 'py-3' }}

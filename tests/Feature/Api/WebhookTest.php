@@ -56,7 +56,7 @@ describe('subscriptions', function () {
 
     it('ignores events nobody subscribed to, and disabled webhooks', function () {
         webhook(['server.backup.completed']);
-        webhook(['*'], ['enabled' => false]);
+        webhook(['*'], ['is_enabled' => false]);
 
         Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
 
@@ -87,7 +87,7 @@ describe('subscriptions', function () {
         $deployment = $server->deployments()->create([
             'type' => DeploymentType::INSTALL,
             'status' => DeploymentStatus::RUNNING,
-            'start_on_completion' => false,
+            'should_start_on_completion' => false,
             'requested_at' => now(),
         ]);
 
@@ -153,7 +153,7 @@ describe('delivery', function () {
 
 describe('the admin api', function () {
     beforeEach(function () {
-        $admin = User::factory()->create(['root_admin' => true]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
         $this->token = app(CreateApplicationTokenService::class)->handle($admin, 'iac')->plainTextToken;
     });
 
@@ -164,7 +164,7 @@ describe('the admin api', function () {
                 'events' => ['server.*', 'admin.user.created'],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.enabled', true);
+            ->assertJsonPath('data.isEnabled', true);
 
         expect($created->json('data.secret'))->toStartWith('whsec_');
 

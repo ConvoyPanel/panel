@@ -50,7 +50,7 @@ const CreateServerPage = () => {
             accountPassword: '',
             imageUuid: '',
             provisionerFields: {},
-            startOnCompletion: true,
+            shouldStartOnCompletion: true,
         },
     })
 
@@ -58,7 +58,7 @@ const CreateServerPage = () => {
     useEffect(() => {
         if (deferredOsSelection) {
             form.setValue('shouldCreateVm', false)
-            form.setValue('startOnCompletion', false)
+            form.setValue('shouldStartOnCompletion', false)
             form.setValue('accountPassword', '')
             form.setValue('imageUuid', '')
         }

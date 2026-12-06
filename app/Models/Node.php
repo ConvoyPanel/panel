@@ -24,7 +24,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property list<string> $tags
  * @property string $display_name
  * @property string $name
- * @property bool $verify_tls
+ * @property bool $should_verify_tls
  * @property string|null $tls_ca
  * @property NodeStatus $status
  * @property ConnectionErrorCode|null $status_code
@@ -91,7 +91,7 @@ class Node extends Model
     public static array $validationRules = [
         'display_name' => 'required|string|max:191',
         'name' => 'required|string|max:191',
-        'verify_tls' => 'sometimes|boolean',
+        'should_verify_tls' => 'sometimes|boolean',
         'tls_ca' => 'sometimes|nullable|string|max:65536',
         'fqdn' => 'required|string|max:191',
         'token_id' => 'required|string|max:191',
@@ -130,7 +130,7 @@ class Node extends Model
     protected function casts(): array
     {
         return [
-            'verify_tls' => 'boolean',
+            'should_verify_tls' => 'boolean',
             'agent_secret' => 'encrypted',
             'agent_enrollment_expires_at' => 'datetime',
             'agent_enrolled_at' => 'datetime',

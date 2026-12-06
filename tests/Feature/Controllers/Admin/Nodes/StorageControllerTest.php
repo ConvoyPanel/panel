@@ -15,7 +15,7 @@ beforeEach(function () {
     // RefreshDatabase resets sequences and node ids can repeat across tests.
     Cache::flush();
 
-    $this->user = User::factory()->create(['root_admin' => true]);
+    $this->user = User::factory()->create(['is_root_admin' => true]);
     // A resolved scope, as registration's immediate poll leaves it: storing a
     // storage files the definition under the node's cluster.
     $this->node = Node::factory()->create([

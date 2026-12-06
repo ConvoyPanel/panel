@@ -63,7 +63,7 @@ function makeStepFor(string $name): array
         'image_version_id' => $versionId,
         'type' => DeploymentType::INSTALL,
         'status' => DeploymentStatus::PENDING,
-        'start_on_completion' => false,
+        'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
 

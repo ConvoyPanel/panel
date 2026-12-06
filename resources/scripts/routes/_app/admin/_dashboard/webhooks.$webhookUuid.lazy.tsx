@@ -260,7 +260,7 @@ const WebhookDetail = () => {
                     <Badge variant={'secondary'}>
                         {summarizeEvents(webhook.events)}
                     </Badge>
-                    {!webhook.enabled && (
+                    {!webhook.isEnabled && (
                         <Badge variant={'outline'}>Disabled</Badge>
                     )}
                 </div>

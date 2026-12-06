@@ -51,7 +51,7 @@ const CreateISOModal = () => {
             path: null,
             sha256: null,
             size: null,
-            hidden: false,
+            isAdminOnly: false,
         },
     })
 

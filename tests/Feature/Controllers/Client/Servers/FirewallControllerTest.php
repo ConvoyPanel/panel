@@ -69,7 +69,7 @@ function testListFirewallRules(
         [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
-            $user = User::factory()->create(['root_admin' => $secondUserIsAdmin]);
+            $user = User::factory()->create(['is_root_admin' => $secondUserIsAdmin]);
         }
 
         $response = $this->actingAs($user)->getJson(
@@ -104,7 +104,7 @@ function testCreateFirewallRule(
         [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
-            $user = User::factory()->create(['root_admin' => $secondUserIsAdmin]);
+            $user = User::factory()->create(['is_root_admin' => $secondUserIsAdmin]);
         }
 
         $response = $this->actingAs($user)->postJson(
@@ -159,7 +159,7 @@ function testDeleteFirewallRule(
         [$user, $_, $server] = createServerModel();
 
         if ($useSecondUser) {
-            $user = User::factory()->create(['root_admin' => $secondUserIsAdmin]);
+            $user = User::factory()->create(['is_root_admin' => $secondUserIsAdmin]);
         }
 
         $response = $this->actingAs($user)->deleteJson(

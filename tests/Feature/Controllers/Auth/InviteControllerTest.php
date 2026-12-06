@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['root_admin' => true]);
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
 
     // PasswordPolicy checks HIBP's range API. An empty 200 is "this prefix matched nothing",
     // i.e. not breached — faked rather than left to fail open, so a policy test that passes is
@@ -35,7 +35,7 @@ it('creates an account without a password and hands back a link', function () {
         ->postJson('/api/admin/users', [
             'name' => 'Ada',
             'email' => 'ada@example.com',
-            'root_admin' => false,
+            'is_root_admin' => false,
         ])
         ->assertOk();
 
@@ -61,7 +61,7 @@ it('leaves an invited account unusable until the link is redeemed', function () 
     $this->actingAs($this->admin)->postJson('/api/admin/users', [
         'name' => 'Ada',
         'email' => 'ada@example.com',
-        'root_admin' => false,
+        'is_root_admin' => false,
     ]);
 
     // The placeholder is 64 random characters nobody has seen — not a blank, and not guessable.
@@ -79,7 +79,7 @@ it('still creates with a password when one is given', function () {
             'name' => 'Ada',
             'email' => 'ada@example.com',
             'password' => 'correct horse battery staple',
-            'root_admin' => false,
+            'is_root_admin' => false,
         ])
         ->assertSuccessful()
         ->assertJsonMissingPath('invite');
@@ -101,7 +101,7 @@ it('returns the link but does not email it when mail is off', function () {
         ->postJson('/api/admin/users', [
             'name' => 'Ada',
             'email' => 'ada@example.com',
-            'root_admin' => false,
+            'is_root_admin' => false,
         ])
         ->assertOk()
         ->assertJsonPath('invite.emailed', false);
@@ -216,7 +216,7 @@ it('records the acceptance against the account itself', function () {
 it('is closed to a non-admin', function () {
     $user = User::factory()->create();
 
-    $this->actingAs(User::factory()->create(['root_admin' => false]))
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->postJson('/api/admin/users/'.$user->id.'/invite')
         ->assertForbidden();
 });

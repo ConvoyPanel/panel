@@ -27,7 +27,7 @@ function mintApplicationToken(User $admin, string $name = 'ci'): PersonalAccessT
 }
 
 it('mints an application token owned by the system actor, not the admin', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $response = $this->actingAs($admin)
         ->postJson('/api/admin/tokens', ['name' => 'deploy-bot'])
@@ -43,7 +43,7 @@ it('mints an application token owned by the system actor, not the admin', functi
 });
 
 it('keeps the token working after the creating admin is deleted', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $plain = app(CreateApplicationTokenService::class)
         ->handle($admin, 'survivor')->plainTextToken;
 
@@ -59,7 +59,7 @@ it('keeps the token working after the creating admin is deleted', function () {
 });
 
 it('forbids an application token from managing tokens', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
     $plain = app(CreateApplicationTokenService::class)
         ->handle($admin, 'no-self-manage')->plainTextToken;
 
@@ -69,7 +69,7 @@ it('forbids an application token from managing tokens', function () {
 });
 
 it('reuses the single system actor across tokens', function () {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     mintApplicationToken($admin, 'a');
     mintApplicationToken($admin, 'b');
@@ -80,7 +80,7 @@ it('reuses the single system actor across tokens', function () {
 
 function applicationBearer(): string
 {
-    $admin = User::factory()->create(['root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     return app(CreateApplicationTokenService::class)->handle($admin, 'writes')->plainTextToken;
 }

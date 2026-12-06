@@ -132,8 +132,8 @@ const UsersIndex = () => {
                 ),
         },
         {
-            id: 'rootAdmin',
-            accessorKey: 'rootAdmin',
+            id: 'isRootAdmin',
+            accessorKey: 'isRootAdmin',
             enableSorting: true,
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={'Role'} />
