@@ -1,0 +1,320 @@
+import { QueryClient } from '@tanstack/react-query'
+import { AnyRouter } from '@tanstack/react-router'
+
+/*
+ * View transitions (the CSS half is at the end of app.css).
+ *
+ * Every transition puts its kind on <html data-vt>, which is what the CSS
+ * selects on, and names the elements that take part with `data-vt-name`. The
+ * names are set here, right before each snapshot, and never in a stylesheet:
+ * two elements sharing a `view-transition-name` cancel the whole transition,
+ * and picking the elements at the last moment is what guarantees one of each.
+ *
+ * Route changes:
+ * - `slide-fwd` / `slide-back`: both pages are links in the sidebar that is on
+ *   screen. The page column follows the direction the highlight travels.
+ * - `expand`: the link that was clicked is the first link of a table row. The
+ *   row grows into the page it opens.
+ * - `collapse`: the page being left is the one a row of the new page opens.
+ *   The page shrinks back into that row.
+ * - `rise`: everything else.
+ *
+ * `rows` and `theme` are started by `startViewTransition` below.
+ */
+
+export type RouteTransition =
+    | 'slide-fwd'
+    | 'slide-back'
+    | 'rise'
+    | 'expand'
+    | 'collapse'
+export type StateTransition = 'rows' | 'theme'
+
+/**
+ * How long a route change waits for the new page's first queries before it
+ * animates. The old page stays on screen meanwhile, so a page that answers in
+ * time is revealed with its data instead of its skeleton. A slower page is
+ * revealed loading, as before.
+ */
+const SETTLE_LIMIT_MS = 500
+
+const ROW_SELECTOR = 'tbody > tr, [role="list"] > *'
+
+const root = document.documentElement
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+let active: ViewTransition | null = null
+let activeCleanup: (() => void) | null = null
+// The page a running route transition is opening.
+let activeRoute: string | null = null
+// A navigation to another page has started and has not resolved.
+let leaving = false
+
+export const canViewTransition = () =>
+    typeof document.startViewTransition === 'function' &&
+    !reducedMotion.matches &&
+    document.visibilityState === 'visible'
+
+const clearNames = () => {
+    document
+        .querySelectorAll('[data-vt-name]')
+        .forEach(element => element.removeAttribute('data-vt-name'))
+}
+
+/** Ends the running transition and removes everything it left on the DOM. */
+const finishActive = () => {
+    active?.skipTransition()
+    activeCleanup?.()
+    active = null
+    activeCleanup = null
+    activeRoute = null
+    clearNames()
+    delete root.dataset.vt
+}
+
+const run = (
+    kind: RouteTransition | StateTransition,
+    update: () => void | Promise<void>,
+    cleanup?: () => void
+) => {
+    root.dataset.vt = kind
+
+    const transition = document.startViewTransition(update)
+    active = transition
+    activeCleanup = cleanup ?? null
+
+    const done = () => {
+        // A newer transition has already cleaned up after this one.
+        if (active === transition) finishActive()
+    }
+    transition.finished.then(done, done)
+    // `ready` rejects when the transition is skipped. The update still ran.
+    transition.ready.catch(() => {})
+
+    return transition
+}
+
+/**
+ * Whether `startViewTransition` would start one now. Not while another
+ * transition runs, and not while the page is being left: a list that re-sorts
+ * because its search params went with the navigation is not worth animating.
+ */
+export const canStartViewTransition = () =>
+    canViewTransition() && !active && !leaving
+
+/**
+ * Wraps a synchronous DOM update (a `flushSync` render) in a view transition.
+ * Returns null without calling `update` when it cannot start one: the caller
+ * then applies the update itself.
+ */
+export const startViewTransition = (
+    kind: StateTransition,
+    update: () => void,
+    cleanup?: () => void
+) => {
+    if (!canStartViewTransition()) return null
+
+    return run(kind, update, cleanup)
+}
+
+const isVisible = (element: Element) => element.getClientRects().length > 0
+
+const pathOf = (anchor: HTMLAnchorElement) => new URL(anchor.href).pathname
+
+/** `path` is `base` or a page under it. */
+const isWithin = (path: string, base: string) =>
+    base !== '/' && (path === base || path.startsWith(`${base}/`))
+
+const name = (element: Element | null | undefined, value: string) =>
+    element?.setAttribute('data-vt-name', value)
+
+/** The sidebar's active slab, if exactly one is on screen. */
+const nameHighlight = () => {
+    const highlights = [
+        ...document.querySelectorAll('[data-nav-highlight]'),
+    ].filter(isVisible)
+
+    if (highlights.length === 1) name(highlights[0], 'nav-highlight')
+}
+
+/**
+ * Which way the sidebar highlight will travel, when the page being left and
+ * the page being opened are both links of the sidebar on screen. A page
+ * belongs to the link with the longest path it sits under.
+ */
+const slideDirection = (from: string, to: string): RouteTransition | null => {
+    const paths = [
+        ...document.querySelectorAll<HTMLAnchorElement>(
+            'nav[aria-label="Main"] a[href]'
+        ),
+    ]
+        .filter(isVisible)
+        .map(pathOf)
+
+    const indexOf = (page: string) => {
+        let best = -1
+        paths.forEach((path, index) => {
+            const matches =
+                path === page || (path !== '/' && page.startsWith(`${path}/`))
+            if (matches && (best < 0 || path.length > paths[best].length)) {
+                best = index
+            }
+        })
+
+        return best
+    }
+
+    const source = indexOf(from)
+    const target = indexOf(to)
+
+    if (source < 0 || target < 0 || source === target) return null
+
+    return target > source ? 'slide-fwd' : 'slide-back'
+}
+
+/** The row a click came from, when that click is what opens `to`. */
+const expandSource = (anchor: HTMLAnchorElement, to: string) => {
+    const row = anchor.closest(ROW_SELECTOR)
+
+    if (
+        !row ||
+        !anchor.isConnected ||
+        !document.querySelector('main')?.contains(row) ||
+        row.querySelector('a[href]') !== anchor
+    ) {
+        return null
+    }
+
+    const path = pathOf(anchor)
+
+    return to === path || isWithin(to, path) ? row : null
+}
+
+/** The row of the new page that opens the page being left, if it is in view. */
+const collapseTarget = (from: string) => {
+    const rows = document.querySelector('main')?.querySelectorAll(ROW_SELECTOR)
+
+    for (const row of rows ?? []) {
+        const anchor = row.querySelector<HTMLAnchorElement>('a[href]')
+        if (!anchor || !isWithin(from, pathOf(anchor))) continue
+
+        const box = row.getBoundingClientRect()
+        if (box.height > 0 && box.bottom > 0 && box.top < window.innerHeight) {
+            return row
+        }
+    }
+
+    return null
+}
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+/**
+ * Resolves once the queries the new page mounted with have their first data,
+ * or after SETTLE_LIMIT_MS. Timers rather than animation frames: the browser
+ * runs no frames while a transition's update is pending.
+ */
+const settled = async (queryClient: QueryClient) => {
+    const deadline = performance.now() + SETTLE_LIMIT_MS
+    const loading = () =>
+        queryClient.isFetching({
+            predicate: query =>
+                query.state.status === 'pending' &&
+                query.getObserversCount() > 0,
+        }) > 0
+
+    // Twice in a row, so a query started by a component that only mounts once
+    // its parent has data is waited for too.
+    let quiet = 0
+    await wait(0)
+    while (performance.now() < deadline) {
+        quiet = loading() ? 0 : quiet + 1
+        if (quiet === 2) return
+        await wait(12)
+    }
+}
+
+/** Screens that are a live canvas: a snapshot would freeze them. */
+const isLive = (path: string) => path.endsWith('/console')
+
+/**
+ * Runs every route change as a view transition, by standing in for the
+ * router's own `startViewTransition`. The router calls it with the function
+ * that commits the new matches; `defaultViewTransition` is not involved, and
+ * neither are transition types, so this behaves the same in every browser
+ * that has the API at all.
+ */
+export const installRouteTransitions = (
+    router: AnyRouter,
+    queryClient: QueryClient
+) => {
+    let clicked: HTMLAnchorElement | null = null
+
+    document.addEventListener(
+        'click',
+        event => {
+            clicked =
+                event.target instanceof Element
+                    ? event.target.closest<HTMLAnchorElement>('a[href]')
+                    : null
+        },
+        true
+    )
+
+    router.subscribe('onBeforeLoad', event => {
+        if (event.pathChanged) leaving = true
+    })
+    router.subscribe('onResolved', () => {
+        leaving = false
+    })
+
+    router.startViewTransition = commit => {
+        const from = router.state.resolvedLocation?.pathname
+        const to = router.latestLocation.pathname
+        const anchor = clicked
+        clicked = null
+
+        // Not on the first load, and not when only the search changed: paging,
+        // sorting and searching a table are navigations too.
+        if (
+            !canViewTransition() ||
+            !from ||
+            from === to ||
+            isLive(from) ||
+            isLive(to)
+        ) {
+            void commit()
+            return
+        }
+
+        // The router can commit the same page more than once (the list being
+        // left drops its search params on the way out, which is a load of its
+        // own). The transition that is already opening this page shows it.
+        if (active && activeRoute === to) {
+            void commit()
+            return
+        }
+
+        finishActive()
+
+        const source = anchor ? expandSource(anchor, to) : null
+        const kind = source ? 'expand' : (slideDirection(from, to) ?? 'rise')
+
+        name(source ?? document.querySelector('main'), 'page')
+        nameHighlight()
+
+        run(kind, async () => {
+            await commit()
+            await settled(queryClient)
+
+            clearNames()
+
+            const target = source ? null : collapseTarget(from)
+            if (target) root.dataset.vt = 'collapse'
+
+            name(target ?? document.querySelector('main'), 'page')
+            nameHighlight()
+        })
+        activeRoute = to
+    }
+}

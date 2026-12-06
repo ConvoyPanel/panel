@@ -5,7 +5,8 @@ import { ComponentProps } from 'react'
  * Isometric line art for empty states, ported from the Empty board's
  * generator (`iso()` in its renderVals). A scene is built from solids: each
  * gets shaded sides (shaded from light to dark as a side turns away), a
- * white top, and a grey outline.
+ * white top, and a grey outline. A ghost is a dashed outline only: the thing
+ * that is not there yet.
  *
  * `slab` is the board's rounded box. `extrude` pushes any flat outline up
  * into a solid, concave or with holes: a key, a shield, a glyph raised on a
@@ -25,6 +26,7 @@ interface Shape {
     fill: string
     stroke: string
     strokeWidth: number
+    dash?: string
     /** `d` has holes: later subpaths cut out of the first. */
     evenOdd?: boolean
 }
@@ -43,7 +45,8 @@ export type IsoSlab = (
     w: number,
     d: number,
     h: number,
-    r: number
+    r: number,
+    ghost?: boolean
 ) => void
 
 export interface IsoExtrudeOptions {
@@ -57,6 +60,18 @@ export interface IsoExtrudeOptions {
     cut?: (a: Point2, b: Point2) => boolean
     /** The top's fill. White by default. */
     top?: string
+    /**
+     * Only the outline you would see, dashed in the ghost colour. It hides
+     * nothing, so draw it before the solids in front of it; with no height it
+     * is an outline on the ground.
+     */
+    ghost?: boolean
+    /**
+     * Whether a ghost's feet (the bottom edge of its visible sides) are
+     * drawn. Leave them off where they would repeat an edge already drawn,
+     * as for a ghost resting on a solid of the same outline.
+     */
+    feet?: boolean
 }
 
 /**
@@ -82,6 +97,8 @@ export interface IsoPathOptions {
     /** The ink by default. */
     stroke?: string
     strokeWidth?: number
+    /** Dashed, in the ghost colour. */
+    ghost?: boolean
 }
 
 /** A polyline through scene points (a polygon when closed): a mark on a face. */
@@ -96,7 +113,9 @@ export interface IsoDraw {
 }
 
 const INK = 'var(--iso-ink)'
+const GHOST = 'var(--iso-ghost)'
 const TOP = 'var(--iso-top)'
+const DASH = '3 3.5'
 
 /** The side's shade, `t` from 0 (facing the light) to 1 (turned away). */
 const shade = (t: number) =>
@@ -178,6 +197,7 @@ export const buildIsoScene = (
             fill?: string
             stroke?: string
             sw?: number
+            dash?: string
             evenOdd?: boolean
         }
     ) =>
@@ -187,6 +207,7 @@ export const buildIsoScene = (
             fill: o.fill ?? 'none',
             stroke: o.stroke ?? 'none',
             strokeWidth: o.sw ?? 1.5,
+            dash: o.dash,
             evenOdd: o.evenOdd,
         })
 
@@ -243,6 +264,70 @@ export const buildIsoScene = (
             (e.b[0] - e.a[0]) * (f.b[1] - f.a[1]) -
                 (e.b[1] - e.a[1]) * (f.b[0] - f.a[0]) >
                 0
+        // The outline of the top, leaving out cut edges.
+        const rim = (style: { stroke: string; dash?: string }) => {
+            for (const loop of walls) {
+                const start = loop.findIndex(
+                    (e, i) => !e.cut && loop[(i || loop.length) - 1].cut
+                )
+                if (start < 0) {
+                    if (!loop[0].cut) {
+                        add([loop.map(e => Q(e.a, top))], {
+                            ...style,
+                            close: true,
+                        })
+                    }
+                    continue
+                }
+                let run: number[][] = []
+                for (let i = 0; i < loop.length; i++) {
+                    const e = loop[(start + i) % loop.length]
+                    if (e.cut) {
+                        if (run.length) add([run], style)
+                        run = []
+                        continue
+                    }
+                    if (!run.length) run.push(Q(e.a, top))
+                    run.push(Q(e.b, top))
+                }
+                if (run.length) add([run], style)
+            }
+        }
+
+        if (o.ghost) {
+            const style = { stroke: GHOST, dash: DASH }
+            // The feet of the outline's visible sides, with the silhouette's
+            // vertical edges. A hole's far side is left out.
+            for (const w of h > 0 ? walls[0] : []) {
+                if (!w.visible || prev(w).visible) continue
+                let e = w
+                const feet = [Q(w.a, z)]
+                for (; next(e).visible; e = next(e)) feet.push(Q(e.b, z))
+                feet.push(Q(e.b, z))
+                const ends = [
+                    silhouette(prev(w), w) ? [Q(w.a, top), feet[0]] : [],
+                    silhouette(e, next(e))
+                        ? [feet[feet.length - 1], Q(e.b, top)]
+                        : [],
+                ]
+                if (o.feet === false) {
+                    for (const edge of ends) if (edge.length) add([edge], style)
+                } else {
+                    add(
+                        [
+                            [
+                                ...ends[0].slice(0, 1),
+                                ...feet,
+                                ...ends[1].slice(1),
+                            ],
+                        ],
+                        style
+                    )
+                }
+            }
+            rim(style)
+            return
+        }
 
         // Painter's order for the sides: where two overlap across the
         // screen, the one nearer the viewer (larger x + y at the same
@@ -332,27 +417,11 @@ export const buildIsoScene = (
         // Split: the fill's own edge closes the seam between the parts, and
         // the outline skips the cut edges.
         add(tops, { close: true, fill, stroke: fill, sw: 0.6, evenOdd: true })
-        for (const loop of walls) {
-            const start = loop.findIndex(
-                (e, i) => !e.cut && loop[(i || loop.length) - 1].cut
-            )
-            let run: number[][] = []
-            for (let i = 0; i < loop.length; i++) {
-                const e = loop[(Math.max(0, start) + i) % loop.length]
-                if (e.cut) {
-                    if (run.length) add([run], { stroke: INK })
-                    run = []
-                    continue
-                }
-                if (!run.length) run.push(Q(e.a, top))
-                run.push(Q(e.b, top))
-            }
-            if (run.length) add([run], { stroke: INK })
-        }
+        rim({ stroke: INK })
     }
 
-    const slab: IsoSlab = (x, y, z, w, d, h, r) =>
-        extrude(outline(x, y, w, d, r), z, h)
+    const slab: IsoSlab = (x, y, z, w, d, h, r, ghost) =>
+        extrude(outline(x, y, w, d, r), z, h, { ghost })
 
     const line: IsoLine = (a, b, stroke, sw) =>
         add([[P(a[0], a[1], a[2]), P(b[0], b[1], b[2])]], {
@@ -363,8 +432,9 @@ export const buildIsoScene = (
     const path: IsoPath = (points, o = {}) =>
         add([points.map(p => P(p[0], p[1], p[2]))], {
             close: o.close,
-            stroke: o.stroke ?? INK,
+            stroke: o.ghost ? GHOST : (o.stroke ?? INK),
             sw: o.strokeWidth,
+            dash: o.ghost ? DASH : undefined,
         })
 
     build({ slab, extrude, line, path })
@@ -434,6 +504,7 @@ const IsoArt = ({ scene, scale = 1, className, ...props }: IsoArtProps) => (
                 d={shape.d}
                 style={{ fill: shape.fill, stroke: shape.stroke }}
                 strokeWidth={shape.strokeWidth}
+                strokeDasharray={shape.dash}
                 strokeLinejoin={'round'}
                 strokeLinecap={'round'}
                 fillRule={shape.evenOdd ? 'evenodd' : undefined}
@@ -592,8 +663,9 @@ const stackScene = buildIsoScene(K, ({ slab, path }) => {
     path(at(outline(9, 9, 46, 46, 8), 14), { close: true })
 })
 
-/** A magnifying glass lying flat, its handle towards the viewer. */
-const searchScene = buildIsoScene(K, ({ extrude }) => {
+/** A magnifying glass lying flat over a dashed plate: nothing under it. */
+const searchScene = buildIsoScene(K, ({ slab, extrude }) => {
+    slab(-22, -38, -14, 76, 76, 4, 18, true)
     const rim = bow(0, 0, 30, 7.5, 6)
     const handle: Point2[] = [
         [rim[rim.length - 1][0], -7.5],
@@ -653,19 +725,21 @@ const alertScene = buildIsoScene(K, ({ extrude, line }) => {
     light(line, [x, y, 6], 'var(--danger)')
 })
 
-/** A server: a low, wide unit with vents in its front, its light on. */
-const serverScene = buildIsoScene(K, ({ slab, line }) => {
-    slab(0, 0, 0, 68, 52, 20, 10)
-    for (const x of [14, 19, 24, 29, 34, 39]) line([x, 52, 6], [x, 52, 14])
-    light(line, [54, 52, 10])
+/** A server with its light on, and a dashed one seated on it: the next. */
+const serverScene = buildIsoScene(K, ({ slab, line, extrude }) => {
+    slab(0, 0, 0, 68, 52, 17, 10)
+    for (const x of [14, 19, 24, 29, 34, 39]) line([x, 52, 5], [x, 52, 12])
+    light(line, [54, 52, 8.5])
+    extrude(outline(0, 0, 68, 52, 10), 17, 17, { ghost: true, feet: false })
 })
 
-/** A node: a tower with three bays, their lights on. */
+/** A node with its bays lit, and a dashed one beside it. */
 const nodeScene = buildIsoScene(K, ({ slab, line }) => {
-    slab(0, 0, 0, 52, 52, 56, 12)
-    for (const z of [13, 27, 41]) {
-        line([12, 52, z], [28, 52, z])
-        light(line, [38, 52, z])
+    slab(0, -50, 0, 42, 42, 52, 10, true)
+    slab(0, 0, 0, 42, 42, 52, 10)
+    for (const z of [13, 26, 39]) {
+        line([10, 42, z], [22, 42, z])
+        light(line, [31, 42, z])
     }
 })
 
@@ -693,37 +767,47 @@ const storageScene = buildIsoScene(K, ({ slab, path }) => {
     for (const z of [10, 20]) path(at(front(circle(32, 32, 40, 52)), z))
 })
 
-/** A disc lying flat: the hole, the ring round it and a glint. */
-const discScene = buildIsoScene(K, ({ extrude, path }) => {
-    extrude(circle(32, 32, 40, 64), 0, 6, { holes: [circle(32, 32, 7, 24)] })
-    path(at(circle(32, 32, 15), 6), { close: true })
-    path(at(arc(32, 32, 31, 195, 240), 6), { stroke: 'var(--iso-ghost)' })
+/** A drive tray with its well empty, and a dashed disc over it. */
+const discScene = buildIsoScene(K, ({ slab, extrude }) => {
+    slab(-3, -3, 0, 70, 70, 6, 14)
+    extrude(outline(-3, -3, 70, 70, 14), 6, 4, {
+        holes: [circle(32, 32, 30, 64)],
+    })
+    extrude(circle(32, 32, 27, 64), 26, 0, {
+        holes: [circle(32, 32, 6, 24)],
+        ghost: true,
+    })
 })
 
-/** A key lying flat. */
+/** A key lying flat, and the dashed outline of another on the ground. */
 const keyScene = buildIsoScene(K, ({ extrude, path }) => {
-    const [cy, hw] = [32, 5]
-    const head = bow(16, cy, 16, hw, 3)
+    const hw = 5
     // Out along the far edge to the tip, back along the near one past the
     // teeth, then round the bow.
-    const blade: Point2[] = [
-        [head[head.length - 1][0], cy - hw],
-        [84, cy - hw],
-        [84, cy + hw + 8],
-        [77, cy + hw + 8],
-        [77, cy + hw],
-        [71, cy + hw],
-        [71, cy + hw + 6],
-        [65, cy + hw + 6],
-        [65, cy + hw],
-        [head[0][0], cy + hw],
-    ]
-    extrude(rounded([...blade, ...head], 1.5), 0, 8, {
-        holes: [circle(13, cy, 6.5, 24)],
+    const key = (cy: number) => {
+        const head = bow(16, cy, 16, hw, 3)
+        const blade: Point2[] = [
+            [head[head.length - 1][0], cy - hw],
+            [84, cy - hw],
+            [84, cy + hw + 8],
+            [77, cy + hw + 8],
+            [77, cy + hw],
+            [71, cy + hw],
+            [71, cy + hw + 6],
+            [65, cy + hw + 6],
+            [65, cy + hw],
+            [head[0][0], cy + hw],
+        ]
+        return rounded([...blade, ...head], 1.5)
+    }
+    extrude(key(12), 0, 0, {
+        holes: [circle(13, 12, 6.5, 24)],
+        ghost: true,
     })
+    extrude(key(50), 0, 8, { holes: [circle(13, 50, 6.5, 24)] })
     path([
-        [40, cy, 8],
-        [80, cy, 8],
+        [40, 50, 8],
+        [80, 50, 8],
     ])
 })
 
@@ -763,38 +847,41 @@ const shieldScene = buildIsoScene(K, ({ extrude }) => {
     )
 })
 
-/** An address plate: a grid grooved into it, two cells taken. */
-const networkScene = buildIsoScene(K, ({ slab, path }) => {
+/**
+ * An address plate: the taken addresses raised on it, the free ones dashed
+ * slots.
+ */
+const networkScene = buildIsoScene(K, ({ slab, extrude }) => {
     slab(0, 0, 0, 64, 64, 10, 14)
-    for (const c of [64 / 3, 128 / 3]) {
-        path([
-            [c, 5, 10],
-            [c, 59, 10],
-        ])
-        path([
-            [5, c, 10],
-            [59, c, 10],
-        ])
-    }
-    for (const [i, j] of [
-        [2, 0],
-        [1, 1],
-    ]) {
-        slab((i * 64) / 3 + 3.67, (j * 64) / 3 + 3.67, 10, 14, 14, 4, 3)
+    const free = new Set(['2,1', '0,2', '1,2', '2,2'])
+    // Back to front, so a nearer cell covers a farther one.
+    for (let s = 0; s <= 4; s++) {
+        for (let i = 0; i <= 2; i++) {
+            const j = s - i
+            if (j < 0 || j > 2) continue
+            const cell = outline(4 + i * 20, 4 + j * 20, 16, 16, 4)
+            if (free.has(`${i},${j}`)) {
+                extrude(cell, 10, 0, { ghost: true })
+            } else {
+                extrude(cell, 10, 4)
+            }
+        }
     }
 })
 
-/** A coin with a person raised on it. */
+/** A coin with a person raised on it, and a dashed coin behind it. */
 const peopleScene = buildIsoScene(K, ({ slab, extrude }) => {
-    slab(-8, -8, 0, 80, 80, 10, 40)
-    extrude(facing(32, 32, circle(0, 13, 10, 32)), 10, 3)
-    extrude(facing(32, 32, rounded(arc(0, -23, 21, 0, 180), 3)), 10, 3)
+    slab(-54, -10, 0, 56, 56, 8, 28, true)
+    slab(4, 4, 0, 56, 56, 8, 28)
+    extrude(facing(32, 32, circle(0, 11, 8, 32)), 8, 3)
+    extrude(facing(32, 32, rounded(arc(0, -18, 17, 0, 180), 3)), 8, 3)
 })
 
 /**
- * Two chain links lying flat, each passing over the other once. Each is cut
- * along its length into a far and a near half, so the halves can be drawn
- * in turn: far A, far B, near B, near A.
+ * A chain link lying flat, and a dashed one joining it. Each is cut along its
+ * length into a far and a near half, so the halves can be drawn in turn and
+ * each link passes over the other once: far solid, far dashed, near dashed,
+ * near solid.
  */
 const linkScene = buildIsoScene(K, ({ extrude }) => {
     const half = (cx: number, near: boolean): Point2[] => {
@@ -810,8 +897,9 @@ const linkScene = buildIsoScene(K, ({ extrude }) => {
     const cut = (p: Point2, q: Point2) =>
         Math.abs(p[1] - 32) < 1e-6 && Math.abs(q[1] - 32) < 1e-6
     extrude(half(26, false), 0, 8, { cut })
-    extrude(half(58, false), 0, 8, { cut })
-    extrude(half(58, true), 0, 8, { cut })
+    const ghost = { cut, ghost: true, feet: false }
+    extrude(half(58, false), 0, 8, ghost)
+    extrude(half(58, true), 0, 8, ghost)
     extrude(half(26, true), 0, 8, { cut })
 })
 
@@ -860,28 +948,35 @@ const logScene = buildIsoScene(K, ({ extrude, path }) => {
     }
 })
 
-/** A tile with an arrow raised on it. */
+/**
+ * A tile with an arrow raised on it, pointing at a dashed tile behind it:
+ * where it would go.
+ */
 const migrateScene = buildIsoScene(K, ({ slab, extrude }) => {
-    slab(0, 0, 0, 64, 64, 10, 14)
+    slab(20, -46, 0, 42, 42, 8, 11, true)
+    slab(0, 0, 0, 42, 42, 8, 11)
+    // Pointing from this tile's centre to the other's, across the screen.
+    const turn = Math.atan2(26, 66)
+    const [c, s] = [Math.cos(turn), Math.sin(turn)]
     extrude(
         facing(
-            32,
-            32,
+            21,
+            21,
             rounded(
                 [
-                    [-22, 4.5],
-                    [2, 4.5],
-                    [2, 13],
-                    [22, 0],
-                    [2, -13],
-                    [2, -4.5],
-                    [-22, -4.5],
+                    [-15, 3.4],
+                    [1, 3.4],
+                    [1, 9.5],
+                    [15, 0],
+                    [1, -9.5],
+                    [1, -3.4],
+                    [-15, -3.4],
                 ],
-                1.5
-            )
+                1.2
+            ).map(([u, v]): Point2 => [u * c - v * s, u * s + v * c])
         ),
-        10,
-        4
+        8,
+        3
     )
 })
 

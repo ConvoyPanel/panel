@@ -12,6 +12,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 
 import { queryClient } from '@/lib/query-client.ts'
+import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
 import { routeTree } from './routeTree.gen'
 
@@ -30,6 +31,7 @@ const router = createRouter({
 })
 
 trackPageViews(router)
+installRouteTransitions(router, queryClient)
 
 declare module '@tanstack/react-router' {
     interface Register {

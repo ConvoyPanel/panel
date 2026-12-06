@@ -1,4 +1,5 @@
 import { useControllableState } from '@/hooks/use-controllable-state.ts'
+import useRowTransition from '@/hooks/use-row-transition.ts'
 import { DataTableProps } from '@/types/data-table.ts'
 import { cn } from '@/utils'
 import { getCommonPinningStyles } from '@/utils/data-table.ts'
@@ -16,7 +17,7 @@ import {
     getCoreRowModel,
     useReactTable,
 } from '@tanstack/react-table'
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useRef } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -74,8 +75,19 @@ const selectionColumn = <TData,>(): ColumnDef<TData> => ({
     size: 32,
 })
 
+/**
+ * A row's identity across a re-sort or a refetch: the record's own id, so the
+ * same record keeps the same <tr> and can be seen moving. The index is the
+ * fallback for records that have neither an `id` nor a `uuid`.
+ */
+const rowId = (row: unknown, index: number) => {
+    const { id, uuid } = row as { id?: string | number; uuid?: string }
+
+    return String(id ?? uuid ?? index)
+}
+
 const DataTable = <TData,>({
-    data,
+    data: incomingData,
     columns,
     initialState,
     filterFields,
@@ -102,7 +114,7 @@ const DataTable = <TData,>({
     setColumnVisibility: _setColumnVisibility,
     enableRowSelection = false,
     bulkActions,
-    isPlaceholderData,
+    isPlaceholderData: incomingIsPlaceholderData,
     isError = false,
     onRetry,
     errorState,
@@ -113,6 +125,27 @@ const DataTable = <TData,>({
     notice,
     ...props
 }: DataTableProps<TData>) => {
+    // The rows that are on screen. They trail the props by one render when a
+    // new result would move them, so the move can be animated.
+    const rowsRef = useRef<HTMLDivElement>(null)
+    const incoming = useMemo(
+        () => ({
+            data: incomingData,
+            isPlaceholderData: incomingIsPlaceholderData,
+        }),
+        [incomingData, incomingIsPlaceholderData]
+    )
+    const incomingRows = !incomingData
+        ? null
+        : Array.isArray(incomingData)
+          ? incomingData
+          : incomingData.items
+    const { data, isPlaceholderData } = useRowTransition(
+        incoming,
+        incomingRows?.map(rowId) ?? null,
+        rowsRef
+    )
+
     const [query, setQuery] = useControllableState({
         prop: _query,
         defaultProp: '',
@@ -209,9 +242,7 @@ const DataTable = <TData,>({
             size: undefined,
             ...props.defaultColumn,
         },
-        getRowId: enableRowSelection
-            ? row => String((row as { id?: string | number }).id)
-            : undefined,
+        getRowId: rowId,
         initialState: {
             columnPinning: { right: ['actions'] },
             ...initialState,
@@ -355,7 +386,7 @@ const DataTable = <TData,>({
                     </div>
                 </div>
             )}
-            <Card>
+            <Card ref={rowsRef}>
                 {notice}
                 <div
                     className={cn(

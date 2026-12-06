@@ -50,14 +50,13 @@ import {
 } from '@/components/ui/InputGroup'
 import { Label } from '@/components/ui/Label'
 import {
-    ResponsiveDialog,
-    ResponsiveDialogBody,
-    ResponsiveDialogClose,
-    ResponsiveDialogContent,
-    ResponsiveDialogFooter,
-    ResponsiveDialogHeader,
-    ResponsiveDialogTitle,
-} from '@/components/ui/ResponsiveDialog'
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/Sheet'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -91,14 +90,15 @@ const emptySystemDisk = (): DiskDraft => ({
 })
 
 /**
- * Publishes builds of an image, and retires old ones.
+ * Publishes builds of an image, and retires old ones. Opened from a row in the
+ * image group's sheet, it stacks on top of that sheet as a nested one.
  *
  * A version is never edited. Its disks are what a server was built from, so
  * changing them would rewrite the answer to "where did this machine come from"
  * for every server already pointing at it — a corrected build is a new version,
  * and an obsolete one is retired rather than deleted.
  */
-const ImageVersionsModal = ({
+const ImageVersionsSheet = ({
     imageGroup,
     image,
     open,
@@ -161,139 +161,136 @@ const ImageVersionsModal = ({
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-            <ResponsiveDialogContent className={'sm:max-w-xl'}>
-                <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                className={'flex w-11/12 flex-col overflow-y-auto sm:max-w-xl'}
+                side={'right'}
+            >
+                <SheetHeader>
+                    <SheetTitle className={'truncate'}>
                         {image.name} versions
-                    </ResponsiveDialogTitle>
-                </ResponsiveDialogHeader>
+                    </SheetTitle>
+                    <SheetDescription className={'sr-only'}>
+                        Versions of {image.name}
+                    </SheetDescription>
+                </SheetHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className={'flex flex-col gap-5'}>
-                            <Card>
-                                <CardContent variant={'rows'}>
-                                    {versions?.length === 0 && (
-                                        <CardRow
-                                            className={'text-muted-foreground'}
-                                        >
-                                            No versions
-                                        </CardRow>
-                                    )}
-                                    {versions?.map(version => (
-                                        <VersionRow
-                                            key={version.uuid}
-                                            version={version}
-                                            onToggle={async () => {
-                                                await setImageVersionActive(
+                    <form
+                        className={'flex grow flex-col gap-5'}
+                        onSubmit={form.handleSubmit(submit)}
+                    >
+                        <Card>
+                            <CardContent variant={'rows'}>
+                                {versions?.length === 0 && (
+                                    <CardRow
+                                        className={'text-muted-foreground'}
+                                    >
+                                        No versions
+                                    </CardRow>
+                                )}
+                                {versions?.map(version => (
+                                    <VersionRow
+                                        key={version.uuid}
+                                        version={version}
+                                        onToggle={async () => {
+                                            await setImageVersionActive(
+                                                imageGroup.uuid,
+                                                image.uuid,
+                                                version.uuid,
+                                                !version.isActive
+                                            )
+                                            await refresh()
+                                        }}
+                                        onDelete={async () => {
+                                            try {
+                                                await deleteImageVersion(
                                                     imageGroup.uuid,
                                                     image.uuid,
-                                                    version.uuid,
-                                                    !version.isActive
+                                                    version.uuid
                                                 )
                                                 await refresh()
-                                            }}
-                                            onDelete={async () => {
-                                                try {
-                                                    await deleteImageVersion(
-                                                        imageGroup.uuid,
-                                                        image.uuid,
-                                                        version.uuid
-                                                    )
-                                                    await refresh()
-                                                } catch {
-                                                    toast.add({
-                                                        title: 'Servers were built from this version. Retire it instead.',
-                                                        type: 'error',
-                                                    })
-                                                }
-                                            }}
-                                        />
-                                    ))}
-                                </CardContent>
-                            </Card>
-
-                            <div className={'flex flex-col gap-4'}>
-                                <p
-                                    className={
-                                        'text-foreground text-sm font-medium'
-                                    }
-                                >
-                                    New version
-                                </p>
-                                <InputForm
-                                    name={'version'}
-                                    label={'Version'}
-                                    placeholder={'1.0.0'}
-                                />
-                                <CheckboxForm
-                                    name={'isActive'}
-                                    label={'Offer to new servers'}
-                                />
-
-                                {disks.map((disk, index) => (
-                                    <DiskRow
-                                        key={index}
-                                        disk={disk}
-                                        onChange={values =>
-                                            patch(index, values)
-                                        }
-                                        onUploaded={uploaded =>
-                                            adopt(index, uploaded)
-                                        }
-                                        onRemove={
-                                            disk.role === ImageDiskRole.SYSTEM
-                                                ? undefined
-                                                : () =>
-                                                      setDisks(current =>
-                                                          current.filter(
-                                                              (_, i) =>
-                                                                  i !== index
-                                                          )
-                                                      )
-                                        }
+                                            } catch {
+                                                toast.add({
+                                                    title: 'Servers were built from this version. Retire it instead.',
+                                                    type: 'error',
+                                                })
+                                            }
+                                        }}
                                     />
                                 ))}
+                            </CardContent>
+                        </Card>
 
-                                {!disks.some(
-                                    d => d.role === ImageDiskRole.EFIVARS
-                                ) && (
-                                    <Button
-                                        type={'button'}
-                                        variant={'outline'}
-                                        size={'sm'}
-                                        className={'self-start'}
-                                        onClick={() =>
-                                            setDisks(current => [
-                                                ...current,
-                                                {
-                                                    ...emptySystemDisk(),
-                                                    slot: 'efidisk0',
-                                                    role: ImageDiskRole.EFIVARS,
-                                                },
-                                            ])
-                                        }
-                                    >
-                                        <IconPlus className={'size-4'} />
-                                        Add UEFI varstore
-                                    </Button>
-                                )}
-                            </div>
-                        </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
-                            <ResponsiveDialogClose
-                                render={
-                                    <Button variant={'ghost'} type={'button'}>
-                                        Cancel
-                                    </Button>
+                        <div className={'flex flex-col gap-4'}>
+                            <p
+                                className={
+                                    'text-foreground text-sm font-medium'
                                 }
+                            >
+                                New version
+                            </p>
+                            <InputForm
+                                name={'version'}
+                                label={'Version'}
+                                placeholder={'1.0.0'}
                             />
+                            <CheckboxForm
+                                name={'isActive'}
+                                label={'Offer to new servers'}
+                            />
+
+                            {disks.map((disk, index) => (
+                                <DiskRow
+                                    key={index}
+                                    disk={disk}
+                                    onChange={values => patch(index, values)}
+                                    onUploaded={uploaded =>
+                                        adopt(index, uploaded)
+                                    }
+                                    onRemove={
+                                        disk.role === ImageDiskRole.SYSTEM
+                                            ? undefined
+                                            : () =>
+                                                  setDisks(current =>
+                                                      current.filter(
+                                                          (_, i) => i !== index
+                                                      )
+                                                  )
+                                    }
+                                />
+                            ))}
+
+                            {!disks.some(
+                                d => d.role === ImageDiskRole.EFIVARS
+                            ) && (
+                                <Button
+                                    type={'button'}
+                                    variant={'outline'}
+                                    size={'sm'}
+                                    className={'self-start'}
+                                    onClick={() =>
+                                        setDisks(current => [
+                                            ...current,
+                                            {
+                                                ...emptySystemDisk(),
+                                                slot: 'efidisk0',
+                                                role: ImageDiskRole.EFIVARS,
+                                            },
+                                        ])
+                                    }
+                                >
+                                    <IconPlus className={'size-4'} />
+                                    Add UEFI varstore
+                                </Button>
+                            )}
+                        </div>
+                        <SheetFooter className={'mt-auto'}>
                             <FormButton>Publish version</FormButton>
-                        </ResponsiveDialogFooter>
+                        </SheetFooter>
                     </form>
                 </Form>
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
+            </SheetContent>
+        </Sheet>
     )
 }
 
@@ -512,4 +509,4 @@ const ByteField = ({
     </div>
 )
 
-export default ImageVersionsModal
+export default ImageVersionsSheet
