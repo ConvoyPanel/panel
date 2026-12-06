@@ -125,6 +125,9 @@ running throughout. Only the panel is offline.
   reason, and administrators also see Proxmox's own message.
 - **Guest agent disk usage.** The overview reads disk usage from the QEMU guest agent when it's running, and shows the
   disk limit when it isn't.
+- **Change a server's owner** under Build & limits → General. Everyone the server was shared with loses access, and
+  the new owner's activity feed starts at the change. `user_id` on `PATCH /api/application/servers/{server}` does the
+  same, and records `admin.server.owner-changed`.
 
 #### Storage
 

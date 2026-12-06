@@ -17,6 +17,7 @@ use App\Http\Requests\Admin\Servers\StoreServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
+use App\Models\User;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\Power\ServerPowerLockService;
@@ -24,8 +25,8 @@ use App\Services\Servers\SendServerPowerCommand;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerDeletionService;
 use App\Services\Servers\ServerNetworkService;
+use App\Services\Servers\ServerOwnershipService;
 use App\Services\Servers\ServerSuspensionService;
-use App\Services\Servers\SubuserService;
 use App\Services\Servers\VmSyncService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,7 +48,7 @@ class ServerController
         private ProxmoxServerClient $serverClient,
         private SendServerPowerCommand $powerCommand,
         private ServerPowerLockService $powerLock,
-        private SubuserService $subusers,
+        private ServerOwnershipService $ownership,
     ) {}
 
     public function index(Request $request)
@@ -136,25 +137,26 @@ class ServerController
                 }
             }
 
-            $previousOwner = $server->user_id;
+            $server->update($request->safe()->except('user_id'));
 
-            $server->update($request->validated());
+            // Read now: the owner change below saves the server again, and getChanges() only
+            // remembers the last save.
+            $changed = $server->getChangedAttributeNames();
 
-            // The new owner did not share this server with anybody. Inheriting someone else's
-            // guest list means inheriting access they have no way to have reviewed, so a transfer
-            // clears it and the audit line says so.
-            $revoked = $server->user_id === $previousOwner
-                ? 0
-                : $this->subusers->revokeAll($server);
-
-            Audit::record(
-                AuditEvent::ADMIN_SERVER_UPDATED,
-                subject: $server,
-                properties: array_filter([
-                    'changed' => $server->getChangedAttributeNames(),
-                    'subusers_revoked' => $revoked ?: null,
-                ], fn ($value) => $value !== null),
+            $ownerChanged = $request->has('user_id') && $this->ownership->transfer(
+                $server,
+                User::query()->findOrFail($request->validated('user_id')),
             );
+
+            // The owner change records its own, admin-only entry, so a request that only changed
+            // the owner needs no second one here.
+            if ($changed !== [] || ! $ownerChanged) {
+                Audit::record(
+                    AuditEvent::ADMIN_SERVER_UPDATED,
+                    subject: $server,
+                    properties: ['changed' => $changed],
+                );
+            }
         });
 
         $server->load(['addresses', 'user', 'node']);

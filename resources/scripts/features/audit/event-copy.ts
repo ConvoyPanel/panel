@@ -251,6 +251,15 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'updated the server',
         detail: changedFields,
     },
+    'admin.server.owner-changed': {
+        verb: 'changed the owner',
+        detail: p => {
+            const from = pick(p, 'from')
+            const to = pick(p, 'to')
+
+            return from && to ? `${from} → ${to}` : to
+        },
+    },
     'admin.server.deleted': { verb: 'deleted the server' },
     'admin.server.power-sent': {
         verb: 'sent a power command',

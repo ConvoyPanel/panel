@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 /**
  * @property int $id
  * @property int $user_id
+ * @property ?CarbonImmutable $owner_changed_at When the server last changed owner, null when it never has.
  * @property int $node_id
  * @property ?int $network_interface_id
  * @property ?int $image_definition_id The image last installed on it, null when unknown or deleted.
@@ -108,6 +109,7 @@ class Server extends Model
     {
         return [
             'lifecycle' => ServerLifecycle::class,
+            'owner_changed_at' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
             'flagged_at' => 'immutable_datetime',
             'flag_reason' => ServerFlagReason::class,

@@ -81,6 +81,7 @@ export const serverBuildSchema = refineOveragePenalty(
 )
 
 export const serverGeneralSchema = z.object({
+    userId: z.string().min(1, 'Required'),
     /** Blank clears it. */
     externalId: z.string().trim().max(191, 'Must be at most 191 characters'),
 })
@@ -454,9 +455,18 @@ export const createServer = async ({
     )
 
 /** The general-info PATCH. Only `external_id` is sent; the fields it leaves out stay as they are. */
+/**
+ * Changing `userId` hands the server to that account, which drops everyone it
+ * was shared with. Leave it out to keep the owner.
+ */
 export const updateServerGeneral = async (
     serverId: number,
-    { externalId }: z.infer<typeof serverGeneralSchema>
+    {
+        userId,
+        externalId,
+    }: Omit<z.infer<typeof serverGeneralSchema>, 'userId'> & {
+        userId?: string
+    }
 ): Promise<Server> =>
     rawDataToServer(
         (
@@ -464,6 +474,7 @@ export const updateServerGeneral = async (
                 updateRoute(String(serverId)),
                 {
                     body: {
+                        user_id: userId ? Number(userId) : undefined,
                         external_id: externalId === '' ? null : externalId,
                     },
                 }

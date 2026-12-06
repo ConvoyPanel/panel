@@ -3,15 +3,20 @@ import {
     serverQueries,
     updateServerGeneral,
 } from '@/features/servers/admin/api.ts'
+import UserPicker from '@/features/servers/components/admin/Create/pickers/UserPicker.tsx'
+import { useUser, userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
+import { queryClient } from '@/lib/query-client.ts'
+
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import {
     Card,
     CardContent,
@@ -26,10 +31,12 @@ import { toast } from '@/components/ui/Toast'
 type GeneralInput = z.infer<typeof serverGeneralSchema>
 
 /**
- * The general-info fields an admin can change from here. Only the external ID
- * for now; it saves through its own endpoint, apart from the build form below.
+ * The owner and external ID. They save through the general-info endpoint,
+ * apart from the build form below. A new owner is confirmed first, since it
+ * locks out the current owner and everyone the server is shared with.
  */
 const ServerGeneralCard = ({ server }: { server: Server }) => {
+    const confirm = useConfirmationStore(store => store.confirm)
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.id).queryKey
     )
@@ -37,20 +44,58 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
 
     const form = useForm<GeneralInput>({
         resolver: zodResolver(serverGeneralSchema),
-        values: { externalId: server.externalId ?? '' },
+        values: {
+            userId: String(server.userId),
+            externalId: server.externalId ?? '',
+        },
     })
+
+    const ownerId = String(server.userId)
+    const pickedId = useWatch({ control: form.control, name: 'userId' })
+    const { data: owner } = useUser(server.userId)
+    const { data: picked } = useUser(
+        pickedId && pickedId !== ownerId ? Number(pickedId) : null
+    )
 
     const { mutateAsync: save } = useMutation({
         mutationFn: (data: GeneralInput) =>
-            updateServerGeneral(server.id, data),
+            updateServerGeneral(server.id, {
+                ...data,
+                userId: data.userId !== ownerId ? data.userId : undefined,
+            }),
     })
 
     const submit = async (data: GeneralInput) => {
+        const ownerChanged = data.userId !== ownerId
+
+        if (ownerChanged) {
+            const ok = await confirm({
+                title: `Change the owner of ${server.name}?`,
+                description: `${picked?.name ?? 'The new owner'} gets the server and its backups. ${owner?.name ?? 'The current owner'} and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled.`,
+                confirmText: 'Change owner',
+                confirmButton: { variant: 'destructive' },
+            })
+            if (!ok) return
+        }
+
         try {
             const updatedServer = await save(data)
             await mutateServer(() => updatedServer, false)
             await mutateServerLists()
-            toast.add({ title: 'Server updated', type: 'success' })
+            if (ownerChanged) {
+                // Both accounts' server counts changed.
+                await Promise.all(
+                    [ownerId, data.userId].map(id =>
+                        queryClient.invalidateQueries({
+                            queryKey: userQueries.detail(Number(id)).queryKey,
+                        })
+                    )
+                )
+            }
+            toast.add({
+                title: ownerChanged ? 'Owner changed' : 'Server updated',
+                type: 'success',
+            })
         } catch (error) {
             handleFormErrors(error, form.setError)
             toast.add({ title: "Couldn't update the server", type: 'error' })
@@ -64,7 +109,10 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
-                    <CardContent>
+                    <CardContent
+                        className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}
+                    >
+                        <UserPicker />
                         <InputForm
                             name={'externalId'}
                             label={'External ID'}

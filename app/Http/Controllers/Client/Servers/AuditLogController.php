@@ -11,8 +11,8 @@ use Spatie\QueryBuilder\QueryBuilder;
 /**
  * The server's activity feed, as shown to whoever can reach the server.
  *
- * Scoped two ways: to this server as the subject, and — for non-admins — to the events the catalog
- * marks client-visible. Actions staff took on the server do appear here; whether the individual
+ * Scoped to this server as the subject and, for non-admins, to the events the catalog marks
+ * client-visible that happened since the current owner got the server. Actions staff took on the server do appear here; whether the individual
  * admin is named is governed by AuditSettings::$reveal_staff_identity, applied in AuditActorData.
  */
 class AuditLogController
@@ -29,6 +29,12 @@ class AuditLogController
 
         if (! $request->user()?->isAdmin()) {
             $query->clientVisible();
+
+            // A new owner's feed starts when they got the server. Before that it holds the previous
+            // owner's name and the emails of the people they shared it with.
+            if ($server->owner_changed_at !== null) {
+                $query->where('created_at', '>=', $server->owner_changed_at);
+            }
         }
 
         $logs = $query
