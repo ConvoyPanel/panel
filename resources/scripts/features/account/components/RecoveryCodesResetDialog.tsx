@@ -34,11 +34,11 @@ const RecoveryCodesResetDialog = () => {
             toast.add({ title: 'Recovery codes reset', type: 'success' })
 
             // Closing this step reveals the parent, which is already showing the
-            // codes — now the fresh ones. No separate reveal to queue up.
+            // codes, now the fresh ones. No separate reveal to queue up.
             close()
         } catch (e) {
             toast.add({
-                title: 'Failed to reset recovery codes',
+                title: "Couldn't reset the recovery codes",
                 type: 'error',
             })
             throw e
@@ -50,17 +50,16 @@ const RecoveryCodesResetDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Reset recovery codes
+                        Reset recovery codes?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        This replaces all eight codes with new ones. Any code
-                        you have written down or saved will stop working,
-                        whichever method you saved it for.
+                        Resetting replaces all eight codes with new ones. The
+                        codes you saved stop working.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         loading={state.loading}

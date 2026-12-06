@@ -5,6 +5,7 @@ import {
 import { handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { IconLinkOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
@@ -14,10 +15,10 @@ import { Button } from '@/components/ui/Button'
 import {
     CardContent,
     CardDescription,
-    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
@@ -76,32 +77,32 @@ const ResetPassword = () => {
 
     if (isError || !valid) {
         return (
-            <>
-                <CardHeader>
-                    <CardTitle as={'h1'}>This reset link has expired</CardTitle>
-                    <CardDescription>
-                        It may have been used already.
-                    </CardDescription>
-                </CardHeader>
-                <CardFooter className={'justify-end'}>
-                    <Button
-                        variant={'outline'}
-                        onClick={() =>
-                            navigate({ to: '/auth/forgot-password' })
-                        }
-                    >
-                        Request a new link
-                    </Button>
-                </CardFooter>
-            </>
+            <CardContent>
+                <SimpleEmptyState
+                    illustration={'none'}
+                    icon={IconLinkOff}
+                    title={'Reset link no longer valid'}
+                    action={
+                        <Button
+                            variant={'outline'}
+                            onClick={() =>
+                                navigate({ to: '/auth/forgot-password' })
+                            }
+                        >
+                            Request a new link
+                        </Button>
+                    }
+                />
+            </CardContent>
         )
     }
 
     return (
         <>
+            {/* The address is the account's identity line. */}
             <CardHeader>
                 <CardTitle as={'h1'}>Choose a new password</CardTitle>
-                <CardDescription>For {email}</CardDescription>
+                <CardDescription>{email}</CardDescription>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
@@ -115,7 +116,7 @@ const ResetPassword = () => {
                         readOnly
                         hidden
                     />
-                    <CardContent>
+                    <CardContent className={'flex flex-col gap-5'}>
                         <FieldGroup>
                             <InputForm
                                 name={'password'}
@@ -130,10 +131,10 @@ const ResetPassword = () => {
                                 />
                             )}
                         </FieldGroup>
+                        <FormButton className={'w-full'}>
+                            Reset password
+                        </FormButton>
                     </CardContent>
-                    <CardFooter className={'justify-end'}>
-                        <FormButton>Reset password</FormButton>
-                    </CardFooter>
                 </form>
             </Form>
         </>

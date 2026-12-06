@@ -22,33 +22,28 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
-import { Badge } from '@/components/ui/Badge.tsx'
 import { DataTable } from '@/components/ui/DataTable'
-import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 const formatLastUsed = (value: string | null) =>
     value ? formatDistanceToNow(new Date(value), { addSuffix: true }) : 'Never'
 
 const TokenExpiry = ({ value }: { value: string | null }) => {
-    if (value === null) {
-        return <span className={'text-muted-foreground'}>Never</span>
-    }
+    if (value === null) return <span>Never</span>
 
     return (
         <span
             className={cn(
                 'whitespace-nowrap',
-                isTokenExpired(value) && 'text-destructive'
+                isTokenExpired(value) && 'text-danger-text'
             )}
             title={format(new Date(value), 'PPp')}
         >
@@ -56,6 +51,21 @@ const TokenExpiry = ({ value }: { value: string | null }) => {
         </span>
     )
 }
+
+/** Who minted the token: their avatar beside their name (Servers board, Owner). */
+const CreatedBy = ({ token }: { token: ApiKey }) =>
+    token.createdBy ? (
+        <span className={'flex min-w-0 items-center gap-2 whitespace-nowrap'}>
+            <UserAvatar
+                name={token.createdBy.name}
+                src={token.createdBy.avatarUrl}
+                className={'size-5 text-[11px]'}
+            />
+            <span className={'truncate'}>{token.createdBy.name}</span>
+        </span>
+    ) : (
+        <span className={'text-faint'}>Unknown</span>
+    )
 
 const TokensIndex = () => {
     const [editingToken, setEditingToken] = useState<ApiKey | null>(null)
@@ -80,13 +90,16 @@ const TokensIndex = () => {
             toast.add({ title: 'API token revoked', type: 'success' })
         },
         onError: () =>
-            toast.add({ title: 'Failed to revoke token', type: 'error' }),
+            toast.add({ title: "Couldn't revoke the token", type: 'error' }),
     })
 
     const handleDelete = async (token: ApiKey) => {
         const confirmed = await confirm({
-            title: 'Revoke API token',
-            description: `Any integration using “${token.name}” will immediately lose access. This cannot be undone.`,
+            title: `Revoke ${token.name}?`,
+            description:
+                "Anything using this token loses access to the API immediately. This can't be undone.",
+            confirmText: 'Revoke',
+            confirmButton: { variant: 'destructive' },
         })
         if (!confirmed) return
 
@@ -96,8 +109,9 @@ const TokensIndex = () => {
     const renderActions = (token: ApiKey) => (
         <>
             <DropdownMenuItem onClick={() => setEditingToken(token)}>
-                Edit restrictions
+                Edit network access
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant={'destructive'}
                 onClick={() => handleDelete(token)}
@@ -113,15 +127,20 @@ const TokensIndex = () => {
             accessorKey: 'name',
             enableHiding: false,
             meta: { skeletonWidth: '8rem' },
+            cell: ({ row }) => (
+                <span className={'text-foreground font-medium'}>
+                    {row.original.name}
+                </span>
+            ),
         },
         {
-            header: 'Abilities',
+            header: 'Access',
             id: 'abilities',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
-                <Badge variant={'secondary'}>
+                <span className={'text-muted-foreground whitespace-nowrap'}>
                     {summarizeAbilities(row.original.abilities)}
-                </Badge>
+                </span>
             ),
         },
         {
@@ -129,7 +148,11 @@ const TokensIndex = () => {
             id: 'networkAccess',
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
-                <span className={'whitespace-nowrap'}>
+                <span
+                    className={
+                        'text-muted-foreground whitespace-nowrap tabular-nums'
+                    }
+                >
                     {summarizeAllowedNetworks(row.original.allowedNetworks)}
                 </span>
             ),
@@ -138,39 +161,60 @@ const TokensIndex = () => {
             header: 'Created by',
             id: 'createdBy',
             meta: { skeletonWidth: '8rem' },
-            cell: ({ row }) =>
-                row.original.createdBy?.email ?? (
-                    <span className={'text-muted-foreground'}>—</span>
-                ),
+            cell: ({ row }) => (
+                <span className={'text-muted-foreground'}>
+                    <CreatedBy token={row.original} />
+                </span>
+            ),
         },
         {
             header: 'Last used',
             accessorKey: 'lastUsedAt',
             meta: { skeletonWidth: '6rem' },
-            cell: ({ cell }) => {
-                const value = cell.getValue<string | null>()
-
-                return value ? (
-                    formatLastUsed(value)
-                ) : (
-                    <span className={'text-muted-foreground'}>Never</span>
-                )
-            },
+            cell: ({ cell }) => (
+                <span className={'text-muted-foreground whitespace-nowrap'}>
+                    {formatLastUsed(cell.getValue<string | null>())}
+                </span>
+            ),
         },
         {
             header: 'Expires',
             accessorKey: 'expiresAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ cell }) => (
-                <TokenExpiry value={cell.getValue<string | null>()} />
+                <span className={'text-muted-foreground'}>
+                    <TokenExpiry value={cell.getValue<string | null>()} />
+                </span>
             ),
         },
         actionsColumn<ApiKey>(({ row }) => renderActions(row.original)),
     ]
 
+    const createButton = <CreateTokenModal mutate={mutate} />
+
+    const dialog = (
+        <EditTokenNetworksModal
+            token={editingToken}
+            onClose={() => setEditingToken(null)}
+            mutate={mutate}
+        />
+    )
+
+    // No tokens at all: the empty state is the page (Empty board).
+    if (data && data.pagination.total === 0) {
+        return (
+            <SimpleEmptyState
+                page
+                title={'No API tokens'}
+                description={'Create a token to use the application API.'}
+                action={createButton}
+            />
+        )
+    }
+
     return (
         <>
-            <Heading>API Tokens</Heading>
+            <Heading>API tokens</Heading>
             <DataTable
                 data={data}
                 columns={columns}
@@ -183,59 +227,57 @@ const TokensIndex = () => {
                     const token = row.original
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemContent className={'overflow-x-hidden'}>
-                                <ItemTitle className={'truncate'}>
+                        <div
+                            role={'listitem'}
+                            className={'flex items-center gap-3 py-3 pr-2 pl-4'}
+                        >
+                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                                <span
+                                    className={
+                                        'text-foreground truncate font-medium'
+                                    }
+                                >
                                     {token.name}
-                                </ItemTitle>
-                                <div className={'flex flex-wrap gap-2'}>
-                                    <Badge variant={'secondary'}>
+                                </span>
+                                <span
+                                    className={
+                                        'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
+                                    }
+                                >
+                                    <span>
                                         {summarizeAbilities(token.abilities)}
-                                    </Badge>
-                                    <Badge variant={'outline'}>
+                                    </span>
+                                    <span className={'tabular-nums'}>
                                         {summarizeAllowedNetworks(
                                             token.allowedNetworks
                                         )}
-                                    </Badge>
-                                    <span
-                                        className={
-                                            'text-muted-foreground text-xs'
-                                        }
-                                    >
-                                        {token.lastUsedAt
-                                            ? `Last used ${formatLastUsed(token.lastUsedAt)}`
-                                            : 'Never used'}
                                     </span>
                                     <span
                                         className={
                                             isTokenExpired(token.expiresAt)
-                                                ? 'text-destructive text-xs'
-                                                : 'text-muted-foreground text-xs'
+                                                ? 'text-danger-text'
+                                                : undefined
                                         }
                                     >
                                         {describeTokenExpiry(token.expiresAt)}
                                     </span>
-                                </div>
-                                <ItemDescription className={'truncate'}>
-                                    {token.createdBy?.email
-                                        ? `Created by ${token.createdBy.email}`
-                                        : 'No creator recorded'}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Actions>{renderActions(token)}</Actions>
-                            </ItemActions>
-                        </Item>
+                                </span>
+                                <span
+                                    className={
+                                        'text-hint text-muted-foreground'
+                                    }
+                                >
+                                    <CreatedBy token={token} />
+                                </span>
+                            </div>
+                            <Actions>{renderActions(token)}</Actions>
+                        </div>
                     )
                 }}
-                rightActions={<CreateTokenModal mutate={mutate} />}
+                rightActions={createButton}
                 {...tableProps}
             />
-            <EditTokenNetworksModal
-                token={editingToken}
-                onClose={() => setEditingToken(null)}
-                mutate={mutate}
-            />
+            {dialog}
         </>
     )
 }

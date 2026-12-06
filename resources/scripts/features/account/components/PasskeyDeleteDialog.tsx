@@ -47,7 +47,10 @@ const PasskeyDeleteDialog = () => {
 
                 close()
             } catch (e) {
-                toast.add({ title: 'Deletion failed', type: 'error' })
+                toast.add({
+                    title: "Couldn't delete the passkey",
+                    type: 'error',
+                })
                 throw e
             }
         }
@@ -64,15 +67,14 @@ const PasskeyDeleteDialog = () => {
                         Delete {passkey?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this passkey? You will
-                        no longer be able to use it to authenticate once you
-                        delete it.
+                        Deleting this passkey means it can no longer be used to
+                        sign in. This can't be undone.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogTrigger
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         loading={state.loading}

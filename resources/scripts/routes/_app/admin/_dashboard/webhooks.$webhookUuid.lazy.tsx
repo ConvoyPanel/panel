@@ -20,7 +20,6 @@ import {
 } from '@/features/webhooks/types.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { cn } from '@/utils'
 import { IconDots, IconSend } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
@@ -29,8 +28,8 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { parseAsString, useQueryState } from 'nuqs'
 import { useMemo, useState } from 'react'
 
-import { Badge } from '@/components/ui/Badge.tsx'
-import { Button, buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
+import { Card, CardContent } from '@/components/ui/Card'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableFilteredEmpty from '@/components/ui/DataTable/DataTableFilteredEmpty.tsx'
 import {
@@ -41,13 +40,6 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import {
     Select,
@@ -57,31 +49,60 @@ import {
     SelectValue,
 } from '@/components/ui/Select'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import { StatusDot } from '@/components/ui/Status'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
+import {
+    SegmentedControl,
+    SegmentedControlItem,
+} from '@/components/ui/ToggleGroup'
 import { Heading } from '@/components/ui/Typography'
 
 const ALL = 'all'
 
 const STATUS_OPTIONS = [
-    { value: ALL, label: 'All statuses' },
-    ...(Object.keys(deliveryStatusLabels) as WebhookDeliveryStatus[]).map(
+    { value: ALL, label: 'All' },
+    ...(['succeeded', 'pending', 'failed'] as WebhookDeliveryStatus[]).map(
         status => ({ value: status, label: deliveryStatusLabels[status] })
     ),
 ]
+
+/** A small dot between the facts on the identity line. */
+const Dot = () => (
+    <span aria-hidden className={'bg-placeholder size-[3px] rounded-full'} />
+)
 
 /** The test button's event, which a webhook gets whatever it subscribes to. */
 const PING_EVENT = 'webhook.ping'
 
 const DeliveryTime = ({ delivery }: { delivery: WebhookDelivery }) => (
     <span
-        className={'whitespace-nowrap'}
+        className={'whitespace-nowrap tabular-nums'}
         title={format(new Date(delivery.createdAt), 'PPpp')}
     >
         {formatDistanceToNow(new Date(delivery.createdAt), {
             addSuffix: true,
         })}
     </span>
+)
+
+/** The event name opens the delivery, like a name links to its page. */
+const EventButton = ({
+    delivery,
+    onView,
+}: {
+    delivery: WebhookDelivery
+    onView: (delivery: WebhookDelivery) => void
+}) => (
+    <button
+        type={'button'}
+        className={
+            'text-foreground focus-visible:shadow-focus truncate rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline'
+        }
+        onClick={() => onView(delivery)}
+    >
+        {delivery.event}
+    </button>
 )
 
 const WebhookDetail = () => {
@@ -138,7 +159,7 @@ const WebhookDetail = () => {
             void mutateLists()
         },
         onError: () =>
-            toast.add({ title: 'Failed to redeliver', type: 'error' }),
+            toast.add({ title: "Couldn't redeliver", type: 'error' }),
     })
 
     // The events this webhook can have received, so the filter offers only
@@ -160,8 +181,11 @@ const WebhookDetail = () => {
     if (!webhook) {
         return (
             <>
-                <Skeleton className={'h-8 w-64'} />
-                <Skeleton className={'h-96 w-full'} />
+                <div className={'flex flex-col gap-1.5'}>
+                    <Skeleton className={'h-8 w-64'} />
+                    <Skeleton className={'h-5 w-80'} />
+                </div>
+                <Skeleton className={'rounded-tray h-96 w-full'} />
             </>
         )
     }
@@ -198,21 +222,12 @@ const WebhookDetail = () => {
             accessorKey: 'event',
             enableHiding: false,
             meta: { skeletonWidth: '12rem' },
-            cell: ({ row }) => (
-                <button
-                    className={cn(
-                        buttonVariants({ variant: 'link' }),
-                        'px-0 font-mono text-xs'
-                    )}
-                    onClick={() => setViewing(row.original)}
-                >
-                    {row.original.event}
-                </button>
-            ),
+            cell: ({ row }) => <EventButton delivery={row.original} onView={setViewing} />,
         },
         {
             header: 'Status',
             accessorKey: 'status',
+            size: 126,
             meta: { skeletonWidth: '5rem' },
             cell: ({ row }) => (
                 <DeliveryStatusBadge status={row.original.status} />
@@ -222,21 +237,37 @@ const WebhookDetail = () => {
             header: 'Response',
             accessorKey: 'responseStatus',
             meta: { skeletonWidth: '3rem' },
-            cell: ({ cell }) =>
-                cell.getValue<number | null>() ?? (
-                    <span className={'text-muted-foreground'}>—</span>
-                ),
+            cell: ({ cell }) => {
+                const value = cell.getValue<number | null>()
+
+                return value === null ? (
+                    <span className={'text-faint'}>None</span>
+                ) : (
+                    <span className={'text-muted-foreground tabular-nums'}>
+                        {value}
+                    </span>
+                )
+            },
         },
         {
             header: 'Attempts',
             accessorKey: 'attempts',
             meta: { skeletonWidth: '2rem' },
+            cell: ({ cell }) => (
+                <span className={'text-muted-foreground tabular-nums'}>
+                    {cell.getValue<number>()}
+                </span>
+            ),
         },
         {
             header: 'Time',
             accessorKey: 'createdAt',
             meta: { skeletonWidth: '6rem' },
-            cell: ({ row }) => <DeliveryTime delivery={row.original} />,
+            cell: ({ row }) => (
+                <span className={'text-muted-foreground'}>
+                    <DeliveryTime delivery={row.original} />
+                </span>
+            ),
         },
         actionsColumn<WebhookDelivery>(({ row }) =>
             renderActions(row.original)
@@ -252,30 +283,35 @@ const WebhookDetail = () => {
 
     return (
         <>
-            <div className={'space-y-1'}>
-                <div className={'flex flex-wrap items-center gap-3'}>
-                    <Heading className={'min-w-0 break-all'}>
-                        {webhookName(webhook)}
-                    </Heading>
-                    <Badge variant={'secondary'}>
-                        {summarizeEvents(webhook.events)}
-                    </Badge>
-                    {!webhook.enabled && (
-                        <Badge variant={'outline'}>Disabled</Badge>
+            {/* The name, then the identity line under it: the URL, whether
+                it is on and what it listens to (Node board). */}
+            <div className={'flex min-w-0 flex-col gap-1.5'}>
+                <Heading className={'break-all'}>{webhookName(webhook)}</Heading>
+                <div
+                    className={
+                        'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+                    }
+                >
+                    <StatusDot tone={webhook.enabled ? 'success' : 'neutral'}>
+                        {webhook.enabled ? 'Enabled' : 'Disabled'}
+                    </StatusDot>
+                    {webhook.description && (
+                        <>
+                            <Dot />
+                            <span className={'min-w-0 break-all'}>
+                                {webhook.url}
+                            </span>
+                        </>
                     )}
+                    <Dot />
+                    <span>{summarizeEvents(webhook.events)}</span>
                 </div>
-                {webhook.description && (
-                    <p
-                        className={
-                            'text-muted-foreground font-mono text-sm break-all'
-                        }
-                    >
-                        {webhook.url}
-                    </p>
-                )}
             </div>
 
+            {/* On a phone the filters take their own row and the actions
+                wrap under them, instead of squeezing beside each other. */}
             <PageToolbar
+                className={'max-sm:[&>div:first-child]:basis-full'}
                 actions={
                     <>
                         {testButton}
@@ -291,6 +327,7 @@ const WebhookDetail = () => {
                                     variant={'ghost'}
                                     size={'icon'}
                                     aria-label={'More actions'}
+                                    className={'text-faint hover:text-foreground'}
                                 >
                                     <IconDots className={'size-4'} />
                                 </Button>
@@ -313,32 +350,26 @@ const WebhookDetail = () => {
                     </>
                 }
             >
-                <Select
-                    value={status}
-                    onValueChange={value =>
-                        value && changeFilter(setStatus)(value)
+                <div
+                    className={
+                        'clip-slack no-scrollbar scroll-fade-x max-w-full shrink-0 overflow-x-auto'
                     }
                 >
-                    <SelectTrigger
-                        className={'w-40'}
-                        aria-label={'Filter by status'}
+                    <SegmentedControl
+                        value={status}
+                        onValueChange={changeFilter(setStatus)}
+                        aria-label={'Status'}
                     >
-                        <SelectValue>
-                            {(value: string) =>
-                                STATUS_OPTIONS.find(
-                                    option => option.value === value
-                                )?.label ?? 'All statuses'
-                            }
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
                         {STATUS_OPTIONS.map(option => (
-                            <SelectItem key={option.value} value={option.value}>
+                            <SegmentedControlItem
+                                key={option.value}
+                                value={option.value}
+                            >
                                 {option.label}
-                            </SelectItem>
+                            </SegmentedControlItem>
                         ))}
-                    </SelectContent>
-                </Select>
+                    </SegmentedControl>
+                </div>
                 <Select
                     value={event}
                     onValueChange={value =>
@@ -346,7 +377,7 @@ const WebhookDetail = () => {
                     }
                 >
                     <SelectTrigger
-                        className={'w-64'}
+                        className={'w-full sm:w-64'}
                         aria-label={'Filter by event'}
                     >
                         <SelectValue>
@@ -373,58 +404,52 @@ const WebhookDetail = () => {
                 isError={isError}
                 onRetry={refetch}
                 emptyState={
-                    filtered ? (
-                        <DataTableFilteredEmpty onClear={clearFilters} />
-                    ) : (
-                        <SimpleEmptyState
-                            icon={IconSend}
-                            title={'No deliveries'}
-                            action={testButton}
-                        />
-                    )
+                    <Card>
+                        <CardContent>
+                            {filtered ? (
+                                <DataTableFilteredEmpty onClear={clearFilters} />
+                            ) : (
+                                <SimpleEmptyState
+                                    title={'No deliveries'}
+                                    description={
+                                        'Send a test to check the URL answers.'
+                                    }
+                                />
+                            )}
+                        </CardContent>
+                    </Card>
                 }
                 mobileRow={row => {
                     const delivery = row.original
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemContent className={'min-w-0'}>
-                                <ItemTitle className={'w-full min-w-0'}>
-                                    <button
-                                        className={
-                                            'truncate text-left font-mono text-xs'
-                                        }
-                                        onClick={() => setViewing(delivery)}
-                                    >
-                                        {delivery.event}
-                                    </button>
-                                </ItemTitle>
-                                <div
+                        <div
+                            role={'listitem'}
+                            className={'flex items-center gap-3 py-3 pr-2 pl-4'}
+                        >
+                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                                <EventButton delivery={delivery} onView={setViewing} />
+                                <span
                                     className={
-                                        'flex flex-wrap items-center gap-2'
+                                        'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
                                     }
                                 >
                                     <DeliveryStatusBadge
                                         status={delivery.status}
                                     />
                                     {delivery.responseStatus !== null && (
-                                        <Badge
-                                            variant={'outline'}
-                                            className={'font-mono'}
-                                        >
+                                        <span className={'tabular-nums'}>
                                             {delivery.responseStatus}
-                                        </Badge>
+                                        </span>
                                     )}
-                                </div>
-                                <ItemDescription>
                                     <DeliveryTime delivery={delivery} />
-                                    {` · ${delivery.attempts} ${delivery.attempts === 1 ? 'attempt' : 'attempts'}`}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Actions>{renderActions(delivery)}</Actions>
-                            </ItemActions>
-                        </Item>
+                                    <span>
+                                        {`${delivery.attempts} ${delivery.attempts === 1 ? 'attempt' : 'attempts'}`}
+                                    </span>
+                                </span>
+                            </div>
+                            <Actions>{renderActions(delivery)}</Actions>
+                        </div>
                     )
                 }}
                 {...tableProps}

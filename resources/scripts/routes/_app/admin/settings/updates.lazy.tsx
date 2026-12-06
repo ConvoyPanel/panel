@@ -4,7 +4,7 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 import { Heading } from '@/components/ui/Typography'
 
 const UpdateSettingsPage = () => (
-    <div className={'@container space-y-4'}>
+    <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
         <Heading>Updates</Heading>
         <UpdateStatusCard />
     </div>

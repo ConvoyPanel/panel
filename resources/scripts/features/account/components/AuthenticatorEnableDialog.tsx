@@ -120,10 +120,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                 }
 
                 toast.add({
-                    title: getApiErrorMessage(
-                        e,
-                        'Could not start authenticator setup'
-                    ),
+                    title: getApiErrorMessage(e, "Couldn't start the setup"),
                     type: 'error',
                 })
             }
@@ -154,7 +151,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                 queryKey: recoveryCodeQueries.all(),
             })
 
-            toast.add({ title: 'Authenticator enabled', type: 'success' })
+            toast.add({ title: 'Authenticator app set up', type: 'success' })
 
             // Reveal the codes only if this flow is what created them; an
             // account that already had a passkey already has (and has saved)
@@ -174,7 +171,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
             toast.add({
                 title: getApiErrorMessage(
                     e,
-                    'Could not verify that code. Please try again.'
+                    "Couldn't check that code. Try again."
                 ),
                 type: 'error',
             })
@@ -195,12 +192,11 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Enable Authenticator
+                        Set up authenticator app
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Scan the QR code with your authenticator app, then enter
-                        the code it generates to finish enabling two factor
-                        authentication.
+                        Scan the QR code with the app, then enter the 6-digit
+                        code it shows.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -235,9 +231,19 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
 
                             {isSetupVisible ? (
                                 <>
-                                    <p className={'text-center'}>
-                                        <strong>Secret Key:</strong>{' '}
-                                        {setup!.secretKey}
+                                    <p
+                                        className={
+                                            'text-hint text-muted-foreground text-center'
+                                        }
+                                    >
+                                        Setup key{' '}
+                                        <span
+                                            className={
+                                                'text-foreground font-medium break-all tabular-nums select-all'
+                                            }
+                                        >
+                                            {setup!.secretKey}
+                                        </span>
                                     </p>
                                     <FormField
                                         control={form.control}
@@ -321,7 +327,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

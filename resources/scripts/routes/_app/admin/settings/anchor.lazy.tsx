@@ -7,7 +7,6 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -17,7 +16,7 @@ import { z } from 'zod'
 import {
     Card,
     CardContent,
-    CardDescription,
+    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
@@ -60,51 +59,42 @@ function AnchorSettingsPage() {
         } catch (e) {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: 'Failed to update Anchor settings',
+                title: "Couldn't update Anchor settings",
                 type: 'error',
             })
             console.error(e)
         }
     }
 
-    if (isLoading) {
-        return (
-            <>
-                <Heading>Anchor</Heading>
-                <Skeleton className={'h-64'} />
-            </>
-        )
-    }
-
     return (
-        <div className={'@container space-y-4'}>
+        <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <Heading>Anchor</Heading>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Panel URL</CardTitle>
-                            <CardDescription>
-                                Where Anchors reach this panel. Leave blank to
-                                use the panel's own address.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <InputForm
-                                name={'panelUrl'}
-                                label={'Panel URL'}
-                                placeholder={'https://panel.example.com'}
-                            />
-                        </CardContent>
-                    </Card>
-
-                    <div className={'mt-4 flex justify-end'}>
-                        <FormButton className={'flex'}>
-                            Save changes <IconCheck className={'size-4'} />
-                        </FormButton>
-                    </div>
-                </form>
-            </Form>
+            {isLoading ? (
+                <Skeleton className={'rounded-tray h-64'} />
+            ) : (
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(submit)}>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Connection</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <InputForm
+                                    name={'panelUrl'}
+                                    label={'Panel URL'}
+                                    placeholder={'https://panel.example.com'}
+                                    description={
+                                        "Leave blank to use the panel's own address."
+                                    }
+                                />
+                            </CardContent>
+                            <CardFooter>
+                                <FormButton>Save changes</FormButton>
+                            </CardFooter>
+                        </Card>
+                    </form>
+                </Form>
+            )}
         </div>
     )
 }

@@ -65,7 +65,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
 
             onClose()
             toast.add({
-                title: 'Network restrictions updated',
+                title: 'Network access updated',
                 type: 'success',
             })
         } catch (error) {
@@ -73,7 +73,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                 allowed_networks: 'allowedNetworks',
             })
             toast.add({
-                title: 'Failed to update network restrictions',
+                title: "Couldn't update network access",
                 type: 'error',
             })
         }
@@ -90,12 +90,14 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                         Edit network access
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Restrict “{token?.name}” to known source addresses.
-                        Changes apply immediately.
+                        {token?.name}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'contents'}
+                    >
                         <ResponsiveDialogBody>
                             <TextareaForm
                                 name={'allowedNetworks'}
@@ -103,14 +105,14 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                                 placeholder={'203.0.113.10\n2001:db8::/48'}
                                 rows={7}
                                 description={
-                                    'Enter one IPv4 or IPv6 address or CIDR range per line. Leave empty to make the token unrestricted.'
+                                    'One IPv4 or IPv6 address or CIDR range per line. Leave empty to allow any address.'
                                 }
                             />
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
+                        <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

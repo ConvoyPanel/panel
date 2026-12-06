@@ -37,12 +37,15 @@ const AuthenticatorDisableDialog = () => {
                 queryKey: recoveryCodeQueries.all(),
             })
 
-            toast.add({ title: 'Authenticator disabled', type: 'success' })
+            toast.add({
+                title: 'Authenticator app turned off',
+                type: 'success',
+            })
 
             close()
         } catch (e) {
             toast.add({
-                title: 'Failed to disable authenticator',
+                title: "Couldn't turn off the authenticator app",
                 type: 'error',
             })
             throw e
@@ -54,23 +57,23 @@ const AuthenticatorDisableDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Disable Authenticator
+                        Turn off the authenticator app?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to disable the authenticator for
-                        your account?
+                        Signing in with a password will no longer ask for a code
+                        from the app.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         loading={state.loading}
                         variant={'destructive'}
                         onClick={disable}
                     >
-                        Disable
+                        Turn off
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

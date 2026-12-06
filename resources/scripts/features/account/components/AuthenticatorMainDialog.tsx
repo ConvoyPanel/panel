@@ -15,7 +15,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -38,24 +37,26 @@ const AuthenticatorMainDialog = () => {
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <AuthSetting
-                        title={'Authenticator'}
-                        description={
-                            'Time-based verification codes using an app'
+            <AuthSetting
+                title={'Authenticator app'}
+                status={
+                    isEnabled === undefined ? null : isEnabled ? 'On' : 'Off'
+                }
+                action={
+                    <ResponsiveDialogTrigger
+                        render={
+                            <Button variant={'outline'} size={'sm'}>
+                                {isEnabled ? 'Manage' : 'Set up'}
+                            </Button>
                         }
                     />
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Authenticator</ResponsiveDialogTitle>
-
-                    <ResponsiveDialogDescription>
-                        Use an authenticator app to generate time-based
-                        verification codes.
-                    </ResponsiveDialogDescription>
+                    <ResponsiveDialogTitle>
+                        Authenticator app
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 
                 <ResponsiveDialogBody>
@@ -67,18 +68,18 @@ const AuthenticatorMainDialog = () => {
                     with hand-rolled spacing. */}
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Close</Button>}
+                        render={<Button variant={'ghost'}>Close</Button>}
                     />
                     {isEnabled ? (
                         <Button
                             variant={'destructiveOutline'}
                             onClick={() => openModal('disable')}
                         >
-                            Disable
+                            Turn off
                         </Button>
                     ) : (
                         <Button onClick={() => openModal('enable')}>
-                            Enable
+                            Set up
                         </Button>
                     )}
                 </ResponsiveDialogFooter>

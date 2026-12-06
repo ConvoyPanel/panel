@@ -11,7 +11,7 @@ import {
     type AdminRole,
     adminPermissionLabels,
 } from '@/features/roles/types.ts'
-import { IconPlus, IconShieldLock } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -19,11 +19,14 @@ import { useState } from 'react'
 import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
-import { Badge } from '@/components/ui/Badge.tsx'
+import { Tag } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
-import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -65,7 +68,7 @@ const Roles = () => {
             await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
         },
         onError: () =>
-            toast.add({ title: 'Failed to delete role', type: 'error' }),
+            toast.add({ title: "Couldn't delete the role", type: 'error' }),
     })
 
     // Delete is always offered and the dialog is where it is refused, with the reason attached --
@@ -76,15 +79,15 @@ const Roles = () => {
 
         const confirmed = await confirm({
             title: role.isSystem
-                ? 'Built-in role'
+                ? `${role.name} is built in`
                 : held > 0
                   ? `${role.name} is in use`
-                  : 'Delete role',
+                  : `Delete ${role.name}?`,
             description: role.isSystem
-                ? 'A built-in role cannot be deleted. Duplicate it if you need a variation.'
+                ? "A built-in role can't be deleted. Duplicate it if you need a variation."
                 : held > 0
-                  ? `${countOf(held, 'account')} still hold this role. Move them to another one first.`
-                  : `Delete ${role.name}? This cannot be undone.`,
+                  ? `${countOf(held, 'account')} still ${held === 1 ? 'holds' : 'hold'} this role. Move ${held === 1 ? 'it' : 'them'} to another role first.`
+                  : "Deleting this role can't be undone.",
             confirmText: 'Delete',
             cancelText: blocked ? 'Close' : 'Cancel',
             confirmButton: { variant: 'destructive', disabled: blocked },
@@ -97,50 +100,43 @@ const Roles = () => {
         {
             key: 'name',
             header: 'Role',
-            fill: true,
             cell: role => (
-                <div className={'flex min-w-0 flex-col'}>
-                    <div className={'flex items-center gap-2'}>
-                        <span className={'truncate font-medium'}>
-                            {role.name}
-                        </span>
-                        {role.isSystem && (
-                            <Badge variant={'outline'}>Built in</Badge>
-                        )}
-                    </div>
-                    {role.description && (
-                        <p className={'text-muted-foreground truncate text-xs'}>
-                            {role.description}
-                        </p>
-                    )}
-                </div>
+                <span className={'flex items-center gap-2 whitespace-nowrap'}>
+                    <span className={'text-foreground font-medium'}>
+                        {role.name}
+                    </span>
+                    {role.isSystem && <Tag>Built in</Tag>}
+                </span>
+            ),
+        },
+        {
+            key: 'description',
+            header: 'Description',
+            fill: true,
+            // `max-w-0` lets the description truncate instead of widening
+            // the table.
+            className: 'text-muted-foreground max-w-0',
+            cell: role => (
+                <span className={'block truncate'} title={role.description ?? undefined}>
+                    {role.description}
+                </span>
             ),
         },
         {
             key: 'permissions',
             header: 'Grants',
-            // Nowrap rather than a width: the Role column fills, and under
-            // `table-layout: auto` its `width: 100%` beats a width declared
-            // here, so `w-[22rem]` computes to the same starved 94px. Refusing
-            // to wrap makes this column's min-content width the thing the fill
-            // column has to yield to. The summary is already bounded ("... and
-            // N more"), and the card scrolls sideways if it ever is not.
-            className: 'whitespace-nowrap',
-            cell: role => (
-                <span className={'text-muted-foreground text-sm'}>
-                    {summarize(role)}
-                </span>
-            ),
+            className: 'text-muted-foreground whitespace-nowrap',
+            cell: role => summarize(role),
         },
         {
             key: 'users',
             header: 'Accounts',
             align: 'right',
+            className: 'text-muted-foreground tabular-nums',
             cell: role => role.usersCount ?? 0,
         },
         {
             key: 'actions',
-            align: 'right',
             cell: role => (
                 <Actions
                     disabledReason={
@@ -159,6 +155,7 @@ const Roles = () => {
                     >
                         Duplicate
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndDelete(role)}
@@ -172,36 +169,52 @@ const Roles = () => {
 
     const addButton = canAuthor ? (
         <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className={'size-4'} /> Add role
+            <IconPlus className={'size-4'} />
+            Add role
         </Button>
     ) : null
+
+    const dialog = (
+        <RoleFormDialog target={target} close={() => setTarget(null)} />
+    )
+
+    // No roles at all: the empty state is the page (Empty board). The
+    // built-in roles make this rare.
+    if (roles && roles.length === 0) {
+        return (
+            <>
+                <SimpleEmptyState
+                    page
+                    title={'No roles'}
+                    description={
+                        canAuthor
+                            ? 'Add a role to give an account admin access.'
+                            : undefined
+                    }
+                    action={addButton ?? undefined}
+                />
+                {dialog}
+            </>
+        )
+    }
 
     return (
         <>
             <Heading>Roles</Heading>
-            <PageToolbar actions={addButton} />
-            {isLoading ? (
-                <Skeleton className={'h-64'} />
+            {addButton && <PageToolbar actions={addButton} />}
+            {isLoading || !roles ? (
+                <Skeleton className={'rounded-tray h-64'} />
             ) : (
                 <Card>
                     <CardTable
                         caption={'Admin roles'}
-                        rows={roles ?? []}
+                        rows={roles}
                         rowKey={role => role.uuid}
                         columns={columns}
-                        empty={
-                            <SimpleEmptyState
-                                icon={IconShieldLock}
-                                title={'No roles'}
-                                description={'Add a role.'}
-                                action={addButton ?? undefined}
-                            />
-                        }
                     />
                 </Card>
             )}
-
-            <RoleFormDialog target={target} close={() => setTarget(null)} />
+            {dialog}
         </>
     )
 }

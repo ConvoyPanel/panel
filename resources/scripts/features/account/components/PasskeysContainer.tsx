@@ -1,7 +1,6 @@
-import createModalStore from '@/hooks/create-modal-store.ts'
-import { Passkey } from '@/features/account/types.ts'
-
 import PasskeysMainDialog from '@/features/account/components/PasskeysMainDialog.tsx'
+import { Passkey } from '@/features/account/types.ts'
+import createModalStore from '@/hooks/create-modal-store.ts'
 
 /**
  * Tracks which passkey sub-dialog is open, and the row it acts on. The

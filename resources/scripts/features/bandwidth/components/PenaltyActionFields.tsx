@@ -30,7 +30,8 @@ const PenaltyActionFields = () => {
             {action === 'throttle' && (
                 <InputForm
                     name={'overagePenaltyRate'}
-                    label={'Rate (MB/s)'}
+                    label={'Rate'}
+                    suffix={'MB/s'}
                     type={'number'}
                     inputMode={'numeric'}
                 />

@@ -16,7 +16,8 @@ interface Args<T> {
      * sentence works until the noun is an initialism: `'SSH key'.toLowerCase()` asks the operator
      * to confirm they want to "Revoke ssh key?".
      */
-    question: string
+    /** The dialog's title, naming the credential: `Revoke Work laptop?`. */
+    question: (item: T) => string
     successTitle: string
     errorTitle: string
     nameOf: (item: T) => string
@@ -59,7 +60,7 @@ const useCredentialRevocation = <T extends { id: number }>({
 
     return async (item: T) => {
         const confirmed = await confirm({
-            title: question,
+            title: question(item),
             description: `${nameOf(item)} will stop working immediately. ${consequence}`,
             confirmText,
             confirmButton: { variant: 'destructive' },

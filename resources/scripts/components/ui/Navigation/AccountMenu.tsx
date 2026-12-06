@@ -22,6 +22,12 @@ import {
 } from '@/components/ui/DropdownMenu'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
+/**
+ * The workspace being viewed keeps the menu's own highlight, the one a row
+ * takes under the pointer, so it reads as a row and not as a selected chip.
+ */
+const currentWorkspace = 'bg-foreground/7'
+
 const AccountMenu = () => {
     const { theme, setTheme } = useTheme()
     const { data: user } = useUser()
@@ -60,13 +66,17 @@ const AccountMenu = () => {
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className={'w-60'}>
+                {/* Who is signed in: the name in ink at the rows' 14px, the
+                    address under it, both on the rows' 10px inset. */}
                 <DropdownMenuGroup>
-                    <DropdownMenuLabel className={'truncate'}>
+                    <DropdownMenuLabel
+                        className={'text-foreground truncate pb-0 text-sm'}
+                    >
                         {user?.name}
                     </DropdownMenuLabel>
                     <p
                         className={
-                            'text-muted-foreground -mt-1 mb-1 truncate px-1.5 text-xs'
+                            'text-hint text-muted-foreground truncate px-2.5 pb-1.5'
                         }
                     >
                         {user?.email}
@@ -80,15 +90,10 @@ const AccountMenu = () => {
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>
-                            <DropdownMenuLabel className='text-muted-foreground text-xs font-medium'>
-                                Workspace
-                            </DropdownMenuLabel>
+                            <DropdownMenuLabel>Workspace</DropdownMenuLabel>
                             <DropdownMenuItem
                                 asChild
-                                className={cn(
-                                    !isAdminArea &&
-                                        'bg-accent text-accent-foreground'
-                                )}
+                                className={cn(!isAdminArea && currentWorkspace)}
                             >
                                 <Link
                                     to='/'
@@ -100,7 +105,7 @@ const AccountMenu = () => {
                                         Client area
                                     </span>
                                     {!isAdminArea ? (
-                                        <span className='text-muted-foreground ml-auto text-xs'>
+                                        <span className='text-meta text-muted-foreground ml-auto'>
                                             Current
                                         </span>
                                     ) : null}
@@ -108,10 +113,7 @@ const AccountMenu = () => {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 asChild
-                                className={cn(
-                                    isAdminArea &&
-                                        'bg-accent text-accent-foreground'
-                                )}
+                                className={cn(isAdminArea && currentWorkspace)}
                             >
                                 <Link
                                     to='/admin'
@@ -123,7 +125,7 @@ const AccountMenu = () => {
                                         Admin console
                                     </span>
                                     {isAdminArea ? (
-                                        <span className='text-muted-foreground ml-auto text-xs'>
+                                        <span className='text-meta text-muted-foreground ml-auto'>
                                             Current
                                         </span>
                                     ) : null}
@@ -138,7 +140,7 @@ const AccountMenu = () => {
                         <span className={'flex-1'}>Theme</span>
                         <span
                             className={
-                                'text-muted-foreground text-xs capitalize'
+                                'text-meta text-muted-foreground capitalize'
                             }
                         >
                             {theme}

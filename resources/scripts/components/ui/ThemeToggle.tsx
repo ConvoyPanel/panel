@@ -12,17 +12,24 @@ import {
 
 interface Props {
     variant?: ButtonProps['variant']
+    /** `icon-sm` for a 28px toggle, as under the auth card. */
+    size?: Extract<ButtonProps['size'], 'icon' | 'icon-sm'>
+    className?: string
 }
 
 const themes = ['light', 'dark', 'system'] as const
 
-const ThemeToggle = ({ variant = 'outline' }: Props) => {
+const ThemeToggle = ({
+    variant = 'outline',
+    size = 'icon',
+    className,
+}: Props) => {
     const { theme, setTheme } = useTheme()
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant={variant} size='icon'>
+                <Button variant={variant} size={size} className={className}>
                     <IconSun className='size-4 scale-100 rotate-0 transition-transform motion-reduce:transition-none dark:scale-0 dark:-rotate-90' />
                     <IconMoon className='absolute size-4 scale-0 rotate-90 transition-transform motion-reduce:transition-none dark:scale-100 dark:rotate-0' />
                     <span className='sr-only'>Theme</span>

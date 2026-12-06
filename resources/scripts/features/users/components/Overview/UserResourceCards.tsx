@@ -1,14 +1,8 @@
-import StatisticCard from '@/features/servers/components/client/Overview/StatisticCard.tsx'
 import type { UserResources } from '@/types/admin/user.ts'
-import {
-    IconCpu,
-    IconDatabase,
-    IconDeviceDesktopAnalytics,
-    IconServer,
-    IconWifi,
-} from '@tabler/icons-react'
 import byteSize from 'byte-size'
+import { ReactNode } from 'react'
 
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import LinearProgressBar from '@/components/ui/Progress/LinearProgressBar.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
@@ -16,135 +10,152 @@ interface Props {
     resources: UserResources | undefined
 }
 
-const format = (bytes: number) => {
-    const size = byteSize(bytes, { units: 'iec', precision: 1 })
+const sizeParts = (bytes: number) => {
+    const { value, unit } = byteSize(bytes, { units: 'iec', precision: 1 })
 
-    return `${size.value} ${size.unit}`
+    return { value, unit }
+}
+
+const formatBytes = (bytes: number) => {
+    const { value, unit } = sizeParts(bytes)
+
+    return `${value} ${unit}`
 }
 
 const countOf = (count: number, noun: string) =>
     `${count} ${noun}${count === 1 ? '' : 's'}`
 
-/** The figure, in the type the statistic row uses everywhere else. */
-const Value = ({ children }: { children: React.ReactNode }) => (
-    <span
-        className={'text-lg font-semibold tracking-tight @sm:text-xl @xl:text-2xl'}
-    >
-        {children}
-    </span>
-)
+/*
+ * Hairlines between the cells of a two-column grid of figures: left of the
+ * right-hand cells, above the second row. The same rules as the node
+ * overview's live figures.
+ */
+const quadrantRules = [
+    '[&>*:nth-child(2)]:shadow-[inset_1px_0_0_var(--hairline)]',
+    '[&>*:nth-child(3)]:shadow-[inset_0_1px_0_var(--hairline)]',
+    '[&>*:nth-child(4)]:shadow-[inset_1px_0_0_var(--hairline),inset_0_1px_0_var(--hairline)]',
+].join(' ')
 
-const Sub = ({ children }: { children: React.ReactNode }) => (
-    <span className={'text-muted-foreground block text-sm'}>{children}</span>
+/**
+ * One figure (Node board, Live resources): a 13px label, the value at the
+ * figure size with its unit set small after it, the total after that, and a
+ * meter under it when the value is a share of something.
+ */
+const Figure = ({
+    label,
+    value,
+    unit,
+    of,
+    meter,
+}: {
+    label: string
+    value: ReactNode
+    unit?: string
+    of?: string
+    meter?: ReactNode
+}) => (
+    <div className={'flex min-w-0 flex-col gap-2 px-4 pt-3 pb-3.5'}>
+        <span className={'text-hint text-muted-foreground'}>{label}</span>
+        <span className={'text-figure text-foreground tabular-nums'}>
+            {value}
+            {unit && (
+                <span
+                    className={
+                        'text-hint text-muted-foreground ml-[3px] font-normal tracking-normal'
+                    }
+                >
+                    {unit}
+                </span>
+            )}
+            {of && (
+                <span
+                    className={
+                        'text-hint text-muted-foreground ml-1.5 font-normal tracking-normal whitespace-nowrap'
+                    }
+                >
+                    {of}
+                </span>
+            )}
+        </span>
+        {meter}
+    </div>
 )
 
 /**
- * What one account is holding, as the same tiles the server overview uses.
+ * What one account holds across the fleet, as one tray of four figures.
  *
- * Allocation, not consumption: these are the limits written on the account's servers, which is the
- * figure an operator sizing a node or reading a support ticket is after. Live CPU and memory usage
- * belongs to a server, and lives on that server's own page.
+ * Allocation, not consumption: these are the limits written on the account's
+ * servers, which is the figure an operator sizing a node or reading a support
+ * ticket is after. Live usage belongs to a server, on that server's own page.
+ * The server count and its conditions are on the Servers tray beside this.
  */
 const UserResourceCards = ({ resources }: Props) => {
     if (!resources) {
         return (
-            <div
-                className={
-                    'grid grid-cols-2 gap-4 @2xl:grid-cols-3 @5xl:grid-cols-5'
-                }
-            >
-                {Array.from({ length: 5 }).map((_, index) => (
-                    <Skeleton key={index} className={'h-[7.5rem] w-full'} />
-                ))}
-            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Allocation</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className={'h-32 w-full'} />
+                </CardContent>
+            </Card>
         )
     }
 
-    const isUnmetered = resources.bandwidthLimit === null
+    const memory = sizeParts(resources.memory)
+    const disk = sizeParts(resources.disk)
+    const bandwidth = sizeParts(resources.bandwidthUsage)
+
+    // A server with no limit makes the summed allowance unlimited too, so the
+    // total reads Unmetered and there is no ratio to draw.
+    const limit = resources.bandwidthLimit
     const usedPercent =
-        resources.bandwidthLimit && resources.bandwidthLimit > 0
-            ? Math.min(
-                  (resources.bandwidthUsage / resources.bandwidthLimit) * 100,
-                  100
-              )
+        limit && limit > 0
+            ? Math.min((resources.bandwidthUsage / limit) * 100, 100)
             : 0
 
-    /*
-     * Suspension and an unfinished build are separate facts about a server and a server can be
-     * both, so they are listed rather than summed into one "not healthy" number.
-     */
-    const serverNotes = [
-        resources.suspendedCount > 0 && `${resources.suspendedCount} suspended`,
-        resources.unbuiltCount > 0 && `${resources.unbuiltCount} not built`,
-    ].filter(Boolean) as string[]
-
     return (
-        <div
-            className={'grid grid-cols-2 gap-4 @2xl:grid-cols-3 @5xl:grid-cols-5'}
-        >
-            <StatisticCard compact title={'Servers'} icon={IconServer}>
-                <p>
-                    <Value>{resources.serversCount}</Value>
-                    <Sub>
-                        {serverNotes.length > 0
-                            ? serverNotes.join(' · ')
-                            : resources.serversCount > 0
-                              ? 'all active'
-                              : 'none yet'}
-                    </Sub>
-                </p>
-            </StatisticCard>
-
-            <StatisticCard compact title={'vCPU'} icon={IconCpu}>
-                <p>
-                    <Value>{resources.cpu}</Value>
-                    <Sub>
-                        {resources.nodesCount > 0
-                            ? `allocated across ${countOf(resources.nodesCount, 'node')}`
-                            : 'allocated'}
-                    </Sub>
-                </p>
-            </StatisticCard>
-
-            <StatisticCard compact title={'Memory'} icon={IconDeviceDesktopAnalytics}>
-                <p>
-                    <Value>{format(resources.memory)}</Value>
-                    <Sub>allocated</Sub>
-                </p>
-            </StatisticCard>
-
-            <StatisticCard compact title={'Disk'} icon={IconDatabase}>
-                <p>
-                    <Value>{format(resources.disk)}</Value>
-                    <Sub>allocated</Sub>
-                </p>
-            </StatisticCard>
-
-            <StatisticCard
-                compact
-                title={'Bandwidth'}
-                icon={IconWifi}
-                className={'col-span-2 @2xl:col-span-1'}
-                meter={
-                    /* No ratio, no bar — an unmetered account is not a full one. */
-                    !isUnmetered && (
-                        <LinearProgressBar
-                            value={usedPercent}
-                            aria-label={`${usedPercent.toFixed(0)}% of the summed bandwidth allowance is used`}
-                        />
-                    )
-                }
+        <Card>
+            <CardHeader>
+                <CardTitle>Allocation</CardTitle>
+            </CardHeader>
+            <CardContent
+                variant={'flush'}
+                className={`grid grid-cols-2 overflow-hidden ${quadrantRules}`}
             >
-                <p>
-                    <Value>{format(resources.bandwidthUsage)}</Value>
-                    <Sub>
-                        {isUnmetered
-                            ? 'used · at least one server unmetered'
-                            : `of ${format(resources.bandwidthLimit ?? 0)} this period`}
-                    </Sub>
-                </p>
-            </StatisticCard>
-        </div>
+                <Figure
+                    label={'vCPU'}
+                    value={resources.cpu}
+                    of={
+                        resources.nodesCount > 0
+                            ? `on ${countOf(resources.nodesCount, 'node')}`
+                            : undefined
+                    }
+                />
+                <Figure
+                    label={'Memory'}
+                    value={memory.value}
+                    unit={memory.unit}
+                />
+                <Figure label={'Disk'} value={disk.value} unit={disk.unit} />
+                <Figure
+                    label={'Bandwidth this period'}
+                    value={bandwidth.value}
+                    unit={bandwidth.unit}
+                    of={limit === null ? 'Unmetered' : `/ ${formatBytes(limit)}`}
+                    meter={
+                        limit !== null && (
+                            <LinearProgressBar
+                                value={usedPercent}
+                                aria-label={`${usedPercent.toFixed(0)}% of the bandwidth allowance used`}
+                                indicatorClassName={'bg-chart-bandwidth'}
+                            />
+                        )
+                    }
+                />
+            </CardContent>
+        </Card>
     )
 }
 

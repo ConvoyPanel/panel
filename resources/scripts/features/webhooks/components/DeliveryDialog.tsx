@@ -21,9 +21,10 @@ interface Props {
     onRedeliver: (delivery: WebhookDelivery) => void
 }
 
+/** A fact about the delivery: the key muted, the value in ink (CardDetail's shape). */
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-    <div className={'flex items-baseline justify-between gap-4'}>
-        <dt className={'text-muted-foreground text-xs'}>{label}</dt>
+    <div className={'flex min-h-9 items-center justify-between gap-4'}>
+        <dt className={'text-muted-foreground'}>{label}</dt>
         <dd className={'min-w-0 truncate text-right tabular-nums'}>
             {children}
         </dd>
@@ -32,7 +33,9 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 const Block = ({ label, children }: { label: string; children: ReactNode }) => (
     <div className={'flex flex-col gap-1.5'}>
-        <span className={'text-muted-foreground text-xs'}>{label}</span>
+        <span className={'text-hint text-muted-foreground font-medium'}>
+            {label}
+        </span>
         {children}
     </div>
 )
@@ -40,14 +43,14 @@ const Block = ({ label, children }: { label: string; children: ReactNode }) => (
 const Code = ({ children }: { children: string }) => (
     <pre
         className={
-            'bg-muted max-h-72 overflow-auto rounded-md border p-3 font-mono text-xs break-all whitespace-pre-wrap'
+            'bg-tray rounded-card shadow-tray max-h-72 overflow-auto p-3 font-mono text-xs break-all whitespace-pre-wrap'
         }
     >
         {children}
     </pre>
 )
 
-const none = <span className={'text-muted-foreground'}>&mdash;</span>
+const none = <span className={'text-faint'}>None</span>
 
 const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
     // Held past close so the contents stay put through the exit animation.
@@ -63,12 +66,16 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                 {shown && (
                     <>
                         <ResponsiveDialogHeader>
-                            <ResponsiveDialogTitle className={'font-mono'}>
+                            <ResponsiveDialogTitle>
                                 {shown.event}
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                            <dl className={'flex flex-col gap-2'}>
+                            <dl
+                                className={
+                                    'flex flex-col [&>*+*]:shadow-[inset_0_1px_0_var(--hairline)]'
+                                }
+                            >
                                 <Row label={'Status'}>
                                     <DeliveryStatusBadge
                                         status={shown.status}
@@ -92,7 +99,7 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                             </dl>
                             {shown.error && (
                                 <Block label={'Error'}>
-                                    <p className={'text-destructive text-sm'}>
+                                    <p className={'text-danger-text'}>
                                         {shown.error}
                                     </p>
                                 </Block>
@@ -106,21 +113,13 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                                 {shown.responseBody ? (
                                     <Code>{shown.responseBody}</Code>
                                 ) : (
-                                    <span
-                                        className={
-                                            'text-muted-foreground text-sm'
-                                        }
-                                    >
-                                        None
-                                    </span>
+                                    none
                                 )}
                             </Block>
                         </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter className={'mt-4'}>
+                        <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
-                                render={
-                                    <Button variant={'outline'}>Close</Button>
-                                }
+                                render={<Button variant={'ghost'}>Close</Button>}
                             />
                             <Button
                                 disabled={shown.status === 'pending'}

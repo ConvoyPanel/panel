@@ -6,7 +6,6 @@ import {
 } from '@/features/account/oauth/api.ts'
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { cn } from '@/utils'
 import {
     type Icon,
     IconBrandGithub,
@@ -21,20 +20,11 @@ import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
+    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemMedia,
-    ItemTitle,
-} from '@/components/ui/Item'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -70,12 +60,12 @@ const OAuthConnectionsCard = () => {
         },
         onError: () =>
             toast.add({
-                title: 'Failed to disconnect provider',
+                title: "Couldn't disconnect the account",
                 type: 'error',
             }),
     })
 
-    // No providers configured on this install — don't render an empty card.
+    // No providers configured on this install: don't render an empty card.
     if (providers.length === 0) {
         return null
     }
@@ -85,8 +75,11 @@ const OAuthConnectionsCard = () => {
 
     const handleDisconnect = async (connection: OAuthConnection) => {
         const confirmed = await confirm({
-            title: `Disconnect ${connection.label}`,
-            description: `You will no longer be able to sign in with ${connection.label}. Make sure you can still access your account another way.`,
+            title: `Disconnect ${connection.label}?`,
+            description: `You won't be able to sign in with ${connection.label} anymore. Check that you can sign in another way first.`,
+            confirmText: 'Disconnect',
+            confirmButton: { variant: 'destructive' },
+            cancelButton: { variant: 'ghost' },
         })
         if (!confirmed) return
 
@@ -96,77 +89,85 @@ const OAuthConnectionsCard = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Connected Accounts</CardTitle>
-                <CardDescription>
-                    Sign in faster by connecting an external identity provider.
-                </CardDescription>
+                <CardTitle>Connected accounts</CardTitle>
             </CardHeader>
-            <CardContent
-                className={cn(
-                    (isLoading || isError) &&
-                        'grid min-h-[8rem] flex-1 place-items-center'
-                )}
-            >
-                {isError && !connections ? (
+            {isError && !connections ? (
+                <CardContent>
                     <CollectionErrorState onRetry={refetch} />
-                ) : isLoading || !connections ? (
-                    <Skeleton className={'h-24 w-full'} />
-                ) : (
-                    <ItemGroup className={'gap-3'}>
-                        {providers.map(provider => {
-                            const ProviderIcon =
-                                ICONS[provider.id] ?? IconPlugConnected
-                            const connection = connectionFor(provider.id)
+                </CardContent>
+            ) : (
+                <CardContent variant={'rows'}>
+                    {providers.map(provider => {
+                        const ProviderIcon =
+                            ICONS[provider.id] ?? IconPlugConnected
+                        const connection = connectionFor(provider.id)
 
-                            return (
-                                <Item
-                                    key={provider.id}
-                                    variant={'muted'}
-                                    size={'sm'}
+                        return (
+                            <CardRow key={provider.id}>
+                                <span
+                                    className={
+                                        'flex min-w-0 items-center gap-3'
+                                    }
                                 >
-                                    <ItemMedia variant={'icon'}>
+                                    <span
+                                        aria-hidden
+                                        className={
+                                            'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
+                                        }
+                                    >
                                         <ProviderIcon
-                                            className={'text-muted-foreground'}
+                                            className={'size-4'}
+                                            stroke={1.75}
                                         />
-                                    </ItemMedia>
-                                    <ItemContent>
-                                        <ItemTitle>{provider.label}</ItemTitle>
+                                    </span>
+                                    <span className={'flex min-w-0 flex-col'}>
+                                        <span
+                                            className={
+                                                'text-foreground font-medium'
+                                            }
+                                        >
+                                            {provider.label}
+                                        </span>
                                         {connection?.email && (
-                                            <ItemDescription>
-                                                {connection.email}
-                                            </ItemDescription>
-                                        )}
-                                    </ItemContent>
-                                    <ItemActions>
-                                        {connection ? (
-                                            <Button
-                                                variant={'outline'}
-                                                onClick={() =>
-                                                    handleDisconnect(connection)
+                                            <span
+                                                className={
+                                                    'text-hint text-muted-foreground truncate'
                                                 }
                                             >
-                                                Disconnect
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                variant={'outline'}
-                                                onClick={() => {
-                                                    window.location.href =
-                                                        oauthRedirectUrl(
-                                                            provider.id
-                                                        )
-                                                }}
-                                            >
-                                                Connect
-                                            </Button>
+                                                {connection.email}
+                                            </span>
                                         )}
-                                    </ItemActions>
-                                </Item>
-                            )
-                        })}
-                    </ItemGroup>
-                )}
-            </CardContent>
+                                    </span>
+                                </span>
+                                {isLoading || !connections ? (
+                                    <Skeleton className={'h-7 w-24'} />
+                                ) : connection ? (
+                                    <Button
+                                        variant={'destructiveOutline'}
+                                        size={'sm'}
+                                        onClick={() =>
+                                            handleDisconnect(connection)
+                                        }
+                                    >
+                                        Disconnect
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        variant={'outline'}
+                                        size={'sm'}
+                                        onClick={() => {
+                                            window.location.href =
+                                                oauthRedirectUrl(provider.id)
+                                        }}
+                                    >
+                                        Connect
+                                    </Button>
+                                )}
+                            </CardRow>
+                        )
+                    })}
+                </CardContent>
+            )}
         </Card>
     )
 }
