@@ -511,3 +511,251 @@
         }
     }
 }
+
+/*
+ * View transitions. Which elements take part, and which kind runs, is decided
+ * in lib/view-transitions.ts: it sets <html data-vt> and the `data-vt-name`
+ * attributes below around each snapshot. Nothing here is named permanently.
+ *
+ * Durations stay short on purpose. The page takes no clicks while a
+ * transition runs.
+ */
+[data-vt-name='page'] {
+    view-transition-name: page;
+}
+
+[data-vt-name='nav-highlight'] {
+    view-transition-name: nav-highlight;
+}
+
+/* A table whose rows are about to move (hooks/use-row-transition.ts). */
+[data-vt-rows] tbody > tr,
+[data-vt-rows] [role='list'] > * {
+    view-transition-name: match-element;
+    view-transition-class: vt-row;
+}
+
+@keyframes vt-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes vt-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes vt-rise-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes vt-in-below {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+@keyframes vt-in-above {
+    from {
+        opacity: 0;
+        transform: translateY(-14px);
+    }
+}
+
+@keyframes vt-out-up {
+    to {
+        opacity: 0;
+        transform: translateY(-14px);
+    }
+}
+
+@keyframes vt-out-down {
+    to {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+/* The surface a row grows into: the row's card going on to become the panel. */
+@keyframes vt-surface-open {
+    from {
+        background-color: var(--card);
+        box-shadow: var(--elevation-card);
+    }
+    70% {
+        box-shadow: var(--elevation-card);
+    }
+    to {
+        background-color: var(--panel);
+        box-shadow:
+            0 0 0 1px transparent,
+            0 1px 2px transparent;
+    }
+}
+
+@keyframes vt-surface-close {
+    from {
+        background-color: var(--panel);
+        box-shadow:
+            0 0 0 1px transparent,
+            0 1px 2px transparent;
+    }
+    30% {
+        box-shadow: var(--elevation-card);
+    }
+    to {
+        background-color: var(--card);
+        box-shadow: var(--elevation-card);
+    }
+}
+
+/* Everything that is not named crossfades in place. */
+html[data-vt]::view-transition-group(root) {
+    animation-duration: 160ms;
+}
+
+/*
+ * The sidebar's active slab travels to the new link. The slab is opaque and
+ * is drawn over the snapshot of the sidebar, so it is blended rather than
+ * painted: the labels it passes stay readable.
+ */
+::view-transition-group(nav-highlight) {
+    animation-duration: 260ms;
+    animation-timing-function: var(--ease-drawer);
+    mix-blend-mode: darken;
+}
+
+.dark::view-transition-group(nav-highlight) {
+    mix-blend-mode: lighten;
+}
+
+/*
+ * Route change. The group is held at the new page's box: a page that is a
+ * different height, or a window that scrolled back up, must not make the
+ * column travel.
+ */
+html:is(
+        [data-vt='slide-fwd'],
+        [data-vt='slide-back'],
+        [data-vt='rise']
+    )::view-transition-group(page) {
+    animation: none;
+}
+
+html[data-vt='rise']::view-transition-old(page) {
+    animation: vt-fade-out 90ms ease-out both;
+}
+
+html[data-vt='rise']::view-transition-new(page) {
+    animation: vt-rise-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both;
+}
+
+html[data-vt='slide-fwd']::view-transition-old(page) {
+    animation: vt-out-up 140ms ease-in both;
+}
+
+html[data-vt='slide-fwd']::view-transition-new(page) {
+    animation: vt-in-below 240ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both;
+}
+
+html[data-vt='slide-back']::view-transition-old(page) {
+    animation: vt-out-down 140ms ease-in both;
+}
+
+html[data-vt='slide-back']::view-transition-new(page) {
+    animation: vt-in-above 240ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both;
+}
+
+/*
+ * A table row opening into its page, and the page closing back into the row.
+ * One box grows from the row to the page column. Both snapshots keep their own
+ * size inside it and are clipped by it, so nothing is stretched: the page is
+ * uncovered as the box opens.
+ */
+html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-group(page) {
+    animation-duration: 320ms;
+    animation-timing-function: var(--ease-drawer);
+}
+
+html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-image-pair(
+        page
+    ) {
+    overflow: clip;
+    border-radius: var(--radius-card);
+}
+
+html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-old(page),
+html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-new(page) {
+    width: 100%;
+    height: 100%;
+    object-fit: none;
+    object-position: left top;
+}
+
+html[data-vt='expand']::view-transition-image-pair(page) {
+    animation: vt-surface-open 320ms var(--ease-drawer) both;
+}
+
+html[data-vt='expand']::view-transition-old(page) {
+    animation: vt-fade-out 120ms ease-out both;
+}
+
+html[data-vt='expand']::view-transition-new(page) {
+    animation: vt-fade-in 200ms ease-out 80ms both;
+}
+
+html[data-vt='collapse']::view-transition-image-pair(page) {
+    animation: vt-surface-close 320ms var(--ease-drawer) both;
+}
+
+html[data-vt='collapse']::view-transition-old(page) {
+    animation: vt-fade-out 140ms ease-out both;
+}
+
+html[data-vt='collapse']::view-transition-new(page) {
+    animation: vt-fade-in 180ms ease-out 140ms both;
+}
+
+/* Table rows: the ones that stay move, the rest fade. */
+html[data-vt='rows']::view-transition-group(.vt-row) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html[data-vt='rows']::view-transition-old(.vt-row):only-child {
+    animation: vt-fade-out 120ms ease-out both;
+}
+
+html[data-vt='rows']::view-transition-new(.vt-row):only-child {
+    animation: vt-fade-in 200ms ease-out 100ms both;
+}
+
+/*
+ * Theme switch: a crossfade of the whole page. Colour transitions are off
+ * while it is set up, or a button would be snapshotted halfway between its
+ * old colour and its new one.
+ */
+html[data-vt='theme']::view-transition-group(root) {
+    animation-duration: 200ms;
+}
+
+html[data-vt='theme'] *,
+html[data-vt='theme'] *::before,
+html[data-vt='theme'] *::after {
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*),
+    ::view-transition-image-pair(*) {
+        animation: none !important;
+    }
+}

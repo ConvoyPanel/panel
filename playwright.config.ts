@@ -49,6 +49,10 @@ export default defineConfig({
         ignoreHTTPSErrors: true,
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
+        // Route changes, table sorts and the theme switch are view transitions,
+        // and the page takes no clicks while one runs. They are off under
+        // reduced motion (lib/view-transitions.ts), so the suite runs that way.
+        contextOptions: { reducedMotion: 'reduce' },
         launchOptions: {
             args: [`--host-resolver-rules=${hostResolverRules}`],
         },
