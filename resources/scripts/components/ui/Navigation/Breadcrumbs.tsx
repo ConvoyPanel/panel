@@ -1,5 +1,6 @@
+import { IconChevronRight } from '@tabler/icons-react'
 import { Link, useRouterState } from '@tanstack/react-router'
-import React from 'react'
+import { Fragment } from 'react'
 
 import {
     Breadcrumb,
@@ -9,43 +10,93 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/Breadcrumb'
+import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
-const Breadcrumbs = () => {
-    const matches = useRouterState({
-        select: s => s.matches,
-    })
+interface Props {
+    nav: SidebarNav
+}
 
-    const breadcrumbs = matches
-        .filter(match => match.staticData?.title)
-        .map(match => {
-            return {
-                title: match.staticData.title as string,
-                path: match.pathname,
-            }
-        })
+interface Crumb {
+    title: string
+    path: string
+}
+
+const trim = (path: string) =>
+    path.length > 1 ? path.replace(/\/+$/, '') : path
+
+/**
+ * The trail of route titles, using each matched route's `staticData.title`.
+ *
+ * A workspace's layout route carries a title of its own ("Dashboard") so the
+ * document title has a section; the trail leaves it off once there is a page
+ * below it, so the admin server list reads "Servers", not "Dashboard > Servers".
+ *
+ * Inside a resource (a nav with a `context`), the trail is the resource's list,
+ * then its name, then whatever page below it has a title: "Nodes > pve-ams-02 >
+ * Storages". The resource's own overview adds nothing after the name.
+ */
+const Breadcrumbs = ({ nav }: Props) => {
+    const matches = useRouterState({ select: s => s.matches })
+
+    const titled: Crumb[] = []
+    for (const match of matches) {
+        const title = match.staticData?.title
+        if (!title) continue
+
+        const path = trim(match.pathname)
+        // An index route repeats its parent's path; keep the first title.
+        if (titled.at(-1)?.path === path) continue
+
+        titled.push({ title: title as string, path })
+    }
+
+    let crumbs: Crumb[]
+    const { back, context } = nav
+
+    if (context?.to) {
+        const root = trim(context.to)
+        crumbs = [
+            ...(back ? [{ title: back.label, path: back.to }] : []),
+            { title: context.title, path: root },
+            ...titled.filter(
+                crumb =>
+                    crumb.path.startsWith(`${root}/`) &&
+                    crumb.title !== 'Overview'
+            ),
+        ]
+    } else {
+        crumbs = titled.length > 1 ? titled.slice(1) : titled
+    }
 
     return (
-        <Breadcrumb className='hidden md:flex'>
-            <BreadcrumbList>
-                {breadcrumbs.map((breadcrumb, index) => (
-                    <React.Fragment key={breadcrumb.path}>
-                        <BreadcrumbItem>
-                            {index === breadcrumbs.length - 1 ? (
-                                <BreadcrumbPage>
-                                    {breadcrumb.title}
+        <Breadcrumb className='hidden min-w-0 md:flex'>
+            <BreadcrumbList className='text-muted-foreground flex-nowrap gap-2 sm:gap-2'>
+                {crumbs.map((crumb, index) => (
+                    <Fragment key={crumb.path}>
+                        <BreadcrumbItem className='min-w-0'>
+                            {index === crumbs.length - 1 ? (
+                                <BreadcrumbPage className='text-foreground truncate font-medium'>
+                                    {crumb.title}
                                 </BreadcrumbPage>
                             ) : (
-                                <BreadcrumbLink asChild>
-                                    <Link to={breadcrumb.path}>
-                                        {breadcrumb.title}
-                                    </Link>
+                                <BreadcrumbLink
+                                    asChild
+                                    className='focus-visible:shadow-focus truncate rounded-sm outline-none'
+                                >
+                                    <Link to={crumb.path}>{crumb.title}</Link>
                                 </BreadcrumbLink>
                             )}
                         </BreadcrumbItem>
-                        {index < breadcrumbs.length - 1 && (
-                            <BreadcrumbSeparator />
-                        )}
-                    </React.Fragment>
+                        {index < crumbs.length - 1 ? (
+                            <BreadcrumbSeparator className='text-placeholder'>
+                                <IconChevronRight
+                                    aria-hidden
+                                    className='size-3.5'
+                                    stroke={2}
+                                />
+                            </BreadcrumbSeparator>
+                        ) : null}
+                    </Fragment>
                 ))}
             </BreadcrumbList>
         </Breadcrumb>

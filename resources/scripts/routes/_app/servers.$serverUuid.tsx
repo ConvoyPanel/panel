@@ -1,59 +1,65 @@
+import { useUser } from '@/features/auth/api.ts'
+import {
+    preloadServer,
+    useAddresses,
+    useServer,
+} from '@/features/servers/detail/api.ts'
 import useTitle from '@/hooks/use-title.ts'
+import { AddressVersion } from '@/types/address.ts'
 import { processAxiosError } from '@/utils/http.ts'
 import {
-    IconChartBar,
-    IconCopy,
+    IconActivity,
+    IconArrowUpRight,
+    IconChartLine,
     IconDatabase,
     IconDisc,
     IconHistory,
     IconLayoutGrid,
     IconLock,
-    IconNetwork,
     IconRefresh,
     IconServer,
-    IconShieldCog,
-    IconShieldHalf,
+    IconShield,
     IconUsers,
+    IconWorld,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { Suspense, lazy } from 'react'
 
-import { useUser } from '@/features/auth/api.ts'
-import { useServer, preloadServer } from '@/features/servers/detail/api.ts'
-
 import AppLayout from '@/components/layouts/AppLayout.tsx'
-import Spinner from '@/components/ui/Spinner.tsx'
 
 import {
     type Route as NavRoute,
     SidebarNav,
 } from '@/components/ui/Navigation/Navigation.types.ts'
+import Spinner from '@/components/ui/Spinner.tsx'
 
 const InstallingServer = lazy(
     () =>
-        import(
-            '@/features/servers/components/client/Status/InstallingServer.tsx'
-        )
+        import('@/features/servers/components/client/Status/InstallingServer.tsx')
 )
 const SuspendedServer = lazy(
     () =>
-        import(
-            '@/features/servers/components/client/Status/SuspendedServer.tsx'
-        )
+        import('@/features/servers/components/client/Status/SuspendedServer.tsx')
 )
 const DeferredOSSelection = lazy(
     () =>
-        import(
-            '@/features/servers/components/client/Status/DeferredOSSelection.tsx'
-        )
+        import('@/features/servers/components/client/Status/DeferredOSSelection.tsx')
 )
-
 
 const ServerLayout = () => {
     const { serverUuid } = Route.useParams()
     const { data: server } = useServer(serverUuid)
     const { data: user } = useUser()
+    // The overview's address card reads the same query, so on the overview this
+    // costs nothing; elsewhere it is one cached request per server.
+    const { data: addresses } = useAddresses(serverUuid)
     useTitle(server?.name)
+
+    // The sidebar's identifying line: the first IPv4 address, else the first
+    // address, else the hostname until (or unless) there are any.
+    const primaryIp =
+        addresses?.find(address => address.version === AddressVersion.IPv4)
+            ?.ip ?? addresses?.[0]?.ip
 
     /*
      * A tab the account cannot open is left out rather than disabled. The owner and an operator
@@ -75,7 +81,9 @@ const ServerLayout = () => {
         back: { label: 'Servers', to: '/' },
         context: {
             title: server?.name ?? 'Server',
+            subtitle: primaryIp ?? server?.hostname,
             icon: IconServer,
+            to: `/servers/${serverUuid}`,
         },
         groups: [
             {
@@ -87,28 +95,28 @@ const ServerLayout = () => {
                         activeOptions: { exact: true },
                     },
                     ...only(can('statistics.read'), {
-                        icon: IconChartBar,
+                        icon: IconChartLine,
                         label: 'Graphs',
                         path: `/servers/${serverUuid}/graphs`,
                     }),
                     ...only(can('activity.read'), {
-                        icon: IconHistory,
+                        icon: IconActivity,
                         label: 'Activity',
                         path: `/servers/${serverUuid}/activity`,
                     }),
                 ],
             },
             {
-                label: 'Storage & Network',
+                label: 'Storage and network',
                 items: [
                     ...only(can('backup.read'), {
-                        icon: IconCopy,
+                        icon: IconHistory,
                         label: 'Backups',
                         path: `/servers/${serverUuid}/backups`,
                     }),
                     ...only(can('settings.media'), {
                         icon: IconDisc,
-                        label: 'ISO Library',
+                        label: 'ISO library',
                         path: `/servers/${serverUuid}/iso-library`,
                     }),
                     ...only(can('settings.boot-order', 'settings.reinstall'), {
@@ -117,12 +125,12 @@ const ServerLayout = () => {
                         path: `/servers/${serverUuid}/storage`,
                     }),
                     ...only(can('settings.network'), {
-                        icon: IconNetwork,
+                        icon: IconWorld,
                         label: 'Networking',
                         path: `/servers/${serverUuid}/networking`,
                     }),
                     ...only(can('firewall.read'), {
-                        icon: IconShieldHalf,
+                        icon: IconShield,
                         label: 'Firewall',
                         path: `/servers/${serverUuid}/firewall`,
                     }),
@@ -160,8 +168,8 @@ const ServerLayout = () => {
                           label: 'Admin',
                           items: [
                               {
-                                  icon: IconShieldCog,
-                                  label: 'Manage in Admin',
+                                  icon: IconArrowUpRight,
+                                  label: 'Manage in admin',
                                   path: `/admin/servers/${server.id}`,
                               },
                           ],

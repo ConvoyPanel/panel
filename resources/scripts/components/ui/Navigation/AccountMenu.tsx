@@ -6,7 +6,6 @@ import { cn } from '@/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 
-import { Button } from '@/components/ui/Button'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -44,21 +43,21 @@ const AccountMenu = () => {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button
-                    variant='outline'
-                    size='icon'
-                    className='overflow-hidden rounded-full p-0'
+                {/* The avatar is the button: a 32px circle with its tint's own
+                    colour as a 20% inner ring, no outline around it. */}
+                <button
+                    type='button'
+                    className='focus-visible:shadow-focus rounded-full outline-none'
                     aria-label={'Open account menu'}
                 >
-                    {/* Fills the button rather than sitting inside it: a
-                        picture inset from its own outline reads as a framed
-                        thumbnail, not as an avatar. */}
                     <UserAvatar
                         name={user?.name}
                         src={user?.avatarUrl}
-                        className={'size-full'}
+                        className={
+                            'size-8 text-sm ring-1 ring-current/20 ring-inset'
+                        }
                     />
-                </Button>
+                </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className={'w-60'}>
                 <DropdownMenuGroup>
@@ -98,7 +97,7 @@ const AccountMenu = () => {
                                     }
                                 >
                                     <span className='min-w-0 flex-1 truncate'>
-                                        Client Area
+                                        Client area
                                     </span>
                                     {!isAdminArea ? (
                                         <span className='text-muted-foreground ml-auto text-xs'>
@@ -121,7 +120,7 @@ const AccountMenu = () => {
                                     }
                                 >
                                     <span className='min-w-0 flex-1 truncate'>
-                                        Admin Console
+                                        Admin console
                                     </span>
                                     {isAdminArea ? (
                                         <span className='text-muted-foreground ml-auto text-xs'>

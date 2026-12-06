@@ -1,7 +1,6 @@
-import { IconSearch } from '@tabler/icons-react'
+import { IconCommand, IconSearch } from '@tabler/icons-react'
 import { Suspense, lazy, useEffect, useState } from 'react'
 
-import { Button } from '@/components/ui/Button'
 import type { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
 const NavSearchDialog = lazy(() => import('./NavSearchDialog.tsx'))
@@ -55,20 +54,32 @@ const NavSearch = ({ nav }: Props) => {
 
     return (
         <>
-            <Button
+            {/*
+             * The top bar's search: 220 by 32, white with the 20% edge, the
+             * secondary "Search" label and the shortcut in faint. A field-like
+             * trigger, not a Button: it opens the command palette. The ⌘ is
+             * an icon because Geist's latin subset maps U+2318 to a "no
+             * glyph" placeholder instead of leaving it to a fallback font.
+             */}
+            <button
                 type='button'
-                variant='outline'
+                aria-label='Search'
+                aria-keyshortcuts='Meta+K Control+K'
                 onClick={openSearch}
-                className='text-muted-foreground hidden h-9 w-44 justify-between px-3 md:inline-flex lg:w-56'
+                className='bg-background text-faint shadow-card focus-visible:shadow-focus hidden h-8 w-44 items-center gap-2 rounded-[7px] px-2.5 text-left outline-none md:flex lg:w-[220px]'
             >
-                <span className='flex min-w-0 items-center gap-2'>
-                    <IconSearch className='h-4 w-4 shrink-0' />
-                    <span className='truncate'>Search</span>
+                <IconSearch
+                    aria-hidden
+                    className='size-[15px] shrink-0'
+                    stroke={2}
+                />
+                <span className='text-muted-foreground min-w-0 flex-1 truncate'>
+                    Search
                 </span>
-                <kbd className='bg-muted text-muted-foreground rounded border px-1.5 py-0.5 text-[0.65rem] leading-none font-medium'>
-                    Ctrl K
+                <kbd className='text-hint flex items-center font-sans'>
+                    <IconCommand aria-hidden className='size-3' stroke={2} />K
                 </kbd>
-            </Button>
+            </button>
 
             {activated ? (
                 <Suspense fallback={null}>

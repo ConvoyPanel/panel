@@ -1,9 +1,8 @@
-import { IconLayoutSidebar } from '@tabler/icons-react'
+import { IconMenu2 } from '@tabler/icons-react'
 import { useState } from 'react'
 
-import Logo from '@/components/ui/Branding/Logo.tsx'
-import { Button } from '@/components/ui/Button'
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
+import BrandLink from '@/components/ui/Navigation/Sidebar/BrandLink.tsx'
 import SidebarContent from '@/components/ui/Navigation/Sidebar/SidebarContent.tsx'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/Sheet'
 
@@ -11,6 +10,11 @@ interface Props {
     nav: SidebarNav
 }
 
+/**
+ * Below `sm` the sidebar is a drawer from the left, opened from the top bar.
+ * Inside it is the same sidebar: mark, context block, groups, with the
+ * desktop sidebar's padding.
+ */
 const SidebarToggle = ({ nav }: Props) => {
     const [open, setOpen] = useState(false)
 
@@ -18,21 +22,32 @@ const SidebarToggle = ({ nav }: Props) => {
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
                 render={
-                    <Button size='icon' variant='outline' className='sm:hidden'>
-                        <IconLayoutSidebar className='h-5 w-5' />
-                        <span className='sr-only'>Toggle Menu</span>
-                    </Button>
+                    <button
+                        type='button'
+                        aria-label={'Open menu'}
+                        className='text-muted-foreground hover:text-foreground focus-visible:shadow-focus -ml-1.5 grid size-8 shrink-0 place-items-center rounded-[7px] outline-none sm:hidden'
+                    >
+                        <IconMenu2
+                            aria-hidden
+                            className='size-5'
+                            stroke={1.75}
+                        />
+                    </button>
                 }
             />
-            <SheetContent side='left' className='w-72 bg-sidebar sm:max-w-xs'>
-                <div className='mb-3 flex items-center gap-2 px-1'>
-                    <span className='grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground'>
-                        <Logo className='h-4 w-4' />
-                    </span>
-                    <span className='text-sm font-semibold'>Convoy</span>
-                </div>
-                <nav className='flex flex-col'>
-                    <SidebarContent nav={nav} onNavigate={() => setOpen(false)} />
+            <SheetContent
+                side='left'
+                className='bg-background flex w-64 max-w-[85vw] flex-col gap-4 border-r-0 px-2.5 pt-3.5 pb-2.5'
+            >
+                <BrandLink />
+                <nav
+                    aria-label={'Main'}
+                    className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1'
+                >
+                    <SidebarContent
+                        nav={nav}
+                        onNavigate={() => setOpen(false)}
+                    />
                 </nav>
             </SheetContent>
         </Sheet>
