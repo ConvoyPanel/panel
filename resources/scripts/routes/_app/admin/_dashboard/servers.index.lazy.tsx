@@ -3,12 +3,14 @@ import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
-import { Server } from '@/types/server.ts'
+import { DataTableFilterField } from '@/types/data-table.ts'
+import { Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
 import { IconAlertTriangle, IconPlus, IconServer } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
+import { Badge } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
@@ -31,8 +33,42 @@ import {
 } from '@/components/ui/Tooltip'
 import { Heading } from '@/components/ui/Typography'
 
+/** The admin dashboard's "Needs attention" links open the list on one of these. */
+const STATUS_FILTER: DataTableFilterField<Server> = {
+    id: 'status',
+    label: 'Status',
+    options: [
+        { label: 'Failed', value: 'failed' },
+        { label: 'Flagged', value: 'flagged' },
+        { label: 'Suspended', value: 'suspended' },
+        { label: 'Backup failed', value: 'backup_failed' },
+    ],
+}
+
+/**
+ * The lifecycle stage when it is not `ready`, and suspension, which is tracked
+ * apart from both lifecycle and power state. Same badges as the client's
+ * server list.
+ */
+const StatusBadges = ({ server }: { server: Server }) => (
+    <>
+        {server.lifecycle !== ServerLifecycle.Ready && (
+            <Badge variant='secondary' className='shrink-0 capitalize'>
+                {server.lifecycle.replace(/_/g, ' ')}
+            </Badge>
+        )}
+        {server.suspendedAt && (
+            <Badge variant='destructive' className='shrink-0'>
+                Suspended
+            </Badge>
+        )}
+    </>
+)
+
 const ServersIndex = () => {
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps } = useDataTable({
+        urlFilters: [STATUS_FILTER.id],
+    })
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
 
@@ -91,6 +127,22 @@ const ServersIndex = () => {
                 skeletonWidth: '4rem',
             },
         },
+        {
+            id: STATUS_FILTER.id,
+            header: 'Status',
+            cell: ({ row }) =>
+                row.original.lifecycle === ServerLifecycle.Ready &&
+                !row.original.suspendedAt ? (
+                    <span className='text-muted-foreground'>—</span>
+                ) : (
+                    <span className='flex items-center gap-1.5'>
+                        <StatusBadges server={row.original} />
+                    </span>
+                ),
+            meta: {
+                skeletonWidth: '4rem',
+            },
+        },
         actionsColumn<Server>(({ row }) => (
             <ServerPowerActions server={row.original} />
         )),
@@ -103,6 +155,7 @@ const ServersIndex = () => {
                 paginated
                 searchable
                 toolbar
+                filterFields={[STATUS_FILTER]}
                 enableRowSelection
                 data={data}
                 columns={columns}
@@ -178,6 +231,7 @@ const ServersIndex = () => {
                                     <PowerStateBadge
                                         state={server.powerState}
                                     />
+                                    <StatusBadges server={server} />
                                 </ItemTitle>
                                 <ItemDescription
                                     className={'block truncate text-nowrap'}

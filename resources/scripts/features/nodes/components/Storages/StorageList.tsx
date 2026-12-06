@@ -77,6 +77,10 @@ const qualifier = (
             : why.charAt(0).toUpperCase() + why.slice(1)
     }
 
+    if (view.committed > view.used) {
+        return `${fmt(view.committed)} committed — more than is written to disk`
+    }
+
     if (view.untracked) {
         return `${fmt(view.untracked)} untracked — on disk, but not Convoy's`
     }

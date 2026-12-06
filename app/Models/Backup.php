@@ -74,6 +74,12 @@ class Backup extends Model
             ->whereNotNull('completed_at');
     }
 
+    public function scopeFailed(Builder $query): void
+    {
+        $query->whereNotNull('error_code')
+            ->whereNotNull('completed_at');
+    }
+
     public function scopeRunning(Builder $query): void
     {
         $query->whereNull('completed_at');

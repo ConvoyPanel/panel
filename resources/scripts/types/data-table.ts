@@ -142,7 +142,12 @@ export interface DataTableProps<TData> extends Omit<
 }
 
 export interface DataTableFilterField<TData> {
-    id: Extract<keyof TData, string>
+    /**
+     * Sent as `filter[id]`. Must match a column id, which holds the filter
+     * state, but need not be a field of the row: a status filter can match on
+     * several fields at once.
+     */
+    id: Extract<keyof TData, string> | (string & {})
     label: string
     placeholder?: string
     options?: Option[]

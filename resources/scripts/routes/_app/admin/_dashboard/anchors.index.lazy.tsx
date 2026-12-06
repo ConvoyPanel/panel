@@ -14,6 +14,8 @@ import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 import { formatDistanceToNowStrict } from 'date-fns'
 
+import { queryClient } from '@/lib/query-client.ts'
+
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
@@ -28,7 +30,6 @@ import {
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
-import { queryClient } from '@/lib/query-client.ts'
 
 export const Route = createLazyFileRoute('/_app/admin/_dashboard/anchors/')({
     component: EnrollmentQueueIndex,
@@ -75,7 +76,10 @@ function EnrollmentQueueIndex() {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Could not turn this machine away'),
+                title: getApiErrorMessage(
+                    e,
+                    'Could not turn this machine away'
+                ),
                 type: 'error',
             }),
     })
@@ -156,9 +160,9 @@ function EnrollmentQueueIndex() {
                 emptyState={
                     <SimpleEmptyState
                         icon={IconTransform}
-                        title={'No machines waiting'}
+                        title={'No anchors'}
                         description={
-                            'Run the install command on a Proxmox host to enroll it.'
+                            'Nodes and relays appear here after you run the install command on them.'
                         }
                         action={
                             <Link

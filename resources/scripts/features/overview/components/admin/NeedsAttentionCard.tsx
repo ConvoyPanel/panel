@@ -7,7 +7,6 @@ import {
     IconDatabaseExclamation,
     IconDisc,
     IconNetwork,
-    IconPlayerPause,
     IconServerBolt,
     IconUserPlus,
 } from '@tabler/icons-react'
@@ -52,9 +51,19 @@ const iconWrapClass: Record<ItemTone, string> = {
     setup: 'bg-primary/10 text-primary',
 }
 
-const ActionLink = ({ to, children }: { to: string; children: ReactNode }) => (
+const ActionLink = ({
+    to,
+    status,
+    children,
+}: {
+    to: string
+    /** Opens the admin server list filtered to this status. */
+    status?: 'failed' | 'flagged' | 'backup_failed'
+    children: ReactNode
+}) => (
     <Link
         to={to}
+        search={status ? { status } : undefined}
         className='text-primary ml-auto shrink-0 text-sm font-semibold hover:underline'
     >
         {children}
@@ -105,7 +114,11 @@ const deriveAttention = (
             icon: IconAlertTriangle,
             title: `${num(summary.failedServers)} server${summary.failedServers === 1 ? '' : 's'} failed to install`,
             description: 'Review provisioning logs on the affected nodes.',
-            action: <ActionLink to='/admin/servers'>Review</ActionLink>,
+            action: (
+                <ActionLink to='/admin/servers' status='failed'>
+                    Review
+                </ActionLink>
+            ),
         })
     }
 
@@ -129,7 +142,11 @@ const deriveAttention = (
             title: `${num(servers.flagged)} server${servers.flagged === 1 ? '' : 's'} flagged`,
             description:
                 'Placement could not be reconciled automatically — a guest moved somewhere Convoy cannot follow.',
-            action: <ActionLink to='/admin/servers'>Review</ActionLink>,
+            action: (
+                <ActionLink to='/admin/servers' status='flagged'>
+                    Review
+                </ActionLink>
+            ),
         })
     }
 
@@ -140,7 +157,11 @@ const deriveAttention = (
             icon: IconDatabaseExclamation,
             title: `${num(backups.failed)} backup${backups.failed === 1 ? '' : 's'} failed`,
             description: 'Backups that did not complete successfully.',
-            action: <ActionLink to='/admin/servers'>View</ActionLink>,
+            action: (
+                <ActionLink to='/admin/servers' status='backup_failed'>
+                    View
+                </ActionLink>
+            ),
         })
     }
 
@@ -172,17 +193,8 @@ const deriveAttention = (
             })
         })
 
-    if (servers.suspended > 0) {
-        items.push({
-            id: 'suspended-servers',
-            tone: 'neutral',
-            icon: IconPlayerPause,
-            title: `${num(servers.suspended)} server${servers.suspended === 1 ? '' : 's'} suspended`,
-            description: 'Suspended servers are not running.',
-            action: <ActionLink to='/admin/servers'>View</ActionLink>,
-        })
-    }
-
+    // Suspension is deliberate, not a fault, so it stays out of this list. The
+    // lifecycle card already counts it.
     return items
 }
 

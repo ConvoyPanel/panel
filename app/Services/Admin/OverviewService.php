@@ -230,10 +230,8 @@ class OverviewService
 
     private function failedServers(Collection $lifecycles): int
     {
-        return (int) (
-            ($lifecycles[ServerLifecycle::INSTALL_FAILED->value] ?? 0)
-            + ($lifecycles[ServerLifecycle::DELETION_FAILED->value] ?? 0)
-        );
+        return (int) collect(ServerLifecycle::failed())
+            ->sum(fn (ServerLifecycle $lifecycle) => $lifecycles[$lifecycle->value] ?? 0);
     }
 
     /** @param  Collection<int, Node>  $nodes */
@@ -291,7 +289,7 @@ class OverviewService
             total: Backup::query()->count(),
             successful: Backup::query()->successful()->count(),
             pending: Backup::query()->whereNull('completed_at')->count(),
-            failed: Backup::query()->whereNotNull('completed_at')->whereNotNull('error_code')->count(),
+            failed: Backup::query()->failed()->count(),
         );
     }
 

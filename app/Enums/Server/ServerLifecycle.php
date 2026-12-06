@@ -24,6 +24,17 @@ enum ServerLifecycle: string
     case DELETING = 'deleting';
     case DELETION_FAILED = 'deletion_failed';
 
+    /**
+     * The stages the admin dashboard counts as failed servers. The admin server list's
+     * `failed` filter uses the same list, so the count and the rows it links to match.
+     *
+     * @return list<self>
+     */
+    public static function failed(): array
+    {
+        return [self::INSTALL_FAILED, self::DELETION_FAILED];
+    }
+
     public function isReady(): bool
     {
         return $this === self::READY;

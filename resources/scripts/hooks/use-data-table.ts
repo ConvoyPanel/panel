@@ -6,7 +6,13 @@ import {
     Updater,
     VisibilityState,
 } from '@tanstack/react-table'
-import { parseAsInteger, parseAsString, useQueryState } from 'nuqs'
+import {
+    parseAsArrayOf,
+    parseAsInteger,
+    parseAsString,
+    useQueryState,
+    useQueryStates,
+} from 'nuqs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { QueryBuilderParams } from '@/utils/http.ts'
@@ -19,6 +25,11 @@ interface UseDataTableOptions {
      * some (e.g. addresses) search a specific column. @default '*'
      */
     searchKey?: string
+    /**
+     * Column filters kept in the URL as `?<id>=a,b` instead of local state, so
+     * a link can open the list already filtered. @default []
+     */
+    urlFilters?: string[]
 }
 
 /**
@@ -36,6 +47,7 @@ interface UseDataTableOptions {
 const useDataTable = ({
     defaultPerPage = 20,
     searchKey = '*',
+    urlFilters = [],
 }: UseDataTableOptions = {}) => {
     const [query, setQuery] = useQueryState('query', { defaultValue: '' })
     const [debouncedQuery] = useDebouncedValue(query, 300)
@@ -46,7 +58,54 @@ const useDataTable = ({
     )
     const [sort, setSort] = useQueryState('sort', parseAsString.withDefault(''))
 
-    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+    // Keyed on the joined ids so a caller passing an array literal does not
+    // rebuild the parsers every render.
+    const urlFilterKey = urlFilters.join(',')
+    const urlFilterParsers = useMemo(
+        () =>
+            Object.fromEntries(
+                urlFilterKey
+                    .split(',')
+                    .filter(Boolean)
+                    .map(id => [
+                        id,
+                        parseAsArrayOf(parseAsString).withDefault([]),
+                    ])
+            ),
+        [urlFilterKey]
+    )
+    const [urlFilterValues, setUrlFilterValues] =
+        useQueryStates(urlFilterParsers)
+    const [localFilters, setLocalFilters] = useState<ColumnFiltersState>([])
+
+    const columnFilters = useMemo<ColumnFiltersState>(
+        () => [
+            ...localFilters,
+            ...Object.entries(urlFilterValues)
+                .filter(([, value]) => value.length > 0)
+                .map(([id, value]) => ({ id, value })),
+        ],
+        [localFilters, urlFilterValues]
+    )
+
+    const setColumnFilters = (updater: Updater<ColumnFiltersState>) => {
+        const next =
+            typeof updater === 'function' ? updater(columnFilters) : updater
+        setLocalFilters(next.filter(entry => !(entry.id in urlFilterParsers)))
+        void setUrlFilterValues(
+            Object.fromEntries(
+                Object.keys(urlFilterParsers).map(id => {
+                    const value = next.find(entry => entry.id === id)?.value
+                    return [
+                        id,
+                        Array.isArray(value) && value.length
+                            ? (value as string[])
+                            : null,
+                    ]
+                })
+            )
+        )
+    }
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
         {}
@@ -69,20 +128,23 @@ const useDataTable = ({
 
     // Reset to the first page (and drop the page-scoped selection) whenever the
     // result set changes shape.
-    const prev = useRef({ debouncedQuery, perPage, sort, columnFilters })
+    // Filters compare by value: the URL-backed ones come back as a new object
+    // whenever the URL changes, including on a page change.
+    const filterKey = JSON.stringify(columnFilters)
+    const prev = useRef({ debouncedQuery, perPage, sort, filterKey })
     useEffect(() => {
         const p = prev.current
         if (
             p.debouncedQuery !== debouncedQuery ||
             p.perPage !== perPage ||
             p.sort !== sort ||
-            p.columnFilters !== columnFilters
+            p.filterKey !== filterKey
         ) {
             void setPage(1)
             setRowSelection({})
         }
-        prev.current = { debouncedQuery, perPage, sort, columnFilters }
-    }, [debouncedQuery, perPage, sort, columnFilters, setPage])
+        prev.current = { debouncedQuery, perPage, sort, filterKey }
+    }, [debouncedQuery, perPage, sort, filterKey, setPage])
 
     const filters = useMemo(() => {
         const result: NonNullable<QueryBuilderParams['filters']> = {

@@ -1,8 +1,12 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerLifecycle;
 use App\Models\AuditLog;
+use App\Models\Backup;
+use App\Models\Server;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use Illuminate\Support\Facades\Cache;
@@ -240,4 +244,42 @@ it('records only the limits a build update changed', function () {
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_BUILD_UPDATED)->sole()->properties['changed'])
         ->toBe(['backup_count_limit']);
+
+it('filters the admin server list by status', function () {
+    [$owner, $_, $node, $failed] = createServerModel();
+    $failed->forceFill(['lifecycle' => ServerLifecycle::INSTALL_FAILED])->save();
+
+    $makeServer = fn (array $attributes = []) => Server::factory()->create([
+        'user_id' => $owner->id,
+        'node_id' => $node->id,
+        ...$attributes,
+    ]);
+
+    $healthy = $makeServer();
+    $suspended = $makeServer(['suspended_at' => now()]);
+    $flagged = $makeServer(['flagged_at' => now(), 'flag_reason' => 'Guest moved.']);
+    $backupFailed = $makeServer();
+    Backup::factory()->for($backupFailed)->create([
+        'storage_id' => $failed->storage_id,
+        'completed_at' => now(),
+        'error_code' => BackupErrorCode::cases()[0],
+    ]);
+    // A backup that finished cleanly does not put its server in the list.
+    Backup::factory()->for($healthy)->create([
+        'storage_id' => $failed->storage_id,
+        'completed_at' => now(),
+        'error_code' => null,
+    ]);
+
+    $admin = User::factory()->create(['root_admin' => true]);
+    $ids = fn (string $query) => collect(
+        $this->actingAs($admin)->getJson('/api/admin/servers?'.$query)->assertOk()->json('items'),
+    )->pluck('id')->sort()->values()->all();
+
+    expect($ids('filter[status]=failed'))->toBe([$failed->id])
+        ->and($ids('filter[status]=suspended'))->toBe([$suspended->id])
+        ->and($ids('filter[status]=flagged'))->toBe([$flagged->id])
+        ->and($ids('filter[status]=backup_failed'))->toBe([$backupFailed->id])
+        ->and($ids('filter[status]=suspended,flagged'))->toBe(collect([$suspended->id, $flagged->id])->sort()->values()->all())
+        ->and($ids('filter[status]=nonsense'))->toBe([]);
 });

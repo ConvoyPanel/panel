@@ -14,6 +14,7 @@ use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
 use App\Http\Requests\Admin\Servers\Settings\UpdateGeneralInfoRequest;
 use App\Http\Requests\Admin\Servers\StoreServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
+use App\Models\Backup;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -27,6 +28,7 @@ use App\Services\Servers\ServerSuspensionService;
 use App\Services\Servers\SubuserService;
 use App\Services\Servers\VmSyncService;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -61,6 +63,39 @@ class ServerController
                     AllowedFilter::exact('external_id'),
                     'name',
                     'hostname',
+                    /*
+                     * The admin dashboard's "Needs attention" links land here. Each token
+                     * matches the query that dashboard count uses, and several tokens OR
+                     * together like any other faceted filter.
+                     */
+                    AllowedFilter::callback('status', function (Builder $query, $value): void {
+                        $tokens = array_filter(
+                            (array) $value,
+                            fn ($token) => $token !== null && $token !== '',
+                        );
+
+                        if ($tokens === []) {
+                            return;
+                        }
+
+                        $query->where(function (Builder $outer) use ($tokens): void {
+                            foreach ($tokens as $token) {
+                                $outer->orWhere(function (Builder $inner) use ($token): void {
+                                    match ($token) {
+                                        'failed' => $inner->whereIn('lifecycle', ServerLifecycle::failed()),
+                                        'flagged' => $inner->whereNotNull('flagged_at'),
+                                        'suspended' => $inner->whereNotNull('suspended_at'),
+                                        'backup_failed' => $inner->whereIn(
+                                            'id',
+                                            Backup::query()->failed()->select('server_id'),
+                                        ),
+                                        // An unknown token matches nothing rather than widening the list.
+                                        default => $inner->whereRaw('1 = 0'),
+                                    };
+                                });
+                            }
+                        });
+                    }),
                 ],
             )
             ->paginate(min($request->query('per_page', 50), 100))->appends(
