@@ -5,6 +5,23 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Changed
+
+- Server passwords are set through cloud-init alone, on Linux and Windows. A password changed in a server's settings
+  applies the next time the server is started or restarted from Convoy, instead of straight away through the QEMU
+  guest agent.
+- Windows templates need their OS type set to a Windows version in Proxmox, and cloudbase-init configured with
+  `inject_user_password=true` and `first_logon_behaviour=no`. The password goes to the account named by `username` in
+  cloudbase-init's config, so set it to `Administrator` to keep the account Convoy used before. Nodes need
+  qemu-server 8.2.4 or later (Proxmox VE 8.2 and up). Coport's Windows Server templates are already set up this way.
+
+### Fixed
+
+- A Windows server built or reinstalled with a password gets that password.
+- A Windows server built or reinstalled with Start Server After Installing turned off stays off.
+
 ## v5.0.0
 
 Convoy 5 is released, with the same code as 5.0.0-beta.1. It is ready for production panels. The installer picks up

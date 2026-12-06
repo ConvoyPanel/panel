@@ -20,6 +20,7 @@ import TextareaForm from '@/components/elements/forms/TextareaForm'
 
 
 const AuthenticationCard = () => {
+    const { t } = useTranslation('server.settings')
     const { t: tStrings } = useTranslation('strings')
     const uuid = ServerContext.useStoreState(state => state.server.data!.uuid)
     const { clearFlashes, clearAndAddHttpError } = useFlashKey(
@@ -89,6 +90,9 @@ const AuthenticationCard = () => {
                             <FlashMessageRender
                                 byKey={`servers.${uuid}.settings.security.auth`}
                             />
+                            <p className='description-small'>
+                                {t('auth.description')}
+                            </p>
                             <SegmentedControl
                                 className='!w-full md:!w-auto'
                                 disabled={form.formState.isSubmitting}

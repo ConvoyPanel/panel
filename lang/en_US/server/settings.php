@@ -45,6 +45,7 @@ return [
     ],
     'auth' => [
         'title' => 'Authentication',
+        'description' => 'Changes apply the next time you start or restart the server from Convoy.',
     ],
     'hardware' => [
         'bandwidth_used' => 'Bandwidth Usage',

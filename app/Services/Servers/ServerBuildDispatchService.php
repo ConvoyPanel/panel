@@ -17,7 +17,6 @@ use Convoy\Jobs\Server\WaitUntilVmIsDeletedJob;
 use Convoy\Models\Server;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class ServerBuildDispatchService
 {
@@ -97,26 +96,14 @@ class ServerBuildDispatchService
                 new SyncBuildJob($deployment->server->id),
             ];
 
-        // Adopting an existing VM has no template; treat it as not Windows.
-        if (Str::contains(Str::lower($deployment->template?->name ?? ''), 'windows')) {
-            $jobs = [
-                ...$jobs,
-                new SendPowerCommandJob($deployment->server->id, PowerAction::START),
-                new MonitorStateJob($deployment->server->id, State::RUNNING),
-            ];
+        // Before the first start: Proxmox writes the cloud-init drive, password
+        // included, as the VM starts.
+        if (! empty($deployment->account_password)) {
+            $jobs[] = new UpdatePasswordJob($deployment->server->id, $deployment->account_password);
+        }
 
-            if (! empty($deployment->account_password)) {
-                $jobs[] = new UpdatePasswordJob($deployment->server->id, $deployment->account_password);
-            }
-        } else {
-            // For non-Windows, update password first if provided
-            if (! empty($deployment->account_password)) {
-                $jobs[] = new UpdatePasswordJob($deployment->server->id, $deployment->account_password);
-            }
-            // Then power on if user wants to start on completion
-            if ($deployment->start_on_completion) {
-                $jobs[] = new SendPowerCommandJob($deployment->server->id, PowerAction::START);
-            }
+        if ($deployment->start_on_completion) {
+            $jobs[] = new SendPowerCommandJob($deployment->server->id, PowerAction::START);
         }
 
         // Final callback to clear the status
