@@ -6,6 +6,7 @@ use App\Data\Image\ImageVersionData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Images\ImageVersionRequest;
+use App\Http\Requests\Admin\Images\UpdateImageVersionRequest;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ImageVersion;
@@ -55,12 +56,12 @@ class ImageVersionController
      * every server already pointing here. A corrected build is a new version.
      */
     public function update(
-        ImageVersionRequest $request,
+        UpdateImageVersionRequest $request,
         ImageGroup $imageGroup,
         ImageDefinition $imageDefinition,
         ImageVersion $imageVersion,
     ) {
-        $imageVersion->update($request->safe()->only('is_active'));
+        $imageVersion->update(['is_active' => $request->boolean('is_active')]);
 
         Audit::record(
             AuditEvent::ADMIN_IMAGE_VERSION_UPDATED,

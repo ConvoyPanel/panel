@@ -1,14 +1,14 @@
 import { rawDataToServerResources } from '@/features/servers/transforms'
 import type { Deployment, DeploymentStep } from '@/features/servers/types'
 import { Address } from '@/types/address.ts'
+import type { ImageDefinition } from '@/types/image'
+import { ImageGroup } from '@/types/image.ts'
 import type {
     Server,
     ServerResources,
     ServerStateData,
     ServerTimepointData,
 } from '@/types/server'
-import type { ImageDefinition } from '@/types/image'
-import { ImageGroup } from '@/types/image.ts'
 import AddressController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ResourceController'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
@@ -26,11 +26,11 @@ import { z } from 'zod'
 import { type DataResponse, apiFetch } from '@/lib/api'
 import { queryClient } from '@/lib/query-client.ts'
 import { rawDataToAddress } from '@/lib/transformers/address.ts'
+import { rawDataToImageGroup } from '@/lib/transformers/image.ts'
 import {
     rawDataToServer,
     rawDataToServerTimepointData,
 } from '@/lib/transformers/server.ts'
-import { rawDataToImageGroup } from '@/lib/transformers/image.ts'
 
 export type TimeRange = 'hour' | 'day' | 'week' | 'month' | 'year'
 export type ConsolidatorFn = 'AVERAGE' | 'MAX'
@@ -38,6 +38,8 @@ export type PowerAction = 'start' | 'shutdown' | 'kill' | 'restart'
 
 export interface ReinstallServerRequest {
     imageUuid: string
+    /** Null for the newest build, which is what nearly everyone wants. */
+    imageVersionUuid?: string | null
     accountPassword?: string
     shouldStartOnCompletion?: boolean
     /** By field key, for the image's provisioners. */
@@ -53,10 +55,10 @@ export interface ReinstallServerRequest {
  */
 export const reinstallServerSchema = z
     .object({
-        imageGroupUuid: z
-            .string()
-            .min(1, 'Please select an operating system'),
+        imageGroupUuid: z.string().min(1, 'Please select an operating system'),
         imageUuid: z.string().min(1, 'Please select a version'),
+        /** A build uuid, or NEWEST_BUILD (see BuildField). */
+        imageVersionUuid: z.string(),
         accountPassword: z
             .string()
             .min(8, 'Password must be at least 8 characters')
@@ -177,9 +179,7 @@ export const getServerDeployment = async (
         shouldStartOnCompletion: data.shouldStartOnCompletion,
         requestedAt: new Date(data.requestedAt),
         completedAt: data.completedAt ? new Date(data.completedAt) : null,
-        image: imageData
-            ? (imageData as ImageDefinition)
-            : undefined,
+        image: imageData ? (imageData as ImageDefinition) : undefined,
         steps,
     }
 }
@@ -332,6 +332,7 @@ export const reinstallServer = async (
     await apiFetch(SettingsController.reinstall(uuid), {
         body: {
             image_uuid: data.imageUuid,
+            image_version_uuid: data.imageVersionUuid ?? null,
             account_password: data.accountPassword,
             should_start_on_completion: data.shouldStartOnCompletion,
             provisioner_fields: data.provisionerFields,

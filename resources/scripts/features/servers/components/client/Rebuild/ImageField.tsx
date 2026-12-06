@@ -45,10 +45,7 @@ const ImageField = ({ group }: Props) => {
                             }
                         >
                             {definitions.map(image => (
-                                <ImageCard
-                                    key={image.uuid}
-                                    image={image}
-                                />
+                                <ImageCard key={image.uuid} image={image} />
                             ))}
                         </RadioGroup>
                     </FormControl>

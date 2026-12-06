@@ -62,6 +62,9 @@ class ReinstallServerRequest extends BaseApiRequest
                 new ImageFitsStorage,
                 new ProvisionersCanRunOn,
             ],
+            // Left out, the server gets the newest build. Picking an older
+            // one is an advanced option on the rebuild form.
+            'image_version_uuid' => ['sometimes', 'nullable', 'string'],
             // Either a password or SSH keys gets the rebuilt server a way in.
             'account_password' => ['required_without:ssh_keys', 'nullable', 'string', 'min:8', 'max:191'],
             'should_start_on_completion' => 'present|boolean',
@@ -127,6 +130,10 @@ class ReinstallServerRequest extends BaseApiRequest
                 // guessed uuid away from anyone.
                 if ($image && ($image->is_admin_only || $image->group->is_admin_only) && ! $this->user()->isAdmin()) {
                     $validator->errors()->add('image_uuid', 'You are not authorized to use this image.');
+                }
+
+                if ($image && $this->filled('image_version_uuid') && ! $image->offeredVersion($this->input('image_version_uuid'))) {
+                    $validator->errors()->add('image_version_uuid', 'This build isn’t available. Choose another.');
                 }
             },
         ];

@@ -1,9 +1,9 @@
+import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
 import DiskUploadField from '@/features/images/uploads/DiskUploadField'
 import { UploadedDisk } from '@/features/images/uploads/api'
 import {
     createImageVersion,
     deleteImageVersion,
-    imageVersionQueries,
     imageVersionSchema,
     setImageVersionActive,
     useImageVersions,
@@ -113,9 +113,11 @@ const ImageVersionsSheet = ({
         defaultValues: { version: '', isActive: true, disks: [] },
     })
 
+    // The group's image list carries each image's current version, so it is
+    // refreshed with the versions (whose key sits under it).
     const refresh = () =>
         queryClient.invalidateQueries({
-            queryKey: imageVersionQueries.all(imageGroup.uuid, image.uuid),
+            queryKey: imageDefinitionQueries.all(imageGroup.uuid),
         })
 
     const patch = (index: number, values: Partial<DiskDraft>) =>
@@ -193,13 +195,22 @@ const ImageVersionsSheet = ({
                                         key={version.uuid}
                                         version={version}
                                         onToggle={async () => {
-                                            await setImageVersionActive(
-                                                imageGroup.uuid,
-                                                image.uuid,
-                                                version.uuid,
-                                                !version.isActive
-                                            )
-                                            await refresh()
+                                            try {
+                                                await setImageVersionActive(
+                                                    imageGroup.uuid,
+                                                    image.uuid,
+                                                    version.uuid,
+                                                    !version.isActive
+                                                )
+                                                await refresh()
+                                            } catch {
+                                                toast.add({
+                                                    title: version.isActive
+                                                        ? 'Couldn’t retire the version.'
+                                                        : 'Couldn’t restore the version.',
+                                                    type: 'error',
+                                                })
+                                            }
                                         }}
                                         onDelete={async () => {
                                             try {
@@ -236,7 +247,10 @@ const ImageVersionsSheet = ({
                             />
                             <CheckboxForm
                                 name={'isActive'}
-                                label={'Offer to new servers'}
+                                label={'Use for new servers'}
+                                description={
+                                    'New servers and reinstalls get the highest version that isn’t retired. Leave this off to publish it retired.'
+                                }
                             />
 
                             {disks.map((disk, index) => (
@@ -306,13 +320,19 @@ const VersionRow = ({
     const [confirming, setConfirming] = useState(false)
     const [busy, setBusy] = useState(false)
 
-    // A catalogue image has no version of its own, so the number is the
-    // panel's count of the builds it holds. "Build 2" keeps it from reading
-    // as a release the publisher named.
+    // A catalogue publishes no version, only when it built the image, so a
+    // catalogue build is named by that date. The panel's own build count
+    // means nothing outside this panel.
+    const builtOn =
+        version.source === ImageSource.REGISTRY && version.builtAt
+            ? format(new Date(version.builtAt), 'd MMM yyyy')
+            : null
     const label =
-        version.source === ImageSource.REGISTRY
-            ? `Build ${version.version}`
-            : version.version
+        version.source !== ImageSource.REGISTRY
+            ? version.version
+            : builtOn
+              ? `Built ${builtOn}`
+              : 'Undated build'
 
     if (confirming) {
         return (
@@ -322,7 +342,9 @@ const VersionRow = ({
                 }
             >
                 <p className={'text-foreground min-w-0 flex-1 font-medium'}>
-                    Delete {label}?
+                    {builtOn
+                        ? `Delete the build from ${builtOn}?`
+                        : `Delete ${label}?`}
                 </p>
                 <div className={'flex gap-2'}>
                     <Button
@@ -370,8 +392,6 @@ const VersionRow = ({
                     }
                 >
                     {[
-                        version.builtAt &&
-                            `Built ${format(new Date(version.builtAt), 'd MMM yyyy')}`,
                         `${formatBytes(version.size)} to transfer`,
                         `${formatBytes(version.minimumDisk)} provisioned`,
                     ]

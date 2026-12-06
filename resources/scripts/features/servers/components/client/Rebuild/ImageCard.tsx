@@ -24,9 +24,7 @@ const ImageCard = ({ image }: Props) => {
                 <FieldContent>
                     <FieldTitle>{image.name}</FieldTitle>
                     {image.description && (
-                        <FieldDescription>
-                            {image.description}
-                        </FieldDescription>
+                        <FieldDescription>{image.description}</FieldDescription>
                     )}
                 </FieldContent>
             </Field>
