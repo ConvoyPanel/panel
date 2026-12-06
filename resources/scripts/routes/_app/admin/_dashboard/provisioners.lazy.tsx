@@ -7,18 +7,25 @@ import ProvisionerFormDialog, {
     type ProvisionerDialogTarget,
 } from '@/features/provisioners/components/ProvisionerFormDialog.tsx'
 import type { Provisioner } from '@/features/provisioners/types.ts'
-import { IconPlus, IconTerminal2 } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
-import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
+import {
+    CollectionErrorState,
+    SimpleEmptyState,
+} from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
@@ -29,21 +36,26 @@ const countOf = (count: number, noun: string) =>
     `${count} ${noun}${count === 1 ? '' : 's'}`
 
 const Provisioners = () => {
-    const { data: provisioners, isLoading } = useProvisioners()
+    const {
+        data: provisioners,
+        isLoading,
+        isError,
+        refetch,
+    } = useProvisioners()
     const [target, setTarget] = useState<ProvisionerDialogTarget | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
     const { mutate: remove } = useDeleteProvisionerMutation()
 
     const confirmAndDelete = async (provisioner: Provisioner) => {
         const confirmed = await confirm({
-            title: 'Delete provisioner',
+            title: `Delete ${provisioner.name}?`,
             description:
                 provisioner.imageCount > 0
-                    ? `${provisioner.name} runs on ${countOf(provisioner.imageCount, 'image')}. Deleting it removes it from them. Servers already waiting on it still run it.`
-                    : `Delete ${provisioner.name}? This cannot be undone.`,
-            confirmText: 'Delete',
-            cancelText: 'Cancel',
+                    ? `Deleting this provisioner removes it from ${countOf(provisioner.imageCount, 'image')}. Servers already being built still run it. This can’t be undone.`
+                    : 'Deleting this provisioner removes its script and fields. This can’t be undone.',
+            confirmText: 'Delete provisioner',
             confirmButton: { variant: 'destructive' },
+            cancelButton: { variant: 'ghost' },
         })
 
         if (!confirmed) return
@@ -57,48 +69,53 @@ const Provisioners = () => {
             },
             onError: () =>
                 toast.add({
-                    title: 'Failed to delete provisioner',
+                    title: 'Couldn’t delete the provisioner.',
                     type: 'error',
                 }),
         })
     }
 
+    const edit = (provisioner: Provisioner) =>
+        setTarget({ mode: 'edit', provisioner })
+
     const columns: CardTableColumn<Provisioner>[] = [
         {
             key: 'name',
-            header: 'Provisioner',
-            fill: true,
+            header: 'Name',
             cell: provisioner => (
-                <div className={'flex min-w-0 flex-col'}>
-                    <button
-                        type={'button'}
-                        className={
-                            'truncate text-left font-medium hover:underline'
-                        }
-                        onClick={() => setTarget({ mode: 'edit', provisioner })}
-                    >
-                        {provisioner.name}
-                    </button>
-                    {provisioner.description && (
-                        <p className={'text-muted-foreground truncate text-xs'}>
-                            {provisioner.description}
-                        </p>
-                    )}
-                </div>
+                <button
+                    type={'button'}
+                    className={
+                        'text-foreground block max-w-[16rem] truncate text-left font-medium underline-offset-4 hover:underline'
+                    }
+                    onClick={() => edit(provisioner)}
+                >
+                    {provisioner.name}
+                </button>
+            ),
+        },
+        {
+            key: 'description',
+            header: 'Description',
+            fill: true,
+            className: 'text-muted-foreground',
+            cell: provisioner => (
+                <span className={'block max-w-[28rem] truncate'}>
+                    {provisioner.description}
+                </span>
             ),
         },
         {
             key: 'fields',
             header: 'Fields',
-            className: 'whitespace-nowrap',
             cell: provisioner =>
                 provisioner.fields.length === 0 ? (
-                    <span className={'text-muted-foreground text-sm'}>
-                        None
-                    </span>
+                    <span className={'text-muted-foreground'}>None</span>
                 ) : (
-                    <span className={'font-mono text-sm'}>
-                        {provisioner.fields.map(field => field.key).join(', ')}
+                    <span className={'flex flex-wrap gap-1'}>
+                        {provisioner.fields.map(field => (
+                            <Tag key={field.key}>{field.key}</Tag>
+                        ))}
                     </span>
                 ),
         },
@@ -106,6 +123,7 @@ const Provisioners = () => {
             key: 'images',
             header: 'Images',
             align: 'right',
+            className: 'tabular-nums',
             cell: provisioner => provisioner.imageCount,
         },
         {
@@ -113,11 +131,10 @@ const Provisioners = () => {
             align: 'right',
             cell: provisioner => (
                 <Actions>
-                    <DropdownMenuItem
-                        onClick={() => setTarget({ mode: 'edit', provisioner })}
-                    >
+                    <DropdownMenuItem onClick={() => edit(provisioner)}>
                         Edit
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndDelete(provisioner)}
@@ -135,37 +152,48 @@ const Provisioners = () => {
         </Button>
     )
 
+    const dialog = (
+        <ProvisionerFormDialog target={target} close={() => setTarget(null)} />
+    )
+
+    // None at all: the empty state is the page (Empty board).
+    if (provisioners && provisioners.length === 0) {
+        return (
+            <>
+                <SimpleEmptyState
+                    page
+                    title={'No provisioners'}
+                    description={'Add a script, then attach it to an image.'}
+                    action={addButton}
+                />
+                {dialog}
+            </>
+        )
+    }
+
     return (
         <>
             <Heading>Provisioners</Heading>
             <PageToolbar actions={addButton} />
-            {isLoading ? (
-                <Skeleton className={'h-64'} />
+            {isError && !provisioners ? (
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
+                </Card>
+            ) : isLoading || !provisioners ? (
+                <Skeleton className={'h-48 rounded-[12px]'} />
             ) : (
                 <Card>
                     <CardTable
                         caption={'Provisioners'}
-                        rows={provisioners ?? []}
+                        rows={provisioners}
                         rowKey={provisioner => provisioner.uuid}
                         columns={columns}
-                        empty={
-                            <SimpleEmptyState
-                                icon={IconTerminal2}
-                                title={'No provisioners'}
-                                description={
-                                    'Add a script, then attach it to an image.'
-                                }
-                                action={addButton}
-                            />
-                        }
                     />
                 </Card>
             )}
-
-            <ProvisionerFormDialog
-                target={target}
-                close={() => setTarget(null)}
-            />
+            {dialog}
         </>
     )
 }

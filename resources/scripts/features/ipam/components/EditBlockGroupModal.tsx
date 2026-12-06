@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
@@ -81,7 +82,7 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
             toast.add({ title: 'Block group updated', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({ title: "Couldn't save changes", type: 'error' })
             throw e
         }
     }
@@ -91,22 +92,24 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Editing {blockGroup?.name}
+                        Edit block group
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm name={'name'} label={'Name'} />
-                            <TextareaForm
-                                name={'description'}
-                                label={'Description'}
-                            />
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <InputForm name={'name'} label={'Name'} />
+                                <TextareaForm
+                                    name={'description'}
+                                    label={'Description'}
+                                />
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

@@ -110,6 +110,7 @@ const DataTable = <TData,>({
     emptyState,
     filteredEmptyState,
     mobileRow,
+    notice,
     ...props
 }: DataTableProps<TData>) => {
     const [query, setQuery] = useControllableState({
@@ -355,6 +356,7 @@ const DataTable = <TData,>({
                 </div>
             )}
             <Card>
+                {notice}
                 <div
                     className={cn(
                         'flex min-w-0 flex-col',

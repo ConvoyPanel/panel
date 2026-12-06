@@ -47,20 +47,16 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
             toast.add({ title: 'Block group deleted', type: 'success' })
             close()
         } catch (e) {
-            // Check if it's an Axios error with a response
-            if (e instanceof AxiosError && e.response) {
-                // For authorization failures (403 Forbidden)
-                if (e.response.status === 403) {
-                    // If there's a specific message about servers being attached
-                    const message =
-                        e.response.data.message || 'Deletion not authorized'
-                    toast.add({ title: message, type: 'error' })
-                } else {
-                    toast.add({ title: 'Deletion failed', type: 'error' })
-                }
-            } else {
-                toast.add({ title: 'Deletion failed', type: 'error' })
-            }
+            // A 403 carries the policy's reason, such as addresses still
+            // assigned to servers.
+            const message =
+                e instanceof AxiosError && e.response?.status === 403
+                    ? e.response.data.message
+                    : undefined
+            toast.add({
+                title: message || "Couldn't delete the block group",
+                type: 'error',
+            })
 
             throw e
         }
@@ -71,16 +67,16 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {blockGroup?.name}
+                        Delete {blockGroup?.name}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Are you sure you want to delete this block group? This
-                        action cannot be undone.
+                        Deleting this block group also deletes its blocks and
+                        their addresses. This can't be undone.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <ResponsiveDialogFooter className={'mt-4'}>
+                <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'outline'}>Cancel</Button>}
+                        render={<Button variant={'ghost'}>Cancel</Button>}
                     />
                     <Button
                         autoFocus

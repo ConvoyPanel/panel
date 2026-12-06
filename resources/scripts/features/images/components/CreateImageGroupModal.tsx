@@ -60,12 +60,15 @@ const CreateImageGroupModal = () => {
             form.reset()
             setOpen(false)
             toast.add({
-                title: 'Image group created',
+                title: 'Image group added',
                 type: 'success',
             })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({
+                title: 'Couldn’t save the image group.',
+                type: 'error',
+            })
             throw e
         }
     }
@@ -82,7 +85,7 @@ const CreateImageGroupModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        New image group
+                        Add image group
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -92,23 +95,19 @@ const CreateImageGroupModal = () => {
                             <TextareaForm
                                 name={'description'}
                                 label={'Description'}
-                                description={
-                                    'This is visible to non-admins too.'
-                                }
+                                description={'Customers see this.'}
                             />
                             <ImageIconSelect />
                             <CheckboxForm
                                 name={'isAdminOnly'}
                                 label={'Admin only'}
-                                description={
-                                    'If checked, this image group will only be accessible to admin users.'
-                                }
+                                description={'Hidden from customers.'}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }

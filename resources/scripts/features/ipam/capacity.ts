@@ -104,15 +104,15 @@ export const addressCapacity = (
  * a bar here and a badge there.
  */
 export const addressCapacityReason = (view: AddressCapacityView): string =>
-    view.isSparse ? 'sparse · minted on demand' : 'no addresses generated'
+    view.isSparse ? 'On demand' : 'Not generated'
 
 /**
- * The "in use" cell: taken against what can ever be handed out.
+ * The "in use" figure: taken against what can ever be handed out.
  *
  * A sparse block has no denominator, so it states the count on its own rather than inventing a
  * total to divide by.
  */
 export const addressInUseLabel = (view: AddressCapacityView): string =>
     view.usable === null
-        ? `${view.inUse.toLocaleString()} assigned`
-        : `${view.inUse.toLocaleString()} / ${view.usable.toLocaleString()}`
+        ? `${view.inUse.toLocaleString()} in use`
+        : `${view.inUse.toLocaleString()} of ${view.usable.toLocaleString()}`

@@ -10,6 +10,7 @@ import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
 
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/components/ui/Toast'
 
@@ -32,18 +33,36 @@ interface Props {
     mutate: Mutator<PaginatedAddresses>
 }
 
-const VERBS: Record<AddressBulkAction, { done: string; none: string }> = {
-    reserve: { done: 'reserved', none: 'None of those could be reserved' },
-    release: { done: 'released', none: 'None of those could be released' },
-    delete: { done: 'deleted', none: 'None of those could be deleted' },
+const VERBS: Record<
+    AddressBulkAction,
+    { verb: string; done: string; none: string }
+> = {
+    reserve: {
+        verb: 'reserve',
+        done: 'reserved',
+        none: 'None of those could be reserved',
+    },
+    release: {
+        verb: 'release',
+        done: 'released',
+        none: 'None of those could be released',
+    },
+    delete: {
+        verb: 'delete',
+        done: 'deleted',
+        none: 'None of those could be deleted',
+    },
 }
 
+const plural = (count: number) => (count === 1 ? 'address' : 'addresses')
+
+// Bulk delete leaves assigned addresses alone.
+const isDeletable = (entry: AddressSelection) => entry.kind !== 'assigned'
+
 /**
- * The buttons inside the table's selection bar.
- *
- * Reserving a run of infrastructure addresses used to be one trip through a row menu per address —
- * and one audit entry per address. Which buttons appear follows the selection: there is no point
- * offering Release when nothing selected is held.
+ * The buttons inside the table's selection bar and the map's footer. Which
+ * buttons appear follows the selection: there is no point offering Release
+ * when nothing selected is held.
  */
 const AddressBulkActions = ({
     selection,
@@ -51,6 +70,8 @@ const AddressBulkActions = ({
     addressBlockId,
     mutate,
 }: Props) => {
+    const confirm = useConfirmationStore(state => state.confirm)
+
     const { mutate: run, isPending } = useMutation({
         mutationFn: ({ action }: { action: AddressBulkAction }) =>
             bulkAddresses(
@@ -74,39 +95,50 @@ const AddressBulkActions = ({
             toast.add({
                 title:
                     result.affected > 0
-                        ? `${result.affected.toLocaleString()} ${result.affected === 1 ? 'address' : 'addresses'} ${verb.done}`
+                        ? `${result.affected.toLocaleString()} ${plural(result.affected)} ${verb.done}`
                         : verb.none,
                 // Skipped rows are the normal case, not an error: a selection dragged over a table
                 // will contain system reservations and assigned addresses, and saying nothing about
                 // them leaves the operator counting rows to work out what happened.
                 description:
                     result.skipped > 0
-                        ? `${result.skipped.toLocaleString()} skipped — assigned or reserved by the panel.`
+                        ? `Skipped ${result.skipped.toLocaleString()} ${plural(result.skipped)} that can't be ${verb.done}.`
                         : undefined,
                 type: result.affected > 0 ? 'success' : 'info',
             })
         },
-        onError: () =>
-            toast.add({ title: 'Bulk action failed', type: 'error' }),
+        onError: (_, { action }) =>
+            toast.add({
+                title: `Couldn't ${VERBS[action].verb} the addresses`,
+                type: 'error',
+            }),
     })
+
+    const remove = async () => {
+        const count = selection.filter(isDeletable).length
+        const confirmed = await confirm({
+            title: `Delete ${count.toLocaleString()} ${plural(count)}?`,
+            description:
+                'Deleting these addresses removes them from the block. Assigned addresses are skipped.',
+            confirmText: 'Delete',
+            confirmButton: { variant: 'destructive' },
+        })
+
+        if (confirmed) run({ action: 'delete' })
+    }
 
     const canReserve = selection.some(entry => entry.kind === 'available')
     const canRelease = selection.some(entry => entry.kind === 'reserved')
-    const canDelete = selection.some(entry => entry.kind !== 'assigned')
+    const canDelete = selection.some(isDeletable)
 
-    /*
-     * A selection can be legal to make and have nothing legal to do — every address in it is
-     * assigned, say. Rendering nothing leaves "6 selected" sitting beside an empty space, which
-     * reads as a broken toolbar rather than the rule it is.
-     */
+    // Every address in the selection is assigned: say why there are no
+    // buttons rather than leave "6 selected" beside an empty space.
     if (!canReserve && !canRelease && !canDelete) {
-        return (
-            <span className={'text-muted-foreground text-sm'}>
-                {selection.length > 0
-                    ? 'Nothing to do — unassign these from their servers first.'
-                    : 'Nothing selected.'}
+        return selection.length > 0 ? (
+            <span className={'text-hint text-muted-foreground'}>
+                All assigned to servers
             </span>
-        )
+        ) : null
     }
 
     return (
@@ -136,7 +168,7 @@ const AddressBulkActions = ({
                     size={'sm'}
                     variant={'destructiveOutline'}
                     loading={isPending}
-                    onClick={() => run({ action: 'delete' })}
+                    onClick={remove}
                 >
                     Delete
                 </Button>

@@ -69,6 +69,13 @@ export interface DataTableProps<TData> extends Omit<
     rightActions?: ReactNode
 
     /**
+     * An inline notice about the list (an `Alert`), drawn inside the tray
+     * above the rows: "pve-fra-01 couldn't be reached". Notices sit in the
+     * card they are about, never as a banner over the page.
+     */
+    notice?: ReactNode
+
+    /**
      * Contextual empty state for a collection that holds no records at all.
      * When given, it replaces the whole table — toolbar, rows, and pagination
      * included — because searching and filtering nothing is meaningless. This

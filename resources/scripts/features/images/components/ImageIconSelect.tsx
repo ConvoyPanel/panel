@@ -1,53 +1,67 @@
 import ImageIconDisplay from '@/features/images/components/ImageIconDisplay.tsx'
 import { ImageIcon } from '@/types/image.ts'
-import { useFormContext } from 'react-hook-form'
+import { IconStack2 } from '@tabler/icons-react'
 
-import { Button } from '@/components/ui/Button'
 import SelectForm, {
     SelectFormItem,
 } from '@/components/ui/Forms/SelectForm.tsx'
 
-export const formatIconLabel = (icon: string) => {
-    return icon
+/** Names whose capitals the snake-case value can't carry. */
+const ICON_LABELS: Partial<Record<string, string>> = {
+    almalinux: 'AlmaLinux',
+    centos: 'CentOS',
+}
+
+export const formatIconLabel = (icon: string) =>
+    ICON_LABELS[icon] ??
+    icon
         .split('_')
         .map(s => s.charAt(0).toUpperCase() + s.slice(1))
         .join(' ')
-}
 
-const ImageIconSelect = () => {
-    const { setValue } = useFormContext()
+const IconOption = ({
+    icon,
+    label,
+}: {
+    icon: ImageIcon | null
+    label: string
+}) => (
+    <span className={'flex items-center gap-2'}>
+        <ImageIconDisplay
+            icon={icon}
+            defaultIcon={IconStack2}
+            className={
+                'text-muted-foreground size-4 [&:not(.tabler-icon)]:fill-current'
+            }
+        />
+        <span>{label}</span>
+    </span>
+)
 
-    return (
-        <div>
-            <SelectForm
-                name={'icon'}
-                label={'Icon'}
-                placeholder={'Select an icon...'}
-                items={Object.values(ImageIcon).map(
-                    (icon): SelectFormItem => ({
-                        value: icon,
-                        label: (
-                            <div className={'flex items-center gap-2'}>
-                                <ImageIconDisplay
-                                    icon={icon}
-                                    className={'size-5'}
-                                />
-                                <span>{formatIconLabel(icon)}</span>
-                            </div>
-                        ),
-                    })
-                )}
-            />
-            <Button
-                variant={'link'}
-                className={'ml-auto block px-0'}
-                onClick={() => setValue('icon', null, { shouldDirty: true })}
-                type='button'
-            >
-                Clear
-            </Button>
-        </div>
-    )
-}
+/**
+ * The group's mark. "None" is an item rather than a separate Clear control:
+ * the schema reads its empty value as no icon.
+ */
+const ImageIconSelect = () => (
+    <SelectForm
+        name={'icon'}
+        label={'Icon'}
+        placeholder={'None'}
+        items={[
+            {
+                value: '',
+                label: <IconOption icon={null} label={'None'} />,
+            },
+            ...Object.values(ImageIcon).map(
+                (icon): SelectFormItem => ({
+                    value: icon,
+                    label: (
+                        <IconOption icon={icon} label={formatIconLabel(icon)} />
+                    ),
+                })
+            ),
+        ]}
+    />
+)
 
 export default ImageIconSelect

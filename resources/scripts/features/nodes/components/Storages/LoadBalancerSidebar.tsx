@@ -118,7 +118,7 @@ const LoadBalancerSidebar = () => {
 
             // --- Manually handle loading toast ---
             const toastId = toast.add({
-                title: 'Saving backup order...',
+                title: 'Saving the backup order',
                 type: 'loading',
             }) // Show loading toast immediately
 
@@ -132,7 +132,7 @@ const LoadBalancerSidebar = () => {
                 // Update the toast to success
                 toast.add({
                     id: toastId,
-                    title: 'Saved changes',
+                    title: 'Backup order saved',
                     type: 'success',
                 })
             } catch (error) {
@@ -142,7 +142,7 @@ const LoadBalancerSidebar = () => {
                 // Update the toast to error
                 toast.add({
                     id: toastId,
-                    title: 'Failed to save changes',
+                    title: 'Couldn’t save the backup order.',
                     type: 'error',
                 })
             }
@@ -161,19 +161,16 @@ const LoadBalancerSidebar = () => {
                 render={<Button variant={'outline'}>Load balancer</Button>}
             />
             <SheetContent side={'right'} className='flex flex-col'>
-                {' '}
-                {/* Ensure flex column layout */}
                 <SheetHeader>
-                    <SheetTitle>Load Balancer</SheetTitle>
+                    <SheetTitle>Load balancer</SheetTitle>
                     <SheetDescription>
-                        Drag and drop to reorder the storages used for backups.
-                        The top storage is used first. Only storages marked
-                        'stores backups' are shown here.
+                        Backups go to the top storage first. Drag to reorder.
                     </SheetDescription>
                 </SheetHeader>
-                <div className='flex-grow overflow-y-auto py-4'>
-                    {' '}
-                    {/* Make content scrollable */}
+                {/* The sheet pads its own content; the 4px here, taken back
+                    by the negative margin, keeps the cards' rings clear of the
+                    scroll box's edge. */}
+                <div className='-m-1 flex-grow overflow-y-auto p-1'>
                     {isError && !allStorages ? (
                         <Card>
                             <CardContent>
@@ -181,43 +178,34 @@ const LoadBalancerSidebar = () => {
                             </CardContent>
                         </Card>
                     ) : isLoading ? (
-                        <div className={'flex flex-col gap-2 px-4 @md:gap-4'}>
-                            {Array.from({ length: 4 }).map((_, index) => (
+                        <div className={'flex flex-col gap-1'}>
+                            {Array.from({ length: 3 }).map((_, index) => (
                                 <Skeleton
                                     key={index}
-                                    className={'h-24 w-full'}
+                                    className={'rounded-card h-12 w-full'}
                                 />
                             ))}
                         </div>
                     ) : backupStorages.length === 0 ? (
-                        <Card>
-                            <CardContent className='pt-6'>
-                                {' '}
-                                {/* Add padding top */}
-                                <SimpleEmptyState
-                                    icon={IconDatabase}
-                                    title={'No Backup Storages'}
-                                    description={
-                                        'No storages on this node are configured to store backups, or no storages exist yet.'
-                                    }
-                                />
-                            </CardContent>
-                        </Card>
+                        <SimpleEmptyState
+                            illustration={'none'}
+                            icon={IconDatabase}
+                            title={'No backup storages'}
+                            description={
+                                'Allow backups on a storage in Proxmox to list it here.'
+                            }
+                        />
                     ) : (
                         <DndContext
-                            collisionDetection={closestCenter} // Or another strategy if needed
+                            collisionDetection={closestCenter}
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}
                         >
-                            {/* Use the memoized backupStorageIds */}
                             <SortableContext
                                 items={backupStorageIds}
                                 strategy={verticalListSortingStrategy}
                             >
-                                <ol className={'flex flex-col gap-3'}>
-                                    {' '}
-                                    {/* Add padding */}
-                                    {/* Map over the state derived from SWR data */}
+                                <ol className={'flex flex-col gap-1'}>
                                     {backupStorages.map(storage => (
                                         <SortableStorageCard
                                             key={storage.id}
@@ -230,7 +218,7 @@ const LoadBalancerSidebar = () => {
                                 {draggingStorage ? (
                                     <SortableStorageCard
                                         storage={draggingStorage}
-                                        isOverlay // Ensure your card handles this prop for styling
+                                        isOverlay
                                     />
                                 ) : null}
                             </DragOverlay>

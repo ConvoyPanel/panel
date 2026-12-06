@@ -21,6 +21,13 @@ import {
 import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import {
     CheckboxItemForm,
@@ -65,13 +72,7 @@ const SERVER_VARIABLES = [
 
 const ScriptHint = () => (
     <>
-        Runs as root on the first boot. Also set:{' '}
-        {SERVER_VARIABLES.map((name, index) => (
-            <span key={name}>
-                <code className={'font-mono'}>{name}</code>
-                {index < SERVER_VARIABLES.length - 1 ? ', ' : '.'}
-            </span>
-        ))}{' '}
+        Runs as root on the first boot, with {SERVER_VARIABLES.join(', ')} set.
         Memory and disk are in bytes.
     </>
 )
@@ -85,79 +86,81 @@ const FieldRows = () => {
     const values = useWatch({ control, name: 'fields' })
 
     return (
-        <div className={'flex flex-col gap-3'}>
-            <div className={'flex items-center justify-between gap-3'}>
-                <p className={'text-sm font-medium'}>Fields</p>
-                <Button
-                    type={'button'}
-                    variant={'outline'}
-                    size={'sm'}
-                    disabled={fields.length >= 20}
-                    onClick={() =>
-                        append({ key: '', label: '', required: false })
-                    }
-                >
-                    <IconPlus className={'size-4'} /> Add field
-                </Button>
-            </div>
+        <Card>
+            <CardHeader>
+                <CardTitle>Fields</CardTitle>
+                <CardAction>
+                    <Button
+                        type={'button'}
+                        variant={'ghost'}
+                        disabled={fields.length >= 20}
+                        onClick={() =>
+                            append({ key: '', label: '', required: false })
+                        }
+                    >
+                        <IconPlus className={'size-4'} /> Add field
+                    </Button>
+                </CardAction>
+            </CardHeader>
 
             {fields.length === 0 ? (
-                <p className={'text-muted-foreground text-sm'}>No fields.</p>
+                <CardContent className={'text-muted-foreground'}>
+                    None
+                </CardContent>
             ) : (
-                fields.map((field, index) => {
-                    const key = values?.[index]?.key ?? ''
+                <CardContent variant={'rows'}>
+                    {fields.map((field, index) => {
+                        const key = values?.[index]?.key ?? ''
 
-                    return (
-                        <div
-                            key={field.id}
-                            className={
-                                'grid grid-cols-1 items-start gap-3 rounded-lg border p-3 @md:grid-cols-[1fr_1fr_auto]'
-                            }
-                        >
-                            <InputForm
-                                name={`fields.${index}.key`}
-                                label={'Key'}
-                                className={'font-mono'}
-                                autoComplete={'off'}
-                                spellCheck={false}
-                                description={
-                                    FIELD_KEY_PATTERN.test(key) ? (
-                                        <code className={'font-mono'}>
-                                            {fieldEnvName(key)}
-                                        </code>
-                                    ) : undefined
-                                }
-                            />
-                            <InputForm
-                                name={`fields.${index}.label`}
-                                label={'Label'}
-                                autoComplete={'off'}
-                            />
+                        return (
                             <div
+                                key={field.id}
                                 className={
-                                    'flex h-8 items-center justify-between gap-3 @md:mt-6'
+                                    'grid grid-cols-1 items-start gap-3 p-4 @md:grid-cols-[1fr_1fr_auto]'
                                 }
                             >
-                                <CheckboxItemForm
-                                    name={`fields.${index}.required`}
-                                    label={'Required'}
+                                <InputForm
+                                    name={`fields.${index}.key`}
+                                    label={'Key'}
+                                    autoComplete={'off'}
+                                    spellCheck={false}
+                                    description={
+                                        FIELD_KEY_PATTERN.test(key)
+                                            ? fieldEnvName(key)
+                                            : undefined
+                                    }
                                 />
-                                <Button
-                                    type={'button'}
-                                    variant={'ghost'}
-                                    size={'icon'}
-                                    className={'text-destructive'}
-                                    onClick={() => remove(index)}
-                                    aria-label={'Remove field'}
+                                <InputForm
+                                    name={`fields.${index}.label`}
+                                    label={'Label'}
+                                    autoComplete={'off'}
+                                />
+                                <div
+                                    className={
+                                        'flex h-9 items-center justify-between gap-3 @md:mt-[26px]'
+                                    }
                                 >
-                                    <IconTrash className={'size-4'} />
-                                </Button>
+                                    <CheckboxItemForm
+                                        name={`fields.${index}.required`}
+                                        label={'Required'}
+                                    />
+                                    <Button
+                                        type={'button'}
+                                        variant={'ghost'}
+                                        size={'icon'}
+                                        className={'text-danger-text'}
+                                        onClick={() => remove(index)}
+                                        aria-label={'Remove field'}
+                                    >
+                                        <IconTrash className={'size-4'} />
+                                    </Button>
+                                </div>
                             </div>
-                        </div>
-                    )
-                })
+                        )
+                    })}
+                </CardContent>
             )}
-        </div>
+        </Card>
     )
 }
 
@@ -190,14 +193,14 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
             })
 
             toast.add({
-                title: editing ? 'Provisioner updated' : 'Provisioner created',
+                title: editing ? 'Provisioner saved' : 'Provisioner added',
                 type: 'success',
             })
             close()
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
-                    title: 'Failed to save provisioner',
+                    title: 'Couldn’t save the provisioner.',
                     type: 'error',
                 })
             }
@@ -217,7 +220,7 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
-                        <ResponsiveDialogBody className={'flex flex-col gap-5'}>
+                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
                                 label={'Name'}
@@ -231,6 +234,7 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
                             <TextareaForm
                                 name={'script'}
                                 label={'Script'}
+                                // A shell script: indentation is part of it.
                                 className={'min-h-64 font-mono text-xs'}
                                 spellCheck={false}
                                 description={<ScriptHint />}
@@ -240,13 +244,13 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {editing ? 'Save' : 'Add provisioner'}
+                                {editing ? 'Save changes' : 'Add provisioner'}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

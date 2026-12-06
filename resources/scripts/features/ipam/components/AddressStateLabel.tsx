@@ -28,83 +28,56 @@ export const addressStateKind = (address: Address): AddressStateKind => {
     return address.state === AddressState.Assigned ? 'assigned' : 'available'
 }
 
-const TONES: Record<
-    AddressStateKind,
-    { pip: string; text: string; label: string }
-> = {
-    assigned: {
-        pip: 'bg-address-assigned',
-        text: 'text-address-assigned',
-        label: 'Assigned',
-    },
-    reserved: {
-        pip: 'bg-address-reserved',
-        text: 'text-address-reserved',
-        label: 'Reserved',
-    },
+const TONES: Record<AddressStateKind, { pip: string; label: string }> = {
+    assigned: { pip: 'bg-address-assigned', label: 'Assigned' },
+    reserved: { pip: 'bg-address-reserved', label: 'Reserved' },
     /* Held by a migration in flight, not by anybody's decision, and it frees itself. Reads like a
        reservation because that is what it is; the word is what says it is temporary. */
-    migrating: {
-        pip: 'bg-address-reserved',
-        text: 'text-address-reserved',
-        label: 'Migrating',
-    },
-    /* Two servers claim it and the panel refuses to pick. Destructive tone, because unlike every
-       other state here this one is a problem and needs a person. */
-    conflict: {
-        pip: 'bg-destructive',
-        text: 'text-destructive',
-        label: 'Conflict',
-    },
+    migrating: { pip: 'bg-address-reserved', label: 'Migrating' },
+    /* Two servers claim it and the panel refuses to pick. Danger, because unlike every other state
+       here this one is a problem and needs a person. */
+    conflict: { pip: 'bg-danger', label: 'Conflict' },
     /* Neutral on purpose: network, broadcast and gateway are not anybody's decision, and colouring
        them like a hold invites a click that always fails. */
-    system: {
-        pip: 'bg-address-system',
-        text: 'text-muted-foreground',
-        label: 'System',
-    },
-    /* An outline rather than a fill, because free is the absence of a claim — but the ring has to
-       be dark enough to actually see at 6px. `ring-border` is the hairline used to separate large
-       surfaces and disappears entirely at this size. */
+    system: { pip: 'bg-address-system', label: 'System' },
+    /* An outline rather than a fill, because free is the absence of a claim. */
     available: {
-        pip: 'bg-background ring-muted-foreground/60 ring-1 ring-inset',
-        text: 'text-muted-foreground',
+        pip: 'bg-background ring-1 ring-muted-foreground/60 ring-inset',
         label: 'Available',
     },
 }
 
 interface Props {
     kind: AddressStateKind
-    /** Override the word, e.g. a count in the pool card's definition list. */
+    /** Override the word. */
     children?: React.ReactNode
     className?: string
 }
 
 /**
- * A coloured pip plus the word, replacing the grey `Badge` every address column used to be.
- *
- * The colour carries the state and the word carries it again, so the row still reads in greyscale
- * and under colour-blind simulation — and, more prosaically, so the IP is the only mono-weighted
- * thing left in the row and the eye lands on the identity.
+ * An address's state as a 7px mark and its word, the way `StatusDot` shows a
+ * server's power. The mark is the map cell's shape and colour, so the list,
+ * the meter and the map read as one key. The word keeps the row's colour,
+ * except Conflict, which someone has to act on.
  */
-const AddressStateLabel = ({ kind, children, className }: Props) => {
-    const tone = TONES[kind]
+export const AddressStatePip = ({ kind }: { kind: AddressStateKind }) => (
+    <span
+        aria-hidden
+        className={cn('size-[7px] shrink-0 rounded-[2px]', TONES[kind].pip)}
+    />
+)
 
-    return (
-        <span
-            className={cn(
-                'inline-flex items-center gap-2 text-sm whitespace-nowrap',
-                tone.text,
-                className
-            )}
-        >
-            <span
-                aria-hidden
-                className={cn('size-1.5 shrink-0 rounded-xs', tone.pip)}
-            />
-            {children ?? tone.label}
-        </span>
-    )
-}
+const AddressStateLabel = ({ kind, children, className }: Props) => (
+    <span
+        className={cn(
+            'inline-flex items-center gap-[7px] whitespace-nowrap',
+            kind === 'conflict' && 'text-danger-text font-medium',
+            className
+        )}
+    >
+        <AddressStatePip kind={kind} />
+        {children ?? TONES[kind].label}
+    </span>
+)
 
 export default AddressStateLabel

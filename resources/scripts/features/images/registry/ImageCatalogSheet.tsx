@@ -1,5 +1,5 @@
 import { imageGroupQueries } from '@/features/images/api.ts'
-import ImageIconDisplay from '@/features/images/components/ImageIconDisplay.tsx'
+import ImageGroupMark from '@/features/images/components/ImageGroupMark.tsx'
 import {
     importRegistryTemplates,
     registryQueries,
@@ -12,29 +12,22 @@ import {
     RegistryImportStatus,
     RegistryTemplate,
 } from '@/types/image.ts'
-import { IconDisc, IconRefresh } from '@tabler/icons-react'
+import { IconRefresh } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { Fragment } from 'react'
 
-import { Badge } from '@/components/ui/Badge'
+import { Badge, Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent } from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
 import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemMedia,
-    ItemTitle,
-} from '@/components/ui/Item'
-import {
     Sheet,
     SheetContent,
+    SheetDescription,
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
@@ -94,35 +87,27 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
             })
         },
         onError: () => {
-            toast.add({ title: 'Failed to import', type: 'error' })
+            toast.add({ title: 'Couldn’t import the image.', type: 'error' })
         },
     })
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
-                className={'w-11/12 overflow-y-auto sm:max-w-lg'}
+                className={'flex w-11/12 flex-col overflow-y-auto sm:max-w-xl'}
                 side={'right'}
             >
                 <SheetHeader>
                     <SheetTitle className={'truncate'}>
                         {catalog?.name ?? 'Image catalogue'}
                     </SheetTitle>
+                    <SheetDescription className={'truncate'}>
+                        {catalog?.url}
+                    </SheetDescription>
                 </SheetHeader>
 
-                <div className={'mb-4 flex items-center gap-2'}>
-                    <p
-                        className={
-                            'text-muted-foreground min-w-0 grow truncate text-xs'
-                        }
-                    >
-                        {catalog?.url}
-                    </p>
-                    <Button
-                        variant={'secondary'}
-                        size={'sm'}
-                        onClick={() => void refetch()}
-                    >
+                <div className={'flex justify-end'}>
+                    <Button variant={'outline'} onClick={() => void refetch()}>
                         <IconRefresh className={'size-4'} /> Refresh
                     </Button>
                 </div>
@@ -140,49 +125,38 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         </CardContent>
                     </Card>
                 ) : isLoading ? (
-                    <div className={'flex flex-col gap-2'}>
-                        {Array.from({ length: 5 }).map((_, index) => (
-                            <Skeleton key={index} className={'h-16'} />
-                        ))}
-                    </div>
+                    <Skeleton className={'h-64 rounded-[12px]'} />
                 ) : !catalog || catalog.groups.length === 0 ? (
                     <Card>
                         <CardContent>
                             <SimpleEmptyState
-                                icon={IconDisc}
-                                title={'No images published'}
-                                description={
-                                    'Point the panel at a catalogue that lists some.'
-                                }
+                                title={'No images in this catalogue'}
                             />
                         </CardContent>
                     </Card>
                 ) : (
-                    <div className={'flex flex-col gap-4'}>
-                        {catalog.groups.map((group: RegistryGroup) => (
-                            <div key={group.slug} className={'space-y-2'}>
-                                <p className={'text-sm font-semibold'}>
-                                    {group.name}
-                                </p>
-                                <ItemGroup className={'gap-2'}>
-                                    {group.templates.map(template => (
-                                        <CatalogRow
-                                            key={template.slug}
-                                            template={template}
-                                            busy={
-                                                isPending &&
-                                                variables?.slug ===
-                                                    template.slug
-                                            }
-                                            onImport={() =>
-                                                void mutateAsync(template)
-                                            }
-                                        />
-                                    ))}
-                                </ItemGroup>
-                            </div>
-                        ))}
-                    </div>
+                    catalog.groups.map((group: RegistryGroup) => (
+                        <Card key={group.slug}>
+                            <CardHeader>
+                                <CardTitle>{group.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent variant={'rows'}>
+                                {group.templates.map(template => (
+                                    <CatalogRow
+                                        key={template.slug}
+                                        template={template}
+                                        busy={
+                                            isPending &&
+                                            variables?.slug === template.slug
+                                        }
+                                        onImport={() =>
+                                            void mutateAsync(template)
+                                        }
+                                    />
+                                ))}
+                            </CardContent>
+                        </Card>
+                    ))
                 )}
             </SheetContent>
         </Sheet>
@@ -198,56 +172,55 @@ const CatalogRow = ({
     busy: boolean
     onImport: () => void
 }) => (
-    <Item variant={'muted'} size={'sm'}>
-        <ItemMedia variant={'icon'}>
-            <ImageIconDisplay
-                icon={iconFor(template.groupSlug)}
-                defaultIcon={IconDisc}
-                className={'size-4'}
-            />
-        </ItemMedia>
-        <ItemContent className={'min-w-0 overflow-x-hidden'}>
-            <ItemTitle className={'max-w-full'}>
-                <span className={'truncate'}>{template.display}</span>
+    <div className={'flex min-h-14 items-center gap-3 py-2 pr-2 pl-4'}>
+        <ImageGroupMark icon={iconFor(template.groupSlug)} />
+        <div className={'flex min-w-0 grow flex-col'}>
+            <span className={'flex min-w-0 items-center gap-1.5'}>
+                <span className={'text-foreground truncate font-medium'}>
+                    {template.display}
+                </span>
                 {template.status === RegistryImportStatus.IMPORTED && (
-                    <Badge variant={'secondary'} className={'shrink-0'}>
-                        Imported
-                    </Badge>
+                    <Tag>Imported</Tag>
                 )}
                 {template.status === RegistryImportStatus.UPDATE_AVAILABLE && (
-                    <Badge className={'shrink-0'}>Rebuilt</Badge>
+                    <Badge variant={'info'}>Rebuilt</Badge>
                 )}
-            </ItemTitle>
-            <ItemDescription className={'truncate'}>
+            </span>
+            <span className={'text-hint text-muted-foreground'}>
                 {/* The build date, not a version: the catalogue publishes no
                     version, and the number beside an imported entry is the
-                    panel's own count of the builds it holds. */}
-                Built {format(new Date(template.builtAt), 'd MMM yyyy')} ·{' '}
-                {formatBytes(template.size)} to transfer ·{' '}
-                {formatBytes(template.minimumDisk)} provisioned
-                {template.importedVersion &&
-                    ` · you have build ${template.importedVersion}`}
-            </ItemDescription>
-        </ItemContent>
-        <ItemActions className={'ml-auto'}>
+                    panel's own count of the builds it holds. Each fact keeps
+                    to one line, so a wrap falls between them. */}
+                {[
+                    `Built ${format(new Date(template.builtAt), 'd MMM yyyy')}`,
+                    `${formatBytes(template.size)} to transfer`,
+                    `${formatBytes(template.minimumDisk)} provisioned`,
+                    template.importedVersion &&
+                        `you have build ${template.importedVersion}`,
+                ]
+                    .filter(Boolean)
+                    .map((fact, index) => (
+                        <Fragment key={index}>
+                            {index > 0 && ' · '}
+                            <span className={'whitespace-nowrap'}>{fact}</span>
+                        </Fragment>
+                    ))}
+            </span>
+        </div>
+        {template.status !== RegistryImportStatus.IMPORTED && (
             <Button
                 size={'sm'}
-                variant={
-                    template.status === RegistryImportStatus.UPDATE_AVAILABLE
-                        ? 'default'
-                        : 'secondary'
-                }
-                disabled={
-                    busy || template.status === RegistryImportStatus.IMPORTED
-                }
+                variant={'outline'}
+                className={'shrink-0'}
+                loading={busy}
                 onClick={onImport}
             >
                 {template.status === RegistryImportStatus.UPDATE_AVAILABLE
                     ? 'Update'
                     : 'Import'}
             </Button>
-        </ItemActions>
-    </Item>
+        )}
+    </div>
 )
 
 export default ImageCatalogSheet

@@ -1,9 +1,10 @@
 import CreateImageCard from '@/features/images/components/CreateImageCard.tsx'
 import ImageCard from '@/features/images/components/ImageCard.tsx'
+import ImageGroupMark from '@/features/images/components/ImageGroupMark.tsx'
 import { useImageDefinitions } from '@/features/images/definitions/api.ts'
 import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-modal-store.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
-import { IconDisc, IconPlus } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -15,11 +16,16 @@ import {
 import {
     Sheet,
     SheetContent,
+    SheetDescription,
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
+/**
+ * One image group's images, in a sheet over the list. Each image is a row in
+ * one card; editing or adding one opens its form in place, in that card.
+ */
 const ImageGroupSidebar = () => {
     const {
         open: isOpen,
@@ -35,10 +41,24 @@ const ImageGroupSidebar = () => {
         refetch,
     } = useImageDefinitions(modalData?.uuid, {})
 
+    const addImage = (
+        <Button onClick={() => setIsCreating(true)} disabled={isCreating}>
+            <IconPlus className={'size-4'} />
+            Add image
+        </Button>
+    )
+
     return (
-        <Sheet open={isOpen} onOpenChange={val => !val && close()}>
+        <Sheet
+            open={isOpen}
+            onOpenChange={val => {
+                if (val) return
+                setIsCreating(false)
+                close()
+            }}
+        >
             <SheetContent
-                className={'w-11/12 overflow-y-auto sm:max-w-lg'}
+                className={'flex w-11/12 flex-col overflow-y-auto sm:max-w-xl'}
                 side={'right'}
             >
                 {/* Guard the contents, not the <Sheet>: the root has to stay
@@ -46,20 +66,19 @@ const ImageGroupSidebar = () => {
                     but nothing inside it is meaningful without a group. */}
                 {modalData && (
                     <>
-                        <SheetHeader>
+                        <SheetHeader
+                            className={'flex-row items-center gap-2.5'}
+                        >
+                            <ImageGroupMark icon={modalData.icon} />
                             <SheetTitle className={'truncate'}>
                                 {modalData.name}
                             </SheetTitle>
+                            <SheetDescription className={'sr-only'}>
+                                Images in {modalData.name}
+                            </SheetDescription>
                         </SheetHeader>
                         {Boolean(definitions?.length) && (
-                            <div className={'mb-4 flex justify-end'}>
-                                <Button
-                                    onClick={() => setIsCreating(true)}
-                                    disabled={isCreating}
-                                >
-                                    <IconPlus className={'size-4'} /> New image
-                                </Button>
-                            </div>
+                            <div className={'flex justify-end'}>{addImage}</div>
                         )}
                         {isError && !definitions ? (
                             <Card>
@@ -68,58 +87,46 @@ const ImageGroupSidebar = () => {
                                 </CardContent>
                             </Card>
                         ) : isLoading ? (
-                            <div className={'flex flex-col gap-2'}>
-                                {Array.from({ length: 4 }).map((_, index) => (
-                                    <Skeleton key={index} className={'h-24'} />
-                                ))}
-                            </div>
+                            <Skeleton className={'h-48 rounded-[12px]'} />
                         ) : !definitions || definitions.length === 0 ? (
-                            isCreating ? (
-                                <CreateImageCard
-                                    imageGroup={modalData}
-                                    onClose={() => setIsCreating(false)}
-                                />
-                            ) : (
-                                <Card>
-                                    <CardContent>
-                                        <SimpleEmptyState
-                                            icon={IconDisc}
-                                            title={'No images'}
-                                            description={
-                                                'Add an image to make it available from this group.'
-                                            }
-                                            action={
-                                                <Button
-                                                    onClick={() =>
-                                                        setIsCreating(true)
-                                                    }
-                                                >
-                                                    <IconPlus
-                                                        className={'size-4'}
-                                                    />{' '}
-                                                    New image
-                                                </Button>
-                                            }
+                            <Card>
+                                {isCreating ? (
+                                    <CardContent variant={'flush'}>
+                                        <CreateImageCard
+                                            imageGroup={modalData}
+                                            onClose={() => setIsCreating(false)}
                                         />
                                     </CardContent>
-                                </Card>
-                            )
-                        ) : (
-                            <div className={'flex flex-col border-t'}>
-                                {isCreating && (
-                                    <CreateImageCard
-                                        imageGroup={modalData}
-                                        onClose={() => setIsCreating(false)}
-                                    />
+                                ) : (
+                                    <CardContent>
+                                        <SimpleEmptyState
+                                            title={'No images'}
+                                            description={
+                                                'Add an image to this group.'
+                                            }
+                                            action={addImage}
+                                        />
+                                    </CardContent>
                                 )}
-                                {definitions.map(image => (
-                                    <ImageCard
-                                        key={image.uuid}
-                                        imageGroup={modalData}
-                                        image={image}
-                                    />
-                                ))}
-                            </div>
+                            </Card>
+                        ) : (
+                            <Card>
+                                <CardContent variant={'rows'}>
+                                    {isCreating && (
+                                        <CreateImageCard
+                                            imageGroup={modalData}
+                                            onClose={() => setIsCreating(false)}
+                                        />
+                                    )}
+                                    {definitions.map(image => (
+                                        <ImageCard
+                                            key={image.uuid}
+                                            imageGroup={modalData}
+                                            image={image}
+                                        />
+                                    ))}
+                                </CardContent>
+                            </Card>
                         )}
                     </>
                 )}

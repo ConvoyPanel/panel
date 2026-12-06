@@ -2,99 +2,102 @@ import {
     AddressBlockGroupQueryParams,
     useAddressBlockGroups,
 } from '@/features/ipam/api.ts'
+import AddressCapacityMeter from '@/features/ipam/components/AddressCapacityMeter.tsx'
+import BlockGroupName from '@/features/ipam/components/BlockGroupName.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { AddressBlockGroup } from '@/types/address-block-group.ts'
-import { cn } from '@/utils'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
-import { Badge } from '@/components/ui/Badge.tsx'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
-import {
-    Item,
-    ItemContent,
-    ItemDescription,
-    ItemTitle,
-} from '@/components/ui/Item'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/nodes/$nodeId/ipam')({
-    component: NodeIpam,
-})
+const columns: ColumnDef<AddressBlockGroup>[] = [
+    {
+        header: 'Name',
+        accessorKey: 'name',
+        enableHiding: false,
+        meta: { skeletonWidth: '7rem' },
+        cell: ({ row }) => <BlockGroupName group={row.original} />,
+    },
+    {
+        header: 'Description',
+        accessorKey: 'description',
+        meta: { skeletonWidth: '8rem' },
+        cell: ({ row }) => (
+            <span className={'text-muted-foreground block max-w-72 truncate'}>
+                {row.original.description}
+            </span>
+        ),
+    },
+    {
+        header: 'Blocks',
+        accessorKey: 'addressBlocksCount',
+        size: 96,
+        meta: { skeletonWidth: '1.5rem' },
+        cell: ({ row }) => (
+            <span className={'text-muted-foreground tabular-nums'}>
+                {row.original.addressBlocksCount}
+            </span>
+        ),
+    },
+    {
+        header: 'Nodes',
+        accessorKey: 'nodesCount',
+        size: 96,
+        meta: { skeletonWidth: '1.5rem' },
+        cell: ({ row }) => (
+            <span className={'text-muted-foreground tabular-nums'}>
+                {row.original.nodesCount}
+            </span>
+        ),
+    },
+    {
+        id: 'inUse',
+        header: 'In use',
+        meta: { skeletonWidth: '7rem' },
+        cell: ({ row }) => (
+            <AddressCapacityMeter capacity={row.original.capacity} />
+        ),
+    },
+]
 
-function pluralize(value: number, singular: string) {
-    return `${value} ${singular}${value === 1 ? '' : 's'}`
-}
-
-function NodeIpam() {
+const NodeIpam = () => {
     const { nodeId } = Route.useParams()
-    const numericNodeId = Number(nodeId)
     const { queryParams, tableProps } = useDataTable()
     const scopedQueryParams: AddressBlockGroupQueryParams = {
         ...queryParams,
         filters: {
             ...queryParams.filters,
-            node_id: numericNodeId,
+            node_id: Number(nodeId),
         },
     }
     const { data, isPlaceholderData, isError, refetch } =
         useAddressBlockGroups(scopedQueryParams)
 
-    const columns: ColumnDef<AddressBlockGroup>[] = [
-        {
-            header: 'IP Block Group',
-            accessorKey: 'name',
-            enableHiding: false,
-            meta: {
-                skeletonWidth: '5rem',
-            },
-            cell: ({ cell }) => (
-                <Link
-                    className={cn(buttonVariants({ variant: 'link' }), 'px-0')}
-                    to='/admin/ipam/$addressBlockGroupId'
-                    params={{
-                        addressBlockGroupId: String(cell.row.original.id),
-                    }}
-                >
-                    {cell.getValue<string>()}
-                </Link>
-            ),
-        },
-        {
-            header: 'Description',
-            accessorKey: 'description',
-            meta: {
-                skeletonWidth: '10rem',
-            },
-        },
-        {
-            header: 'IP Blocks',
-            accessorKey: 'addressBlocksCount',
-            meta: {
-                skeletonWidth: '1rem',
-                align: 'center',
-            },
-            cell: ({ cell }) => (
-                <Badge variant={'secondary'} className={'font-mono'}>
-                    {cell.getValue<number>()}
-                </Badge>
-            ),
-        },
-        {
-            header: 'Nodes',
-            accessorKey: 'nodesCount',
-            meta: {
-                skeletonWidth: '1rem',
-                align: 'center',
-            },
-            cell: ({ cell }) => (
-                <Badge variant={'secondary'} className={'font-mono'}>
-                    {cell.getValue<number>()}
-                </Badge>
-            ),
-        },
-    ]
+    const isUnfiltered =
+        !tableProps.query && tableProps.columnFilters.length === 0
+
+    // No block group reaches this node: the empty state is the page.
+    if (data && data.pagination.total === 0 && isUnfiltered) {
+        return (
+            <SimpleEmptyState
+                page
+                title={'No block groups'}
+                description={'Attach a block group to this node in IPAM.'}
+                action={
+                    <Link
+                        className={buttonVariants({ variant: 'outline' })}
+                        to={'/admin/ipam'}
+                    >
+                        Open IPAM
+                    </Link>
+                }
+            />
+        )
+    }
 
     return (
         <>
@@ -102,6 +105,7 @@ function NodeIpam() {
             <DataTable
                 paginated
                 searchable
+                searchPlaceholder={'Search block groups'}
                 toolbar
                 data={data}
                 columns={columns}
@@ -112,56 +116,28 @@ function NodeIpam() {
                     const group = row.original
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemContent
-                                className={'min-w-0 overflow-x-hidden'}
+                        <div
+                            role={'listitem'}
+                            className={'flex items-center gap-3 px-4 py-3'}
+                        >
+                            <div
+                                className={'flex min-w-0 flex-1 flex-col gap-1'}
                             >
-                                <ItemTitle className={'w-full min-w-0'}>
-                                    {/* buttonVariants is inline-flex shrink-0, so
-                                        `truncate` on the link itself neither shrinks
-                                        nor ellipsises — the text has to truncate in
-                                        an inner span. */}
-                                    <Link
-                                        className={cn(
-                                            buttonVariants({ variant: 'link' }),
-                                            'h-auto max-w-full min-w-0 shrink p-0'
-                                        )}
-                                        to='/admin/ipam/$addressBlockGroupId'
-                                        params={{
-                                            addressBlockGroupId: String(
-                                                group.id
-                                            ),
-                                        }}
+                                <BlockGroupName group={group} />
+                                {group.description && (
+                                    <span
+                                        className={
+                                            'text-hint text-muted-foreground truncate'
+                                        }
                                     >
-                                        <span className={'truncate'}>
-                                            {group.name}
-                                        </span>
-                                    </Link>
-                                </ItemTitle>
-                                <ItemDescription
-                                    className={'block truncate text-nowrap'}
-                                >
-                                    {group.description || 'No description'}
-                                </ItemDescription>
-                                <div className={'flex flex-wrap gap-2'}>
-                                    <Badge
-                                        variant={'secondary'}
-                                        className={'w-fit'}
-                                    >
-                                        {pluralize(
-                                            group.addressBlocksCount,
-                                            'IP block'
-                                        )}
-                                    </Badge>
-                                    <Badge
-                                        variant={'secondary'}
-                                        className={'w-fit'}
-                                    >
-                                        {pluralize(group.nodesCount, 'node')}
-                                    </Badge>
-                                </div>
-                            </ItemContent>
-                        </Item>
+                                        {group.description}
+                                    </span>
+                                )}
+                                <AddressCapacityMeter
+                                    capacity={group.capacity}
+                                />
+                            </div>
+                        </div>
                     )
                 }}
                 {...tableProps}
@@ -169,3 +145,7 @@ function NodeIpam() {
         </>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/nodes/$nodeId/ipam')({
+    component: NodeIpam,
+})

@@ -1,10 +1,15 @@
 import anchorStatus, {
     type AnchorLike,
-    toneDotClass,
+    type AnchorTone,
 } from '@/features/anchors/status.ts'
-import { cn } from '@/utils'
 
-import { StatLabel } from '@/components/ui/Typography'
+import { StatusDot, type StatusTone } from '@/components/ui/Status'
+
+const tones: Record<AnchorTone, StatusTone> = {
+    online: 'success',
+    waiting: 'warning',
+    down: 'danger',
+}
 
 interface Props {
     anchor: AnchorLike
@@ -12,29 +17,22 @@ interface Props {
 }
 
 /**
- * A dot and a word, with the explanation beneath it. The dot is static: this
- * list refetches on its own, and a marker that moves draws the eye to whichever
- * anchor happens to be mid-install rather than to whichever one is broken.
+ * Live state as a dot and its label (Online, Unreachable, Waiting for
+ * install). A state someone has to act on is coloured; a healthy one keeps
+ * the row's colour. The line that used to sit under it ("Last seen ...") is
+ * its own column now, so the row stays one line high.
  */
 const AnchorStatusCell = ({ anchor, className }: Props) => {
     const status = anchorStatus(anchor)
 
     return (
-        <div className={cn('flex min-w-0 items-start gap-2', className)}>
-            <span
-                className={cn(
-                    'mt-[0.4rem] size-2 shrink-0 rounded-full',
-                    toneDotClass[status.tone]
-                )}
-                aria-hidden
-            />
-            <div className='min-w-0'>
-                <div className='leading-tight'>{status.label}</div>
-                <StatLabel className='mt-0.5 text-xs'>
-                    {status.detail}
-                </StatLabel>
-            </div>
-        </div>
+        <StatusDot
+            tone={tones[status.tone]}
+            strong={status.tone === 'down'}
+            className={className}
+        >
+            {status.label}
+        </StatusDot>
     )
 }
 

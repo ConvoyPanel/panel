@@ -1,3 +1,4 @@
+import NetworkInterfaceFields from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
 import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import {
     networkInterfaceQueries,
@@ -16,7 +17,6 @@ import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
-import { CheckboxForm, InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -89,10 +89,13 @@ const EditNetworkInterfaceModal = () => {
             }, false)
 
             close()
-            toast.add({ title: 'Network interface updated', type: 'success' })
+            toast.add({ title: 'Network interface saved', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({
+                title: 'Couldn’t save the network interface.',
+                type: 'error',
+            })
             throw e
         }
     }
@@ -102,49 +105,23 @@ const EditNetworkInterfaceModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Editing {networkInterface?.name}
+                        Edit network interface
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm
-                                name={'name'}
-                                label={'Name'}
-                                autoComplete={'off'}
-                            />
-                            <TextareaForm
-                                name={'description'}
-                                label={'Description'}
-                            />
-                            <CheckboxForm
-                                name={'isVlanAware'}
-                                label={'VLAN-aware bridge'}
-                                description={
-                                    'Enable this only when the Proxmox bridge has VLAN awareness enabled.'
-                                }
-                            />
-                            <InputForm
-                                name={'vlanTag'}
-                                label={'Default VLAN tag'}
-                                type={'number'}
-                                min={1}
-                                max={4094}
-                                disabled={!isVlanAware}
-                                description={
-                                    'Optional. Servers on this interface inherit this tag unless they set an override.'
-                                }
-                            />
+                        <ResponsiveDialogBody>
+                            <NetworkInterfaceFields />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Save</FormButton>
+                            <FormButton>Save changes</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

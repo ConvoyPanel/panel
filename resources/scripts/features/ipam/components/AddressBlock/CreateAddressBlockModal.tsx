@@ -13,9 +13,17 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
-import { Form, FormButton } from '@/components/ui/Form'
+import { FieldGroup } from '@/components/ui/Field'
+import {
+    Form,
+    FormButton,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
-import TabForm from '@/components/ui/Forms/TabForm.tsx'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -26,8 +34,11 @@ import {
     ResponsiveDialogTitle,
     ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
-import { TabsTrigger } from '@/components/ui/Tabs'
 import { toast } from '@/components/ui/Toast'
+import {
+    SegmentedControl,
+    SegmentedControlItem,
+} from '@/components/ui/ToggleGroup'
 
 interface Props {
     addressBlockGroupId: number
@@ -72,10 +83,10 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
 
             form.reset()
             setOpen(false)
-            toast.add({ title: 'Address block created', type: 'success' })
+            toast.add({ title: 'Block added', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({ title: "Couldn't add the block", type: 'error' })
             throw e
         }
     }
@@ -85,69 +96,102 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add address block
+                        <IconPlus className={'size-4'} /> Add block
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        New Address Block
-                    </ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>Add block</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody
                             className={
-                                'space-y-2 max-sm:max-h-[60vh] max-sm:overflow-y-auto'
+                                'max-sm:max-h-[60vh] max-sm:overflow-y-auto'
                             }
                         >
-                            <InputForm name={'name'} label={'Name'} />
-                            <TextareaForm
-                                name={'description'}
-                                label={'Description'}
-                            />
-                            <TabForm
-                                name={'version'}
-                                tabsListProps={{
-                                    className: 'grid grid-cols-2 w-full',
-                                }}
-                            >
-                                <TabsTrigger value={'ipv4'}>IPv4</TabsTrigger>
-                                <TabsTrigger value={'ipv6'}>IPv6</TabsTrigger>
-                            </TabForm>
-                            <InputForm name={'baseIp'} label={'Base IP'} />
-                            <InputForm name={'gateway'} label={'Gateway'} />
-                            <InputForm
-                                name={'macAddress'}
-                                label={'MAC Address'}
-                            />
-                            <div className={'grid grid-cols-2 gap-2'}>
-                                <InputForm
-                                    name={'prefixLengthFrom'}
-                                    label={'Source Prefix Length'}
-                                    type={'number'}
-                                    min={0}
-                                    max={128}
+                            <FieldGroup>
+                                <InputForm name={'name'} label={'Name'} />
+                                <TextareaForm
+                                    name={'description'}
+                                    label={'Description'}
                                 />
-                                <InputForm
-                                    name={'prefixLengthTo'}
-                                    label={'Output Prefix Length'}
-                                    type={'number'}
-                                    min={0}
-                                    max={128}
+                                <FormField
+                                    name={'version'}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Version</FormLabel>
+                                            <FormControl>
+                                                <SegmentedControl<AddressVersion>
+                                                    size={'lg'}
+                                                    value={field.value}
+                                                    onValueChange={
+                                                        field.onChange
+                                                    }
+                                                    aria-label={'Version'}
+                                                >
+                                                    <SegmentedControlItem
+                                                        value={
+                                                            AddressVersion.IPv4
+                                                        }
+                                                    >
+                                                        IPv4
+                                                    </SegmentedControlItem>
+                                                    <SegmentedControlItem
+                                                        value={
+                                                            AddressVersion.IPv6
+                                                        }
+                                                    >
+                                                        IPv6
+                                                    </SegmentedControlItem>
+                                                </SegmentedControl>
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
                                 />
-                            </div>
+                                <div className={'grid gap-4 sm:grid-cols-2'}>
+                                    <InputForm
+                                        name={'baseIp'}
+                                        label={'Base IP'}
+                                    />
+                                    <InputForm
+                                        name={'gateway'}
+                                        label={'Gateway'}
+                                    />
+                                </div>
+                                <div className={'grid grid-cols-2 gap-4'}>
+                                    <InputForm
+                                        name={'prefixLengthFrom'}
+                                        label={'Source prefix length'}
+                                        type={'number'}
+                                        min={0}
+                                        max={128}
+                                    />
+                                    <InputForm
+                                        name={'prefixLengthTo'}
+                                        label={'Output prefix length'}
+                                        type={'number'}
+                                        min={0}
+                                        max={128}
+                                    />
+                                </div>
+                                <InputForm
+                                    name={'macAddress'}
+                                    label={'MAC address'}
+                                />
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'sm:mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'} type={'button'}>
+                                    <Button variant={'ghost'} type={'button'}>
                                         Cancel
                                     </Button>
                                 }
                             />
-                            <FormButton>Add address block</FormButton>
+                            <FormButton>Add block</FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -3,14 +3,9 @@ import TestConnectionButton from '@/features/nodes/components/TestConnectionButt
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
-import { InputForm, SelectForm, SwitchForm } from '@/components/ui/Forms'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { FieldGroup } from '@/components/ui/Field'
+import { InputForm, SelectForm, SwitchRow } from '@/components/ui/Forms'
 import {
     Popover,
     PopoverContent,
@@ -25,9 +20,9 @@ const HintPopover = ({ children }: { children: ReactNode }) => (
             <Button
                 variant={'link'}
                 type={'button'}
-                className={'h-auto px-0 py-0 text-xs'}
+                className={'text-hint h-auto px-0 py-0'}
             >
-                What's this?
+                What’s this?
             </Button>
         </PopoverTrigger>
         <PopoverContent>{children}</PopoverContent>
@@ -45,6 +40,11 @@ interface Props {
     nodeId?: number
 }
 
+/**
+ * Where the node's Proxmox API is and the token Convoy signs in with. The
+ * fields in one card, the switches in a second, and the connection test in
+ * the tray's footer, where it reports its result beside the button.
+ */
 const ConnectionSection = ({ mode, nodeId }: Props) => {
     const isEdit = mode === 'edit'
     const { data: relays } = useRelays({ perPage: 100 })
@@ -53,136 +53,118 @@ const ConnectionSection = ({ mode, nodeId }: Props) => {
         <Card className={'@container'}>
             <CardHeader>
                 <CardTitle>Connection</CardTitle>
-                <CardDescription>
-                    {isEdit
-                        ? 'The Proxmox API endpoint and token Convoy authenticates with. Leave the token fields blank to keep the stored token.'
-                        : 'The Proxmox API endpoint and the token Convoy authenticates with.'}
-                </CardDescription>
             </CardHeader>
-            <CardContent className={'space-y-4'}>
-                {/* Port is fixed at 6rem — it holds four digits, and letting it
-                    share the row's free space just leaves it padded with air. */}
-                <div
-                    className={
-                        'grid grid-cols-1 gap-3 @2xl:grid-cols-[1fr_6rem_1fr]'
-                    }
-                >
-                    <InputForm
-                        name={'fqdn'}
-                        label={'FQDN'}
-                        placeholder={'advinservers.com'}
-                    />
-                    <InputForm name={'port'} label={'Port'} type={'number'} />
-                    {/* Shortened from "Proxmox Node Name": in a three-column row
-                        the full label collides with the hint trigger sharing its
-                        line. The card's description already establishes Proxmox,
-                        and the hint spells the field out in full. */}
-                    <InputForm
-                        name={'name'}
-                        label={'Node Name'}
-                        labelAction={
-                            <HintPopover>
-                                <p className={'text-sm'}>
-                                    The Proxmox Node Name is the unique
-                                    identifier for your Proxmox server. It is
-                                    usually the hostname of the server.
-                                </p>
-                                <img
-                                    className={'mt-3 rounded-md'}
-                                    alt={
-                                        'Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01).'
-                                    }
-                                    src={ProxmoxNodeName}
-                                />
-                            </HintPopover>
+            <CardContent>
+                <FieldGroup>
+                    {/* Port is fixed at 6rem: it holds four digits, and letting
+                        it share the row's free space just pads it with air. */}
+                    <div
+                        className={
+                            'grid grid-cols-1 gap-3 @2xl:grid-cols-[1fr_6rem_1fr]'
                         }
-                    />
-                </div>
+                    >
+                        <InputForm
+                            name={'fqdn'}
+                            label={'FQDN'}
+                            placeholder={'pve.example.com'}
+                        />
+                        <InputForm
+                            name={'port'}
+                            label={'Port'}
+                            type={'number'}
+                        />
+                        <InputForm
+                            name={'name'}
+                            label={'Node name'}
+                            labelAction={
+                                <HintPopover>
+                                    <p className={'text-sm'}>
+                                        The node’s name in Proxmox, listed
+                                        under Datacenter. Usually its hostname.
+                                    </p>
+                                    <img
+                                        className={'mt-3 rounded-md'}
+                                        alt={
+                                            'Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01).'
+                                        }
+                                        src={ProxmoxNodeName}
+                                    />
+                                </HintPopover>
+                            }
+                        />
+                    </div>
 
-                <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-2'}>
-                    <InputForm
-                        name={'tokenId'}
-                        label={'Token ID'}
-                        autoComplete={'off'}
-                        placeholder={isEdit ? 'Unchanged' : undefined}
-                        labelAction={
-                            <HintPopover>
-                                <p className={'text-sm'}>
-                                    Proxmox API tokens provide secure,
-                                    token-based access to your Proxmox VE
-                                    installation. They consist of a Token ID and
-                                    a Token Secret, which let you authenticate
-                                    API requests without your account password.
-                                    Generate and manage these in your Proxmox
-                                    interface and keep them confidential.
-                                </p>
-                            </HintPopover>
-                        }
-                    />
-                    <InputForm
-                        name={'tokenSecret'}
-                        label={'Token Secret'}
-                        type={'password'}
-                        autoComplete={'off'}
-                        placeholder={isEdit ? 'Unchanged' : undefined}
-                    />
-                </div>
+                    {/* On edit the placeholders say what a blank field does:
+                        the stored token stays. */}
+                    <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-2'}>
+                        <InputForm
+                            name={'tokenId'}
+                            label={'Token ID'}
+                            autoComplete={'off'}
+                            placeholder={isEdit ? 'Unchanged' : 'root@pam!convoy'}
+                            labelAction={
+                                <HintPopover>
+                                    <p className={'text-sm'}>
+                                        An API token from Proxmox, under
+                                        Datacenter, Permissions, API Tokens.
+                                    </p>
+                                </HintPopover>
+                            }
+                        />
+                        <InputForm
+                            name={'tokenSecret'}
+                            label={'Token secret'}
+                            type={'password'}
+                            autoComplete={'off'}
+                            placeholder={isEdit ? 'Unchanged' : undefined}
+                        />
+                    </div>
 
-                {/* Switch rows in a box of their own inside the card, divided
-                    by hairlines that span its full width. */}
-                <div className={'rounded-card divide-y border px-3.5'}>
-                    {/* Only asked on create: they confirm a property of the
-                        token being entered, and on edit there may not be a new
-                        token to confirm anything about. */}
-                    {!isEdit && (
-                        <>
-                            <SwitchForm
-                                name={'rootPrivileges'}
-                                label={'Token has root privileges'}
-                                description={
-                                    'Convoy needs a token with root privileges to manage this node.'
-                                }
-                                formItemProps={{ className: 'py-3' }}
-                            />
-                            <SwitchForm
-                                name={'privilegeSeparationDisabled'}
-                                label={'Privilege separation disabled'}
-                                description={
-                                    'Required for the token to inherit root privileges.'
-                                }
-                                formItemProps={{ className: 'py-3' }}
-                            />
-                        </>
+                    {/* Only offered once a relay exists: with none, the only
+                        choice is the one already made. */}
+                    {isEdit && (relays?.items.length ?? 0) > 0 && (
+                        <SelectForm
+                            name={'relayId'}
+                            label={'Relay'}
+                            description={
+                                'Console sessions to this node go through the relay.'
+                            }
+                            items={[
+                                { value: 'none', label: 'None' },
+                                ...(relays?.items ?? []).map(relay => ({
+                                    value: String(relay.id),
+                                    label: relay.name,
+                                })),
+                            ]}
+                        />
                     )}
-                    <SwitchForm
-                        name={'verifyTls'}
-                        label={'Verify TLS certificate'}
-                        description={'Only disable on a trusted private path.'}
-                        formItemProps={{ className: 'py-3' }}
-                    />
-                </div>
-
-                {/* Only offered once a relay exists: with none, the only
-                    choice is the one already made. */}
-                {isEdit && (relays?.items.length ?? 0) > 0 && (
-                    <SelectForm
-                        name={'relayId'}
-                        label={'Relay'}
-                        description={
-                            'Console sessions to this node go through the relay.'
-                        }
-                        items={[
-                            { value: 'none', label: 'None' },
-                            ...(relays?.items ?? []).map(relay => ({
-                                value: String(relay.id),
-                                label: relay.name,
-                            })),
-                        ]}
-                    />
-                )}
-
-                <TestConnectionButton nodeId={nodeId} />
+                </FieldGroup>
             </CardContent>
+
+            <CardContent variant={'flush'}>
+                {/* Only asked on create: they confirm a property of the token
+                    being entered, and on edit there may not be a new token to
+                    confirm anything about. */}
+                {!isEdit && (
+                    <>
+                        <SwitchRow
+                            name={'rootPrivileges'}
+                            label={'Token has root privileges'}
+                        />
+                        <SwitchRow
+                            name={'privilegeSeparationDisabled'}
+                            label={'Privilege separation disabled'}
+                        />
+                    </>
+                )}
+                <SwitchRow
+                    name={'verifyTls'}
+                    label={'Verify TLS certificate'}
+                    description={'Turn off only on a trusted private network.'}
+                />
+            </CardContent>
+
+            <TestConnectionButton nodeId={nodeId} />
         </Card>
     )
 }

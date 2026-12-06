@@ -3,13 +3,7 @@ import byteSize from 'byte-size'
 import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
 
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import {
     FormControl,
     FormField,
@@ -110,6 +104,10 @@ const MemoryAmountField = () => {
     )
 }
 
+/**
+ * What the two memory fields add up to: the memory servers can be given, the
+ * physical part in the memory colour and the overallocation after it, lighter.
+ */
 const MemoryResult = () => {
     const memory = useWatch({ name: 'memory' })
     const memoryOverallocate = useWatch({ name: 'memoryOverallocate' })
@@ -118,7 +116,7 @@ const MemoryResult = () => {
     const over = Number(memoryOverallocate)
 
     const hasMemory = Number.isFinite(memBytes) && memBytes > 0
-    const overPct = Number.isFinite(over) ? over : 0
+    const overPct = Number.isFinite(over) && over > 0 ? over : 0
     const totalBytes = memBytes * (1 + overPct / 100)
     const basePct = hasMemory ? (memBytes / totalBytes) * 100 : 0
 
@@ -126,10 +124,36 @@ const MemoryResult = () => {
     const physical = byteSize(hasMemory ? memBytes : 0, iec)
 
     return (
-        <div className={'rounded-card mt-3 border p-3.5'}>
-            {/* Empty leaves the track bare — filling it would render a full
-                bar of overcommit for a node with no memory entered yet. */}
-            <div className={'bg-segment flex h-3 overflow-hidden rounded-full'}>
+        <div className={'flex flex-col gap-2.5'}>
+            <div
+                className={
+                    'flex flex-wrap items-baseline justify-between gap-x-4'
+                }
+            >
+                <span className={'text-muted-foreground'}>
+                    Servers can be given
+                </span>
+                <span className={'text-muted-foreground tabular-nums'}>
+                    {hasMemory ? (
+                        <>
+                            <span className={'text-foreground font-medium'}>
+                                {usable.value} {usable.unit}
+                            </span>
+                            {overPct > 0 &&
+                                ` from ${physical.value} ${physical.unit}`}
+                        </>
+                    ) : (
+                        <span className={'text-faint'}>None</span>
+                    )}
+                </span>
+            </div>
+            {/* Empty leaves the track bare: filling it would draw a full bar of
+                overcommit for a node with no memory entered yet. */}
+            <div
+                className={
+                    'bg-segment flex h-1 w-full overflow-hidden rounded-[2px]'
+                }
+            >
                 {hasMemory && (
                     <>
                         <span
@@ -137,37 +161,11 @@ const MemoryResult = () => {
                             style={{ width: `${basePct}%` }}
                         />
                         <span
-                            className={'bg-chart-memory/30'}
+                            className={'bg-chart-memory opacity-35'}
                             style={{ width: `${100 - basePct}%` }}
                         />
                     </>
                 )}
-            </div>
-            <div className={'mt-2.5 flex items-baseline justify-between gap-3'}>
-                <p className={'flex items-baseline gap-1.5'}>
-                    <span
-                        className={
-                            'font-mono text-2xl font-bold tracking-tight tabular-nums' +
-                            (hasMemory ? '' : ' text-muted-foreground/40')
-                        }
-                    >
-                        {hasMemory ? usable.value : '—'}
-                    </span>
-                    <span className={'text-muted-foreground text-xs'}>
-                        {hasMemory ? `${usable.unit} usable` : 'usable'}
-                    </span>
-                </p>
-                <p className={'text-muted-foreground text-xs'}>
-                    {hasMemory
-                        ? `${physical.value} ${physical.unit} physical`
-                        : ''}
-                    {hasMemory && overPct > 0 && (
-                        <span className={'text-muted-foreground/70'}>
-                            {' '}
-                            +{overPct}%
-                        </span>
-                    )}
-                </p>
             </div>
         </div>
     )
@@ -178,29 +176,22 @@ const ProcessorTag = () => {
     const n = Number(cpuCount)
     if (!Number.isFinite(n) || n <= 0) return null
     return (
-        <span
-            className={
-                'bg-primary/10 text-primary rounded-md px-2 py-0.5 font-mono text-xs font-semibold'
-            }
-        >
-            = {n} vCPU
+        <span className={'text-hint text-muted-foreground tabular-nums'}>
+            {n} vCPU
         </span>
     )
 }
 
 /**
- * The node's declared capacity. Identical on create and edit — a saved node's
- * numbers mean exactly what a new node's do — so this section takes no mode.
+ * The node's declared capacity. Identical on create and edit (a saved node's
+ * numbers mean exactly what a new node's do), so this section takes no mode.
  */
 const SpecificationsSection = () => (
     <Card className={'@container'}>
         <CardHeader>
             <CardTitle>Capacity</CardTitle>
-            <CardDescription>
-                Drives Convoy’s placement and overcommit checks.
-            </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className={'flex flex-col gap-6'}>
             <div>
                 <GroupHeader
                     icon={<IconCpu className={'size-4'} />}
@@ -216,41 +207,42 @@ const SpecificationsSection = () => (
                         name={'socketCount'}
                         label={'Sockets'}
                         type={'number'}
-                        description={'Physical CPU sockets. For reference.'}
+                        description={'For reference.'}
                     />
                     <InputForm
                         name={'coreCount'}
                         label={'Cores'}
                         type={'number'}
-                        description={'Physical cores. For reference.'}
+                        description={'For reference.'}
                     />
                     <InputForm
                         name={'cpuCount'}
                         label={'CPUs'}
                         type={'number'}
-                        description={
-                            'Logical threads. Caps the vCPUs a server can be given.'
-                        }
+                        description={'Threads. Caps a server’s vCPUs.'}
                     />
                 </div>
             </div>
 
-            <div className={'mt-5'}>
-                <GroupHeader
-                    icon={<IconDeviceSdCard className={'size-4'} />}
-                    title={'Memory'}
-                />
-                <div
-                    className={
-                        'grid grid-cols-1 gap-3 @lg:grid-cols-[1fr_10rem]'
-                    }
-                >
-                    <MemoryAmountField />
-                    <InputForm
-                        name={'memoryOverallocate'}
-                        label={'Overallocate (%)'}
-                        type={'number'}
+            <div className={'flex flex-col gap-4'}>
+                <div>
+                    <GroupHeader
+                        icon={<IconDeviceSdCard className={'size-4'} />}
+                        title={'Memory'}
                     />
+                    <div
+                        className={
+                            'grid grid-cols-1 gap-3 @lg:grid-cols-[1fr_10rem]'
+                        }
+                    >
+                        <MemoryAmountField />
+                        <InputForm
+                            name={'memoryOverallocate'}
+                            label={'Overallocation'}
+                            type={'number'}
+                            suffix={'%'}
+                        />
+                    </div>
                 </div>
                 <MemoryResult />
             </div>

@@ -18,6 +18,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
@@ -35,8 +36,8 @@ import { toast } from '@/components/ui/Toast'
 /**
  * Declaring and editing share one form: the fields are identical, and the only
  * difference is whether the tag is already spoken for. Declaring a tag that
- * servers already carry is a normal thing to do — it names a VLAN that was
- * previously only implied — so nothing here treats it as a conflict.
+ * servers already carry is a normal thing to do: it names a VLAN that was
+ * previously only implied, so nothing here treats it as a conflict.
  */
 const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
     const { nodeId } = NetworkRoute.useParams()
@@ -90,12 +91,15 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
 
             close()
             toast.add({
-                title: mode === 'edit' ? 'VLAN updated' : 'VLAN declared',
+                title: mode === 'edit' ? 'VLAN saved' : 'VLAN declared',
                 type: 'success',
             })
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save changes', type: 'error' })
+            toast.add({
+                title: 'Couldn’t save the VLAN.',
+                type: 'error',
+            })
             throw e
         }
     }
@@ -106,47 +110,48 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {mode === 'edit'
-                            ? `Editing VLAN ${vlan?.tag}`
-                            : 'Declare VLAN'}
+                            ? `Edit VLAN ${vlan?.tag}`
+                            : `Declare a VLAN on ${networkInterface?.name}`}
                     </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        {mode === 'edit'
-                            ? `On ${networkInterface?.name}. Renaming a VLAN does not change any server's tag.`
-                            : `On ${networkInterface?.name}. Servers already carrying this tag will be listed under it.`}
-                    </ResponsiveDialogDescription>
+                    {mode === 'edit' && (
+                        <ResponsiveDialogDescription>
+                            Renaming a VLAN doesn’t change any server’s tag.
+                        </ResponsiveDialogDescription>
+                    )}
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody className={'space-y-2'}>
-                            <InputForm
-                                name={'tag'}
-                                label={'VLAN tag'}
-                                type={'number'}
-                                min={1}
-                                max={4094}
-                                autoComplete={'off'}
-                            />
-                            <InputForm
-                                name={'name'}
-                                label={'Name'}
-                                description={
-                                    'Optional. Shown instead of the bare tag.'
-                                }
-                                autoComplete={'off'}
-                            />
-                            <TextareaForm
-                                name={'description'}
-                                label={'Description'}
-                            />
+                        <ResponsiveDialogBody>
+                            <FieldGroup>
+                                <InputForm
+                                    name={'tag'}
+                                    label={'VLAN tag'}
+                                    type={'number'}
+                                    min={1}
+                                    max={4094}
+                                    autoComplete={'off'}
+                                />
+                                <InputForm
+                                    name={'name'}
+                                    label={'Name'}
+                                    autoComplete={'off'}
+                                />
+                                <TextareaForm
+                                    name={'description'}
+                                    label={'Description'}
+                                />
+                            </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'outline'}>Cancel</Button>
+                                    <Button variant={'ghost'} type={'button'}>
+                                        Cancel
+                                    </Button>
                                 }
                             />
                             <FormButton>
-                                {mode === 'edit' ? 'Save' : 'Declare'}
+                                {mode === 'edit' ? 'Save changes' : 'Declare VLAN'}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
