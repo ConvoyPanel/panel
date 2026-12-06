@@ -1,3 +1,5 @@
+import { useUser } from '@/features/auth/api.ts'
+import { overviewQueries } from '@/features/overview/api.ts'
 import { useServers } from '@/features/servers/admin/api.ts'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
@@ -6,25 +8,16 @@ import ServerPowerActions from '@/features/servers/components/admin/ServerPowerA
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
-import { cn } from '@/utils'
-import { IconAlertTriangle, IconServer } from '@tabler/icons-react'
+import { IconAlertTriangle } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
 import { Badge } from '@/components/ui/Badge'
-import { buttonVariants } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemMedia,
-    ItemTitle,
-} from '@/components/ui/Item'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import {
     Tooltip,
@@ -34,127 +27,184 @@ import {
 } from '@/components/ui/Tooltip'
 import { Heading } from '@/components/ui/Typography'
 
-/** The admin dashboard's "Needs attention" links open the list on one of these. */
-const STATUS_FILTER: DataTableFilterField<Server> = {
+/**
+ * The status segments. The admin dashboard's "Needs attention" links open the
+ * list on one of these, so the values are the API's `filter[status]` tokens.
+ */
+const STATUS_OPTIONS = [
+    { label: 'Failed', value: 'failed' },
+    { label: 'Flagged', value: 'flagged' },
+    { label: 'Suspended', value: 'suspended' },
+    { label: 'Backup failed', value: 'backup_failed' },
+] as const
+
+type StatusCounts = Partial<
+    Record<'all' | (typeof STATUS_OPTIONS)[number]['value'], number>
+>
+
+/**
+ * The counts come from the admin overview, which counts each token the same
+ * way the list's filter matches it. A role without `overview.read` gets the
+ * segments without counts rather than a request that is refused. There is no
+ * count of servers with a failed backup, so that segment never has one.
+ */
+const useStatusCounts = (): StatusCounts => {
+    const { data: user } = useUser()
+    const canReadOverview =
+        user?.adminPermissions?.includes('overview.read') ?? false
+    const { data } = useQuery({
+        ...overviewQueries.metrics(),
+        enabled: canReadOverview,
+    })
+
+    if (!data) return {}
+
+    return {
+        all: data.servers.total,
+        failed: data.servers.failed,
+        flagged: data.servers.flagged,
+        suspended: data.servers.suspended,
+    }
+}
+
+const statusFilter = (counts: StatusCounts): DataTableFilterField<Server> => ({
     id: 'status',
     label: 'Status',
-    options: [
-        { label: 'Failed', value: 'failed' },
-        { label: 'Flagged', value: 'flagged' },
-        { label: 'Suspended', value: 'suspended' },
-        { label: 'Backup failed', value: 'backup_failed' },
-    ],
-}
+    variant: 'segmented',
+    count: counts.all,
+    options: STATUS_OPTIONS.map(option => ({
+        ...option,
+        count: counts[option.value],
+    })),
+})
 
 /**
  * The lifecycle stage when it is not `ready`, and suspension, which is tracked
- * apart from both lifecycle and power state. Same badges as the client's
- * server list.
+ * apart from both lifecycle and power state. Conditions are pills: a failure
+ * in red, work in progress in blue, a suspension in amber. A server with no
+ * condition reads Ready, quietly (Servers board).
  */
-// Conditions are pills: a failure in red, work in progress in blue, a
-// suspension in amber (Servers board).
-const StatusBadges = ({ server }: { server: Server }) => (
-    <>
-        {server.lifecycle !== ServerLifecycle.Ready && (
-            <Badge
-                variant={
-                    server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
-                }
-                className='shrink-0 capitalize'
-            >
-                {server.lifecycle.replace(/_/g, ' ')}
-            </Badge>
+const ServerStatus = ({ server }: { server: Server }) =>
+    server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
+        <span className='text-faint'>Ready</span>
+    ) : (
+        <span className='flex items-center gap-1.5'>
+            {server.lifecycle !== ServerLifecycle.Ready && (
+                <Badge
+                    variant={
+                        server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
+                    }
+                    className='capitalize'
+                >
+                    {server.lifecycle.replace(/_/g, ' ')}
+                </Badge>
+            )}
+            {server.suspendedAt && <Badge variant='warning'>Suspended</Badge>}
+        </span>
+    )
+
+const ServerName = ({ server }: { server: Server }) => (
+    <span className='flex min-w-0 items-center gap-1.5'>
+        <Link
+            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+            to='/admin/servers/$serverId'
+            params={{ serverId: String(server.id) }}
+        >
+            {server.name}
+        </Link>
+        {server.flaggedAt && (
+            <TooltipProvider>
+                <Tooltip>
+                    <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
+                        <IconAlertTriangle className='size-3.5' />
+                        <span className='sr-only'>Flagged</span>
+                    </TooltipTrigger>
+                    <TooltipContent className='max-w-72'>
+                        {server.flagReason ?? 'Flagged for review.'}
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
         )}
-        {server.suspendedAt && (
-            <Badge variant='warning' className='shrink-0'>
-                Suspended
-            </Badge>
-        )}
-    </>
+    </span>
 )
+
+const columns: ColumnDef<Server>[] = [
+    {
+        accessorKey: 'name',
+        enableHiding: false,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title='Name' />
+        ),
+        meta: {
+            skeletonWidth: '5rem',
+        },
+        cell: ({ row }) => <ServerName server={row.original} />,
+    },
+    {
+        header: 'Hostname',
+        accessorKey: 'hostname',
+        meta: {
+            skeletonWidth: '4rem',
+        },
+        cell: ({ row }) => (
+            <span className='text-muted-foreground'>
+                {row.original.hostname}
+            </span>
+        ),
+    },
+    {
+        header: 'Power',
+        accessorKey: 'powerState',
+        // The board's 104px column plus the cell's 16px of padding.
+        size: 120,
+        cell: ({ row }) => (
+            <PowerStateBadge
+                state={row.original.powerState}
+                className='text-muted-foreground'
+            />
+        ),
+        meta: {
+            skeletonWidth: '4rem',
+        },
+    },
+    {
+        id: 'status',
+        header: 'Status',
+        size: 126,
+        cell: ({ row }) => <ServerStatus server={row.original} />,
+        meta: {
+            skeletonWidth: '4rem',
+        },
+    },
+    actionsColumn<Server>(({ row }) => (
+        <ServerPowerActions server={row.original} />
+    )),
+]
 
 const ServersIndex = () => {
     const { queryParams, tableProps } = useDataTable({
-        urlFilters: [STATUS_FILTER.id],
+        urlFilters: ['status'],
     })
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
+    const counts = useStatusCounts()
 
-    const columns: ColumnDef<Server>[] = [
-        {
-            accessorKey: 'name',
-            enableHiding: false,
-            enableSorting: true,
-            header: ({ column }) => (
-                <DataTableColumnHeader column={column} title='Name' />
-            ),
-            meta: {
-                skeletonWidth: '5rem',
-            },
-            cell: ({ cell }) => (
-                <span className='flex items-center gap-1.5'>
-                    <Link
-                        className={cn(
-                            buttonVariants({ variant: 'link' }),
-                            'px-0'
-                        )}
-                        to={`/admin/servers/${cell.row.original.id}` as string}
-                    >
-                        {cell.getValue<string>()}
-                    </Link>
-                    {cell.row.original.flaggedAt && (
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <IconAlertTriangle className='text-destructive size-4 shrink-0' />
-                                </TooltipTrigger>
-                                <TooltipContent className='max-w-72'>
-                                    {cell.row.original.flagReason ??
-                                        'Flagged for review.'}
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    )}
-                </span>
-            ),
-        },
-        {
-            header: 'Hostname',
-            accessorKey: 'hostname',
-            meta: {
-                skeletonWidth: '4rem',
-            },
-        },
-        {
-            header: 'Power',
-            accessorKey: 'powerState',
-            cell: ({ row }) => (
-                <PowerStateBadge state={row.original.powerState} />
-            ),
-            meta: {
-                skeletonWidth: '4rem',
-            },
-        },
-        {
-            id: STATUS_FILTER.id,
-            header: 'Status',
-            cell: ({ row }) =>
-                row.original.lifecycle === ServerLifecycle.Ready &&
-                !row.original.suspendedAt ? (
-                    <span className='text-muted-foreground'>—</span>
-                ) : (
-                    <span className='flex items-center gap-1.5'>
-                        <StatusBadges server={row.original} />
-                    </span>
-                ),
-            meta: {
-                skeletonWidth: '4rem',
-            },
-        },
-        actionsColumn<Server>(({ row }) => (
-            <ServerPowerActions server={row.original} />
-        )),
-    ]
+    const isUnfiltered =
+        !tableProps.query && tableProps.columnFilters.length === 0
+
+    // No servers at all: the empty state is the page, with no title over it
+    // (Empty board).
+    if (data && data.pagination.total === 0 && isUnfiltered) {
+        return (
+            <SimpleEmptyState
+                page
+                title='No servers'
+                description='Create a server on one of your nodes.'
+                action={<NewServerButton />}
+            />
+        )
+    }
 
     return (
         <>
@@ -162,8 +212,9 @@ const ServersIndex = () => {
             <DataTable
                 paginated
                 searchable
+                searchPlaceholder='Search servers'
                 toolbar
-                filterFields={[STATUS_FILTER]}
+                filterFields={[statusFilter(counts)]}
                 enableRowSelection
                 data={data}
                 columns={columns}
@@ -174,69 +225,40 @@ const ServersIndex = () => {
                     <ServerBulkPowerActions servers={servers} />
                 )}
                 rightActions={<NewServerButton />}
-                emptyState={
-                    <SimpleEmptyState
-                        icon={IconServer}
-                        title={'No servers'}
-                        description={
-                            'Servers you provision across your nodes appear here.'
-                        }
-                        action={<NewServerButton />}
-                    />
-                }
                 mobileRow={row => {
                     const server = row.original
 
                     return (
-                        <Item variant={'muted'} size={'sm'}>
+                        <div
+                            role='listitem'
+                            className='flex items-center gap-3 py-3 pr-2 pl-4'
+                        >
                             {/* The desktop table selects via its own checkbox
-                                column, which mobile does not render — carry one
-                                here so bulk power actions stay reachable. */}
-                            <ItemMedia>
-                                <Checkbox
-                                    checked={row.getIsSelected()}
-                                    onCheckedChange={value =>
-                                        row.toggleSelected(!!value)
-                                    }
-                                    aria-label={`Select ${server.name}`}
-                                />
-                            </ItemMedia>
-                            <ItemContent className={'min-w-0'}>
-                                <ItemTitle className={'w-full min-w-0'}>
-                                    {/* buttonVariants is inline-flex shrink-0, so
-                                        `truncate` on the link itself neither shrinks
-                                        nor ellipsises — the text has to truncate in
-                                        an inner span. */}
-                                    <Link
-                                        className={cn(
-                                            buttonVariants({ variant: 'link' }),
-                                            'h-auto max-w-full min-w-0 shrink p-0'
-                                        )}
-                                        to={
-                                            `/admin/servers/${server.id}` as string
-                                        }
-                                    >
-                                        <span className={'truncate'}>
-                                            {server.name}
-                                        </span>
-                                    </Link>
+                                column, which mobile does not render, so bulk
+                                power actions stay reachable through this one. */}
+                            <Checkbox
+                                checked={row.getIsSelected()}
+                                onCheckedChange={value =>
+                                    row.toggleSelected(!!value)
+                                }
+                                aria-label={`Select ${server.name}`}
+                            />
+                            <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                                <ServerName server={server} />
+                                <span className='text-hint text-muted-foreground truncate'>
+                                    {server.hostname}
+                                </span>
+                                <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                     <PowerStateBadge
                                         state={server.powerState}
                                     />
-                                    <StatusBadges server={server} />
-                                </ItemTitle>
-                                <ItemDescription
-                                    className={'block truncate text-nowrap'}
-                                >
-                                    {server.hostname}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Actions>
-                                    <ServerPowerActions server={server} />
-                                </Actions>
-                            </ItemActions>
-                        </Item>
+                                    <ServerStatus server={server} />
+                                </span>
+                            </div>
+                            <Actions>
+                                <ServerPowerActions server={server} />
+                            </Actions>
+                        </div>
                     )
                 }}
                 {...tableProps}

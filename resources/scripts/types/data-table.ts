@@ -54,6 +54,8 @@ export interface DataTableProps<TData> extends Omit<
     skeletonRows?: number
     toolbar?: boolean
     searchable?: boolean
+    /** The search box's placeholder, naming what it searches: "Search servers". @default 'Search' */
+    searchPlaceholder?: string
     query?: string
     setQuery?: (query: string) => void
     paginated?: boolean
@@ -151,6 +153,15 @@ export interface DataTableFilterField<TData> {
     label: string
     placeholder?: string
     options?: Option[]
+    /**
+     * `faceted` (the default) is a secondary button opening a multi-select
+     * list. `segmented` is a segmented control for a few mutually exclusive
+     * values, with an All segment first (the Servers board's status filter);
+     * each option's `count` follows its label.
+     */
+    variant?: 'faceted' | 'segmented'
+    /** The All segment's count, for `segmented`. */
+    count?: number
 }
 
 export interface Option {

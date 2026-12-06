@@ -4,28 +4,83 @@ import {
     IconKey,
     IconRobot,
     IconShieldLock,
-    IconUser,
     IconUserQuestion,
 } from '@tabler/icons-react'
-import { format, formatDistanceToNow } from 'date-fns'
-import { useMemo } from 'react'
+import {
+    differenceInSeconds,
+    format,
+    formatDistanceToNowStrict,
+    isToday,
+    isYesterday,
+} from 'date-fns'
+import { Fragment, ReactNode, useMemo } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
-import { Item, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/Item'
 import {
     Tooltip,
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
-/** The icon stands in for who acted, which is the first thing anyone scans a feed for. */
-const ACTOR_ICON = {
-    user: IconUser,
+/**
+ * Who acted, beside the line (Audit board). A person gets their avatar; the
+ * API sends no picture for an actor, so it is the initial on a tint. The
+ * panel itself, a masked admin and an unattributed action get a glyph on a
+ * neutral disc instead, since there is no one to draw.
+ */
+const ACTOR_GLYPH = {
     staff: IconShieldLock,
     system: IconRobot,
     unknown: IconUserQuestion,
-} as const satisfies Record<App.Enums.Audit.AuditActorType, unknown>
+} as const
+
+const ActorMark = ({ actor }: { actor: AuditEntry['actor'] }) => {
+    if (actor.type === 'user') {
+        return <UserAvatar name={actor.label} className='size-7' />
+    }
+
+    const Glyph = ACTOR_GLYPH[actor.type] ?? IconUserQuestion
+
+    return (
+        <span
+            aria-hidden
+            className='bg-hover text-muted-foreground grid size-7 shrink-0 place-items-center rounded-full'
+        >
+            <Glyph className='size-[15px]' stroke={1.75} />
+        </span>
+    )
+}
+
+/** "4 minutes ago", "Yesterday", "5 days ago". The exact time is on hover. */
+const relativeTime = (date: Date): string => {
+    if (differenceInSeconds(new Date(), date) < 60) return 'Just now'
+    if (!isToday(date) && isYesterday(date)) return 'Yesterday'
+
+    return formatDistanceToNowStrict(date, { addSuffix: true })
+}
+
+/** The facts under the sentence, apart by small dots. */
+const MetaLine = ({ children }: { children: ReactNode[] }) => {
+    const parts = children.filter(Boolean)
+
+    return (
+        <p className='text-hint flex min-w-0 items-center gap-2 tabular-nums'>
+            {parts.map((part, index) => (
+                <Fragment key={index}>
+                    {index > 0 && (
+                        <span
+                            aria-hidden
+                            className='bg-edge size-[3px] shrink-0 rounded-full'
+                        />
+                    )}
+                    {part}
+                </Fragment>
+            ))}
+        </p>
+    )
+}
 
 interface Props {
     entry: AuditEntry
@@ -33,77 +88,90 @@ interface Props {
     showSubject?: boolean
 }
 
+/**
+ * One event: who, what they did and to what, then when, where and from which
+ * address, on one row (Audit board). Goes in a `CardContent variant='rows'`.
+ */
 const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
     const { verb, detail } = useMemo(
         () => describeAuditEvent(entry.event, entry.properties),
         [entry.event, entry.properties]
     )
 
-    const relative = useMemo(
-        () => formatDistanceToNow(entry.createdAt, { addSuffix: true }),
-        [entry.createdAt]
-    )
-
-    const Icon = ACTOR_ICON[entry.actor.type] ?? IconUserQuestion
+    // A person acting on their own account ("signed in") would name
+    // themselves twice.
+    const subject =
+        showSubject &&
+        entry.subject &&
+        !(
+            entry.subject.id !== null &&
+            entry.subject.id === entry.actor.id &&
+            entry.subject.label === entry.actor.label
+        )
+            ? (entry.subject.label ??
+              `${entry.subject.type} #${entry.subject.id}`)
+            : null
 
     return (
-        <Item size={'sm'} className={'rounded-none'}>
-            <ItemMedia variant={'icon'}>
-                <Icon />
-            </ItemMedia>
-            <ItemContent className={'overflow-x-hidden'}>
-                <ItemTitle className={'truncate'}>
-                    <span className={'font-medium'}>{entry.actor.label}</span>{' '}
-                    <span className={'text-muted-foreground'}>{verb}</span>
+        <div
+            role='listitem'
+            className='text-muted-foreground flex min-h-14 min-w-0 items-center gap-3 py-1.5 pr-4 pl-3'
+        >
+            <ActorMark actor={entry.actor} />
+            <div className='flex min-w-0 flex-1 flex-col'>
+                <p className='flex min-w-0 flex-wrap items-center gap-x-1.5'>
+                    <span className='text-foreground font-medium'>
+                        {entry.actor.label}
+                    </span>
+                    <span>{verb}</span>
                     {detail && (
-                        <Badge variant={'neutral'} className={'ml-1'}>
-                            {detail}
+                        <Badge
+                            variant='subtle'
+                            className='max-w-full min-w-0'
+                            title={detail}
+                        >
+                            <span className='truncate'>{detail}</span>
                         </Badge>
                     )}
-                </ItemTitle>
-                <p
-                    className={
-                        'text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs'
-                    }
-                >
-                    {/* Exact timestamp on hover: "3 days ago" is the readable form, but an
-                        investigation needs the real one. */}
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className={'cursor-default'}>
-                                    {relative}
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                {format(entry.createdAt, 'PPpp')}
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                    {showSubject && entry.subject && (
-                        <>
-                            <span aria-hidden>·</span>
-                            <span className={'truncate'}>
-                                {entry.subject.label ??
-                                    `${entry.subject.type} #${entry.subject.id}`}
+                </p>
+                <MetaLine>
+                    {[
+                        // Exact timestamp on hover: "3 days ago" is the
+                        // readable form, but an investigation needs the real one.
+                        <TooltipProvider key='time'>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <time
+                                        dateTime={entry.createdAt.toISOString()}
+                                        className='shrink-0 cursor-default whitespace-nowrap'
+                                    >
+                                        {relativeTime(entry.createdAt)}
+                                    </time>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    {format(entry.createdAt, 'PPpp')}
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>,
+                        subject && (
+                            <span key='subject' className='truncate'>
+                                {subject}
                             </span>
-                        </>
-                    )}
-                    {/* Every application token acts as System, so the token is what tells
-                        one integration's changes from another's. */}
-                    {entry.token && (
-                        <>
-                            <span aria-hidden>·</span>
-                            <TooltipProvider>
+                        ),
+                        // Every application token acts as System, so the token
+                        // is what tells one integration's changes from another's.
+                        entry.token && (
+                            <TooltipProvider key='token'>
                                 <Tooltip>
                                     <TooltipTrigger asChild>
-                                        <span
-                                            className={
-                                                'inline-flex cursor-default items-center gap-0.5'
-                                            }
-                                        >
-                                            <IconKey className={'size-3'} />
-                                            {entry.token.name}
+                                        <span className='inline-flex min-w-0 cursor-default items-center gap-1'>
+                                            <IconKey
+                                                className='size-3 shrink-0'
+                                                aria-hidden
+                                            />
+                                            <span className='truncate'>
+                                                {entry.token.name}
+                                            </span>
                                         </span>
                                     </TooltipTrigger>
                                     <TooltipContent>
@@ -113,17 +181,16 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
-                        </>
-                    )}
-                    {entry.ip && (
-                        <>
-                            <span aria-hidden>·</span>
-                            <span>{entry.ip}</span>
-                        </>
-                    )}
-                </p>
-            </ItemContent>
-        </Item>
+                        ),
+                        entry.ip && (
+                            <span key='ip' className='shrink-0'>
+                                {entry.ip}
+                            </span>
+                        ),
+                    ]}
+                </MetaLine>
+            </div>
+        </div>
     )
 }
 

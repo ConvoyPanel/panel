@@ -1,3 +1,4 @@
+import { cn } from '@/utils'
 import { ComponentProps, ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
@@ -31,6 +32,13 @@ interface Props extends ComponentProps<'div'> {
     description?: string
     /** 34px buttons, primary first. */
     action?: ReactNode
+    /**
+     * The whole page is this empty state (Empty board): it fills the content
+     * area and centres in it, and its heading is the page's `h1`, since a page
+     * whose subject is empty has no title above it. Leave the `Heading` and
+     * the toolbar out when you pass it.
+     */
+    page?: boolean
 }
 
 /**
@@ -43,9 +51,21 @@ const SimpleEmptyState = ({
     title,
     description,
     action,
+    page = false,
+    className,
     ...props
 }: Props) => (
-    <Empty {...props}>
+    <Empty
+        className={cn(
+            // The content area's height: the 52px top bar, the panel's 8px
+            // bottom margin and the column's 24px and 32px padding. The space
+            // under the content lifts it above the middle, to where the Empty
+            // board puts it.
+            page && 'min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
+            className
+        )}
+        {...props}
+    >
         {illustration !== 'none' ? (
             <EmptyMedia>
                 <EmptyArt name={illustration} />
@@ -58,7 +78,11 @@ const SimpleEmptyState = ({
             )
         )}
         <EmptyHeader>
-            <EmptyTitle>{title}</EmptyTitle>
+            <EmptyTitle
+                {...(page ? { role: 'heading', 'aria-level': 1 } : {})}
+            >
+                {title}
+            </EmptyTitle>
             {description && <EmptyDescription>{description}</EmptyDescription>}
         </EmptyHeader>
         {action && <EmptyContent>{action}</EmptyContent>}

@@ -11,6 +11,9 @@ import * as React from 'react'
  * for labels that are data rather than state (a node's tags, a key's scope).
  * `Tag` is the same thing by name.
  *
+ * `subtle` is the tag's size and weight on the neutral fill, for a value
+ * quoted beside a sentence (an audit entry's detail).
+ *
  * `default` and `secondary` are the neutral pill. `destructive` is `danger`.
  */
 const badgeVariants = cva(
@@ -29,6 +32,9 @@ const badgeVariants = cva(
                 // Takes the colour of the text around it, as the boards do.
                 outline:
                     'rounded-[5px] px-1.5 leading-5 font-normal shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--edge)_70%,transparent)]',
+                // A tag's size on the neutral fill: a value quoted beside a
+                // sentence ("display name and tags" in the Audit board).
+                subtle: 'bg-hover rounded-[5px] px-1.5 leading-5 font-normal',
             },
         },
         defaultVariants: {

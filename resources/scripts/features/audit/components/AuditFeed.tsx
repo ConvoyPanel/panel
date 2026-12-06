@@ -1,7 +1,6 @@
 import type { AuditEntry, PaginatedAuditEntries } from '@/features/audit/api.ts'
 import AuditEntryRow from '@/features/audit/components/AuditEntryRow.tsx'
 import { cn } from '@/utils'
-import { IconHistory } from '@tabler/icons-react'
 
 import { Card, CardContent, CardRow } from '@/components/ui/Card'
 import { PaginationFooter } from '@/components/ui/DataTable'
@@ -36,7 +35,7 @@ const AuditFeed = ({
     page,
     onPageChange,
     showSubject = false,
-    emptyTitle = 'No activity yet',
+    emptyTitle = 'No activity',
     emptyDescription,
 }: Props) => {
     // `isError && !data` rather than `isError`: a background refetch that fails should not throw
@@ -65,17 +64,24 @@ const AuditFeed = ({
         )
     }
 
+    // A feed with nothing in it at all is the page's empty state, which the
+    // route renders in place of its title. This one is for a filter or a
+    // page that matched nothing, so it stays in the tray under the toolbar.
     if (!data || data.items.length === 0) {
         return (
-            <SimpleEmptyState
-                icon={IconHistory}
-                title={emptyTitle}
-                description={emptyDescription}
-            />
+            <Card>
+                <CardContent>
+                    <SimpleEmptyState
+                        illustration={'search'}
+                        title={emptyTitle}
+                        description={emptyDescription}
+                    />
+                </CardContent>
+            </Card>
         )
     }
 
-    // One line per event in the white card, paging in the tray under it (Audit board).
+    // One row per event in the white card, paging in the tray under it (Audit board).
     return (
         <Card>
             <CardContent

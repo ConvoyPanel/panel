@@ -84,6 +84,7 @@ const DataTable = <TData,>({
     showPerPageOptions,
     toolbar,
     searchable,
+    searchPlaceholder,
     query: _query,
     setQuery: _setQuery,
     paginated,
@@ -294,6 +295,7 @@ const DataTable = <TData,>({
                 <DataTableToolbar
                     filterFields={filterFields}
                     searchable={searchable}
+                    searchPlaceholder={searchPlaceholder}
                     rightActions={rightActions}
                     table={table}
                 />
