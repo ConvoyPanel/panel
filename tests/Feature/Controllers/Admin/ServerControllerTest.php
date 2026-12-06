@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\ImageIcon;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
@@ -59,6 +60,26 @@ it('names each server\'s image in the server lists', function () {
         ->getJson('/api/client/servers')
         ->assertOk()
         ->assertJsonPath('items.0.image.uuid', $image->uuid);
+});
+
+it('sends the server\'s image and its logo on the server\'s own page', function () {
+    [$owner, $_, $server] = createServerModel();
+    $image = installableImage();
+    $image->group->update(['icon' => ImageIcon::DEBIAN]);
+    $server->update(['image_definition_id' => $image->id]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->getJson("/api/admin/servers/{$server->id}")
+        ->assertOk()
+        ->assertJsonPath('data.image.name', $image->name)
+        ->assertJsonPath('data.image.icon', ImageIcon::DEBIAN->value);
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.image.name', $image->name)
+        ->assertJsonPath('data.image.icon', ImageIcon::DEBIAN->value);
 });
 
 it('lets a root admin send a power command to any server', function () {

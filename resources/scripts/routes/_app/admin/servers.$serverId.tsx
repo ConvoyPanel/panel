@@ -1,3 +1,4 @@
+import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError } from '@/utils/http.ts'
@@ -26,6 +27,10 @@ const ServerLayout = () => {
             title: server?.name ?? 'Server',
             subtitle: server?.hostname,
             icon: IconServer,
+            // The OS logo of the image it was installed from, when that has one.
+            mark: server?.image?.icon ? (
+                <ImageMark icon={server.image.icon} name={server.image.name} />
+            ) : undefined,
             to: `/admin/servers/${serverId}`,
         },
         groups: [

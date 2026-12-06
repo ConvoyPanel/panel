@@ -1,4 +1,5 @@
 import { useUser } from '@/features/auth/api.ts'
+import ImageMark from '@/features/images/components/ImageMark.tsx'
 import {
     preloadServer,
     useAddresses,
@@ -83,6 +84,10 @@ const ServerLayout = () => {
             title: server?.name ?? 'Server',
             subtitle: primaryIp ?? server?.hostname,
             icon: IconServer,
+            // The OS logo of the image it was installed from, when that has one.
+            mark: server?.image?.icon ? (
+                <ImageMark icon={server.image.icon} name={server.image.name} />
+            ) : undefined,
             to: `/servers/${serverUuid}`,
         },
         groups: [

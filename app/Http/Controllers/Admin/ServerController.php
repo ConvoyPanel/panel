@@ -104,7 +104,7 @@ class ServerController
 
     public function show(Request $request, Server $server)
     {
-        $server->load(['node']);
+        $server->load(['node', 'imageDefinition.group']);
 
         return ServerData::from($server);
     }
