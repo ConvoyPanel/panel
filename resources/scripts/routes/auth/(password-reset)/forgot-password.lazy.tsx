@@ -55,6 +55,7 @@ const ForgotPassword = () => {
                     illustration={'none'}
                     icon={IconMail}
                     title={'Check your email'}
+                    headingLevel={1}
                     description={`If ${sentTo} has an account, you'll get an email with a reset link.`}
                     action={
                         <Button

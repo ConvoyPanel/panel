@@ -11,6 +11,7 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/Breadcrumb'
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
+import { useCrumbTitles } from '@/components/ui/Navigation/use-crumb-title.ts'
 
 interface Props {
     nav: SidebarNav
@@ -25,7 +26,8 @@ const trim = (path: string) =>
     path.length > 1 ? path.replace(/\/+$/, '') : path
 
 /**
- * The trail of route titles, using each matched route's `staticData.title`.
+ * The trail of route titles, using each matched route's `staticData.title`,
+ * or the record's own name where the page supplies one (`useCrumbTitle`).
  *
  * A workspace's layout route carries a title of its own ("Dashboard") so the
  * document title has a section; the trail leaves it off once there is a page
@@ -37,10 +39,11 @@ const trim = (path: string) =>
  */
 const Breadcrumbs = ({ nav }: Props) => {
     const matches = useRouterState({ select: s => s.matches })
+    const named = useCrumbTitles(s => s.titles)
 
     const titled: Crumb[] = []
     for (const match of matches) {
-        const title = match.staticData?.title
+        const title = named[match.id] ?? match.staticData?.title
         if (!title) continue
 
         const path = trim(match.pathname)

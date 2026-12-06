@@ -53,7 +53,7 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
             close()
         } catch (error) {
             handleFormErrors(error, form.setError)
-            toast.add({ title: 'Failed to update access', type: 'error' })
+            toast.add({ title: "Couldn't update access", type: 'error' })
         }
     }
 

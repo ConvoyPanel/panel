@@ -111,7 +111,10 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             const mapping = provisionerFieldErrorMapping(e)
             if (handleFormErrors(e, form.setError, mapping)) return
 
-            toast.add({ title: 'Failed to start installation.', type: 'error' })
+            toast.add({
+                title: "Couldn't start the installation.",
+                type: 'error',
+            })
         },
     })
 

@@ -1,13 +1,7 @@
 import { useServer, useServerResources } from '@/features/servers/detail/api.ts'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
@@ -39,9 +33,6 @@ const StorageUsageCard = ({ uuid }: Props) => {
         <Card>
             <CardHeader>
                 <CardTitle>Filesystem usage</CardTitle>
-                <CardDescription>
-                    Reported live by the guest agent.
-                </CardDescription>
             </CardHeader>
             <CardContent className={'flex-1'}>
                 {isLoading ? (

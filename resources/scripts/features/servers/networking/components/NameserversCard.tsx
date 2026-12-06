@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -64,7 +63,7 @@ const NameserversCard = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, 'Failed to update nameservers'),
+                title: errorMessage(e, "Couldn't update the nameservers"),
                 type: 'error',
             }),
     })
@@ -73,9 +72,6 @@ const NameserversCard = ({ uuid }: Props) => {
         <Card>
             <CardHeader>
                 <CardTitle>DNS nameservers</CardTitle>
-                <CardDescription>
-                    Resolvers applied to the server via cloud-init.
-                </CardDescription>
             </CardHeader>
             <CardContent className={'space-y-2'}>
                 {isLoading ? (
@@ -125,21 +121,27 @@ const NameserversCard = ({ uuid }: Props) => {
                 )}
             </CardContent>
             {dirty && (
-                <CardFooter className={'flex justify-end gap-3'}>
-                    <Button
-                        variant={'outline'}
-                        onClick={() => nameservers && setValues(nameservers)}
-                        disabled={isPending}
-                    >
-                        Reset
-                    </Button>
-                    <Button
-                        onClick={() => save()}
-                        loading={isPending}
-                        disabled={!canSave}
-                    >
-                        Save changes
-                    </Button>
+                <CardFooter>
+                    {/* When the change lands, beside the save that makes it. */}
+                    <span>Applied on the next boot via cloud-init</span>
+                    <div className={'flex items-center gap-2'}>
+                        <Button
+                            variant={'outline'}
+                            onClick={() =>
+                                nameservers && setValues(nameservers)
+                            }
+                            disabled={isPending}
+                        >
+                            Reset
+                        </Button>
+                        <Button
+                            onClick={() => save()}
+                            loading={isPending}
+                            disabled={!canSave}
+                        >
+                            Save changes
+                        </Button>
+                    </div>
                 </CardFooter>
             )}
         </Card>

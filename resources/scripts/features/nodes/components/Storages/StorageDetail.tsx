@@ -21,6 +21,7 @@ import { Fragment, ReactNode, useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
 import { SegmentedProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
@@ -217,6 +218,9 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
     // reached from, so it doubles as the lookup.
     const { data: storages } = useQuery(storageInventoryQuery)
     const storage = storages?.find(row => row.id === storageId)
+
+    // "Storage > local-lvm", the name the heading uses.
+    useCrumbTitle(storage ? storageTitle(storage) : undefined)
 
     const { data: consumers, isLoading } = useQuery(
         storageConsumersQuery(storageId)

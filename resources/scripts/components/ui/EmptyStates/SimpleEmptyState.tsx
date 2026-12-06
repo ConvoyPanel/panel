@@ -39,6 +39,12 @@ interface Props extends ComponentProps<'div'> {
      * the toolbar out when you pass it.
      */
     page?: boolean
+    /**
+     * Renders the title as a heading of this level without changing the
+     * layout, for an empty state that is the page's only title but sits in a
+     * card (an auth screen's expired link). `page` implies 1.
+     */
+    headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
 }
 
 /**
@@ -52,6 +58,7 @@ const SimpleEmptyState = ({
     description,
     action,
     page = false,
+    headingLevel = page ? 1 : undefined,
     className,
     ...props
 }: Props) => (
@@ -78,9 +85,7 @@ const SimpleEmptyState = ({
             )
         )}
         <EmptyHeader>
-            <EmptyTitle
-                {...(page ? { role: 'heading', 'aria-level': 1 } : {})}
-            >
+            <EmptyTitle as={headingLevel ? `h${headingLevel}` : 'div'}>
                 {title}
             </EmptyTitle>
             {description && <EmptyDescription>{description}</EmptyDescription>}

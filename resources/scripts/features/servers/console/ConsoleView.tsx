@@ -656,6 +656,9 @@ const ConsoleView = ({
 
     return (
         <div className='flex h-dvh min-h-0 flex-col bg-zinc-950 text-zinc-100'>
+            {/* The header shows the server's name, not a page title, so the
+                page's heading is for assistive tech only. */}
+            <h1 className='sr-only'>Console</h1>
             {/* Chrome lives above the guest, never on top of it. Every corner of
                 a desktop guest belongs to something — the tray, the Start
                 button, a menu bar — so an overlaid toolbar always covers a

@@ -105,7 +105,10 @@ const Authenticator = () => {
 
                 if (isPasskeyDismissal(e)) return
 
-                toast.add({ title: 'Failed to verify passkey', type: 'error' })
+                toast.add({
+                    title: "Couldn't verify the passkey",
+                    type: 'error',
+                })
             },
         })
 
@@ -128,7 +131,7 @@ const Authenticator = () => {
         } catch (e) {
             if (handleFormErrors(e, form.setError)) return
 
-            toast.add({ title: 'Failed to verify code', type: 'error' })
+            toast.add({ title: "Couldn't verify the code", type: 'error' })
 
             throw e
         }

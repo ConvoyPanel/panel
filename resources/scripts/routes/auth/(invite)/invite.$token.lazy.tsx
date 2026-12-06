@@ -122,6 +122,7 @@ const AcceptInvite = () => {
                     illustration={'none'}
                     icon={IconMailOff}
                     title={'Invitation no longer valid'}
+                    headingLevel={1}
                     description={'Ask an administrator for a new one.'}
                     action={
                         <Button

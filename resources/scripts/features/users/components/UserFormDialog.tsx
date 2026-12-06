@@ -117,7 +117,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
             close()
         } catch (error) {
             handleFormErrors(error, form.setError)
-            toast.add({ title: 'Failed to save user', type: 'error' })
+            toast.add({ title: "Couldn't save the user", type: 'error' })
         }
     }
 

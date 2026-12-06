@@ -95,7 +95,7 @@ const ServerBuildSettings = () => {
                 'overage_penalty.rate': 'overagePenaltyRate',
             })
             toast.add({
-                title: 'Failed to update server limits',
+                title: "Couldn't update the server limits",
                 type: 'error',
             })
             console.error(error)

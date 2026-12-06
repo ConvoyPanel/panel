@@ -13,13 +13,7 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import { SwitchRow } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -73,7 +67,10 @@ const PermissionSettingsPage = () => {
                 <Skeleton className={'rounded-tray h-48'} />
             ) : (
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'flex flex-col gap-5'}
+                    >
                         <Card>
                             <CardHeader>
                                 <CardTitle>Guest accounts</CardTitle>
@@ -84,21 +81,20 @@ const PermissionSettingsPage = () => {
                                 <SwitchRow
                                     name={'allowGuestAccounts'}
                                     label={'Share with new people'}
-                                    description={
-                                        `Sharing a server with an address that has no account creates a guest account. ${
-                                            guests === 0
-                                                ? 'Turning this off signs out any that exist.'
-                                                : guests === 1
-                                                  ? 'Turning this off signs out the existing guest account.'
-                                                  : `Turning this off signs out the ${guests} existing guest accounts.`
-                                        }`
-                                    }
+                                    description={`Sharing a server with an address that has no account creates a guest account. ${
+                                        guests === 0
+                                            ? 'Turning this off signs out any that exist.'
+                                            : guests === 1
+                                              ? 'Turning this off signs out the existing guest account.'
+                                              : `Turning this off signs out the ${guests} existing guest accounts.`
+                                    }`}
                                 />
                             </CardContent>
-                            <CardFooter>
-                                <FormButton>Save changes</FormButton>
-                            </CardFooter>
                         </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
                     </form>
                 </Form>
             )}

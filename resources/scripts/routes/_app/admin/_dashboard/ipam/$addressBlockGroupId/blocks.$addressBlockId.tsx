@@ -2,14 +2,19 @@ import {
     preloadAddressBlock,
     useAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
+import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError } from '@/utils/http.ts'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
+
+import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
 
 const AddressBlockLayout = () => {
     const { data: block } = useAddressBlock()
 
     useTitle(block?.name ?? `${block?.baseIp}/${block?.prefixLengthFrom}`)
+    // The page heading's name for it.
+    useCrumbTitle(block ? blockCidr(block) : undefined)
 
     return <Outlet />
 }

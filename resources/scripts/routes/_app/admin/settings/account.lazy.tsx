@@ -5,8 +5,8 @@ import {
     useAccountSettings,
 } from '@/features/settings/api.ts'
 import {
+    MailNotSetUpFooter,
     MailNotSetUpStatus,
-    SetUpMailButton,
 } from '@/features/settings/components/MailNotConfiguredAlert.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -21,7 +21,6 @@ import {
     Card,
     CardAction,
     CardContent,
-    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
@@ -74,7 +73,7 @@ const AccountSettingsPage = () => {
         } catch (e) {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: 'Failed to update account settings',
+                title: "Couldn't update account settings",
                 type: 'error',
             })
             console.error(e)
@@ -88,8 +87,8 @@ const AccountSettingsPage = () => {
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
                 <Form {...form}>
-                    {/* One form across both trays: a single save, in the last
-                        tray's footer. */}
+                    {/* One form across both trays: a single save, on the page
+                        under them (Settings board). */}
                     <form
                         onSubmit={form.handleSubmit(submit)}
                         className={'flex flex-col gap-5'}
@@ -155,11 +154,12 @@ const AccountSettingsPage = () => {
                                     }
                                 />
                             </CardContent>
-                            <CardFooter>
-                                <SetUpMailButton />
-                                <FormButton>Save changes</FormButton>
-                            </CardFooter>
+                            <MailNotSetUpFooter />
                         </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
                     </form>
                 </Form>
             )}

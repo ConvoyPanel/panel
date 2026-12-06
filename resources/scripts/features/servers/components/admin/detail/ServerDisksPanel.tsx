@@ -71,7 +71,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
             toast.add({ title: 'Disk removed', type: 'success' })
         } catch (e) {
             toast.add({
-                title: errorMessage(e, 'Failed to remove disk'),
+                title: errorMessage(e, "Couldn't remove the disk"),
                 type: 'error',
             })
         }

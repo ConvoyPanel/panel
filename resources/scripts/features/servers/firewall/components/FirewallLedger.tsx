@@ -98,7 +98,7 @@ const FirewallLedger = ({ uuid }: Props) => {
             setOptimisticRules(null)
 
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to reorder the rules'),
+                title: getApiErrorMessage(e, "Couldn't reorder the rules"),
                 type: 'error',
             })
         },
@@ -168,7 +168,7 @@ const FirewallLedger = ({ uuid }: Props) => {
             }
 
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to update the rule'),
+                title: getApiErrorMessage(e, "Couldn't update the rule"),
                 type: 'error',
             })
         },
@@ -183,7 +183,7 @@ const FirewallLedger = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Failed to delete the rule'),
+                title: getApiErrorMessage(e, "Couldn't delete the rule"),
                 type: 'error',
             }),
         onSettled: refreshConfig,

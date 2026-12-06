@@ -66,7 +66,7 @@ const AddServerDiskModal = ({
                 size: 'size',
             })
             if (!handled)
-                toast.add({ title: 'Failed to add disk', type: 'error' })
+                toast.add({ title: "Couldn't add the disk", type: 'error' })
         }
     }
 

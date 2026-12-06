@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { CardFooter } from '@/components/ui/Card'
 import { StatusDot } from '@/components/ui/Status'
 
 /**
@@ -30,14 +31,20 @@ export const MailNotSetUpStatus = () => {
     ) : null
 }
 
-/** The action that goes with it, for the same tray's footer. */
-export const SetUpMailButton = () => {
+/**
+ * The same tray's footer: what is not sent, and the way to set mail up. No
+ * footer at all once mail works (Settings board, Emails).
+ */
+export const MailNotSetUpFooter = () => {
     const configured = useMailConfigured()
 
     return configured === false ? (
-        <Button asChild variant={'outline'}>
-            <Link to={'/admin/settings/mail'}>Set up mail</Link>
-        </Button>
+        <CardFooter>
+            <span>Nothing is sent until mail is set up</span>
+            <Button asChild variant={'outline'}>
+                <Link to={'/admin/settings/mail'}>Set up mail</Link>
+            </Button>
+        </CardFooter>
     ) : null
 }
 
@@ -49,7 +56,7 @@ interface Props {
 /**
  * Warns that mail is not set up, on a screen where that costs someone
  * something and there is no tray header to carry the state (a dialog). A
- * settings tray uses `MailNotSetUpStatus` and `SetUpMailButton` instead.
+ * settings tray uses `MailNotSetUpStatus` and `MailNotSetUpFooter` instead.
  *
  * Deliberately not on the mail settings screen itself: the form that sets
  * mail up already shows that it isn't. The consequence is passed in, because

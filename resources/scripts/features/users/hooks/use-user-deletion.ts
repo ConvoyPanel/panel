@@ -39,7 +39,7 @@ const useUserDeletion = ({ onDeleted }: Options = {}) => {
             onDeleted?.()
         },
         onError: () =>
-            toast.add({ title: 'Failed to delete user', type: 'error' }),
+            toast.add({ title: "Couldn't delete the user", type: 'error' }),
     })
 
     const confirmAndDelete = async (user: AdminUser) => {

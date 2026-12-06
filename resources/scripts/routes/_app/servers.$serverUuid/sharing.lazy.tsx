@@ -59,7 +59,7 @@ const Sharing = () => {
             })
         },
         onError: () =>
-            toast.add({ title: 'Failed to remove access', type: 'error' }),
+            toast.add({ title: "Couldn't remove access", type: 'error' }),
     })
 
     const confirmAndRemove = async (subuser: Subuser) => {

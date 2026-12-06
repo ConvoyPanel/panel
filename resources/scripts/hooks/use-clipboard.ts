@@ -48,7 +48,7 @@ const useClipboard = (
                 })
                 .catch(err => {
                     toast.add({
-                        title: 'Failed to copy to clipboard',
+                        title: "Couldn't copy to the clipboard",
                         type: 'error',
                     })
                     throw err

@@ -195,7 +195,10 @@ const BlockIndex = () => {
             })
         },
         onError: () =>
-            toast.add({ title: 'Failed to update reservation', type: 'error' }),
+            toast.add({
+                title: "Couldn't update the reservation",
+                type: 'error',
+            }),
     })
 
     const renderActions = (address: Address) => {

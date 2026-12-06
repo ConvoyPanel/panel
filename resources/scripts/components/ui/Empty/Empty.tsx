@@ -61,9 +61,19 @@ const EmptyMedia = ({
     />
 )
 
-/** 15/22, 500, ink. The heading is the message: "No backups". */
-const EmptyTitle = ({ className, ...props }: React.ComponentProps<'div'>) => (
-    <div
+/**
+ * 15/22, 500, ink. The heading is the message: "No backups". `as` makes it a
+ * real heading element when the empty state is what a page is about; it looks
+ * the same either way.
+ */
+const EmptyTitle = ({
+    as: Tag = 'div',
+    className,
+    ...props
+}: React.ComponentProps<'div'> & {
+    as?: 'div' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+}) => (
+    <Tag
         data-slot='empty-title'
         className={cn(
             'text-foreground text-[15px] leading-[22px] font-medium',

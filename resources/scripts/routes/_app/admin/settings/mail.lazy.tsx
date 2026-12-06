@@ -153,8 +153,9 @@ const MailSettingsPage = () => {
                 <Skeleton className={'rounded-tray h-96'} />
             ) : (
                 <Form {...form}>
-                    {/* One form across both trays: a single save, in the
-                        last tray's footer. */}
+                    {/* One form across both trays: a single save, on the
+                        page under them. The test send is the Sender tray's
+                        own action and stays in its footer. */}
                     <form
                         className={'flex flex-col gap-5'}
                         onSubmit={form.handleSubmit(submit)}
@@ -247,9 +248,12 @@ const MailSettingsPage = () => {
                                 >
                                     Send test email
                                 </Button>
-                                <FormButton>Save changes</FormButton>
                             </CardFooter>
                         </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
                     </form>
                 </Form>
             )}

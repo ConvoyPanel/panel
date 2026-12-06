@@ -13,24 +13,14 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/settings/anchor')({
-    component: AnchorSettingsPage,
-})
-
-function AnchorSettingsPage() {
+const AnchorSettingsPage = () => {
     const { data: settings, isLoading } = useAnchorSettings()
     const mutateSettings = useQueryMutator(anchorSettingsQuery().queryKey)
 
@@ -73,7 +63,10 @@ function AnchorSettingsPage() {
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'flex flex-col gap-5'}
+                    >
                         <Card>
                             <CardHeader>
                                 <CardTitle>Connection</CardTitle>
@@ -88,13 +81,18 @@ function AnchorSettingsPage() {
                                     }
                                 />
                             </CardContent>
-                            <CardFooter>
-                                <FormButton>Save changes</FormButton>
-                            </CardFooter>
                         </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
                     </form>
                 </Form>
             )}
         </div>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/settings/anchor')({
+    component: AnchorSettingsPage,
+})

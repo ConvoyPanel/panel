@@ -81,7 +81,10 @@ Every card-shaped surface is two layers:
 7. **Footer spacing is fixed.** A footer button sits 8px below the card, 8px in from the
    card's right edge (never flush with it) and 8px above the tray's edge: padding
    8px 8px 4px 16px. A footer with only text is 8px 16px 4px 16px. A lone button goes to
-   the right.
+   the right. After a status line, the next element takes the slack, so the actions stay
+   on the right even when a phone wraps them onto their own line; put two or more
+   actions in one element (`<div className='flex items-center gap-2'>`) so they wrap
+   together.
 8. **One card or several.** A tray can hold more than one `CardContent`; they stack with
    the tray's 4px gap. Use it for two blocks that belong to one title, not to fake a
    divider.
@@ -268,11 +271,17 @@ own; colours come from CSS variables on the `svg`, so dark mode follows the them
   `grid grid-cols-2 gap-3` inside the group.
 - Mixing a field group with something else (an inline notice, a preview, a second group):
   `CardContent className='flex flex-col gap-4'`.
-- The primary action goes in the `CardFooter`; header-level actions go in `CardAction`.
+- A form that lives in one tray among other things on the page (Root password, DNS
+  nameservers) keeps its primary action in that tray's `CardFooter`. Header-level
+  actions go in `CardAction`.
 - Yes or no inside a settings card is a switch row; inside a form or wizard where the user
   is choosing things it is a boxed checkbox card.
-- A form spanning several cards still submits once: the `<form>` wraps the stack, the
-  submit lives in the last `CardFooter`.
+- A form that is the page (every settings page, even one with a single tray, Build &
+  limits, the stepped create page) submits once, from the page: the `<form>` wraps the
+  stack and ends with one 34px primary, right-aligned below the last tray, with Cancel
+  or a secondary beside it where there is one (Settings board). The tray footers then
+  hold only that tray's own status line and its own independent actions: Set up mail,
+  Send test email, View report.
 - Cap the form, not the page: the wrapper around the heading and the cards is
   `mx-auto w-full max-w-3xl` (or `max-w-4xl` for the create screens), so labels stay
   near their controls on a 1600px content area.

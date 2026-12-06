@@ -76,7 +76,7 @@ const RelayForm = ({
             onSaved(saved)
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save relay', type: 'error' })
+            toast.add({ title: "Couldn't save the relay", type: 'error' })
         }
     }
 

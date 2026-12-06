@@ -129,7 +129,10 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
     return (
         <CardContent
             variant={'flush'}
-            className={cn('grid grid-cols-2 overflow-hidden', quadrantRules)}
+            className={cn(
+                '@container/figures grid grid-cols-2 overflow-hidden',
+                quadrantRules
+            )}
         >
             <Figure
                 label={'CPU'}
@@ -161,9 +164,19 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
             />
             <Figure
                 label={'Load average'}
-                value={status.loadAverage
-                    .map(value => value.toFixed(2))
-                    .join(' / ')}
+                value={
+                    // One line at any width: in a phone's half-width tile the
+                    // three numbers step down a size instead of wrapping.
+                    <span
+                        className={
+                            'whitespace-nowrap @max-[28rem]/figures:text-base'
+                        }
+                    >
+                        {status.loadAverage
+                            .map(value => value.toFixed(2))
+                            .join(' / ')}
+                    </span>
+                }
             />
             <Figure
                 label={'Uptime'}

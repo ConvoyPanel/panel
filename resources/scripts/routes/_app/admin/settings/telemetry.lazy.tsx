@@ -74,7 +74,10 @@ const TelemetrySettingsPage = () => {
                 <Skeleton className={'rounded-tray h-40'} />
             ) : (
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form
+                        onSubmit={form.handleSubmit(submit)}
+                        className={'flex flex-col gap-5'}
+                    >
                         <Card>
                             <CardHeader>
                                 <CardTitle>Usage report</CardTitle>
@@ -99,11 +102,14 @@ const TelemetrySettingsPage = () => {
                                 >
                                     View report
                                 </Button>
-                                <FormButton disabled={disabledBy !== null}>
-                                    Save changes
-                                </FormButton>
                             </CardFooter>
                         </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton disabled={disabledBy !== null}>
+                                Save changes
+                            </FormButton>
+                        </div>
                     </form>
                 </Form>
             )}

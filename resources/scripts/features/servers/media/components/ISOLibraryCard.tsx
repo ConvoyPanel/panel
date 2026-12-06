@@ -11,13 +11,7 @@ import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
@@ -54,21 +48,19 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                 type: 'success',
             })
         },
-        onError: () =>
+        onError: (_, iso) =>
             toast.add({
-                title: 'Failed to change mounted media',
+                title: iso.mounted
+                    ? "Couldn't unmount the ISO"
+                    : "Couldn't mount the ISO",
                 type: 'error',
             }),
     })
 
     return (
+        // No title row: the page heading already says "ISO library", and the
+        // card is the whole library.
         <Card>
-            <CardHeader>
-                <CardTitle>ISO library</CardTitle>
-                <CardDescription>
-                    Mount installation media to this server’s CD/DVD drive.
-                </CardDescription>
-            </CardHeader>
             <CardContent>
                 {isError && !media ? (
                     <CollectionErrorState onRetry={refetch} />

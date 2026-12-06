@@ -72,7 +72,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
             setOpen(false)
         } catch (e) {
             handleFormErrors(e, form.setError)
-            toast.add({ title: 'Failed to save preset', type: 'error' })
+            toast.add({ title: "Couldn't save the preset", type: 'error' })
             console.error(e)
         }
     }

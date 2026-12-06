@@ -57,6 +57,7 @@ const NotFound = () => (
                 illustration={'none'}
                 icon={IconCompassOff}
                 title={'Page not found'}
+                headingLevel={1}
                 action={
                     <Link
                         to={'/auth/login'}

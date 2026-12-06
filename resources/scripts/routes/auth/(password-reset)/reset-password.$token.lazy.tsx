@@ -82,6 +82,7 @@ const ResetPassword = () => {
                     illustration={'none'}
                     icon={IconLinkOff}
                     title={'Reset link no longer valid'}
+                    headingLevel={1}
                     action={
                         <Button
                             variant={'outline'}

@@ -170,8 +170,8 @@ const RuleFormDialog = ({
                 title: getApiErrorMessage(
                     e,
                     isEditing
-                        ? 'Failed to update the rule'
-                        : 'Failed to add the rule'
+                        ? "Couldn't update the rule"
+                        : "Couldn't add the rule"
                 ),
                 type: 'error',
             })

@@ -15,23 +15,13 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-export const Route = createLazyFileRoute('/_app/admin/settings/bandwidth')({
-    component: BandwidthSettingsPage,
-})
-
-function BandwidthSettingsPage() {
+const BandwidthSettingsPage = () => {
     const { data: settings, isLoading } = useBandwidthSettings()
     const mutateSettings = useQueryMutator(settingsQueries.bandwidth().queryKey)
 
@@ -80,7 +70,10 @@ function BandwidthSettingsPage() {
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        onSubmit={form.handleSubmit(submit as any)}
+                        className={'flex flex-col gap-5'}
+                    >
                         <Card>
                             <CardHeader>
                                 <CardTitle>Overage penalty</CardTitle>
@@ -88,13 +81,18 @@ function BandwidthSettingsPage() {
                             <CardContent>
                                 <PenaltyActionFields />
                             </CardContent>
-                            <CardFooter>
-                                <FormButton>Save changes</FormButton>
-                            </CardFooter>
                         </Card>
+
+                        <div className={'flex justify-end'}>
+                            <FormButton>Save changes</FormButton>
+                        </div>
                     </form>
                 </Form>
             )}
         </div>
     )
 }
+
+export const Route = createLazyFileRoute('/_app/admin/settings/bandwidth')({
+    component: BandwidthSettingsPage,
+})
