@@ -244,6 +244,7 @@ it('records only the limits a build update changed', function () {
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_BUILD_UPDATED)->sole()->properties['changed'])
         ->toBe(['backup_count_limit']);
+});
 
 it('filters the admin server list by status', function () {
     [$owner, $_, $node, $failed] = createServerModel();
