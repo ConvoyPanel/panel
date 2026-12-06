@@ -9,6 +9,9 @@ import { cva } from 'class-variance-authority'
  * Radix's data-[state=open]/[state=closed] does not exist here and would
  * silently never match. Slide offsets are plain translates so both phases
  * share one rule.
+ *
+ * A sheet opened from inside another (Base UI nests them) slides over it, and
+ * the one underneath steps back by 1.5rem so its edge shows behind the new one.
  */
 const sheetVariants = cva(
     [
@@ -19,10 +22,10 @@ const sheetVariants = cva(
     {
         variants: {
             side: {
-                top: 'rounded-b-dialog inset-x-0 top-0 motion-safe:data-ending-style:-translate-y-full motion-safe:data-starting-style:-translate-y-full',
-                bottom: 'rounded-t-dialog inset-x-0 bottom-0 motion-safe:data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full',
-                left: 'rounded-r-dialog inset-y-0 left-0 h-full w-3/4 motion-safe:data-ending-style:-translate-x-full motion-safe:data-starting-style:-translate-x-full sm:max-w-sm',
-                right: 'rounded-l-dialog inset-y-0 right-0 h-full w-3/4 motion-safe:data-ending-style:translate-x-full motion-safe:data-starting-style:translate-x-full sm:max-w-sm',
+                top: 'rounded-b-dialog inset-x-0 top-0 motion-safe:data-ending-style:-translate-y-full motion-safe:data-starting-style:-translate-y-full data-nested-dialog-open:translate-y-6',
+                bottom: 'rounded-t-dialog inset-x-0 bottom-0 motion-safe:data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full data-nested-dialog-open:-translate-y-6',
+                left: 'rounded-r-dialog inset-y-0 left-0 h-full w-3/4 motion-safe:data-ending-style:-translate-x-full motion-safe:data-starting-style:-translate-x-full data-nested-dialog-open:translate-x-6 sm:max-w-sm',
+                right: 'rounded-l-dialog inset-y-0 right-0 h-full w-3/4 motion-safe:data-ending-style:translate-x-full motion-safe:data-starting-style:translate-x-full data-nested-dialog-open:-translate-x-6 sm:max-w-sm',
             },
         },
         defaultVariants: {

@@ -6,14 +6,15 @@ import {
 } from '@/features/images/definitions/api.ts'
 import HardwareForm from '@/features/images/hardware/HardwareForm'
 import { OSTYPE_ITEMS } from '@/features/images/ostypes'
-import ImageVersionsModal from '@/features/images/versions/ImageVersionsModal'
+import ImageVersionsSheet from '@/features/images/versions/ImageVersionsSheet'
 import ProvisionerPicker from '@/features/provisioners/components/ProvisionerPicker.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { ImageGroup, ImageSource } from '@/types/image.ts'
+import { ImageGroup, ImageSource, ImageVersion } from '@/types/image.ts'
 import { ImageDefinition } from '@/types/image.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCpu } from '@tabler/icons-react'
+import { format } from 'date-fns'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -41,17 +42,16 @@ interface Props {
 }
 
 /**
- * A catalogue image has no version of its own, so its number is the panel's
- * count of the builds it holds: "Build 2", as the versions dialog says.
+ * A catalogue publishes no version, only when it built the image, so that date
+ * is the label. The panel's own build count means nothing outside this panel.
+ * An image imported before the date was stored has no label at all.
  */
-const versionLabel = (image: ImageDefinition) => {
-    const latest = image.latestVersion
+const versionLabel = (version: ImageVersion) => {
+    if (version.source !== ImageSource.REGISTRY) return version.version
 
-    if (!latest) return null
-
-    return latest.source === ImageSource.REGISTRY
-        ? `Build ${latest.version}`
-        : latest.version
+    return version.builtAt
+        ? `Built ${format(new Date(version.builtAt), 'd MMM yyyy')}`
+        : null
 }
 
 const ImageCard = ({ imageGroup, image }: Props) => {
@@ -224,11 +224,11 @@ const ImageCard = ({ imageGroup, image }: Props) => {
         )
     }
 
-    const version = versionLabel(image)
+    const version = image.latestVersion && versionLabel(image.latestVersion)
 
     return (
         <div className={'flex min-h-14 items-center gap-3 py-2 pr-4 pl-4'}>
-            <ImageVersionsModal
+            <ImageVersionsSheet
                 imageGroup={imageGroup}
                 image={image}
                 open={showingVersions}
@@ -245,9 +245,8 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     >
                         {image.name}
                     </button>
-                    {version ? (
-                        <Tag className={'tabular-nums'}>{version}</Tag>
-                    ) : (
+                    {version && <Tag className={'tabular-nums'}>{version}</Tag>}
+                    {!image.latestVersion && (
                         // Nothing to install until a version is published.
                         <Badge variant={'warning'}>No version</Badge>
                     )}
