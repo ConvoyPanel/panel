@@ -21,8 +21,10 @@ use App\Rules\SshPublicKey;
 use App\Rules\StorageAllows;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Rules\VMIDIsAvailable;
+use App\Rules\WindowsPassword;
 use App\Services\Addresses\AddressAvailabilityService;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Images\OsProfiles;
 use App\Services\Servers\ServerPlacementResolver;
 use App\Support\NodeTags;
 use App\Support\Provisioners\ProvisionerFieldRules;
@@ -157,6 +159,7 @@ class StoreServerRequest extends BaseApiRequest
                 'string',
                 'min:8',
                 'max:191',
+                ...($this->installsWindows() ? [new WindowsPassword] : []),
             ],
             'should_create_vm' => 'required|boolean',
             'image_uuid' => [
@@ -191,6 +194,13 @@ class StoreServerRequest extends BaseApiRequest
     }
 
     private ?ImageDefinition $image = null;
+
+    private function installsWindows(): bool
+    {
+        $ostype = $this->imageDefinition()?->ostype;
+
+        return is_string($ostype) && OsProfiles::isWindows($ostype);
+    }
 
     /**
      * The image the server is built from, when the build installs one. An

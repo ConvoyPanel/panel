@@ -4,6 +4,7 @@ namespace App\Data\Server;
 
 use App\Enums\ImageIcon;
 use App\Models\ImageDefinition;
+use App\Services\Images\OsProfiles;
 use Spatie\LaravelData\Data;
 
 /**
@@ -16,6 +17,8 @@ class ServerImageData extends Data
         public string $uuid,
         public string $name,
         public ?ImageIcon $icon,
+        /** Its guest's password belongs to Administrator and follows Windows' rules. */
+        public bool $isWindows,
     ) {}
 
     public static function fromModel(ImageDefinition $definition): self
@@ -24,6 +27,7 @@ class ServerImageData extends Data
             uuid: $definition->uuid,
             name: $definition->name,
             icon: ImageIcon::tryFrom((string) $definition->group?->icon),
+            isWindows: OsProfiles::isWindows($definition->ostype),
         );
     }
 }

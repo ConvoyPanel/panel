@@ -35,6 +35,8 @@ export interface ServerImage {
     uuid: string
     name: string
     icon: ImageIcon | null
+    /** Its guest's password belongs to Administrator and follows Windows' rules. */
+    isWindows: boolean
 }
 
 export interface Server {

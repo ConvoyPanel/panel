@@ -8,6 +8,8 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\Password;
 use App\Rules\USKeyboardCharacters;
+use App\Rules\WindowsPassword;
+use App\Services\Servers\ServerOsResolver;
 use Exception;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
@@ -18,8 +20,8 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
 {
     public function authorize(): bool
     {
-        // A root password is a standing credential for the guest: it is applied on the
-        // next boot and then outlives this session, this panel account's password, and
+        // A root password is a standing credential for the guest: once applied, it
+        // outlives this session, this panel account's password, and
         // any revoked access to the server. So it gets the same identity gate as the
         // account credentials that outlive their session (API tokens, SSH keys) rather
         // than trusting a live cookie alone. The gate is on the password branch only —
@@ -37,8 +39,19 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
         return [
             'type' => [new Enum(AuthenticationType::class), 'required'],
             'ssh_keys' => ['nullable', 'string', 'exclude_unless:type,ssh_keys'],
-            'password' => ['string', 'min:8', 'max:191', new Password, new USKeyboardCharacters, 'exclude_unless:type,password'],
+            'password' => [
+                'string', 'min:8', 'max:191', new Password, new USKeyboardCharacters,
+                ...($this->setsWindowsPassword() ? [new WindowsPassword] : []),
+                'exclude_unless:type,password',
+            ],
         ];
+    }
+
+    /** Asked only for a password change: for an imageless guest it costs a call to Proxmox. */
+    private function setsWindowsPassword(): bool
+    {
+        return $this->input('type') === AuthenticationType::PASSWORD->value
+            && app(ServerOsResolver::class)->isWindows($this->parameter('server', Server::class));
     }
 
     public function after(): array

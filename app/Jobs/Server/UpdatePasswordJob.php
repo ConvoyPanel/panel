@@ -42,7 +42,7 @@ class UpdatePasswordJob implements ShouldQueue
     public function handle(ServerAuthService $service): void
     {
         $this->step->run(
-            fn () => $service->setPassword($this->step->deployment->server, $this->password),
+            fn () => $service->storePassword($this->step->deployment->server, $this->password),
         );
     }
 }

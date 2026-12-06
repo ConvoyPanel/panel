@@ -55,7 +55,8 @@ it('resets a root password without an identity confirmation', function () {
             'type' => 'password',
             'password' => 'Correct-Horse-9!',
         ])
-        ->assertNoContent();
+        ->assertOk()
+        ->assertJsonPath('data.isApplied', false);
 });
 
 it('sets ssh keys and counts them', function () {
@@ -88,6 +89,24 @@ it('rebuilds a server without an identity confirmation', function () {
         ->assertNoContent();
 
     expect($server->deployments()->count())->toBe(1);
+});
+
+it('checks the password against Windows rules when rebuilding onto Windows', function () {
+    [, , $server] = createServerModel();
+    $image = installableImage();
+    $image->update(['name' => 'Windows Server 2025', 'ostype' => 'win11']);
+
+    // cloudbase-init would fail to set it at the first boot and leave no way in.
+    $this->withToken(serverOpsToken())
+        ->postJson("/api/application/servers/{$server->uuid}/settings/reinstall", [
+            'image_uuid' => $image->uuid,
+            'account_password' => 'administrator9',
+            'should_start_on_completion' => true,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.account_password', ["Can't contain the account name Administrator"]);
+
+    expect($server->deployments()->count())->toBe(0);
 });
 
 it('reports install progress', function () {
@@ -171,7 +190,8 @@ it('lets a personal token set a root password on its own server', function () {
             'type' => 'password',
             'password' => 'Correct-Horse-9!',
         ])
-        ->assertNoContent();
+        ->assertOk()
+        ->assertJsonPath('data.isApplied', false);
 });
 
 it('still asks a browser session to confirm identity', function () {

@@ -280,8 +280,13 @@ running throughout. Only the panel is offline.
   - Both resolve per server, then per node, then from the default in Settings.
   - Each server's quota resets on its own day of the month.
   - Speed caps are sent to Proxmox in its decimal MB/s.
-- **Root passwords** are set through cloud-init on every OS, Windows included. The 4.x path that set them live through
-  the QEMU guest agent is gone.
+- **Root passwords** are set through cloud-init on every OS, Windows included. A running Windows server also gets its
+  Administrator password right away through the QEMU guest agent, since cloudbase-init only applies it a few minutes
+  into the next boot. When the agent can't be reached, the password applies at the next boot as before.
+  - Windows passwords are checked against Windows' own rules when they're set, on the Security tab, on rebuild and on
+    create. A password Windows would refuse used to fail silently at boot and leave the old one in place.
+  - They're also checked for characters that don't survive the trip to the guest: anything outside a US keyboard, a
+    leading or trailing space, and the few that break the cloud-init data.
 - **Storage sizes** are shown in IEC units (MiB, GiB).
 - **Sizes are stored in exact bytes.** Memory, disks, bandwidth, storages, backups, ISOs and image versions used to be
   stored in whole mebibytes, rounded down, so a 4,233,187-byte backup read "4 MiB". The upgrade converts existing
@@ -310,6 +315,8 @@ running throughout. Only the panel is offline.
 - **Application tokens belong to the panel** instead of the administrator who created them, so they survive that
   administrator's deletion. A token can never create or revoke tokens.
 - **Consistent errors.** `{ "message": "…", "code": "…" }` with a stable code.
+- **Setting a server's password** with `PUT …/settings/auth` answers `200` with `isApplied`, whether the guest already
+  has it, instead of `204`.
 
 ### Removed
 

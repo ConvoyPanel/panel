@@ -46,7 +46,7 @@ export const passwordSchema = z
             // The guest gets this password through cloud-init and types it at a console,
             // so it has to stay on the keys a US layout actually has.
             .regex(
-                /^[\x20-\x7F]*$/,
+                /^[\x20-\x7E]*$/,
                 'Password must only contain characters from the US keyboard'
             ),
         passwordConfirmation: z.string().min(1, 'Please confirm the password'),
@@ -58,13 +58,20 @@ export const passwordSchema = z
 
 export type PasswordInput = z.infer<typeof passwordSchema>
 
+/**
+ * Sets the guest's password. Resolves to whether the guest already has it (`ServerPasswordChangeData`):
+ * a running Windows guest gets it through the guest agent, anything else at its next boot.
+ */
 export const updateServerPassword = async (
     uuid: string,
     password: string
-): Promise<void> => {
-    await apiFetch(SettingsController.updateAuthSettings(uuid), {
-        body: { type: 'password', password },
-    })
+): Promise<boolean> => {
+    const { data } = await apiFetch<DataResponse<{ isApplied: boolean }>>(
+        SettingsController.updateAuthSettings(uuid),
+        { body: { type: 'password', password } }
+    )
+
+    return data.isApplied
 }
 
 export const serverSSHKeyQueries = {

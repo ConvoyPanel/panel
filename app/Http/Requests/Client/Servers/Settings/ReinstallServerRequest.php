@@ -11,6 +11,8 @@ use App\Rules\ImageFitsStorage;
 use App\Rules\ImageIsAvailable;
 use App\Rules\ProvisionersCanRunOn;
 use App\Rules\SshPublicKey;
+use App\Rules\WindowsPassword;
+use App\Services\Images\OsProfiles;
 use App\Support\Provisioners\ProvisionerFieldRules;
 use Illuminate\Validation\Validator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -66,7 +68,10 @@ class ReinstallServerRequest extends BaseApiRequest
             // one is an advanced option on the rebuild form.
             'image_version_uuid' => ['sometimes', 'nullable', 'string'],
             // Either a password or SSH keys gets the rebuilt server a way in.
-            'account_password' => ['required_without:ssh_keys', 'nullable', 'string', 'min:8', 'max:191'],
+            'account_password' => [
+                'required_without:ssh_keys', 'nullable', 'string', 'min:8', 'max:191',
+                ...($this->installsWindows() ? [new WindowsPassword] : []),
+            ],
             'should_start_on_completion' => 'present|boolean',
             ...ProvisionerFieldRules::for($this->imageDefinition()),
             'ssh_keys' => ['sometimes', 'nullable', 'array', 'max:50'],
@@ -87,6 +92,13 @@ class ReinstallServerRequest extends BaseApiRequest
     }
 
     private ?ImageDefinition $image = null;
+
+    private function installsWindows(): bool
+    {
+        $ostype = $this->imageDefinition()?->ostype;
+
+        return is_string($ostype) && OsProfiles::isWindows($ostype);
+    }
 
     private function imageDefinition(): ?ImageDefinition
     {

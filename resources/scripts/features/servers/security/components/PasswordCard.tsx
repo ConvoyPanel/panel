@@ -1,4 +1,5 @@
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
+import { useServer } from '@/features/servers/detail/api.ts'
 import {
     type PasswordInput,
     passwordSchema,
@@ -30,6 +31,11 @@ interface Props {
 const defaultValues: PasswordInput = { password: '', passwordConfirmation: '' }
 
 const PasswordCard = ({ uuid }: Props) => {
+    // A guest adopted without an image has no OS on record and keeps the Linux wording.
+    const { data: server } = useServer(uuid)
+    const isWindows = server?.image?.isWindows ?? false
+    const title = isWindows ? 'Administrator password' : 'Root password'
+
     const form = useForm<PasswordInput>({
         resolver: zodResolver(passwordSchema),
         defaultValues,
@@ -43,14 +49,23 @@ const PasswordCard = ({ uuid }: Props) => {
     const { mutateAsync: trigger, isPending } = useMutation({
         mutationFn: (data: PasswordInput) =>
             updateServerPassword(uuid, data.password),
-        onSuccess: () => {
-            toast.add({ title: 'Root password updated', type: 'success' })
+        onSuccess: isApplied => {
+            toast.add(
+                isApplied
+                    ? { title: `${title} updated`, type: 'success' }
+                    : {
+                          title: `${title} saved`,
+                          description:
+                              'It takes effect the next time the server starts.',
+                          type: 'success',
+                      }
+            )
             form.reset(defaultValues)
         },
         onError: e => {
             handleFormErrors(e, form.setError)
             toast.add({
-                title: "Couldn't update the root password",
+                title: `Couldn't update the ${title.toLowerCase()}`,
                 type: 'error',
             })
         },
@@ -80,7 +95,7 @@ const PasswordCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Root password</CardTitle>
+                <CardTitle>{title}</CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form
@@ -107,8 +122,13 @@ const PasswordCard = ({ uuid }: Props) => {
                     </CardContent>
                     <CardFooter>
                         {/* When it takes effect, beside the button that sets
-                            it: the running server keeps its old password. */}
-                        <span>Applied on the next boot via cloud-init</span>
+                            it. A running Windows guest takes it at once through
+                            the guest agent, and the toast says which happened. */}
+                        <span>
+                            {isWindows
+                                ? 'Applied now if the guest agent is running, otherwise on the next boot'
+                                : 'Applied on the next boot via cloud-init'}
+                        </span>
                         <Button
                             type={'submit'}
                             // Not FormButton: the submit returns as soon as the gate

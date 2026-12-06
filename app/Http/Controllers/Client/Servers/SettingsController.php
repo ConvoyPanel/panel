@@ -7,6 +7,7 @@ use App\Data\Image\ImageGroupData;
 use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\RenamedServerData;
 use App\Data\Server\ServerNetworkSettingsData;
+use App\Data\Server\ServerPasswordChangeData;
 use App\Data\Server\ServerSecuritySettingsData;
 use App\Data\Server\ServerStorageData;
 use App\Data\Server\StorageDeviceData;
@@ -295,10 +296,12 @@ class SettingsController
     {
         $type = AuthenticationType::from($request->type);
 
+        $isApplied = null;
+
         if ($type === AuthenticationType::KEY) {
             $this->authService->setSSHKeys($server, $request->ssh_keys);
         } else {
-            $this->authService->setPassword($server, $request->password);
+            $isApplied = $this->authService->setPassword($server, $request->password);
         }
 
         // The type and, for keys, how many were set — never the password or the key material.
@@ -317,6 +320,10 @@ class SettingsController
             ], fn ($value) => $value !== null),
         );
 
-        return response()->noContent();
+        // A password says whether the guest already has it, so the panel can tell the user
+        // whether a restart is still needed.
+        return $isApplied === null
+            ? response()->noContent()
+            : new ServerPasswordChangeData(isApplied: $isApplied);
     }
 }
