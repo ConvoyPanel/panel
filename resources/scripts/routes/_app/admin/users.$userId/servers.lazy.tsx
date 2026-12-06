@@ -1,5 +1,6 @@
 import { ServerQueryParams, useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
@@ -48,13 +49,16 @@ const ServerStatus = ({ server }: { server: Server }) =>
     )
 
 const ServerName = ({ server }: { server: Server }) => (
-    <Link
-        className='text-foreground truncate font-medium underline-offset-4 hover:underline'
-        to='/admin/servers/$serverId'
-        params={{ serverId: String(server.id) }}
-    >
-        {server.name}
-    </Link>
+    <span className='flex min-w-0 items-center gap-2.5'>
+        <ServerImageMark image={server.image} />
+        <Link
+            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+            to='/admin/servers/$serverId'
+            params={{ serverId: String(server.id) }}
+        >
+            {server.name}
+        </Link>
+    </span>
 )
 
 const columns: ColumnDef<Server>[] = [

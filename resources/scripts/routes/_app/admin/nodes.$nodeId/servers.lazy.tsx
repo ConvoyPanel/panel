@@ -1,5 +1,6 @@
 import { ServerQueryParams, useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
@@ -38,15 +39,18 @@ const ServerStatus = ({ server }: { server: Server }) =>
     )
 
 const ServerName = ({ server }: { server: Server }) => (
-    <Link
-        className={
-            'text-foreground block truncate font-medium underline-offset-4 hover:underline'
-        }
-        to={'/admin/servers/$serverId'}
-        params={{ serverId: String(server.id) }}
-    >
-        {server.name}
-    </Link>
+    <span className='flex min-w-0 items-center gap-2.5'>
+        <ServerImageMark image={server.image} />
+        <Link
+            className={
+                'text-foreground truncate font-medium underline-offset-4 hover:underline'
+            }
+            to={'/admin/servers/$serverId'}
+            params={{ serverId: String(server.id) }}
+        >
+            {server.name}
+        </Link>
+    </span>
 )
 
 const columns: ColumnDef<Server>[] = [
@@ -153,7 +157,9 @@ const NodeServers = () => {
                             role={'listitem'}
                             className={'flex items-center gap-3 py-3 pr-2 pl-4'}
                         >
-                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                            <div
+                                className={'flex min-w-0 flex-1 flex-col gap-1'}
+                            >
                                 <ServerName server={server} />
                                 <span
                                     className={

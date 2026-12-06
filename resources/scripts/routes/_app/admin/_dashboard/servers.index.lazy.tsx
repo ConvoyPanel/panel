@@ -2,6 +2,7 @@ import { useUser } from '@/features/auth/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import { useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
@@ -27,6 +28,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 import { Heading } from '@/components/ui/Typography'
+import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 /**
  * The status segments. The admin dashboard's "Needs attention" links open the
@@ -105,32 +107,48 @@ const ServerStatus = ({ server }: { server: Server }) =>
     )
 
 const ServerName = ({ server }: { server: Server }) => (
-    <span className='flex min-w-0 items-center gap-1.5'>
-        <Link
-            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
-            to='/admin/servers/$serverId'
-            params={{ serverId: String(server.id) }}
-        >
-            {server.name}
-        </Link>
-        {server.flagReason && (
-            <TooltipProvider>
-                <Tooltip>
-                    <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
-                        <IconAlertTriangle className='size-3.5' />
-                        <span className='sr-only'>Flagged</span>
-                    </TooltipTrigger>
-                    <TooltipContent className='max-w-72'>
-                        {describeServerFlag(
-                            server.flagReason,
-                            server.flagProperties
-                        )}
-                    </TooltipContent>
-                </Tooltip>
-            </TooltipProvider>
-        )}
+    <span className='flex min-w-0 items-center gap-2.5'>
+        <ServerImageMark image={server.image} />
+        <span className='flex min-w-0 items-center gap-1.5'>
+            <Link
+                className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+                to='/admin/servers/$serverId'
+                params={{ serverId: String(server.id) }}
+            >
+                {server.name}
+            </Link>
+            {server.flagReason && (
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
+                            <IconAlertTriangle className='size-3.5' />
+                            <span className='sr-only'>Flagged</span>
+                        </TooltipTrigger>
+                        <TooltipContent className='max-w-72'>
+                            {describeServerFlag(
+                                server.flagReason,
+                                server.flagProperties
+                            )}
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            )}
+        </span>
     </span>
 )
+
+/** The owner's picture beside their name (Servers board, Owner). */
+const ServerOwnerName = ({ server }: { server: Server }) =>
+    server.owner ? (
+        <span className='text-muted-foreground flex min-w-0 items-center gap-2 whitespace-nowrap'>
+            <UserAvatar
+                name={server.owner.name}
+                src={server.owner.avatarUrl}
+                className='size-5 text-[11px]'
+            />
+            <span className='truncate'>{server.owner.name}</span>
+        </span>
+    ) : null
 
 const columns: ColumnDef<Server>[] = [
     {
@@ -154,6 +172,26 @@ const columns: ColumnDef<Server>[] = [
         cell: ({ row }) => (
             <span className='text-muted-foreground'>
                 {row.original.hostname}
+            </span>
+        ),
+    },
+    {
+        id: 'owner',
+        header: 'Owner',
+        meta: {
+            skeletonWidth: '5rem',
+        },
+        cell: ({ row }) => <ServerOwnerName server={row.original} />,
+    },
+    {
+        id: 'node',
+        header: 'Node',
+        meta: {
+            skeletonWidth: '4rem',
+        },
+        cell: ({ row }) => (
+            <span className='text-muted-foreground whitespace-nowrap'>
+                {row.original.node?.name}
             </span>
         ),
     },

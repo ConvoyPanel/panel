@@ -1,5 +1,6 @@
 import { serverQueries } from '@/features/servers/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
@@ -55,13 +56,16 @@ const ServerStatus = ({ server }: { server: Server }) =>
     )
 
 const ServerName = ({ server }: { server: Server }) => (
-    <Link
-        className='text-foreground block truncate font-medium underline-offset-4 hover:underline'
-        to='/servers/$serverUuid'
-        params={{ serverUuid: server.uuidShort }}
-    >
-        {server.name}
-    </Link>
+    <span className='flex min-w-0 items-center gap-2.5'>
+        <ServerImageMark image={server.image} />
+        <Link
+            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+            to='/servers/$serverUuid'
+            params={{ serverUuid: server.uuidShort }}
+        >
+            {server.name}
+        </Link>
+    </span>
 )
 
 const columns: ColumnDef<Server>[] = [

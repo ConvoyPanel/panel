@@ -13,6 +13,8 @@ export const rawDataToServer = (data: any): Server => ({
     networkInterfaceId: data.networkInterfaceId,
     node: data.node ? rawDataToNode(data.node.data ?? data.node) : undefined,
     userId: data.userId,
+    owner: data.owner ?? undefined,
+    image: data.image,
     vmid: data.vmid,
     hostname: data.hostname,
     name: data.name,

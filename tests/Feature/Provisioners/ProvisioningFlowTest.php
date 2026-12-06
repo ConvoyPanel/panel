@@ -462,6 +462,12 @@ it('asks for the image\'s fields on reinstall and passes them to the build', fun
     expect($deployment->steps()->pluck('name')->all())->toContain('prepare-provisioners');
 });
 
+it('records the reinstalled image on the server', function () {
+    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertNoContent();
+
+    expect($this->server->fresh()->image_definition_id)->toBe($this->image->id);
+});
+
 it('refuses a reinstall without a required field', function () {
     reinstall()
         ->assertUnprocessable()

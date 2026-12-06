@@ -18,6 +18,7 @@ use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\LaravelData\Optional;
 
 #[MapInputName(SnakeCaseMapper::class)]
 class ServerData extends Data
@@ -99,6 +100,18 @@ class ServerData extends Data
         public array $permissions,
         #[LoadRelation]
         public Lazy|NodeData $node,
+        /**
+         * Who the server belongs to. Staff only, and only where the caller loaded `user`: the
+         * admin list does, so it can name each owner without a request per row. A customer
+         * viewing a server shared with them is never told whose account it is.
+         */
+        public Optional|ServerOwnerData $owner = new Optional,
+        /**
+         * The image it was last installed from, where the caller loaded `imageDefinition.group`.
+         * Null when nothing is on record: a server imported as it was, or one older than the
+         * deployment history this was first copied from.
+         */
+        public Lazy|ServerImageData|null $image = null,
     ) {}
 
     public static function fromModel(Server $server): self
@@ -141,6 +154,14 @@ class ServerData extends Data
                 'node',
                 $server,
                 fn () => NodeData::from($server->node),
+            ),
+            owner: self::viewerIsStaff() && $server->relationLoaded('user') && $server->user !== null
+                ? ServerOwnerData::fromModel($server->user)
+                : new Optional,
+            image: Lazy::whenLoaded(
+                'imageDefinition',
+                $server,
+                fn () => $server->imageDefinition ? ServerImageData::fromModel($server->imageDefinition) : null,
             ),
         );
     }

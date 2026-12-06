@@ -259,7 +259,9 @@ running throughout. Only the panel is offline.
 - **Backups.** The create dialog asks for a name and keeps mode, compression and lock under Advanced. The quota sits in
   the backups view, and creating is disabled, with the reason, when the node has no backup-capable storage.
 - **Admin servers.** The server page has copyable owner, VMID and UUID and a link to the client view of the same
-  server. The servers list has bulk power actions.
+  server. The servers list has bulk power actions and shows each server's owner and node.
+- **OS logos.** Server lists, the image picker and the images page show each OS's own logo. A server keeps the image
+  it was last installed or rebuilt from, so its logo is still known after deployment history is pruned.
 - **Bandwidth limits** are a speed cap plus an overage penalty that applies once the quota is used. The penalty either
   throttles to a set rate or disconnects the network interface.
   - Both resolve per server, then per node, then from the default in Settings.

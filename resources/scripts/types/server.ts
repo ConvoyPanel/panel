@@ -1,3 +1,4 @@
+import { ImageIcon } from '@/types/image'
 import { Node } from '@/types/node'
 import { PaginatedResult } from '@/utils/http.ts'
 
@@ -22,6 +23,20 @@ export enum ServerLifecycle {
     DeletionFailed = 'deletion_failed',
 }
 
+export interface ServerOwner {
+    id: number
+    name: string
+    email: string
+    avatarUrl: string | null
+}
+
+/** The image a server was last installed from (`ServerImageData`). */
+export interface ServerImage {
+    uuid: string
+    name: string
+    icon: ImageIcon | null
+}
+
 export interface Server {
     id: number
     /** Whether the signed-in account owns this server, rather than having had it shared with them. */
@@ -39,6 +54,13 @@ export interface Server {
     nodeId: number
     networkInterfaceId: number | null
     node?: Node
+    /** Who the server belongs to. Sent to staff by admin endpoints that load it, the server list among them. */
+    owner?: ServerOwner
+    /**
+     * The image it was last installed from, on the server lists. Null when nothing is on
+     * record; absent where the endpoint did not load it.
+     */
+    image?: ServerImage | null
     vmid: number
     hostname: string
     name: string

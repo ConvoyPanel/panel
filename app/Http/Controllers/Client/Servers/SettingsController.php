@@ -103,6 +103,11 @@ class SettingsController
             $image = ImageDefinition::where('uuid', '=', $request->image_uuid)->firstOrFail();
             $version = $image->offeredVersion($request->input('image_version_uuid'));
 
+            $server->update([
+                'image_definition_id' => $image->id,
+                'image_version_id' => $version?->id,
+            ]);
+
             $deployment = $server->deployments()->create([
                 'image_definition_id' => $image->id,
                 'image_version_id' => $version?->id,

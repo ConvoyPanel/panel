@@ -28,6 +28,41 @@ it('returns cached guest power state in the admin server list', function () {
         ->assertJsonPath('items.0.powerState', PowerState::RUNNING->value);
 });
 
+it('names each server\'s owner in the admin server list only', function () {
+    [$owner, $_, $server] = createServerModel();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->getJson('/api/admin/servers')
+        ->assertOk()
+        ->assertJsonPath('items.0.id', $server->id)
+        ->assertJsonPath('items.0.owner.id', $owner->id)
+        ->assertJsonPath('items.0.owner.name', $owner->name);
+
+    $this->actingAs($owner)
+        ->getJson('/api/client/servers')
+        ->assertOk()
+        ->assertJsonMissingPath('items.0.owner');
+});
+
+it('names each server\'s image in the server lists', function () {
+    [$owner, $_, $server] = createServerModel();
+    $image = installableImage();
+    $server->update(['image_definition_id' => $image->id]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->getJson('/api/admin/servers')
+        ->assertOk()
+        ->assertJsonPath('items.0.image.uuid', $image->uuid)
+        ->assertJsonPath('items.0.image.name', $image->name);
+
+    $this->actingAs($owner)
+        ->getJson('/api/client/servers')
+        ->assertOk()
+        ->assertJsonPath('items.0.image.uuid', $image->uuid);
+});
+
 it('lets a root admin send a power command to any server', function () {
     fakeProxmox();
 

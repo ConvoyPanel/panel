@@ -54,7 +54,7 @@ class ServerController
     public function index(Request $request)
     {
         $servers = QueryBuilder::for(Server::query())
-            ->with(['addresses', 'user', 'node'])
+            ->with(['addresses', 'user', 'node', 'imageDefinition.group'])
             ->defaultSort('-id')
             ->allowedFilters(
                 [

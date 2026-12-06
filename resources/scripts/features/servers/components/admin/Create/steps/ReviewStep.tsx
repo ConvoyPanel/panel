@@ -1,3 +1,4 @@
+import ImageMark from '@/features/images/components/ImageMark.tsx'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { ReactNode } from 'react'
 
@@ -13,7 +14,6 @@ import {
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 import { formatGib, steps } from '../form'
-import ImageMark from '../pickers/ImageMark'
 import { describeAddressCounts, useChosen } from './use-step-summary'
 
 const ReviewCard = ({

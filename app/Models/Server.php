@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property int $user_id
  * @property int $node_id
  * @property ?int $network_interface_id
+ * @property ?int $image_definition_id The image last installed on it, null when unknown or deleted.
+ * @property ?int $image_version_id The build of that image it was installed from.
  * @property int $vmid
  * @property string $uuid
  * @property string $uuid_short
@@ -47,6 +49,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property bool $ipconfig_managed
  * @property Node $node
  * @property ?NetworkInterface $networkInterface
+ * @property ?ImageDefinition $imageDefinition
+ * @property ?ImageVersion $imageVersion
  * @property Storage $storage
  * @property Collection<int, ServerDisk> $disks
  * @property ?ServerDisk $primaryDisk
@@ -72,6 +76,8 @@ class Server extends Model
         'node_id' => 'required|integer|exists:nodes,id',
         'storage_id' => 'required|integer|exists:storages,id',
         'network_interface_id' => 'nullable|integer|exists:network_interfaces,id',
+        'image_definition_id' => 'nullable|integer|exists:image_definitions,id',
+        'image_version_id' => 'nullable|integer|exists:image_versions,id',
         'user_id' => 'required|integer|exists:users,id',
         'vmid' => 'required|numeric|min:100|max:999999999',
         'hostname' => 'required|string|min:1|max:191',
@@ -158,6 +164,25 @@ class Server extends Model
     public function node(): BelongsTo
     {
         return $this->belongsTo(Node::class);
+    }
+
+    /**
+     * The image the server was last installed from. Set when an install or
+     * reinstall is requested, so it outlives the deployment history.
+     *
+     * @return BelongsTo<ImageDefinition, $this>
+     */
+    public function imageDefinition(): BelongsTo
+    {
+        return $this->belongsTo(ImageDefinition::class);
+    }
+
+    /**
+     * @return BelongsTo<ImageVersion, $this>
+     */
+    public function imageVersion(): BelongsTo
+    {
+        return $this->belongsTo(ImageVersion::class);
     }
 
     /**

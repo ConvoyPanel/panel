@@ -1,4 +1,5 @@
 import { useImageGroups } from '@/features/images/api.ts'
+import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
 import type { ImageDefinition, ImageGroup } from '@/types/image.ts'
 import { cn } from '@/utils'
@@ -25,7 +26,6 @@ import {
 import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 import { imageNeeds } from '../form'
-import ImageMark from './ImageMark'
 import PickerTrigger from './PickerTrigger'
 
 interface Entry {

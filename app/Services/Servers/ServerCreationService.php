@@ -131,12 +131,20 @@ class ServerCreationService
                     ? ImageDefinition::where('uuid', $imageUuid)->first()
                     : null;
 
+                $version = $definition?->latestVersion();
+
+                // The server keeps the answer too, since deployment history is pruned.
+                $server->update([
+                    'image_definition_id' => $definition?->id,
+                    'image_version_id' => $version?->id,
+                ]);
+
                 $deployment = $server->deployments()->create([
                     // Both are recorded: the definition is what was chosen, the
                     // version is what the server was actually built from. A
                     // later rebuild of that image cannot rewrite this answer.
                     'image_definition_id' => $definition?->id,
-                    'image_version_id' => $definition?->latestVersion()?->id,
+                    'image_version_id' => $version?->id,
                     'type' => $data['should_create_vm'] ? DeploymentType::INSTALL : DeploymentType::IMPORT,
                     'status' => DeploymentStatus::PENDING,
                     'should_start_on_completion' => $data['should_start_on_completion'],

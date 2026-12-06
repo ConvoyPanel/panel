@@ -36,6 +36,8 @@ class ServerController
     public function index(Request $request)
     {
         $servers = QueryBuilder::for(Server::query()->ownedBy($request->user()))
+            // The list shows each server's OS logo.
+            ->with('imageDefinition.group')
             ->allowedFilters(['name'])
             ->paginate(min($request->query('per_page', 50), 100))
             ->appends($request->query());

@@ -292,6 +292,28 @@ it('installs ssh keys with the build and lets them stand in for a password', fun
         ->not->toContain('update-password');
 });
 
+it('keeps the image a server was built from on the server', function () {
+    $node = nodeWithParts();
+    $image = installableImage();
+
+    $this->withToken($this->token)
+        ->postJson('/api/application/servers', provisioningPayload([
+            'node_id' => $node->id,
+            'vmid' => 12345,
+            'deferred_os_selection' => false,
+            'should_create_vm' => true,
+            'image_uuid' => $image->uuid,
+            'account_password' => 'correct-horse-battery',
+        ]))
+        ->assertCreated();
+
+    $server = Server::query()->latest('id')->first();
+
+    // On the server itself, so it outlives the pruned deployment history.
+    expect($server->image_definition_id)->toBe($image->id)
+        ->and($server->image_version_id)->toBe($image->latestVersion()->id);
+});
+
 it('rejects something that is not an ssh key', function () {
     $node = nodeWithParts();
 
