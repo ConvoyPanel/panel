@@ -168,7 +168,7 @@ class StoreServerRequest extends BaseApiRequest
                 new ImageFitsStorage,
                 new ProvisionersCanRunOn,
             ],
-            ...ProvisionerFieldRules::for($this->image()),
+            ...ProvisionerFieldRules::for($this->imageDefinition()),
             'start_on_completion' => 'required|boolean',
 
             // Public keys for the guest's default user, written through cloud-init with the
@@ -180,7 +180,7 @@ class StoreServerRequest extends BaseApiRequest
 
     public function attributes(): array
     {
-        return ProvisionerFieldRules::attributes($this->image());
+        return ProvisionerFieldRules::attributes($this->imageDefinition());
     }
 
     public function messages(): array
@@ -197,7 +197,7 @@ class StoreServerRequest extends BaseApiRequest
      * import keeps the disk it finds, so there is no first boot to run
      * provisioner scripts on and no fields to ask for.
      */
-    private function image(): ?ImageDefinition
+    private function imageDefinition(): ?ImageDefinition
     {
         $uuid = $this->input('image_uuid');
 

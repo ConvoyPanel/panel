@@ -65,7 +65,7 @@ class ReinstallServerRequest extends BaseApiRequest
             // Either a password or SSH keys gets the rebuilt server a way in.
             'account_password' => ['required_without:ssh_keys', 'nullable', 'string', 'min:8', 'max:191'],
             'start_on_completion' => 'present|boolean',
-            ...ProvisionerFieldRules::for($this->image()),
+            ...ProvisionerFieldRules::for($this->imageDefinition()),
             'ssh_keys' => ['sometimes', 'nullable', 'array', 'max:50'],
             'ssh_keys.*' => ['required', 'string', 'max:16384', new SshPublicKey],
         ];
@@ -73,7 +73,7 @@ class ReinstallServerRequest extends BaseApiRequest
 
     public function attributes(): array
     {
-        return ProvisionerFieldRules::attributes($this->image());
+        return ProvisionerFieldRules::attributes($this->imageDefinition());
     }
 
     public function messages(): array
@@ -85,7 +85,7 @@ class ReinstallServerRequest extends BaseApiRequest
 
     private ?ImageDefinition $image = null;
 
-    private function image(): ?ImageDefinition
+    private function imageDefinition(): ?ImageDefinition
     {
         $uuid = $this->input('image_uuid');
 

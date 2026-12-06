@@ -27,6 +27,8 @@ return [
     | URL, it just resolves somewhere else. That swap needs
     | `league/flysystem-aws-s3-v3`, which is not installed by default.
     |
+    | Only one local disk can be served at `/storage`, so `local` is not served.
+    |
     */
 
     'disks' => [
@@ -34,7 +36,6 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
             'throw' => false,
             'report' => false,
         ],

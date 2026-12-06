@@ -3,7 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\PersonalAccessToken;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken as Middleware;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as Middleware;
 use Illuminate\Http\Request;
 
 /**
@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
  * bogus `Authorization` header (while riding the victim's session cookie) still hits CSRF, because
  * the attacker has no valid token.
  */
-class ValidateCsrfToken extends Middleware
+class PreventRequestForgery extends Middleware
 {
     protected function inExceptArray($request): bool
     {
