@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { CardContent, CardDetail } from '@/components/ui/Card'
@@ -55,20 +55,29 @@ const DeleteServerDialog = ({
 }: Props) => {
     const [typedName, setTypedName] = useState('')
     const [noPurge, setNoPurge] = useState(false)
+    const open = server !== null
 
-    // Reopening must not inherit the last attempt's confirmation.
+    // Reopening must not inherit the last attempt's confirmation. Keyed on
+    // `open`, not `server`: callers build that object inline, so it is new on
+    // every render of the page behind and would wipe the name mid-typing.
     useEffect(() => {
-        if (server) {
+        if (open) {
             setTypedName('')
             setNoPurge(false)
         }
-    }, [server])
+    }, [open])
 
     const matches = typedName.trim() === server?.name
 
+    const submit = (event: FormEvent) => {
+        event.preventDefault()
+
+        if (matches && !isPending) onConfirm({ noPurge })
+    }
+
     return (
         <ResponsiveDialog
-            open={server !== null}
+            open={open}
             onOpenChange={open => !open && onOpenChange(false)}
         >
             <ResponsiveDialogContent>
@@ -83,69 +92,83 @@ const DeleteServerDialog = ({
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
-                <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                    {(server?.owner || details) && (
-                        <CardContent
-                            variant={'rows'}
-                            as={'dl'}
-                            className={'flex-none'}
-                        >
-                            {server?.owner && (
-                                <CardDetail label={'Owner'}>
-                                    {server.owner}
-                                </CardDetail>
-                            )}
-                            {details}
-                        </CardContent>
-                    )}
+                <form onSubmit={submit} className={'contents'}>
+                    <ResponsiveDialogBody className={'flex flex-col gap-4'}>
+                        {(server?.owner || details) && (
+                            <CardContent
+                                variant={'rows'}
+                                as={'dl'}
+                                className={'flex-none'}
+                            >
+                                {server?.owner && (
+                                    <CardDetail label={'Owner'}>
+                                        {server.owner}
+                                    </CardDetail>
+                                )}
+                                {details}
+                            </CardContent>
+                        )}
 
-                    {allowKeep && (
-                        <Field orientation={'horizontal'}>
-                            <Checkbox
-                                id={'delete-server-no-purge'}
-                                checked={noPurge}
-                                onCheckedChange={value => setNoPurge(!!value)}
+                        {allowKeep && (
+                            <Field orientation={'horizontal'}>
+                                <Checkbox
+                                    id={'delete-server-no-purge'}
+                                    checked={noPurge}
+                                    onCheckedChange={value =>
+                                        setNoPurge(!!value)
+                                    }
+                                />
+                                <FieldContent>
+                                    <FieldLabel
+                                        htmlFor={'delete-server-no-purge'}
+                                    >
+                                        Keep the VM on Proxmox
+                                    </FieldLabel>
+                                </FieldContent>
+                            </Field>
+                        )}
+
+                        <div className={'flex flex-col gap-2'}>
+                            <Label htmlFor={'confirm-server-name'}>
+                                {/* One span: the label is a flex row, and loose
+                                    words would each become a flex item. */}
+                                <span>
+                                    Type{' '}
+                                    <b className={'font-medium'}>
+                                        {server?.name}
+                                    </b>{' '}
+                                    to confirm
+                                </span>
+                            </Label>
+                            <Input
+                                id={'confirm-server-name'}
+                                autoComplete={'off'}
+                                value={typedName}
+                                onChange={event =>
+                                    setTypedName(event.target.value)
+                                }
                             />
-                            <FieldContent>
-                                <FieldLabel htmlFor={'delete-server-no-purge'}>
-                                    Keep the VM on Proxmox
-                                </FieldLabel>
-                            </FieldContent>
-                        </Field>
-                    )}
+                        </div>
+                    </ResponsiveDialogBody>
 
-                    <div className={'flex flex-col gap-2'}>
-                        <Label htmlFor={'confirm-server-name'}>
-                            {/* One span: the label is a flex row, and loose
-                                words would each become a flex item. */}
-                            <span>
-                                Type{' '}
-                                <b className={'font-medium'}>{server?.name}</b>{' '}
-                                to confirm
-                            </span>
-                        </Label>
-                        <Input
-                            id={'confirm-server-name'}
-                            autoComplete={'off'}
-                            value={typedName}
-                            onChange={event => setTypedName(event.target.value)}
+                    <ResponsiveDialogFooter>
+                        <ResponsiveDialogClose
+                            render={
+                                <Button variant={'ghost'} type={'button'}>
+                                    Cancel
+                                </Button>
+                            }
                         />
-                    </div>
-                </ResponsiveDialogBody>
-
-                <ResponsiveDialogFooter>
-                    <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
-                    />
-                    <Button
-                        variant={'destructive'}
-                        disabled={!matches}
-                        loading={isPending}
-                        onClick={() => onConfirm({ noPurge })}
-                    >
-                        Delete server
-                    </Button>
-                </ResponsiveDialogFooter>
+                        <Button
+                            type={'submit'}
+                            variant={'destructive'}
+                            disabled={!matches}
+                            loading={isPending}
+                        >
+                            Delete server
+                        </Button>
+                    </ResponsiveDialogFooter>
+                </form>
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     )
