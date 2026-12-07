@@ -1,12 +1,16 @@
 import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import useVlansModalStore from '@/features/nodes/hooks/use-vlans-modal-store.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
-import { NetworkInterface, Vlan } from '@/types/network-interface.ts'
+import {
+    NetworkInterface,
+    NodeBridge,
+    Vlan,
+} from '@/types/network-interface.ts'
 import { cn } from '@/utils'
 import { IconCornerDownRight } from '@tabler/icons-react'
 import { Fragment } from 'react'
 
-import { Tag } from '@/components/ui/Badge'
+import { Badge, Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import {
@@ -22,6 +26,11 @@ import {
     TableRow,
 } from '@/components/ui/Table'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/Tooltip'
 
 /*
  * Columns that give way on a narrow screen, so the name, mode, servers and
@@ -87,7 +96,10 @@ const VlanRow = ({
                     <Actions>
                         <DropdownMenuItem
                             onClick={() =>
-                                openVlanModal('edit', { networkInterface, vlan })
+                                openVlanModal('edit', {
+                                    networkInterface,
+                                    vlan,
+                                })
                             }
                         >
                             Edit
@@ -122,10 +134,31 @@ const VlanRow = ({
     )
 }
 
+/**
+ * Shown when the node answered and its bridge list doesn't have this name.
+ * Proxmox only lists bridges in `/etc/network/interfaces` itself, so a bridge
+ * in a file it sources is real but still shows this.
+ */
+const MissingBridge = () => (
+    <Tooltip>
+        <TooltipTrigger asChild>
+            <Badge variant={'warning'} tabIndex={0}>
+                Not listed
+            </Badge>
+        </TooltipTrigger>
+        <TooltipContent className={'max-w-64'}>
+            Proxmox doesn’t list this bridge on the node. Unless it’s defined in
+            a file /etc/network/interfaces sources, servers on it won’t start.
+        </TooltipContent>
+    </Tooltip>
+)
+
 const InterfaceRow = ({
     networkInterface,
+    isMissing,
 }: {
     networkInterface: NetworkInterface
+    isMissing: boolean
 }) => {
     const openModal = useOpenModal(useNetworkInterfacesModalStore)
     const openVlanModal = useOpenModal(useVlansModalStore)
@@ -135,7 +168,10 @@ const InterfaceRow = ({
             <TableCell
                 className={'text-foreground font-medium whitespace-nowrap'}
             >
-                {networkInterface.name}
+                <span className={'flex items-center gap-2'}>
+                    {networkInterface.name}
+                    {isMissing && <MissingBridge />}
+                </span>
             </TableCell>
             <TableCell className={cn(secondary, 'max-w-0 truncate')}>
                 {networkInterface.description}
@@ -143,11 +179,22 @@ const InterfaceRow = ({
             <TableCell>
                 {/* A trunk is the exception worth a tag; almost every bridge
                     is untagged, which says itself quietly. */}
-                {networkInterface.isVlanAware ? (
-                    <Tag>trunk</Tag>
-                ) : (
-                    <span className={'text-faint'}>Untagged</span>
-                )}
+                <span className={'flex gap-1'}>
+                    {networkInterface.isManagedNat && <Tag>NAT</Tag>}
+                    {networkInterface.isVlanAware ? (
+                        <Tag>trunk</Tag>
+                    ) : (
+                        !networkInterface.isManagedNat && (
+                            <span className={'text-faint'}>Untagged</span>
+                        )
+                    )}
+                    {networkInterface.portForwardStart !== null && (
+                        <Tag>
+                            ports {networkInterface.portForwardStart}–
+                            {networkInterface.portForwardEnd}
+                        </Tag>
+                    )}
+                </span>
             </TableCell>
             <TableCell className={cn(tertiary, 'text-right')}>
                 <Count value={networkInterface.addressPoolsCount} />
@@ -194,8 +241,11 @@ const InterfaceRow = ({
  */
 const NetworkInterfaceTable = ({
     interfaces,
+    bridges,
 }: {
     interfaces: NetworkInterface[]
+    /** The node's own bridges; undefined until (or unless) it answers. */
+    bridges?: NodeBridge[]
 }) => (
     <Card>
         <Table variant={'tray'}>
@@ -221,7 +271,16 @@ const NetworkInterfaceTable = ({
             <TableBody>
                 {interfaces.map(networkInterface => (
                     <Fragment key={networkInterface.id}>
-                        <InterfaceRow networkInterface={networkInterface} />
+                        <InterfaceRow
+                            networkInterface={networkInterface}
+                            isMissing={
+                                bridges !== undefined &&
+                                !bridges.some(
+                                    bridge =>
+                                        bridge.name === networkInterface.name
+                                )
+                            }
+                        />
                         {networkInterface.vlans.map(vlan => (
                             <VlanRow
                                 key={vlan.tag}

@@ -1,5 +1,6 @@
 import AddressesCard from '@/features/servers/networking/components/AddressesCard.tsx'
 import NameserversCard from '@/features/servers/networking/components/NameserversCard.tsx'
+import PortForwardsCard from '@/features/servers/port-forwards/components/PortForwardsCard.tsx'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Heading from '@/components/ui/Typography/Heading.tsx'
@@ -26,6 +27,7 @@ const ServerNetworking = () => {
                 <AddressesCard uuid={serverUuid} />
                 <NameserversCard uuid={serverUuid} />
             </div>
+            <PortForwardsCard uuid={serverUuid} />
         </>
     )
 }

@@ -21,6 +21,12 @@ class NetworkInterfaceData extends Data
         public ?string $description,
         public bool $isVlanAware,
         public ?int $vlanTag,
+        /** Convoy created this bridge as an SDN NAT network. */
+        public bool $isManagedNat,
+        public ?int $portForwardStart,
+        public ?int $portForwardEnd,
+        public ?int $portForwardLimit,
+        public ?string $publicAddress,
         public int $serversCount,
         public int $addressPoolsCount,
         /**
@@ -45,6 +51,11 @@ class NetworkInterfaceData extends Data
             description: $interface->description,
             isVlanAware: $interface->is_vlan_aware,
             vlanTag: $interface->vlan_tag,
+            isManagedNat: $interface->isManagedNat(),
+            portForwardStart: $interface->port_forward_start,
+            portForwardEnd: $interface->port_forward_end,
+            portForwardLimit: $interface->port_forward_limit,
+            publicAddress: $interface->public_address,
             serversCount: (int) ($interface->servers_count ?? 0),
             addressPoolsCount: (int) ($interface->address_block_groups_count ?? 0),
             // Explicitly unwrapped: returned inside a collection the nested

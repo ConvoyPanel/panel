@@ -15,6 +15,11 @@ use Illuminate\Support\Collection;
  * @property ?string $description
  * @property bool $is_vlan_aware
  * @property ?int $vlan_tag
+ * @property ?string $sdn_zone
+ * @property ?int $port_forward_start
+ * @property ?int $port_forward_end
+ * @property ?int $port_forward_limit
+ * @property ?string $public_address
  * @property ?int $servers_count
  * @property Collection<int, AddressBlockGroup> $addressBlockGroups
  * @property Collection<int, Server> $servers
@@ -50,6 +55,26 @@ class NetworkInterface extends Model
         'description' => 'nullable|string|max:191',
         'is_vlan_aware' => 'sometimes|boolean',
         'vlan_tag' => 'nullable|integer|min:1|max:4094',
+        'port_forward_start' => 'nullable|integer|min:1|max:65535|required_with:port_forward_end',
+        'port_forward_end' => 'nullable|integer|min:1|max:65535|required_with:port_forward_start|gte:port_forward_start',
+        'port_forward_limit' => 'nullable|integer|min:1|max:65535',
+        'public_address' => 'nullable|string|max:255',
+    ];
+
+    /**
+     * Ports Proxmox and Anchor listen on. A forward on one of them would take
+     * the host's own service away, so a forwarding range may not include them.
+     *
+     * @var list<array{int, int}>
+     */
+    public const RESERVED_PORTS = [
+        [22, 22],       // SSH
+        [111, 111],     // rpcbind
+        [2115, 2115],   // Anchor
+        [3128, 3128],   // spiceproxy
+        [5900, 5999],   // VNC consoles
+        [8006, 8006],   // pveproxy
+        [60000, 60050], // live migration
     ];
 
     protected function casts(): array
@@ -57,7 +82,24 @@ class NetworkInterface extends Model
         return [
             'is_vlan_aware' => 'boolean',
             'vlan_tag' => 'integer',
+            'port_forward_start' => 'integer',
+            'port_forward_end' => 'integer',
+            'port_forward_limit' => 'integer',
         ];
+    }
+
+    /**
+     * Whether Convoy created this bridge as an SDN NAT network, and so removes
+     * it from Proxmox when the interface is deleted.
+     */
+    public function isManagedNat(): bool
+    {
+        return $this->sdn_zone !== null;
+    }
+
+    public function forwardsPorts(): bool
+    {
+        return $this->port_forward_start !== null && $this->port_forward_end !== null;
     }
 
     public function node(): BelongsTo

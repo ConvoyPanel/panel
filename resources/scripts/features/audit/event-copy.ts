@@ -207,6 +207,28 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'deleted a firewall rule',
         detail: () => null,
     },
+    'server.port-forward.created': {
+        verb: 'added a port forward',
+        detail: p => {
+            const from = pick(p, 'public_port')
+            const to = pick(p, 'private_port')
+
+            return from && to ? `${from} → ${to}` : null
+        },
+    },
+    'server.port-forward.updated': {
+        verb: 'changed a port forward',
+        detail: p => {
+            const from = pick(p, 'public_port')
+            const to = pick(p, 'private_port')
+
+            return from && to ? `${from} → ${to}` : null
+        },
+    },
+    'server.port-forward.deleted': {
+        verb: 'deleted a port forward',
+        detail: p => pick(p, 'public_port'),
+    },
     'server.firewall.rule-moved': {
         verb: 'reordered a firewall rule',
         detail: p => {

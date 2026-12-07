@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Services\Servers;
+
+use App\Data\Server\PortForward\PortForwardData;
+use App\Data\Server\PortForward\PortForwardSettingsData;
+use App\Enums\Network\PortForwardProtocol;
+use App\Enums\Network\PortForwardUnavailableReason;
+use App\Jobs\Node\SyncPortForwardsJob;
+use App\Models\Address;
+use App\Models\Node;
+use App\Models\PortForward;
+use App\Models\Server;
+use App\Support\Anchor\AnchorPortForwardProtocol;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Validation\ValidationException;
+use Spatie\LaravelData\DataCollection;
+use Throwable;
+
+class PortForwardService
+{
+    public function __construct(private ConnectionInterface $connection) {}
+
+    public function settings(Server $server): PortForwardSettingsData
+    {
+        $interface = $server->networkInterface;
+        $forwards = $server->portForwards()->orderBy('public_port')->get();
+
+        return new PortForwardSettingsData(
+            unavailableReason: $this->unavailableReason($server),
+            rangeStart: $interface?->port_forward_start,
+            rangeEnd: $interface?->port_forward_end,
+            limit: $interface?->port_forward_limit,
+            publicAddress: $interface?->forwardsPorts()
+                ? ($interface->public_address ?: $server->node->fqdn)
+                : null,
+            privateAddress: $this->privateAddress($server)?->ip,
+            forwards: PortForwardData::collect(
+                $forwards->map(fn (PortForward $forward) => PortForwardData::fromModel($forward)),
+                DataCollection::class,
+            )->withoutWrapping(),
+        );
+    }
+
+    public function unavailableReason(Server $server): ?PortForwardUnavailableReason
+    {
+        if (! $server->networkInterface?->forwardsPorts()) {
+            return PortForwardUnavailableReason::NOT_ENABLED;
+        }
+
+        if (! $server->node->anchorCan(AnchorPortForwardProtocol::CAPABILITY)) {
+            return PortForwardUnavailableReason::NO_AGENT;
+        }
+
+        if ($this->privateAddress($server) === null) {
+            return PortForwardUnavailableReason::NO_ADDRESS;
+        }
+
+        return null;
+    }
+
+    /**
+     * @throws ValidationException
+     * @throws Throwable
+     */
+    public function create(
+        Server $server,
+        PortForwardProtocol $protocol,
+        ?int $publicPort,
+        int $privatePort,
+        ?string $description,
+    ): PortForward {
+        $forward = $this->connection->transaction(function () use ($server, $protocol, $publicPort, $privatePort, $description) {
+            $this->lockNode($server);
+            $this->assertAvailable($server);
+
+            $limit = $server->networkInterface->port_forward_limit;
+
+            if ($limit !== null && $server->portForwards()->count() >= $limit) {
+                throw ValidationException::withMessages([
+                    'public_port' => "This server can have {$limit} port forwards.",
+                ]);
+            }
+
+            $publicPort ??= $this->firstFreePort($server, $protocol);
+            $this->assertPortFree($server, $protocol, $publicPort);
+
+            return $server->portForwards()->create([
+                'protocol' => $protocol,
+                'public_port' => $publicPort,
+                'private_port' => $privatePort,
+                'description' => $description,
+            ]);
+        });
+
+        dispatch(new SyncPortForwardsJob($server->node_id))->afterCommit();
+
+        return $forward;
+    }
+
+    /**
+     * @throws ValidationException
+     * @throws Throwable
+     */
+    public function update(
+        PortForward $forward,
+        PortForwardProtocol $protocol,
+        int $publicPort,
+        int $privatePort,
+        ?string $description,
+    ): PortForward {
+        $server = $forward->server;
+
+        $this->connection->transaction(function () use ($server, $forward, $protocol, $publicPort, $privatePort, $description) {
+            $this->lockNode($server);
+            $this->assertAvailable($server);
+            $this->assertPortFree($server, $protocol, $publicPort, ignore: $forward);
+
+            $forward->update([
+                'protocol' => $protocol,
+                'public_port' => $publicPort,
+                'private_port' => $privatePort,
+                'description' => $description,
+            ]);
+        });
+
+        dispatch(new SyncPortForwardsJob($server->node_id))->afterCommit();
+
+        return $forward;
+    }
+
+    public function delete(PortForward $forward): void
+    {
+        $nodeId = $forward->server->node_id;
+
+        $forward->delete();
+
+        dispatch(new SyncPortForwardsJob($nodeId))->afterCommit();
+    }
+
+    private function privateAddress(Server $server): ?Address
+    {
+        return $server->primaryIPv4Address
+            ?? Address::query()->where('server_id', $server->id)->withIPv4()->orderBy('id')->first();
+    }
+
+    /** Serialises port choices on a node, so two requests can't take the same one. */
+    private function lockNode(Server $server): void
+    {
+        Node::query()->whereKey($server->node_id)->lockForUpdate()->first();
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function assertAvailable(Server $server): void
+    {
+        $reason = $this->unavailableReason($server);
+
+        if ($reason !== null) {
+            throw ValidationException::withMessages([
+                'public_port' => match ($reason) {
+                    PortForwardUnavailableReason::NOT_ENABLED => 'Port forwarding isn’t available for this server.',
+                    PortForwardUnavailableReason::NO_AGENT => 'Port forwarding isn’t available on this server’s node.',
+                    PortForwardUnavailableReason::NO_ADDRESS => 'This server has no IPv4 address to forward to.',
+                },
+            ]);
+        }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function assertPortFree(Server $server, PortForwardProtocol $protocol, int $port, ?PortForward $ignore = null): void
+    {
+        $interface = $server->networkInterface;
+
+        if ($port < $interface->port_forward_start || $port > $interface->port_forward_end) {
+            throw ValidationException::withMessages([
+                'public_port' => "Pick a port from {$interface->port_forward_start} to {$interface->port_forward_end}.",
+            ]);
+        }
+
+        if (in_array($port, $this->takenPorts($server, $protocol, $ignore), true)) {
+            throw ValidationException::withMessages([
+                'public_port' => "Port {$port} is already forwarded on this node.",
+            ]);
+        }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function firstFreePort(Server $server, PortForwardProtocol $protocol): int
+    {
+        $interface = $server->networkInterface;
+        $taken = array_flip($this->takenPorts($server, $protocol));
+
+        for ($port = $interface->port_forward_start; $port <= $interface->port_forward_end; $port++) {
+            if (! isset($taken[$port])) {
+                return $port;
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'public_port' => 'Every port in this node’s range is taken.',
+        ]);
+    }
+
+    /**
+     * Public ports on the server's node already forwarded for a protocol that
+     * overlaps this one. Ports belong to the node, not the bridge.
+     *
+     * @return list<int>
+     */
+    private function takenPorts(Server $server, PortForwardProtocol $protocol, ?PortForward $ignore = null): array
+    {
+        $overlapping = collect(PortForwardProtocol::cases())
+            ->filter(fn (PortForwardProtocol $other) => $other->overlaps($protocol))
+            ->map(fn (PortForwardProtocol $other) => $other->value)
+            ->values()
+            ->all();
+
+        return PortForward::query()
+            ->whereHas('server', fn ($query) => $query->where('node_id', $server->node_id))
+            ->whereIn('protocol', $overlapping)
+            ->when($ignore, fn ($query) => $query->whereKeyNot($ignore->id))
+            ->pluck('public_port')
+            ->map(fn ($port) => (int) $port)
+            ->all();
+    }
+}

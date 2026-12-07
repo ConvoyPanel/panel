@@ -1,4 +1,8 @@
-import { NetworkInterface, Vlan } from '@/types/network-interface.ts'
+import {
+    NetworkInterface,
+    NodeBridge,
+    Vlan,
+} from '@/types/network-interface.ts'
 import NetworkInterfaceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NetworkInterfaceController'
 import VlanController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/VlanController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -8,6 +12,7 @@ import { z } from 'zod'
 import { type DataResponse, apiFetch } from '@/lib/api'
 import {
     rawDataToNetworkInterface,
+    rawDataToNodeBridge,
     rawDataToVlan,
 } from '@/lib/transformers/network-interface.ts'
 
@@ -16,11 +21,127 @@ const vlanTagSchema = z.preprocess(
     z.coerce.number().int().min(1).max(4094).nullable()
 )
 
-export const networkInterfaceSchema = z.object({
-    name: z.string().min(1).max(40),
-    description: z.string().max(191),
-    isVlanAware: z.boolean(),
-    vlanTag: vlanTagSchema,
+const portSchema = z.preprocess(
+    value => (value === '' || value == null ? null : value),
+    z.coerce.number().int().min(1).max(65535).nullable()
+)
+
+const forwardingFields = {
+    isForwardingPorts: z.boolean(),
+    portForwardStart: portSchema,
+    portForwardEnd: portSchema,
+    portForwardLimit: z.preprocess(
+        value => (value === '' || value == null ? null : value),
+        z.coerce.number().int().min(1).max(65535).nullable()
+    ),
+    publicAddress: z.string().max(255),
+}
+
+type ForwardingValues = {
+    isForwardingPorts: boolean
+    portForwardStart: number | null
+    portForwardEnd: number | null
+}
+
+const requireRange = (data: ForwardingValues, ctx: z.RefinementCtx) => {
+    if (!data.isForwardingPorts) return
+
+    if (data.portForwardStart === null) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['portForwardStart'],
+            message: 'Enter the first port.',
+        })
+    }
+
+    if (data.portForwardEnd === null) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['portForwardEnd'],
+            message: 'Enter the last port.',
+        })
+    }
+
+    if (
+        data.portForwardStart !== null &&
+        data.portForwardEnd !== null &&
+        data.portForwardEnd < data.portForwardStart
+    ) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['portForwardEnd'],
+            message: 'The last port can’t be lower than the first.',
+        })
+    }
+}
+
+export const networkInterfaceSchema = z
+    .object({
+        name: z.string().min(1).max(40),
+        description: z.string().max(191),
+        isVlanAware: z.boolean(),
+        vlanTag: vlanTagSchema,
+        ...forwardingFields,
+    })
+    .superRefine(requireRange)
+
+export const natNetworkSchema = z
+    .object({
+        name: z
+            .string()
+            .min(2)
+            .max(8)
+            .regex(
+                /^[a-z][a-z0-9]*$/,
+                'Use lowercase letters and digits, starting with a letter.'
+            ),
+        cidr: z.string().min(1, 'Enter a private IPv4 network.'),
+        description: z.string().max(191),
+        ...forwardingFields,
+    })
+    .superRefine(requireRange)
+
+type ForwardingKey = keyof typeof forwardingFields
+type InterfaceInput = z.infer<typeof networkInterfaceSchema>
+
+/** Leave the forwarding fields out to keep what the interface has. */
+export type NetworkInterfacePayload = Omit<InterfaceInput, ForwardingKey> &
+    Partial<Pick<InterfaceInput, ForwardingKey>>
+
+/** The forwarding fields as the API takes them; all null when it's off. */
+const forwardingPayload = (payload: NetworkInterfacePayload) =>
+    payload.isForwardingPorts === undefined
+        ? {}
+        : payload.isForwardingPorts
+          ? {
+                port_forward_start: payload.portForwardStart,
+                port_forward_end: payload.portForwardEnd,
+                port_forward_limit: payload.portForwardLimit,
+                public_address: payload.publicAddress || null,
+            }
+          : {
+                port_forward_start: null,
+                port_forward_end: null,
+                port_forward_limit: null,
+                public_address: null,
+            }
+
+/** A form's forwarding values for an existing interface. */
+export const forwardingValues = (networkInterface?: NetworkInterface) => ({
+    isForwardingPorts: networkInterface?.portForwardStart != null,
+    portForwardStart: (networkInterface?.portForwardStart ?? '') as
+        | number
+        | string
+        | null,
+    portForwardEnd: (networkInterface?.portForwardEnd ?? '') as
+        | number
+        | string
+        | null,
+    portForwardLimit: (networkInterface?.portForwardLimit ?? null) as
+        | number
+        | string
+        | null,
+    publicAddress: networkInterface?.publicAddress ?? '',
 })
 
 // NetworkInterfaceController is served under both the panel (`/api/admin`) and
@@ -29,6 +150,14 @@ export const networkInterfaceSchema = z.object({
 const indexRoute =
     NetworkInterfaceController.index[
         '/api/admin/nodes/{node}/network-interfaces'
+    ]
+const bridgesRoute =
+    NetworkInterfaceController.fetchFromProxmox[
+        '/api/admin/nodes/{node}/network-interfaces/proxmox'
+    ]
+const natStoreRoute =
+    NetworkInterfaceController.storeNat[
+        '/api/admin/nodes/{node}/network-interfaces/nat'
     ]
 const storeRoute =
     NetworkInterfaceController.store[
@@ -51,6 +180,12 @@ export const getNetworkInterfaces = async (
     return data.map(rawDataToNetworkInterface)
 }
 
+export const getNodeBridges = async (nodeId: number): Promise<NodeBridge[]> => {
+    const { data } = await apiFetch<DataResponse<any[]>>(bridgesRoute(nodeId))
+
+    return data.map(rawDataToNodeBridge)
+}
+
 export const networkInterfaceQueries = {
     all: (nodeId: number) =>
         ['admin', 'nodes', nodeId, 'network-interfaces'] as const,
@@ -60,7 +195,26 @@ export const networkInterfaceQueries = {
             queryFn: () => getNetworkInterfaces(nodeId),
             enabled: !!nodeId,
         }),
+    bridges: (nodeId: number) =>
+        queryOptions({
+            queryKey: [
+                ...networkInterfaceQueries.all(nodeId),
+                'proxmox',
+            ] as const,
+            queryFn: () => getNodeBridges(nodeId),
+            enabled: !!nodeId,
+            // An unreachable node is a settled answer; retrying only holds the
+            // page on a stale state for longer.
+            retry: false,
+            staleTime: 15_000,
+        }),
 }
+
+export const useNodeBridges = (nodeId: number, enabled = true) =>
+    useQuery({
+        ...networkInterfaceQueries.bridges(nodeId),
+        enabled: enabled && !!nodeId,
+    })
 
 export const useNetworkInterfaces = (id?: number | null) => {
     const { nodeId: routeNodeId } = useParams({ strict: false })
@@ -71,7 +225,7 @@ export const useNetworkInterfaces = (id?: number | null) => {
 
 export const createNetworkInterface = async (
     nodeId: number,
-    payload: z.infer<typeof networkInterfaceSchema>
+    payload: NetworkInterfacePayload
 ) =>
     rawDataToNetworkInterface(
         (
@@ -81,6 +235,28 @@ export const createNetworkInterface = async (
                     description: payload.description,
                     is_vlan_aware: payload.isVlanAware,
                     vlan_tag: payload.vlanTag,
+                    ...forwardingPayload(payload),
+                },
+            })
+        ).data
+    )
+
+export const createNatNetwork = async (
+    nodeId: number,
+    payload: z.infer<typeof natNetworkSchema>
+) =>
+    rawDataToNetworkInterface(
+        (
+            await apiFetch<DataResponse<unknown>>(natStoreRoute(nodeId), {
+                body: {
+                    name: payload.name,
+                    cidr: payload.cidr,
+                    description: payload.description,
+                    ...forwardingPayload({
+                        ...payload,
+                        isVlanAware: false,
+                        vlanTag: null,
+                    }),
                 },
             })
         ).data
@@ -89,7 +265,7 @@ export const createNetworkInterface = async (
 export const updateNetworkInterface = async (
     nodeId: number,
     interfaceId: number,
-    payload: z.infer<typeof networkInterfaceSchema>
+    payload: NetworkInterfacePayload
 ) =>
     rawDataToNetworkInterface(
         (
@@ -101,6 +277,7 @@ export const updateNetworkInterface = async (
                         description: payload.description,
                         is_vlan_aware: payload.isVlanAware,
                         vlan_tag: payload.vlanTag,
+                        ...forwardingPayload(payload),
                     },
                 }
             )

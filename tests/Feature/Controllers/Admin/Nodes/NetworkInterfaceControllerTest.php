@@ -171,3 +171,66 @@ it('records only the fields an interface update changed', function () {
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_INTERFACE_UPDATED)->sole()->properties['changed'])
         ->toBe(['description']);
 });
+
+it('lists the bridges the node reports', function () {
+    Http::fake([
+        '*/network*' => Http::response([
+            'data' => [
+                [
+                    'iface' => 'vmbr0',
+                    'type' => 'bridge',
+                    'active' => 1,
+                    'cidr' => '203.0.113.10/24',
+                    'gateway' => '203.0.113.1',
+                    'bridge_ports' => 'nic0',
+                    'comments' => "Uplink\n",
+                ],
+                ['iface' => 'natnet', 'type' => 'vnet', 'active' => 1],
+                ['iface' => 'vmbr2', 'type' => 'bridge', 'bridge_vlan_aware' => 1],
+                // Not something a guest attaches to; PVE shouldn't send it for
+                // `any_bridge`, and the list must not show it if it does.
+                ['iface' => 'nic0', 'type' => 'eth', 'active' => 1],
+            ],
+        ]),
+    ]);
+
+    $response = $this->actingAs($this->user)->getJson(
+        "/api/admin/nodes/{$this->node->id}/network-interfaces/proxmox",
+    );
+
+    $response->assertOk();
+    expect($response->json('data'))->toBe([
+        [
+            'name' => 'natnet',
+            'kind' => 'sdn',
+            'isVlanAware' => false,
+            'isActive' => true,
+            'cidr' => null,
+            'cidr6' => null,
+            'gateway' => null,
+            'comment' => null,
+        ],
+        [
+            'name' => 'vmbr0',
+            'kind' => 'linux',
+            'isVlanAware' => false,
+            'isActive' => true,
+            'cidr' => '203.0.113.10/24',
+            'cidr6' => null,
+            'gateway' => '203.0.113.1',
+            'comment' => 'Uplink',
+        ],
+        [
+            'name' => 'vmbr2',
+            'kind' => 'linux',
+            'isVlanAware' => true,
+            'isActive' => false,
+            'cidr' => null,
+            'cidr6' => null,
+            'gateway' => null,
+            'comment' => null,
+        ],
+    ]);
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/network?type=any_bridge'));
+});

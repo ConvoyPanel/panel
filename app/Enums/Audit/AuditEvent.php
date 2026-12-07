@@ -84,6 +84,9 @@ enum AuditEvent: string
     case SERVER_FIREWALL_RULE_UPDATED = 'server.firewall.rule-updated';
     case SERVER_FIREWALL_RULE_DELETED = 'server.firewall.rule-deleted';
     case SERVER_FIREWALL_RULE_MOVED = 'server.firewall.rule-moved';
+    case SERVER_PORT_FORWARD_CREATED = 'server.port-forward.created';
+    case SERVER_PORT_FORWARD_UPDATED = 'server.port-forward.updated';
+    case SERVER_PORT_FORWARD_DELETED = 'server.port-forward.deleted';
     case SERVER_AUTH_SETTINGS_UPDATED = 'server.settings.auth-updated';
     case SERVER_BOOT_ORDER_UPDATED = 'server.settings.boot-order-updated';
     case SERVER_NETWORK_SETTINGS_UPDATED = 'server.settings.network-updated';

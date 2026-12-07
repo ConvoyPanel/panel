@@ -1,10 +1,14 @@
+import CreateNatNetworkModal from '@/features/nodes/components/Network/CreateNatNetworkModal.tsx'
 import CreateNetworkModal from '@/features/nodes/components/Network/CreateNetworkModal.tsx'
 import DeleteNetworkInterfaceModal from '@/features/nodes/components/Network/DeleteNetworkInterfaceModal.tsx'
 import DeleteVlanModal from '@/features/nodes/components/Network/DeleteVlanModal.tsx'
 import EditNetworkInterfaceModal from '@/features/nodes/components/Network/EditNetworkInterfaceModal.tsx'
 import NetworkInterfaceTable from '@/features/nodes/components/Network/NetworkInterfaceTable.tsx'
 import VlanFormModal from '@/features/nodes/components/Network/VlanFormModal.tsx'
-import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
+import {
+    useNetworkInterfaces,
+    useNodeBridges,
+} from '@/features/nodes/network-interfaces/api.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Card, CardContent } from '@/components/ui/Card'
@@ -15,6 +19,13 @@ import {
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
+
+const NetworkActions = () => (
+    <div className={'flex gap-2'}>
+        <CreateNatNetworkModal />
+        <CreateNetworkModal />
+    </div>
+)
 
 /** The dialogs the table's menus open, mounted whatever the page shows. */
 const NetworkDialogs = () => (
@@ -34,6 +45,8 @@ const NodeNetwork = () => {
         isError,
         refetch,
     } = useNetworkInterfaces()
+    const { nodeId } = Route.useParams()
+    const { data: bridges } = useNodeBridges(Number(nodeId))
 
     // No interfaces: the empty state is the page (Empty board).
     if (interfaces?.length === 0) {
@@ -44,7 +57,7 @@ const NodeNetwork = () => {
                     illustration={'network'}
                     title={'No network interfaces'}
                     description={'Add a network interface on this node.'}
-                    action={<CreateNetworkModal />}
+                    action={<NetworkActions />}
                 />
                 <NetworkDialogs />
             </>
@@ -54,7 +67,7 @@ const NodeNetwork = () => {
     return (
         <>
             <Heading>Network</Heading>
-            {interfaces && <PageToolbar actions={<CreateNetworkModal />} />}
+            {interfaces && <PageToolbar actions={<NetworkActions />} />}
             <NetworkDialogs />
             {isError && !interfaces ? (
                 <Card>
@@ -65,7 +78,10 @@ const NodeNetwork = () => {
             ) : isLoading || !interfaces ? (
                 <Skeleton className={'rounded-tray h-40'} />
             ) : (
-                <NetworkInterfaceTable interfaces={interfaces} />
+                <NetworkInterfaceTable
+                    interfaces={interfaces}
+                    bridges={bridges}
+                />
             )}
         </>
     )

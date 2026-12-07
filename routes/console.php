@@ -9,6 +9,7 @@ use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
+use App\Console\Commands\Node\SyncPortForwardsCommand;
 use App\Console\Commands\Server\ResetUsagesCommand;
 use App\Console\Commands\Server\SweepProvisioningRunsCommand;
 use App\Console\Commands\Server\UpdateRateLimitsCommand;
@@ -76,6 +77,11 @@ Schedule::command(PollNodeStatusesCommand::class)->everyMinute()->withoutOverlap
 // otherwise sit at "Offline" forever. Same reasoning as node polling: the admin
 // list must never probe per row, so a background pass keeps it truthful instead.
 Schedule::command(PollAnchorLivenessCommand::class)->everyMinute()->withoutOverlapping(5);
+
+// Port forwards are pushed when they change; this catches a push that failed or
+// a change made without one (an address moved, a server migrated). A node whose
+// agent already has the current set is skipped without a request.
+Schedule::command(SyncPortForwardsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
 
 // Whether a newer release of the panel exists. Same rule as the pollers above:
 // the admin area reads only what this writes, so nothing an admin loads ever

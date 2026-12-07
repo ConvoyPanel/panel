@@ -228,6 +228,19 @@ Route::prefix('/servers/{server}')->middleware(
     });
 
     /*
+     * Public ports on the node forwarded to this server. They let traffic in,
+     * so they sit under the firewall permissions. `{port_forward}` is scope-
+     * bound through `{server}`.
+     */
+    Route::prefix('/port-forwards')->group(function () {
+        Route::get('/', [Client\Servers\PortForwardController::class, 'index'])
+            ->middleware('can:viewFirewall,server');
+        Route::post('/', [Client\Servers\PortForwardController::class, 'store']);
+        Route::put('/{port_forward}', [Client\Servers\PortForwardController::class, 'update']);
+        Route::delete('/{port_forward}', [Client\Servers\PortForwardController::class, 'destroy']);
+    });
+
+    /*
      * Who else may reach this server. Owner-only: `manageSubusers` is a policy ability nothing
      * but ownership (or `servers.manage`) satisfies, so there is no sub-user grant that reaches
      * this group. `{subuser}` scopes through `{server}`, so a grant on another server 404s.

@@ -90,8 +90,8 @@ support, because a screen that cannot read its own state is not a usable grant.
 | `backup.restore` | `restoreBackup` | `POST /backups/{backup}/restore` |
 | `backup.delete` | `deleteBackup` | `DELETE /backups/{backup}` |
 | `backup.schedule` | `manageBackupSchedules` | `POST /backup-schedules`, `PUT`/`DELETE /backup-schedules/{schedule}`, `PUT /backup-policies/{policy}`, `POST /backup-policies/{policy}/reset` |
-| `firewall.read` | `viewFirewall` | `GET /firewall/options`, `/rules`, `/refs`, `/macros`, `/log` |
-| `firewall.update` | `manageFirewall` | `PUT /firewall/options`, `POST /firewall/rules`, `PUT /firewall/rules/{position}`, `PUT /firewall/rules/{position}/move`, `DELETE /firewall/rules/{position}` |
+| `firewall.read` | `viewFirewall` | `GET /firewall/options`, `/rules`, `/refs`, `/macros`, `/log`; `GET /port-forwards` |
+| `firewall.update` | `manageFirewall` | `PUT /firewall/options`, `POST /firewall/rules`, `PUT /firewall/rules/{position}`, `PUT /firewall/rules/{position}/move`, `DELETE /firewall/rules/{position}`; `POST /port-forwards`, `PUT /port-forwards/{port_forward}`, `DELETE /port-forwards/{port_forward}` |
 | `settings.rename` | `rename` | `POST /settings/rename` |
 | `settings.boot-order` | `updateBootOrder` | `GET /settings/hardware/storage`, `PUT /settings/hardware/boot-order` |
 | `settings.media` | `manageMedia` | `GET /settings/hardware/isos`, `POST /settings/hardware/isos/{iso}/mount`, `POST /settings/hardware/isos/{iso}/unmount` |
@@ -117,7 +117,7 @@ neither half depends on the other still being there.
 
 #### Endpoints with no entry in issue #96
 
-`/firewall/**`, `/statistics`, `/resources`, `/addresses`, `/audit-logs`, `/deployment`,
+`/firewall/**`, `/port-forwards/**`, `/statistics`, `/resources`, `/addresses`, `/audit-logs`, `/deployment`,
 `/settings/reinstall`, `/retry-installation`, `/settings/hardware/serial-console`,
 `/settings/hardware/display-console`, and ISO **unmount**. All are covered above.
 

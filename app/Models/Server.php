@@ -7,6 +7,7 @@ use App\Data\Server\OveragePenaltyData;
 use App\Enums\Network\AddressState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Node\SyncPortForwardsJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -295,9 +296,42 @@ class Server extends Model
                 'state' => AddressState::Available,
                 'state_reason' => null,
             ]);
+
+            if ($server->portForwards()->delete() > 0) {
+                dispatch(new SyncPortForwardsJob($server->node_id))->afterCommit();
+            }
+        });
+
+        // A forward points at the server's node and address, so moving either
+        // changes what the node's agent should apply.
+        static::updated(function (self $server) {
+            if (! $server->wasChanged(['node_id', 'network_interface_id', 'primary_ipv4_address_id'])) {
+                return;
+            }
+
+            if (! $server->portForwards()->exists()) {
+                return;
+            }
+
+            dispatch(new SyncPortForwardsJob($server->node_id))->afterCommit();
+
+            if ($server->wasChanged('node_id') && $server->getOriginal('node_id') !== null) {
+                dispatch(new SyncPortForwardsJob((int) $server->getOriginal('node_id')))->afterCommit();
+            }
         });
     }
 
+    /**
+     * @return HasMany<PortForward, $this>
+     */
+    public function portForwards(): HasMany
+    {
+        return $this->hasMany(PortForward::class);
+    }
+
+    /**
+     * @return HasMany<Address, $this>
+     */
     public function addresses(): HasMany
     {
         return $this->hasMany(Address::class);
@@ -337,11 +371,17 @@ class Server extends Model
         return $this->hasMany(Deployment::class);
     }
 
+    /**
+     * @return HasOne<Address, $this>
+     */
     public function primaryIPv4Address(): HasOne
     {
         return $this->hasOne(Address::class, 'id', 'primary_ipv4_address_id');
     }
 
+    /**
+     * @return HasOne<Address, $this>
+     */
     public function primaryIPv6Address(): HasOne
     {
         return $this->hasOne(Address::class, 'id', 'primary_ipv6_address_id');

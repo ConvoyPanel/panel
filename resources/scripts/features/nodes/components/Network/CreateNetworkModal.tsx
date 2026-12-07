@@ -1,22 +1,35 @@
 import NetworkInterfaceFields from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
+import { bridgeSummary } from '@/features/nodes/components/Network/bridges.ts'
 import {
     createNetworkInterface,
+    forwardingValues,
     networkInterfaceQueries,
     networkInterfaceSchema,
+    useNetworkInterfaces,
+    useNodeBridges,
 } from '@/features/nodes/network-interfaces/api.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
-import { NetworkInterface } from '@/types/network-interface.ts'
+import { NetworkInterface, NodeBridge } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconPlus } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldLabel,
+    FieldTitle,
+} from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/RadioGroup'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -27,23 +40,74 @@ import {
     ResponsiveDialogTitle,
     ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
+/** The radio value for a bridge typed in by hand. */
+const OTHER = '__other__'
+
+const Choice = ({
+    value,
+    title,
+    description,
+}: {
+    value: string
+    title: string
+    description?: string
+}) => {
+    const id = useId()
+
+    return (
+        <FieldLabel htmlFor={id}>
+            <Field orientation={'horizontal'}>
+                <RadioGroupItem id={id} value={value} />
+                <FieldContent>
+                    <FieldTitle>{title}</FieldTitle>
+                    {description && (
+                        <FieldDescription>{description}</FieldDescription>
+                    )}
+                </FieldContent>
+            </Field>
+        </FieldLabel>
+    )
+}
+
+const emptyValues = {
+    name: '',
+    description: '',
+    isVlanAware: false,
+    vlanTag: '' as number | string | null,
+    ...forwardingValues(),
+}
+
+/**
+ * Adds a bridge the node already has. The name and VLAN mode come from the
+ * node, so they can't be typed wrong. "Other bridge" is for one Proxmox
+ * doesn't list, such as a bridge defined in a file `/etc/network/interfaces`
+ * sources.
+ */
 const CreateNetworkModal = () => {
     const { nodeId } = NetworkRoute.useParams()
+    const id = Number(nodeId)
     const mutate = useQueryMutator<NetworkInterface[]>(
-        networkInterfaceQueries.all(Number(nodeId))
+        networkInterfaceQueries.all(id)
     )
     const [open, setOpen] = useState(false)
+    const [picked, setPicked] = useState<string | null>(null)
+
+    const { data: registered } = useNetworkInterfaces(id)
+    const { data: reported, isLoading, isError } = useNodeBridges(id, open)
+
+    const candidates = (reported ?? []).filter(
+        bridge => !registered?.some(existing => existing.name === bridge.name)
+    )
+    const bridge: NodeBridge | undefined = candidates.find(
+        candidate => candidate.name === picked
+    )
 
     const form = useForm({
         resolver: zodResolver(networkInterfaceSchema),
-        defaultValues: {
-            name: '',
-            description: '',
-            isVlanAware: false,
-            vlanTag: '',
-        },
+        defaultValues: emptyValues,
     })
     const isVlanAware = form.watch('isVlanAware')
 
@@ -53,14 +117,46 @@ const CreateNetworkModal = () => {
         }
     }, [form, isVlanAware])
 
+    // With nothing to pick from, typing the name is the only way forward.
+    useEffect(() => {
+        if (open && (isError || (reported && candidates.length === 0))) {
+            setPicked(current => current ?? OTHER)
+        }
+    }, [open, isError, reported, candidates.length])
+
+    const pick = (value: string) => {
+        setPicked(value)
+
+        const chosen = candidates.find(candidate => candidate.name === value)
+
+        form.reset(
+            chosen
+                ? {
+                      ...emptyValues,
+                      name: chosen.name,
+                      description: chosen.comment ?? '',
+                      isVlanAware: chosen.isVlanAware,
+                  }
+                : emptyValues
+        )
+    }
+
     const [afterClose, onOpenChangeComplete] = useAfterClose()
+
+    const changeOpen = (next: boolean) => {
+        if (!next) {
+            afterClose(() => {
+                form.reset(emptyValues)
+                setPicked(null)
+            })
+        }
+
+        setOpen(next)
+    }
 
     const submit = async (data: z.infer<typeof networkInterfaceSchema>) => {
         try {
-            const networkInterface = await createNetworkInterface(
-                Number(nodeId),
-                data
-            )
+            const networkInterface = await createNetworkInterface(id, data)
 
             await mutate(data => {
                 if (!data) return
@@ -68,8 +164,7 @@ const CreateNetworkModal = () => {
                 return data.concat(networkInterface)
             }, false)
 
-            afterClose(() => form.reset())
-            setOpen(false)
+            changeOpen(false)
             toast.add({ title: 'Network interface added', type: 'success' })
         } catch (e) {
             handleFormErrors(e, form.setError)
@@ -84,7 +179,7 @@ const CreateNetworkModal = () => {
     return (
         <ResponsiveDialog
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={changeOpen}
             onOpenChangeComplete={onOpenChangeComplete}
         >
             <ResponsiveDialogTrigger
@@ -102,8 +197,62 @@ const CreateNetworkModal = () => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
-                        <ResponsiveDialogBody>
-                            <NetworkInterfaceFields />
+                        <ResponsiveDialogBody className={'space-y-4'}>
+                            {isError && (
+                                <Alert variant={'warning'}>
+                                    <AlertDescription>
+                                        Couldn’t reach this node to list its
+                                        bridges. Enter the bridge name.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
+                            {isLoading ? (
+                                <div className={'flex flex-col gap-2'}>
+                                    {Array.from({ length: 2 }, (_, index) => (
+                                        <Skeleton
+                                            key={index}
+                                            className={'h-14'}
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                !isError && (
+                                    <RadioGroup
+                                        className={'gap-2'}
+                                        value={picked ?? ''}
+                                        onValueChange={value =>
+                                            pick(value as string)
+                                        }
+                                    >
+                                        {candidates.map(candidate => (
+                                            <Choice
+                                                key={candidate.name}
+                                                value={candidate.name}
+                                                title={candidate.name}
+                                                description={bridgeSummary(
+                                                    candidate
+                                                )}
+                                            />
+                                        ))}
+                                        <Choice
+                                            value={OTHER}
+                                            title={'Other bridge'}
+                                            description={
+                                                candidates.length === 0
+                                                    ? 'Every bridge Proxmox lists on this node is added.'
+                                                    : 'A bridge Proxmox doesn’t list'
+                                            }
+                                        />
+                                    </RadioGroup>
+                                )
+                            )}
+
+                            {picked && (
+                                <NetworkInterfaceFields
+                                    fromNode={bridge !== undefined}
+                                />
+                            )}
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
@@ -113,7 +262,9 @@ const CreateNetworkModal = () => {
                                     </Button>
                                 }
                             />
-                            <FormButton>Add network interface</FormButton>
+                            <FormButton disabled={!picked}>
+                                Add network interface
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

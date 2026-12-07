@@ -163,6 +163,15 @@ running throughout. Only the panel is offline.
   reserve, release or delete. Every block shows its utilisation.
 - **VLANs** ([#150](https://github.com/ConvoyPanel/panel/issues/150)). VLAN-aware interfaces with a default tag,
   per-server overrides, and a per-node list of declared VLANs that a server's tag must come from.
+- **Bridges from the node.** Adding a network interface lists the bridges Proxmox reports on the node, with their
+  addresses and VLAN mode. A bridge Proxmox doesn't list can still be typed in, and is marked in the interface list.
+- **NAT networks.** Administrators can create a NAT network from the node's network page. The panel creates a Proxmox
+  SDN simple zone, vnet and subnet with SNAT, applies it, and adds an address pool for the subnet. Deleting the
+  network removes all of it. Needs Proxmox VE 8.1 or later.
+- **Port forwards.** An interface can allow port forwarding over a port range, with a limit per server and an
+  optional public address to show customers. Customers with firewall access add, change and remove forwards on the
+  server's Networking page. The panel sends each node's forwards to Anchor, which applies them as nftables DNAT rules
+  and restores them after a reboot. Needs an Anchor version with port forwarding.
 
 #### Accounts and sign-in
 

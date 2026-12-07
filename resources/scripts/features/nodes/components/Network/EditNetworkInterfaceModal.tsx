@@ -1,6 +1,7 @@
 import NetworkInterfaceFields from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
 import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import {
+    forwardingValues,
     networkInterfaceQueries,
     networkInterfaceSchema,
     updateNetworkInterface,
@@ -45,7 +46,8 @@ const EditNetworkInterfaceModal = () => {
             name: '',
             description: '',
             isVlanAware: false,
-            vlanTag: '',
+            vlanTag: '' as number | string | null,
+            ...forwardingValues(),
         },
     })
     const isVlanAware = form.watch('isVlanAware')
@@ -58,6 +60,7 @@ const EditNetworkInterfaceModal = () => {
             description: networkInterface.description ?? '',
             isVlanAware: networkInterface.isVlanAware,
             vlanTag: networkInterface.vlanTag ?? '',
+            ...forwardingValues(networkInterface),
         })
     }, [networkInterface])
 
@@ -111,7 +114,9 @@ const EditNetworkInterfaceModal = () => {
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody>
-                            <NetworkInterfaceFields />
+                            <NetworkInterfaceFields
+                                fromNode={networkInterface?.isManagedNat}
+                            />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
