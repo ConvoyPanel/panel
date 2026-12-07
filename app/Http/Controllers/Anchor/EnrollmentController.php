@@ -42,7 +42,7 @@ class EnrollmentController
         $installation = match (true) {
             $this->bundledRelay->matches($token) => $this->bundledRelay->enroll($request->report()),
             Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX) => $this->selfRegister($request, $token),
-            default => $this->rotate($token, $request->proxmoxToken(), $request->proxmoxCa(), $request->report()),
+            default => $this->rotate($token, $request->proxmoxCa(), $request->report()),
         };
 
         return response()->json(['config' => $this->config($installation)]);
@@ -55,7 +55,6 @@ class EnrollmentController
             token: $token,
             mode: $request->mode(),
             report: $request->report(),
-            proxmoxToken: $request->proxmoxToken(),
             ca: $request->proxmoxCa(),
         );
 
@@ -88,15 +87,16 @@ class EnrollmentController
      * a relay's are not, which is the price of the node and its agent being one
      * record -- paid here, in one place, rather than by every reader.
      *
-     * A node also takes the API token the agent just created, which replaced
-     * the old one on the host, and the cluster CA if it sent one.
+     * A node takes the cluster CA if it sent one. Its agent has to carry the
+     * panel's Proxmox calls, the only way the panel reaches the node's API;
+     * an older build is turned away before anything is rotated, so the agent
+     * already on the host keeps working.
      *
-     * @param  array{id: string, secret: string}|null  $proxmoxToken
      * @param  array<string, mixed>  $report
      */
-    private function rotate(string $token, ?array $proxmoxToken, ?string $ca, array $report): Node|Relay
+    private function rotate(string $token, ?string $ca, array $report): Node|Relay
     {
-        return DB::transaction(function () use ($token, $proxmoxToken, $ca, $report) {
+        return DB::transaction(function () use ($token, $ca, $report) {
             $hash = hash('sha256', $token);
 
             $node = Node::where('agent_enrollment_token_hash', $hash)->lockForUpdate()->first();
@@ -109,6 +109,10 @@ class EnrollmentController
 
             if ($installation === null || $expiresAt?->isPast()) {
                 throw new UnprocessableEntityHttpException('The enrollment token is invalid or expired.');
+            }
+
+            if ($node !== null && ! AnchorSelfRegistrationService::carriesProxmoxCalls($report)) {
+                throw new UnprocessableEntityHttpException(AnchorSelfRegistrationService::OUTDATED_AGENT);
             }
 
             $prefix = $node !== null ? 'agent_' : '';
@@ -141,12 +145,8 @@ class EnrollmentController
                     : []),
             ]);
 
-            if ($node !== null && $proxmoxToken !== null) {
-                $node->update(array_filter([
-                    'token_id' => $proxmoxToken['id'],
-                    'token_secret' => $proxmoxToken['secret'],
-                    'tls_ca' => $node->tls_ca !== null ? $ca : null,
-                ], fn ($value) => $value !== null));
+            if ($node !== null && $node->tls_ca !== null && $ca !== null) {
+                $node->update(['tls_ca' => $ca]);
             }
 
             return $installation;

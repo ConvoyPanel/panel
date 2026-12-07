@@ -12,9 +12,26 @@ enum ConnectionErrorCode: string
     case DNS_ERROR = 'dns_error';
     case TOKEN_INVALID = 'token_invalid';
     case TOKEN_MISSING_PERMISSIONS = 'token_missing_permissions';
+    /** The node has no agent the panel can reach its API through, or one that cannot carry the calls. */
+    case AGENT_UNAVAILABLE = 'agent_unavailable';
+    /** The agent answered, but the Proxmox API on its node did not. */
+    case PROXMOX_UNREACHABLE = 'proxmox_unreachable';
     case OTHER = 'other';
 
+    /**
+     * Checked in order. The agent's own failures come first: they quote the
+     * error underneath, which would otherwise match a broader needle below
+     * ("Connection refused" from pveproxy is not the agent refusing).
+     */
     private const MAPPINGS = [
+        /** Agent errors */
+        'Anchor could not reach the Proxmox API' => self::PROXMOX_UNREACHABLE,
+        "Anchor isn't installed" => self::AGENT_UNAVAILABLE,
+        "can't carry Proxmox API calls" => self::AGENT_UNAVAILABLE,
+        'Run the enrollment command' => self::AGENT_UNAVAILABLE,
+        'invalid or expired session token' => self::AGENT_UNAVAILABLE,
+        'not valid for this Anchor installation' => self::AGENT_UNAVAILABLE,
+
         /** TLS errors */
         'certificate has expired' => self::TLS_ERROR,
         'TLS' => self::TLS_ERROR,

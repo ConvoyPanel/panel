@@ -5,13 +5,19 @@ use App\Enums\Anchor\AnchorMode;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\AnchorEnrollmentKey;
 use App\Models\AuditLog;
 use App\Models\Node;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
+use App\Services\Anchor\AnchorSelfRegistrationService;
+use App\Services\Nodes\NodeAddressDiscoveryService;
 use App\Services\Nodes\NodeConnectionTestService;
+use App\Services\Nodes\NodeStatusPollService;
+use App\Support\Anchor\AnchorProtocol;
 use Database\Factories\AnchorEnrollmentKeyFactory;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 
 const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHRlc3QgY2x1c3RlciBDQTAKBggqhkjOPQQD\n-----END CERTIFICATE-----\n";
 
@@ -23,7 +29,8 @@ const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHR
  */
 beforeEach(function () {
     Cache::flush();
-    proxmoxAnswers(fn () => new ConnectionResultData(success: true));
+    // Enrolling never calls the node: the agent is not serving yet.
+    proxmoxAnswers(fn () => throw new LogicException('Nothing should call the node here.'));
 });
 
 /**
@@ -44,7 +51,7 @@ function issueKey(?AnchorMode $mode = null, ?int $maxUses = 1, array $tags = [])
         ->token;
 }
 
-/** What an agent sends about a Proxmox host, with the token it created there. */
+/** What an agent sends about a Proxmox host. */
 function hostReport(array $overrides = []): array
 {
     return array_replace([
@@ -55,14 +62,14 @@ function hostReport(array $overrides = []): array
         'memory_bytes' => 549755813888,
         'version' => '0.2.0',
         'protocol' => ['min' => 1, 'max' => 1],
-        'proxmox_token' => ['id' => 'root@pam!convoy-anchor-0a1b2c3d', 'secret' => '6f1c1f43-5d1e-4b7e-9d0a-1c2b3d4e5f60'],
+        'capabilities' => ['console.qemu.vnc', 'console.qemu.terminal', AnchorProtocol::PVE_PROXY_CAPABILITY],
         'proxmox_ca' => CLUSTER_CA,
     ], $overrides);
 }
 
 /**
- * Answers the panel's connection test with `$answer`, instead of a real
- * Proxmox host.
+ * Answers the panel's connection test with `$answer`, instead of an agent in
+ * front of a real Proxmox host.
  *
  * @param  Closure(Node): ConnectionResultData  $answer
  */
@@ -84,6 +91,21 @@ function failed(ConnectionErrorCode $code): ConnectionResultData
     return new ConnectionResultData(success: false, errorMessage: "Failed: {$code->value}", errorCode: $code);
 }
 
+/** Enrolls the host and marks its agent as having checked in. */
+function enrolledAndCheckedIn(): Node
+{
+    test()->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(),
+    ])->assertOk();
+
+    $node = Node::sole();
+    $node->forceFill(['agent_last_seen_at' => now()])->save();
+
+    return $node;
+}
+
 it('creates a node from what the host reports', function () {
     $token = issueKey();
 
@@ -98,12 +120,10 @@ it('creates a node from what the host reports', function () {
     expect($node->name)->toBe('pve-07')
         ->and($node->display_name)->toBe('pve-07.example.com')
         ->and($node->fqdn)->toBe('pve-07.example.com')
-        ->and($node->port)->toBe(8006)
+        // Tried once the agent is up, in this order.
+        ->and($node->address_candidates)->toBe(['pve-07.example.com', '127.0.0.1'])
         ->and($node->should_verify_tls)->toBeTrue()
-        // The system trust store was enough, so the cluster CA is not pinned.
-        ->and($node->tls_ca)->toBeNull()
-        ->and($node->token_id)->toBe('root@pam!convoy-anchor-0a1b2c3d')
-        ->and($node->token_secret)->toBe('6f1c1f43-5d1e-4b7e-9d0a-1c2b3d4e5f60')
+        ->and($node->tls_ca)->toBe(CLUSTER_CA)
         ->and($node->socket_count)->toBe(2)
         ->and($node->core_count)->toBe(32)
         ->and($node->cpu_count)->toBe(64)
@@ -111,7 +131,8 @@ it('creates a node from what the host reports', function () {
         ->and($node->memory_overallocate)->toBe(0)
         ->and($node->tags)->toBe([])
         ->and($node->relay_id)->toBeNull()
-        ->and($node->status)->toBe(NodeStatus::ONLINE)
+        ->and($node->status)->toBe(NodeStatus::UNKNOWN)
+        ->and($node->agent_capabilities)->toContain(AnchorProtocol::PVE_PROXY_CAPABILITY)
         // No override: the agent is reached at the node's own address.
         ->and($node->agent_public_url)->toBeNull()
         ->and($node->anchorPublicUrl())->toBe('https://pve-07.example.com:2115')
@@ -139,41 +160,82 @@ it('gives the node the tags on its key', function () {
     expect(Node::sole()->tags)->toBe(['fra', 'nvme']);
 });
 
+it('waits for the agent to check in before looking for the address', function () {
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(),
+    ])->assertOk();
+
+    $node = Node::sole();
+
+    expect(app(NodeStatusPollService::class)->handle($node))->toBe(NodeStatus::UNKNOWN)
+        ->and($node->refresh()->address_candidates)->toBe(['pve-07.example.com', '127.0.0.1']);
+});
+
+it('keeps the hostname when it answers with a public certificate', function () {
+    $node = enrolledAndCheckedIn();
+    proxmoxAnswers(fn () => new ConnectionResultData(success: true));
+
+    expect(app(NodeAddressDiscoveryService::class)->discover($node))->toBeNull();
+
+    $node->refresh();
+    expect($node->fqdn)->toBe('pve-07.example.com')
+        // The system trust store was enough, so the cluster CA is not pinned.
+        ->and($node->tls_ca)->toBeNull()
+        ->and($node->address_candidates)->toBeNull()
+        ->and($node->isFindingAddress())->toBeFalse();
+});
+
 it('verifies TLS with the cluster CA when the system trust store rejects the host', function () {
+    $node = enrolledAndCheckedIn();
     proxmoxAnswers(fn (Node $node) => $node->tls_ca === null
         ? failed(ConnectionErrorCode::TLS_ERROR)
         : new ConnectionResultData(success: true));
 
-    $this->postJson('/api/anchor/enroll', [
-        'token' => issueKey(),
-        'mode' => 'agent',
-        'report' => hostReport(),
-    ])->assertOk();
+    expect(app(NodeAddressDiscoveryService::class)->discover($node))->toBeNull();
 
-    $node = Node::sole();
-
+    $node->refresh();
     expect($node->should_verify_tls)->toBeTrue()
         ->and($node->tls_ca)->toBe(CLUSTER_CA)
-        ->and($node->status)->toBe(NodeStatus::ONLINE);
+        ->and($node->address_candidates)->toBeNull();
 });
 
 it('falls back to the address the request came from', function () {
+    $node = enrolledAndCheckedIn();
     proxmoxAnswers(fn (Node $node) => $node->fqdn === 'pve-07.example.com'
         ? failed(ConnectionErrorCode::DNS_ERROR)
         : new ConnectionResultData(success: true));
 
-    $this->postJson('/api/anchor/enroll', [
-        'token' => issueKey(),
-        'mode' => 'agent',
-        'report' => hostReport(),
-    ])->assertOk();
-
-    expect(Node::sole()->fqdn)->toBe('127.0.0.1');
+    expect(app(NodeAddressDiscoveryService::class)->discover($node))->toBeNull()
+        ->and($node->refresh()->fqdn)->toBe('127.0.0.1');
 });
 
-it('creates the node as unreachable when the panel cannot reach its API', function () {
-    proxmoxAnswers(fn () => failed(ConnectionErrorCode::TIMEOUT));
+it('marks the node unreachable when no address answers, and tries again later', function () {
+    $node = enrolledAndCheckedIn();
+    $tried = [];
+    proxmoxAnswers(function (Node $node) use (&$tried) {
+        $tried[] = [$node->fqdn, $node->tls_ca !== null];
 
+        return failed(ConnectionErrorCode::TIMEOUT);
+    });
+
+    expect(app(NodeStatusPollService::class)->handle($node))->toBe(NodeStatus::UNREACHABLE);
+
+    $node->refresh();
+
+    // A timeout says nothing about the certificate, so the CA is not tried.
+    expect($tried)->toBe([['pve-07.example.com', false], ['127.0.0.1', false]])
+        ->and($node->status_code)->toBe(ConnectionErrorCode::TIMEOUT)
+        // Kept, so the next poll tries again and the address can be fixed in
+        // node settings in the meantime.
+        ->and($node->fqdn)->toBe('pve-07.example.com')
+        ->and($node->tls_ca)->toBe(CLUSTER_CA)
+        ->and($node->address_candidates)->toBe(['pve-07.example.com', '127.0.0.1']);
+});
+
+it('looks for the address as soon as the agent checks in, once a minute at most', function () {
+    Queue::fake();
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -182,20 +244,46 @@ it('creates the node as unreachable when the panel cannot reach its API', functi
 
     $node = Node::sole();
 
-    // Kept, so the address can be fixed in node settings.
-    expect($node->status)->toBe(NodeStatus::UNREACHABLE)
-        ->and($node->status_code)->toBe(ConnectionErrorCode::TIMEOUT)
-        ->and($node->fqdn)->toBe('pve-07.example.com')
-        ->and($node->tls_ca)->toBe(CLUSTER_CA);
+    foreach (range(1, 2) as $ignored) {
+        $this->withToken($node->anchorUuid().'.'.$node->anchorSecret())
+            ->postJson('/api/anchor/heartbeat', [
+                'version' => '0.3.0',
+                'mode' => 'agent',
+                'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
+                'capabilities' => $node->anchorCapabilities(),
+            ])->assertOk();
+    }
+
+    Queue::assertPushed(PollNodeStatusJob::class, 1);
 });
 
-it('refuses a host that sent no API token, without spending the key', function () {
+it('forgets the addresses it was trying once an admin sets one', function () {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
-        'report' => hostReport(['proxmox_token' => null]),
+        'report' => hostReport(),
+    ])->assertOk();
+
+    $node = Node::sole();
+
+    $this->actingAs(admin())
+        ->putJson("/api/admin/nodes/{$node->id}", [
+            ...$node->only(['name', 'display_name', 'socket_count', 'core_count', 'cpu_count', 'memory', 'memory_overallocate']),
+            'fqdn' => 'pve-07.internal',
+        ])
+        ->assertOk();
+
+    expect($node->refresh()->fqdn)->toBe('pve-07.internal')
+        ->and($node->address_candidates)->toBeNull();
+});
+
+it('refuses an Anchor that cannot carry the Proxmox API calls, without spending the key', function () {
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(['capabilities' => ['console.qemu.vnc']]),
     ])->assertUnprocessable()
-        ->assertJsonPath('message', 'Anchor did not send a Proxmox API token. Update Anchor on this host and run the command again.');
+        ->assertJsonPath('message', AnchorSelfRegistrationService::OUTDATED_AGENT);
 
     expect(Node::count())->toBe(0)
         ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0);
@@ -231,6 +319,8 @@ it('never lets the report decide anything an admin decides', function () {
             'tags' => ['evil'],
             'memory_overallocate' => 500,
             'relay_id' => 99,
+            // What an older build sent. A secret is never kept as a fact.
+            'proxmox_token' => ['id' => 'root@pam!convoy-anchor-0a1b2c3d', 'secret' => '6f1c1f43-5d1e-4b7e-9d0a-1c2b3d4e5f60'],
         ]),
     ])->assertOk();
 
@@ -240,7 +330,6 @@ it('never lets the report decide anything an admin decides', function () {
         ->and($node->memory_overallocate)->toBe(0)
         ->and($node->relay_id)->toBeNull()
         ->and($node->agent_reported_facts)->not->toHaveKeys(['tags', 'memory_overallocate', 'relay_id'])
-        // The credential is stored as the credential, not as a fact.
         ->and($node->agent_reported_facts)->not->toHaveKeys(['proxmox_token', 'proxmox_ca'])
         ->and($node->agent_reported_facts['observed_source_ip'])->not->toBeNull();
 });
@@ -317,10 +406,11 @@ it('lets the enroll page find the node a key created', function () {
         ->assertJsonPath('items.0.name', 'pve-07');
 });
 
-it('re-keys an existing node and takes the new API token', function () {
+it('re-keys an existing node', function () {
     [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
     $nodes = Node::count();
+    $secret = $node->agent_secret;
 
     $token = $this->actingAs(admin())
         ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")
@@ -333,23 +423,29 @@ it('re-keys an existing node and takes the new API token', function () {
         ->assertJsonPath('config.installation_id', $node->refresh()->agent_uuid);
 
     expect(Node::count())->toBe($nodes)
-        ->and($node->token_id)->toBe('root@pam!convoy-anchor-0a1b2c3d')
-        ->and($node->token_secret)->toBe('6f1c1f43-5d1e-4b7e-9d0a-1c2b3d4e5f60');
+        ->and($node->agent_secret)->not->toBe($secret)
+        ->and($node->agent_capabilities)->toContain(AnchorProtocol::PVE_PROXY_CAPABILITY);
 });
 
-it('keeps the stored API token when a re-keying agent sends none', function () {
+it('refuses to re-key a node with an Anchor that cannot carry the Proxmox API calls', function () {
     [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
-    $before = [$node->token_id, $node->token_secret];
+    $secret = $node->agent_secret;
 
     $token = $this->actingAs(admin())
         ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")
         ->json('data.token');
 
-    $this->postJson('/api/anchor/enroll', ['token' => $token])->assertOk();
+    // An older build sends no capabilities at all.
+    $this->postJson('/api/anchor/enroll', ['token' => $token])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', AnchorSelfRegistrationService::OUTDATED_AGENT);
 
+    // Nothing rotated, so the agent already on the host keeps working, and the
+    // command works again once Anchor is updated.
     $node->refresh();
-    expect([$node->token_id, $node->token_secret])->toBe($before);
+    expect($node->agent_secret)->toBe($secret)
+        ->and($node->agent_enrollment_token_hash)->toBe(hash('sha256', $token));
 });
 
 it('stops mirroring the panel-side address into the agent config', function () {
@@ -362,7 +458,7 @@ it('stops mirroring the panel-side address into the agent config', function () {
 
     // It describes how the panel reaches the agent, the agent never read it,
     // and mirroring it meant a correction needed a re-enrollment.
-    $this->postJson('/api/anchor/enroll', ['token' => $token])
+    $this->postJson('/api/anchor/enroll', ['token' => $token, 'report' => hostReport()])
         ->assertOk()
         ->assertJsonMissingPath('config.public_url');
 });

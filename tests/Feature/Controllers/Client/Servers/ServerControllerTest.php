@@ -170,8 +170,9 @@ it('nests the agent session inside a relay session', function () {
 });
 
 it('fails clearly when the node has no Anchor agent installed', function () {
-    // The v4 shape: a node that works for everything except the console.
-    [$user, $_, $server] = createServerModel();
+    // The v4 shape, before its agent is enrolled.
+    [$user, $node, $server] = createServerModel();
+    $node->update(Node::factory()->withoutAgent()->raw());
 
     $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/create-console-session",
@@ -236,6 +237,7 @@ it('does not probe an agent that was never enrolled', function () {
     // something at its URL proves nothing. Only a stale heartbeat is probed.
     [$user, $node, $server] = createServerModel();
     $node->update([
+        ...Node::factory()->withoutAgent()->raw(),
         'agent_uuid' => (string) Str::uuid(),
         'agent_secret' => Str::random(64),
         'agent_public_url' => 'https://agent.example.com',

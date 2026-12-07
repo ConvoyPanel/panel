@@ -28,126 +28,70 @@ const HintPopover = ({ children }: { children: ReactNode }) => (
     </Popover>
 )
 
-interface Props {
-    /**
-     * `create` requires the token pair and asks for the two privilege
-     * confirmations; `edit` treats an empty token as "keep the stored one" and
-     * drops the confirmations, which only describe the token being entered.
-     */
-    mode: 'create' | 'edit'
-    /** Present on `edit`, so the test can run against the saved credentials. */
-    nodeId?: number
-}
-
 /**
- * Where the node's Proxmox API is and the token Convoy signs in with. The
- * fields in one card, the switches in a second, and the connection test in
- * the tray's footer, where it reports its result beside the button.
+ * Where the panel reaches the node's agent, which carries every Proxmox API
+ * call to the node, and the node's name in Proxmox. The fields in one card,
+ * the TLS switch below them, and the connection test in the footer, where it
+ * reports its result beside the button.
  */
-const ConnectionSection = ({ mode, nodeId }: Props) => {
-    const isEdit = mode === 'edit'
-
-    return (
-        <Card className={'@container'}>
-            <CardHeader>
-                <CardTitle>Connection</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <FieldGroup>
-                    {/* Port is fixed at 6rem: it holds four digits, and letting
-                        it share the row's free space just pads it with air. */}
-                    <div
-                        className={
-                            'grid grid-cols-1 gap-3 @2xl:grid-cols-[1fr_6rem_1fr]'
+const ConnectionSection = ({
+    nodeId,
+    agentUrlOverride,
+}: {
+    nodeId: number
+    /** Set on the Connectivity card, and used instead of the FQDN. */
+    agentUrlOverride: string | null
+}) => (
+    <Card className={'@container'}>
+        <CardHeader>
+            <CardTitle>Connection</CardTitle>
+        </CardHeader>
+        <CardContent>
+            <FieldGroup>
+                <div className={'grid grid-cols-1 gap-3 @2xl:grid-cols-2'}>
+                    <InputForm
+                        name={'fqdn'}
+                        label={'FQDN'}
+                        placeholder={'pve.example.com'}
+                        description={
+                            agentUrlOverride
+                                ? `The panel reaches Anchor at ${agentUrlOverride}, set on the node’s Connectivity card.`
+                                : 'Anchor answers here on port 2115.'
                         }
-                    >
-                        <InputForm
-                            name={'fqdn'}
-                            label={'FQDN'}
-                            placeholder={'pve.example.com'}
-                        />
-                        <InputForm
-                            name={'port'}
-                            label={'Port'}
-                            type={'number'}
-                        />
-                        <InputForm
-                            name={'name'}
-                            label={'Node name'}
-                            labelAction={
-                                <HintPopover>
-                                    <p className={'text-sm'}>
-                                        The node’s name in Proxmox, listed under
-                                        Datacenter. Usually its hostname.
-                                    </p>
-                                    <img
-                                        className={'mt-3 rounded-md'}
-                                        alt={
-                                            'Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01).'
-                                        }
-                                        src={ProxmoxNodeName}
-                                    />
-                                </HintPopover>
-                            }
-                        />
-                    </div>
+                    />
+                    <InputForm
+                        name={'name'}
+                        label={'Node name'}
+                        labelAction={
+                            <HintPopover>
+                                <p className={'text-sm'}>
+                                    The node’s name in Proxmox, listed under
+                                    Datacenter. Usually its hostname.
+                                </p>
+                                <img
+                                    className={'mt-3 rounded-md'}
+                                    alt={
+                                        'Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01).'
+                                    }
+                                    src={ProxmoxNodeName}
+                                />
+                            </HintPopover>
+                        }
+                    />
+                </div>
+            </FieldGroup>
+        </CardContent>
 
-                    {/* On edit the placeholders say what a blank field does:
-                        the stored token stays. */}
-                    <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-2'}>
-                        <InputForm
-                            name={'tokenId'}
-                            label={'Token ID'}
-                            autoComplete={'off'}
-                            placeholder={
-                                isEdit ? 'Unchanged' : 'root@pam!convoy'
-                            }
-                            labelAction={
-                                <HintPopover>
-                                    <p className={'text-sm'}>
-                                        An API token from Proxmox, under
-                                        Datacenter, Permissions, API Tokens.
-                                    </p>
-                                </HintPopover>
-                            }
-                        />
-                        <InputForm
-                            name={'tokenSecret'}
-                            label={'Token secret'}
-                            type={'password'}
-                            autoComplete={'off'}
-                            placeholder={isEdit ? 'Unchanged' : undefined}
-                        />
-                    </div>
-                </FieldGroup>
-            </CardContent>
+        <CardContent variant={'flush'}>
+            <SwitchRow
+                name={'shouldVerifyTls'}
+                label={'Verify TLS certificate'}
+                description={'Turn off only on a trusted private network.'}
+            />
+        </CardContent>
 
-            <CardContent variant={'flush'}>
-                {/* Only asked on create: they confirm a property of the token
-                    being entered, and on edit there may not be a new token to
-                    confirm anything about. */}
-                {!isEdit && (
-                    <>
-                        <SwitchRow
-                            name={'rootPrivileges'}
-                            label={'Token has root privileges'}
-                        />
-                        <SwitchRow
-                            name={'privilegeSeparationDisabled'}
-                            label={'Privilege separation disabled'}
-                        />
-                    </>
-                )}
-                <SwitchRow
-                    name={'shouldVerifyTls'}
-                    label={'Verify TLS certificate'}
-                    description={'Turn off only on a trusted private network.'}
-                />
-            </CardContent>
-
-            <TestConnectionButton nodeId={nodeId} />
-        </Card>
-    )
-}
+        <TestConnectionButton nodeId={nodeId} />
+    </Card>
+)
 
 export default ConnectionSection

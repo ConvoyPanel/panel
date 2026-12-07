@@ -2,13 +2,20 @@
 
 namespace App\Services\Proxmox;
 
+use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Api\JWTService;
+use App\Support\Anchor\AnchorProtocol;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Webmozart\Assert\Assert;
 
 abstract class ProxmoxClient
@@ -58,11 +65,12 @@ abstract class ProxmoxClient
     }
 
     /**
-     * Guzzle's `verify` option for a node.
+     * Guzzle's `verify` option for a node's agent.
      *
-     * A node enrolled through Anchor may carry its cluster's CA (`tls_ca`),
-     * which is what signs Proxmox's own certificate. Guzzle takes a CA bundle
-     * as a file, so it is written once per distinct certificate.
+     * The agent serves the node's Proxmox certificate, which a node enrolled
+     * through Anchor can be verified with its cluster's CA (`tls_ca`) for.
+     * Guzzle takes a CA bundle as a file, so it is written once per distinct
+     * certificate.
      */
     public static function tlsVerification(Node $node): bool|string
     {
@@ -108,47 +116,116 @@ abstract class ProxmoxClient
     }
 
     /**
-     * Get a pre-configured HTTP client for Proxmox API requests.
+     * A pre-configured HTTP client for this node's Proxmox API.
      *
-     * Note: Operations performed with the returned client are configured to throw
-     * a RequestException on HTTP request failures.
+     * The panel never calls Proxmox itself. Each request goes to the node's
+     * agent, which forwards it to the node's own API with a token that never
+     * leaves the host. The agent takes a request only with a token minted for
+     * exactly that request, its method, path, query and body, so each one is
+     * signed as it is sent, once its final URL is known.
      *
-     * @noinspection PhpDocRedundantThrowsInspection PhpStorm might flag this as redundant because the method itself doesn't throw.
+     * Operations performed with the returned client throw a RequestException
+     * on HTTP failures, whether Proxmox or the agent refused.
      *
-     * @throws RequestException
+     * @throws AgentUnavailableException when the node has no agent that can carry the call
      */
-    public function getHttpClient(
-        bool $shouldAuthorize = true,
-    ): PendingRequest {
-        $client = Http::withOptions([
-            ...self::tlsOptions($this->getNode()),
+    public function getHttpClient(): PendingRequest
+    {
+        $node = $this->getNode();
+
+        if (! $node->proxiesProxmox()) {
+            throw AgentUnavailableException::for($node);
+        }
+
+        return Http::withOptions([
+            ...$node->anchorHttpOptions(),
             'timeout' => config('convoy.guzzle.timeout'),
             'connect_timeout' => config('convoy.guzzle.connect_timeout'),
         ])
-            ->baseUrl("https://{$this->node->urlHost()}:{$this->node->port}/")
+            ->baseUrl(rtrim((string) $node->anchorPublicUrl(), '/').AnchorProtocol::PVE_PROXY_PATH)
             ->withHeaders([
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
-            ]);
-
-        if ($shouldAuthorize) {
-            $client->withHeaders([
-                'Authorization' => "PVEAPIToken={$this->node->token_id}={$this->node->token_secret}",
-            ]);
-        }
-
-        return $client->throw(function (Response $response) {
-            throw new RequestException($response);
-        });
+            ])
+            ->withRequestMiddleware(fn (RequestInterface $request) => $request->withHeader(
+                'Authorization',
+                'Bearer '.self::tokenFor($node, $request),
+            ))
+            ->withResponseMiddleware(fn (ResponseInterface $response) => self::withProxmoxReason($response))
+            ->throw(function (Response $response) {
+                throw new RequestException($response);
+            });
     }
 
     /**
-     * @throws RequestException
+     * The agent's token for one request: its method, the Proxmox path and
+     * query exactly as they go on the wire, and the SHA-256 of its body.
      */
-    public function getHttpClientWithParams(
-        array $params = [],
-        bool $shouldAuthorize = true,
-    ): PendingRequest {
+    private static function tokenFor(Node $node, RequestInterface $request): string
+    {
+        $uri = $request->getUri();
+        $path = Str::after($uri->getPath(), AnchorProtocol::PVE_PROXY_PATH);
+        if ($uri->getQuery() !== '') {
+            $path .= '?'.$uri->getQuery();
+        }
+
+        $body = $request->getBody();
+        $contents = (string) $body;
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        return app(JWTService::class)->issue(
+            signingKey: (string) $node->anchorSecret(),
+            audience: (string) $node->anchorUuid(),
+            identifier: $node->anchorUuid().Str::random(),
+            claims: [
+                'protocol' => AnchorProtocol::VERSION,
+                'pve' => [
+                    'method' => strtoupper($request->getMethod()),
+                    'path' => $path,
+                    'sha256' => hash('sha256', $contents),
+                ],
+            ],
+            expiresAt: CarbonImmutable::now()->addMinutes(2),
+            subject: (string) $node->anchorUuid(),
+        )->toString();
+    }
+
+    /**
+     * Put Proxmox's reason phrase back on the response.
+     *
+     * Proxmox puts its error messages there ("VM 101 not running"), and the
+     * agent passes it on in a header as well, because a reverse proxy in front
+     * of the agent rewrites the status line. A failure without that header is
+     * the agent's own, and its message is what goes in the reason instead.
+     */
+    private static function withProxmoxReason(ResponseInterface $response): ResponseInterface
+    {
+        $reason = $response->getHeaderLine(AnchorProtocol::PVE_REASON_HEADER);
+
+        if ($reason !== '') {
+            return $response->withStatus($response->getStatusCode(), $reason);
+        }
+
+        if ($response->getStatusCode() < 400) {
+            return $response;
+        }
+
+        $error = json_decode((string) $response->getBody(), true)['error'] ?? null;
+
+        if (! is_string($error) || $error === '') {
+            return $response;
+        }
+
+        return $response->withStatus($response->getStatusCode(), RequestException::AGENT_PREFIX.$error);
+    }
+
+    /**
+     * @throws AgentUnavailableException
+     */
+    public function getHttpClientWithParams(array $params = []): PendingRequest
+    {
         if (filled($this->node)) {
             $params['node'] = $this->node->name;
         }
@@ -157,7 +234,7 @@ abstract class ProxmoxClient
             $params['server'] = $this->server->vmid;
         }
 
-        return $this->getHttpClient($shouldAuthorize)
+        return $this->getHttpClient()
             ->withUrlParameters($params);
     }
 }

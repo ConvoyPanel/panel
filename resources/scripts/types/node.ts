@@ -7,7 +7,6 @@ export interface Node {
     name: string
     shouldVerifyTls: boolean
     fqdn: string
-    port: number
     socketCount: number
     coreCount: number
     cpuCount: number
@@ -16,6 +15,12 @@ export interface Node {
     memoryAllocated: number
     /** The relay console sessions to this node go through, if any. */
     relayId: number | null
+    /** Anchor on the node, which carries every Proxmox API call. Null without one. */
+    agentVersion: string | null
+    /** Where the panel reaches the agent instead of the FQDN on port 2115, if set. */
+    agentPublicUrl: string | null
+    agentEnrolledAt: string | null
+    agentCapabilities: string[]
     serversCount: number
     /**
      * Reachability as of `statusCheckedAt`, written by the `nodes:poll`
@@ -59,6 +64,8 @@ export enum ConnectionErrorType {
     DnsError = 'DNS_ERROR',
     TokenInvalid = 'INVALID_TOKEN',
     TokenMissingPermissions = 'TOKEN_MISSING_PERMISSIONS',
+    AgentUnavailable = 'AGENT_UNAVAILABLE',
+    ProxmoxUnreachable = 'PROXMOX_UNREACHABLE',
     Other = 'OTHER',
 }
 

@@ -8,6 +8,7 @@ use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Node\ConnectivityPath;
 use App\Enums\Node\ConnectivityState;
 use App\Enums\Node\NodeStatus;
+use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorSessionService;
@@ -29,6 +30,9 @@ use Throwable;
 class NodeConnectivityService
 {
     private const PROBE_TIMEOUT_SECONDS = 5;
+
+    /** Where the agent sends the panel's Proxmox calls, on the node itself. */
+    private const LOCAL_PROXMOX_API = '127.0.0.1:8006';
 
     public function __construct(private AnchorSessionService $sessions) {}
 
@@ -52,27 +56,34 @@ class NodeConnectivityService
         );
     }
 
+    /**
+     * The agent calling the node's own Proxmox API, which every one of the
+     * panel's Proxmox calls goes through. Its state is the status poll's,
+     * which makes exactly such a call.
+     */
     private function proxmox(Node $node): ConnectivityRowData
     {
-        $state = match ($node->currentStatus()) {
-            NodeStatus::ONLINE => ConnectivityState::OK,
-            NodeStatus::UNREACHABLE => ConnectivityState::FAILED,
-            default => ConnectivityState::UNKNOWN,
+        $state = match (true) {
+            ! $node->proxiesProxmox() => ConnectivityState::FAILED,
+            default => match ($node->currentStatus()) {
+                NodeStatus::ONLINE => ConnectivityState::OK,
+                NodeStatus::UNREACHABLE => ConnectivityState::FAILED,
+                default => ConnectivityState::UNKNOWN,
+            },
         };
 
         $detail = match (true) {
+            ! $node->proxiesProxmox() => AgentUnavailableException::for($node)->getMessage(),
             $state === ConnectivityState::FAILED => $node->status_message,
-            ! $node->should_verify_tls => 'The certificate isn’t verified.',
             default => null,
         };
 
         return new ConnectivityRowData(
             path: ConnectivityPath::PROXMOX,
             state: $state,
-            address: "{$node->urlHost()}:{$node->port}",
+            address: self::LOCAL_PROXMOX_API,
             overridden: false,
             detail: $detail,
-            unverified: ! $node->should_verify_tls,
         );
     }
 
@@ -145,6 +156,11 @@ class NodeConnectivityService
 
         $failure = $this->probe($node, $address);
 
+        // The TLS setting governs this hop now: the agent's own call to
+        // Proxmox pins the node's certificate. An override is always verified.
+        $unverified = ! $node->should_verify_tls && ! $overridden;
+        $note = $failure === null && $unverified ? 'The certificate isn’t verified.' : null;
+
         // Reachable over plain loopback only: an agent that has not yet taken
         // the TLS settings is still on 127.0.0.1, which the panel cannot reach.
         if ($failure !== null && ! $overridden && ! $node->anchorCan(AnchorProtocol::TLS_CAPABILITY)) {
@@ -158,7 +174,8 @@ class NodeConnectivityService
             state: $failure === null ? ConnectivityState::OK : ConnectivityState::FAILED,
             address: $address,
             overridden: $overridden,
-            detail: $failure,
+            detail: $failure ?? $note,
+            unverified: $unverified,
         );
     }
 

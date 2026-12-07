@@ -21,8 +21,9 @@ running throughout. Only the panel is offline.
   while an image needs the disks and their hardware profile.
 - **Snapshots are gone.** Proxmox keeps existing snapshots, but the panel no longer takes or rolls them back. A server
   in the middle of a snapshot rollback comes back as ready.
-- **Enroll each Proxmox host with Anchor.** Coterm is gone. Nodes carried over from 4.x or 5.x work for everything
-  except the console until their host is enrolled.
+- **Enroll each Proxmox host with Anchor.** Coterm is gone, and the panel reaches Proxmox only through Anchor. Nodes
+  carried over from 4.x or 5.x can't be managed until their host is enrolled, from the command on the node's Settings
+  page. The API tokens the panel stored for them are deleted on upgrade. Remove them from Proxmox afterwards.
 - **Update your billing module and other API clients** for the changes in the table below.
 - **Check mail after upgrading.** SMTP `MAIL_*` values are imported into the panel once and not read again.
 - **Then upgrade with `convoy upgrade`.** On the 5.x host, set `CONVOY_VERSION=6` in `/opt/convoy/.env` and run
@@ -40,6 +41,7 @@ running throughout. Only the panel is offline.
 | SSO | `generate-sso-token` returns `token`, redeemed at `consume-token` | Returns `link`, a single-use signed URL that expires after `sso.link_ttl`. `consume-token` is gone. Each use is audited. |
 | IP pools | `/api/application/address-pools` | Address block groups |
 | Nodes | `POST /api/application/nodes` | Removed. Nodes join through Anchor enrollment. |
+| Node connection | `port`, `token_id` and `token_secret` on nodes | Removed. The panel reaches each node's Proxmox API through Anchor, which keeps the API token on the node. |
 | Locations | `/api/application/locations`, and `location_id` on nodes | Removed. Nodes have `tags`. Each node's location short code becomes a tag on upgrade. |
 | Templates | `/api/application/nodes/{node}/template-groups` | Removed. Servers are built from images. |
 | Yes-or-no fields | `root_admin` on users, `verify_tls` on nodes, `hidden` on ISOs, `start_on_completion` on server builds | `is_root_admin`, `should_verify_tls`, `is_admin_only` and `should_start_on_completion`. Responses spell them `isRootAdmin`, `shouldVerifyTls`, `isAdminOnly` and `shouldStartOnCompletion`. |
@@ -246,10 +248,14 @@ running throughout. Only the panel is offline.
 - **Anchor replaces Coterm**, and nodes join by enrolling instead of being added by hand. Anchor is an agent on each
   Proxmox host that carries the browser consoles and reports on its host.
   - To add a node, run the install command from the panel on the host as root. The node is created when the host
-    enrolls, from the hardware it reports and a Proxmox API token Anchor creates on it. Tags entered on the enroll
-    page are added to the node. Oversubscription starts at none and is set in node settings.
-  - If the panel can't reach the host's Proxmox API when it enrolls, the node is still created and shows as
-    unreachable with the reason. Correct its address in node settings.
+    enrolls, from the hardware it reports. Tags entered on the enroll page are added to the node. Oversubscription
+    starts at none and is set in node settings.
+  - The panel makes every Proxmox API call through Anchor, which forwards it to the host's own API with a token it
+    created there at enrollment. The panel stores no Proxmox credentials and doesn't need to reach port 8006. Each
+    call is signed for that one request.
+  - Once Anchor starts, the panel tries the host's name and then the address it enrolled from, and keeps the first
+    that answers. If neither does, the node shows as unreachable with the reason. Correct its address in node
+    settings.
   - TLS to an enrolled node is verified against its cluster's CA, so Proxmox's own certificate works without turning
     verification off. The hostname isn't checked against that CA, so a node reached over a VPN or tailnet address
     works too.
@@ -261,6 +267,7 @@ running throughout. Only the panel is offline.
   - The installation secret rotates on every enrollment, so a leaked `anchor.toml` stops working. Re-enrolling a node
     also replaces its API token.
   - An Anchor can reach the panel at a URL other than `APP_URL`.
+  - A node's Settings page has the command that installs, updates or re-enrolls its Anchor.
   - Relays have their own screen. Add one with its public URL, then run the install command it shows.
   - A relay ships with the panel. The compose stack runs it at `/relay` on the panel's domain, and it's the default
     relay for nodes without one of their own. The default is set in Anchor settings.

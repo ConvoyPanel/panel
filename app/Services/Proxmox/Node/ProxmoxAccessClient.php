@@ -3,7 +3,6 @@
 namespace App\Services\Proxmox\Node;
 
 use App\Data\Node\Access\CreateUserData;
-use App\Data\Node\Access\UserCredentialsData;
 use App\Data\Node\Access\UserData;
 use App\Enums\Node\Access\RealmType;
 use App\Services\Proxmox\ProxmoxClient;
@@ -69,18 +68,5 @@ class ProxmoxAccessClient extends ProxmoxClient
             ->json();
 
         return $this->getData($response);
-    }
-
-    public function createUserCredentials(RealmType $realmType, string $userid, string $password): UserCredentialsData
-    {
-        $response = $this->getHttpClient(shouldAuthorize: false)
-            ->post('/api2/json/access/ticket', [
-                'username' => $userid,
-                'password' => $password,
-                'realm' => $realmType->value,
-            ])
-            ->json();
-
-        return UserCredentialsData::fromRaw($this->getData($response));
     }
 }

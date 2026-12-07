@@ -8,6 +8,7 @@ use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\ExportGuestJob;
@@ -124,6 +125,7 @@ function anchorColumns(string $name): array
         'agent_protocol_min' => 1,
         'agent_protocol_max' => 1,
         'agent_capabilities' => [
+            AnchorProtocol::PVE_PROXY_CAPABILITY,
             AnchorMigrationProtocol::EXPORT_CAPABILITY,
             AnchorMigrationProtocol::INSTALL_CAPABILITY,
         ],
@@ -171,16 +173,16 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
     Http::fake($overrides + [
         // Proxmox, source side.
         '*/qemu/*/migrate*' => Http::response(migratePreconditions(), 200),
-        'https://pve1.example.com*/qemu/150/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
         // Proxmox, destination side. `cluster/nextid?vmid=N` is PVE's "is this
         // one free" -- an error means taken. 150 is taken on pve2, which is
         // the case this transport exists for, so the panel allocates 900.
-        'https://pve2.example.com*/cluster/nextid*' => function (Request $request) {
+        'https://anchor-pve2.example.com/api/v1/pve/*/cluster/nextid*' => function (Request $request) {
             return str_contains($request->url(), 'vmid=150')
                 ? Http::response(['errors' => ['vmid' => 'VM 150 already exists']], 400)
                 : Http::response(['data' => 900], 200);
         },
-        'https://pve2.example.com*/qemu/900/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
         // The guest's power state, which the stop and start steps poll.
         '*/status/current*' => Http::response(['data' => [
             'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
@@ -413,11 +415,11 @@ dataset('anchor failures', [
         'qmrestore exited 2',
     ],
     'the destination guest is not there afterwards' => [
-        ['https://pve2.example.com*/qemu/900/config*' => fn () => Http::response(['data' => []], 200)],
+        ['https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => fn () => Http::response(['data' => []], 200)],
         'no guest at VMID 900',
     ],
     'the destination guest came back the wrong size' => [
-        ['https://pve2.example.com*/qemu/900/config*' => fn () => Http::response(['data' => ['scsi0' => 'local-lvm:vm-900-disk-0,size=8G']], 200)],
+        ['https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => fn () => Http::response(['data' => ['scsi0' => 'local-lvm:vm-900-disk-0,size=8G']], 200)],
         'wrong size',
     ],
     'the export is cancelled mid-transfer' => [
@@ -542,9 +544,9 @@ it('does not leave a duplicate guest behind when a failed attempt is retried', f
         ->and(ServerMigrationTransfer::whereNotNull('verified_at')->count())->toBe(1);
 });
 
-it('refuses before touching anything when either node has no Anchor', function (string $which) {
+it('refuses before touching anything when the target has no Anchor', function () {
     fakeAnchorMigration();
-    $this->{$which}->forceFill(['agent_uuid' => null, 'agent_enrolled_at' => null])->save();
+    $this->target->forceFill(['agent_uuid' => null, 'agent_enrolled_at' => null])->save();
 
     $candidate = $this->service->plan($this->server->fresh())->candidates[0];
 
@@ -556,13 +558,29 @@ it('refuses before touching anything when either node has no Anchor', function (
 
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
         ->and(anchorCallSequence())->toBe([]);
-})->with(['source', 'target']);
+});
+
+it('cannot move a server off a node without Anchor', function () {
+    fakeAnchorMigration();
+    $this->source->forceFill(['agent_uuid' => null, 'agent_enrolled_at' => null])->save();
+
+    // The panel reaches the node's Proxmox API only through its agent, so
+    // there is nothing to ask about the guest, let alone move it.
+    expect(fn () => $this->service->plan($this->server->fresh()))
+        ->toThrow(AgentUnavailableException::class, "Anchor isn't installed on pve1.");
+
+    expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
+        ->toThrow(AgentUnavailableException::class);
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+        ->and(Http::recorded())->toBeEmpty();
+});
 
 it('refuses when an enrolled Anchor cannot do migrations yet', function () {
     fakeAnchorMigration();
     // Enrolled, online, and simply older than this feature. Accepting the
     // install anyway is what turns the migrated guest into a template.
-    $this->source->forceFill(['agent_capabilities' => ['console.qemu.vnc']])->save();
+    $this->source->forceFill(['agent_capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     $candidate = $this->service->plan($this->server->fresh())->candidates[0];
 
@@ -577,6 +595,7 @@ it('refuses a destination that cannot check the source certificate', function ()
         'should_verify_tls' => true,
         'tls_ca' => "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
         'agent_capabilities' => [
+            AnchorProtocol::PVE_PROXY_CAPABILITY,
             AnchorMigrationProtocol::EXPORT_CAPABILITY,
             AnchorMigrationProtocol::INSTALL_CAPABILITY,
             AnchorProtocol::TLS_CAPABILITY,
@@ -589,6 +608,7 @@ it('refuses a destination that cannot check the source certificate', function ()
         ->and($candidate->blockedReason)->toContain('too old to download from');
 
     $this->target->forceFill(['agent_capabilities' => [
+        AnchorProtocol::PVE_PROXY_CAPABILITY,
         AnchorMigrationProtocol::EXPORT_CAPABILITY,
         AnchorMigrationProtocol::INSTALL_CAPABILITY,
         AnchorMigrationProtocol::INSTALL_CA_CAPABILITY,
@@ -641,8 +661,8 @@ it('keeps the guest VMID when the destination has it free', function () {
     fakeAnchorMigration([
         // `cluster/nextid?vmid=150` answering without an error is PVE saying
         // that VMID is free, so the guest keeps the number it had.
-        'https://pve2.example.com*/cluster/nextid*' => Http::response(['data' => 150], 200),
-        'https://pve2.example.com*/qemu/150/config*' => Http::response(['data' => ['scsi0' => 'local-lvm:vm-150-disk-0,size=32G']], 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/cluster/nextid*' => Http::response(['data' => 150], 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => ['scsi0' => 'local-lvm:vm-150-disk-0,size=32G']], 200),
     ]);
 
     $this->action->execute($this->server, $this->target, false);

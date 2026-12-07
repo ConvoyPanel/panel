@@ -3,6 +3,7 @@
 use App\Enums\Admin\AdminPermission;
 use App\Enums\Api\ApiKeyType;
 use App\Models\AdminRole;
+use App\Models\Node;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
 
@@ -68,7 +69,8 @@ it('treats manage as implying read on the same resource', function () {
     $network = operator([AdminPermission::NODES_MANAGE]);
 
     $this->actingAs($network)->getJson('/api/admin/nodes')->assertOk();
-    $this->actingAs($network)->postJson('/api/admin/nodes/test-connection', [])
+    $node = Node::factory()->create();
+    $this->actingAs($network)->postJson("/api/admin/nodes/{$node->id}/test-connection", [])
         ->assertStatus(422);
 });
 

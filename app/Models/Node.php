@@ -35,9 +35,9 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property Carbon|null $status_checked_at
  * @property int $consecutive_failures
  * @property string $fqdn
+ * @property list<string>|null $address_candidates
  * @property ?int $cluster_id
  * @property ?Cluster $cluster
- * @property int $port
  * @property int $socket_count
  * @property int $core_count
  * @property int $cpu_count
@@ -76,8 +76,6 @@ class Node extends Model
      * The attributes excluded from the model's JSON form.
      */
     protected $hidden = [
-        'token_id',
-        'token_secret',
         'agent_secret',
         'agent_enrollment_token_hash',
     ];
@@ -98,9 +96,6 @@ class Node extends Model
         'should_verify_tls' => 'sometimes|boolean',
         'tls_ca' => 'sometimes|nullable|string|max:65536',
         'fqdn' => 'required|string|max:191',
-        'token_id' => 'required|string|max:191',
-        'token_secret' => 'required|string|max:191',
-        'port' => 'required|integer|min:1|max:65535',
         'socket_count' => 'required|integer|min:1',
         'core_count' => 'required|integer|min:1',
         'cpu_count' => 'required|integer|min:1',
@@ -146,7 +141,7 @@ class Node extends Model
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
             'memory' => 'integer',
-            'token_secret' => 'encrypted',
+            'address_candidates' => 'array',
             'overage_penalty' => OveragePenaltyCast::class,
             'status' => NodeStatus::class,
             'status_code' => ConnectionErrorCode::class,
@@ -304,10 +299,10 @@ class Node extends Model
      * Where the panel, a relay and other nodes reach this node's agent.
      *
      * The node's own address on Anchor's port unless an override is set. The
-     * agent serves the same certificate Proxmox does, so a node that answers on
-     * 8006 answers here under the same trust, and the address is one setting
-     * rather than two that can disagree. The override is for an agent that sits
-     * behind something else (a reverse proxy with a public certificate).
+     * agent serves the same certificate Proxmox does, so it is verified with the
+     * trust Proxmox's own certificate would need. The override is for an agent
+     * that sits behind something else (a reverse proxy with a public
+     * certificate).
      */
     public function anchorPublicUrl(): ?string
     {
@@ -326,6 +321,28 @@ class Node extends Model
     public function agentUrlIsDerived(): bool
     {
         return blank($this->agent_public_url);
+    }
+
+    /**
+     * Whether the panel can call this node's Proxmox API, which it does only
+     * through the agent: one is installed, the panel knows where, and it holds
+     * an API token to forward the calls with.
+     */
+    public function proxiesProxmox(): bool
+    {
+        return $this->hasAnchor()
+            && filled($this->anchorPublicUrl())
+            && $this->anchorCan(AnchorProtocol::PVE_PROXY_CAPABILITY);
+    }
+
+    /**
+     * Whether the panel is still finding out which address reaches this node.
+     * Only a node that enrolled itself starts out this way, and only while the
+     * agent is reached at the node's own address.
+     */
+    public function isFindingAddress(): bool
+    {
+        return filled($this->address_candidates) && $this->agentUrlIsDerived();
     }
 
     /**

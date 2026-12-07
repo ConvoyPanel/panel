@@ -38,7 +38,7 @@ function remoteConfigAgent(array $attributes = [], array $capabilities = [Anchor
     return Node::factory()->withAgent()->create([
         'fqdn' => 'pve-01.example.com',
         'agent_public_url' => null,
-        'agent_capabilities' => ['console.qemu.vnc', 'console.qemu.terminal', ...$capabilities],
+        'agent_capabilities' => ['console.qemu.vnc', 'console.qemu.terminal', AnchorProtocol::PVE_PROXY_CAPABILITY, ...$capabilities],
         ...$attributes,
     ]);
 }
@@ -78,7 +78,7 @@ describe('agent address', function () {
     });
 
     it('has none when the node has no agent', function () {
-        expect(Node::factory()->create()->anchorPublicUrl())->toBeNull();
+        expect(Node::factory()->withoutAgent()->create()->anchorPublicUrl())->toBeNull();
     });
 });
 
@@ -206,7 +206,7 @@ describe('re-enrollment', function () {
         $config = $this->postJson('/api/anchor/enroll', [
             'token' => rotationToken($node),
             'mode' => 'agent',
-            'report' => ['capabilities' => [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
+            'report' => ['capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
         ])->assertOk()->json('config');
 
         expect($config)->toMatchArray([
@@ -222,7 +222,7 @@ describe('re-enrollment', function () {
         $config = $this->postJson('/api/anchor/enroll', [
             'token' => rotationToken($node),
             'mode' => 'agent',
-            'report' => ['capabilities' => ['console.qemu.vnc']],
+            'report' => ['capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]],
         ])->assertOk()->json('config');
 
         expect($config)->toMatchArray(['listen_addr' => '127.0.0.1:2115', 'tls' => 'off']);
@@ -434,19 +434,22 @@ describe('connectivity card', function () {
             ->and($row['detail'])->toContain('address already in use');
     });
 
-    it('marks the Proxmox path unverified when its certificate is not checked', function () {
-        $node = Node::factory()->create(['should_verify_tls' => false]);
+    it('marks the path to the agent unverified when its certificate is not checked', function () {
+        Http::fake(['*' => Http::response(['mode' => 'agent'])]);
+        $node = remoteConfigAgent(['should_verify_tls' => false], [AnchorProtocol::TLS_CAPABILITY]);
 
-        $row = collect($this->actingAs(admin())
+        $rows = collect($this->actingAs(admin())
             ->getJson("/api/admin/nodes/{$node->id}/connectivity")
-            ->json('data.rows'))->firstWhere('path', 'proxmox');
+            ->json('data.rows'))->keyBy('path');
 
-        expect($row['unverified'])->toBeTrue()
-            ->and($row['detail'])->toBe('The certificate isn’t verified.');
+        expect($rows['panel_to_agent']['unverified'])->toBeTrue()
+            ->and($rows['panel_to_agent']['detail'])->toBe('The certificate isn’t verified.')
+            // The agent pins the node's certificate on its own call to Proxmox.
+            ->and($rows['proxmox']['unverified'])->toBeFalse();
     });
 
     it('turns the agent paths off for a node without one', function () {
-        $node = Node::factory()->create();
+        $node = Node::factory()->withoutAgent()->create();
 
         $data = $this->actingAs(admin())
             ->getJson("/api/admin/nodes/{$node->id}/connectivity")

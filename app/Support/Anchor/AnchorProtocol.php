@@ -29,4 +29,13 @@ final class AnchorProtocol
 
     /** The relay verifies an agent against the cluster CA a session hands it. */
     public const RELAY_CA_CAPABILITY = 'console.relay.ca';
+
+    /** The agent forwards Proxmox API calls to its node, with a token it holds. */
+    public const PVE_PROXY_CAPABILITY = 'pve.proxy';
+
+    /** Where the agent takes Proxmox API calls. The Proxmox path follows it. */
+    public const PVE_PROXY_PATH = '/api/v1/pve';
+
+    /** Carries Proxmox's reason phrase on a response that came from Proxmox. */
+    public const PVE_REASON_HEADER = 'Proxmox-Reason';
 }

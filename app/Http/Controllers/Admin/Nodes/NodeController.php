@@ -77,10 +77,17 @@ class NodeController
 
     public function update(UpdateNodeRequest $request, Node $node)
     {
-        $node->update($request->validated());
+        $node->fill($request->validated());
 
-        // Credentials for the node live in these columns; record which fields moved, never
-        // their values.
+        // An address an admin typed settles the question a self-enrolled node
+        // was still asking.
+        if ($node->isDirty('fqdn')) {
+            $node->address_candidates = null;
+        }
+
+        $node->save();
+
+        // Record which fields moved, never their values.
         Audit::record(
             AuditEvent::ADMIN_NODE_UPDATED,
             subject: $node,

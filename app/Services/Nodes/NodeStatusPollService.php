@@ -46,10 +46,24 @@ class NodeStatusPollService
         private NodeResourceSnapshotCache $resourceSnapshots,
         private StorageDiscoveryService $storageDiscovery,
         private StorageLinkSyncService $storageLinkSync,
+        private NodeAddressDiscoveryService $addresses,
     ) {}
 
     public function handle(Node $node): NodeStatus
     {
+        if ($node->isFindingAddress()) {
+            // Enrolled, but the agent has not started yet: nothing to ask.
+            if ($node->agent_last_seen_at === null) {
+                return $node->currentStatus();
+            }
+
+            $failure = $this->addresses->discover($node);
+
+            if ($failure !== null) {
+                return $this->markUnreachable($node, $failure->errorMessage ?? 'No address reached the node.', $failure->errorCode);
+            }
+        }
+
         try {
             $resources = $this->client->setNode($node)->getResourceSnapshot();
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $e) {
@@ -148,14 +162,14 @@ class NodeStatusPollService
         return NodeStatus::ONLINE;
     }
 
-    private function markUnreachable(Node $node, string $message): NodeStatus
+    private function markUnreachable(Node $node, string $message, ?ConnectionErrorCode $code = null): NodeStatus
     {
         $node->forceFill([
             'status' => NodeStatus::UNREACHABLE,
             // Classified through the same vocabulary the connection test and
             // NodeUnreachableException use, so "why is this node unhappy" reads
             // identically wherever it surfaces.
-            'status_code' => ConnectionErrorCode::classify($message),
+            'status_code' => $code ?? ConnectionErrorCode::classify($message),
             'status_message' => $message,
             'status_checked_at' => now(),
             // last_seen_at deliberately untouched: it records the last time the

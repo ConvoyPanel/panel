@@ -427,9 +427,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                             aria-hidden
                             className={'bg-placeholder size-[3px] rounded-full'}
                         />
-                        <span className={'min-w-0 break-all'}>
-                            {node.fqdn}:{node.port}
-                        </span>
+                        <span className={'min-w-0 break-all'}>{node.fqdn}</span>
                         {node.tags.length > 0 && (
                             <span className={'flex flex-wrap gap-1'}>
                                 {node.tags.map(tag => (

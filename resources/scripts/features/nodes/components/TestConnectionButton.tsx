@@ -24,7 +24,7 @@ import {
 import { StatusDot } from '@/components/ui/Status'
 import { toast } from '@/components/ui/Toast'
 
-const TestConnectionButton = ({ nodeId }: { nodeId?: number }) => {
+const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
     const form = useFormContext<ConnectionTestForm>()
     const [result, setResult] = useState<ConnectionResult | null>(null)
     const [open, setOpen] = useState(false)
@@ -32,7 +32,7 @@ const TestConnectionButton = ({ nodeId }: { nodeId?: number }) => {
     const [state, handle] = useAsyncFunction(async () => {
         try {
             setResult(null)
-            const result = await testConnection(form.getValues(), nodeId)
+            const result = await testConnection(nodeId, form.getValues())
             setResult(result)
             if (!result.success) {
                 setOpen(true)

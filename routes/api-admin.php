@@ -66,7 +66,6 @@ Route::post('/clusters/{cluster}/unflag', [Admin\ClusterController::class, 'unfl
 Route::prefix('/nodes')->group(function () {
     Route::get('/', [Admin\Nodes\NodeController::class, 'index']);
     Route::get('/tags', [Admin\Nodes\NodeController::class, 'tags']);
-    Route::post('/test-connection', Admin\Nodes\NodeConnectionTestController::class);
 
     Route::prefix('/{node}')->group(function () {
         Route::get('/', [Admin\Nodes\NodeController::class, 'show']);

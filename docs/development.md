@@ -100,9 +100,7 @@ Add to your **gitignored `.env`**, then seed:
 
 ```dotenv
 PROXMOX_FQDN=10.0.0.10          # an address the sandbox can reach
-PROXMOX_TOKEN_ID=root@pam!convoy
-PROXMOX_TOKEN_SECRET=xxxxxxxx
-# PROXMOX_PORT=8006
+# PROXMOX_NODE_NAME=pve         # the node's name in Proxmox
 # PROXMOX_VERIFY_TLS=false
 ```
 
@@ -110,8 +108,9 @@ PROXMOX_TOKEN_SECRET=xxxxxxxx
 ddev exec php artisan db:seed --class=DevNodeSeeder
 ```
 
-`.env` is mounted in, so it's already there. **Use a scoped API token, not full
-`root@pam`** — the sandbox protects your machine, not your hypervisor.
+`.env` is mounted in, so it's already there. The panel reaches Proxmox only
+through Anchor, so the seeder prints an `anchor enroll` command. Run it as root
+on the node, where Anchor creates its own API token. The panel never holds one.
 
 ### Reaching the Proxmox node
 

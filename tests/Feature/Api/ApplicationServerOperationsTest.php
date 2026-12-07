@@ -5,6 +5,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\AuditLog;
 use App\Models\Backup;
+use App\Models\Node;
 use App\Models\Server;
 use App\Models\SystemActor;
 use App\Models\User;
@@ -118,9 +119,10 @@ it('reports install progress', function () {
 });
 
 it('opens a console session for the panel rather than a person', function () {
-    [, , $server] = createServerModel();
+    [, $node, $server] = createServerModel();
+    $node->update(Node::factory()->withoutAgent()->raw());
 
-    // The factory node has no agent, so this stops at the agent check. Getting that far means
+    // The node has no agent, so this stops at the agent check. Getting that far means
     // the session service took the system actor, which it used to refuse by type.
     $this->withToken(serverOpsToken())
         ->postJson("/api/application/servers/{$server->uuid}/create-console-session", ['type' => 'novnc'])

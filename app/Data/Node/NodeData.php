@@ -47,7 +47,6 @@ class NodeData extends Data
         public ?array $clusterFlagProperties,
         public bool $shouldVerifyTls,
         public string $fqdn,
-        public int $port,
         public int $socketCount,
         public int $coreCount,
         public int $cpuCount,
@@ -56,14 +55,15 @@ class NodeData extends Data
         public int $memoryAllocated,
         public ?int $relayId,
         /**
-         * The agent installed on this host, or null where none is. A node
-         * carried over from v4 has none and keeps working without one -- it
-         * simply has no console and cannot install templates.
+         * The agent installed on this host, or null where none is. Every
+         * Proxmox API call goes through it, so a node without one, such as one
+         * carried over from v4, cannot be managed until one is installed.
          */
         public ?AnchorCompatibility $agentCompatibility,
         public ?string $agentVersion,
         public ?string $agentPublicUrl,
         public ?string $agentLastSeenAt,
+        public ?string $agentEnrolledAt,
         /** @var array<int, string> */
         public array $agentCapabilities,
         public int $serversCount,
@@ -106,7 +106,6 @@ class NodeData extends Data
             clusterFlagProperties: $node->cluster?->flag_properties,
             shouldVerifyTls: $node->should_verify_tls,
             fqdn: $node->fqdn,
-            port: $node->port,
             socketCount: $node->socket_count,
             coreCount: $node->core_count,
             cpuCount: $node->cpu_count,
@@ -118,6 +117,7 @@ class NodeData extends Data
             agentVersion: $node->agent_version,
             agentPublicUrl: $node->agent_public_url,
             agentLastSeenAt: $node->agent_last_seen_at?->toIso8601String(),
+            agentEnrolledAt: $node->agent_enrolled_at?->toIso8601String(),
             agentCapabilities: $node->agent_capabilities ?? [],
             serversCount: (int) ($node->servers_count ?? 0),
             status: $node->currentStatus(),

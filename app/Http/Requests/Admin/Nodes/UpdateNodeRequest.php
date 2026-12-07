@@ -5,20 +5,13 @@ namespace App\Http\Requests\Admin\Nodes;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Node;
 use App\Support\NodeTags;
-use Illuminate\Support\Arr;
 use Illuminate\Validation\Validator;
 
 class UpdateNodeRequest extends BaseApiRequest
 {
     public function rules(): array
     {
-        $rules = Node::getRulesForUpdate($this->parameter('node', Node::class));
-
-        return [
-            ...Arr::except($rules, ['token_id', 'token_secret']),
-            'token_id' => 'sometimes|string|max:191',
-            'token_secret' => 'sometimes|string|max:191',
-        ];
+        return Node::getRulesForUpdate($this->parameter('node', Node::class));
     }
 
     protected function prepareForValidation(): void

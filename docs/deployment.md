@@ -159,6 +159,13 @@ enrolled, so a node reached over a VPN or tailnet address works without a
 certificate for that name. Only the panel and relays connect to port 2115:
 browsers go through a relay.
 
+The panel makes every Proxmox API call through the agent. Anchor forwards each
+one to the node's own API on `127.0.0.1:8006` with an API token it created at
+enrollment, which stays on the node. The panel stores no Proxmox credentials
+and needs no route to port 8006, so that port can be closed to everything but
+the node itself. A node without Anchor, or with an older build that can't carry these calls, can't
+be managed: its Settings page has the command to install or update it.
+
 Nodes send the panel a heartbeat every minute, and the reply carries their
 settings. Change a node's addresses or relay from the Connectivity card on its
 page; the agent picks the change up on its next heartbeat.

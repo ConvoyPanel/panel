@@ -7,6 +7,7 @@ import {
     useNode,
 } from '@/features/nodes/api.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
+import AnchorSection from '@/features/nodes/components/sections/AnchorSection.tsx'
 import ConnectionSection from '@/features/nodes/components/sections/ConnectionSection.tsx'
 import GeneralSection from '@/features/nodes/components/sections/GeneralSection.tsx'
 import SpecificationsSection from '@/features/nodes/components/sections/SpecificationsSection.tsx'
@@ -34,11 +35,8 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         displayName: node.displayName,
         tags: node.tags,
         fqdn: node.fqdn,
-        port: String(node.port),
         name: node.name,
         shouldVerifyTls: node.shouldVerifyTls,
-        tokenId: '',
-        tokenSecret: '',
         socketCount: String(node.socketCount),
         coreCount: String(node.coreCount),
         cpuCount: String(node.cpuCount),
@@ -65,9 +63,7 @@ const IdentityLine = ({ node }: { node: Node }) => (
             aria-hidden
             className={'bg-placeholder size-[3px] rounded-full'}
         />
-        <span className={'min-w-0 truncate'}>
-            {node.fqdn}:{node.port}
-        </span>
+        <span className={'min-w-0 truncate'}>{node.fqdn}</span>
     </div>
 )
 
@@ -160,9 +156,10 @@ const NodeSettings = () => {
                     <div className={'flex flex-col gap-4 pt-5'}>
                         <GeneralSection />
                         <ConnectionSection
-                            mode={'edit'}
                             nodeId={numericNodeId}
+                            agentUrlOverride={node.agentPublicUrl}
                         />
+                        <AnchorSection node={node} />
                         <SpecificationsSection />
 
                         <Card>

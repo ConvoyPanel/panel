@@ -23,6 +23,10 @@ export const mapConnectionErrorType = (
             return ConnectionErrorType.TokenInvalid
         case 'token_missing_permissions':
             return ConnectionErrorType.TokenMissingPermissions
+        case 'agent_unavailable':
+            return ConnectionErrorType.AgentUnavailable
+        case 'proxmox_unreachable':
+            return ConnectionErrorType.ProxmoxUnreachable
         default:
             return ConnectionErrorType.Other
     }

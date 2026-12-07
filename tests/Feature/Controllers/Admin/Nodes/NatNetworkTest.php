@@ -5,8 +5,10 @@ use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\User;
+use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     Sleep::fake();
@@ -38,7 +40,8 @@ function fakeSdn(array $overrides = [], string $exitStatus = 'OK'): object
     };
 
     Http::fake(function (Request $request) use ($state, $overrides, $exitStatus) {
-        $path = parse_url($request->url(), PHP_URL_PATH);
+        // The Proxmox path, as it goes through the node's agent.
+        $path = Str::after(parse_url($request->url(), PHP_URL_PATH), AnchorProtocol::PVE_PROXY_PATH);
         $call = $request->method().' '.$path;
         $state->calls[] = $call;
 

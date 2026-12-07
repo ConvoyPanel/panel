@@ -55,13 +55,8 @@ export const nodeSchema = z.object({
         .max(50, "Display name can't exceed 50 characters"),
     tags: tagsSchema,
     fqdn: hostname().min(1).max(191),
-    port: z.coerce.number().int().min(1, 'Invalid').max(65535, 'Invalid'),
     name: z.string().min(1).max(191),
     shouldVerifyTls: z.boolean(),
-    tokenId: z.string().min(1).max(191),
-    tokenSecret: z.string().min(1).max(191),
-    rootPrivileges: z.literal(true),
-    privilegeSeparationDisabled: z.literal(true),
     socketCount: z.coerce.number().int().min(1, 'Invalid'),
     coreCount: z.coerce.number().int().min(1, 'Invalid'),
     cpuCount: z.coerce.number().int().min(1, 'Invalid'),
@@ -79,28 +74,10 @@ const updateRoute = NodeController.update['/api/admin/nodes/{node}']
 const destroyRoute = NodeController.destroy['/api/admin/nodes/{node}']
 const tagsRoute = NodeController.tags['/api/admin/nodes/tags']
 const testConnectionRoute =
-    NodeConnectionTestController['/api/admin/nodes/test-connection']
-const testSavedConnectionRoute =
     NodeConnectionTestController['/api/admin/nodes/{node}/test-connection']
 
-const optionalCredential = z.preprocess(
-    value => (value === '' || value == null ? undefined : value),
-    z.string().min(1).max(191).optional()
-)
-
 export const nodeUpdateSchema = refineOveragePenalty(
-    nodeSchema
-        .omit({
-            rootPrivileges: true,
-            privilegeSeparationDisabled: true,
-            tokenId: true,
-            tokenSecret: true,
-        })
-        .extend({
-            tokenId: optionalCredential,
-            tokenSecret: optionalCredential,
-            ...overagePenaltyFields,
-        })
+    nodeSchema.extend(overagePenaltyFields)
 )
 
 export const getNodes = async (
@@ -206,11 +183,8 @@ export const updateNode = async (
         displayName,
         tags,
         fqdn,
-        port,
         name,
         shouldVerifyTls,
-        tokenId,
-        tokenSecret,
         socketCount,
         coreCount,
         cpuCount,
@@ -222,7 +196,6 @@ export const updateNode = async (
         display_name: displayName,
         tags,
         fqdn,
-        port,
         name,
         should_verify_tls: shouldVerifyTls,
         socket_count: socketCount,
@@ -231,29 +204,20 @@ export const updateNode = async (
         memory,
         memory_overallocate: memoryOverallocate,
         // Always sent: null is meaningful here (it clears the override back to
-        // "inherit"), so this must not be omitted the way the token fields are.
+        // "inherit").
         overage_penalty: overagePenaltyPayload(payload),
     }
-
-    if (tokenId) body.token_id = tokenId
-    if (tokenSecret) body.token_secret = tokenSecret
 
     const res = await apiFetch<DataResponse<Node>>(updateRoute(id), { body })
 
     return res.data
 }
 
-const connectionTestSchema = nodeSchema
-    .pick({
-        name: true,
-        fqdn: true,
-        port: true,
-        shouldVerifyTls: true,
-    })
-    .extend({
-        tokenId: optionalCredential,
-        tokenSecret: optionalCredential,
-    })
+const connectionTestSchema = nodeSchema.pick({
+    name: true,
+    fqdn: true,
+    shouldVerifyTls: true,
+})
 
 export type ConnectionTestInput = z.input<typeof connectionTestSchema>
 export type ConnectionTestForm = ConnectionTestInput &
@@ -262,29 +226,21 @@ export type ConnectionTestForm = ConnectionTestInput &
         'socketCount' | 'coreCount' | 'cpuCount' | 'memory'
     >
 
+/**
+ * Tests the form's address and name against the saved node, through its
+ * agent, without saving them.
+ */
 export const testConnection = async (
-    {
-        name,
-        fqdn,
-        port,
-        shouldVerifyTls,
-        tokenId,
-        tokenSecret,
-    }: ConnectionTestInput,
-    nodeId?: number
+    nodeId: number,
+    { name, fqdn, shouldVerifyTls }: ConnectionTestInput
 ) => {
     const { data } = await apiFetch<DataResponse<unknown>>(
-        nodeId === undefined
-            ? testConnectionRoute()
-            : testSavedConnectionRoute(nodeId),
+        testConnectionRoute(nodeId),
         {
             body: {
                 name,
                 fqdn,
-                port,
                 should_verify_tls: shouldVerifyTls,
-                token_id: tokenId || undefined,
-                token_secret: tokenSecret || undefined,
             },
         }
     )

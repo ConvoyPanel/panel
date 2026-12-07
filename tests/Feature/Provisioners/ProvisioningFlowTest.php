@@ -18,6 +18,7 @@ use App\Models\ImageVersion;
 use App\Models\Provisioner;
 use App\Models\ProvisioningRun;
 use App\Services\Provisioners\ProvisioningService;
+use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -36,7 +37,7 @@ beforeEach(function () {
         'agent_last_seen_at' => now(),
         'agent_protocol_min' => 1,
         'agent_protocol_max' => 1,
-        'agent_capabilities' => [AnchorSnippetProtocol::CAPABILITY],
+        'agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorSnippetProtocol::CAPABILITY],
     ])->save();
 
     $this->storage = $this->node->storages()->first();
@@ -205,7 +206,7 @@ it('starts the clock at the first start when the build does not start the server
 
 it('refuses a node whose Anchor cannot write snippets', function () {
     Http::fake();
-    $this->node->forceFill(['agent_capabilities' => ['console.qemu.vnc']])->save();
+    $this->node->forceFill(['agent_capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     app(ProvisioningService::class)->prepare($this->deployment->fresh(), ['domain' => 'example.com']);
 })->throws(ProvisioningException::class, 'cannot write provisioner snippets');
@@ -487,7 +488,7 @@ it('refuses a field value with a line break', function () {
 });
 
 it('refuses a reinstall onto a node that cannot run the scripts', function () {
-    $this->node->forceFill(['agent_capabilities' => []])->save();
+    $this->node->forceFill(['agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])
         ->assertUnprocessable()

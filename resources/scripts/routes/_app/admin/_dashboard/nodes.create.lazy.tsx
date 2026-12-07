@@ -72,7 +72,7 @@ const EnrolledNode = ({ node }: { node: Node }) => {
                                           node.statusCode ?? ''
                                       )
                                   ).title
-                                : `${node.fqdn}:${node.port}`}
+                                : node.fqdn}
                         </span>
                     </span>
                     <span className={'text-hint text-muted-foreground'}>

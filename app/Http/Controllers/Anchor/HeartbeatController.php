@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Anchor;
 
 use App\Http\Requests\Anchor\HeartbeatRequest;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Node;
 use App\Models\Relay;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 class HeartbeatController
@@ -35,6 +37,18 @@ class HeartbeatController
                 ] : null,
             ] : []),
         ]);
+
+        // A node that enrolled itself is reachable only now that its agent is
+        // up, so the poll that finds its address runs now rather than at the
+        // next minute. Once a minute at most: each try can wait out a timeout
+        // per address, and the scheduled poll keeps trying after that.
+        if (
+            $installation instanceof Node
+            && $installation->isFindingAddress()
+            && Cache::add("node:{$installation->id}:finding-address", true, 60)
+        ) {
+            PollNodeStatusJob::dispatch($installation->id);
+        }
 
         // The reply is how settings reach an installation: the panel is where
         // they are edited, and a build that predates this ignores the body.

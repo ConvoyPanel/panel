@@ -49,7 +49,8 @@ import StatusDot from '@/components/ui/Status/StatusDot.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const labels: Record<ConnectivityPath, string> = {
-    proxmox: 'Proxmox API',
+    // The agent forwards every Proxmox call to the API on its own node.
+    proxmox: 'Agent to Proxmox',
     agent_to_panel: 'Agent to panel',
     panel_to_agent: 'Panel to agent',
     console: 'Console',
@@ -490,11 +491,9 @@ const Diagram = ({ connectivity }: { connectivity: NodeConnectivity }) => {
 }
 
 const PathRow = ({
-    nodeId,
     row,
     onEdit,
 }: {
-    nodeId: number
     row: ConnectivityRow
     onEdit: (editor: Editor) => void
 }) => {
@@ -535,7 +534,9 @@ const PathRow = ({
                     </p>
                 )}
             </div>
-            {editor ? (
+            {/* The agent-to-Proxmox address is fixed on the node, so there is
+                nothing to change there. */}
+            {editor && (
                 <Button
                     variant={'ghost'}
                     size={'sm'}
@@ -544,20 +545,6 @@ const PathRow = ({
                     onClick={() => onEdit(editor)}
                 >
                     Change
-                </Button>
-            ) : (
-                <Button
-                    variant={'ghost'}
-                    size={'sm'}
-                    className={'-my-1'}
-                    asChild
-                >
-                    <Link
-                        to={'/admin/nodes/$nodeId/settings'}
-                        params={{ nodeId: String(nodeId) }}
-                    >
-                        Change
-                    </Link>
                 </Button>
             )}
         </CardRow>
@@ -771,7 +758,6 @@ const ConnectivityCard = ({
                             .map(row => (
                                 <PathRow
                                     key={row.path}
-                                    nodeId={nodeId}
                                     row={row}
                                     onEdit={setEditor}
                                 />
@@ -781,9 +767,26 @@ const ConnectivityCard = ({
                                 <span className={'text-muted-foreground'}>
                                     Anchor agent
                                 </span>
-                                <StatusDot tone={'neutral'}>
-                                    Not installed
-                                </StatusDot>
+                                <span className={'flex items-center gap-2'}>
+                                    <StatusDot tone={'neutral'}>
+                                        Not installed
+                                    </StatusDot>
+                                    {/* The enrollment command is on the
+                                        node's Settings page. */}
+                                    <Button
+                                        variant={'ghost'}
+                                        size={'sm'}
+                                        className={'-my-1'}
+                                        asChild
+                                    >
+                                        <Link
+                                            to={'/admin/nodes/$nodeId/settings'}
+                                            params={{ nodeId: String(nodeId) }}
+                                        >
+                                            Install
+                                        </Link>
+                                    </Button>
+                                </span>
                             </CardRow>
                         )}
                     </div>
