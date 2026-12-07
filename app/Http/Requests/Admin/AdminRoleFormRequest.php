@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Auth\IdentityConfirmation;
 use App\Enums\Admin\AdminPermission;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AdminRole;
@@ -29,7 +30,30 @@ class AdminRoleFormRequest extends BaseApiRequest
             throw new AccessDeniedHttpException('Only a full administrator can author roles.');
         }
 
+        // Adding a permission to a role people hold widens all of their access at once, so it
+        // gets the same identity gate as assigning a role. Removing one, renaming, or editing a
+        // role nobody holds yet stays ungated: the assignment is where that role gets gated.
+        if ($this->widensHeldRole() && ! IdentityConfirmation::satisfiedBy($this)) {
+            throw new AccessDeniedHttpException(
+                'Your identity must be confirmed to add permissions to a role in use.',
+            );
+        }
+
         return true;
+    }
+
+    private function widensHeldRole(): bool
+    {
+        $role = $this->route('admin_role');
+
+        if (! $role instanceof AdminRole || $role->is_system) {
+            return false;
+        }
+
+        $requested = array_filter((array) $this->input('permissions', []), 'is_string');
+
+        return array_diff($requested, $role->permissions) !== []
+            && $role->users()->exists();
     }
 
     public function rules(): array

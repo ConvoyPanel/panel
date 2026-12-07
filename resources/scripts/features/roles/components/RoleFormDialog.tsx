@@ -16,6 +16,7 @@ import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useForm, useFormContext } from 'react-hook-form'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -23,6 +24,8 @@ import { queryClient } from '@/lib/query-client.ts'
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
+import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
+import { choiceCard } from '@/components/ui/Field/field-styles.ts'
 import {
     Form,
     FormButton,
@@ -31,7 +34,6 @@ import {
     FormLabel,
 } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
-import { choiceCard } from '@/components/ui/Field/field-styles.ts'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -52,6 +54,21 @@ export type RoleDialogTarget =
     | { mode: 'new' }
     | { mode: 'edit'; role: AdminRole }
     | { mode: 'duplicate'; role: AdminRole }
+
+/** A save that adds permissions to a role people hold, held until the admin confirms it. */
+interface Widening {
+    data: AdminRoleInput
+    role: AdminRole
+    added: AdminPermission[]
+}
+
+const describeWidening = ({ role, added }: Widening) => {
+    const held = role.usersCount ?? 0
+
+    return `${held} ${held === 1 ? 'account holds' : 'accounts hold'} this role and will get: ${added
+        .map(permission => adminPermissionLabels[permission])
+        .join(', ')}.`
+}
 
 interface Props {
     target: RoleDialogTarget | null
@@ -76,7 +93,9 @@ const PermissionPicker = () => {
             {adminPermissionGroups.map(group => (
                 <fieldset key={group.label} className={'flex flex-col gap-2'}>
                     <legend
-                        className={'text-hint text-muted-foreground mb-2 font-medium'}
+                        className={
+                            'text-hint text-muted-foreground mb-2 font-medium'
+                        }
                     >
                         {group.label}
                     </legend>
@@ -101,7 +120,9 @@ const PermissionPicker = () => {
                                     }
                                     disabled={form.formState.isSubmitting}
                                 />
-                                <div className={'flex min-w-0 flex-col gap-0.5'}>
+                                <div
+                                    className={'flex min-w-0 flex-col gap-0.5'}
+                                >
                                     <FormLabel
                                         htmlFor={`permission-${permission}`}
                                         className={'text-sm'}
@@ -152,7 +173,28 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 : createAdminRole(data),
     })
 
+    // Adding a permission to a role people hold widens all of their access at once, so it
+    // waits on a second look and a confirmed identity; the server refuses it without the latter
+    // (AdminRoleFormRequest). Removing one, or editing a role nobody holds, saves straight through.
+    const [widening, setWidening] = useState<Widening | null>(null)
+
     const submit = async (data: AdminRoleInput) => {
+        const added = editing
+            ? data.permissions.filter(
+                  permission => !editing.permissions.includes(permission)
+              )
+            : []
+
+        if (editing && added.length > 0 && (editing.usersCount ?? 0) > 0) {
+            setWidening({ data, role: editing, added })
+
+            return
+        }
+
+        await persist(data)
+    }
+
+    const persist = async (data: AdminRoleInput) => {
         try {
             await save(data)
             await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
@@ -198,8 +240,8 @@ const RoleFormDialog = ({ target, close }: Props) => {
                             {editing?.isSystem ? (
                                 <Alert>
                                     <AlertDescription>
-                                        A built-in role's permissions are
-                                        fixed. Duplicate it to change them.
+                                        A built-in role's permissions are fixed.
+                                        Duplicate it to change them.
                                     </AlertDescription>
                                 </Alert>
                             ) : (
@@ -220,6 +262,18 @@ const RoleFormDialog = ({ target, close }: Props) => {
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>
+
+                {/* Nested inside the form's popup so Base UI stacks it, and
+                    the identity prompt in turn stacks on top of it. A failed
+                    save reports into the form, so this closes either way. */}
+                <ConfirmWithAuthDialog
+                    subject={widening}
+                    onClose={() => setWidening(null)}
+                    title={({ role }) => `Add permissions to ${role.name}?`}
+                    description={describeWidening}
+                    confirmText={'Add permissions'}
+                    onConfirm={({ data }) => persist(data)}
+                />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     )

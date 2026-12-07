@@ -358,7 +358,8 @@ running throughout. Only the panel is offline.
   rebuilding a server. A confirmation lasts five minutes. Without it, a stolen session could mint a full-access token
   that outlives logout and a password change.
 - **Assigning an admin role** needs identity confirmation and then a second dialog that names the role and what it
-  includes. Taking a role away doesn't. API tokens skip the identity step.
+  includes. So does adding permissions to a role that accounts hold. Taking a role or permission away doesn't. API
+  tokens skip the identity step.
 - **Changing your password** signs out every other session, replaces the remember-me token and emails the account
   owner.
 - **Password policy.** At least 12 characters and at most 72 bytes, with no composition rules.

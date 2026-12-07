@@ -185,6 +185,56 @@ it('lets an operator clone a built-in role and edit the copy', function () {
         ->and($clone->grants(AdminPermission::NODES_MANAGE))->toBeTrue();
 });
 
+describe('editing a role in use', function () {
+    it('refuses to add a permission until the admin confirms their identity', function () {
+        $role = operator([AdminPermission::SERVERS_READ])->adminRole;
+        $payload = [
+            'name' => $role->name,
+            'description' => null,
+            'permissions' => [AdminPermission::SERVERS_READ->value, AdminPermission::SETTINGS_MANAGE->value],
+        ];
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/admin-roles/{$role->uuid}", $payload)
+            ->assertForbidden();
+
+        expect($role->fresh()->permissions)->toBe([AdminPermission::SERVERS_READ->value]);
+
+        $this->actingAs(admin())
+            ->withSession(confirmedSession())
+            ->putJson("/api/admin/admin-roles/{$role->uuid}", $payload)
+            ->assertSuccessful();
+
+        expect($role->fresh()->grants(AdminPermission::SETTINGS_MANAGE))->toBeTrue();
+    });
+
+    it('lets a permission be removed or the role renamed without confirming', function () {
+        $role = operator([AdminPermission::SERVERS_READ, AdminPermission::NODES_READ])->adminRole;
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/admin-roles/{$role->uuid}", [
+                'name' => 'Renamed',
+                'description' => null,
+                'permissions' => [AdminPermission::SERVERS_READ->value],
+            ])
+            ->assertSuccessful();
+
+        expect($role->fresh()->permissions)->toBe([AdminPermission::SERVERS_READ->value]);
+    });
+
+    it('lets a role nobody holds gain permissions without confirming', function () {
+        $role = AdminRole::create(['name' => 'Unused', 'permissions' => []]);
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/admin-roles/{$role->uuid}", [
+                'name' => 'Unused',
+                'description' => null,
+                'permissions' => [AdminPermission::SETTINGS_MANAGE->value],
+            ])
+            ->assertSuccessful();
+    });
+});
+
 it('keeps authoring roles to a full administrator', function () {
     // Three of the permissions are each a path back to full control, so an operator who could
     // mint a role holding them could promote themselves in one step.

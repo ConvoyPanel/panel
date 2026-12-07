@@ -111,6 +111,44 @@ test.describe('as the superadmin', () => {
         await expect(form).toBeHidden()
     })
 
+    test('asks before adding a permission to a role someone holds', async ({
+        page,
+    }) => {
+        await page.goto('/admin/roles')
+        await page
+            .getByRole('row', { name: new RegExp(ROLE_NAME) })
+            .getByRole('button', { name: 'Open menu' })
+            .click()
+        await page.getByRole('menuitem', { name: 'Edit' }).click()
+
+        const form = page.getByRole('dialog', { name: `Edit ${ROLE_NAME}` })
+        await form
+            .getByRole('checkbox', { name: 'View ISOs', exact: true })
+            .check()
+
+        let sent = false
+        page.on('request', request => {
+            if (
+                request.method() === 'PUT' &&
+                request.url().includes('/api/admin/admin-roles/')
+            )
+                sent = true
+        })
+        await form.getByRole('button', { name: 'Save' }).click()
+
+        // Identity was confirmed by the previous test, inside its window.
+        const confirm = page.getByRole('dialog', {
+            name: `Add permissions to ${ROLE_NAME}?`,
+        })
+        await expect(confirm).toContainText(
+            '1 account holds this role and will get: View ISOs.'
+        )
+        await confirm.getByRole('button', { name: 'Cancel' }).click()
+        await expect(confirm).toBeHidden()
+        await expect(form).toBeVisible()
+        expect(sent).toBe(false)
+    })
+
     test('keeps the dialog scrolled where it was when a permission is ticked', async ({
         page,
     }) => {
