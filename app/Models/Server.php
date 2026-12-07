@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\OveragePenaltyCast;
 use App\Data\Server\OveragePenaltyData;
+use App\Enums\Network\AddressState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use Carbon\CarbonImmutable;
@@ -281,6 +282,22 @@ class Server extends Model
     /**
      * @return HasMany<Address, $this>
      */
+    /**
+     * A deleted server's addresses go back to the pool. The foreign key only nulls
+     * `server_id`, and the allocator takes rows by `state`, so an address left "assigned"
+     * with no server was never handed out again.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (self $server) {
+            $server->addresses()->update([
+                'server_id' => null,
+                'state' => AddressState::Available,
+                'state_reason' => null,
+            ]);
+        });
+    }
+
     public function addresses(): HasMany
     {
         return $this->hasMany(Address::class);
