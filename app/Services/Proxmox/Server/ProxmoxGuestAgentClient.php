@@ -303,6 +303,11 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
                     throw new GuestAgentUnavailableException('The QEMU Guest Agent is not running on this server. Please ensure it is installed and running.', $e);
                 }
 
+                // Off in the VM's config (`agent: 0` or unset), as an imported guest may be.
+                if (str_contains($message, 'No QEMU guest agent configured')) {
+                    throw new GuestAgentUnavailableException('The QEMU Guest Agent is not enabled for this server in Proxmox.', $e);
+                }
+
                 if (preg_match('/VM \d+ is not running/', $message)) {
                     throw new GuestAgentUnavailableException('The server is not running. Please start the server to perform this action.', $e);
                 }
