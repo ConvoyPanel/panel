@@ -4,6 +4,7 @@ use App\Enums\Admin\AdminPermission;
 use App\Enums\Api\ApiKeyType;
 use App\Models\AdminRole;
 use App\Models\User;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Fine-grained admin permissions, in place of the single `is_root_admin` bit.
@@ -243,11 +244,73 @@ describe('assigning a role', function () {
         expect($self->fresh()->isAdmin())->toBeTrue();
     });
 
-    it('still accepts the is_root_admin field the Application API has always taken', function () {
+    it('refuses to grant a role until the admin confirms their identity', function () {
         $target = User::factory()->create();
+        $role = operator([AdminPermission::SERVERS_READ])->adminRole;
 
         $this->actingAs(admin())
             ->patchJson("/api/admin/users/{$target->id}", [
+                'name' => $target->name,
+                'email' => $target->email,
+                'admin_role_id' => $role->id,
+            ])
+            ->assertForbidden();
+
+        expect($target->fresh()->admin_role_id)->toBeNull();
+
+        $this->actingAs(admin())
+            ->withSession(confirmedSession())
+            ->patchJson("/api/admin/users/{$target->id}", [
+                'name' => $target->name,
+                'email' => $target->email,
+                'admin_role_id' => $role->id,
+            ])
+            ->assertSuccessful();
+
+        expect($target->fresh()->admin_role_id)->toBe($role->id);
+    });
+
+    it('gates swapping one role for another, too', function () {
+        $target = operator([AdminPermission::SERVERS_READ]);
+
+        $this->actingAs(admin())
+            ->patchJson("/api/admin/users/{$target->id}", [
+                'name' => $target->name,
+                'email' => $target->email,
+                'admin_role_id' => AdminRole::superadmin()->id,
+            ])
+            ->assertForbidden();
+
+        expect($target->fresh()->is_root_admin)->toBeFalse();
+    });
+
+    it('refuses to create an account with a role until the admin confirms their identity', function () {
+        Notification::fake();
+        $payload = [
+            'name' => 'New Operator',
+            'email' => 'operator@example.test',
+            'admin_role_id' => AdminRole::superadmin()->id,
+        ];
+
+        $this->actingAs(admin())->postJson('/api/admin/users', $payload)->assertForbidden();
+
+        expect(User::query()->where('email', 'operator@example.test')->exists())->toBeFalse();
+
+        $this->actingAs(admin())
+            ->withSession(confirmedSession())
+            ->postJson('/api/admin/users', $payload)
+            ->assertSuccessful();
+
+        expect(User::query()->where('email', 'operator@example.test')->sole()->is_root_admin)->toBeTrue();
+    });
+
+    it('still accepts the is_root_admin field the Application API has always taken', function () {
+        $target = User::factory()->create();
+        // A token has no password prompt to answer, so it clears the identity gate on its own.
+        $token = admin()->createToken('integration', ApiKeyType::APPLICATION)->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson("/api/application/users/{$target->id}", [
                 'name' => $target->name,
                 'email' => $target->email,
                 'is_root_admin' => true,

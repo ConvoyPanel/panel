@@ -17,7 +17,8 @@ interface Props<T> {
     /** The row the action targets; null closes the dialog. */
     subject: T | null
     onClose: () => void
-    title: ReactNode
+    /** A function when the title names the row, so it outlives the close too. */
+    title: ReactNode | ((subject: T) => ReactNode)
     description: (subject: T) => ReactNode
     confirmText: string
     /** Reports its own failure — this only keeps the dialog open when it throws. */
@@ -67,7 +68,11 @@ const ConfirmWithAuthDialog = <T,>({
         >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        {typeof title === 'function'
+                            ? row && title(row)
+                            : title}
+                    </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {row && description(row)}
                     </ResponsiveDialogDescription>

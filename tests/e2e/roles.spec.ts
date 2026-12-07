@@ -1,7 +1,7 @@
 import { Page, expect, test } from '@playwright/test'
 
 import { api, assignRole } from './support/api'
-import { ROLE_PREFIX, storageState, users } from './support/users'
+import { PASSWORD, ROLE_PREFIX, storageState, users } from './support/users'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -62,8 +62,53 @@ test.describe('as the superadmin', () => {
         )
         await expect(page.getByText('Role created')).toBeVisible()
 
-        const assigned = await assignRole(page, users.user, role.id)
-        expect(assigned.ok(), await assigned.text()).toBe(true)
+        // Through the user form, which asks for the admin's identity and then
+        // for a second look before it sends anything.
+        await page.goto('/admin/users')
+        await page
+            .getByRole('row', { name: new RegExp(users.user) })
+            .getByRole('button', { name: 'Open menu' })
+            .click()
+        await page.getByRole('menuitem', { name: 'Edit' }).click()
+
+        const form = page.getByRole('dialog', { name: /^Edit / })
+        await form.getByRole('combobox', { name: 'Admin role' }).click()
+        await page.getByRole('option', { name: ROLE_NAME }).click()
+
+        let sent = false
+        page.on('request', request => {
+            if (
+                request.method() === 'PUT' &&
+                request.url().includes('/api/admin/users/')
+            )
+                sent = true
+        })
+        await form.getByRole('button', { name: 'Save' }).click()
+
+        const identity = page.getByRole('dialog', {
+            name: 'Authorization required',
+        })
+        await identity.getByRole('textbox', { name: 'Password' }).fill(PASSWORD)
+        await identity.getByRole('button', { name: 'Confirm' }).click()
+        await expect(identity).toBeHidden()
+
+        const confirm = page.getByRole('dialog', {
+            name: new RegExp(`^Assign ${ROLE_NAME} to `),
+        })
+        await expect(confirm).toContainText(
+            `${ROLE_NAME} includes: Dashboard and updates`
+        )
+        expect(sent).toBe(false)
+
+        const assigned = page.waitForResponse(
+            r =>
+                r.request().method() === 'PUT' &&
+                r.url().includes('/api/admin/users/')
+        )
+        await confirm.getByRole('button', { name: 'Assign role' }).click()
+        expect((await assigned).ok()).toBe(true)
+        await expect(page.getByText('User updated')).toBeVisible()
+        await expect(form).toBeHidden()
     })
 
     test('keeps the dialog scrolled where it was when a permission is ticked', async ({

@@ -1,4 +1,8 @@
 import { useAdminRoles } from '@/features/roles/api.ts'
+import {
+    type AdminRole,
+    adminPermissionLabels,
+} from '@/features/roles/types.ts'
 import MailNotConfiguredAlert from '@/features/settings/components/MailNotConfiguredAlert.tsx'
 import {
     type UserInvite,
@@ -20,6 +24,7 @@ import { useForm } from 'react-hook-form'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, SelectForm } from '@/components/ui/Forms'
 import PasswordStrengthIndicator from '@/components/ui/Password/PasswordStrengthIndicator.tsx'
@@ -33,6 +38,19 @@ import {
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
+
+/** A save that hands out an admin role, held until the admin confirms it. */
+interface RoleGrant {
+    data: UserInput
+    role: AdminRole
+}
+
+const describeRole = (role: AdminRole) =>
+    role.isSuperadmin
+        ? 'Superadmin includes every admin permission.'
+        : `${role.name} includes: ${role.permissions
+              .map(permission => adminPermissionLabels[permission])
+              .join(', ')}.`
 
 interface Props {
     /** The account being edited, `'new'` for the create flow, `null` when closed. */
@@ -96,7 +114,28 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
         },
     })
 
+    // Granting a role, or swapping one for another, waits on a second look and a confirmed
+    // identity; the server refuses it without the latter (ResolvesAdminRole). Taking a role away
+    // saves straight through.
+    const [grant, setGrant] = useState<RoleGrant | null>(null)
+    const initialRoleId = current?.adminRole ? String(current.adminRole.id) : ''
+
     const submit = async (data: UserInput) => {
+        const role =
+            data.adminRoleId !== '' && data.adminRoleId !== initialRoleId
+                ? roles?.find(role => String(role.id) === data.adminRoleId)
+                : undefined
+
+        if (role) {
+            setGrant({ data, role })
+
+            return
+        }
+
+        await persist(data)
+    }
+
+    const persist = async (data: UserInput) => {
         try {
             const result = await save.mutateAsync(data)
             await refresh()
@@ -251,6 +290,20 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>
+
+                {/* Nested inside the form's popup so Base UI stacks it, and
+                    the identity prompt in turn stacks on top of it. A failed
+                    save reports into the form, so this closes either way. */}
+                <ConfirmWithAuthDialog
+                    subject={grant}
+                    onClose={() => setGrant(null)}
+                    title={({ data, role }) =>
+                        `Assign ${role.name} to ${data.name}?`
+                    }
+                    description={({ role }) => describeRole(role)}
+                    confirmText={'Assign role'}
+                    onConfirm={({ data }) => persist(data)}
+                />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     )

@@ -357,6 +357,8 @@ running throughout. Only the panel is offline.
 - **Identity confirmation** before creating or deleting API tokens and SSH keys, setting a server's root password, or
   rebuilding a server. A confirmation lasts five minutes. Without it, a stolen session could mint a full-access token
   that outlives logout and a password change.
+- **Assigning an admin role** needs identity confirmation and then a second dialog that names the role and what it
+  includes. Taking a role away doesn't. API tokens skip the identity step.
 - **Changing your password** signs out every other session, replaces the remember-me token and emails the account
   owner.
 - **Password policy.** At least 12 characters and at most 72 bytes, with no composition rules.

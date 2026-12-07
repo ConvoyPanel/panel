@@ -1,5 +1,7 @@
 import { APIResponse, Page } from '@playwright/test'
 
+import { PASSWORD } from './users'
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /**
@@ -75,13 +77,30 @@ export const findUser = async (
     return user
 }
 
-/** Sets an account's admin role (`null` takes it away), the way the user form does. */
+/**
+ * Sets an account's admin role (`null` takes it away), the way the user form does.
+ *
+ * Granting one needs a confirmed identity, so this confirms with the seeded password first,
+ * as the form's identity prompt would.
+ */
 export const assignRole = async (
     page: Page,
     email: string,
     roleId: number | null
 ) => {
     const user = await findUser(page, email)
+
+    if (roleId !== null) {
+        const confirmed = await api(page).post('/api/auth/identity/confirm', {
+            password: PASSWORD,
+        })
+
+        if (!confirmed.ok()) {
+            throw new Error(
+                `Confirming identity answered ${confirmed.status()}: ${await confirmed.text()}`
+            )
+        }
+    }
 
     return api(page).put(`/api/admin/users/${user.id}`, {
         name: user.name,

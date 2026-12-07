@@ -92,6 +92,9 @@ class UserController
     {
         $password = $request->input('password');
         $invited = $password === null || $password === '';
+        $roleId = $request->resolvedAdminRoleId();
+
+        $request->ensureIdentityConfirmedToGrant($roleId);
 
         $user = User::create([
             'name' => $request->name,
@@ -102,7 +105,7 @@ class UserController
             // is unreachable until the invite is redeemed, which is the intended state.
             'password' => $invited ? Str::random(64) : $password,
             'type' => $request->enum('type', UserType::class) ?? UserType::STANDARD,
-            'admin_role_id' => $request->resolvedAdminRoleId(),
+            'admin_role_id' => $roleId,
         ])->loadCount(['servers']);
 
         Audit::record(
@@ -204,6 +207,8 @@ class UserController
                 );
             }
         }
+
+        $request->ensureIdentityConfirmedToGrant($roleId, $user);
 
         DB::transaction(function () use ($request, $user, $roleId, $type) {
             $previousRole = $user->adminRole?->name;
