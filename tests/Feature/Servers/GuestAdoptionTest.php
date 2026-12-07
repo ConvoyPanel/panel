@@ -260,6 +260,9 @@ it('adopts the guest, writing only to the database', function () {
         ->and($server->network_interface_id)->toBe($this->bridge->id)
         ->and($server->storage_id)->toBe($this->storage->id)
         ->and($server->cpu)->toBe(2)
+        // Unlimited. A limit of 0 is a quota of nothing and gets throttled.
+        ->and($server->bandwidth_limit)->toBe(-1)
+        ->and($server->isOverBandwidthQuota())->toBeFalse()
         ->and($server->flagged_at)->toBeNull()
         // Nothing installs it: it is already built.
         ->and($server->lifecycle->value)->toBe('ready')

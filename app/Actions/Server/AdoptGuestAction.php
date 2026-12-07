@@ -79,7 +79,9 @@ class AdoptGuestAction
                 'disk' => $preview->diskSize,
                 'backup_count_limit' => 0,
                 'backup_size_limit' => 0,
-                'bandwidth_limit' => 0,
+                // -1 is unlimited. Zero is a quota of nothing, which the
+                // rate-limit sync would throttle within ten minutes.
+                'bandwidth_limit' => -1,
                 'speed_limit' => null,
                 'bandwidth_reset_day' => now()->day,
                 'vlan_tag' => $preview->vlanTag,
