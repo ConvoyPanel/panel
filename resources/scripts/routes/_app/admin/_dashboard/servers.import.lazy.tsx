@@ -44,7 +44,7 @@ import { FieldPath, useForm, useWatch } from 'react-hook-form'
 import { queryClient } from '@/lib/query-client.ts'
 
 import { Button, buttonVariants } from '@/components/ui/Button'
-import { Form, FormButton } from '@/components/ui/Form'
+import { Form } from '@/components/ui/Form'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -87,6 +87,8 @@ const ImportServerPage = () => {
     const [guest, setGuest] = useState<ImportableGuest | null>(null)
     const [decisions, setDecisions] = useState<Decisions>(noDecisions)
     const [networkError, setNetworkError] = useState<string | null>(null)
+    // Which Review button was pressed, so only that one says Importing.
+    const [addingAnother, setAddingAnother] = useState(false)
 
     const previewQuery = useImportPreview(
         guest?.nodeId ?? null,
@@ -170,8 +172,33 @@ const ImportServerPage = () => {
         goTo(index)
     }
 
-    const submit = async (values: ImportFormValues) => {
-        if (!guest || !preview) return
+    /**
+     * Back to the Guest step for the next import. The limits stay, since a
+     * batch tends to share a plan; the owner doesn't, since it tends not to.
+     */
+    const startOver = () => {
+        const { bandwidth, speedLimit, backupCount, backupSize } =
+            form.getValues()
+        form.reset({
+            ...importFormDefaults,
+            bandwidth,
+            speedLimit,
+            backupCount,
+            backupSize,
+        })
+        setGuest(null)
+        setDecisions(noDecisions)
+        setNetworkError(null)
+        setDone(new Set())
+        goTo(GUEST)
+    }
+
+    /** Whether the guest was imported. */
+    const submit = async (
+        values: ImportFormValues,
+        another: boolean
+    ): Promise<boolean> => {
+        if (!guest || !preview) return false
 
         try {
             const id = await importGuest(
@@ -179,7 +206,7 @@ const ImportServerPage = () => {
                 guest.vmid,
                 toImportPayload(values, preview, decisions)
             )
-            toast.add({ title: 'Server imported', type: 'success' })
+            toast.add({ title: `Imported ${values.name}`, type: 'success' })
             await Promise.all([
                 queryClient.invalidateQueries({
                     queryKey: serverQueries.lists(),
@@ -188,11 +215,16 @@ const ImportServerPage = () => {
                     queryKey: importQueries.all(),
                 }),
             ])
-            navigate({
-                to: '/admin/servers/$serverId',
-                params: { serverId: String(id) },
-                replace: true,
-            })
+
+            if (!another) {
+                navigate({
+                    to: '/admin/servers/$serverId',
+                    params: { serverId: String(id) },
+                    replace: true,
+                })
+            }
+
+            return true
         } catch (e) {
             const code = getApiErrorCode(e)
 
@@ -202,8 +234,9 @@ const ImportServerPage = () => {
                     type: 'error',
                 })
                 await previewQuery.refetch()
+                goTo(NETWORK)
 
-                return goTo(NETWORK)
+                return false
             }
 
             if (code === 'import_refused') {
@@ -212,8 +245,9 @@ const ImportServerPage = () => {
                     type: 'error',
                 })
                 await previewQuery.refetch()
+                goTo(GUEST)
 
-                return goTo(GUEST)
+                return false
             }
 
             const errors = serverErrors(e)
@@ -226,7 +260,7 @@ const ImportServerPage = () => {
                 })
                 console.error(e)
 
-                return
+                return false
             }
 
             const detailKeys = keys.filter(key => key in detailsErrorMapping)
@@ -246,13 +280,15 @@ const ImportServerPage = () => {
             }
 
             goTo(detailKeys.length > 0 ? DETAILS : NETWORK)
+
+            return false
         }
     }
 
     // Back to Details when the schema refused one of its fields.
     const invalid = () => goTo(DETAILS)
 
-    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
         // A dialog's form portalled out of this one still bubbles here.
         if (event.target !== event.currentTarget) return
 
@@ -269,8 +305,21 @@ const ImportServerPage = () => {
             return
         }
 
-        void form.handleSubmit(submit, invalid)(event)
+        const another =
+            (event.nativeEvent as SubmitEvent).submitter?.dataset.another ===
+            'true'
+        setAddingAnother(another)
+
+        let imported = false
+        await form.handleSubmit(async values => {
+            imported = await submit(values, another)
+        }, invalid)(event)
+
+        // After handleSubmit, so the reset isn't undone by its own bookkeeping.
+        if (imported && another) startOver()
     }
+
+    const { isSubmitting } = form.formState
 
     const kept = preview
         ? preview.addresses.filter(
@@ -280,7 +329,7 @@ const ImportServerPage = () => {
 
     return (
         <Form {...form}>
-            <form noValidate onSubmit={onSubmit}>
+            <form noValidate onSubmit={event => void onSubmit(event)}>
                 <div
                     className={
                         'mx-auto flex w-full max-w-[920px] flex-col gap-5'
@@ -364,9 +413,32 @@ const ImportServerPage = () => {
                                         Cancel
                                     </Link>
                                     {step === REVIEW ? (
-                                        <FormButton pendingLabel={'Importing'}>
-                                            Import server
-                                        </FormButton>
+                                        <>
+                                            <Button
+                                                type={'submit'}
+                                                variant={'outline'}
+                                                data-another={'true'}
+                                                disabled={isSubmitting}
+                                                loading={
+                                                    isSubmitting &&
+                                                    addingAnother
+                                                }
+                                                pendingLabel={'Importing'}
+                                            >
+                                                Import and add another
+                                            </Button>
+                                            <Button
+                                                type={'submit'}
+                                                disabled={isSubmitting}
+                                                loading={
+                                                    isSubmitting &&
+                                                    !addingAnother
+                                                }
+                                                pendingLabel={'Importing'}
+                                            >
+                                                Import server
+                                            </Button>
+                                        </>
                                     ) : (
                                         <Button
                                             type={'submit'}

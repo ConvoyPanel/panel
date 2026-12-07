@@ -134,6 +134,7 @@ running throughout. Only the panel is offline.
     the wizard: add a block, attach its pool to the bridge, unreserve it, or release it from another server.
   - Interfaces past `net0` are removed, and the guest's network is synced once it's imported.
   - Templates, locked guests and guests without a static IP in their cloud-init config can't be imported.
+  - **Import and add another** imports the guest and goes back to the guest list, keeping the limits for the next one.
   - The Application API has the same calls under `/api/application/servers/import/guests`. Each import records
     `admin.server.imported`.
 
