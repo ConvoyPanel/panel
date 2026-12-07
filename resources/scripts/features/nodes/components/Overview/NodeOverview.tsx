@@ -559,9 +559,13 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                             </CardContent>
                         )}
                     </Card>
-
-                    <ConnectivityCard nodeId={nodeId} />
                 </div>
+
+                {/* Its diagram needs the page's width, so it spans both columns. */}
+                <ConnectivityCard
+                    nodeId={nodeId}
+                    className={'@4xl:col-span-2'}
+                />
             </div>
         </>
     )

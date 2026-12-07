@@ -17,5 +17,7 @@ class ConnectivityRowData extends Data
         public bool $overridden,
         /** One line on what is wrong or what to know. Null when there is nothing to say. */
         public ?string $detail,
+        /** Whether the path is encrypted without the certificate being checked. */
+        public bool $unverified = false,
     ) {}
 }

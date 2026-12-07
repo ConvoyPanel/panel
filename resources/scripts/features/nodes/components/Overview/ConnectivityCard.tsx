@@ -10,10 +10,11 @@ import {
     useNodeConnectivity,
     useUpdateNodeConnectivity,
 } from '@/features/nodes/connectivity.ts'
+import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
 import { Badge } from '@/components/ui/Badge.tsx'
@@ -24,9 +25,15 @@ import {
     CardHeader,
     CardRow,
     CardTitle,
+    cardContentVariants,
 } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, SelectForm } from '@/components/ui/Forms'
+import {
+    IsoArt,
+    type IsoScene,
+    standingScenes,
+} from '@/components/ui/Illustrations'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -38,9 +45,7 @@ import {
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
 import Skeleton from '@/components/ui/Skeleton.tsx'
-import StatusDot, {
-    type StatusTone,
-} from '@/components/ui/Status/StatusDot.tsx'
+import StatusDot from '@/components/ui/Status/StatusDot.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const labels: Record<ConnectivityPath, string> = {
@@ -50,12 +55,20 @@ const labels: Record<ConnectivityPath, string> = {
     console: 'Console',
 }
 
-const states: Record<ConnectivityState, { tone: StatusTone; label: string }> = {
-    ok: { tone: 'success', label: 'Working' },
-    warning: { tone: 'warning', label: 'Needs attention' },
-    failed: { tone: 'danger', label: 'Failing' },
-    unknown: { tone: 'unknown', label: 'Unknown' },
-    off: { tone: 'neutral', label: 'Off' },
+/** Top to bottom in the diagram, and the order of the list under it. */
+const order: ConnectivityPath[] = [
+    'proxmox',
+    'panel_to_agent',
+    'agent_to_panel',
+    'console',
+]
+
+const states: Record<ConnectivityState, string> = {
+    ok: 'Working',
+    warning: 'Needs attention',
+    failed: 'Failing',
+    unknown: 'Unknown',
+    off: 'Off',
 }
 
 type Editor = 'agent_url' | 'panel_url' | 'relay'
@@ -64,6 +77,416 @@ const editorFor: Partial<Record<ConnectivityPath, Editor>> = {
     agent_to_panel: 'panel_url',
     panel_to_agent: 'agent_url',
     console: 'relay',
+}
+
+/** The dashes of a failing path, as the ghosts in the illustrations are drawn. */
+const DASH = '3 3.5'
+
+type Tone = 'neutral' | 'warning' | 'danger'
+
+/** A path that works but goes unverified is a caution, like a warning. */
+const toneOf = (row: ConnectivityRow): Tone =>
+    row.state === 'failed'
+        ? 'danger'
+        : row.state === 'warning' || row.unverified
+          ? 'warning'
+          : 'neutral'
+
+const toneText: Record<Tone, string> = {
+    neutral: 'text-muted-foreground',
+    warning: 'text-warning-text',
+    danger: 'text-danger-text',
+}
+
+/**
+ * What sits on a path's line: a closed lock whose keyhole is the state's
+ * colour, an open one where the certificate goes unchecked, a cross where the
+ * path is failing.
+ */
+const markFor = (row: ConnectivityRow): IsoScene => {
+    if (row.state === 'failed') return standingScenes.fail
+    if (row.unverified) return standingScenes.lockOpen
+    if (row.state === 'warning') return standingScenes.lockWarning
+    if (row.state === 'unknown') return standingScenes.lockUnknown
+    return standingScenes.lock
+}
+
+/** An open arrowhead in the current text colour, pointing right. */
+const Chevron = ({ className }: { className?: string }) => (
+    <svg
+        viewBox={'0 0 6 9'}
+        className={cn('h-[9px] w-1.5 overflow-visible', className)}
+        fill={'none'}
+        stroke={'currentColor'}
+        strokeWidth={1.5}
+        strokeLinecap={'round'}
+        strokeLinejoin={'round'}
+    >
+        <path d={'M1 0.5 5 4.5 1 8.5'} />
+    </svg>
+)
+
+/**
+ * One straight piece of an arrow, in the current text colour: a thin line,
+ * with an open chevron at the end it points to.
+ */
+const Segment = ({
+    head,
+    dashed,
+    className,
+}: {
+    head?: 'start' | 'end'
+    dashed?: boolean
+    className?: string
+}) => (
+    <span className={cn('relative block h-2', className)}>
+        <svg
+            className={'absolute inset-0 size-full overflow-visible'}
+            fill={'none'}
+            stroke={'currentColor'}
+            strokeWidth={1.5}
+            strokeLinecap={'round'}
+        >
+            <line
+                x1={0.75}
+                y1={4}
+                x2={'100%'}
+                y2={4}
+                strokeDasharray={dashed ? DASH : undefined}
+            />
+        </svg>
+        {head && (
+            <Chevron
+                className={cn(
+                    'absolute top-1/2 -translate-y-1/2',
+                    head === 'end' ? '-right-px' : '-left-px -scale-x-100'
+                )}
+            />
+        )}
+    </span>
+)
+
+/** A path's mark, in a gap in its line, with the path's name beside it. */
+const Mark = ({
+    row,
+    labelClassName,
+}: {
+    row: ConnectivityRow
+    labelClassName?: string
+}) => (
+    <span className={'bg-card relative flex items-center px-1 @xl:px-2'}>
+        <span
+            className={cn(
+                'absolute right-full bottom-1/2 mb-1.5 text-xs whitespace-nowrap',
+                toneText[toneOf(row)],
+                labelClassName
+            )}
+        >
+            {labels[row.path]}
+        </span>
+        <IsoArt scene={markFor(row)} scale={0.9} />
+    </span>
+)
+
+/**
+ * One path between the panel and the node: an arrow with the path's mark in
+ * a gap near its head and its name over its tail.
+ */
+const PathLine = ({
+    row,
+    to,
+    labelClassName,
+}: {
+    row: ConnectivityRow
+    to: 'left' | 'right'
+    labelClassName?: string
+}) => {
+    const failed = row.state === 'failed'
+
+    const parts = [
+        <span key={'tail'} className={'relative min-w-2 flex-1'}>
+            <Segment dashed={failed} />
+            <span
+                className={cn(
+                    'absolute bottom-full mb-1 text-xs whitespace-nowrap',
+                    to === 'right' ? 'left-0' : 'right-0',
+                    toneText[toneOf(row)],
+                    labelClassName
+                )}
+            >
+                {labels[row.path]}
+            </span>
+        </span>,
+        <IsoArt key={'mark'} scene={markFor(row)} scale={0.9} />,
+        <Segment
+            key={'head'}
+            head={to === 'right' ? 'end' : 'start'}
+            dashed={failed}
+            className={'w-4 shrink-0 @xl:w-7'}
+        />,
+    ]
+
+    return (
+        <div
+            className={cn(
+                'flex h-[30px] items-center gap-1 @xl:gap-2',
+                failed ? 'text-danger-text' : 'text-foreground'
+            )}
+        >
+            {to === 'right' ? parts : parts.reverse()}
+        </div>
+    )
+}
+
+/** Art drawn at the diagram's scale (`--art`), which follows the card's width. */
+const Art = ({ scene, className }: { scene: IsoScene; className?: string }) => (
+    <IsoArt
+        scene={scene}
+        className={className}
+        style={{
+            width: `calc(var(--art) * ${Math.round(scene.width)}px)`,
+            height: 'auto',
+        }}
+    />
+)
+
+const Caption = ({
+    label,
+    sub,
+    subClassName,
+    className,
+}: {
+    label: string
+    /** A second line: which relay. */
+    sub?: string | null
+    subClassName?: string
+    className?: string
+}) => (
+    <div
+        className={cn(
+            'flex flex-col items-center text-xs @xl:text-sm',
+            className
+        )}
+    >
+        <span className={'text-foreground font-medium'}>{label}</span>
+        {sub && (
+            <span
+                className={cn(
+                    'max-w-40 truncate text-xs',
+                    subClassName ?? 'text-muted-foreground'
+                )}
+            >
+                {sub}
+            </span>
+        )}
+    </div>
+)
+
+/** The height of the three lines between panel and node, which sets the row's. */
+const LANES = 126
+
+/**
+ * The console's path, which does not go through the panel: up from the
+ * browser, over the panel and down into the node, by way of the relay when
+ * there is one. The box's top edge is the line; its sides come down to the
+ * browser and the node, so it is inset by half of each one's width.
+ */
+const ConsoleRoute = ({
+    row,
+    relayName,
+    labelClassName,
+}: {
+    row: ConnectivityRow
+    /** Null when browsers reach the agent directly. */
+    relayName: string | null
+    labelClassName?: string
+}) => {
+    const { browser, node, relay, relayGhost } = standingScenes
+    const failed = row.state === 'failed'
+    const relayed = relayName !== null
+    const half = (px: number) => `calc(var(--art) * ${Math.round(px / 2)}px)`
+
+    return (
+        <div
+            className={cn(
+                'relative col-span-full row-start-1',
+                failed ? 'text-danger-text' : 'text-foreground'
+            )}
+            style={{
+                marginLeft: half(browser.width),
+                marginRight: half(node.width),
+                // Down through the row gap and the space over the art, which
+                // is shorter than the lines beside it, to 4px short of it.
+                marginBottom: `calc((var(--art) * ${Math.round(browser.height)}px - ${LANES}px) / 2 - 8px)`,
+                // Clear of the first line's name, and of the relay when it
+                // sits on the line.
+                height: relayed
+                    ? `calc(${half(relay.height)} + 1.75rem)`
+                    : '3.25rem',
+            }}
+        >
+            {/* A rounded box twice the height, so only its top corners show. */}
+            <svg
+                className={'absolute inset-0 size-full'}
+                fill={'none'}
+                stroke={'currentColor'}
+                strokeWidth={1.5}
+            >
+                <rect
+                    x={0.75}
+                    y={0.75}
+                    rx={10}
+                    style={{ width: 'calc(100% - 1.5px)', height: '200%' }}
+                    strokeDasharray={failed ? DASH : undefined}
+                />
+            </svg>
+            <svg
+                viewBox={'0 0 9 6'}
+                className={'absolute -right-[3.75px] bottom-0 h-1.5 w-[9px]'}
+                fill={'none'}
+                stroke={'currentColor'}
+                strokeWidth={1.5}
+                strokeLinecap={'round'}
+                strokeLinejoin={'round'}
+            >
+                <path d={'M0.5 1 4.5 5 8.5 1'} />
+            </svg>
+
+            <div
+                className={cn(
+                    'absolute top-0 -translate-x-1/2 -translate-y-1/2',
+                    relayed ? 'left-1/4' : 'left-1/2'
+                )}
+            >
+                <Mark row={row} labelClassName={labelClassName} />
+            </div>
+
+            {relayed && (
+                <div
+                    className={
+                        'bg-card absolute top-0 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 pr-1 @xl:gap-2 @xl:pr-2'
+                    }
+                >
+                    <Chevron />
+                    <Art scene={failed ? relayGhost : relay} />
+                    <Caption
+                        label={'Relay'}
+                        sub={relayName}
+                        subClassName={failed ? toneText.danger : undefined}
+                        className={
+                            'absolute bottom-full left-1/2 mb-1 -translate-x-1/2'
+                        }
+                    />
+                </div>
+            )}
+        </div>
+    )
+}
+
+/** Actor columns counted from the right, where the node always is. */
+const columns = ['col-end-[-1]', 'col-end-[-3]', 'col-end-[-5]']
+const rows = ['row-start-1', 'row-start-2', 'row-start-3']
+
+/**
+ * Browser, panel and node in a row. The panel's three paths to the node are
+ * the arrows between them; the console's goes over the panel. A path the node
+ * does not have is not drawn, nor the browser when there is no console.
+ *
+ * The list under the diagram says everything it does, so it is hidden from
+ * screen readers.
+ */
+const Diagram = ({ connectivity }: { connectivity: NodeConnectivity }) => {
+    const find = (path: ConnectivityPath) =>
+        connectivity.rows.find(row => row.path === path && row.state !== 'off')
+
+    const consoleRow = find('console')
+    const relayed = consoleRow !== undefined && connectivity.relayId !== null
+    // Path names show once the arrows are long enough to carry them.
+    const labelClassName = 'hidden @3xl:block'
+
+    const actors = [
+        ...(consoleRow
+            ? [{ scene: standingScenes.browser, label: 'Browser' }]
+            : []),
+        { scene: standingScenes.panel, label: 'Panel' },
+        { scene: standingScenes.node, label: 'Node' },
+    ]
+    // The console's route takes the first row when there is one.
+    const top = consoleRow ? 2 : 1
+
+    return (
+        <div
+            aria-hidden
+            className={
+                'grid items-center justify-center gap-x-1.5 gap-y-3 px-3 pt-7 pb-5 [--art:0.5] @xl:gap-x-4 @xl:px-4 @xl:pt-9 @xl:pb-6 @xl:[--art:0.7] @3xl:gap-x-5 @3xl:[--art:1]'
+            }
+            style={{
+                gridTemplateColumns: consoleRow
+                    ? 'auto minmax(0.5rem, 4rem) auto minmax(0, 11rem) auto'
+                    : 'auto minmax(0, 11rem) auto',
+                // Room over the line for the relay and its name.
+                paddingTop: relayed
+                    ? `calc(var(--art) * ${Math.round(standingScenes.relay.height / 2)}px + 4.25rem)`
+                    : undefined,
+            }}
+        >
+            {consoleRow && (
+                <ConsoleRoute
+                    row={consoleRow}
+                    relayName={relayed ? (connectivity.relayName ?? '') : null}
+                    labelClassName={labelClassName}
+                />
+            )}
+            {actors.map((actor, index) => (
+                <Fragment key={actor.label}>
+                    <Art
+                        scene={actor.scene}
+                        className={cn(
+                            'justify-self-center',
+                            columns[actors.length - 1 - index],
+                            rows[top - 1]
+                        )}
+                    />
+                    {/* Zero wide, so the name cannot widen the column. */}
+                    <Caption
+                        label={actor.label}
+                        className={cn(
+                            'w-0 min-w-full self-start',
+                            columns[actors.length - 1 - index],
+                            rows[top]
+                        )}
+                    />
+                </Fragment>
+            ))}
+            <div
+                className={cn(
+                    'col-end-[-2] flex flex-col gap-[18px]',
+                    rows[top - 1]
+                )}
+            >
+                {(['proxmox', 'panel_to_agent', 'agent_to_panel'] as const).map(
+                    path => {
+                        const row = find(path)
+
+                        return (
+                            row && (
+                                <PathLine
+                                    key={path}
+                                    row={row}
+                                    to={
+                                        path === 'agent_to_panel'
+                                            ? 'left'
+                                            : 'right'
+                                    }
+                                    labelClassName={labelClassName}
+                                />
+                            )
+                        )
+                    }
+                )}
+            </div>
+        </div>
+    )
 }
 
 const PathRow = ({
@@ -75,58 +498,67 @@ const PathRow = ({
     row: ConnectivityRow
     onEdit: (editor: Editor) => void
 }) => {
-    const state = states[row.state]
     const editor = editorFor[row.path]
+    // The diagram shows a working path as a closed lock; the list only speaks
+    // up when there is something to say.
+    const note = row.detail ?? (row.state === 'ok' ? null : states[row.state])
 
     return (
-        <CardRow className={'flex-col items-stretch gap-1 py-2.5'}>
-            <div className={'flex items-center justify-between gap-3'}>
-                <span className={'text-muted-foreground'}>
-                    {labels[row.path]}
-                </span>
-                <StatusDot tone={state.tone} strong={row.state !== 'ok'}>
-                    {state.label}
-                </StatusDot>
+        <CardRow
+            className={
+                'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 py-2.5 @xl:grid-cols-[8rem_minmax(0,1fr)_auto]'
+            }
+        >
+            <div className={'text-muted-foreground col-span-2 @xl:col-span-1'}>
+                {labels[row.path]}
+                <span className={'sr-only'}>: {states[row.state]}</span>
             </div>
-            <div className={'flex min-w-0 items-center gap-2'}>
-                <span
-                    className={
-                        'text-foreground min-w-0 flex-1 font-mono text-[13px] break-all'
-                    }
-                >
-                    {row.address ?? 'No address'}
-                </span>
-                {row.overridden && <Badge variant={'subtle'}>Set here</Badge>}
-                {editor ? (
-                    <Button
-                        variant={'ghost'}
-                        size={'sm'}
-                        type={'button'}
-                        onClick={() => onEdit(editor)}
+            <div className={'min-w-0'}>
+                <div className={'flex flex-wrap items-center gap-x-2 gap-y-1'}>
+                    <span
+                        className={
+                            'text-foreground min-w-0 font-mono text-[13px] break-all'
+                        }
                     >
-                        Change
-                    </Button>
-                ) : (
-                    <Button variant={'ghost'} size={'sm'} asChild>
-                        <Link
-                            to={'/admin/nodes/$nodeId/settings'}
-                            params={{ nodeId: String(nodeId) }}
-                        >
-                            Change
-                        </Link>
-                    </Button>
+                        {row.address ?? 'No address'}
+                    </span>
+                    {row.overridden && <Badge variant={'subtle'}>Custom</Badge>}
+                </div>
+                {note && (
+                    <p
+                        className={cn(
+                            'text-hint mt-0.5',
+                            toneText[toneOf(row)]
+                        )}
+                    >
+                        {note}
+                    </p>
                 )}
             </div>
-            {row.detail && (
-                <p
-                    className={
-                        row.state === 'failed'
-                            ? 'text-hint text-danger-text'
-                            : 'text-hint text-muted-foreground'
-                    }
+            {editor ? (
+                <Button
+                    variant={'ghost'}
+                    size={'sm'}
+                    type={'button'}
+                    className={'-my-1'}
+                    onClick={() => onEdit(editor)}
                 >
-                    {row.detail}
-                </p>
+                    Change
+                </Button>
+            ) : (
+                <Button
+                    variant={'ghost'}
+                    size={'sm'}
+                    className={'-my-1'}
+                    asChild
+                >
+                    <Link
+                        to={'/admin/nodes/$nodeId/settings'}
+                        params={{ nodeId: String(nodeId) }}
+                    >
+                        Change
+                    </Link>
+                </Button>
             )}
         </CardRow>
     )
@@ -292,11 +724,18 @@ const RelayDialog = ({
 }
 
 /**
- * Each way traffic moves between the panel, this node and a browser, with
- * whether it works and the one place to change it. Addresses the panel works
- * out for itself are shown as such; the ones set on this node say so.
+ * Each way traffic moves between the panel, this node and a browser: a
+ * diagram of the paths with a lock on each one that works, then the address
+ * each uses and the one place to change it. An address entered for this node
+ * rather than worked out by the panel is marked Custom.
  */
-const ConnectivityCard = ({ nodeId }: { nodeId: number }) => {
+const ConnectivityCard = ({
+    nodeId,
+    className,
+}: {
+    nodeId: number
+    className?: string
+}) => {
     const { data: connectivity } = useNodeConnectivity(nodeId)
     const { data: relays } = useRelays({ perPage: 100 })
     const [editor, setEditor] = useState<Editor | null>(null)
@@ -305,40 +744,53 @@ const ConnectivityCard = ({ nodeId }: { nodeId: number }) => {
         relays?.items.find(relay => relay.isDefault)?.name ?? null
 
     return (
-        <Card>
+        <Card className={className}>
             <CardHeader>
                 <CardTitle>Connectivity</CardTitle>
             </CardHeader>
             {connectivity ? (
-                <CardContent variant={'rows'}>
-                    {connectivity.rows
-                        // Without an agent the other three paths do not exist.
-                        .filter(
-                            row =>
-                                connectivity.hasAgent || row.path === 'proxmox'
-                        )
-                        .map(row => (
-                            <PathRow
-                                key={row.path}
-                                nodeId={nodeId}
-                                row={row}
-                                onEdit={setEditor}
-                            />
-                        ))}
-                    {!connectivity.hasAgent && (
-                        <CardRow>
-                            <span className={'text-muted-foreground'}>
-                                Anchor agent
-                            </span>
-                            <StatusDot tone={'neutral'}>
-                                Not installed
-                            </StatusDot>
-                        </CardRow>
-                    )}
+                <CardContent
+                    variant={'flush'}
+                    className={'@container flex flex-col overflow-clip'}
+                >
+                    <Diagram connectivity={connectivity} />
+                    <div
+                        className={cn(
+                            cardContentVariants({ variant: 'rows' }),
+                            'shadow-[inset_0_1px_0_var(--hairline)]'
+                        )}
+                    >
+                        {order
+                            .map(path =>
+                                connectivity.rows.find(row => row.path === path)
+                            )
+                            // Without an agent the other three paths do not
+                            // exist.
+                            .filter(row => row !== undefined)
+                            .filter(row => row.state !== 'off')
+                            .map(row => (
+                                <PathRow
+                                    key={row.path}
+                                    nodeId={nodeId}
+                                    row={row}
+                                    onEdit={setEditor}
+                                />
+                            ))}
+                        {!connectivity.hasAgent && (
+                            <CardRow>
+                                <span className={'text-muted-foreground'}>
+                                    Anchor agent
+                                </span>
+                                <StatusDot tone={'neutral'}>
+                                    Not installed
+                                </StatusDot>
+                            </CardRow>
+                        )}
+                    </div>
                 </CardContent>
             ) : (
                 <CardContent>
-                    <Skeleton className={'h-40 w-full'} />
+                    <Skeleton className={'h-72 w-full'} />
                 </CardContent>
             )}
 

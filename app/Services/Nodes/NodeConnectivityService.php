@@ -72,6 +72,7 @@ class NodeConnectivityService
             address: "{$node->urlHost()}:{$node->port}",
             overridden: false,
             detail: $detail,
+            unverified: ! $node->should_verify_tls,
         );
     }
 

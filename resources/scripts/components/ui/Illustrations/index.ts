@@ -6,6 +6,7 @@ import IsoArt, {
     type IsoLine,
     type IsoPath,
     type IsoPathOptions,
+    type IsoProjection,
     type IsoScene,
     type IsoSceneName,
     type IsoSlab,
@@ -15,12 +16,14 @@ import IsoArt, {
     isoScenes,
 } from './IsoArt'
 import Lighthouse from './Lighthouse'
+import { type StandingSceneName, standingScenes } from './StandingArt'
 
 export {
     IsoArt,
     EmptyArt,
     buildIsoScene,
     isoScenes,
+    standingScenes,
     Lighthouse,
     type IsoDraw,
     type IsoExtrude,
@@ -28,9 +31,11 @@ export {
     type IsoLine,
     type IsoPath,
     type IsoPathOptions,
+    type IsoProjection,
     type IsoScene,
     type IsoSceneName,
     type IsoSlab,
     type Point2,
     type Point3,
+    type StandingSceneName,
 }

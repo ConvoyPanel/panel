@@ -2,8 +2,8 @@ import { cn } from '@/utils'
 import { ComponentProps } from 'react'
 
 /*
- * Isometric line art for empty states, ported from the Empty board's
- * generator (`iso()` in its renderVals). A scene is built from solids: each
+ * Isometric line art for empty states and the node connectivity diagram,
+ * ported from the Empty board's generator (`iso()` in its renderVals). A scene is built from solids: each
  * gets shaded sides (shaded from light to dark as a side turns away), a
  * white top, and a grey outline. A ghost is a dashed outline only: the thing
  * that is not there yet.
@@ -12,8 +12,10 @@ import { ComponentProps } from 'react'
  * into a solid, concave or with holes: a key, a shield, a glyph raised on a
  * tile. `line` and `path` draw marks on a face: a groove, a vent, a seam.
  *
- * Colours are CSS variables on the <svg>, so the art follows the theme. Only
- * for empty states: Eric rejected it next to live data.
+ * Colours are CSS variables on the <svg>, so the art follows the theme. The
+ * scenes here lie flat and belong to empty states; the upright ones in
+ * StandingArt.ts are the actors of the connectivity diagram. Not decoration
+ * for cards of live data: that was tried and rejected.
  */
 
 /** A point on the ground (x, y). */
@@ -141,7 +143,13 @@ const area2 = (pts: Point2[]) =>
 const across = (p: Point2) => p[0] - p[1]
 
 /** A rounded rectangle on the ground, as points. */
-const outline = (x: number, y: number, w: number, d: number, r: number) => {
+export const outline = (
+    x: number,
+    y: number,
+    w: number,
+    d: number,
+    r: number
+) => {
     const N = 12
     const out: Point2[] = []
     const corners: Array<[number, number, number]> = [
@@ -174,21 +182,34 @@ interface Wall {
     run: number
 }
 
+/** Where a scene point lands on the screen at scale `k`. */
+export type IsoProjection = (
+    x: number,
+    y: number,
+    z: number,
+    k: number
+) => number[]
+
 /**
  * Builds a scene at scale `k`. `build` draws in scene units (x right-down,
  * y left-down, z up), back to front: a later shape covers an earlier one.
+ *
+ * `project` replaces the isometric projection. Which sides face the viewer is
+ * still worked out on the ground's own axes, so it has to keep the viewer on
+ * the ground's x = y diagonal, as `standing` in StandingArt.ts does.
  */
 export const buildIsoScene = (
     k: number,
-    build: (draw: IsoDraw) => void
+    build: (draw: IsoDraw) => void,
+    project?: IsoProjection
 ): IsoScene => {
     const raw: Array<
         Omit<Shape, 'd'> & { subpaths: number[][][]; close: boolean }
     > = []
-    const P = (x: number, y: number, z: number) => [
-        (x - y) * 0.866 * k,
-        ((x + y) * 0.5 - z) * k,
-    ]
+    const P = (x: number, y: number, z: number) =>
+        project
+            ? project(x, y, z, k)
+            : [(x - y) * 0.866 * k, ((x + y) * 0.5 - z) * k]
     const Q = (p: Point2, z: number) => P(p[0], p[1], z)
     const add = (
         subpaths: number[][][],
@@ -524,10 +545,10 @@ const IsoArt = ({ scene, scale = 1, className, ...props }: IsoArtProps) => (
  * a ghost beside), so empty states stay the same size from page to page.
  */
 
-const K = 1.15
+export const K = 1.15
 
 /** Points on an arc round (cx, cy), from `a0` to `a1` degrees, ends included. */
-const arc = (
+export const arc = (
     cx: number,
     cy: number,
     r: number,
@@ -541,11 +562,12 @@ const arc = (
     })
 
 /** A circle on the ground, as points. */
-const circle = (cx: number, cy: number, r: number, n = 48) =>
+export const circle = (cx: number, cy: number, r: number, n = 48) =>
     arc(cx, cy, r, 0, 360, n).slice(0, n)
 
 /** Ground points lifted to height `z`. */
-const at = (pts: Point2[], z: number) => pts.map(([x, y]): Point3 => [x, y, z])
+export const at = (pts: Point2[], z: number) =>
+    pts.map(([x, y]): Point3 => [x, y, z])
 
 /**
  * Lays a flat drawing on the ground centred on (cx, cy) along the ground's own
@@ -574,7 +596,7 @@ const facing = (cx: number, cy: number, pts: Point2[]) =>
  * Points where the outline bends by less than 20 degrees (along a curve) are
  * left alone, and a radius shrinks to fit short edges.
  */
-const rounded = (pts: Point2[], r: number | number[]) =>
+export const rounded = (pts: Point2[], r: number | number[]) =>
     pts.flatMap((v, i): Point2[] => {
         const radius = typeof r === 'number' ? r : r[i]
         const a = pts[(i || pts.length) - 1]
@@ -606,7 +628,7 @@ const rounded = (pts: Point2[], r: number | number[]) =>
  * The outline of a polyline drawn `hw` wide either side, with round ends and
  * mitred joins: a glyph's stroke.
  */
-const band = (poly: Point2[], hw: number) => {
+export const band = (poly: Point2[], hw: number) => {
     const dir = (i: number) => {
         const [a, b] = [poly[i], poly[i + 1]]
         const l = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -893,26 +915,30 @@ const peopleScene = buildIsoScene(K, ({ slab, extrude }) => {
 /**
  * Two chain links lying flat, each passing over the other once. Each is cut
  * along its length into a far and a near half, so the halves can be drawn
- * in turn: far A, far B, near B, near A.
+ * in turn: far A, far B, near B, near A. As a ghost, the links are dashed
+ * outlines: a relay that is not answering.
  */
-const linkScene = buildIsoScene(K, ({ extrude }) => {
-    const half = (cx: number, near: boolean): Point2[] => {
-        const [first, second] = near ? [cx + 14, cx - 14] : [cx - 14, cx + 14]
-        const a = near ? 0 : 180
-        return [
-            ...arc(first, 32, 16, a, a + 90),
-            ...arc(second, 32, 16, a + 90, a + 180),
-            ...arc(second, 32, 8, a + 180, a + 90),
-            ...arc(first, 32, 8, a + 90, a),
-        ]
-    }
-    const cut = (p: Point2, q: Point2) =>
-        Math.abs(p[1] - 32) < 1e-6 && Math.abs(q[1] - 32) < 1e-6
-    extrude(half(26, false), 0, 8, { cut })
-    extrude(half(58, false), 0, 8, { cut })
-    extrude(half(58, true), 0, 8, { cut })
-    extrude(half(26, true), 0, 8, { cut })
-})
+export const buildLinkScene = (ghost = false) =>
+    buildIsoScene(K, ({ extrude }) => {
+        const half = (cx: number, near: boolean): Point2[] => {
+            const [first, second] = near
+                ? [cx + 14, cx - 14]
+                : [cx - 14, cx + 14]
+            const a = near ? 0 : 180
+            return [
+                ...arc(first, 32, 16, a, a + 90),
+                ...arc(second, 32, 16, a + 90, a + 180),
+                ...arc(second, 32, 8, a + 180, a + 90),
+                ...arc(first, 32, 8, a + 90, a),
+            ]
+        }
+        const cut = (p: Point2, q: Point2) =>
+            Math.abs(p[1] - 32) < 1e-6 && Math.abs(q[1] - 32) < 1e-6
+        extrude(half(26, false), 0, 8, { cut, ghost })
+        extrude(half(58, false), 0, 8, { cut, ghost })
+        extrude(half(58, true), 0, 8, { cut, ghost })
+        extrude(half(26, true), 0, 8, { cut, ghost })
+    })
 
 /**
  * A sheet with lines of text grooved into it, a corner folded over (its top
@@ -1046,7 +1072,7 @@ export const isoScenes = {
     shield: shieldScene,
     network: networkScene,
     people: peopleScene,
-    link: linkScene,
+    link: buildLinkScene(),
     log: logScene,
     migrate: migrateScene,
     template: templateScene,

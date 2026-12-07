@@ -434,6 +434,17 @@ describe('connectivity card', function () {
             ->and($row['detail'])->toContain('address already in use');
     });
 
+    it('marks the Proxmox path unverified when its certificate is not checked', function () {
+        $node = Node::factory()->create(['should_verify_tls' => false]);
+
+        $row = collect($this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->json('data.rows'))->firstWhere('path', 'proxmox');
+
+        expect($row['unverified'])->toBeTrue()
+            ->and($row['detail'])->toBe('The certificate isn’t verified.');
+    });
+
     it('turns the agent paths off for a node without one', function () {
         $node = Node::factory()->create();
 
