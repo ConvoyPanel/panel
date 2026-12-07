@@ -43,7 +43,6 @@ const EmailChangeDialog = ({ trigger }: Props) => {
             const updated = await updateEmail(data)
 
             await mutate(() => updated)
-            form.reset()
             setOpen(false)
             toast.add({ title: 'Email updated', type: 'success' })
         } catch (e) {

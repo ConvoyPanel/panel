@@ -6,6 +6,7 @@ import {
     useStorages,
 } from '@/features/nodes/storages/api.ts'
 import { NodeStorage, StorageProxmox } from '@/features/nodes/types.ts'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -132,6 +133,8 @@ const CreateStorageModal = () => {
         },
     })
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async ({
         reservedBytes,
         ...data
@@ -157,8 +160,10 @@ const CreateStorageModal = () => {
 
             await mutate(existing => existing?.concat(created), false)
 
-            form.reset()
-            setPicked(null)
+            afterClose(() => {
+                form.reset()
+                setPicked(null)
+            })
             setOpen(false)
             toast.add({ title: 'Storage added', type: 'success' })
         } catch (e) {
@@ -169,7 +174,11 @@ const CreateStorageModal = () => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     <Button>
@@ -284,7 +293,9 @@ const CreateStorageModal = () => {
                                     </Button>
                                 }
                             />
-                            <FormButton disabled={!picked}>Add storage</FormButton>
+                            <FormButton disabled={!picked}>
+                                Add storage
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

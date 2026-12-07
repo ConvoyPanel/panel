@@ -3,6 +3,7 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
 import { IconX } from '@tabler/icons-react'
 import type { VariantProps } from 'class-variance-authority'
 
+import { HoldWhileClosing } from '@/components/ui/Dialog/held-content.tsx'
 import { SheetPortal } from '@/components/ui/Sheet'
 import sheetVariants from '@/components/ui/Sheet/Sheet.variants.ts'
 import SheetOverlay from '@/components/ui/Sheet/SheetOverlay.tsx'
@@ -27,7 +28,7 @@ const SheetContent = ({
             className={cn(sheetVariants({ side }), className)}
             {...props}
         >
-            {children}
+            <HoldWhileClosing>{children}</HoldWhileClosing>
             <SheetPrimitive.Close
                 className={
                     // Centred on the title's 24px line, as in a dialog.

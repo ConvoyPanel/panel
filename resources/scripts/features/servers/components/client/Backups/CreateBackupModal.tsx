@@ -5,6 +5,7 @@ import {
     createBackupSchema,
 } from '@/features/servers/backups/api.ts'
 import type { PaginatedBackups } from '@/features/servers/types.ts'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -89,6 +90,8 @@ const CreateBackupModal = ({
         defaultValues: createBackupDefaults,
     })
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async (data: CreateBackupPayload) => {
         try {
             const backup = await createBackup(serverUuid, data)
@@ -104,7 +107,7 @@ const CreateBackupModal = ({
                 }
             }, false)
 
-            form.reset(createBackupDefaults)
+            afterClose(() => form.reset(createBackupDefaults))
             setOpen(false)
             toast.add({ title: 'Backup started', type: 'success' })
         } catch (e) {
@@ -144,7 +147,11 @@ const CreateBackupModal = ({
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     (trigger as ReactElement) ?? (

@@ -7,6 +7,7 @@ import {
     describePresetSettings,
     presetSettingsFromForm,
 } from '@/features/servers/presets/form-mapping.ts'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -57,6 +58,8 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
         ? (presetSettingsFromForm(getValues()) as ServerPresetSettings)
         : null
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async (data: z.infer<typeof serverPresetSchema>) => {
         try {
             const preset = await createServerPreset(
@@ -68,7 +71,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
 
             toast.add({ title: 'Preset saved', type: 'success' })
 
-            form.reset()
+            afterClose(() => form.reset())
             setOpen(false)
         } catch (e) {
             handleFormErrors(e, form.setError)
@@ -78,7 +81,11 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     trigger ?? (

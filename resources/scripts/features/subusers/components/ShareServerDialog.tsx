@@ -49,11 +49,13 @@ const ShareServerDialog = ({ server }: Props) => {
         mutationFn: (data: ShareServerInput) => shareServer(server, data),
     })
 
-    const close = () => {
-        setOpen(false)
+    const close = () => setOpen(false)
+
+    const onOpenChangeComplete = (next: boolean) => {
+        if (next) return
+
         setInvite(null)
-        // Reset after the close animation so the form doesn't flash.
-        setTimeout(() => form.reset(defaultValues), 200)
+        form.reset(defaultValues)
     }
 
     const onSubmit = async (data: ShareServerInput) => {
@@ -84,6 +86,7 @@ const ShareServerDialog = ({ server }: Props) => {
         <ResponsiveDialog
             open={open}
             onOpenChange={next => (next ? setOpen(true) : close())}
+            onOpenChangeComplete={onOpenChangeComplete}
         >
             <ResponsiveDialogTrigger
                 render={

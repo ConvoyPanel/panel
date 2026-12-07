@@ -1,5 +1,6 @@
 import AuthSetting from '@/features/account/components/AuthSetting.tsx'
 import { updatePassword } from '@/features/account/password/api.ts'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -59,10 +60,12 @@ const PasswordChangeDialog = () => {
 
     const password = form.watch('password')
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async (data: z.infer<typeof schema>) => {
         try {
             await updatePassword(data)
-            form.reset()
+            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: 'Password updated', type: 'success' })
         } catch (error) {
@@ -73,7 +76,11 @@ const PasswordChangeDialog = () => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <AuthSetting
                 title={'Password'}
                 action={

@@ -6,9 +6,10 @@ import DialogDescription from './DialogDescription'
 import DialogFooter from './DialogFooter'
 import DialogHeader from './DialogHeader'
 import DialogOverlay from './DialogOverlay'
+import DialogRoot from './DialogRoot'
 import DialogTitle from './DialogTitle'
 
-const Dialog = DialogPrimitive.Root
+const Dialog = DialogRoot
 const DialogPortal = DialogPrimitive.Portal
 const DialogTrigger = DialogPrimitive.Trigger
 

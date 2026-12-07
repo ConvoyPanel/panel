@@ -115,7 +115,6 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                 }),
             ])
 
-            form.reset({ addressId: '', serverId: '' })
             setOpen(false)
             toast.add({ title: 'Address assigned', type: 'success' })
         } catch (e) {
@@ -133,11 +132,10 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
     return (
         <ResponsiveDialog
             open={open}
-            onOpenChange={next => {
-                setOpen(next)
-
-                if (!next) form.reset({ addressId: '', serverId: '' })
-            }}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={next =>
+                !next && form.reset({ addressId: '', serverId: '' })
+            }
         >
             <ResponsiveDialogTrigger render={<Button>Assign address</Button>} />
             <ResponsiveDialogContent>

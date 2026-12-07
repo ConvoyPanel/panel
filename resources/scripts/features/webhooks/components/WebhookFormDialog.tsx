@@ -109,13 +109,16 @@ const WebhookFormDialog = ({ target, close }: Props) => {
         if (open) return
 
         close()
-        // Cleared after the close animation so the secret doesn't flash back
-        // to the form on the way out.
-        setTimeout(() => setSecret(null), 200)
     }
 
     return (
-        <ResponsiveDialog open={target !== null} onOpenChange={onOpenChange}>
+        <ResponsiveDialog
+            open={target !== null}
+            onOpenChange={onOpenChange}
+            // Cleared once the popup is gone, so the secret doesn't turn back
+            // into the form on the way out.
+            onOpenChangeComplete={open => !open && setSecret(null)}
+        >
             <ResponsiveDialogContent className={'@container sm:max-w-2xl'}>
                 {secret ? (
                     <>
@@ -168,9 +171,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                         autoComplete={'off'}
                                     />
                                     <div
-                                        className={
-                                            'grid gap-2 @md:grid-cols-2'
-                                        }
+                                        className={'grid gap-2 @md:grid-cols-2'}
                                     >
                                         <CheckboxForm
                                             name={'isEnabled'}

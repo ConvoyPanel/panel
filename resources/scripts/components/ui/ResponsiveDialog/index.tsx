@@ -58,6 +58,11 @@ interface ResponsiveDialogProps {
     open?: boolean
     defaultOpen?: boolean
     onOpenChange?: (open: boolean) => void
+    /**
+     * After the open or close transition ends. Clear what the dialog showed
+     * here, not in `onOpenChange`, or it empties while the popup fades out.
+     */
+    onOpenChangeComplete?: (open: boolean) => void
     modal?: boolean
     children?: ReactNode
 }

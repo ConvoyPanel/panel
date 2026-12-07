@@ -69,15 +69,21 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
     const close = (next: boolean) => {
         if (next) return
         onOpenChange(false)
-        // Reset only after the close animation so the form doesn't flash empty.
-        setTimeout(() => {
-            form.reset(defaultValues)
-            setPlainTextToken(null)
-        }, 200)
+    }
+
+    const onOpenChangeComplete = (next: boolean) => {
+        if (next) return
+
+        form.reset(defaultValues)
+        setPlainTextToken(null)
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={close}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={close}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogContent>
                 {plainTextToken ? (
                     <>

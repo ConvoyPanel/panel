@@ -96,16 +96,21 @@ const CreateTokenModal = ({ mutate }: Props) => {
                 }
             }, false)
         }
+    }
 
-        // Reset after the close animation so the form doesn't flash.
-        setTimeout(() => {
-            form.reset(defaultValues)
-            setCreated(null)
-        }, 200)
+    const onOpenChangeComplete = (next: boolean) => {
+        if (next) return
+
+        form.reset(defaultValues)
+        setCreated(null)
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     <Button>

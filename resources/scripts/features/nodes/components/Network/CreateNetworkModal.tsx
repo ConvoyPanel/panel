@@ -1,9 +1,10 @@
+import NetworkInterfaceFields from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
 import {
     createNetworkInterface,
     networkInterfaceQueries,
     networkInterfaceSchema,
 } from '@/features/nodes/network-interfaces/api.ts'
-import NetworkInterfaceFields from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
 import { NetworkInterface } from '@/types/network-interface.ts'
@@ -52,6 +53,8 @@ const CreateNetworkModal = () => {
         }
     }, [form, isVlanAware])
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async (data: z.infer<typeof networkInterfaceSchema>) => {
         try {
             const networkInterface = await createNetworkInterface(
@@ -65,7 +68,7 @@ const CreateNetworkModal = () => {
                 return data.concat(networkInterface)
             }, false)
 
-            form.reset()
+            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: 'Network interface added', type: 'success' })
         } catch (e) {
@@ -79,7 +82,11 @@ const CreateNetworkModal = () => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     <Button>

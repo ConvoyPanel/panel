@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { Label } from '@/components/ui/Label'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -11,7 +12,6 @@ import {
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
-import { Label } from '@/components/ui/Label'
 import { Textarea } from '@/components/ui/Textarea'
 
 interface Props {
@@ -24,11 +24,6 @@ interface Props {
 const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
     const [value, setValue] = useState('')
 
-    const close = (next: boolean) => {
-        onOpenChange(next)
-        if (!next) setTimeout(() => setValue(''), 200)
-    }
-
     const add = () => {
         const keys = value
             .split('\n')
@@ -38,14 +33,20 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
         if (keys.length === 0) return
 
         onAdd(keys)
-        close(false)
+        onOpenChange(false)
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={close}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            onOpenChangeComplete={open => !open && setValue('')}
+        >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Paste a one-off key</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        Paste a one-off key
+                    </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         Added to this server only, not saved to your keychain.
                         One key per line.

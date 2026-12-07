@@ -2,6 +2,7 @@ import {
     addressBlockGroupSchema,
     createAddressBlockGroup,
 } from '@/features/ipam/api.ts'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -42,6 +43,8 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
         },
     })
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async (data: z.infer<typeof addressBlockGroupSchema>) => {
         try {
             const blockGroup = await createAddressBlockGroup(data)
@@ -55,7 +58,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                 }
             }, false)
 
-            form.reset()
+            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: 'Block group added', type: 'success' })
         } catch (e) {
@@ -66,7 +69,11 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     <Button>

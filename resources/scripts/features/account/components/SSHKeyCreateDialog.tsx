@@ -48,7 +48,6 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
             await mutate(keys => (keys ? [key, ...keys] : keys), false)
             toast.add({ title: 'SSH key added', type: 'success' })
             onOpenChange(false)
-            setTimeout(() => form.reset(defaultValues), 200)
         },
         onError: e => {
             handleFormErrors(e, form.setError)
@@ -59,11 +58,14 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
     const close = (next: boolean) => {
         if (next) return
         onOpenChange(false)
-        setTimeout(() => form.reset(defaultValues), 200)
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={close}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={close}
+            onOpenChangeComplete={open => !open && form.reset(defaultValues)}
+        >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>Add SSH key</ResponsiveDialogTitle>

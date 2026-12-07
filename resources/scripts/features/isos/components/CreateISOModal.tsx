@@ -5,6 +5,7 @@ import {
     queryRemoteFile,
     uploadISO,
 } from '@/features/isos/api'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconPlus } from '@tabler/icons-react'
@@ -96,12 +97,14 @@ const CreateISOModal = () => {
         }
     }
 
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
+
     const submit = async (data: z.input<typeof isoSchema>) => {
         try {
             await createISO(data as z.infer<typeof isoSchema>)
             await queryClient.invalidateQueries({ queryKey: isoQueries.all() })
 
-            form.reset()
+            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: 'ISO added', type: 'success' })
         } catch (e) {
@@ -112,7 +115,11 @@ const CreateISOModal = () => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger
                 render={
                     <Button>

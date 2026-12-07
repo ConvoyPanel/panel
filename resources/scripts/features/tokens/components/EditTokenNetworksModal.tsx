@@ -41,9 +41,9 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
     })
 
     useEffect(() => {
-        form.reset({
-            allowedNetworks: token?.allowedNetworks.join('\n') ?? '',
-        })
+        if (!token) return
+
+        form.reset({ allowedNetworks: token.allowedNetworks.join('\n') })
     }, [form, token])
 
     const submit = async ({ allowedNetworks }: Input) => {
