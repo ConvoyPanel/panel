@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Http\Requests\Admin\Servers;
+
+use App\Enums\Server\AddressImportDecision;
+use App\Http\Requests\BaseApiRequest;
+use App\Models\Server;
+use App\Rules\OwnerIsNotAGuest;
+use Illuminate\Validation\Rule;
+
+/**
+ * The wizard's answers. Name, hostname and limits take the create form's rules,
+ * so an imported server can hold nothing a created one couldn't.
+ *
+ * Whether each decision fits its address is checked against a fresh read of
+ * the guest, in ImportGuestAction, not here.
+ */
+class ImportGuestRequest extends BaseApiRequest
+{
+    public function rules(): array
+    {
+        $rules = Server::getRules();
+
+        return [
+            'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest],
+            'name' => $rules['name'],
+            'hostname' => $rules['hostname'],
+
+            'limits' => 'required|array',
+            'limits.bandwidth' => $rules['bandwidth_limit'],
+            'limits.speed_limit' => $rules['speed_limit'],
+            'limits.backups' => 'required|array',
+            'limits.backups.count' => $rules['backup_count_limit'],
+            'limits.backups.size' => $rules['backup_size_limit'],
+
+            'digest' => 'required|string',
+
+            'addresses' => 'present|array',
+            'addresses.*.ip' => 'required|ip',
+            'addresses.*.decision' => ['required', Rule::enum(AddressImportDecision::class)],
+            'addresses.*.address_block_id' => 'sometimes|nullable|integer',
+
+            'remove_interfaces' => 'present|array',
+            'remove_interfaces.*' => ['string', 'regex:/^net[1-9][0-9]*$/'],
+        ];
+    }
+}

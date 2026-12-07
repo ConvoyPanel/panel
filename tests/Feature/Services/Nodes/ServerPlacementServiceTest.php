@@ -467,19 +467,3 @@ it('clears an unreachable addresses flag once the pool is attached to the bridge
 
     expect($server->fresh())->flagged_at->toBeNull();
 });
-
-it('leaves an adoption flag alone on a clean re-home', function () {
-    $server = Server::factory()->create([
-        'node_id' => $this->nodeA->id,
-        'vmid' => 150,
-        'flagged_at' => now(),
-        'flag_reason' => ServerFlagReason::UNCLAIMED_ADDRESSES,
-        'flag_properties' => ['node' => 'pve1', 'addresses' => [['ip' => '192.0.2.10', 'verdict' => 'unmanaged']]],
-    ]);
-
-    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
-
-    expect($server->fresh())
-        ->node_id->toBe($this->nodeB->id)
-        ->flag_reason->toBe(ServerFlagReason::UNCLAIMED_ADDRESSES);
-});

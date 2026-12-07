@@ -5,7 +5,6 @@ namespace App\Services\Servers;
 use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Enums\Network\AddressState;
-use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Models\Address;
@@ -117,16 +116,6 @@ class ServerNetworkService
      */
     private function syncCloudinitIpConfig(Server $server): void
     {
-        // An adopted guest can hold an address Convoy did not hand out: a DHCP
-        // lease, a SLAAC address, or a static one outside every managed block.
-        // Writing `ipconfig0` from panel state would replace whatever that
-        // guest actually has with either the wrong address or nothing at all,
-        // and PVE re-bakes the cloud-init drive from those values on the next
-        // boot. The panel does not own what it did not allocate.
-        if (! $server->ipconfig_managed) {
-            return;
-        }
-
         $primaryAddresses = $this->getPrimaryAddresses($server);
 
         $this->cloudinitService->setIpConfig($server, $primaryAddresses->ipv4, $primaryAddresses->ipv6);
@@ -204,27 +193,6 @@ class ServerNetworkService
                 ->where('server_id', $server->id)
                 ->whereIn('id', $addressesToRemove)
                 ->update(['server_id' => null, 'state' => AddressState::Available, 'state_reason' => null]);
-        }
-
-        $this->clearSettledAdoptionFlag($server);
-    }
-
-    /**
-     * An adoption flag names the addresses the guest uses that the server did
-     * not get. Once the server holds every one of them, nothing is left to
-     * resolve.
-     */
-    private function clearSettledAdoptionFlag(Server $server): void
-    {
-        if ($server->flag_reason !== ServerFlagReason::UNCLAIMED_ADDRESSES) {
-            return;
-        }
-
-        $unclaimed = array_column($server->flag_properties['addresses'] ?? [], 'ip');
-        $held = $server->addresses()->pluck('ip')->all();
-
-        if (array_diff($unclaimed, $held) === []) {
-            $server->clearFlag();
         }
     }
 }

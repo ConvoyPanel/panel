@@ -8,6 +8,7 @@ import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBu
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
+import ImportServerButton from '@/features/servers/import/components/ImportServerButton.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
@@ -270,8 +271,13 @@ const ServersIndex = () => {
                 page
                 illustration={'server'}
                 title='No servers'
-                description='Create a server on one of your nodes.'
-                action={<NewServerButton />}
+                description='Create a server on one of your nodes, or import a VM already on one.'
+                action={
+                    <>
+                        <ImportServerButton />
+                        <NewServerButton />
+                    </>
+                }
             />
         )
     }
@@ -294,7 +300,12 @@ const ServersIndex = () => {
                 bulkActions={servers => (
                     <ServerBulkPowerActions servers={servers} />
                 )}
-                rightActions={<NewServerButton />}
+                rightActions={
+                    <>
+                        <ImportServerButton />
+                        <NewServerButton />
+                    </>
+                }
                 mobileRow={row => {
                     const server = row.original
 

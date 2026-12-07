@@ -1,5 +1,3 @@
-import { VERDICT_LABELS } from '@/features/adoption/api.ts'
-
 /**
  * The wording for every server flag.
  *
@@ -42,25 +40,6 @@ const ipPools = (names: string[]): string =>
         ? `the ${names[0]} IP pool`
         : `the ${joinNames(names)} IP pools`
 
-const unclaimedAddresses = (properties: FlagProperties): string | null => {
-    const addresses = Array.isArray(properties?.addresses)
-        ? (properties.addresses as { ip?: unknown; verdict?: unknown }[])
-        : []
-
-    const listed = addresses
-        .filter(address => typeof address.ip === 'string')
-        .map(address => {
-            const label =
-                VERDICT_LABELS[address.verdict as keyof typeof VERDICT_LABELS]
-
-            return label
-                ? `${address.ip} (${label.toLowerCase()})`
-                : String(address.ip)
-        })
-
-    return listed.length > 0 ? joinNames(listed) : null
-}
-
 const SERVER_FLAG_COPY: Record<
     ServerFlagReason,
     (properties: FlagProperties) => string
@@ -78,23 +57,9 @@ const SERVER_FLAG_COPY: Record<
 
         return `Proxmox moved this server to ${text(p, 'node')}, where ${text(p, 'bridge')} doesn't carry ${ipPools(pools)}. Network changes are paused until you attach ${pools.length === 1 ? 'it' : 'them'} to ${text(p, 'bridge')} or move the server back in Proxmox.`
     },
-    unclaimed_addresses: p => {
-        const addresses = unclaimedAddresses(p)
-
-        return addresses
-            ? `Convoy couldn't take over ${addresses} when this server was adopted. Assign the addresses to this server, or clear the flag to leave them unmanaged.`
-            : "Convoy couldn't take over some of this server's addresses when it was adopted. Assign them to this server, or clear the flag to leave them unmanaged."
-    },
 }
 
 export const describeServerFlag = (
     reason: ServerFlagReason,
     properties: FlagProperties
 ): string => SERVER_FLAG_COPY[reason](properties)
-
-/**
- * Whether an operator can clear this flag. Placement flags clear themselves once the
- * problem is fixed, and the API refuses to clear them by hand.
- */
-export const isClearableFlag = (reason: ServerFlagReason): boolean =>
-    reason === 'unclaimed_addresses'

@@ -180,29 +180,6 @@ Route::prefix('/backup-policies')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Guest Adoption Routes
-|--------------------------------------------------------------------------
-|
-| Endpoint: /api/admin/adoptable-guests
-|
-| Guests that exist on a registered node and that Convoy does not own. Derived
-| from the same /cluster/resources the poll already reads, never stored: a
-| table of them would be a cache of a cache, stale the moment someone deletes a
-| VM in the PVE web UI. Adoption itself is node-scoped, because by then the
-| operator has picked one.
-|
-*/
-Route::get('/adoptable-guests', [Admin\GuestAdoptionController::class, 'index']);
-
-Route::prefix('/nodes/{node}/adoptable-guests/{vmid}')
-    ->whereNumber('vmid')
-    ->group(function () {
-        Route::get('/', [Admin\GuestAdoptionController::class, 'show']);
-        Route::post('/', [Admin\GuestAdoptionController::class, 'store']);
-    });
-
-/*
-|--------------------------------------------------------------------------
 | Server Controller Routes
 |--------------------------------------------------------------------------
 |
@@ -212,6 +189,20 @@ Route::prefix('/nodes/{node}/adoptable-guests/{vmid}')
 Route::prefix('/servers')->group(function () {
     Route::get('/', [Admin\ServerController::class, 'index']);
     Route::post('/', [Admin\ServerController::class, 'store']);
+
+    // The import wizard. Guests on registered nodes that Convoy doesn't own,
+    // read from the /cluster/resources the poll already uses and never stored.
+    // Registered before /{server} so "import" is never read as a server.
+    Route::prefix('/import/guests')->group(function () {
+        Route::get('/', [Admin\GuestImportController::class, 'index']);
+
+        Route::prefix('/{node}/{vmid}')
+            ->whereNumber('vmid')
+            ->group(function () {
+                Route::get('/', [Admin\GuestImportController::class, 'show']);
+                Route::post('/', [Admin\GuestImportController::class, 'store']);
+            });
+    });
 
     Route::prefix('/{server}')
         ->middleware(ValidateServerLifecycleMiddleware::class)
@@ -273,10 +264,6 @@ Route::prefix('/servers')->group(function () {
                 Route::post(
                     '/unsuspend',
                     [Admin\ServerController::class, 'unsuspend'],
-                );
-                Route::post(
-                    '/unflag',
-                    [Admin\ServerController::class, 'unflag'],
                 );
             });
 

@@ -1,0 +1,506 @@
+import { useUser } from '@/features/auth/api.ts'
+import { addressBlockGroupQueries, attachNode } from '@/features/ipam/api.ts'
+import {
+    unreserveAddress,
+    updateAddress,
+} from '@/features/ipam/blocks/addresses/api.ts'
+import {
+    createNetworkInterface,
+    networkInterfaceQueries,
+    updateNetworkInterface,
+} from '@/features/nodes/network-interfaces/api.ts'
+import { serverQueries } from '@/features/servers/admin/api.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
+import { IconSelector } from '@tabler/icons-react'
+import { ReactNode, useState } from 'react'
+
+import { queryClient } from '@/lib/query-client.ts'
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Button } from '@/components/ui/Button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/DropdownMenu'
+import { toast } from '@/components/ui/Toast'
+
+import {
+    type ImportAddress,
+    type ImportPreview,
+    claimsAddress,
+    describeOpenAddress,
+} from '../api'
+import {
+    type Decisions,
+    isAddressSettled,
+    isBridgeSettled,
+    isVlanSettled,
+    pickedBlock,
+} from '../form'
+import AddBlockDialog from './AddBlockDialog'
+import CheckRow from './CheckRow'
+
+const without = (list: string[], item: string) =>
+    list.filter(entry => entry !== item)
+
+interface Props {
+    preview: ImportPreview
+    decisions: Decisions
+    onChange: (decisions: Decisions) => void
+    /** Read the guest again, after a fix changed what Convoy knows. */
+    refresh: () => Promise<unknown>
+    /** What the import request refused on this step, if anything. */
+    error: string | null
+}
+
+/**
+ * Step 3: every row gets its check before the import can go on. An address
+ * either ends up in a block (as it is, or after a fix here) or is removed
+ * from the guest; NICs past net0 are removed.
+ */
+const NetworkStep = ({
+    preview,
+    decisions,
+    onChange,
+    refresh,
+    error,
+}: Props) => {
+    const { data: user } = useUser()
+    const confirm = useConfirmationStore(state => state.confirm)
+    const [busy, setBusy] = useState<string | null>(null)
+    const [addingBlockFor, setAddingBlockFor] = useState<ImportAddress | null>(
+        null
+    )
+
+    const can = (permission: App.Enums.Admin.AdminPermission) =>
+        user?.adminPermissions?.includes(permission) ?? false
+    const canManageNodes = can('nodes.manage')
+    const canManageIpam = can('address-block-groups.manage')
+
+    const bridge = preview.bridge ?? 'the bridge'
+
+    /** Run a fix, then read the guest again so its row can settle. */
+    const run = async (
+        key: string,
+        action: () => Promise<unknown>,
+        failure: string
+    ) => {
+        setBusy(key)
+        try {
+            await action()
+            await refresh()
+        } catch (e) {
+            toast.add({ title: getApiErrorMessage(e, failure), type: 'error' })
+        } finally {
+            setBusy(null)
+        }
+    }
+
+    const addBridge = () =>
+        run(
+            'bridge',
+            async () => {
+                await createNetworkInterface(preview.nodeId, {
+                    name: preview.bridge!,
+                    description: '',
+                    // A tagged guest needs it, and it settles the VLAN row too.
+                    isVlanAware: preview.vlanTag !== null,
+                    vlanTag: null,
+                })
+                await queryClient.invalidateQueries({
+                    queryKey: networkInterfaceQueries.all(preview.nodeId),
+                })
+            },
+            `Couldn't add ${bridge}`
+        )
+
+    const makeVlanAware = () =>
+        run(
+            'vlan',
+            async () => {
+                const interfaces = await queryClient.fetchQuery(
+                    networkInterfaceQueries.list(preview.nodeId)
+                )
+                const current = interfaces.find(
+                    item => item.id === preview.networkInterfaceId
+                )
+                if (!current) throw new Error()
+
+                await updateNetworkInterface(preview.nodeId, current.id, {
+                    name: current.name,
+                    description: current.description ?? '',
+                    isVlanAware: true,
+                    vlanTag: current.vlanTag,
+                })
+                await queryClient.invalidateQueries({
+                    queryKey: networkInterfaceQueries.all(preview.nodeId),
+                })
+            },
+            `Couldn't make ${bridge} VLAN-aware`
+        )
+
+    const changedIpam = () =>
+        Promise.all([
+            queryClient.invalidateQueries({
+                queryKey: addressBlockGroupQueries.all(),
+            }),
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+        ])
+
+    const release = async (address: ImportAddress) => {
+        const holder = address.holder?.name ?? 'the other server'
+        const ok = await confirm({
+            title: `Release ${address.ip} from ${holder}?`,
+            description: `${holder} stops holding it in Convoy. If ${holder}'s guest still uses it, the two will clash.`,
+            confirmText: 'Release',
+            confirmButton: { variant: 'destructive' },
+        })
+        if (!ok) return
+
+        await run(
+            address.ip,
+            async () => {
+                await updateAddress(
+                    address.pool!.id,
+                    address.block!.id,
+                    address.addressId!,
+                    null
+                )
+                await changedIpam()
+            },
+            `Couldn't release ${address.ip}`
+        )
+    }
+
+    const unreserve = (address: ImportAddress) =>
+        run(
+            address.ip,
+            async () => {
+                await unreserveAddress(
+                    address.pool!.id,
+                    address.block!.id,
+                    address.addressId!
+                )
+                await changedIpam()
+            },
+            `Couldn't unreserve ${address.ip}`
+        )
+
+    const attach = (address: ImportAddress) =>
+        run(
+            address.ip,
+            async () => {
+                await attachNode(address.pool!.id, preview.networkInterfaceId!)
+                await changedIpam()
+            },
+            `Couldn't attach ${address.pool?.name ?? 'the pool'}`
+        )
+
+    const setRemoved = (ip: string, removed: boolean) =>
+        onChange({
+            ...decisions,
+            removed: removed
+                ? [...without(decisions.removed, ip), ip]
+                : without(decisions.removed, ip),
+        })
+
+    const action = (
+        label: ReactNode,
+        onClick: () => void,
+        key: string,
+        disabled = false
+    ) => (
+        <Button
+            type={'button'}
+            size={'sm'}
+            variant={'outline'}
+            disabled={disabled || busy !== null}
+            loading={busy === key}
+            onClick={onClick}
+        >
+            {label}
+        </Button>
+    )
+
+    /** The fix an address can have here, if the admin may make it. */
+    const fixFor = (address: ImportAddress): ReactNode => {
+        switch (address.verdict) {
+            case 'ambiguous': {
+                const picked = pickedBlock(address, decisions)
+
+                return (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                type={'button'}
+                                size={'sm'}
+                                variant={'outline'}
+                                disabled={busy !== null}
+                            >
+                                {picked ? 'Change block' : 'Pick a block'}
+                                <IconSelector
+                                    className={'text-muted-foreground size-3.5'}
+                                />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align={'end'}>
+                            {address.candidates.map(candidate => (
+                                <DropdownMenuItem
+                                    key={candidate.id}
+                                    onClick={() =>
+                                        onChange({
+                                            ...decisions,
+                                            removed: without(
+                                                decisions.removed,
+                                                address.ip
+                                            ),
+                                            blocks: {
+                                                ...decisions.blocks,
+                                                [address.ip]: candidate.id,
+                                            },
+                                        })
+                                    }
+                                >
+                                    {candidate.name}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )
+            }
+            case 'outside':
+                return (
+                    canManageIpam &&
+                    isBridgeSettled(preview) &&
+                    action(
+                        'Add a block',
+                        () => setAddingBlockFor(address),
+                        address.ip
+                    )
+                )
+            case 'unreachable':
+                return (
+                    canManageIpam &&
+                    isBridgeSettled(preview) &&
+                    address.pool &&
+                    action(
+                        `Attach ${address.pool.name}`,
+                        () => attach(address),
+                        address.ip
+                    )
+                )
+            case 'conflict':
+                return (
+                    canManageIpam &&
+                    address.addressId !== null &&
+                    action(
+                        `Release from ${address.holder?.name ?? 'its server'}`,
+                        () => release(address),
+                        address.ip
+                    )
+                )
+            case 'admin_reserved':
+                return (
+                    canManageIpam &&
+                    address.addressId !== null &&
+                    action('Unreserve', () => unreserve(address), address.ip)
+                )
+            default:
+                return null
+        }
+    }
+
+    const addressRow = (address: ImportAddress) => {
+        const removed = decisions.removed.includes(address.ip)
+        const label = `${address.ip}/${address.prefixLength}`
+
+        if (claimsAddress(address.verdict)) {
+            return (
+                <CheckRow key={address.ip} settled>
+                    {label}
+                </CheckRow>
+            )
+        }
+
+        if (removed) {
+            return (
+                <CheckRow
+                    key={address.ip}
+                    settled
+                    detail={'Removed from the guest'}
+                    actions={
+                        <Button
+                            type={'button'}
+                            size={'sm'}
+                            variant={'ghost'}
+                            onClick={() => setRemoved(address.ip, false)}
+                        >
+                            Undo
+                        </Button>
+                    }
+                >
+                    {label}
+                </CheckRow>
+            )
+        }
+
+        const picked = pickedBlock(address, decisions)
+
+        return (
+            <CheckRow
+                key={address.ip}
+                settled={isAddressSettled(address, decisions)}
+                detail={
+                    picked
+                        ? `In ${picked.name}`
+                        : describeOpenAddress(address, preview.bridge)
+                }
+                actions={
+                    <>
+                        {fixFor(address)}
+                        {action(
+                            'Remove',
+                            () => setRemoved(address.ip, true),
+                            `remove:${address.ip}`
+                        )}
+                    </>
+                }
+            >
+                {label}
+            </CheckRow>
+        )
+    }
+
+    return (
+        <>
+            {error && (
+                <Alert variant={'destructive'}>
+                    <AlertTitle>The import was refused</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                </Alert>
+            )}
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>net0</CardTitle>
+                </CardHeader>
+                <CardContent variant={'rows'}>
+                    <CheckRow
+                        settled={isBridgeSettled(preview)}
+                        label={'Bridge'}
+                        detail={
+                            isBridgeSettled(preview)
+                                ? undefined
+                                : preview.bridge
+                                  ? `Not added to ${preview.nodeName}`
+                                  : 'The guest has no net0'
+                        }
+                        actions={
+                            !isBridgeSettled(preview) &&
+                            preview.bridge &&
+                            canManageNodes &&
+                            action(`Add ${preview.bridge}`, addBridge, 'bridge')
+                        }
+                    >
+                        {preview.bridge ?? 'None'}
+                    </CheckRow>
+                    {preview.vlanTag !== null && (
+                        <CheckRow
+                            settled={isVlanSettled(preview)}
+                            label={'VLAN tag'}
+                            detail={
+                                isVlanSettled(preview)
+                                    ? undefined
+                                    : isBridgeSettled(preview)
+                                      ? `${bridge} isn't VLAN-aware`
+                                      : `Settled once ${bridge} is added`
+                            }
+                            actions={
+                                !isVlanSettled(preview) &&
+                                isBridgeSettled(preview) &&
+                                canManageNodes &&
+                                action('Make VLAN-aware', makeVlanAware, 'vlan')
+                            }
+                        >
+                            {preview.vlanTag}
+                        </CheckRow>
+                    )}
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Addresses</CardTitle>
+                </CardHeader>
+                <CardContent variant={'rows'}>
+                    {preview.addresses.map(addressRow)}
+                </CardContent>
+            </Card>
+
+            {preview.extraInterfaces.length > 0 && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Other interfaces</CardTitle>
+                    </CardHeader>
+                    <CardContent variant={'rows'}>
+                        {preview.extraInterfaces.map(name => {
+                            const removed = decisions.interfaces.includes(name)
+
+                            return (
+                                <CheckRow
+                                    key={name}
+                                    settled={removed}
+                                    detail={
+                                        removed
+                                            ? 'Removed from the guest'
+                                            : 'Convoy manages one interface per server'
+                                    }
+                                    actions={
+                                        <Button
+                                            type={'button'}
+                                            size={'sm'}
+                                            variant={
+                                                removed ? 'ghost' : 'outline'
+                                            }
+                                            onClick={() =>
+                                                onChange({
+                                                    ...decisions,
+                                                    interfaces: removed
+                                                        ? without(
+                                                              decisions.interfaces,
+                                                              name
+                                                          )
+                                                        : [
+                                                              ...decisions.interfaces,
+                                                              name,
+                                                          ],
+                                                })
+                                            }
+                                        >
+                                            {removed ? 'Undo' : 'Remove'}
+                                        </Button>
+                                    }
+                                >
+                                    {name}
+                                </CheckRow>
+                            )
+                        })}
+                    </CardContent>
+                </Card>
+            )}
+
+            <AddBlockDialog
+                address={addingBlockFor}
+                preview={preview}
+                onClose={() => setAddingBlockFor(null)}
+                onAdded={refresh}
+            />
+        </>
+    )
+}
+
+export default NetworkStep

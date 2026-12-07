@@ -14,6 +14,6 @@ enum AddressOrigin: string
     /** Materialized from a block's geometry, by the generator or the allocator. */
     case Generated = 'generated';
 
-    /** Written down because an adopted guest was seen using it. */
+    /** Written down because an imported guest was using it. */
     case Imported = 'imported';
 }

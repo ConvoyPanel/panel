@@ -23,7 +23,7 @@ interface Props extends ComponentProps<'div'> {
      * The isometric scene above the heading. Pick the one for what is
      * missing, so empty states don't all look alike:
      *
-     * - `server`: servers, unmanaged guests
+     * - `server`: servers, guests to import
      * - `node`: nodes
      * - `backup`: backups
      * - `storage`: storage pools, disks and devices

@@ -1,7 +1,4 @@
-import {
-    useSetServerSuspension,
-    useUnflagServer,
-} from '@/features/servers/admin/api.ts'
+import { useSetServerSuspension } from '@/features/servers/admin/api.ts'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import PowerButtons, {
@@ -11,16 +8,13 @@ import PowerButtons, {
     phonePowerActions,
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
-import { isClearableFlag } from '@/features/servers/flag-copy.ts'
 import {
     type ServerStateData,
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
-import { cn } from '@/utils'
 import {
     IconDots,
-    IconFlagOff,
     IconLock,
     IconLockOpen,
     IconTrash,
@@ -55,14 +49,13 @@ interface Props {
 
 /**
  * The admin overview's actions, under the heading: Migrate, Restart and Shut
- * down (Start once stopped), and a ⋯ menu with Clear flag, Kill, Suspend
+ * down (Start once stopped), and a ⋯ menu with Kill, Suspend
  * (Unsuspend once suspended) and Delete. On a phone Restart and Shut down are
  * in the ⋯ menu too, so the row fits.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const confirm = useConfirmationStore(store => store.confirm)
     const power = useSendPowerCommand(server.uuid)
-    const unflag = useUnflagServer()
     const suspension = useSetServerSuspension()
     const navigate = useNavigate()
     const deletion = useServerDeletion({
@@ -83,14 +76,6 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
             toast.add({ title: 'Power action failed', type: 'error' })
         }
     }
-
-    const clearFlag = () =>
-        unflag.mutate(server.uuid, {
-            onSuccess: () =>
-                toast.add({ title: 'Flag cleared', type: 'success' }),
-            onError: () =>
-                toast.add({ title: "Couldn't clear the flag", type: 'error' }),
-        })
 
     const suspended = !!server.suspendedAt
 
@@ -144,9 +129,6 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const busy =
         state?.pendingPowerAction?.command ??
         (power.isPending ? power.variables : undefined)
-    // Placement flags clear themselves once fixed, and the API refuses to
-    // clear them by hand, so only a flag an operator decides gets the item.
-    const clearable = !!server.flagReason && isClearableFlag(server.flagReason)
     const phonePower = phonePowerActions(powerState, () => true).length > 0
 
     return (
@@ -175,31 +157,15 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 align={'end'}
                                 className={'w-48'}
                             >
-                                {clearable && (
-                                    <DropdownMenuItem
-                                        disabled={unflag.isPending}
-                                        onClick={clearFlag}
-                                    >
-                                        <IconFlagOff />
-                                        Clear flag
-                                    </DropdownMenuItem>
-                                )}
-                                {clearable && phonePower && (
-                                    <DropdownMenuSeparator
-                                        className={'sm:hidden'}
-                                    />
-                                )}
                                 <PowerMenuItems
                                     powerState={powerState}
                                     busy={busy}
                                     allowed={() => true}
                                     onAction={onAction}
                                 />
-                                {(clearable || phonePower) && (
+                                {phonePower && (
                                     <DropdownMenuSeparator
-                                        className={cn(
-                                            !clearable && 'sm:hidden'
-                                        )}
+                                        className={'sm:hidden'}
                                     />
                                 )}
                                 <KillMenuItem

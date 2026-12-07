@@ -47,7 +47,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?int $bandwidth_reset_day
  * @property ?int $vlan_tag
- * @property bool $ipconfig_managed
  * @property Node $node
  * @property ?NetworkInterface $networkInterface
  * @property ?ImageDefinition $imageDefinition
@@ -101,7 +100,6 @@ class Server extends Model
         'overage_penalty.rate' => 'nullable|integer|min:1',
         'bandwidth_reset_day' => 'sometimes|nullable|integer|min:1|max:31',
         'vlan_tag' => 'nullable|integer|min:1|max:4094',
-        'ipconfig_managed' => 'sometimes|boolean',
         'hydrated_at' => 'nullable|date',
     ];
 
@@ -123,7 +121,6 @@ class Server extends Model
             'overage_penalty' => OveragePenaltyCast::class,
             'bandwidth_reset_day' => 'integer',
             'vlan_tag' => 'integer',
-            'ipconfig_managed' => 'boolean',
         ];
     }
 

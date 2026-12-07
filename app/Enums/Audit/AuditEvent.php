@@ -119,10 +119,10 @@ enum AuditEvent: string
     // An operator moved the guest to another member of its cluster. Properties
     // carry the source, the destination and what happened to the addresses.
     case ADMIN_SERVER_MIGRATED = 'admin.server.migrated';
-    // An existing guest on a registered node was adopted into the panel.
-    // Properties carry the vmid, the node, and each address that was claimed,
-    // left unclaimed or found outside every managed block.
-    case ADMIN_SERVER_ADOPTED = 'admin.server.adopted';
+    // An existing guest on a registered node was imported through the wizard.
+    // Properties carry the node, the vmid, how many addresses were claimed, and
+    // the addresses and NICs removed from the guest.
+    case ADMIN_SERVER_IMPORTED = 'admin.server.imported';
     case ADMIN_BACKUP_DELETED = 'admin.backup.deleted';
 
     // -----------------------------------------------------------------------------------------
@@ -332,7 +332,7 @@ enum AuditEvent: string
             // detail a client has no lever over and no need to see.
             self::ADMIN_SERVER_REHOMED,
             self::ADMIN_SERVER_MIGRATED,
-            self::ADMIN_SERVER_ADOPTED => AuditVisibility::ADMIN_ONLY,
+            self::ADMIN_SERVER_IMPORTED => AuditVisibility::ADMIN_ONLY,
             // Names the previous owner, whom the new one has no reason to learn.
             self::ADMIN_SERVER_OWNER_CHANGED => AuditVisibility::ADMIN_ONLY,
             // What staff may reach, and who is staff. Neither belongs in a customer's feed, and

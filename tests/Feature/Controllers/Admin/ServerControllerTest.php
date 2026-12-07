@@ -230,40 +230,6 @@ it('clears a server speed cap and overage override back to inherited defaults', 
         ->and($server->overage_penalty)->toBeNull();
 });
 
-it('lets a root admin leave unclaimed addresses unmanaged', function () {
-    [$_owner, $_, $server] = createServerModel();
-    $server->forceFill([
-        'flagged_at' => now(),
-        'flag_reason' => ServerFlagReason::UNCLAIMED_ADDRESSES,
-        'flag_properties' => ['node' => 'pve1', 'addresses' => [['ip' => '192.0.2.10', 'verdict' => 'unmanaged']]],
-    ])->save();
-    $admin = User::factory()->create(['is_root_admin' => true]);
-
-    $this->actingAs($admin)
-        ->postJson("/api/admin/servers/{$server->uuid}/settings/unflag")
-        ->assertNoContent();
-
-    expect($server->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull()->flag_properties->toBeNull();
-});
-
-it('refuses to clear a placement flag by hand', function () {
-    [$_owner, $_, $server] = createServerModel();
-    $server->forceFill([
-        'flagged_at' => now(),
-        'flag_reason' => ServerFlagReason::UNREGISTERED_NODE,
-        'flag_properties' => ['vmid' => 150, 'node' => 'pve9'],
-    ])->save();
-    $admin = User::factory()->create(['is_root_admin' => true]);
-
-    // It would only last until the next poll raised it again.
-    $this->actingAs($admin)
-        ->postJson("/api/admin/servers/{$server->uuid}/settings/unflag")
-        ->assertConflict()
-        ->assertJsonPath('code', 'flag_clears_itself');
-
-    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::UNREGISTERED_NODE);
-});
-
 it('hides the flag reason from the owning client', function () {
     [$owner, $_, $server] = createServerModel();
     $server->forceFill([

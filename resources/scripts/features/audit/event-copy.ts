@@ -309,8 +309,8 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return from && to ? `${from} → ${to}` : null
         },
     },
-    'admin.server.adopted': {
-        verb: 'adopted an existing guest',
+    'admin.server.imported': {
+        verb: 'imported an existing VM',
         detail: p => {
             const node = pick(p, 'node')
             const vmid = pick(p, 'vmid')

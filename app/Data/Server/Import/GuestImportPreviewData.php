@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Data\Server\Import;
+
+use App\Enums\Server\ImportBlockReason;
+use Spatie\LaravelData\Data;
+
+/**
+ * One guest, read fresh, and everything importing it would record. Nothing is
+ * written to produce this.
+ */
+class GuestImportPreviewData extends Data
+{
+    public function __construct(
+        public readonly int $nodeId,
+        public readonly string $nodeName,
+        public readonly int $vmid,
+        public readonly ?string $name,
+        public readonly int $cpuCount,
+        /** Bytes. */
+        public readonly int $memory,
+        /** The config's digest. The import sends it back, and is refused if the guest changed since. */
+        public readonly string $digest,
+        /** `net0`'s bridge. */
+        public readonly ?string $bridge,
+        public readonly ?string $macAddress,
+        public readonly ?int $vlanTag,
+        /** The bridge as a Convoy network interface on this node. Null when Convoy doesn't know it. */
+        public readonly ?int $networkInterfaceId,
+        public readonly bool $isInterfaceVlanAware,
+        /**
+         * Pools attached to that interface, for adding a block an address falls in.
+         *
+         * @var array<int, ImportRefData>
+         */
+        public readonly array $pools,
+        /** @var array<int, ImportDiskData> boot disk first */
+        public readonly array $disks,
+        /** @var array<int, ImportAddressData> from `ipconfig0` */
+        public readonly array $addresses,
+        /**
+         * NICs past `net0` (`net1`, ...). Convoy models one NIC, so these are
+         * removed from the guest on import.
+         *
+         * @var array<int, string>
+         */
+        public readonly array $extraInterfaces,
+        public readonly ?ImportBlockReason $blockReason,
+        /** @var array<string, mixed>|null */
+        public readonly ?array $blockProperties,
+    ) {}
+}

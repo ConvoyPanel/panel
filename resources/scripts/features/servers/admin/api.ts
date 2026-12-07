@@ -117,6 +117,37 @@ const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
     'Must be 0 or more'
 )
 
+/** Owner and names, shared by the create form and the import wizard. */
+export const serverIdentityFields = {
+    name: z
+        .string()
+        .trim()
+        .min(1, required)
+        .max(40, 'Must be at most 40 characters'),
+    hostname: z
+        .string()
+        .trim()
+        .min(1, required)
+        .max(191, 'Must be at most 191 characters'),
+    userId: z.string({ error: required }).min(1, required),
+}
+
+/**
+ * Bandwidth, speed and backup limits, shared by the create form and the
+ * import wizard. Bandwidth and backup storage are in GiB; -1 is off.
+ */
+export const serverLimitFields = {
+    bandwidth: gibOrUnlimited,
+    speedLimit: speedLimitSchema,
+    backupCount: filledNumber(
+        z
+            .number({ error: required })
+            .int('Must be a whole number')
+            .min(-1, 'Must be 0 or more')
+    ),
+    backupSize: gibOrUnlimited,
+}
+
 /**
  * The admin create form: the quick dialog and the stepped page share it.
  *
@@ -126,21 +157,11 @@ const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
  */
 export const serverSchema = z
     .object({
-        name: z
-            .string()
-            .trim()
-            .min(1, required)
-            .max(40, 'Must be at most 40 characters'),
-        hostname: z
-            .string()
-            .trim()
-            .min(1, required)
-            .max(191, 'Must be at most 191 characters'),
+        ...serverIdentityFields,
         nodeId: z.string({ error: required }).min(1, required),
         // Left out, the panel picks the node's KVM storage with the most room
         // (ServerPlacementResolver). The stepped page asks for it.
         storageId: z.string().optional(),
-        userId: z.string({ error: required }).min(1, required),
         vmid: z
             .string()
             .optional()
@@ -163,8 +184,8 @@ export const serverSchema = z
             .number()
             .min(1, 'Must be at least 1 GiB')
             .max(10240, 'Must be at most 10240 GiB'),
-        bandwidth: gibOrUnlimited,
-        speedLimit: speedLimitSchema,
+        bandwidth: serverLimitFields.bandwidth,
+        speedLimit: serverLimitFields.speedLimit,
 
         // Optional secondary/data disks, each on its own storage. The primary
         // OS disk is `storageId` + `disk` above; these become `limits.disks[]`.
@@ -178,13 +199,8 @@ export const serverSchema = z
             .optional(),
 
         // backup limits
-        backupCount: filledNumber(
-            z
-                .number({ error: required })
-                .int('Must be a whole number')
-                .min(-1, 'Must be 0 or more')
-        ),
-        backupSize: gibOrUnlimited,
+        backupCount: serverLimitFields.backupCount,
+        backupSize: serverLimitFields.backupSize,
 
         // IP addresses. Left out, the bridge is picked with the storage.
         networkInterfaceId: z.string().optional(),
@@ -361,21 +377,6 @@ export const useDeleteServer = () =>
     useMutation({
         mutationFn: ({ uuid, noPurge }: { uuid: string; noPurge: boolean }) =>
             deleteServer(uuid, { noPurge }),
-        onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
-    })
-
-const unflagRoute =
-    ServerController.unflag['/api/admin/servers/{server}/settings/unflag']
-
-/**
- * Clears a placement flag once the operator has resolved it. The flag blocks
- * network sync while it stands, so this is the escape hatch for flags no
- * automatic re-home will clear (e.g. an investigated SMBIOS mismatch).
- */
-export const useUnflagServer = () =>
-    useMutation({
-        mutationFn: (uuid: string) => apiFetch(unflagRoute(uuid)),
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })

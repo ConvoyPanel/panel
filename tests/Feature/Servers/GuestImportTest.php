@@ -1,0 +1,437 @@
+<?php
+
+use App\Actions\Server\ImportGuestAction;
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Network\AddressOrigin;
+use App\Enums\Network\AddressState;
+use App\Enums\Network\AddressStateReason;
+use App\Enums\Server\AddressImportVerdict;
+use App\Enums\Server\ImportBlockReason;
+use App\Exceptions\Service\Server\GuestImportRefusedException;
+use App\Exceptions\Service\Server\GuestImportStaleException;
+use App\Jobs\Server\FinishGuestImportJob;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
+use App\Models\AuditLog;
+use App\Models\Cluster;
+use App\Models\NetworkInterface;
+use App\Models\Node;
+use App\Models\Server;
+use App\Models\Storage;
+use App\Models\User;
+use App\Services\Servers\GuestImportService;
+use App\Services\Servers\ServerNetworkService;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/** The fixture config's digest. An import has to send it back. */
+const IMPORT_DIGEST = '47fb9b586691ee1d97020370b9e7bfc8382a2db6';
+
+/** One `type=qemu` row as `/cluster/resources` reports it. */
+function importGuest(int $vmid, string $node, array $extra = []): array
+{
+    return array_merge([
+        'type' => 'qemu',
+        'id' => "qemu/{$vmid}",
+        'name' => "vm-{$vmid}",
+        'status' => 'running',
+        'vmid' => $vmid,
+        'node' => $node,
+        'maxcpu' => 2,
+        'maxmem' => 2147483648,
+        'maxdisk' => 10737418240,
+        'uptime' => 3600,
+    ], $extra);
+}
+
+/**
+ * Fake both reads import makes: the guest list and one guest's config. The
+ * fixture's net0 is on vmbr1, ipconfig0 is 1.1.1.2/24, sata0 is the only disk
+ * and ide0 is the cloud-init drive.
+ */
+function fakeImportReads(array $guests, array $configExtra = []): void
+{
+    Http::fake([
+        '*/cluster/resources' => Http::response(['data' => $guests], 200),
+        '*/config' => Http::response(serverConfigFixture($configExtra), 200),
+        '*' => Http::response(['data' => 'dummy-upid'], 200),
+    ]);
+}
+
+beforeEach(function () {
+    Bus::fake([FinishGuestImportJob::class]);
+
+    $this->cluster = Cluster::factory()->create();
+    $this->node = Node::factory()->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
+
+    $this->storage = Storage::factory()->create(['name' => 'local-lvm', 'cluster_id' => $this->cluster->id]);
+    $this->node->storages()->attach($this->storage);
+
+    $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
+    $this->bridge = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
+    $this->bridge->addressBlockGroups()->attach($this->pool->id);
+    $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
+        'name' => 'Public',
+        'base_ip' => '1.1.1.0',
+        'gateway' => '1.1.1.1',
+        'prefix_length_from' => 24,
+        'prefix_length_to' => 32,
+    ]);
+
+    $this->owner = User::factory()->create();
+    $this->service = app(GuestImportService::class);
+    $this->action = app(ImportGuestAction::class);
+
+    $this->input = fn (array $overrides = []) => array_merge([
+        'user_id' => $this->owner->id,
+        'name' => 'web-01',
+        'hostname' => 'web-01',
+        'limits' => ['bandwidth' => -1, 'speed_limit' => null, 'backups' => ['count' => 2, 'size' => 0]],
+        'digest' => IMPORT_DIGEST,
+        'addresses' => [['ip' => '1.1.1.2', 'decision' => 'claim']],
+        'remove_interfaces' => [],
+    ], $overrides);
+});
+
+it('lists guests Convoy does not own, and not templates', function () {
+    Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 102]);
+    fakeImportReads([
+        importGuest(101, 'pve1'),
+        importGuest(102, 'pve1'),
+        importGuest(103, 'pve1', ['template' => 1]),
+        importGuest(104, 'pve1', ['lock' => 'backup']),
+    ]);
+
+    $list = $this->service->importable();
+
+    expect(collect($list->guests)->pluck('vmid')->all())->toBe([101, 104])
+        ->and($list->guests[1]->blockReason)->toBe(ImportBlockReason::Locked)
+        ->and($list->guests[1]->blockProperties)->toBe(['lock' => 'backup'])
+        ->and($list->unreachable)->toBe([]);
+});
+
+it('says which node it could not ask', function () {
+    Http::fake(['*/cluster/resources' => Http::response('nope', 500)]);
+
+    $list = $this->service->importable();
+
+    expect($list->guests)->toBe([])
+        ->and($list->unreachable[0]->nodeName)->toBe('pve1');
+});
+
+it('mints an address in a block on the guest\'s bridge, keeping its prefix', function () {
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $preview = $this->service->preview($this->node, 101);
+    $address = $preview->addresses[0];
+
+    expect($preview->digest)->toBe(IMPORT_DIGEST)
+        ->and($preview->networkInterfaceId)->toBe($this->bridge->id)
+        ->and($preview->blockReason)->toBeNull()
+        ->and($address->verdict)->toBe(AddressImportVerdict::Mint)
+        ->and($address->prefixLength)->toBe(24)
+        ->and($address->block->id)->toBe($this->block->id)
+        ->and($address->pool->id)->toBe($this->pool->id);
+});
+
+it('judges each address against its row', function (array $row, AddressImportVerdict $verdict) {
+    Address::factory()->for($this->block)->create(['ip' => '1.1.1.2', ...$row]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    expect($this->service->preview($this->node, 101)->addresses[0]->verdict)->toBe($verdict);
+})->with([
+    'free' => [['state' => AddressState::Available], AddressImportVerdict::Claim],
+    'reserved by an admin' => [['state' => AddressState::Reserved, 'state_reason' => AddressStateReason::Admin], AddressImportVerdict::AdminReserved],
+    'structural' => [['state' => AddressState::Reserved, 'state_reason' => AddressStateReason::System], AddressImportVerdict::SystemReserved],
+]);
+
+it('names the server already holding the address', function () {
+    $other = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 200, 'name' => 'staging-web']);
+    $row = Address::factory()->for($this->block)->create(['ip' => '1.1.1.2', 'server_id' => $other->id, 'state' => AddressState::Assigned]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $address = $this->service->preview($this->node, 101)->addresses[0];
+
+    expect($address->verdict)->toBe(AddressImportVerdict::Conflict)
+        ->and($address->addressId)->toBe($row->id)
+        ->and($address->holder->name)->toBe('staging-web');
+});
+
+it('does not reach a pool attached to another bridge on the same node', function () {
+    $this->bridge->addressBlockGroups()->detach($this->pool->id);
+    NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr2'])
+        ->addressBlockGroups()->attach($this->pool->id);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $address = $this->service->preview($this->node, 101)->addresses[0];
+
+    expect($address->verdict)->toBe(AddressImportVerdict::Unreachable)
+        ->and($address->pool->id)->toBe($this->pool->id);
+});
+
+it('calls an address in no block outside', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => 'ip=198.51.100.7/24,gw=198.51.100.1']);
+
+    $address = $this->service->preview($this->node, 101)->addresses[0];
+
+    expect($address->verdict)->toBe(AddressImportVerdict::Outside)
+        ->and($address->gateway)->toBe('198.51.100.1')
+        ->and($address->block)->toBeNull();
+});
+
+it('lists every block an ambiguous address falls in', function () {
+    $wider = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
+        'name' => 'Wider',
+        'base_ip' => '1.1.0.0',
+        'gateway' => '1.1.0.1',
+        'prefix_length_from' => 16,
+        'prefix_length_to' => 32,
+    ]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $address = $this->service->preview($this->node, 101)->addresses[0];
+
+    expect($address->verdict)->toBe(AddressImportVerdict::Ambiguous)
+        ->and(collect($address->candidates)->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$this->block->id, $wider->id])->sort()->values()->all());
+});
+
+it('will not import a guest whose addresses Convoy cannot see', function (string $ipconfig) {
+    fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => $ipconfig]);
+
+    expect($this->service->preview($this->node, 101)->blockReason)->toBe(ImportBlockReason::NoStaticIp);
+})->with([
+    'dhcp' => 'ip=dhcp',
+    'slaac next to a static v4' => 'ip=1.1.1.2/24,gw=1.1.1.1,ip6=auto',
+    'nothing set' => 'gw=1.1.1.1',
+]);
+
+it('records every real disk, boot disk first from the boot order', function () {
+    fakeImportReads([importGuest(101, 'pve1')], [
+        'scsi0' => 'local-lvm:vm-101-disk-1,size=40G',
+        'ide2' => 'none,media=cdrom',
+        'boot' => 'order=scsi0;sata0',
+    ]);
+
+    $disks = $this->service->preview($this->node, 101)->disks;
+
+    expect(collect($disks)->pluck('interface')->all())->toBe(['scsi0', 'sata0'])
+        ->and($disks[0]->isBoot)->toBeTrue()
+        ->and($disks[0]->size)->toBe(40 * 1024 ** 3)
+        ->and($disks[1]->isBoot)->toBeFalse();
+});
+
+it('will not import a guest with a disk on a storage Convoy has not found', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['scsi1' => 'tank:vm-101-disk-2,size=10G']);
+
+    $preview = $this->service->preview($this->node, 101);
+
+    expect($preview->blockReason)->toBe(ImportBlockReason::StorageUnknown)
+        ->and($preview->blockProperties)->toBe(['disk' => 'scsi1', 'storage' => 'tank']);
+});
+
+it('lists the NICs past net0', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2']);
+
+    expect($this->service->preview($this->node, 101)->extraInterfaces)->toBe(['net1']);
+});
+
+it('imports the guest as reviewed', function () {
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $server = $this->action->execute($this->node, 101, ($this->input)())['server'];
+
+    expect($server->vmid)->toBe(101)
+        ->and($server->name)->toBe('web-01')
+        ->and($server->hostname)->toBe('web-01')
+        ->and($server->network_interface_id)->toBe($this->bridge->id)
+        ->and($server->storage_id)->toBe($this->storage->id)
+        ->and($server->lifecycle->value)->toBe('ready')
+        ->and($server->bandwidth_limit)->toBe(-1)
+        ->and($server->isOverBandwidthQuota())->toBeFalse()
+        ->and($server->backup_count_limit)->toBe(2)
+        ->and($server->flagged_at)->toBeNull()
+        ->and($server->smbios_uuid)->toBeNull();
+
+    $disk = $server->disks()->sole();
+    expect($disk->interface)->toBe('sata0')
+        ->and($disk->is_primary)->toBeTrue();
+
+    $address = $server->addresses()->sole();
+    expect($address->ip)->toBe('1.1.1.2')
+        ->and((int) $address->prefix_length)->toBe(24)
+        ->and($address->state)->toBe(AddressState::Assigned)
+        ->and($address->origin)->toBe(AddressOrigin::Imported)
+        ->and($server->primary_ipv4_address_id)->toBe($address->id);
+
+    // The rows are all the action writes. The guest is changed by the job.
+    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+});
+
+it('claims an ambiguous address in the block the admin picked', function () {
+    $wider = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
+        'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
+    ]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $server = $this->action->execute($this->node, 101, ($this->input)([
+        'addresses' => [['ip' => '1.1.1.2', 'decision' => 'claim', 'address_block_id' => $wider->id]],
+    ]))['server'];
+
+    expect($server->addresses()->sole()->address_block_id)->toBe($wider->id);
+});
+
+it('imports without an address the admin removed', function () {
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $result = $this->action->execute($this->node, 101, ($this->input)([
+        'addresses' => [['ip' => '1.1.1.2', 'decision' => 'remove']],
+    ]));
+
+    expect($result['server']->addresses()->count())->toBe(0)
+        ->and($result['removedAddresses'])->toBe(['1.1.1.2']);
+});
+
+it('refuses a decision that does not fit the address', function (callable $setup, array $addresses) {
+    $setup($this);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['addresses' => $addresses])))
+        ->toThrow(ValidationException::class);
+
+    expect(Server::query()->where('vmid', 101)->exists())->toBeFalse();
+})->with([
+    'no decision' => [fn () => null, []],
+    'an address the guest does not use' => [fn () => null, [['ip' => '1.1.1.2', 'decision' => 'claim'], ['ip' => '1.1.1.3', 'decision' => 'claim']]],
+    'claiming an address another server holds' => [function ($test) {
+        $other = Server::factory()->create(['node_id' => $test->node->id, 'storage_id' => $test->storage->id, 'vmid' => 200]);
+        Address::factory()->for($test->block)->create(['ip' => '1.1.1.2', 'server_id' => $other->id, 'state' => AddressState::Assigned]);
+    }, [['ip' => '1.1.1.2', 'decision' => 'claim']]],
+    'an ambiguous claim naming a block that is not a candidate' => [function ($test) {
+        AddressBlock::factory()->for($test->pool, 'addressBlockGroup')->create([
+            'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
+        ]);
+    }, [['ip' => '1.1.1.2', 'decision' => 'claim', 'address_block_id' => 999999]]],
+]);
+
+it('wants every NIC past net0 confirmed for removal', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2']);
+
+    expect(fn () => $this->action->execute($this->node, 101, ($this->input)()))
+        ->toThrow(ValidationException::class);
+
+    $result = $this->action->execute($this->node, 101, ($this->input)(['remove_interfaces' => ['net1']]));
+
+    expect($result['removedInterfaces'])->toBe(['net1']);
+});
+
+it('wants the bridge in Convoy before it imports', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr9']);
+
+    expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['addresses' => [['ip' => '1.1.1.2', 'decision' => 'remove']]])))
+        ->toThrow(ValidationException::class);
+});
+
+it('will not strip a VLAN tag', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,tag=40']);
+
+    expect(fn () => $this->action->execute($this->node, 101, ($this->input)()))
+        ->toThrow(ValidationException::class);
+
+    $this->bridge->forceFill(['is_vlan_aware' => true])->save();
+
+    expect($this->action->execute($this->node, 101, ($this->input)())['server']->vlan_tag)->toBe(40);
+});
+
+it('refuses when the guest changed since the preview', function () {
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['digest' => 'stale'])))
+        ->toThrow(GuestImportStaleException::class);
+});
+
+it('refuses a guest that cannot be imported', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => 'ip=dhcp']);
+
+    expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['addresses' => []])))
+        ->toThrow(GuestImportRefusedException::class);
+});
+
+it('lists, previews and imports over the admin API', function () {
+    fakeImportReads([importGuest(101, 'pve1')], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2']);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->getJson('/api/admin/servers/import/guests')
+        ->assertOk()
+        ->assertJsonPath('data.guests.data.0.vmid', 101);
+
+    $this->actingAs($admin)
+        ->getJson("/api/admin/servers/import/guests/{$this->node->id}/101")
+        ->assertOk()
+        ->assertJsonPath('data.addresses.data.0.verdict', 'mint')
+        ->assertJsonPath('data.extraInterfaces.0', 'net1');
+
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/import/guests/{$this->node->id}/101", ($this->input)(['remove_interfaces' => ['net1']]))
+        ->assertCreated()
+        ->assertJsonPath('data.name', 'web-01');
+
+    $server = Server::query()->where('vmid', 101)->sole();
+
+    Bus::assertDispatched(FinishGuestImportJob::class, fn ($job) => $job->server->is($server) && $job->removeInterfaces === ['net1']);
+
+    expect(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_IMPORTED)->sole()->properties)
+        ->toMatchArray(['node' => 'pve1', 'vmid' => 101, 'addresses_claimed' => 1, 'addresses_removed' => [], 'interfaces_removed' => ['net1']]);
+});
+
+it('answers a stale import with its own code', function () {
+    fakeImportReads([importGuest(101, 'pve1')]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/import/guests/{$this->node->id}/101", ($this->input)(['digest' => 'stale']))
+        ->assertConflict()
+        ->assertJsonPath('code', 'import_stale');
+});
+
+it('removes the extra NICs on the guest, then syncs its network', function () {
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101]);
+    fakeImportReads([], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2', 'ipconfig1' => 'ip=10.0.0.2/24']);
+
+    $network = Mockery::mock(ServerNetworkService::class);
+    $network->shouldReceive('syncSettings')->once()->with(Mockery::on(fn ($synced) => $synced->is($server)));
+    app()->instance(ServerNetworkService::class, $network);
+
+    app()->call([new FinishGuestImportJob($server, ['net1']), 'handle']);
+
+    Http::assertSent(fn ($request) => $request->method() === 'POST'
+        && str_ends_with($request->url(), '/config')
+        && $request['delete'] === 'net1,ipconfig1');
+});
+
+it('renames the adopted audit event, in the log and in webhook subscriptions', function () {
+    $log = AuditLog::query()->forceCreate([
+        'event' => 'admin.server.created',
+        'properties' => [],
+    ]);
+    DB::table('audit_logs')->where('id', $log->id)->update(['event' => 'admin.server.adopted']);
+    $webhook = DB::table('webhooks')->insertGetId([
+        'uuid' => (string) Str::uuid(),
+        'url' => 'https://example.com/hook',
+        'secret' => 'x',
+        'events' => json_encode(['admin.server.adopted', 'admin.server.created']),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    (require database_path('migrations/2026_12_08_000005_rename_the_adopted_audit_event.php'))->up();
+
+    expect(DB::table('audit_logs')->where('id', $log->id)->value('event'))->toBe('admin.server.imported')
+        ->and(json_decode(DB::table('webhooks')->where('id', $webhook)->value('events'), true))
+        ->toBe(['admin.server.imported', 'admin.server.created']);
+});

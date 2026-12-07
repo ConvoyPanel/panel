@@ -225,8 +225,7 @@ class ServerPlacementService
             ServerFlagReason::IDENTITY_MISMATCH => $server->clearFlag(),
             ServerFlagReason::MISSING_BRIDGE,
             ServerFlagReason::UNREACHABLE_ADDRESSES => $this->recheckNetwork($server),
-            // Not a placement question; see ServerNetworkService::syncAddresses().
-            ServerFlagReason::UNCLAIMED_ADDRESSES, null => null,
+            null => null,
         };
     }
 
@@ -324,7 +323,7 @@ class ServerPlacementService
             return;
         }
 
-        if ($server->flag_reason?->isPlacement()) {
+        if ($server->flag_reason !== null) {
             $server->clearFlag();
         }
     }

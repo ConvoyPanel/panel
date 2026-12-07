@@ -1,9 +1,6 @@
 import { cn } from '@/utils'
 import { IconCheck } from '@tabler/icons-react'
 
-import { steps } from '../form'
-import { useStepSummary } from './use-step-summary'
-
 type State = 'current' | 'done' | 'upcoming'
 
 /**
@@ -30,6 +27,9 @@ const Marker = ({ state, number }: { state: State; number: number }) => (
 )
 
 interface Props {
+    steps: { id: string; label: string }[]
+    /** What was chosen on each step, by step id, shown under its label. */
+    summary: Record<string, string | null | undefined>
     current: number
     /** Steps that passed their Continue. */
     done: Set<number>
@@ -37,12 +37,12 @@ interface Props {
 }
 
 /**
- * The stepped page's steps, each with what was chosen under its label. A
+ * A stepped page's steps (New server, Import server), each with what was
+ * chosen under its label. A
  * step can be revisited; going forward past the current one validates it
  * first (the page decides).
  */
-const StepList = ({ current, done, onSelect }: Props) => {
-    const summary = useStepSummary()
+const StepList = ({ steps, summary, current, done, onSelect }: Props) => {
     const stateOf = (index: number): State =>
         index === current ? 'current' : done.has(index) ? 'done' : 'upcoming'
 

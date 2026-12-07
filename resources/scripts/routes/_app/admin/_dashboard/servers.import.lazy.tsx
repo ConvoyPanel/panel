@@ -1,0 +1,400 @@
+import { serverQueries } from '@/features/servers/admin/api.ts'
+import { serverErrors } from '@/features/servers/components/admin/Create/form.ts'
+import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
+import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
+import {
+    type ImportableGuest,
+    importGuest,
+    importQueries,
+    useImportPreview,
+} from '@/features/servers/import/api.ts'
+import DetailsStep from '@/features/servers/import/components/DetailsStep.tsx'
+import GuestStep, {
+    guestKey,
+    guestName,
+} from '@/features/servers/import/components/GuestStep.tsx'
+import NetworkStep from '@/features/servers/import/components/NetworkStep.tsx'
+import ReviewStep from '@/features/servers/import/components/ReviewStep.tsx'
+import {
+    DETAILS,
+    type Decisions,
+    GUEST,
+    type ImportFormInput,
+    type ImportFormValues,
+    NETWORK,
+    REVIEW,
+    detailsErrorMapping,
+    importFormDefaults,
+    importSchema,
+    importSteps,
+    isNetworkSettled,
+    landsIn,
+    nameFromGuest,
+    noDecisions,
+    toImportPayload,
+} from '@/features/servers/import/form.ts'
+import { useUser } from '@/features/users/api.ts'
+import { getApiErrorCode } from '@/utils/http.ts'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { IconArrowRight } from '@tabler/icons-react'
+import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
+import { FormEvent, useEffect, useRef, useState } from 'react'
+import { FieldPath, useForm, useWatch } from 'react-hook-form'
+
+import { queryClient } from '@/lib/query-client.ts'
+
+import { Button, buttonVariants } from '@/components/ui/Button'
+import { Form, FormButton } from '@/components/ui/Form'
+import { toast } from '@/components/ui/Toast'
+import { Heading } from '@/components/ui/Typography'
+
+type Field = FieldPath<ImportFormInput>
+
+const addressCount = (count: number) =>
+    count === 0 ? 'no addresses' : `${count} address${count === 1 ? '' : 'es'}`
+
+/** The step list, with what each step settled read from inside the form. */
+const ImportStepList = ({
+    guest,
+    networkSummary,
+    ...props
+}: Omit<Parameters<typeof StepList>[0], 'steps' | 'summary'> & {
+    guest: ImportableGuest | null
+    networkSummary: string | null
+}) => {
+    const userId = useWatch({ name: 'userId' })
+    const { data: owner } = useUser(userId ? Number(userId) : null)
+
+    return (
+        <StepList
+            steps={importSteps}
+            summary={{
+                guest: guest ? guestName(guest) : null,
+                details: owner?.name ?? null,
+                network: networkSummary,
+                review: null,
+            }}
+            {...props}
+        />
+    )
+}
+
+/** The Import server page (ImportGuest to ImportReview boards). */
+const ImportServerPage = () => {
+    const navigate = useNavigate()
+    const [step, setStep] = useState(GUEST)
+    const [done, setDone] = useState<Set<number>>(() => new Set())
+    const [guest, setGuest] = useState<ImportableGuest | null>(null)
+    const [decisions, setDecisions] = useState<Decisions>(noDecisions)
+    const [networkError, setNetworkError] = useState<string | null>(null)
+
+    const previewQuery = useImportPreview(
+        guest?.nodeId ?? null,
+        guest?.vmid ?? null
+    )
+    const preview = previewQuery.data
+    const importable = preview !== undefined && preview.blockReason === null
+    const settled =
+        importable &&
+        preview !== undefined &&
+        isNetworkSettled(preview, decisions)
+
+    const form = useForm<ImportFormInput, unknown, ImportFormValues>({
+        resolver: zodResolver(importSchema),
+        defaultValues: importFormDefaults,
+    })
+
+    useHostnameFromName(form)
+
+    // A field Continue flagged is checked again as it changes, so its error
+    // clears once it's answered.
+    useEffect(() => {
+        const { unsubscribe } = form.watch((_, { name }) => {
+            if (name && form.getFieldState(name as Field).error) {
+                void form.trigger(name as Field)
+            }
+        })
+
+        return unsubscribe
+    }, [form])
+
+    const pick = (next: ImportableGuest) => {
+        setGuest(next)
+        // What was settled belonged to the last guest.
+        setDecisions(noDecisions)
+        setNetworkError(null)
+        setDone(new Set())
+        form.setValue('name', nameFromGuest(next.name, next.vmid))
+    }
+
+    /** Whether a step can be left going forward. */
+    const canLeave = (index: number) =>
+        index === GUEST ? importable : index === NETWORK ? settled : true
+
+    const validate = async (index: number) => {
+        if (!canLeave(index)) return false
+        if (index !== DETAILS) return true
+
+        return form.trigger(importSteps[DETAILS].fields as Field[], {
+            shouldFocus: true,
+        })
+    }
+
+    // When Review came up: a second click on Continue lands on Import
+    // server, and that click shouldn't import anything.
+    const reviewShownAt = useRef(0)
+
+    const goTo = (index: number) => {
+        if (index === REVIEW) reviewShownAt.current = Date.now()
+        setStep(index)
+        window.scrollTo({ top: 0 })
+    }
+
+    const advance = async () => {
+        if (!(await validate(step))) return
+
+        setDone(previous => new Set(previous).add(step))
+        goTo(step + 1)
+    }
+
+    /** Back freely; forward only through steps that validate. */
+    const select = async (index: number) => {
+        if (index <= step) return goTo(index)
+
+        for (let i = step; i < index; i++) {
+            if (!(await validate(i))) return goTo(i)
+
+            setDone(previous => new Set(previous).add(i))
+        }
+
+        goTo(index)
+    }
+
+    const submit = async (values: ImportFormValues) => {
+        if (!guest || !preview) return
+
+        try {
+            const id = await importGuest(
+                guest.nodeId,
+                guest.vmid,
+                toImportPayload(values, preview, decisions)
+            )
+            toast.add({ title: 'Server imported', type: 'success' })
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: serverQueries.lists(),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: importQueries.all(),
+                }),
+            ])
+            navigate({
+                to: '/admin/servers/$serverId',
+                params: { serverId: String(id) },
+                replace: true,
+            })
+        } catch (e) {
+            const code = getApiErrorCode(e)
+
+            if (code === 'import_stale') {
+                toast.add({
+                    title: 'The guest changed since it was read. Check it again.',
+                    type: 'error',
+                })
+                await previewQuery.refetch()
+
+                return goTo(NETWORK)
+            }
+
+            if (code === 'import_refused') {
+                toast.add({
+                    title: "This guest can't be imported right now",
+                    type: 'error',
+                })
+                await previewQuery.refetch()
+
+                return goTo(GUEST)
+            }
+
+            const errors = serverErrors(e)
+            const keys = Object.keys(errors)
+
+            if (keys.length === 0) {
+                toast.add({
+                    title: "Couldn't import the server",
+                    type: 'error',
+                })
+                console.error(e)
+
+                return
+            }
+
+            const detailKeys = keys.filter(key => key in detailsErrorMapping)
+            for (const key of detailKeys) {
+                form.setError(detailsErrorMapping[key]!, {
+                    type: 'manual',
+                    message: errors[key]?.[0],
+                })
+            }
+
+            const others = keys.filter(key => !(key in detailsErrorMapping))
+            if (others.length > 0) {
+                setNetworkError(
+                    others.flatMap(key => errors[key] ?? []).join(' ')
+                )
+                void previewQuery.refetch()
+            }
+
+            goTo(detailKeys.length > 0 ? DETAILS : NETWORK)
+        }
+    }
+
+    // Back to Details when the schema refused one of its fields.
+    const invalid = () => goTo(DETAILS)
+
+    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+        // A dialog's form portalled out of this one still bubbles here.
+        if (event.target !== event.currentTarget) return
+
+        if (step !== REVIEW) {
+            event.preventDefault()
+            void advance()
+
+            return
+        }
+
+        if (Date.now() - reviewShownAt.current < 500) {
+            event.preventDefault()
+
+            return
+        }
+
+        void form.handleSubmit(submit, invalid)(event)
+    }
+
+    const kept = preview
+        ? preview.addresses.filter(
+              address => landsIn(address, decisions) !== null
+          ).length
+        : 0
+
+    return (
+        <Form {...form}>
+            <form noValidate onSubmit={onSubmit}>
+                <div
+                    className={
+                        'mx-auto flex w-full max-w-[920px] flex-col gap-5'
+                    }
+                >
+                    <Heading>Import server</Heading>
+                    <div
+                        className={
+                            'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
+                        }
+                    >
+                        <ImportStepList
+                            guest={guest}
+                            networkSummary={
+                                settled && done.has(NETWORK)
+                                    ? `${preview!.bridge} · ${addressCount(kept)}`
+                                    : null
+                            }
+                            current={step}
+                            done={done}
+                            onSelect={select}
+                        />
+                        <div className={'flex min-w-0 flex-col gap-5'}>
+                            {step === GUEST && (
+                                <GuestStep
+                                    selected={guest ? guestKey(guest) : null}
+                                    onSelect={pick}
+                                    preview={preview}
+                                    previewError={previewQuery.error}
+                                    onRetryPreview={() =>
+                                        previewQuery.refetch()
+                                    }
+                                />
+                            )}
+                            {step === DETAILS && preview && (
+                                <DetailsStep preview={preview} />
+                            )}
+                            {step === NETWORK && preview && (
+                                <NetworkStep
+                                    preview={preview}
+                                    decisions={decisions}
+                                    onChange={next => {
+                                        setDecisions(next)
+                                        setNetworkError(null)
+                                    }}
+                                    refresh={() => previewQuery.refetch()}
+                                    error={networkError}
+                                />
+                            )}
+                            {step === REVIEW && preview && (
+                                <ReviewStep
+                                    preview={preview}
+                                    decisions={decisions}
+                                    onEdit={goTo}
+                                />
+                            )}
+
+                            <div
+                                className={
+                                    'flex items-center justify-between gap-2'
+                                }
+                            >
+                                <div className={'flex gap-2'}>
+                                    {step > GUEST && (
+                                        <Button
+                                            type={'button'}
+                                            variant={'outline'}
+                                            onClick={() => goTo(step - 1)}
+                                        >
+                                            Back
+                                        </Button>
+                                    )}
+                                </div>
+                                <div className={'flex gap-2'}>
+                                    <Link
+                                        to={'/admin/servers'}
+                                        className={buttonVariants({
+                                            variant: 'ghost',
+                                        })}
+                                    >
+                                        Cancel
+                                    </Link>
+                                    {step === REVIEW ? (
+                                        <FormButton pendingLabel={'Importing'}>
+                                            Import server
+                                        </FormButton>
+                                    ) : (
+                                        <Button
+                                            type={'submit'}
+                                            disabled={!canLeave(step)}
+                                            loading={
+                                                step === GUEST &&
+                                                guest !== null &&
+                                                previewQuery.isFetching
+                                            }
+                                        >
+                                            Continue
+                                            <IconArrowRight
+                                                className={'size-[15px]'}
+                                            />
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </Form>
+    )
+}
+
+export const Route = createLazyFileRoute(
+    '/_app/admin/_dashboard/servers/import'
+)({
+    component: ImportServerPage,
+})

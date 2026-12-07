@@ -27,21 +27,4 @@ enum ServerFlagReason: string
 
     /** Re-homed onto a bridge that does not carry the server's pools. Properties: `node`, `bridge`, `pools`. */
     case UNREACHABLE_ADDRESSES = 'unreachable_addresses';
-
-    /**
-     * Adopted with addresses the panel could not claim. Properties: `node`,
-     * `addresses` (each `ip` and `verdict`). Cleared once the server holds
-     * every one of them, or by an operator who leaves them unmanaged.
-     */
-    case UNCLAIMED_ADDRESSES = 'unclaimed_addresses';
-
-    /**
-     * Whether this reason is about where the guest runs. These clear only
-     * when the poll sees the condition resolved, never by hand: clearing one
-     * by hand would only last until the next poll raised it again.
-     */
-    public function isPlacement(): bool
-    {
-        return $this !== self::UNCLAIMED_ADDRESSES;
-    }
 }

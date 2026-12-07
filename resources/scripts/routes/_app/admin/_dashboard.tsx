@@ -13,7 +13,6 @@ import {
     IconKey,
     IconLayoutGrid,
     IconList,
-    IconScan,
     IconServer,
     IconShield,
     IconTerminal2,
@@ -81,14 +80,6 @@ const sections: GatedGroup[] = [
                 label: 'Servers',
                 path: '/admin/servers',
                 permission: 'servers.read',
-            },
-            {
-                icon: IconScan,
-                label: 'Unmanaged guests',
-                path: '/admin/adoptable-guests',
-                // Adoption is the only thing this screen does, so it is gated on
-                // the permission that can act rather than the one that can look.
-                permission: 'servers.manage',
             },
         ],
     },

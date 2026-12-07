@@ -8,7 +8,6 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
-use App\Exceptions\Http\Server\FlagClearsItselfException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
@@ -213,30 +212,6 @@ class ServerController
         $this->suspensionService->toggle($server, SuspensionAction::UNSUSPEND);
 
         Audit::record(AuditEvent::ADMIN_SERVER_UNSUSPENDED, subject: $server);
-
-        return response()->noContent();
-    }
-
-    /**
-     * Clears a flag that only an operator's decision resolves: addresses an
-     * adoption could not claim, which the operator chooses to leave
-     * unmanaged. Placement flags (see ServerPlacementService) are refused:
-     * they clear themselves once the poll finds them resolved, and clearing
-     * one by hand would last only until the next poll.
-     */
-    public function unflag(Server $server)
-    {
-        if ($server->flag_reason?->isPlacement()) {
-            throw new FlagClearsItselfException;
-        }
-
-        $server->clearFlag();
-
-        Audit::record(
-            AuditEvent::ADMIN_SERVER_UPDATED,
-            subject: $server,
-            properties: ['changed' => ['flagged_at']],
-        );
 
         return response()->noContent();
     }

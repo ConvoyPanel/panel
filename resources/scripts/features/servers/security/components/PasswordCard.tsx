@@ -31,7 +31,7 @@ interface Props {
 const defaultValues: PasswordInput = { password: '', passwordConfirmation: '' }
 
 const PasswordCard = ({ uuid }: Props) => {
-    // A guest adopted without an image has no OS on record and keeps the Linux wording.
+    // A guest imported without an image has no OS on record and keeps the Linux wording.
     const { data: server } = useServer(uuid)
     const isWindows = server?.image?.isWindows ?? false
     const title = isWindows ? 'Administrator password' : 'Root password'

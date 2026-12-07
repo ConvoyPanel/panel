@@ -128,6 +128,14 @@ running throughout. Only the panel is offline.
 - **Change a server's owner** under Build & limits → General. Everyone the server was shared with loses access, and
   the new owner's activity feed starts at the change. `user_id` on `PATCH /api/application/servers/{server}` does the
   same, and records `admin.server.owner-changed`.
+- **Import existing VMs.** Servers → Import turns a VM already on a node into a server without rebuilding it.
+  - Pick the guest, then set its owner, name and limits. CPU, memory and disks are read from the guest.
+  - Every address ends up in a block or is removed from the guest. An address outside a usable block can be fixed from
+    the wizard: add a block, attach its pool to the bridge, unreserve it, or release it from another server.
+  - Interfaces past `net0` are removed, and the guest's network is synced once it's imported.
+  - Templates, locked guests and guests without a static IP in their cloud-init config can't be imported.
+  - The Application API has the same calls under `/api/application/servers/import/guests`. Each import records
+    `admin.server.imported`.
 
 #### Storage
 

@@ -17,7 +17,7 @@ class ServerOsResolver
     /**
      * Whether the server runs Windows.
      *
-     * The image it was installed from answers without asking Proxmox. A guest adopted without
+     * The image it was installed from answers without asking Proxmox. A guest imported without
      * one falls back to the VM's own `ostype`, which is also what PVE goes by when it chooses
      * between hashing `cipassword` and keeping it plain for cloudbase-init. If Proxmox can't be
      * asked, the answer is no, and the caller's next request to it reports the failure.

@@ -23,6 +23,7 @@ import OwnerStep from '@/features/servers/components/admin/Create/steps/OwnerSte
 import ReviewStep from '@/features/servers/components/admin/Create/steps/ReviewStep.tsx'
 import SizeStep from '@/features/servers/components/admin/Create/steps/SizeStep.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
+import { useStepSummary } from '@/features/servers/components/admin/Create/steps/use-step-summary.ts'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
 import SavePresetDialog from '@/features/servers/presets/components/SavePresetDialog.tsx'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -42,6 +43,11 @@ import { Heading } from '@/components/ui/Typography'
 type Field = FieldPath<ServerFormInput>
 
 const REVIEW = steps.length - 1
+
+/** The step list, with the summary it reads from inside the form. */
+const CreateStepList = (
+    props: Omit<Parameters<typeof StepList>[0], 'steps' | 'summary'>
+) => <StepList steps={steps} summary={useStepSummary()} {...props} />
 
 /*
  * The quick dialog leaves the storage and the bridge to the panel. Here they
@@ -217,7 +223,7 @@ const CreateServerPage = () => {
                             'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
                         }
                     >
-                        <StepList
+                        <CreateStepList
                             current={step}
                             done={done}
                             onSelect={select}

@@ -35,9 +35,6 @@ final class AdminPermissions
         'clusters' => 'nodes',
         'servers' => 'servers',
         'server-presets' => 'servers',
-        // Adopting an unmanaged guest is how a server comes into existence without a
-        // build, so it is administering servers rather than a surface of its own.
-        'adoptable-guests' => 'servers',
         'backups' => 'servers',
         // A policy decides what happens to servers, on every node it covers.
         'backup-policies' => 'servers',

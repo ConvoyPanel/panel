@@ -8,6 +8,7 @@ import {
     IconBoxMargin,
     IconBroadcast,
     IconChevronLeft,
+    IconDownload,
     IconHome,
     IconKey,
     IconLock,
@@ -266,6 +267,14 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                           path: '/admin/servers/create',
                           detail: 'Admin action',
                           keywords: ['add', 'new', 'provision'],
+                      },
+                      {
+                          id: 'action:import-server',
+                          icon: IconDownload,
+                          label: 'Import server',
+                          path: '/admin/servers/import',
+                          detail: 'Admin action',
+                          keywords: ['existing', 'vm', 'guest', 'adopt'],
                       },
                       {
                           id: 'action:create-node',

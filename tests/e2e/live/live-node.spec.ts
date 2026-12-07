@@ -36,7 +36,7 @@ test.describe('against a live Proxmox node', { tag: '@live' }, () => {
 
     // TODO: Admin → Unmanaged guests lists a VM created on the node outside Convoy;
     // its row's Adopt button assigns an owner and it shows up on that user's dashboard.
-    test.fixme('adopts an unmanaged guest', async () => {})
+    test.fixme('imports an existing VM', async () => {})
 
     // TODO: Admin → Servers → a server → Migration offers the other cluster members;
     // migrating moves the guest, and a failed migration leaves no guest behind on the destination.

@@ -58,7 +58,8 @@ export const serverFormDefaults: ServerFormInput = {
 /** GiB to bytes, through whole MiB: Proxmox sizes memory in MiB. */
 const gibToBytes = (gib: number) => Math.round(gib * 1024) * MIB
 
-const limitToBytes = (gib: number) => (gib === -1 ? -1 : gibToBytes(gib))
+/** A limit in GiB as bytes, keeping -1 (off) as it is. */
+export const limitToBytes = (gib: number) => (gib === -1 ? -1 : gibToBytes(gib))
 
 /**
  * The validated form in the units `createServer` sends: bytes. An image and a
