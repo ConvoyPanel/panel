@@ -10,7 +10,7 @@ host. It binds ports 80 and 443 and assumes it owns them.
 ## Install
 
 ```bash
-curl -fsSL https://install.convoypanel.com | sudo bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash
 ```
 
 The installer asks for the hostname customers will reach the panel on and an
@@ -22,7 +22,7 @@ password. It installs the newest 6.x release. Pass `--version` for another one
 Non-interactively:
 
 ```bash
-curl -fsSL https://install.convoypanel.com | sudo bash -s -- \
+curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- \
   --domain panel.example.com --email you@example.com --yes
 ```
 
@@ -42,7 +42,9 @@ action. Certificates are stored in a volume, so they survive upgrades.
 
 If you give it an IP address, the panel serves a self-signed certificate and
 browsers will warn on first visit — certificate authorities do not issue for
-bare IPs. Point a domain at the host and re-run with `--domain` to fix this.
+bare IPs. To move to a domain later, point it at the host, set `APP_DOMAIN` and
+`APP_URL` to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run
+`convoy up`.
 
 To terminate TLS somewhere else instead, set `CONVOY_AUTO_HTTPS=off` and put your
 proxy in front, then set `TRUSTED_PROXIES` to its address (see

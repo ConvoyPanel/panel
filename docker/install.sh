@@ -2,8 +2,8 @@
 #
 # Convoy installer.
 #
-#   curl -fsSL https://install.convoypanel.com | sudo bash
-#   curl -fsSL https://install.convoypanel.com | sudo bash -s -- --domain panel.example.com --email you@example.com
+#   curl -fsSL https://install.convoypanel.com/6 | sudo bash
+#   curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- --domain panel.example.com --email you@example.com
 #
 # Installs Docker if it is missing, writes /opt/convoy, starts the stack and
 # creates the first administrator. The buyer never has to know that any of this
@@ -92,7 +92,7 @@ prompt_for ADMIN_EMAIL --email "Email address for the administrator account"
 AUTO_HTTPS=on
 if [[ "$DOMAIN" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || "$DOMAIN" == *:*:* ]]; then
     AUTO_HTTPS=off
-    warn "$DOMAIN is an IP address. Certificate authorities do not issue for bare IPs, so Convoy will serve a self-signed certificate and browsers will show a warning. Point a domain at this host and re-run with --domain to get a trusted certificate."
+    warn "$DOMAIN is an IP address. Certificate authorities do not issue for bare IPs, so Convoy will serve a self-signed certificate and browsers will show a warning. To move to a domain later, see https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#tls"
 fi
 
 ##########################################################################

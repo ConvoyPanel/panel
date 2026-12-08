@@ -23,7 +23,7 @@ Stop paying hundreds of dollars for unreliable and slow software. Subscribe to a
 Convoy installs onto a dedicated host with one command:
 
 ```bash
-curl -fsSL https://install.convoypanel.com | sudo bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash
 ```
 
 See [docs/deployment.md](docs/deployment.md) for requirements, TLS, upgrades and
