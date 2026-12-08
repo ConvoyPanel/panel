@@ -7,6 +7,40 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.2
+
+Fixes to installing and running the alpha. It's still an alpha: keep production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- --version 6.0.0-alpha.2
+```
+
+To move an alpha.1 install to this release, set `CONVOY_VERSION=6.0.0-alpha.2` in `/opt/convoy/.env` and run
+`convoy upgrade`.
+
+### Fixed
+
+- **`convoy artisan` commands that ask for input failed with "Required."**, `users:create` among them. The command
+  checked for a terminal inside `$(...)`, where there never is one, so Artisan always ran non-interactively.
+- **HTTPS on an IP install failed the TLS handshake** instead of showing the self-signed certificate. Browsers send no
+  SNI for an IP, and behind Docker's port mapping Caddy had no name to pick a certificate by. `compose.yml` now sets
+  `default_sni` to `APP_DOMAIN`, and `convoy upgrade` brings it to existing installs unless `compose.yml` was edited.
+- **The installer couldn't ask for the domain and email under `curl | sudo bash`.** It stopped with "no terminal
+  available". It now asks on the terminal.
+- **The installer never printed the panel's URL or the administrator's password under `curl | sudo bash`.** Creating
+  the administrator read the rest of the script from stdin, so the run ended there.
+- **A failed install blocked the next one** with "a Convoy install already exists". The installer now prints how to
+  clear the unfinished install and start over.
+- **The installer's default, `--version 6`, stopped with "couldn't find a published Convoy 6 release"** while 6 has
+  only test releases. It now names the newest one to pass. A version that doesn't exist, or GitHub's release list
+  being unreachable, now fails with a message before the prompts and the Docker install, instead of after them or
+  silently.
+- **The installer needed python3**, which minimal Debian installs don't have. It now uses awk. It also checks for
+  openssl before starting, and `.env` is readable only by root from the moment it's written.
+- **The panel and the `convoy` command reported their version as `v6.0.0-alpha.1`**, with the tag's `v`.
+- **The 6.x docs installed 5.x.** They used `install.convoypanel.com`, which serves the 5.x installer until 6 has a
+  stable release. They now use `install.convoypanel.com/6`.
+
 ## v6.0.0-alpha.1
 
 The rewritten panel: a new frontend, PostgreSQL instead of MySQL, Anchor instead of Coterm, and a container install.
