@@ -124,7 +124,10 @@ services:
         max-file: "3"
 
   relay:
-    image: ${CONVOY_ANCHOR_IMAGE:-ghcr.io/convoypanel/anchor}:${CONVOY_ANCHOR_VERSION:-latest}
+    # Pinned, and moved with each panel release, so an install runs a relay
+    # that matches its panel. `latest` names only a stable Anchor release, and
+    # there is none yet, so it would not pull at all.
+    image: ${CONVOY_ANCHOR_IMAGE:-ghcr.io/convoypanel/anchor}:${CONVOY_ANCHOR_VERSION:-0.1.0-alpha.2}
     restart: unless-stopped
     environment:
       CONVOY_RELAY_TOKEN: ${CONVOY_RELAY_TOKEN:-}
