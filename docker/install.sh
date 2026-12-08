@@ -203,13 +203,6 @@ set_env DB_PASSWORD "$db_password"
 set_env CONVOY_RELAY_TOKEN "$relay_token"
 set_env MAIL_FROM_ADDRESS "convoy@$DOMAIN"
 
-# Browsers send no SNI when the URL is an IP, and behind Docker's port mapping
-# Caddy can't fall back to the address it was reached on, so the handshake
-# failed with an internal error instead of showing the self-signed certificate.
-if [[ "$AUTO_HTTPS" == "off" ]]; then
-    set_env CADDY_GLOBAL_OPTIONS "default_sni $DOMAIN"
-fi
-
 # A released command comes from the release assets, where it carries its
 # version; a branch build from the tree.
 info "installing the convoy command"

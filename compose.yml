@@ -35,6 +35,11 @@ services:
       # for bare IPs, so the installer sets this to "off" (self-signed) when you
       # give it an IP address.
       CADDY_AUTO_HTTPS: ${CONVOY_AUTO_HTTPS:-on}
+      # Browsers send no SNI when the URL is an IP, and behind Docker's port
+      # mapping Caddy can't fall back to the address it was reached on, so an IP
+      # install failed the TLS handshake instead of showing its self-signed
+      # certificate.
+      CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-default_sni ${APP_DOMAIN}}
       CADDY_HTTP_SERVER_ADDRESS: "http://${APP_DOMAIN:?APP_DOMAIN is not set in .env}"
       CADDY_HTTPS_SERVER_ADDRESS: "https://${APP_DOMAIN:?APP_DOMAIN is not set in .env}"
       # Consoles: /relay on the panel's domain goes to the relay container,
