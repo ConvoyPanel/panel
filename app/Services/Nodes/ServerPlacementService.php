@@ -237,7 +237,7 @@ class ServerPlacementService
     private function recheckNetwork(Server $server): void
     {
         $interface = $server->networkInterface;
-        $bridge = $interface?->name ?? $server->flag_properties['bridge'] ?? null;
+        $bridge = $interface->name ?? $server->flag_properties['bridge'] ?? null;
 
         if ($interface === null && $bridge !== null) {
             $interface = $this->interfaceNamed($server->node, $bridge);

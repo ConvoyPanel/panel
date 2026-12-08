@@ -26,7 +26,7 @@ class ServerImageData extends Data
         return new self(
             uuid: $definition->uuid,
             name: $definition->name,
-            icon: ImageIcon::tryFrom((string) $definition->group?->icon),
+            icon: ImageIcon::tryFrom((string) $definition->group->icon),
             isWindows: OsProfiles::isWindows($definition->ostype),
         );
     }
