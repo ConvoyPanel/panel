@@ -118,12 +118,6 @@ require_install() { use_install ""; }
 
 compose() { docker compose "$@"; }
 
-# Exec flags for an interactive command: a TTY when there is one, so Artisan's
-# prompts (and hidden password input) work; none when piped.
-tty_flags() {
-    if [[ -t 0 && -t 1 ]]; then printf '%s\n' "-it"; else printf '%s\n' "-T"; fi
-}
-
 service_running() {
     [[ -n "$(compose ps -q --status running "$1" 2>/dev/null)" ]]
 }
@@ -144,8 +138,16 @@ app_cmd() {
     fi
 }
 
+# A TTY when there is one, so Artisan's prompts (and hidden password input)
+# work; none when piped. Checked here and not in a helper called through $(),
+# where stdout is the capture and never a terminal: that sent every command -T
+# and made `convoy artisan users:create` fail with "Required."
 in_app() {
-    app_cmd "$(tty_flags)"
+    local flag=-T
+    if [[ -t 0 && -t 1 ]]; then
+        flag=-it
+    fi
+    app_cmd "$flag"
     "${APP_CMD[@]}" "$@"
 }
 
