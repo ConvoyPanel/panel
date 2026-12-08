@@ -61,6 +61,7 @@ done
 [[ -e "$CONVOY_DIR/.env" ]] && die "a Convoy install already exists at $CONVOY_DIR. Use 'convoy upgrade' to update it, or pass --dir to install elsewhere."
 
 command -v curl >/dev/null 2>&1 || die "curl is required but not installed."
+command -v openssl >/dev/null 2>&1 || die "openssl is required but not installed."
 
 # Caddy binds the host's 80 and 443. Finding out from a crash loop three minutes
 # from now is a worse experience than finding out here.
@@ -156,6 +157,16 @@ curl -fsSL "$CONVOY_REPO/$ref/compose.yml" -o "$CONVOY_DIR/compose.yml" \
     || die "could not download compose.yml for $ref."
 curl -fsSL "$CONVOY_REPO/$ref/.env.docker.example" -o "$CONVOY_DIR/.env" \
     || die "could not download the environment template."
+chmod 600 "$CONVOY_DIR/.env"
+
+# From here on .env exists, so running the installer again stops at the
+# "already exists" check. A failure before the panel is up says how to clear
+# the half-finished install.
+start_over_hint() {
+    (( $? )) || return 0
+    printf '%s\n' "The install did not finish. To start over, run: cd $CONVOY_DIR && docker compose down -v; rm -rf $CONVOY_DIR. Then run the installer again." >&2
+}
+trap start_over_hint EXIT
 
 # Neither alphabet below contains `$`, so nothing here can be mangled by
 # Compose's interpolation of .env. 32 bytes is what Laravel's AES-256 key needs.
@@ -165,23 +176,22 @@ admin_password="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
 relay_token="$(openssl rand -hex 32)"
 
 scheme=https
+# Replaces the first KEY= line, or appends one. awk because minimal Debian
+# installs have no python3. Key and value go through the environment: `awk -v`
+# would expand backslashes in them, and sed would trip on slashes.
 set_env() {
-    local key="$1" value="$2"
-    # Values are written with a literal-safe replacement so slashes in a URL or
-    # key do not terminate the sed expression.
-    python3 - "$CONVOY_DIR/.env" "$key" "$value" <<'PY'
-import sys, re
-path, key, value = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(path) as fh:
-    text = fh.read()
-pattern = re.compile(rf'^{re.escape(key)}=.*$', re.MULTILINE)
-replacement = f'{key}={value}'
-text, count = pattern.subn(lambda _: replacement, text, count=1)
-if count == 0:
-    text = text.rstrip('\n') + f'\n{replacement}\n'
-with open(path, 'w') as fh:
-    fh.write(text)
-PY
+    local file="$CONVOY_DIR/.env"
+    (
+        umask 077
+        KEY="$1" VALUE="$2" awk '
+            BEGIN { line = ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
+            !done && index($0, ENVIRON["KEY"] "=") == 1 { print line; done = 1; next }
+            { print }
+            END { if (!done) print line }
+        ' "$file" > "$file.tmp"
+    )
+    cat "$file.tmp" > "$file"
+    rm -f "$file.tmp"
 }
 
 set_env APP_KEY "$app_key"
@@ -193,7 +203,12 @@ set_env DB_PASSWORD "$db_password"
 set_env CONVOY_RELAY_TOKEN "$relay_token"
 set_env MAIL_FROM_ADDRESS "convoy@$DOMAIN"
 
-chmod 600 "$CONVOY_DIR/.env"
+# Browsers send no SNI when the URL is an IP, and behind Docker's port mapping
+# Caddy can't fall back to the address it was reached on, so the handshake
+# failed with an internal error instead of showing the self-signed certificate.
+if [[ "$AUTO_HTTPS" == "off" ]]; then
+    set_env CADDY_GLOBAL_OPTIONS "default_sni $DOMAIN"
+fi
 
 # A released command comes from the release assets, where it carries its
 # version; a branch build from the tree.
@@ -228,16 +243,20 @@ until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q
     sleep 5
     waited=$(( waited + 5 ))
 done
+trap - EXIT
 
 ##########################################################################
 # First administrator
 ##########################################################################
+# Under `curl | bash` stdin is the rest of this script. `docker compose exec`
+# forwards stdin, so without /dev/null it swallowed everything below and the
+# install ended without printing the URL or the password.
 info "creating the administrator account"
 docker compose exec -T web php artisan users:create \
     --email "$ADMIN_EMAIL" \
     --name "Administrator" \
     --password "$admin_password" \
-    --admin true >/dev/null || die "could not create the administrator. The panel is running; create one with: convoy artisan users:create"
+    --admin true </dev/null >/dev/null || die "could not create the administrator. The panel is running; create one with: convoy artisan users:create"
 
 cat <<EOF
 
