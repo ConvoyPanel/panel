@@ -7,8 +7,6 @@ use App\Data\Node\Connectivity\NodeConnectivityData;
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Node\ConnectivityPath;
 use App\Enums\Node\ConnectivityState;
-use App\Enums\Node\NodeStatus;
-use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorSessionService;
@@ -31,9 +29,6 @@ class NodeConnectivityService
 {
     private const PROBE_TIMEOUT_SECONDS = 5;
 
-    /** Where the agent sends the panel's Proxmox calls, on the node itself. */
-    private const LOCAL_PROXMOX_API = '127.0.0.1:8006';
-
     public function __construct(private AnchorSessionService $sessions) {}
 
     public function describe(Node $node): NodeConnectivityData
@@ -43,7 +38,6 @@ class NodeConnectivityService
         return new NodeConnectivityData(
             hasAgent: $node->hasAnchor(),
             rows: ConnectivityRowData::collect([
-                $this->proxmox($node),
                 $this->agentToPanel($node),
                 $this->panelToAgent($node),
                 $this->console($node, $relay),
@@ -53,37 +47,6 @@ class NodeConnectivityService
             relayIsDefault: $relay !== null && $node->relay_id === null,
             agentUrlOverride: $node->agent_public_url,
             panelUrlOverride: $node->agent_panel_url_override,
-        );
-    }
-
-    /**
-     * The agent calling the node's own Proxmox API, which every one of the
-     * panel's Proxmox calls goes through. Its state is the status poll's,
-     * which makes exactly such a call.
-     */
-    private function proxmox(Node $node): ConnectivityRowData
-    {
-        $state = match (true) {
-            ! $node->proxiesProxmox() => ConnectivityState::FAILED,
-            default => match ($node->currentStatus()) {
-                NodeStatus::ONLINE => ConnectivityState::OK,
-                NodeStatus::UNREACHABLE => ConnectivityState::FAILED,
-                default => ConnectivityState::UNKNOWN,
-            },
-        };
-
-        $detail = match (true) {
-            ! $node->proxiesProxmox() => AgentUnavailableException::for($node)->getMessage(),
-            $state === ConnectivityState::FAILED => $node->status_message,
-            default => null,
-        };
-
-        return new ConnectivityRowData(
-            path: ConnectivityPath::PROXMOX,
-            state: $state,
-            address: self::LOCAL_PROXMOX_API,
-            overridden: false,
-            detail: $detail,
         );
     }
 

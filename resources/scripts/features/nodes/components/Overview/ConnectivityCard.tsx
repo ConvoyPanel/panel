@@ -49,8 +49,6 @@ import StatusDot from '@/components/ui/Status/StatusDot.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const labels: Record<ConnectivityPath, string> = {
-    // The agent forwards every Proxmox call to the API on its own node.
-    proxmox: 'Agent to Proxmox',
     agent_to_panel: 'Agent to panel',
     panel_to_agent: 'Panel to agent',
     console: 'Console',
@@ -58,7 +56,6 @@ const labels: Record<ConnectivityPath, string> = {
 
 /** Top to bottom in the diagram, and the order of the list under it. */
 const order: ConnectivityPath[] = [
-    'proxmox',
     'panel_to_agent',
     'agent_to_panel',
     'console',
@@ -74,7 +71,7 @@ const states: Record<ConnectivityState, string> = {
 
 type Editor = 'agent_url' | 'panel_url' | 'relay'
 
-const editorFor: Partial<Record<ConnectivityPath, Editor>> = {
+const editorFor: Record<ConnectivityPath, Editor> = {
     agent_to_panel: 'panel_url',
     panel_to_agent: 'agent_url',
     console: 'relay',
@@ -283,8 +280,8 @@ const Caption = ({
     </div>
 )
 
-/** The height of the three lines between panel and node, which sets the row's. */
-const LANES = 126
+/** The height of the two lines between panel and node. */
+const LANES = 78
 
 /**
  * The console's path, which does not go through the panel: up from the
@@ -302,10 +299,13 @@ const ConsoleRoute = ({
     relayName: string | null
     labelClassName?: string
 }) => {
-    const { browser, node, relay, relayGhost } = standingScenes
+    const { browser, panel, node, relay, relayGhost } = standingScenes
     const failed = row.state === 'failed'
     const relayed = relayName !== null
     const half = (px: number) => `calc(var(--art) * ${Math.round(px / 2)}px)`
+    const tallest = Math.round(
+        Math.max(browser.height, panel.height, node.height)
+    )
 
     return (
         <div
@@ -316,9 +316,10 @@ const ConsoleRoute = ({
             style={{
                 marginLeft: half(browser.width),
                 marginRight: half(node.width),
-                // Down through the row gap and the space over the art, which
-                // is shorter than the lines beside it, to 4px short of it.
-                marginBottom: `calc((var(--art) * ${Math.round(browser.height)}px - ${LANES}px) / 2 - 8px)`,
+                // Down through the row gap and the space over the browser,
+                // which is centred in a row as tall as its tallest art or the
+                // lines, to 4px short of it.
+                marginBottom: `calc((var(--art) * ${Math.round(browser.height)}px - max(var(--art) * ${tallest}px, ${LANES}px)) / 2 - 8px)`,
                 // Clear of the first line's name, and of the relay when it
                 // sits on the line.
                 height: relayed
@@ -389,7 +390,7 @@ const columns = ['col-end-[-1]', 'col-end-[-3]', 'col-end-[-5]']
 const rows = ['row-start-1', 'row-start-2', 'row-start-3']
 
 /**
- * Browser, panel and node in a row. The panel's three paths to the node are
+ * Browser, panel and node in a row. The panel's two paths to the node are
  * the arrows between them; the console's goes over the panel. A path the node
  * does not have is not drawn, nor the browser when there is no console.
  *
@@ -465,26 +466,22 @@ const Diagram = ({ connectivity }: { connectivity: NodeConnectivity }) => {
                     rows[top - 1]
                 )}
             >
-                {(['proxmox', 'panel_to_agent', 'agent_to_panel'] as const).map(
-                    path => {
-                        const row = find(path)
+                {(['panel_to_agent', 'agent_to_panel'] as const).map(path => {
+                    const row = find(path)
 
-                        return (
-                            row && (
-                                <PathLine
-                                    key={path}
-                                    row={row}
-                                    to={
-                                        path === 'agent_to_panel'
-                                            ? 'left'
-                                            : 'right'
-                                    }
-                                    labelClassName={labelClassName}
-                                />
-                            )
+                    return (
+                        row && (
+                            <PathLine
+                                key={path}
+                                row={row}
+                                to={
+                                    path === 'agent_to_panel' ? 'left' : 'right'
+                                }
+                                labelClassName={labelClassName}
+                            />
                         )
-                    }
-                )}
+                    )
+                })}
             </div>
         </div>
     )
@@ -497,7 +494,6 @@ const PathRow = ({
     row: ConnectivityRow
     onEdit: (editor: Editor) => void
 }) => {
-    const editor = editorFor[row.path]
     // The diagram shows a working path as a closed lock; the list only speaks
     // up when there is something to say.
     const note = row.detail ?? (row.state === 'ok' ? null : states[row.state])
@@ -534,19 +530,15 @@ const PathRow = ({
                     </p>
                 )}
             </div>
-            {/* The agent-to-Proxmox address is fixed on the node, so there is
-                nothing to change there. */}
-            {editor && (
-                <Button
-                    variant={'ghost'}
-                    size={'sm'}
-                    type={'button'}
-                    className={'-my-1'}
-                    onClick={() => onEdit(editor)}
-                >
-                    Change
-                </Button>
-            )}
+            <Button
+                variant={'ghost'}
+                size={'sm'}
+                type={'button'}
+                className={'-my-1'}
+                onClick={() => onEdit(editorFor[row.path])}
+            >
+                Change
+            </Button>
         </CardRow>
     )
 }
@@ -751,8 +743,7 @@ const ConnectivityCard = ({
                             .map(path =>
                                 connectivity.rows.find(row => row.path === path)
                             )
-                            // Without an agent the other three paths do not
-                            // exist.
+                            // Without an agent there are no paths.
                             .filter(row => row !== undefined)
                             .filter(row => row.state !== 'off')
                             .map(row => (

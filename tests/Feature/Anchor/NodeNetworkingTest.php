@@ -395,7 +395,7 @@ describe('connectivity card', function () {
             ->assertOk()
             ->json('data.rows'))->keyBy('path');
 
-        expect($rows->keys()->all())->toBe(['proxmox', 'agent_to_panel', 'panel_to_agent', 'console'])
+        expect($rows->keys()->all())->toBe(['agent_to_panel', 'panel_to_agent', 'console'])
             ->and($rows['agent_to_panel']['state'])->toBe('ok')
             ->and($rows['panel_to_agent'])->toMatchArray([
                 'state' => 'ok',
@@ -438,14 +438,12 @@ describe('connectivity card', function () {
         Http::fake(['*' => Http::response(['mode' => 'agent'])]);
         $node = remoteConfigAgent(['should_verify_tls' => false], [AnchorProtocol::TLS_CAPABILITY]);
 
-        $rows = collect($this->actingAs(admin())
+        $row = collect($this->actingAs(admin())
             ->getJson("/api/admin/nodes/{$node->id}/connectivity")
-            ->json('data.rows'))->keyBy('path');
+            ->json('data.rows'))->firstWhere('path', 'panel_to_agent');
 
-        expect($rows['panel_to_agent']['unverified'])->toBeTrue()
-            ->and($rows['panel_to_agent']['detail'])->toBe('The certificate isn’t verified.')
-            // The agent pins the node's certificate on its own call to Proxmox.
-            ->and($rows['proxmox']['unverified'])->toBeFalse();
+        expect($row['unverified'])->toBeTrue()
+            ->and($row['detail'])->toBe('The certificate isn’t verified.');
     });
 
     it('turns the agent paths off for a node without one', function () {
