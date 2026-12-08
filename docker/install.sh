@@ -70,12 +70,15 @@ for port in 80 443; do
     fi
 done
 
+# Under `curl | bash` stdin is the script itself, so the question goes to the
+# terminal. /dev/tty only opens when there is one, which cron and CI lack.
 prompt_for() {
     local var="$1" flag="$2" message="$3" value=""
     [[ -n "${!var}" ]] && return 0
     (( ASSUME_YES )) && die "$message (pass $flag when using --yes)."
-    [[ -t 0 ]] || die "$message (no terminal available; pass $flag instead)."
-    read -rp "$message: " value
+    { exec 3</dev/tty; } 2>/dev/null || die "$message (no terminal available; pass $flag instead)."
+    read -rp "$message: " value <&3
+    exec 3<&-
     [[ -n "$value" ]] || die "a value is required."
     printf -v "$var" '%s' "$value"
 }
