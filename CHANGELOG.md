@@ -7,8 +7,21 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.1
+
 The rewritten panel: a new frontend, PostgreSQL instead of MySQL, Anchor instead of Coterm, and a container install.
 It comes after 5.x, the transitional release of the 4.x panel.
+
+This is an alpha. Use it for test installs and to rehearse the upgrade from 5.x on a copy of your data, and keep
+production panels on 5.x. The installer only picks up full releases by default, so name this one:
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- --version 6.0.0-alpha.1
+```
+
+To rehearse the upgrade, set `CONVOY_VERSION=6.0.0-alpha.1` in `/opt/convoy/.env` instead of `6`, which has no
+release yet. Proxmox hosts need Anchor v0.1.0-alpha.2 or later from `apt.convoypanel.com`, and the bundled relay runs
+that version.
 
 ### Upgrading
 
