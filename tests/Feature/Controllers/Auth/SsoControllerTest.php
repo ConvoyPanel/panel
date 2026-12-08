@@ -58,3 +58,14 @@ it('rejects a signed link referencing an unknown user', function () {
     $this->get(ssoLink($ghost))->assertStatus(401);
     $this->assertGuest();
 });
+
+it('replaces the session of whoever is already signed in', function () {
+    $admin = User::factory()->create();
+    $user = User::factory()->create();
+
+    $this->actingAs($admin)
+        ->get(ssoLink($user))
+        ->assertRedirect(route('index'));
+
+    $this->assertAuthenticatedAs($user);
+});

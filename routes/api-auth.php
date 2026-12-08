@@ -38,14 +38,19 @@ Route::middleware('throttle:'.config('fortify.limiters.login'))->group(function 
     Route::post('/invite/{token}/passkey', [Auth\InviteController::class, 'storePasskey']);
 });
 
-Route::middleware('guest')->group(function () {
-    // Single sign-on deep link (minted by Admin\UserController::getSSOToken). The `signed`
-    // middleware verifies the HMAC + expiry; the controller enforces single use. Named so
-    // `URL::temporarySignedRoute('auth.sso.consume', …)` can address it.
-    Route::get('/sso/{uuid}', [Auth\SsoController::class, 'consume'])
-        ->middleware('signed')
-        ->name('auth.sso.consume');
+/*
+ | Single sign-on deep link (minted by Admin\UserController::getSSOToken). The `signed`
+ | middleware verifies the HMAC + expiry; the controller enforces single use. Named so
+ | `URL::temporarySignedRoute('auth.sso.consume', …)` can address it. Outside the guest group
+ | on purpose: an admin using "Sign in as" opens it while signed in, and `guest` would bounce
+ | them to the dashboard still signed in as themselves. The link replaces whatever session the
+ | browser has.
+ */
+Route::get('/sso/{uuid}', [Auth\SsoController::class, 'consume'])
+    ->middleware('signed')
+    ->name('auth.sso.consume');
 
+Route::middleware('guest')->group(function () {
     $loginLimiter = config('fortify.limiters.login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:'.$loginLimiter);

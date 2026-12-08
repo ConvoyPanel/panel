@@ -35,9 +35,16 @@ class SsoController
             throw new UnauthorizedHttpException('', 'The single sign-on link references an unknown user.');
         }
 
+        // Whoever is signed in on this browser (usually the admin who minted the link) is signed
+        // out first, so nothing of their session carries over into the user's.
+        if (Auth::check()) {
+            Auth::logout();
+        }
+        $request->session()->invalidate();
+
         Auth::loginUsingId($user->id);
 
-        $request->session()->regenerate();
+        $request->session()->regenerateToken();
 
         // Audit trail: SSO bypasses password/2FA, so record every successful consumption.
         Log::channel(config('sso.audit_channel'))->info('SSO deep link consumed', [
