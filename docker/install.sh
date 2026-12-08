@@ -71,6 +71,62 @@ for port in 80 443; do
     fi
 done
 
+# The newest published release whose tag starts with PREFIX (v6. or v6.1.),
+# skipping drafts, and prereleases unless the second argument is "prereleases".
+newest_release() {
+    local prefix="$1" prereleases="${2:-}" releases
+    releases="$(curl -fsSL -H 'Accept: application/vnd.github+json' \
+        "https://api.github.com/repos/$CONVOY_GITHUB_REPO/releases?per_page=100")" \
+        || die "couldn't list Convoy's releases on GitHub. Check that this host can reach api.github.com, or pass an exact --version such as 6.0.1."
+    printf '%s\n' "$releases" \
+        | { grep -oE '"(tag_name|draft|prerelease)": *("[^"]*"|true|false)' || true; } \
+        | awk -v prefix="$prefix" -v prereleases="$prereleases" '
+            /"tag_name"/   { tag = $0; sub(/^"tag_name": *"/, "", tag); sub(/"$/, "", tag); seen = 0; skip = 0; next }
+            /"draft"/      { seen++; if ($0 ~ /true/) skip = 1 }
+            /"prerelease"/ { seen++; if ($0 ~ /true/ && prereleases == "") skip = 1 }
+            seen == 2 && tag != "" { if (!skip && index(tag, prefix) == 1) print tag; tag = "" }
+        ' \
+        | sort -V | tail -1
+}
+
+# The compose file and the image have to come from the same release, so the
+# version is resolved to a git tag for the files and an image tag for .env.
+# `6` follows the newest 6.x release, so `convoy upgrade` picks up fixes but
+# never turns into a major upgrade on its own. `latest` means the same here:
+# it's never written to .env.
+# This runs before the prompts and the Docker install, so a version that
+# doesn't exist fails before anything is asked or installed.
+version="${CONVOY_VERSION#v}"
+prefix=""
+case "$version" in
+    latest|6)
+        prefix=v6.
+        ref="$(newest_release "$prefix")"
+        image_tag=6 ;;
+    main)
+        # The main branch as it stands: unreleased, rebuilt on every push.
+        ref=main
+        image_tag=main ;;
+    6.[0-9]*.[0-9]*)
+        ref="v$version"
+        image_tag="$version" ;;
+    6.[0-9]*)
+        prefix="v$version."
+        ref="$(newest_release "$prefix")"
+        image_tag="$version" ;;
+    *)
+        die "$CONVOY_VERSION isn't a Convoy 6 version. Use --version 6 for the newest release, or an exact one such as --version 6.0.1." ;;
+esac
+# Until 6 has a stable release, the default finds nothing. Name the newest
+# alpha or beta rather than leave the operator guessing at a version.
+if [[ -z "$ref" && -n "$prefix" ]]; then
+    prerelease="$(newest_release "$prefix" prereleases)"
+    [[ -z "$prerelease" ]] || die "Convoy $version has no stable release yet. To install the newest test release, pass --version ${prerelease#v}."
+fi
+[[ -n "$ref" ]] || die "couldn't find a published Convoy $version release. Pass --version with an exact release (for example --version 6.0.1)."
+curl -fsSL -o /dev/null "$CONVOY_REPO/$ref/compose.yml" 2>/dev/null \
+    || die "there's no Convoy release $version. See https://github.com/$CONVOY_GITHUB_REPO/releases for the versions there are."
+
 # Under `curl | bash` stdin is the script itself, so the question goes to the
 # terminal. /dev/tty only opens when there is one, which cron and CI lack.
 prompt_for() {
@@ -111,47 +167,6 @@ systemctl enable --now docker >/dev/null 2>&1 || true
 ##########################################################################
 info "writing $CONVOY_DIR"
 mkdir -p "$CONVOY_DIR"
-
-# The newest published release whose tag starts with PREFIX (v6. or v6.1.),
-# skipping drafts and prereleases.
-newest_release() {
-    local prefix="$1"
-    curl -fsSL -H 'Accept: application/vnd.github+json' \
-        "https://api.github.com/repos/$CONVOY_GITHUB_REPO/releases?per_page=100" 2>/dev/null \
-        | grep -oE '"(tag_name|draft|prerelease)": *("[^"]*"|true|false)' \
-        | awk -v prefix="$prefix" '
-            /"tag_name"/   { tag = $0; sub(/^"tag_name": *"/, "", tag); sub(/"$/, "", tag); seen = 0; skip = 0; next }
-            /"draft"/      { seen++; if ($0 ~ /true/) skip = 1 }
-            /"prerelease"/ { seen++; if ($0 ~ /true/) skip = 1 }
-            seen == 2 && tag != "" { if (!skip && index(tag, prefix) == 1) print tag; tag = "" }
-        ' \
-        | sort -V | tail -1
-}
-
-# The compose file and the image have to come from the same release, so the
-# version is resolved to a git tag for the files and an image tag for .env.
-# `6` follows the newest 6.x release, so `convoy upgrade` picks up fixes but
-# never turns into a major upgrade on its own. `latest` means the same here:
-# it's never written to .env.
-version="${CONVOY_VERSION#v}"
-case "$version" in
-    latest|6)
-        ref="$(newest_release v6.)"
-        image_tag=6 ;;
-    main)
-        # The main branch as it stands: unreleased, rebuilt on every push.
-        ref=main
-        image_tag=main ;;
-    6.[0-9]*.[0-9]*)
-        ref="v$version"
-        image_tag="$version" ;;
-    6.[0-9]*)
-        ref="$(newest_release "v$version.")"
-        image_tag="$version" ;;
-    *)
-        die "$CONVOY_VERSION isn't a Convoy 6 version. Use --version 6 for the newest release, or an exact one such as --version 6.0.1." ;;
-esac
-[[ -n "$ref" ]] || die "couldn't find a published Convoy $version release. Pass --version with an exact release (for example --version 6.0.1)."
 
 curl -fsSL "$CONVOY_REPO/$ref/compose.yml" -o "$CONVOY_DIR/compose.yml" \
     || die "could not download compose.yml for $ref."
