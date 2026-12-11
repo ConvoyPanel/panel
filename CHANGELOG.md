@@ -83,6 +83,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   block.** The edit was refused if the block had addresses assigned, and otherwise deleted its free addresses. The same
   address in another form now leaves the block as it is. Creating or editing a block with a base IP that isn't an
   address answers with a validation error instead of a server error.
+- **Saving the Superadmin role always failed, even with nothing changed.** Its permissions were compared with the
+  empty list it stores instead of the full list the panel shows for it.
 
 ### Added
 
