@@ -19,6 +19,7 @@ class ServerBuildService
         private ProxmoxServerClient $serverClient,
         private ProxmoxResourceClient $resourceClient,
         private ProxmoxActivityClient $activityClient,
+        private ServerNetworkService $networkService,
     ) {}
 
     /**
@@ -44,7 +45,11 @@ class ServerBuildService
      */
     public function build(Server $server, ImageVersion $version, array $volids): string
     {
-        return $this->serverClient->setServer($server)->create($version, $volids);
+        return $this->serverClient->setServer($server)->create(
+            $version,
+            $volids,
+            $this->networkService->initialNetworkDevice($server),
+        );
     }
 
     /**

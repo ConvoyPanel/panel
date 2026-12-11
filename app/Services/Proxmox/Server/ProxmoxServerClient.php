@@ -3,6 +3,7 @@
 namespace App\Services\Proxmox\Server;
 
 use App\Data\Image\ImageDiskData;
+use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Image\ImageDiskRole;
 use App\Enums\Node\Access\RealmType;
@@ -57,12 +58,13 @@ class ProxmoxServerClient extends ProxmoxClient
      * becomes a real machine.
      *
      * @param  array<string, string>  $volids  Import sources on the node, keyed by disk role.
+     * @param  ?NetworkDeviceData  $networkDevice  The guest's NIC. Without one the guest has no network.
      * @return string Job UPID
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function create(ImageVersion $version, array $volids): string
+    public function create(ImageVersion $version, array $volids, ?NetworkDeviceData $networkDevice = null): string
     {
         $server = $this->getServer();
         $definition = $version->definition;
@@ -123,6 +125,11 @@ class ProxmoxServerClient extends ProxmoxClient
         // catalogue carries `tpm` as hardware and ships no `tpmstate0` disk.
         if (filled($tpm = $hardware['tpm'] ?? null)) {
             $payload['tpmstate0'] = "{$storage}:0,version={$tpm}";
+        }
+
+        if ($networkDevice instanceof NetworkDeviceData) {
+            [$deviceId, $deviceConfig] = $networkDevice->toProxmoxString();
+            $payload[$deviceId] = $deviceConfig;
         }
 
         if (filled($cloudinitSlot = $hardware['cloudinit_slot'] ?? 'ide2')) {

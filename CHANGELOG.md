@@ -13,6 +13,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
   throttled, so the meter now reads full.
+- **Servers built from an image had no network.** The guest was created without a NIC, so `net0` and `ipconfig0` were
+  never written and it booted with no network. It is now created with a VirtIO NIC on the server's bridge, with the
+  VLAN tag and MAC address the network sync would set.
 
 ## v6.0.0-alpha.2
 

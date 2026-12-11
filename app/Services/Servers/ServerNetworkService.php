@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Enums\Network\AddressState;
+use App\Enums\Server\NetworkDeviceModel;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Models\Address;
@@ -46,9 +47,46 @@ class ServerNetworkService
     }
 
     /**
-     * @throws RequestException
+     * The NIC a guest is created with.
+     *
+     * A clone inherited `net0` from its template. A guest built from an image
+     * is assembled from arguments, so it has no NIC unless the create call
+     * passes one, and syncSettings() only corrects NICs that already exist.
+     * This is the device that sync would converge on, so the configure step
+     * that follows the build has nothing left to change.
+     *
+     * Null when the server has no network interface and no address that
+     * leads to one: there is no bridge to attach it to.
      */
-    private function syncNetworkDeviceConfig(Server $server): void
+    public function initialNetworkDevice(Server $server): ?NetworkDeviceData
+    {
+        ['macAddress' => $macAddress, 'bridge' => $bridge, 'vlanTag' => $vlanTag] = $this->desiredDeviceSettings($server);
+
+        if ($bridge === null) {
+            return null;
+        }
+
+        return new NetworkDeviceData(
+            id: 0,
+            model: NetworkDeviceModel::VIRTIO,
+            macAddress: $macAddress,
+            bridge: $bridge,
+            vlanTag: $vlanTag,
+            isFirewallEnabled: true,
+            rateLimit: null,
+            packetQueueCount: null,
+            mtu: null,
+            isLinkDown: null,
+            vlanTrunks: null,
+        );
+    }
+
+    /**
+     * MAC, bridge and VLAN tag the server's NICs should have.
+     *
+     * @return array{macAddress: ?string, bridge: ?string, hasDesiredVlanTag: bool, vlanTag: ?int}
+     */
+    private function desiredDeviceSettings(Server $server): array
     {
         $primaryAddresses = $this->getPrimaryAddresses($server);
 
@@ -62,11 +100,28 @@ class ServerNetworkService
             ? $server->networkInterface
             : (($ipv4Interface instanceof NetworkInterface ? $ipv4Interface : null)
                 ?? ($ipv6Interface instanceof NetworkInterface ? $ipv6Interface : null));
-        $bridge = $networkInterface?->name;
-        $hasDesiredVlanTag = $networkInterface instanceof NetworkInterface;
-        $vlanTag = $networkInterface?->is_vlan_aware
-            ? ($server->vlan_tag ?? $networkInterface->vlan_tag)
-            : null;
+
+        return [
+            'macAddress' => $macAddress,
+            'bridge' => $networkInterface?->name,
+            'hasDesiredVlanTag' => $networkInterface instanceof NetworkInterface,
+            'vlanTag' => $networkInterface?->is_vlan_aware
+                ? ($server->vlan_tag ?? $networkInterface->vlan_tag)
+                : null,
+        ];
+    }
+
+    /**
+     * @throws RequestException
+     */
+    private function syncNetworkDeviceConfig(Server $server): void
+    {
+        [
+            'macAddress' => $macAddress,
+            'bridge' => $bridge,
+            'hasDesiredVlanTag' => $hasDesiredVlanTag,
+            'vlanTag' => $vlanTag,
+        ] = $this->desiredDeviceSettings($server);
 
         $config = $this->configClient->setServer($server)->getConfig();
 
