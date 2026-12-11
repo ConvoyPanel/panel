@@ -1,9 +1,14 @@
 <?php
 
 use App\Enums\Image\ImageDiskRole;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
+use App\Models\NetworkInterface;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\ServerBuildService;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -236,4 +241,105 @@ it('gives a guest no tpmstate when the profile does not ask for one', function (
         ->create($version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
 
     expect($payload)->not->toHaveKey('tpmstate0');
+});
+
+/**
+ * A clone inherited `net0` from its template, so the panel only ever corrected
+ * a NIC that was already there. An imported guest has only what the create
+ * call gives it, and the configure step's network sync has no NIC to correct.
+ * Without these the guest is built, boots, and has no network.
+ */
+it('creates the guest with a NIC on the server\'s bridge', function () {
+    [, $node, $server] = createServerModel();
+    $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1']);
+    $server->update(['network_interface_id' => $interface->id]);
+    $version = makeImageVersion();
+
+    $payload = capturedCreatePayload(fn () => app(ServerBuildService::class)
+        ->build($server, $version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
+
+    expect($payload['net0'])->toBe('virtio,bridge=vmbr1,firewall=1');
+});
+
+it('tags the NIC the way the network sync would on a VLAN-aware bridge', function () {
+    [, $node, $server] = createServerModel();
+    $interface = NetworkInterface::create([
+        'node_id' => $node->id,
+        'name' => 'vmbr1',
+        'is_vlan_aware' => true,
+        'vlan_tag' => 42,
+    ]);
+    $server->update(['network_interface_id' => $interface->id, 'vlan_tag' => 123]);
+    $version = makeImageVersion();
+
+    $payload = capturedCreatePayload(fn () => app(ServerBuildService::class)
+        ->build($server, $version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
+
+    expect($payload['net0'])->toBe('virtio,bridge=vmbr1,tag=123,firewall=1');
+});
+
+it('puts the NIC on the bridge of the address\'s pool, with its MAC', function () {
+    [, $node, $server] = createServerModel();
+    $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
+    $group = AddressBlockGroup::factory()->create();
+    $group->networkInterfaces()->attach($interface);
+    $block = AddressBlock::factory()->create([
+        'address_block_group_id' => $group->id,
+        'mac_address' => 'BC:24:11:87:BF:59',
+    ]);
+    Address::factory()->create(['address_block_id' => $block->id, 'server_id' => $server->id]);
+    $version = makeImageVersion();
+
+    $payload = capturedCreatePayload(fn () => app(ServerBuildService::class)
+        ->build($server, $version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
+
+    expect($payload['net0'])->toBe('virtio=BC:24:11:87:BF:59,bridge=vmbr0,firewall=1');
+});
+
+it('creates no NIC when the server has no bridge to attach one to', function () {
+    [, , $server] = createServerModel();
+    $version = makeImageVersion();
+
+    $payload = capturedCreatePayload(fn () => app(ServerBuildService::class)
+        ->build($server, $version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
+
+    expect($payload)->not->toHaveKey('net0');
+});
+
+/*
+ * Without `purge` a destroyed guest's VMID stays in the backup jobs, replication jobs and HA
+ * resources that named it, and the next guest given that VMID inherits them.
+ */
+it('purges a deleted guest\'s VMID from Proxmox\'s jobs, through the query string', function () {
+    [, , $server] = createServerModel();
+    Http::fake(['*' => Http::response(['data' => 'UPID:destroy'], 200)]);
+
+    app(ProxmoxServerClient::class)->setServer($server)->delete();
+
+    Http::assertSent(function ($request) use ($server) {
+        expect($request->method())->toBe('DELETE')
+            ->and($request->url())->toEndWith("/qemu/{$server->vmid}?purge=1")
+            ->and($request->body())->toBe('');
+
+        return true;
+    });
+});
+
+/*
+ * A disk named for the guest's VMID that its config doesn't list, such as one a failed disk
+ * operation left behind, outlived the guest and kept taking up space.
+ */
+it('destroys a deleted server\'s unreferenced disks when asked', function () {
+    [, , $server] = createServerModel();
+    Http::fake(['*' => Http::response(['data' => 'UPID:destroy'], 200)]);
+
+    app(ProxmoxServerClient::class)->setServer($server)->delete(destroyUnreferencedDisks: true);
+
+    Http::assertSent(function ($request) use ($server) {
+        expect($request->method())->toBe('DELETE')
+            ->and($request->url())->toEndWith("/qemu/{$server->vmid}?purge=1&destroy-unreferenced-disks=1")
+            ->and($request->body())->toBe('');
+
+        return true;
+    });
 });

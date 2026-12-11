@@ -19,6 +19,7 @@ class ServerBuildService
         private ProxmoxServerClient $serverClient,
         private ProxmoxResourceClient $resourceClient,
         private ProxmoxActivityClient $activityClient,
+        private ServerNetworkService $networkService,
     ) {}
 
     /**
@@ -31,9 +32,9 @@ class ServerBuildService
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function delete(Server $server): string
+    public function delete(Server $server, bool $destroyUnreferencedDisks = false): string
     {
-        return $this->serverClient->setServer($server)->delete();
+        return $this->serverClient->setServer($server)->delete($destroyUnreferencedDisks);
     }
 
     /**
@@ -44,7 +45,11 @@ class ServerBuildService
      */
     public function build(Server $server, ImageVersion $version, array $volids): string
     {
-        return $this->serverClient->setServer($server)->create($version, $volids);
+        return $this->serverClient->setServer($server)->create(
+            $version,
+            $volids,
+            $this->networkService->initialNetworkDevice($server),
+        );
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Images;
 use App\Models\Node;
 use App\Services\Anchor\AnchorSchemaService;
 use App\Services\Images\OsProfiles;
+use App\Support\Database\ColumnValue;
 use Illuminate\Http\Request;
 
 /**
@@ -20,9 +21,9 @@ class ImageSchemaController
 {
     public function __invoke(Request $request, AnchorSchemaService $schemas)
     {
-        $node = filled($nodeId = $request->query('node_id'))
-            ? Node::find($nodeId)
-            : null;
+        // One that isn't an ID names no node, like one that doesn't exist.
+        $nodeId = ColumnValue::bigint($request->query('node_id'));
+        $node = $nodeId !== null ? Node::find($nodeId) : null;
 
         return [
             // Whose rules these are, so the UI can say so rather than implying

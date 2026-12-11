@@ -23,3 +23,13 @@ jobs:
       # What `convoy support` removes before a bundle leaves the host.
       - name: Redaction fixtures
         run: tests/cli/redact.sh
+
+      # Whether `convoy artisan` gives the container a terminal exactly when
+      # it has one.
+      - name: Terminal handling
+        run: tests/cli/tty.sh
+
+      # How `convoy upgrade` waits for the panel, and what it says when the
+      # panel doesn't start.
+      - name: Upgrade
+        run: tests/cli/upgrade.sh

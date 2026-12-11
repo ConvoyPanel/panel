@@ -219,3 +219,10 @@ it('stops an outstanding invite from setting the password again', function () {
 
     expect(UserInvite::query()->count())->toBe(0);
 });
+
+it('emails a reset link however the address was capitalized', function () {
+    $this->postJson('/api/auth/password-reset', ['email' => 'Ada@Example.com'])
+        ->assertNoContent();
+
+    Notification::assertSentTo($this->user, PasswordResetRequested::class);
+});

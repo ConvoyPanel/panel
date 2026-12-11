@@ -28,6 +28,7 @@ namespace App\Console\Commands\User;
 use App\Exceptions\Model\DataValidationException;
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 
 use function Laravel\Prompts\confirm;
@@ -49,9 +50,22 @@ class MakeUserCommand extends Command
      */
     public function handle(): int
     {
-        $isRootAdmin = $this->isRootAdmin();
+        // Without a terminal the prompts can't ask, and an unanswered prompt
+        // either fails with a bare "Required." or, for the admin question,
+        // takes its default.
+        if (! $this->canPrompt() && ($missing = $this->missingOptions()) !== []) {
+            $this->components->error(sprintf(
+                'There\'s no terminal to ask in, so pass %s, or run this in a terminal.',
+                Arr::join(array_map(fn (string $option) => "--{$option}", $missing), ', ', ' and '),
+            ));
 
-        if ($isRootAdmin === null) {
+            return self::FAILURE;
+        }
+
+        $admin = $this->option('admin');
+        $isRootAdmin = $admin === null ? null : filter_var($admin, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+
+        if ($admin !== null && ($admin === '' || $isRootAdmin === null)) {
             $this->components->error('The --admin option must be a boolean value: true, false, 1, or 0.');
 
             return self::FAILURE;
@@ -61,7 +75,7 @@ class MakeUserCommand extends Command
             'email' => $this->option('email') ?? text(
                 label: 'Email Address',
                 required: true,
-                validate: fn (string $value) => $this->validationError('email', $value),
+                validate: fn (string $value) => $this->validationError('email', mb_strtolower(trim($value))),
             ),
             'name' => $this->option('name') ?? text(
                 label: 'Name',
@@ -72,8 +86,12 @@ class MakeUserCommand extends Command
                 label: 'Password',
                 required: true,
             ),
-            'is_root_admin' => $isRootAdmin,
         ];
+
+        $data['is_root_admin'] = $isRootAdmin ?? confirm('Is this user an administrator?', default: false);
+
+        // Lowercased before the unique check, which compares the stored, lowercase address.
+        $data['email'] = mb_strtolower(trim($data['email']));
 
         $validator = Validator::make($data, $this->rules());
 
@@ -110,19 +128,29 @@ class MakeUserCommand extends Command
         return self::SUCCESS;
     }
 
-    private function isRootAdmin(): ?bool
+    /**
+     * Whether the prompts can ask. Input is only non-interactive with
+     * --no-interaction, but `docker compose exec -T` gives the command no
+     * terminal either, and then the prompts don't ask: Laravel sets them up by
+     * the same rule. Tests answer prompts without a terminal.
+     */
+    private function canPrompt(): bool
     {
-        $admin = $this->option('admin');
+        return $this->input->isInteractive()
+            && ($this->laravel->runningUnitTests() || (defined('STDIN') && stream_isatty(STDIN)));
+    }
 
-        if ($admin === null) {
-            return confirm('Is this user an administrator?');
-        }
-
-        if ($admin === '') {
-            return null;
-        }
-
-        return filter_var($admin, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+    /**
+     * The options a run without a terminal leaves unanswered.
+     *
+     * @return list<string>
+     */
+    private function missingOptions(): array
+    {
+        return array_values(array_filter(
+            ['email', 'name', 'password', 'admin'],
+            fn (string $option) => $this->option($option) === null,
+        ));
     }
 
     /**

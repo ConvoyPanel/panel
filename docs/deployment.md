@@ -61,7 +61,7 @@ convoy logs web           follow the panel's logs
 convoy upgrade            back up, pull new images, restart, verify
 convoy backup             dump the database to /opt/convoy/backups
 convoy artisan <cmd>      run an Artisan command
-convoy shell              open a shell in the panel container
+convoy shell [svc] [cmd]  open a shell, or run a command, in a container (default: web)
 convoy horizon            queue worker status
 convoy support            send logs and diagnostics to the Convoy team
 ```

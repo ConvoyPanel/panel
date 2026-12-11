@@ -78,11 +78,10 @@ class SubuserService
 
     private function resolve(string $email): ?User
     {
-        // Case-insensitively: Fortify canonicalises usernames at login, so `Ada@x.test` and
-        // `ada@x.test` are one account and sharing with the other spelling must find it rather
-        // than colliding on the unique index.
+        // Emails are stored lowercase (see User::email()), so `Ada@x.test` finds `ada@x.test`
+        // rather than colliding with it on the unique index.
         return User::query()
-            ->whereRaw('LOWER(email) = ?', [Str::lower($email)])
+            ->where('email', Str::lower(trim($email)))
             ->first();
     }
 

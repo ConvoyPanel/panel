@@ -61,6 +61,62 @@ class ProxmoxResourceClient extends ProxmoxClient
         );
     }
 
+    /**
+     * Every VMID in use in the cluster, by VMs and containers alike: Proxmox
+     * numbers both from one sequence.
+     *
+     * @return list<int>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getGuestIds(): array
+    {
+        return array_values(array_unique(array_map(
+            fn (array $guest) => (int) $guest['vmid'],
+            $this->fetchGuests(),
+        )));
+    }
+
+    /**
+     * The cluster's resource entry for the VM or container with VMID, or null
+     * when there is none. Carries its `name`, its `node`, and its `lock` while
+     * it has one, such as `create` while it is being made.
+     *
+     * @return ?array<string, mixed>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getGuest(int $vmid): ?array
+    {
+        return Arr::first($this->fetchGuests(), fn (array $guest) => (int) $guest['vmid'] === $vmid);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function fetchGuests(): array
+    {
+        $response = $this->getHttpClient()
+            ->get('/api2/json/cluster/resources', ['type' => 'vm'])
+            ->json();
+
+        $resources = $this->getData($response);
+
+        if (! is_array($resources)) {
+            throw new \UnexpectedValueException('Proxmox answered the guest list with something other than a list.');
+        }
+
+        return array_values(array_filter(
+            $resources,
+            fn ($resource) => is_array($resource) && Arr::has($resource, 'vmid'),
+        ));
+    }
+
     /** @return array<int, array<string, mixed>> */
     private function fetchResources(): array
     {

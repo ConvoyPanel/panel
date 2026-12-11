@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Support\Facades\Http;
@@ -139,4 +142,34 @@ it('preserves existing NIC VLAN tags when no network interface is selected or in
         && $request->method() === 'POST'
         && isset($request['net0'])
         && str_contains($request['net0'], 'tag=42'));
+});
+
+/**
+ * Proxmox compares the old and new MAC as strings, so a NIC rewritten only to
+ * change their case is unplugged from the running guest and plugged back in.
+ */
+it('leaves a NIC alone when its MAC differs from the address block\'s only in case', function () {
+    Http::fake([
+        '*/qemu/*/config' => Http::response(serverConfigFixture([
+            'net0' => 'virtio=bc:24:11:87:bf:59,bridge=vmbr0,firewall=1',
+        ]), 200),
+        '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*' => Http::response(['data' => 'ok'], 200),
+    ]);
+
+    [, $node, $server] = createServerModel();
+    $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
+    $group = AddressBlockGroup::factory()->create();
+    $group->networkInterfaces()->attach($interface);
+    $block = AddressBlock::factory()->create([
+        'address_block_group_id' => $group->id,
+        'mac_address' => 'BC:24:11:87:BF:59',
+    ]);
+    Address::factory()->create(['address_block_id' => $block->id, 'server_id' => $server->id]);
+
+    app(ServerNetworkService::class)->syncSettings($server);
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config')
+        && $request->method() === 'POST'
+        && isset($request['net0']));
 });

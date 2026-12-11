@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
 class SsoController
@@ -29,7 +30,7 @@ class SsoController
             throw new UnauthorizedHttpException('', 'This single sign-on link has already been used or is invalid.');
         }
 
-        $user = User::where('uuid', '=', $uuid)->first();
+        $user = Str::isUuid($uuid) ? User::where('uuid', '=', $uuid)->first() : null;
 
         if (! $user instanceof User) {
             throw new UnauthorizedHttpException('', 'The single sign-on link references an unknown user.');

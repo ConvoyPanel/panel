@@ -9,13 +9,15 @@ class FiltersAddressBlockGroupWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
+        $value = SearchTerm::from($value);
+
         if ($value === '') {
             return;
         }
 
         $query->where(function (Builder $query) use ($value) {
-            $query->where('name', 'LIKE', "%$value%")
-                ->orWhere('description', 'LIKE', "%$value%");
+            $query->whereLike('name', "%{$value}%")
+                ->orWhereLike('description', "%{$value}%");
         });
     }
 }

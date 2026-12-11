@@ -44,3 +44,85 @@ for (const label of ['Backups', 'Backup storage', 'Monthly quota']) {
         expect(sent).toBeUndefined()
     })
 }
+
+// Usage is counted in bytes, so the field held something like 369.3149757385254
+// MiB. The form took whole MiB only and refused to save anything, and a save
+// wrote the usage it loaded back, dropping what was counted since.
+test('saves a change with usage untouched, and leaves usage out', async ({
+    page,
+}) => {
+    await openLimits(page)
+
+    let sent: Record<string, unknown> | undefined
+    await page.route('**/settings/build', async route => {
+        sent = route.request().postDataJSON()
+        await route.abort()
+    })
+
+    const usage = page.locator('input[name=bandwidthUsage]')
+    const form = page.locator('form').filter({ has: usage })
+    const cpu = form.locator('input[name=cpu]')
+    await cpu.fill(String(Number(await cpu.inputValue()) + 1))
+    await form.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect.poll(() => sent).toBeDefined()
+    expect(sent).not.toHaveProperty('bandwidth_usage')
+    await expect(usage).toHaveValue('369.31')
+})
+
+test('sends usage in bytes when it is edited', async ({ page }) => {
+    await openLimits(page)
+
+    let sent: Record<string, unknown> | undefined
+    await page.route('**/settings/build', async route => {
+        sent = route.request().postDataJSON()
+        await route.abort()
+    })
+
+    const usage = page.locator('input[name=bandwidthUsage]')
+    const form = page.locator('form').filter({ has: usage })
+    await usage.fill('12.5')
+    await form.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect.poll(() => sent).toBeDefined()
+    expect(sent?.bandwidth_usage).toBe(12.5 * 1024 * 1024)
+})
+
+// The API takes limits in bytes, so one needn't be a whole MiB. The form took
+// whole MiB only, so a limit like that stopped the page saving anything. The
+// limits are put in the server's response here: saving them through the API
+// would reach for a Proxmox node the suite doesn't have.
+test('saves limits that are not whole MiB, to the byte', async ({ page }) => {
+    const limit = 1_500_000_000
+
+    await page.route(
+        url => /\/api\/admin\/servers\/\d+$/.test(url.pathname),
+        async route => {
+            const response = await route.fetch()
+            const body = await response.json()
+            body.data.backupSizeLimit = limit
+            body.data.bandwidthLimit = limit
+            await route.fulfill({ response, json: body })
+        }
+    )
+
+    let sent: Record<string, unknown> | undefined
+    await page.route('**/settings/build', async route => {
+        sent = route.request().postDataJSON()
+        await route.abort()
+    })
+
+    await openLimits(page)
+
+    const cpu = page.locator('input[name=cpu]')
+    const form = page.locator('form').filter({ has: cpu })
+    await expect(form.locator('input[name=bandwidthLimit]')).toHaveValue(
+        String(limit / 1024 / 1024)
+    )
+    await cpu.fill(String(Number(await cpu.inputValue()) + 1))
+    await form.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect.poll(() => sent).toBeDefined()
+    expect(sent?.backup_size_limit).toBe(limit)
+    expect(sent?.bandwidth_limit).toBe(limit)
+})
