@@ -14,7 +14,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   ([#267](https://github.com/ConvoyPanel/panel/issues/267)).
 - Backup, snapshot and bandwidth limits in the admin area take whole numbers only, and a field holding only spaces
   counts as blank, which means no limit. Previously a space saved a limit of 0, and a bandwidth limit under 1 MiB was
-  saved as 0.
+  saved as 0 ([#267](https://github.com/ConvoyPanel/panel/issues/267), in part).
 
 ## v5.0.0
 
