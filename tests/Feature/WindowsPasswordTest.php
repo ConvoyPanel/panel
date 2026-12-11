@@ -35,23 +35,25 @@ function changePassword(User $user, string $serverUuid, string $password)
     ]);
 }
 
-it('rejects a password Proxmox would break on a Windows server', function (string $password) {
+it('rejects a password Proxmox would break on a Windows server', function (string $password, string $error) {
     fakeProxmoxOsType('win11');
 
     [$user, $_, $_, $server] = createServerModel();
 
     changePassword($user, $server->uuid, $password)
         ->assertUnprocessable()
-        ->assertJsonValidationErrors([
-            'password' => 'On Windows, the password must start with a letter or number and can\'t contain a colon.',
-        ]);
+        ->assertJsonValidationErrors(['password' => $error]);
 
     Http::assertNotSent(fn (Request $request) => $request->method() === 'POST');
 })->with([
-    'leading symbol' => '!Secret123',
-    'leading at sign' => '@Secret123',
-    'colon and space' => 'Secret1! abc: def',
-    'trailing colon' => 'Secret1!abc:',
+    'leading exclamation mark' => ['!Secret123', "On Windows, the password can't start with !."],
+    'leading at sign' => ['@Secret123', "On Windows, the password can't start with @."],
+    'symbol after leading spaces' => ['  *Secret12', "On Windows, the password can't start with *."],
+    'leading dash and space' => ['- Secret12!', "On Windows, the password can't start with - and a space."],
+    'merge key before a comment' => ['<< #Secret1', "On Windows, the password can't start with << and a space."],
+    'colon and space' => ['Secret1! abc: def', "On Windows, the password can't have a colon before a space or at the end."],
+    'trailing colon' => ['Secret1!abc:', "On Windows, the password can't have a colon before a space or at the end."],
+    'delete character' => ["Secret1!\x7Fabc", "On Windows, the password can't contain the delete character."],
 ]);
 
 it('takes the same password on a Linux server', function () {
@@ -62,15 +64,23 @@ it('takes the same password on a Linux server', function () {
     changePassword($user, $server->uuid, '!Secret123')->assertNoContent();
 });
 
-it('asks Proxmox nothing about a password that is safe everywhere', function () {
+it('asks Proxmox nothing about a password that is safe everywhere', function (string $password) {
     fakeProxmoxOsType('win11');
 
     [$user, $_, $_, $server] = createServerModel();
 
-    changePassword($user, $server->uuid, 'Secret1!abc')->assertNoContent();
+    changePassword($user, $server->uuid, $password)->assertNoContent();
 
     Http::assertNotSent(fn (Request $request) => $request->method() === 'GET');
-});
+})->with([
+    'letters first' => 'Secret1!abc',
+    'leading hash' => '#Secret1a',
+    'leading dollar sign' => '$Secret1a',
+    'leading caret' => '^Secret1a',
+    'leading dash' => '-Secret1!',
+    'colon between characters' => 'Secret1!a:b',
+    'hash after a space' => 'Secret1! #abc',
+]);
 
 it('rejects it when reinstalling from a Windows template', function () {
     fakeProxmoxOsType('win11');
