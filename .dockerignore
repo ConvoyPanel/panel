@@ -28,7 +28,6 @@ resources/scripts/types/typescript-transformer-manifest.json
 # Local state that must not leak into a distributed image.
 .env
 .env.backup
-.env.ci
 storage/logs/*
 storage/framework/cache/data/*
 storage/framework/sessions/*

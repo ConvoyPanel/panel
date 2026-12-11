@@ -82,7 +82,7 @@ class AdminRoleFormRequest extends BaseApiRequest
                 // Something has to stay recognisable when a custom role goes wrong.
                 if ($role instanceof AdminRole
                     && $role->is_system
-                    && $this->array('permissions') !== $role->permissions) {
+                    && ! $this->keepsPermissionsOf($role)) {
                     $validator->errors()->add(
                         'permissions',
                         'A built-in role\'s permissions cannot be changed. Duplicate it instead.',
@@ -90,5 +90,23 @@ class AdminRoleFormRequest extends BaseApiRequest
                 }
             },
         ];
+    }
+
+    /**
+     * Whether the request sends back the permissions the API reports for the role, in any order.
+     *
+     * Compared with {@see AdminRole::grantedPermissions()} rather than the stored column: the
+     * superadmin stores an empty list and reports the whole catalog, so the edit dialog always
+     * sends back every permission for it.
+     */
+    private function keepsPermissionsOf(AdminRole $role): bool
+    {
+        $requested = array_unique(array_filter($this->array('permissions'), 'is_string'));
+        $granted = array_map(fn (AdminPermission $p) => $p->value, $role->grantedPermissions());
+
+        sort($requested);
+        sort($granted);
+
+        return $requested === $granted;
     }
 }

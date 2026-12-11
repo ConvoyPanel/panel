@@ -68,6 +68,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **When a migration stopped an upgrade, `convoy upgrade` waited five minutes for the panel, then only said to check
   the logs.** It now gives up as soon as the panel keeps restarting, and prints the error the panel logged, such as
   the migration's reason, with how to reach the database while the panel is down.
+- **Saving the Superadmin role always failed, even with nothing changed.** Its permissions were compared with the
+  empty list it stores instead of the full list the panel shows for it.
 
 ### Added
 

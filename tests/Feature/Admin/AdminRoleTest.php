@@ -166,6 +166,57 @@ it('refuses to rewrite a built-in role\'s permissions', function () {
         ->assertJsonValidationErrorFor('permissions');
 });
 
+describe('the superadmin role', function () {
+    it('can be renamed by sending back the permissions the API reports', function () {
+        $role = AdminRole::superadmin();
+
+        // It stores no permissions but reports the whole catalog, which is what the edit dialog
+        // sends back.
+        $reported = $this->actingAs(admin())
+            ->getJson("/api/admin/admin-roles/{$role->uuid}")
+            ->assertOk()
+            ->json('data.permissions');
+
+        expect($reported)->toHaveCount(count(AdminPermission::cases()));
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/admin-roles/{$role->uuid}", [
+                'name' => 'Owner',
+                'description' => $role->description,
+                'permissions' => array_reverse($reported),
+            ])
+            ->assertSuccessful()
+            ->assertJsonPath('data.name', 'Owner');
+
+        $role->refresh();
+
+        expect($role->name)->toBe('Owner')
+            ->and($role->permissions)->toBe([])
+            ->and($role->is_superadmin)->toBeTrue();
+    });
+
+    it('still refuses a change to its permissions', function () {
+        $role = AdminRole::superadmin();
+        $fewer = array_values(array_filter(
+            AdminPermission::values(),
+            fn (string $p) => $p !== AdminPermission::TOKENS_MANAGE->value,
+        ));
+
+        foreach ([$fewer, []] as $permissions) {
+            $this->actingAs(admin())
+                ->putJson("/api/admin/admin-roles/{$role->uuid}", [
+                    'name' => 'Owner',
+                    'description' => $role->description,
+                    'permissions' => $permissions,
+                ])
+                ->assertStatus(422)
+                ->assertJsonValidationErrorFor('permissions');
+        }
+
+        expect($role->fresh()->name)->toBe(AdminRole::SUPERADMIN);
+    });
+});
+
 it('lets an operator clone a built-in role and edit the copy', function () {
     $support = AdminRole::query()->where('name', 'Support')->firstOrFail();
 
