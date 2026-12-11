@@ -69,9 +69,12 @@ const PasswordChangeDialog = () => {
             setOpen(false)
             toast.add({ title: 'Password updated', type: 'success' })
         } catch (error) {
-            handleFormErrors(error, form.setError)
-
-            throw error
+            if (!handleFormErrors(error, form.setError)) {
+                toast.add({
+                    title: "Couldn't change the password",
+                    type: 'error',
+                })
+            }
         }
     }
 

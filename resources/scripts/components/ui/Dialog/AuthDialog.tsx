@@ -146,8 +146,6 @@ const AuthDialog = ({ onCancel }: Props) => {
                 e instanceof Error ? e.message : 'An unexpected error occurred'
 
             toast.add({ title: message, type: 'error' })
-
-            throw e
         }
     }
 
@@ -167,7 +165,16 @@ const AuthDialog = ({ onCancel }: Props) => {
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    {/* The gate renders in a portal inside the dialog it
+                        guards, but React still bubbles its submit to any form
+                        around that dialog, such as the profile form around
+                        Change email. */}
+                    <form
+                        onSubmit={e => {
+                            e.stopPropagation()
+                            void form.handleSubmit(submit)(e)
+                        }}
+                    >
                         <ResponsiveDialogBody>
                             <Tabs
                                 value={type}

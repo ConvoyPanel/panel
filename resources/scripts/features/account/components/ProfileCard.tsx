@@ -141,9 +141,9 @@ const ProfileCard = () => {
         try {
             await save(data)
         } catch (e) {
-            handleFormErrors(e, form.setError)
-
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: "Couldn't save the profile", type: 'error' })
+            }
         }
     }
 

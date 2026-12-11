@@ -18,6 +18,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   listed every server and audit event in the panel, because the requests went out without the user filter.
 - **A server's page asked for its power state about 12 times a second**, and kept asking after the server was deleted.
   It now asks every 2 seconds. Pages that poll a server or node stop once it no longer exists.
+- **Changing your email also saved your profile.** Confirming your password and submitting the new address each
+  submitted the profile form behind the dialog, so "Profile updated" showed up as well. A refused email, password or
+  profile change also left an uncaught error in the browser console.
 
 ## v6.0.0-alpha.2
 
