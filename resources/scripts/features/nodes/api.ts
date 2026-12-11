@@ -158,8 +158,9 @@ export const useNodeTags = () => useQuery(nodeTagsQuery)
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))
 
+/** Loads the node before its page renders, so a 404 can become the not-found page. */
 export const preloadNode = (id: number) =>
-    queryClient.prefetchQuery(nodeQueries.detail(id))
+    queryClient.ensureQueryData(nodeQueries.detail(id))
 
 export const useNode = (id?: number | null) => {
     const params = useParams({ strict: false }) as { nodeId?: number }

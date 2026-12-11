@@ -1,7 +1,7 @@
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
 import useTitle from '@/hooks/use-title.ts'
-import { processAxiosError } from '@/utils/http.ts'
+import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import {
     IconAdjustmentsHorizontal,
     IconArrowUpRight,
@@ -95,6 +95,7 @@ const ServerLayout = () => {
 }
 
 export const Route = createFileRoute('/_app/admin/servers/$serverId')({
+    beforeLoad: ({ params }) => requireNumericIds(params.serverId),
     loader: ({ params: { serverId } }) =>
         preloadServer(Number(serverId)).catch(processAxiosError),
     component: ServerLayout,

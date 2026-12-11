@@ -173,8 +173,9 @@ export const useAddressBlockGroups = (params: AddressBlockGroupQueryParams) =>
 
 export const useIpamSummary = () => useQuery(addressBlockGroupQueries.summary())
 
+/** Loads the pool before its page renders, so a 404 can become the not-found page. */
 export const preloadAddressBlockGroup = (id: number) =>
-    queryClient.prefetchQuery(addressBlockGroupQueries.detail(id))
+    queryClient.ensureQueryData(addressBlockGroupQueries.detail(id))
 
 export const useAddressBlockGroup = () => {
     const params = useParams({ strict: false }) as {

@@ -1,3 +1,5 @@
+import { preloadServer } from '@/features/servers/detail/api.ts'
+import { processAxiosError } from '@/utils/http.ts'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
@@ -7,5 +9,7 @@ export const Route = createFileRoute(
     validateSearch: z.object({
         type: z.enum(['novnc', 'xtermjs']).catch('novnc'),
     }),
+    loader: ({ params: { serverUuid } }) =>
+        preloadServer(serverUuid).catch(processAxiosError),
     staticData: { title: 'Console' },
 })

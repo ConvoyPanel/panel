@@ -240,8 +240,9 @@ export const serverQueries = {
         }),
 }
 
+/** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (uuid: string) =>
-    queryClient.prefetchQuery(serverQueries.detail(uuid))
+    queryClient.ensureQueryData(serverQueries.detail(uuid))
 
 export const useServer = (
     uuid?: string,

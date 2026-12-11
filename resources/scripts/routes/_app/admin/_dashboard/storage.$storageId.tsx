@@ -1,4 +1,8 @@
+import { storageConsumersQuery } from '@/features/nodes/storages/api.ts'
+import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import { createFileRoute } from '@tanstack/react-router'
+
+import { queryClient } from '@/lib/query-client.ts'
 
 /*
  * No `staticData.title`: Breadcrumbs renders one crumb per match that has one,
@@ -8,4 +12,12 @@ import { createFileRoute } from '@tanstack/react-router'
  */
 export const Route = createFileRoute(
     '/_app/admin/_dashboard/storage/$storageId'
-)({})
+)({
+    beforeLoad: ({ params }) => requireNumericIds(params.storageId),
+    // The consumers endpoint is the one keyed by this storage, so its 404 is
+    // what turns an unknown id into the not-found page.
+    loader: ({ params: { storageId } }) =>
+        queryClient
+            .ensureQueryData(storageConsumersQuery(Number(storageId)))
+            .catch(processAxiosError),
+})

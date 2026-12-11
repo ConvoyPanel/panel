@@ -13,6 +13,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
   throttled, so the meter now reads full.
+- **A user, node, server, IP pool or storage page opened with an ID that doesn't exist stayed on loading placeholders.**
+  It now shows the not-found page. With an ID that isn't a number, such as `/admin/users/abc`, the user's page also
+  listed every server and audit event in the panel, because the requests went out without the user filter.
 
 ## v6.0.0-alpha.2
 

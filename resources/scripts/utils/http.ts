@@ -105,8 +105,31 @@ export const withQueryBuilderParams = (
     }
 }
 
+/** Whether a request failed because what it asked for doesn't exist. */
+export const isNotFoundError = (error: unknown): boolean =>
+    (error as AxiosError | null)?.response?.status === 404
+
+/**
+ * Turns a 404 from a route loader into the router's not-found page. Any other
+ * failure is swallowed, and the page shows its own error state.
+ */
 export const processAxiosError = (error: AxiosError) => {
-    if (error.response?.status === 404) {
+    if (isNotFoundError(error)) {
+        throw notFound()
+    }
+}
+
+/**
+ * Throws the router's not-found unless every value is a whole number above
+ * zero. Routes keyed by a numeric id call it from `beforeLoad`, which runs
+ * before any loader or page sends a request.
+ *
+ * Without it, `Number('abc')` is NaN. The record is requested at `/NaN`, and
+ * `withQueryBuilderParams` drops a NaN filter, so a list meant for one user
+ * comes back with everyone's rows.
+ */
+export const requireNumericIds = (...values: string[]) => {
+    if (!values.every(value => /^[1-9]\d*$/.test(value))) {
         throw notFound()
     }
 }
