@@ -7,6 +7,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Changed
+
+- Server passwords are set through cloud-init alone, on Linux and Windows. A password changed in a server's settings
+  applies the next time the server is started or restarted from Convoy, instead of straight away through the QEMU
+  guest agent.
+- Windows templates need their OS type set to a Windows version in Proxmox, and cloudbase-init configured with
+  `inject_user_password=true` and `first_logon_behaviour=no`. The password goes to the account named by `username` in
+  cloudbase-init's config, so set it to `Administrator` to keep the account Convoy used before. Nodes need
+  qemu-server 8.2.4 or later (Proxmox VE 8.2 and up). Coport's Windows Server templates are already set up this way.
+- A Windows server's password can't start with some symbols, such as `!`, `@`, `%`, `&` and `*`, and can't have a colon
+  before a space or at the end. Proxmox passes it to cloudbase-init as written, and these passwords stop cloudbase-init
+  from setting the server's hostname. Other operating systems take the same passwords as before.
+
 ### Fixed
 
 - A server with a bandwidth limit of 0 now shows a limit of 0 Bytes under Settings → Hardware, and its overview shows
@@ -15,6 +28,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - Backup, snapshot and bandwidth limits in the admin area take whole numbers only, and a field holding only spaces
   counts as blank, which means no limit. Previously a space saved a limit of 0, and a bandwidth limit under 1 MiB was
   saved as 0 ([#267](https://github.com/ConvoyPanel/panel/issues/267), in part).
+- A Windows server built or reinstalled with a password gets that password.
+- A Windows server built or reinstalled with Start Server After Installing turned off stays off.
 
 ## v5.0.0
 
