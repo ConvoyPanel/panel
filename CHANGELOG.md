@@ -13,6 +13,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
   throttled, so the meter now reads full.
+- **Saving the Superadmin role always failed, even with nothing changed.** Its permissions were compared with the
+  empty list it stores instead of the full list the panel shows for it.
 
 ## v6.0.0-alpha.2
 
