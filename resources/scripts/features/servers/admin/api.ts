@@ -61,10 +61,23 @@ const optionalAccountPasswordSchema = z.preprocess(
         .optional()
 )
 
-const unlimitedOrNonNegative = z.coerce
-    .number()
-    .int()
-    .min(-1, 'Must be 0 or more')
+const required = 'Required'
+
+/**
+ * A number field where 0 is a real answer (no backups, a quota of nothing):
+ * left empty it is "Required", not the 0 that `Number('')` would quietly make.
+ * A limit's switch empties its field when turned on, so this is reachable
+ * without typing anything.
+ */
+const filledNumber = (schema: z.ZodNumber) =>
+    z.preprocess(
+        value => (value === '' || value == null ? Number.NaN : Number(value)),
+        schema
+    )
+
+const unlimitedOrNonNegative = filledNumber(
+    z.number({ error: required }).int().min(-1, 'Must be 0 or more')
+)
 
 export const serverBuildSchema = refineOveragePenalty(
     z.object({
@@ -100,18 +113,6 @@ export const serverGeneralSchema = z.object({
  * Gibibytes in the create form, converted to bytes at submit; -1 is "no
  * limit" (the limit's switch is off). Not an integer: half a GiB is a size.
  */
-const required = 'Required'
-
-/**
- * A number field where 0 is a real answer (no backups, no addresses): left
- * empty it is "Required", not the 0 that `Number('')` would quietly make.
- */
-const filledNumber = (schema: z.ZodNumber) =>
-    z.preprocess(
-        value => (value === '' || value == null ? Number.NaN : Number(value)),
-        schema
-    )
-
 const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
     value => value === -1 || value >= 0,
     'Must be 0 or more'

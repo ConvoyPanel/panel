@@ -18,3 +18,6 @@ export const ROLE_PREFIX = 'E2E '
 export const UPLOAD_GROUP = 'E2E Uploads'
 
 export const UPLOAD_IMAGE = 'E2E Upload Target'
+
+/** A server whose limits all start off; the seeder resets them each run. */
+export const LIMITS_SERVER = 'E2E Limits'

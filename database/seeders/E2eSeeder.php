@@ -7,6 +7,7 @@ use App\Models\AdminRole;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ImageUpload;
+use App\Models\Server;
 use App\Models\User;
 use App\Settings\PermissionSettings;
 use Illuminate\Database\Seeder;
@@ -18,8 +19,8 @@ use Illuminate\Support\Facades\Hash;
  *
  * Run by the suite's global setup before every run, so it resets rather than
  * adds: the three accounts get their password, type and role back, guest
- * accounts are switched off, and whatever a previous run imported or uploaded
- * is deleted. The account details are mirrored in `tests/e2e/support/users.ts`.
+ * accounts are switched off, whatever a previous run imported or uploaded is
+ * deleted, and the limits server's limits are switched off again. The account details are mirrored in `tests/e2e/support/users.ts`.
  *
  *   ddev artisan db:seed --class=E2eSeeder
  */
@@ -40,6 +41,9 @@ class E2eSeeder extends Seeder
 
     public const UPLOAD_IMAGE = 'E2E Upload Target';
 
+    /** Owned by the plain user. Its node isn't a real Proxmox host. */
+    public const LIMITS_SERVER = 'E2E Limits';
+
     public function run(): void
     {
         if (app()->isProduction()) {
@@ -52,6 +56,7 @@ class E2eSeeder extends Seeder
         $this->resetSettings();
         $this->resetRoles();
         $this->resetImages();
+        $this->resetLimitsServer();
 
         $this->command->info('Seeded the e2e accounts and fixtures.');
     }
@@ -106,6 +111,20 @@ class E2eSeeder extends Seeder
             ->where('is_system', false)
             ->where('name', 'like', self::ROLE_PREFIX.'%')
             ->delete();
+    }
+
+    private function resetLimitsServer(): void
+    {
+        $server = Server::query()->where('name', self::LIMITS_SERVER)->first()
+            ?? Server::factory()
+                ->for(User::query()->where('email', self::USER_EMAIL)->firstOrFail())
+                ->create(['name' => self::LIMITS_SERVER]);
+
+        $server->update([
+            'backup_count_limit' => -1,
+            'backup_size_limit' => -1,
+            'bandwidth_limit' => -1,
+        ]);
     }
 
     private function resetImages(): void
