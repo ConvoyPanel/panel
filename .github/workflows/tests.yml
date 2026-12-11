@@ -55,15 +55,21 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      # Built from .env.example, pointed at the service containers above. A
+      # written file rather than job-level env vars because `php artisan serve`
+      # does not hand its own environment to the app it serves.
       - name: Create environment file
         run: |
-          cp .env.ci .env
+          cp .env.example .env
           sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=YzLa2BCBwDGWVkpG/' .env
           sed -i 's/^REDIS_HOST=.*/REDIS_HOST=127.0.0.1/' .env
-          sed -i 's/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Generate application key
+        run: php artisan key:generate
 
       - name: Install NPM dependencies
         run: npm ci
@@ -131,13 +137,12 @@ jobs:
 
       - name: Create environment file
         run: |
-          cp .env.ci .env
+          cp .env.example .env
           sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=YzLa2BCBwDGWVkpG/' .env
           sed -i 's/^REDIS_HOST=.*/REDIS_HOST=127.0.0.1/' .env
-          sed -i 's/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
           sed -i "s#^APP_URL=.*#APP_URL=$E2E_BASE_URL#" .env
-          # .env.ci has no trailing newline, so start a fresh line before appending.
-          printf '\nIMAGE_REGISTRY_URL=http://127.0.0.1:4174/registry.json\n' >> .env
+          echo 'IMAGE_REGISTRY_URL=http://127.0.0.1:4174/registry.json' >> .env
 
       - name: Install Composer and NPM dependencies
         run: |
@@ -148,6 +153,9 @@ jobs:
           wait "$composer" || status=$?
           cat "$RUNNER_TEMP/composer.log"
           exit "$status"
+
+      - name: Generate application key
+        run: php artisan key:generate
 
       - name: Start installing Playwright's Chromium
         # The slowest setup step, so it runs in the background while the build and the migrations
