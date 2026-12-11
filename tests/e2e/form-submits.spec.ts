@@ -117,3 +117,23 @@ test('adding a block to a pool updates its count', async ({ page }) => {
         await api(page).delete(`/api/admin/address-block-groups/${pool.id}`)
     }
 })
+
+test('a refused setting shows the field error without a toast', async ({
+    page,
+}) => {
+    const uncaught: string[] = []
+    page.on('pageerror', error => uncaught.push(error.message))
+
+    await page.goto('/admin/settings/anchor')
+
+    // The browser takes any scheme, the panel only http and https.
+    const field = page.getByLabel('Panel URL')
+    await field.fill('ftp://panel.e2e.test')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText("Couldn't update Anchor settings")).toHaveCount(
+        0
+    )
+    expect(uncaught).toEqual([])
+})

@@ -94,12 +94,12 @@ const EditNetworkInterfaceModal = () => {
             close()
             toast.add({ title: 'Network interface saved', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: 'Couldn’t save the network interface.',
-                type: 'error',
-            })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t save the network interface.',
+                    type: 'error',
+                })
+            }
         }
     }
 

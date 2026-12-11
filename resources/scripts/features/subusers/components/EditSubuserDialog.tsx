@@ -5,7 +5,6 @@ import {
     type SubuserPermissionsInput,
     subuserPermissionsSchema,
 } from '@/features/subusers/types.ts'
-import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -51,8 +50,9 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
 
             toast.add({ title: 'Access updated', type: 'success' })
             close()
-        } catch (error) {
-            handleFormErrors(error, form.setError)
+        } catch {
+            // The permission picker has no field error, so this toast is the
+            // only message.
             toast.add({ title: "Couldn't update access", type: 'error' })
         }
     }

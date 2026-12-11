@@ -104,9 +104,14 @@ const NodeSettings = () => {
                 memory: memory * mebibytes,
             })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: 'Couldn’t save the node.', type: 'error' })
-            console.error(e)
+            const handled = handleFormErrors(e, form.setError, {
+                'overage_penalty': 'overagePenaltyMode',
+                'overage_penalty.action': 'overagePenaltyAction',
+                'overage_penalty.rate': 'overagePenaltyRate',
+            })
+            if (!handled) {
+                toast.add({ title: 'Couldn’t save the node.', type: 'error' })
+            }
         }
     }
 

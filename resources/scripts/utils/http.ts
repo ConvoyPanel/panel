@@ -232,3 +232,27 @@ export const handleFormErrors = <T extends FieldValues>(
 
     return false // Indicate that the error was not handled
 }
+
+/**
+ * Whether a 422 refused a field outside `fields`, the server's names for the
+ * fields a form shows.
+ *
+ * `handleFormErrors` sets every error the server sends, but an error only
+ * appears under a field the form renders. A form the server can refuse on a
+ * field it doesn't show keeps its toast for that case:
+ *
+ *     if (!handleFormErrors(e, form.setError) || hasFieldErrorsOutside(e, ['name'])) {
+ *         toast.add(...)
+ *     }
+ */
+export const hasFieldErrorsOutside = (
+    error: unknown,
+    fields: readonly string[]
+): boolean => {
+    const response = (error as Partial<ErrorWithResponse> | null)?.response
+    if (response?.status !== 422 || !response.data?.errors) return false
+
+    return Object.keys(response.data.errors).some(
+        field => !fields.includes(field)
+    )
+}

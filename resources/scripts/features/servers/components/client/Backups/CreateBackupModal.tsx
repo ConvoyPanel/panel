@@ -111,12 +111,12 @@ const CreateBackupModal = ({
             setOpen(false)
             toast.add({ title: 'Backup started', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: errorMessage(e, 'Couldn’t create the backup.'),
-                type: 'error',
-            })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: errorMessage(e, 'Couldn’t create the backup.'),
+                    type: 'error',
+                })
+            }
         }
     }
 

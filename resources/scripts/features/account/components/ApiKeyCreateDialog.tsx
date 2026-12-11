@@ -61,8 +61,15 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
             toast.add({ title: 'Token created', type: 'success' })
         },
         onError: e => {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't create the token", type: 'error' })
+            if (
+                !handleFormErrors(e, form.setError, {
+                    'abilities': 'scope',
+                    'abilities.0': 'scope',
+                    'expires_at': 'expiresIn',
+                })
+            ) {
+                toast.add({ title: "Couldn't create the token", type: 'error' })
+            }
         },
     })
 
@@ -121,7 +128,8 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                         <Form {...form}>
                             <form
                                 onSubmit={form.handleSubmit(data =>
-                                    trigger(data)
+                                    // onError has shown the failure.
+                                    trigger(data).catch(() => {})
                                 )}
                             >
                                 <ResponsiveDialogBody>

@@ -95,12 +95,12 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                 type: 'success',
             })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: 'Couldn’t save the VLAN.',
-                type: 'error',
-            })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t save the VLAN.',
+                    type: 'error',
+                })
+            }
         }
     }
 

@@ -167,12 +167,12 @@ const CreateNetworkModal = () => {
             changeOpen(false)
             toast.add({ title: 'Network interface added', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: 'Couldn’t add the network interface.',
-                type: 'error',
-            })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t add the network interface.',
+                    type: 'error',
+                })
+            }
         }
     }
 

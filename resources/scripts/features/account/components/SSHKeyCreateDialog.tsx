@@ -50,8 +50,9 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
             onOpenChange(false)
         },
         onError: e => {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't add the key", type: 'error' })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: "Couldn't add the key", type: 'error' })
+            }
         },
     })
 
@@ -72,7 +73,12 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(data => trigger(data))}>
+                    <form
+                        onSubmit={form.handleSubmit(data =>
+                            // onError has shown the failure.
+                            trigger(data).catch(() => {})
+                        )}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm

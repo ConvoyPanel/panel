@@ -82,7 +82,7 @@ const CreateNatNetworkModal = () => {
             changeOpen(false)
             toast.add({ title: 'NAT network created', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
+            if (handleFormErrors(e, form.setError)) return
 
             const message =
                 e instanceof AxiosError && e.response?.status === 502
@@ -94,7 +94,6 @@ const CreateNatNetworkModal = () => {
                 description: message ?? undefined,
                 type: 'error',
             })
-            throw e
         }
     }
 

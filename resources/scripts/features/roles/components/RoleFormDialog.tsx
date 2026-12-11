@@ -13,7 +13,7 @@ import {
     adminRoleSchema,
 } from '@/features/roles/types.ts'
 import { cn } from '@/utils'
-import { handleFormErrors } from '@/utils/http.ts'
+import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -205,8 +205,13 @@ const RoleFormDialog = ({ target, close }: Props) => {
             })
             close()
         } catch (error) {
-            handleFormErrors(error, form.setError)
-            toast.add({ title: "Couldn't save the role", type: 'error' })
+            // The permission picker has no field error.
+            if (
+                !handleFormErrors(error, form.setError) ||
+                hasFieldErrorsOutside(error, ['name', 'description'])
+            ) {
+                toast.add({ title: "Couldn't save the role", type: 'error' })
+            }
         }
     }
 

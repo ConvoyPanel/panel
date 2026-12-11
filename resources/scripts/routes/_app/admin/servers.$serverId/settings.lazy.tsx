@@ -12,7 +12,7 @@ import {
 import ServerGeneralCard from '@/features/servers/components/admin/detail/ServerGeneralCard.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
@@ -84,7 +84,7 @@ const ServerBuildSettings = () => {
             form.reset(defaultsFromServer(updatedServer))
             toast.add({ title: 'Server limits updated', type: 'success' })
         } catch (error) {
-            handleFormErrors(error, form.setError, {
+            const mapping = {
                 'backup_count_limit': 'backupCountLimit',
                 'backup_size_limit': 'backupSizeLimit',
                 'bandwidth_limit': 'bandwidthLimit',
@@ -93,12 +93,23 @@ const ServerBuildSettings = () => {
                 'overage_penalty': 'overagePenaltyMode',
                 'overage_penalty.action': 'overagePenaltyAction',
                 'overage_penalty.rate': 'overagePenaltyRate',
-            })
-            toast.add({
-                title: "Couldn't update the server limits",
-                type: 'error',
-            })
-            console.error(error)
+            }
+            // A save is also refused when the server's VLAN tag is no longer
+            // declared on its bridge, and this page has no VLAN field.
+            if (
+                !handleFormErrors(error, form.setError, mapping) ||
+                hasFieldErrorsOutside(error, [
+                    'cpu',
+                    'memory',
+                    'disk',
+                    ...Object.keys(mapping),
+                ])
+            ) {
+                toast.add({
+                    title: "Couldn't update the server limits",
+                    type: 'error',
+                })
+            }
         }
     }
 

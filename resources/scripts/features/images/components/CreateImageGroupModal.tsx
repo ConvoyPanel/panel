@@ -67,12 +67,12 @@ const CreateImageGroupModal = () => {
                 type: 'success',
             })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: 'Couldn’t save the image group.',
-                type: 'error',
-            })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t save the image group.',
+                    type: 'error',
+                })
+            }
         }
     }
 

@@ -9,7 +9,7 @@ import { NodeStorage, StorageProxmox } from '@/features/nodes/types.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
-import { handleFormErrors } from '@/utils/http.ts'
+import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconDatabase, IconPlugConnectedX, IconPlus } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -167,9 +167,17 @@ const CreateStorageModal = () => {
             setOpen(false)
             toast.add({ title: 'Storage added', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: 'Couldn’t add the storage.', type: 'error' })
-            throw e
+            // The picked storage's name and size aren't fields.
+            if (
+                !handleFormErrors(e, form.setError) ||
+                hasFieldErrorsOutside(e, [
+                    'display_name',
+                    'description',
+                    'reserved_bytes',
+                ])
+            ) {
+                toast.add({ title: 'Couldn’t add the storage.', type: 'error' })
+            }
         }
     }
 

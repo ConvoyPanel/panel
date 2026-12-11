@@ -24,6 +24,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Some dialogs showed an error toast on top of the field error when a value was refused**: Add user, Edit user, and
   the IP pool, block and address dialogs. They now show the field error only, and the IP dialogs no longer leave an
   uncaught error in the browser console.
+- **More forms showed an error toast on top of the field error when a value was refused**: the storage, network
+  interface, VLAN and NAT network dialogs, port forwards, backups, backup schedules and policies, firewall rules, image
+  groups, attaching a node to an IP pool, relays, webhooks, roles, API tokens, SSH keys, sharing or renaming a server,
+  the server password, presets, and the node, server and admin settings pages. They now show the field error only, and
+  none of them leaves an uncaught error in the browser console.
 - **An IP pool's Blocks and Nodes counts stayed at 0 after adding a block or attaching a node**, until the page was
   reloaded. They and the pool's capacity now update straight away.
 

@@ -54,12 +54,17 @@ const BandwidthSettingsPage = () => {
         try {
             await save(data)
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: "Couldn't update bandwidth settings",
-                type: 'error',
+            const handled = handleFormErrors(e, form.setError, {
+                'overage_penalty': 'overagePenaltyAction',
+                'overage_penalty.action': 'overagePenaltyAction',
+                'overage_penalty.rate': 'overagePenaltyRate',
             })
-            console.error(e)
+            if (!handled) {
+                toast.add({
+                    title: "Couldn't update bandwidth settings",
+                    type: 'error',
+                })
+            }
         }
     }
 
