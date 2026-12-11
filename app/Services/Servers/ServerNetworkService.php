@@ -12,6 +12,7 @@ use App\Models\Address;
 use App\Models\NetworkInterface;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Support\MacAddress;
 
 use function array_unique;
 
@@ -132,7 +133,7 @@ class ServerNetworkService
         $devicesToUpdate = $config->networkDevices
             ->filter(function (NetworkDeviceData $device) use ($macAddress, $bridge, $hasDesiredVlanTag, $vlanTag) {
                 $needsFirewall = $device->isFirewallEnabled !== true;
-                $needsMac = $macAddress !== null && $macAddress !== $device->macAddress;
+                $needsMac = $macAddress !== null && ! MacAddress::same($macAddress, $device->macAddress);
                 $needsBridge = $bridge !== null && $bridge !== $device->bridge;
                 $needsVlanTag = $hasDesiredVlanTag && $vlanTag !== $device->vlanTag;
 

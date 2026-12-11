@@ -12,6 +12,7 @@ use App\Jobs\Server\BatchSyncNetworkSettingsJob;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockWildcard;
+use App\Support\MacAddress;
 use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -34,9 +35,18 @@ class AddressBlockController
                 'name',
                 'description',
                 AllowedFilter::exact('version'),
-                AllowedFilter::exact('base_ip'),
-                AllowedFilter::exact('gateway'),
-                AllowedFilter::exact('mac_address'),
+                // inet and macaddr columns error on text that isn't an IP or
+                // a MAC, so those values are left out: they can't match
+                // anything.
+                AllowedFilter::callback('base_ip', fn ($query, $value) => $query->whereIn('base_ip', self::ips($value))),
+                AllowedFilter::callback('gateway', fn ($query, $value) => $query->whereIn('gateway', self::ips($value))),
+                AllowedFilter::callback('mac_address', fn ($query, $value) => $query->whereIn(
+                    'mac_address',
+                    array_values(array_map(
+                        MacAddress::normalize(...),
+                        array_filter((array) $value, MacAddress::isValid(...)),
+                    )),
+                )),
                 AllowedFilter::exact('prefix_length_to'),
                 AllowedFilter::exact('prefix_length_from'),
             )
@@ -86,10 +96,7 @@ class AddressBlockController
 
                 $addressBlock->update($request->validated());
 
-                if (
-                    $addressBlock->mac_address !== $request->input('mac_address') ||
-                    $addressBlock->gateway !== $request->input('gateway')
-                ) {
+                if ($addressBlock->wasChanged(['mac_address', 'gateway'])) {
                     dispatch(new BatchSyncNetworkSettingsJob($addressBlock));
                 }
             },
@@ -122,5 +129,18 @@ class AddressBlockController
         );
 
         return response()->noContent();
+    }
+
+    /**
+     * The IP addresses among a filter's values.
+     *
+     * @return list<string>
+     */
+    private static function ips(mixed $value): array
+    {
+        return array_values(array_filter(
+            (array) $value,
+            fn ($ip) => is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false,
+        ));
     }
 }

@@ -16,6 +16,21 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Servers built from an image had no network.** The guest was created without a NIC, so `net0` and `ipconfig0` were
   never written and it booted with no network. It is now created with a VirtIO NIC on the server's bridge, with the
   VLAN tag and MAC address the network sync would set.
+- **Editing an address block's gateway, or its MAC address typed in lowercase, didn't update its servers.** The new
+  value was compared with itself after saving. Servers on the block are now re-synced when either one changes.
+- **Searching address blocks failed with a server error** unless the search was an IP address. So did filtering them
+  by base IP or gateway (`filter[base_ip]`, `filter[gateway]`) with something that isn't one.
+- **Searching a node's addresses in the API (`/api/admin/nodes/{node}/addresses`) always failed with a server
+  error.** It now matches part of the IP, the address ID, or the block's MAC address. Its `address` and `type`
+  filters, which named columns that don't exist, are gone, and `filter[server_id]` with something that isn't an ID
+  finds nothing instead of failing.
+
+### Changed
+
+- **Address block MAC addresses are shown uppercase and colon-separated**, the way Proxmox writes them, and stored as
+  Postgres `macaddr`. One typed with dashes or dots is converted, instead of being stored as is and refused by
+  Proxmox. A NIC whose MAC differs from its block's only in case is no longer rewritten, which unplugged it from the
+  running guest. The upgrade stops and names any block whose stored MAC isn't one.
 
 ## v6.0.0-alpha.2
 

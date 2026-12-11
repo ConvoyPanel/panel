@@ -17,11 +17,17 @@ class AddressController
         $addresses = QueryBuilder::for($node->addresses())
             ->with('server')
             ->defaultSort('-addresses.id')
-            ->allowedFilters(
-                ['address', AllowedFilter::exact('type'),
-                    AllowedFilter::custom('*', new FiltersAddressWildcard),
-                    AllowedFilter::exact('server_id')->nullable()],
-            )
+            ->allowedFilters([
+                AllowedFilter::custom('*', new FiltersAddressWildcard),
+                // Empty asks for unassigned addresses. Anything else that
+                // isn't an ID can't match, and Postgres refuses it as a bigint.
+                AllowedFilter::callback('server_id', fn ($query, $value) => $value === null
+                    ? $query->whereNull('server_id')
+                    : $query->whereIn('server_id', array_values(array_filter(
+                        (array) $value,
+                        fn ($id) => ctype_digit((string) $id),
+                    ))))->nullable(),
+            ])
             ->paginate(min($request->query('per_page', 50), 100))->appends(
                 $request->query(),
             );

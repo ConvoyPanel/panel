@@ -293,7 +293,7 @@ it('puts the NIC on the bridge of the address\'s pool, with its MAC', function (
     $payload = capturedCreatePayload(fn () => app(ServerBuildService::class)
         ->build($server, $version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
 
-    expect($payload['net0'])->toBe('virtio=bc:24:11:87:bf:59,bridge=vmbr0,firewall=1');
+    expect($payload['net0'])->toBe('virtio=BC:24:11:87:BF:59,bridge=vmbr0,firewall=1');
 });
 
 it('creates no NIC when the server has no bridge to attach one to', function () {

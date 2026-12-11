@@ -4,11 +4,11 @@ namespace App\Models;
 
 use App\Enums\Network\AddressVersion;
 use App\Models\Concerns\CountsAddressStates;
+use App\Support\MacAddress;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use IPLib\Factory as IPFactory;
 use IPLib\Range\RangeInterface;
 
@@ -294,9 +294,11 @@ class AddressBlock extends Model
 
     protected function macAddress(): Attribute
     {
+        // Set in the form Postgres prints a macaddr, so a MAC retyped in
+        // another case or with other separators doesn't count as a change.
         return Attribute::make(
-            get: fn (?string $value) => $value ? Str::lower($value) : null,
-            set: fn (?string $value) => $value ? Str::lower($value) : null,
+            get: fn (?string $value) => MacAddress::normalize($value),
+            set: fn (?string $value) => ($mac = MacAddress::normalize($value)) === null ? null : strtolower($mac),
         );
     }
 }
