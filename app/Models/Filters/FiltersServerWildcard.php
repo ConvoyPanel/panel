@@ -3,23 +3,25 @@
 namespace App\Models\Filters;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\Filters\Filter;
-
-use function strtolower;
 
 class FiltersServerWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
+        $value = SearchTerm::from($value);
+
         if ($value === '') {
             return;
         }
 
         $query->where(function (Builder $query) use ($value) {
-            $query->whereRaw('LOWER(hostname) LIKE ?', ['%'.strtolower($value).'%'])
-                ->orWhereRaw('LOWER(name) LIKE ?', ['%'.strtolower($value).'%'])
-                ->orWhereRaw('LOWER(uuid) LIKE ?', ['%'.strtolower($value).'%'])
-                ->orWhereRaw('LOWER(uuid_short) LIKE ?', ['%'.strtolower($value).'%']);
+            $query->whereLike('hostname', "%{$value}%")
+                ->orWhereLike('name', "%{$value}%")
+                // A uuid has no LIKE of its own.
+                ->orWhereLike(DB::raw('uuid::text'), "%{$value}%")
+                ->orWhereLike('uuid_short', "%{$value}%");
         });
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Admin\Users;
 
+use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Models\User;
 use App\Rules\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreUserRequest extends FormRequest
 {
+    use LowercasesEmail;
     use ResolvesAdminRole;
 
     /**
@@ -16,6 +18,11 @@ class StoreUserRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->lowercaseEmail();
     }
 
     /**

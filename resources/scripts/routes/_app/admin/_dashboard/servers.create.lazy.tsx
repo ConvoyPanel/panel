@@ -26,7 +26,7 @@ import StepList from '@/features/servers/components/admin/Create/steps/StepList.
 import { useStepSummary } from '@/features/servers/components/admin/Create/steps/use-step-summary.ts'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
 import SavePresetDialog from '@/features/servers/presets/components/SavePresetDialog.tsx'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconArrowRight } from '@tabler/icons-react'
 import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
@@ -164,8 +164,12 @@ const CreateServerPage = () => {
             const keys = Object.keys(serverErrors(e))
 
             if (keys.length === 0) {
+                // Refusals that aren't about a field, such as no VMID left in
+                // the node's range, still say why.
+                const reason = getApiErrorMessage(e, '')
                 toast.add({
                     title: "Couldn't create the server",
+                    description: reason || undefined,
                     type: 'error',
                 })
                 console.error(e)

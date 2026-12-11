@@ -56,7 +56,7 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         RateLimiter::for('login', function (Request $request) {
-            $email = (string) $request->email;
+            $email = mb_strtolower((string) $request->email);
 
             return Limit::perMinute(20)->by($email.$request->ip());
         });

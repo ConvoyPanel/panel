@@ -2,16 +2,16 @@
 
 namespace App\Models\Filters;
 
+use App\Support\Database\ColumnValue;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\Filters\Filter;
-
-use function ctype_digit;
-use function strtolower;
 
 class FiltersUserWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
+        $value = SearchTerm::from($value);
+
         if ($value === '') {
             return;
         }
@@ -20,14 +20,16 @@ class FiltersUserWildcard implements Filter
         // escaping alongside every other constraint on the query.
         $query->where(function (Builder $query) use ($value) {
             // `id` is a bigint: on Postgres, comparing it against a term that
-            // is not a number is an error rather than a miss, so a search for
-            // a name used to 500 instead of matching it.
-            if (ctype_digit((string) $value)) {
-                $query->orWhere('id', $value);
+            // is not a number, or one past its range, is an error rather than
+            // a miss, so a search for a name used to 500 instead of matching it.
+            $id = ColumnValue::bigint($value);
+
+            if ($id !== null) {
+                $query->orWhere('id', $id);
             }
 
-            $query->orWhereRaw('LOWER(email) LIKE ?', ['%'.strtolower($value).'%'])
-                ->orWhereRaw('LOWER(name) LIKE ?', ['%'.strtolower($value).'%']);
+            $query->orWhereLike('email', "%{$value}%")
+                ->orWhereLike('name', "%{$value}%");
         });
     }
 }

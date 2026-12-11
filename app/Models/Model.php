@@ -78,6 +78,31 @@ abstract class Model extends IlluminateModel
     }
 
     /**
+     * A value that isn't a UUID matches nothing when binding by `uuid`, and one that isn't a
+     * number nothing when binding by an integer ID. The columns are Postgres `uuid`s and
+     * `bigint`s, which answer any other text with an error, so `/backups/foo` and
+     * `/users/foo` were a 500 rather than a 404. Child bindings
+     * (`/servers/{server}/backups/{backup}`) come through here too.
+     */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        $column = Str::afterLast($field ?? $this->getRouteKeyName(), '.');
+
+        $refused = match (true) {
+            $column === 'uuid' => ! Str::isUuid((string) $value),
+            // 18 digits always fit a bigint.
+            $column === $this->getKeyName() && $this->getKeyType() === 'int' => ! ctype_digit((string) $value) || strlen((string) $value) > 18,
+            default => false,
+        };
+
+        if ($refused) {
+            return $query->whereRaw('false');
+        }
+
+        return parent::resolveRouteBindingQuery($query, $value, $field);
+    }
+
+    /**
      * Set the model to skip validation when saving.
      */
     public function skipValidation(): static

@@ -4,6 +4,7 @@ import {
     overagePenaltyDefaults,
 } from '@/features/bandwidth/overage-penalty.ts'
 import {
+    type ServerBuildUpdate,
     serverBuildSchema,
     serverQueries,
     updateServerBuild,
@@ -43,7 +44,11 @@ const defaultsFromServer = (
     bandwidthLimit: String(
         server.bandwidth.limit === -1 ? -1 : server.bandwidth.limit / MEBIBYTE
     ),
-    bandwidthUsage: String(server.bandwidth.usage / MEBIBYTE),
+    // Usage is a running count of bytes, so rarely a whole MiB. Two decimals
+    // are enough to read it by, and it's only sent back when edited.
+    bandwidthUsage: String(
+        Math.round((server.bandwidth.usage / MEBIBYTE) * 100) / 100
+    ),
     // A null column is uncapped, which the form holds as -1 (the speed
     // limit's switch is off) — the same sentinel the quota and backup limits
     // use.
@@ -72,13 +77,20 @@ const ServerBuildSettings = () => {
     }, [form, server])
 
     const { mutateAsync: save } = useMutation({
-        mutationFn: (payload: z.infer<typeof serverBuildSchema>) =>
+        mutationFn: (payload: ServerBuildUpdate) =>
             updateServerBuild(numericServerId, payload),
     })
 
     const submit = async (payload: z.infer<typeof serverBuildSchema>) => {
         try {
-            const updatedServer = await save(payload)
+            // The usage sync adds to the count between loading the page and
+            // saving it. Sending the loaded value back would wipe that out.
+            const updatedServer = await save({
+                ...payload,
+                bandwidthUsage: form.formState.dirtyFields.bandwidthUsage
+                    ? payload.bandwidthUsage
+                    : undefined,
+            })
             await mutateServer(() => updatedServer, false)
             await mutateServerLists()
             form.reset(defaultsFromServer(updatedServer))
@@ -187,6 +199,7 @@ const ServerBuildSettings = () => {
                                     suffix={'MiB'}
                                     offLabel={'Unlimited'}
                                     min={0}
+                                    step={'any'}
                                 />
                             </CardContent>
                         </Card>
@@ -202,6 +215,7 @@ const ServerBuildSettings = () => {
                                     suffix={'MiB'}
                                     offLabel={'Unmetered'}
                                     min={0}
+                                    step={'any'}
                                 />
                                 <LimitField
                                     name={'speedLimit'}
@@ -223,6 +237,7 @@ const ServerBuildSettings = () => {
                                             label={'Current usage'}
                                             type={'number'}
                                             min={0}
+                                            step={'any'}
                                             suffix={'MiB'}
                                         />
                                     </div>

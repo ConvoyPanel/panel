@@ -3,6 +3,7 @@
 namespace App\Services\Proxmox\Server;
 
 use App\Data\Image\ImageDiskData;
+use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Image\ImageDiskRole;
 use App\Enums\Node\Access\RealmType;
@@ -57,12 +58,13 @@ class ProxmoxServerClient extends ProxmoxClient
      * becomes a real machine.
      *
      * @param  array<string, string>  $volids  Import sources on the node, keyed by disk role.
+     * @param  ?NetworkDeviceData  $networkDevice  The guest's NIC. Without one the guest has no network.
      * @return string Job UPID
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function create(ImageVersion $version, array $volids): string
+    public function create(ImageVersion $version, array $volids, ?NetworkDeviceData $networkDevice = null): string
     {
         $server = $this->getServer();
         $definition = $version->definition;
@@ -125,6 +127,11 @@ class ProxmoxServerClient extends ProxmoxClient
             $payload['tpmstate0'] = "{$storage}:0,version={$tpm}";
         }
 
+        if ($networkDevice instanceof NetworkDeviceData) {
+            [$deviceId, $deviceConfig] = $networkDevice->toProxmoxString();
+            $payload[$deviceId] = $deviceConfig;
+        }
+
         if (filled($cloudinitSlot = $hardware['cloudinit_slot'] ?? 'ide2')) {
             $payload[$cloudinitSlot] = "{$storage}:cloudinit";
         }
@@ -150,19 +157,28 @@ class ProxmoxServerClient extends ProxmoxClient
     }
 
     /**
+     * Destroys the guest. `purge` also takes its VMID out of the backup jobs,
+     * replication jobs and HA resources that name it, so a later guest given
+     * the same VMID doesn't inherit them.
+     *
+     * `$destroyUnreferencedDisks` also destroys every disk named for the VMID
+     * on the node's storages that the guest's config doesn't list, such as one
+     * a failed disk operation left behind. Off by default: on a storage shared
+     * with a node outside this one's cluster, a disk with the same VMID can
+     * belong to another guest.
+     *
+     * The options go in the query string: Proxmox refuses a DELETE with a body
+     * ("Unexpected content for method 'DELETE'").
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function delete()
+    public function delete(bool $destroyUnreferencedDisks = false)
     {
+        $query = $destroyUnreferencedDisks ? 'purge=1&destroy-unreferenced-disks=1' : 'purge=1';
+
         $response = $this->getHttpClientWithParams()
-//            ->withOptions([
-//                'query' => [
-//                    'destroy-unreferenced-disks' => true,
-//                    'purge' => true,
-//                ],
-//            ])
-            ->delete('/api2/json/nodes/{node}/qemu/{server}')
+            ->delete("/api2/json/nodes/{node}/qemu/{server}?{$query}")
             ->json();
 
         return $this->getData($response);

@@ -80,7 +80,7 @@ class OAuthAuthenticationService
         }
 
         if (config('oauth.link_by_verified_email') && $this->emailIsVerified($provider, $socialiteUser)) {
-            $user = User::query()->where('email', '=', $socialiteUser->getEmail())->first();
+            $user = User::query()->where('email', '=', mb_strtolower(trim((string) $socialiteUser->getEmail())))->first();
 
             if ($user instanceof User) {
                 $this->createConnection($user, $provider, $socialiteUser);

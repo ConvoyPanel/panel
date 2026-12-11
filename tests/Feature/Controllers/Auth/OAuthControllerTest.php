@@ -206,3 +206,15 @@ it('conflicts when linking an identity already owned by another user', function 
         'user_id' => $owner->id,
     ]);
 });
+
+it('links by verified email whatever case the provider sends it in', function () {
+    enableProvider();
+    config(['oauth.link_by_verified_email' => true]);
+    $user = User::factory()->create(['email' => 'jane@example.com']);
+
+    fakeSocialiteCallback(socialiteUser(email: 'Jane@Example.com', verified: true));
+
+    $this->get('/api/auth/oauth/google/callback')->assertRedirect('/');
+    $this->assertAuthenticatedAs($user);
+    $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'email' => 'jane@example.com']);
+});
