@@ -26,6 +26,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   uncaught error in the browser console.
 - **An IP pool's Blocks and Nodes counts stayed at 0 after adding a block or attaching a node**, until the page was
   reloaded. They and the pool's capacity now update straight away.
+- **Saving the Superadmin role always failed, even with nothing changed.** Its permissions were compared with the
+  empty list it stores instead of the full list the panel shows for it.
 
 ## v6.0.0-alpha.2
 
