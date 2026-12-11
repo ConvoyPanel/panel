@@ -18,18 +18,22 @@ test('confirming identity to change the email does not save the profile', async 
         }
     })
 
+    // The identity check is answered here, never by the server: a real confirmation stays on the
+    // superadmin's session, which later spec files share, and their gates would then not open.
     // Unconfirmed until the gate confirms, so the gate opens over the email dialog.
     let confirmed = false
-    page.on('request', request => {
-        if (new URL(request.url()).pathname === '/api/auth/identity/confirm') {
-            confirmed = true
-        }
+    const status = () => ({
+        confirmed,
+        expires_in: confirmed ? 900 : null,
     })
     await page.route('**/api/auth/identity', route =>
-        confirmed
-            ? route.continue()
-            : route.fulfill({ json: { confirmed: false, expires_in: null } })
+        route.fulfill({ json: status() })
     )
+    await page.route('**/api/auth/identity/confirm', route => {
+        confirmed = true
+
+        return route.fulfill({ json: status() })
+    })
     // Refused, so the account keeps its address for the specs after this one.
     const taken = 'The email has already been taken.'
     await page.route('**/api/client/account/email', route =>
