@@ -52,7 +52,9 @@ class DeleteVmJob implements ShouldQueue
         $server = $this->step->deployment->server;
 
         try {
-            $this->step->kickOnce(fn () => $service->delete($server));
+            // The server is being deleted, so disks named for its VMID that its
+            // config doesn't list go too, rather than outliving it unseen.
+            $this->step->kickOnce(fn () => $service->delete($server, destroyUnreferencedDisks: true));
         } catch (RequestException $e) {
             if (! $this->isNonexistentVMError($e)) {
                 throw $e;

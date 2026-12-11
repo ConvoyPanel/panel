@@ -151,7 +151,8 @@ it('destroys the guest once, then completes when it is gone', function () {
     [$step] = makeStepFor('delete-vm');
 
     $service = Mockery::mock(ServerBuildService::class);
-    $service->shouldReceive('delete')->once()->andReturn('UPID:del'); // exactly one destroy
+    // Exactly one destroy, taking the server's leftover disks with it.
+    $service->shouldReceive('delete')->once()->with(Mockery::any(), true)->andReturn('UPID:del');
     $service->shouldReceive('isVmDeleted')->andReturn(false, true);
 
     $job = (new DeleteVmJob($step))->setJob(fakeQueueJob());

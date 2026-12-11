@@ -318,7 +318,26 @@ it('purges a deleted guest\'s VMID from Proxmox\'s jobs, through the query strin
 
     Http::assertSent(function ($request) use ($server) {
         expect($request->method())->toBe('DELETE')
-            ->and($request->url())->toContain("/qemu/{$server->vmid}?purge=1")
+            ->and($request->url())->toEndWith("/qemu/{$server->vmid}?purge=1")
+            ->and($request->body())->toBe('');
+
+        return true;
+    });
+});
+
+/*
+ * A disk named for the guest's VMID that its config doesn't list, such as one a failed disk
+ * operation left behind, outlived the guest and kept taking up space.
+ */
+it('destroys a deleted server\'s unreferenced disks when asked', function () {
+    [, , $server] = createServerModel();
+    Http::fake(['*' => Http::response(['data' => 'UPID:destroy'], 200)]);
+
+    app(ProxmoxServerClient::class)->setServer($server)->delete(destroyUnreferencedDisks: true);
+
+    Http::assertSent(function ($request) use ($server) {
+        expect($request->method())->toBe('DELETE')
+            ->and($request->url())->toEndWith("/qemu/{$server->vmid}?purge=1&destroy-unreferenced-disks=1")
             ->and($request->body())->toBe('');
 
         return true;

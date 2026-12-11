@@ -9,6 +9,14 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Build & limits wouldn't save once a server had used any bandwidth.** Usage is counted in bytes, so the Current
+  usage field held a fraction of a MiB, which the form refused. The field now shows two decimals and takes decimals.
+- **Build & limits also wouldn't save when a server's monthly quota or backup storage wasn't a whole MiB,** which the
+  API allows. Both fields now take decimals and save back the same number of bytes.
+- **Saving Build & limits wrote back the bandwidth usage the page had loaded,** dropping whatever the usage sync had
+  counted since. Usage is now sent only when it was edited.
+- **The bandwidth usage sync could undo a usage edit or the monthly reset** made while it was reading a server's
+  statistics. It now adds the new traffic to the stored count instead of writing back a total it read earlier.
 - **Turning on a server's backup or bandwidth limit and saving without a number set it to 0.** For bandwidth, that's a
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
@@ -41,6 +49,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   finds the VMID taken when the guest is created, the server is moved to the next free one.
 - **Deleting a server left its VMID in Proxmox's backup jobs, replication jobs and HA resources**, so the next guest
   given that VMID inherited them. The guest is destroyed with `purge` again.
+- **Deleting a server left behind disks named for its VMID that its config didn't list,** such as one a failed disk
+  operation left. They're now destroyed with the guest. Moving a server to another node still keeps them on the old
+  node, since a node outside the cluster can use the same VMID.
 - **`convoy artisan users:create` with no terminal made the user an administrator** unless `--admin` was given, and
   stopped at any other option it was missing with a bare `Required.`. It now names the options it needs. In a
   terminal, the administrator question defaults to no.

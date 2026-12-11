@@ -79,15 +79,25 @@ const unlimitedOrNonNegative = filledNumber(
     z.number({ error: required }).int().min(-1, 'Must be 0 or more')
 )
 
+/**
+ * A size in MiB, stored in bytes. Not always whole MiB: the API takes any
+ * number of bytes. Bytes / MiB is exact in floating point, so a value shown
+ * this way goes back as the same number of bytes.
+ */
+const unlimitedOrNonNegativeMib = filledNumber(
+    z.number({ error: required }).min(-1, 'Must be 0 or more')
+)
+
 export const serverBuildSchema = refineOveragePenalty(
     z.object({
         cpu: z.coerce.number().int().min(1),
         memory: z.coerce.number().int().min(16),
         disk: z.coerce.number().int().min(1),
         backupCountLimit: unlimitedOrNonNegative,
-        backupSizeLimit: unlimitedOrNonNegative,
-        bandwidthLimit: unlimitedOrNonNegative,
-        bandwidthUsage: z.coerce.number().int().min(0),
+        backupSizeLimit: unlimitedOrNonNegativeMib,
+        bandwidthLimit: unlimitedOrNonNegativeMib,
+        // Not whole MiB: usage is counted in bytes.
+        bandwidthUsage: z.coerce.number().min(0),
         speedLimit: speedLimitSchema,
         ...overagePenaltyFields,
     })
@@ -525,9 +535,15 @@ export const updateServerGeneral = async (
 
 const MEBIBYTE = 1024 * 1024
 
+/** Usage is left out when it wasn't edited, so the stored count is kept. */
+export type ServerBuildUpdate = Omit<
+    z.infer<typeof serverBuildSchema>,
+    'bandwidthUsage'
+> & { bandwidthUsage?: number }
+
 export const updateServerBuild = async (
     serverId: number,
-    payload: z.infer<typeof serverBuildSchema>
+    payload: ServerBuildUpdate
 ): Promise<Server> => {
     const res = await apiFetch<DataResponse<unknown>>(
         updateBuildRoute(String(serverId)),
@@ -540,12 +556,18 @@ export const updateServerBuild = async (
                 backup_size_limit:
                     payload.backupSizeLimit === -1
                         ? -1
-                        : payload.backupSizeLimit * MEBIBYTE,
+                        : Math.round(payload.backupSizeLimit * MEBIBYTE),
                 bandwidth_limit:
                     payload.bandwidthLimit === -1
                         ? -1
-                        : payload.bandwidthLimit * MEBIBYTE,
-                bandwidth_usage: payload.bandwidthUsage * MEBIBYTE,
+                        : Math.round(payload.bandwidthLimit * MEBIBYTE),
+                ...(payload.bandwidthUsage === undefined
+                    ? {}
+                    : {
+                          bandwidth_usage: Math.round(
+                              payload.bandwidthUsage * MEBIBYTE
+                          ),
+                      }),
                 speed_limit:
                     payload.speedLimit === -1
                         ? null
