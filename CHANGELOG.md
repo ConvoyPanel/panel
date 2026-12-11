@@ -16,6 +16,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **A user, node, server, IP pool or storage page opened with an ID that doesn't exist stayed on loading placeholders.**
   It now shows the not-found page. With an ID that isn't a number, such as `/admin/users/abc`, the user's page also
   listed every server and audit event in the panel, because the requests went out without the user filter.
+- **A server's page asked for its power state about 12 times a second**, and kept asking after the server was deleted.
+  It now asks every 2 seconds. Pages that poll a server or node stop once it no longer exists.
 
 ## v6.0.0-alpha.2
 

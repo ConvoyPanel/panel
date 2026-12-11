@@ -20,6 +20,8 @@ import byteSize from 'byte-size'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { pollUntilNotFound } from '@/lib/query-client.ts'
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -49,7 +51,10 @@ const bytes = (value: number) => byteSize(value, { units: 'iec' }).toString()
 
 const InstallingServer = ({ server }: InstallingServerProps) => {
     const { data: fetchedDeployment } = useServerDeployment(server?.uuid, {
-        refetchInterval: server?.lifecycle === 'install_failed' ? false : 250,
+        refetchInterval:
+            server?.lifecycle === 'install_failed'
+                ? false
+                : pollUntilNotFound(250),
         // React Query skips interval refetches while the document is hidden,
         // and this app turns `refetchOnWindowFocus` off globally — so a tab
         // left on this screen stops polling the moment you switch away and has
@@ -80,7 +85,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
      * deployment row was still inside the reinstall request's transaction.
      */
     useServer(server?.uuid, {
-        refetchInterval: 2_000,
+        refetchInterval: pollUntilNotFound(2_000),
         refetchOnWindowFocus: true,
     })
 

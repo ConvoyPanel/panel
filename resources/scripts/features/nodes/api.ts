@@ -23,7 +23,7 @@ import { useParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
-import { queryClient } from '@/lib/query-client.ts'
+import { pollUntilNotFound, queryClient } from '@/lib/query-client.ts'
 import {
     rawDataToConnectionResult,
     rawDataToNodeStatus,
@@ -135,7 +135,7 @@ export const nodeQueries = {
             queryKey: [...nodeQueries.details(), id, 'status'] as const,
             queryFn: () => getNodeStatus(id as number),
             enabled: typeof id === 'number' && enabled,
-            refetchInterval: 30_000,
+            refetchInterval: pollUntilNotFound(30_000),
             // An unreachable node is a settled answer, not a blip: the endpoint
             // has already classified why. Retrying a 503 three times with
             // backoff only holds the cards on skeletons for seconds before

@@ -1,4 +1,5 @@
-import { QueryClient } from '@tanstack/react-query'
+import { isNotFoundError } from '@/utils/http.ts'
+import { type DefaultError, QueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 
 /**
@@ -24,6 +25,18 @@ const isRetryable = (error: unknown): boolean => {
 
     return status === 408 || status === 429
 }
+
+/**
+ * A `refetchInterval` that stops after a 404: the record is gone, and asking
+ * again gets the same answer. Use it for any query that polls a single record.
+ *
+ * The error is typed as `DefaultError` so the query's own error type is still
+ * inferred as that, and not as `unknown`.
+ */
+export const pollUntilNotFound =
+    (ms: number) =>
+    (query: { state: { error: DefaultError | null } }): number | false =>
+        isNotFoundError(query.state.error) ? false : ms
 
 export const queryClient = new QueryClient({
     defaultOptions: {

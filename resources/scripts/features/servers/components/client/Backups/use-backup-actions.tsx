@@ -84,8 +84,8 @@ const useBackupActions = () => {
     if (!canRestore && !canDelete) return undefined
 
     const confirmRestore = async (backup: Backup) => {
-        // Read when asked rather than subscribed to: the state polls every
-        // 50ms, and the tab doesn't need to re-render with it.
+        // Read when asked rather than subscribed to: the state polls, and the
+        // tab doesn't need to re-render with it.
         const state = await queryClient
             .fetchQuery(serverQueries.state(serverUuid))
             .catch(() => undefined)

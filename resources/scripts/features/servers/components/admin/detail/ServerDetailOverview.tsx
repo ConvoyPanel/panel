@@ -17,6 +17,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
 
+import { pollUntilNotFound } from '@/lib/query-client.ts'
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import {
@@ -110,7 +112,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
     const state = useQuery({
         ...serverStateQueries.detail(server?.uuid ?? ''),
         enabled: !!server?.uuid && isReady,
-        refetchInterval: 2_000,
+        refetchInterval: pollUntilNotFound(2_000),
     })
     // No admin endpoint lists a server's addresses (see above).
     const { data: addresses, isError: addressesFailed } = useQuery({

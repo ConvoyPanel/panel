@@ -4,7 +4,7 @@ import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
-import { queryClient } from '@/lib/query-client.ts'
+import { pollUntilNotFound, queryClient } from '@/lib/query-client.ts'
 
 export type NodeConnectivity = App.Data.Node.Connectivity.NodeConnectivityData
 export type ConnectivityRow = App.Data.Node.Connectivity.ConnectivityRowData
@@ -33,7 +33,7 @@ export const connectivityQueries = {
                 ).data,
             // The panel-to-agent row is a live check, so it is asked again
             // while the page is open rather than shown once and trusted.
-            refetchInterval: 30_000,
+            refetchInterval: pollUntilNotFound(30_000),
         }),
 }
 
