@@ -118,21 +118,26 @@ const ServerDetailsBlock = () => {
     const uptime = convertTimeToSmallest(status?.uptime || 0)
 
     const bandwidth = useMemo(() => {
-        const total = server.limits.bandwidth
-            ? formatBytes(server.limits.bandwidth)
-            : undefined
-        const percentage = server.limits.bandwidth
-            ? Math.floor(
-                  (server.usages.bandwidth / server.limits.bandwidth) * 10000
-              ) / 100
-            : 0
-        const used = formatBytes(
-            server.usages.bandwidth,
-            undefined,
-            total?.unit ? total.unit : undefined
-        )
+        const limit = server.limits.bandwidth
+        const usage = server.usages.bandwidth
 
-        return { used, total, percentage }
+        const total = limit !== null ? formatBytes(limit) : undefined
+        // 0 is a quota of nothing: the server is throttled from the start.
+        const percentage =
+            limit === null
+                ? 0
+                : limit === 0
+                ? 100
+                : Math.floor((usage / limit) * 10000) / 100
+        const used = formatBytes(
+            usage,
+            undefined,
+            limit ? total!.unit : undefined
+        )
+        // Usage is shown in the limit's unit, which then only needs saying once.
+        const usedUnit = limit || used.unit === total?.unit ? '' : used.unit
+
+        return { used, usedUnit, total, percentage }
     }, [server])
 
     const cpuGraph = useChartTickLabel('CPU', 100, '%', 2)
@@ -232,8 +237,7 @@ const ServerDetailsBlock = () => {
                     color='gray'
                     variant='outline'
                 >
-                    {bandwidth.used.size}{' '}
-                    {bandwidth.total ? '' : bandwidth.used.unit} /{' '}
+                    {bandwidth.used.size} {bandwidth.usedUnit} /{' '}
                     {bandwidth.total
                         ? `${bandwidth.total.size} ${bandwidth.total.unit}`
                         : tStrings('unlimited')}

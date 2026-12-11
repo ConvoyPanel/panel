@@ -1,6 +1,11 @@
 import { useFlashKey } from '@/util/useFlash'
 import usePagination from '@/util/usePagination'
-import { hostname, password, usKeyboardCharacters } from '@/util/validation'
+import {
+    hostname,
+    optionalLimit,
+    password,
+    usKeyboardCharacters,
+} from '@/util/validation'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { FormProvider, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -55,18 +60,9 @@ const CreateServerModal = ({ nodeId, userId, open, onClose }: Props) => {
         cpu: z.preprocess(Number, z.number().min(1)),
         memory: z.preprocess(Number, z.number().min(16)),
         disk: z.preprocess(Number, z.number().min(1)),
-        snapshotLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
-        backupLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
-        bandwidthLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
+        snapshotLimit: optionalLimit(),
+        backupLimit: optionalLimit(),
+        bandwidthLimit: optionalLimit(),
         accountPassword: password(usKeyboardCharacters()).nonempty(),
         shouldCreateServer: z.literal(true),
         startOnCompletion: z.boolean(),
@@ -86,18 +82,9 @@ const CreateServerModal = ({ nodeId, userId, open, onClose }: Props) => {
         cpu: z.preprocess(Number, z.number().min(1)),
         memory: z.preprocess(Number, z.number().min(16)),
         disk: z.preprocess(Number, z.number().min(1)),
-        snapshotLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
-        backupLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
-        bandwidthLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
+        snapshotLimit: optionalLimit(),
+        backupLimit: optionalLimit(),
+        bandwidthLimit: optionalLimit(),
         // Optional when adopting a VM, but the field still holds '' when left
         // empty, which the password rule alone refused.
         accountPassword: z.union([

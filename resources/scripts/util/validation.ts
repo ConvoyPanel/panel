@@ -55,3 +55,14 @@ export const port = (number?: ZodNumber) =>
 
 export const vmid = (number?: ZodNumber) =>
     (number ?? z.number()).int().min(100).max(999999999)
+
+// Blank means no limit. Spaces count as blank, so they never become a limit of 0.
+export const optionalLimit = () =>
+    z.coerce
+        .string()
+        .trim()
+        .regex(/^\d*$/, {
+            message: t('errors.invalid_string.whole_number', { ns: 'zod' })!,
+        })
+        .transform(value => (value === '' ? '' : Number(value)))
+        .pipe(z.union([z.literal(''), z.number().max(2147483647)]))

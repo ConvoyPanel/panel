@@ -30,6 +30,7 @@ return [
             'password' => 'Must be at least 8 characters, with an uppercase letter, a lowercase letter, a number and one of !@#$%^&*',
             'ip_address' => 'Invalid IP address',
             'mac_address' => 'Invalid MAC address',
+            'whole_number' => 'Must be a whole number',
         ],
         'too_small' => [
             'array' => [
@@ -111,7 +112,7 @@ return [
         'number' => 'number',
         'string' => 'string',
         'nan' => 'nan',
-        'integer' => 'integer',
+        'integer' => 'whole number',
         'float' => 'float',
         'boolean' => 'boolean',
         'date' => 'date',
