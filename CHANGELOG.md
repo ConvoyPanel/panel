@@ -5,7 +5,25 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
-## Unreleased
+## v5.0.1-rc.1
+
+The first release candidate for 5.0.1. Test it before 5.0.1 ships, and keep production panels on 5.0.0 until then.
+The installer only picks up full releases by default, so name this one:
+
+```bash
+curl -fsSL https://install.convoypanel.com/5 | sudo bash -s -- --version 5.0.1-rc.1
+```
+
+### Updating from 5.0.0
+
+Point the install at this release and upgrade:
+
+```bash
+sed -i 's/^CONVOY_VERSION=.*/CONVOY_VERSION=5.0.1-rc.1/' /opt/convoy/.env
+convoy upgrade
+```
+
+Once 5.0.1 is released, set `CONVOY_VERSION` back to `5` and run `convoy upgrade` to follow 5.x releases again.
 
 ### Changed
 
