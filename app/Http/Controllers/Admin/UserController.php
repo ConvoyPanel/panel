@@ -44,7 +44,11 @@ class UserController
                 [
                     AllowedFilter::exact('id'),
                     'name',
-                    AllowedFilter::exact('email'),
+                    // Stored lowercase, so matched lowercase.
+                    AllowedFilter::callback('email', fn ($query, $value) => $query->whereIn(
+                        'email',
+                        array_map(fn ($email) => mb_strtolower(trim((string) $email)), (array) $value),
+                    )),
                     AllowedFilter::exact('externalId', 'external_id'),
                     AllowedFilter::exact('external_id'),
                     // Guests are provisioned by a customer sharing a server rather than by the

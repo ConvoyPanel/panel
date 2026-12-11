@@ -49,6 +49,8 @@ class PasswordResetService
      */
     public function sendLink(string $email, ?string $ip): void
     {
+        $email = mb_strtolower(trim($email));
+
         // Through the broker's callback rather than a lookup beforehand, so the policy check runs
         // inside the same timebox as the token write and an ineligible account takes as long to
         // answer as an eligible one.
@@ -79,6 +81,7 @@ class PasswordResetService
      */
     public function isValid(string $email, #[\SensitiveParameter] string $token): bool
     {
+        $email = mb_strtolower(trim($email));
         $user = $this->broker()->getUser(['email' => $email]);
 
         return $user instanceof User
@@ -98,6 +101,7 @@ class PasswordResetService
         #[\SensitiveParameter] string $password,
         ?string $ip,
     ): ?User {
+        $email = mb_strtolower(trim($email));
         $user = $this->broker()->getUser(['email' => $email]);
 
         // Checked again rather than trusted from when the link was sent: the operator may have

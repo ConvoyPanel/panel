@@ -20,6 +20,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   value was compared with itself after saving. Servers on the block are now re-synced when either one changes.
 - **Searching address blocks failed with a server error** unless the search was an IP address. So did filtering them
   by base IP or gateway (`filter[base_ip]`, `filter[gateway]`) with something that isn't one.
+- **Email addresses were case-sensitive.** An account saved as `Ada@example.com` couldn't sign in or reset its
+  password as `ada@example.com`, and a second account could be made for the same mailbox in another case. Emails are
+  now stored lowercase, and every address typed in is lowercased before it's looked up. The database refuses a
+  second account whose address differs only by case. The upgrade lowercases existing addresses, and stops and names
+  the accounts if two differ only by case.
 - **Searching a node's addresses in the API (`/api/admin/nodes/{node}/addresses`) always failed with a server
   error.** It now matches part of the IP, the address ID, or the block's MAC address. Its `address` and `type`
   filters, which named columns that don't exist, are gone, and `filter[server_id]` with something that isn't an ID

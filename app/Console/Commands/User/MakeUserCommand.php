@@ -61,7 +61,7 @@ class MakeUserCommand extends Command
             'email' => $this->option('email') ?? text(
                 label: 'Email Address',
                 required: true,
-                validate: fn (string $value) => $this->validationError('email', $value),
+                validate: fn (string $value) => $this->validationError('email', mb_strtolower(trim($value))),
             ),
             'name' => $this->option('name') ?? text(
                 label: 'Name',
@@ -74,6 +74,9 @@ class MakeUserCommand extends Command
             ),
             'is_root_admin' => $isRootAdmin,
         ];
+
+        // Lowercased before the unique check, which compares the stored, lowercase address.
+        $data['email'] = mb_strtolower(trim($data['email']));
 
         $validator = Validator::make($data, $this->rules());
 

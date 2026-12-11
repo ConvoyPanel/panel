@@ -131,6 +131,17 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
      * Query builders cannot see this. Anything filtering or sorting on admin status goes through
      * `admin_role_id`.
      */
+    /**
+     * Stored lowercase. Postgres compares text case-sensitively, so a mixed-case address could
+     * neither sign in typed another way nor be caught as a duplicate of the same mailbox.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => $value === null ? null : mb_strtolower(trim($value)),
+        );
+    }
+
     protected function isRootAdmin(): Attribute
     {
         return Attribute::make(

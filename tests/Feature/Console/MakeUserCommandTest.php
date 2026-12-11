@@ -27,3 +27,27 @@ it('rejects invalid admin option values', function () {
 
     expect(User::where('email', 'invalid-admin@example.com')->exists())->toBeFalse();
 });
+
+it('stores the email lowercase', function () {
+    $this->artisan('users:create', [
+        '--email' => 'CLI@Example.com',
+        '--name' => 'CLI User',
+        '--password' => 'Password1!',
+        '--admin' => 'false',
+    ])->assertSuccessful();
+
+    expect(User::where('email', 'cli@example.com')->exists())->toBeTrue();
+});
+
+it('refuses an email another account has in another case', function () {
+    User::factory()->create(['email' => 'cli@example.com']);
+
+    $this->artisan('users:create', [
+        '--email' => 'CLI@example.com',
+        '--name' => 'CLI User',
+        '--password' => 'Password1!',
+        '--admin' => 'false',
+    ])->assertFailed();
+
+    expect(User::query()->count())->toBe(1);
+});
