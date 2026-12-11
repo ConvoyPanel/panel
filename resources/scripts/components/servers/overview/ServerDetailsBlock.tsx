@@ -134,8 +134,10 @@ const ServerDetailsBlock = () => {
             undefined,
             limit ? total!.unit : undefined
         )
+        // Usage is shown in the limit's unit, which then only needs saying once.
+        const usedUnit = limit || used.unit === total?.unit ? '' : used.unit
 
-        return { used, total, percentage }
+        return { used, usedUnit, total, percentage }
     }, [server])
 
     const cpuGraph = useChartTickLabel('CPU', 100, '%', 2)
@@ -235,11 +237,7 @@ const ServerDetailsBlock = () => {
                     color='gray'
                     variant='outline'
                 >
-                    {bandwidth.used.size}{' '}
-                    {bandwidth.used.unit === bandwidth.total?.unit
-                        ? ''
-                        : bandwidth.used.unit}{' '}
-                    /{' '}
+                    {bandwidth.used.size} {bandwidth.usedUnit} /{' '}
                     {bandwidth.total
                         ? `${bandwidth.total.size} ${bandwidth.total.unit}`
                         : tStrings('unlimited')}

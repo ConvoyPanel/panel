@@ -12,9 +12,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - A server with a bandwidth limit of 0 now shows a limit of 0 Bytes under Settings → Hardware, and its overview shows
   the bandwidth as used up. Previously both said Unlimited, while the panel throttled the server to 1 MB/s
   ([#267](https://github.com/ConvoyPanel/panel/issues/267)).
-- The backup, snapshot and bandwidth limit fields in Create Server and a server's Build settings treat spaces as blank,
-  which means no limit, and take whole numbers only. Previously a space saved a limit of 0, and a bandwidth limit under
-  1 MiB was saved as 0.
+- Backup, snapshot and bandwidth limits in the admin area take whole numbers only, and a field holding only spaces
+  counts as blank, which means no limit. Previously a space saved a limit of 0, and a bandwidth limit under 1 MiB was
+  saved as 0.
 
 ## v5.0.0
 

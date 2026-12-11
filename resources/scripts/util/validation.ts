@@ -58,7 +58,11 @@ export const vmid = (number?: ZodNumber) =>
 
 // Blank means no limit. Spaces count as blank, so they never become a limit of 0.
 export const optionalLimit = () =>
-    z.preprocess(
-        value => (typeof value === 'string' ? value.trim() : value),
-        z.union([z.literal(''), z.preprocess(Number, z.number().int().min(0))])
-    )
+    z.coerce
+        .string()
+        .trim()
+        .regex(/^\d*$/, {
+            message: t('errors.invalid_string.whole_number', { ns: 'zod' })!,
+        })
+        .transform(value => (value === '' ? '' : Number(value)))
+        .pipe(z.union([z.literal(''), z.number().max(2147483647)]))

@@ -6,6 +6,11 @@ test.beforeEach(async ({ page }) => {
     await signInAsAdmin(page)
 })
 
+// The Overview keeps polling, so a faked request can still be in flight.
+test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // The seeded server (E2eSeeder) is in install_failed and has no bandwidth
 // limit, so answer with a finished install and the limit under test. The server
 // is read by its short id and, from the Overview, by its full UUID.
@@ -52,8 +57,7 @@ test('shows a bandwidth limit of 0 as 0, not unlimited', async ({ page }) => {
 
     await page.goto('/servers/e2e00000')
     const card = bandwidthCard(page)
-    await expect(card).toContainText('0 / 0 B')
-    await expect(card).not.toContainText('Unlimited')
+    await expect(card.getByText('0 / 0 B', { exact: true })).toBeVisible()
     await expect(card.getByRole('heading', { level: 4 })).toHaveText('100')
 })
 
@@ -61,7 +65,9 @@ test('shows the usage of a server over a limit of 0', async ({ page }) => {
     await serveBandwidth(page, 0, 5 * 1024 ** 3)
 
     await page.goto('/servers/e2e00000')
-    await expect(bandwidthCard(page)).toContainText('5 GiB / 0 B')
+    await expect(
+        bandwidthCard(page).getByText('5 GiB / 0 B', { exact: true })
+    ).toBeVisible()
 })
 
 test('shows a blank bandwidth limit as unlimited', async ({ page }) => {
@@ -74,7 +80,9 @@ test('shows a blank bandwidth limit as unlimited', async ({ page }) => {
 
     await page.goto('/servers/e2e00000')
     const card = bandwidthCard(page)
-    await expect(card).toContainText('5 GiB / Unlimited')
+    await expect(
+        card.getByText('5 GiB / Unlimited', { exact: true })
+    ).toBeVisible()
     await expect(card.getByRole('heading', { level: 4 })).toHaveText('0')
 })
 
@@ -83,6 +91,16 @@ test('shows the share of a bandwidth limit used', async ({ page }) => {
 
     await page.goto('/servers/e2e00000')
     const card = bandwidthCard(page)
-    await expect(card).toContainText('5 / 10 GiB')
+    await expect(card.getByText('5 / 10 GiB', { exact: true })).toBeVisible()
     await expect(card.getByRole('heading', { level: 4 })).toHaveText('50')
+})
+
+// Usage is 0 after the monthly reset.
+test('shows no usage against a limit in the limit unit', async ({ page }) => {
+    await serveBandwidth(page, 10 * 1024 ** 3, 0)
+
+    await page.goto('/servers/e2e00000')
+    const card = bandwidthCard(page)
+    await expect(card.getByText('0 / 10 GiB', { exact: true })).toBeVisible()
+    await expect(card.getByRole('heading', { level: 4 })).toHaveText('0')
 })
