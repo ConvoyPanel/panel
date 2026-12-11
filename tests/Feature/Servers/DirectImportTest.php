@@ -305,3 +305,22 @@ it('creates no NIC when the server has no bridge to attach one to', function () 
 
     expect($payload)->not->toHaveKey('net0');
 });
+
+/*
+ * Without `purge` a destroyed guest's VMID stays in the backup jobs, replication jobs and HA
+ * resources that named it, and the next guest given that VMID inherits them.
+ */
+it('purges a deleted guest\'s VMID from Proxmox\'s jobs, through the query string', function () {
+    [, , $server] = createServerModel();
+    Http::fake(['*' => Http::response(['data' => 'UPID:destroy'], 200)]);
+
+    app(ProxmoxServerClient::class)->setServer($server)->delete();
+
+    Http::assertSent(function ($request) use ($server) {
+        expect($request->method())->toBe('DELETE')
+            ->and($request->url())->toContain("/qemu/{$server->vmid}?purge=1")
+            ->and($request->body())->toBe('');
+
+        return true;
+    });
+});

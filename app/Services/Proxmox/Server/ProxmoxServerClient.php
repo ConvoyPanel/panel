@@ -160,16 +160,16 @@ class ProxmoxServerClient extends ProxmoxClient
      * @throws RequestException
      * @throws ConnectionException
      */
+    /**
+     * Destroys the guest. `purge` also takes its VMID out of the backup jobs,
+     * replication jobs and HA resources that name it, so a later guest given
+     * the same VMID doesn't inherit them. It goes in the query string: Proxmox
+     * refuses a DELETE with a body ("Unexpected content for method 'DELETE'").
+     */
     public function delete()
     {
         $response = $this->getHttpClientWithParams()
-//            ->withOptions([
-//                'query' => [
-//                    'destroy-unreferenced-disks' => true,
-//                    'purge' => true,
-//                ],
-//            ])
-            ->delete('/api2/json/nodes/{node}/qemu/{server}')
+            ->delete('/api2/json/nodes/{node}/qemu/{server}?purge=1')
             ->json();
 
         return $this->getData($response);

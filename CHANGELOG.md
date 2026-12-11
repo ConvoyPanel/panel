@@ -39,6 +39,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   Proxmox while its image was still downloading. The panel now hands out VMIDs itself, one cluster (or standalone
   node) at a time, skipping every VMID a VM or container has and every one it has given a server. If Proxmox still
   finds the VMID taken when the guest is created, the server is moved to the next free one.
+- **Deleting a server left its VMID in Proxmox's backup jobs, replication jobs and HA resources**, so the next guest
+  given that VMID inherited them. The guest is destroyed with `purge` again.
 
 ### Added
 
