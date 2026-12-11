@@ -7,6 +7,15 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Fixed
+
+- **Swiping back or forward on a phone showed the page change twice.** iOS slides the other page in under the finger,
+  then the panel put the page being left back on screen and ran its own transition from it. Back and forward on a touch
+  screen, and any back or forward the browser animates itself, now go straight to the page.
+- **iOS zoomed into the page when the search box at the top of a picker took focus,** such as the owner picker on New
+  server. Its text was 14px; it is now 16px on phones, like the other fields.
+- **A node's Network page pushed Create NAT network off the left edge of a phone screen.** The two buttons now wrap.
+
 ## v6.0.0-alpha.3
 
 Fixes for what alpha.2 users reported and what testing turned up after it: servers built from an image get a network

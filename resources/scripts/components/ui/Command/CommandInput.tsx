@@ -17,7 +17,9 @@ interface CommandInputProps extends ComponentPropsWithoutRef<
 
 /**
  * The 40px search row at the top of a picker or the command bar: a faint
- * glass, no field box, a hairline under it (Pickers and Frost boards).
+ * glass, no field box, a hairline under it (Pickers and Frost boards). The
+ * text is 16px below `md`, like `fieldText`, so iOS does not zoom into the
+ * page when it takes focus.
  */
 const CommandInput = forwardRef<
     ElementRef<typeof CommandPrimitive.Input>,
@@ -34,7 +36,7 @@ const CommandInput = forwardRef<
             ref={ref}
             data-slot={'command-input'}
             className={cn(
-                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-base outline-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
                 className
             )}
             {...props}

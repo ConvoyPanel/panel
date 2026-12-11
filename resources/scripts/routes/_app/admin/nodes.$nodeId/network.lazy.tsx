@@ -20,11 +20,13 @@ import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
 
+// A fragment, so the toolbar and the empty state wrap the two buttons onto
+// separate lines on a phone instead of pushing one off the edge.
 const NetworkActions = () => (
-    <div className={'flex gap-2'}>
+    <>
         <CreateNatNetworkModal />
         <CreateNetworkModal />
-    </div>
+    </>
 )
 
 /** The dialogs the table's menus open, mounted whatever the page shows. */

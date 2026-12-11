@@ -19,6 +19,9 @@ import { AnyRouter } from '@tanstack/react-router'
  *   The page shrinks back into that row.
  * - `rise`: everything else.
  *
+ * A back or forward swipe gets none of them: the browser has already slid the
+ * other page in (see `installRouteTransitions`).
+ *
  * `rows` and `theme` are started by `startViewTransition` below.
  */
 
@@ -43,6 +46,7 @@ const ROW_SELECTOR = 'tbody > tr, [role="list"] > *'
 
 const root = document.documentElement
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const touchScreen = window.matchMedia('(pointer: coarse)')
 
 let active: ViewTransition | null = null
 let activeCleanup: (() => void) | null = null
@@ -263,6 +267,34 @@ export const installRouteTransitions = (
 ) => {
     let clicked: RowClick | null = null
 
+    /*
+     * The last history entry change was a back or forward swipe that the
+     * browser animated itself. iOS slides a screenshot of the other page in
+     * under the finger and only fires popstate once it is let go. A transition
+     * started then would snapshot the page that was just swiped away, put it
+     * back on screen and animate out of it a second time.
+     *
+     * `hasUAVisualTransition` says whether the browser animated. On a touch
+     * screen it is not asked: back and forward there are usually a swipe, and
+     * not every browser that animates one reports it. Capture, so this is set
+     * before the router's own popstate listener starts the navigation.
+     */
+    let swiped = false
+
+    window.addEventListener(
+        'popstate',
+        event => {
+            swiped =
+                touchScreen.matches ||
+                ('hasUAVisualTransition' in event &&
+                    event.hasUAVisualTransition)
+        },
+        true
+    )
+    router.history.subscribe(({ action }: { action: { type: string } }) => {
+        if (action.type === 'PUSH' || action.type === 'REPLACE') swiped = false
+    })
+
     document.addEventListener(
         'click',
         event => {
@@ -291,6 +323,15 @@ export const installRouteTransitions = (
         const to = router.latestLocation.pathname
         const click = clicked
         clicked = null
+
+        // A swipe has already shown the page it lands on. Commit straight to
+        // it, and cut short a transition that was still running when the
+        // swipe began.
+        if (swiped) {
+            finishActive()
+            void commit()
+            return
+        }
 
         // Not on the first load, and not when only the search changed: paging,
         // sorting and searching a table are navigations too.
