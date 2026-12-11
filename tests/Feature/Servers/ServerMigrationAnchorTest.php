@@ -335,6 +335,24 @@ it('stops the guest before exporting it and starts it again on the destination',
         ->and(array_search('start', $sequence, true))->toBeGreaterThan(array_search('destroy-source', $sequence, true));
 });
 
+// Nodes outside one cluster can hold the same VMID. On a storage both use, a
+// disk named for the source's VMID can be the copy just restored, so the
+// source is destroyed without `destroy-unreferenced-disks`.
+it('destroys the source guest without touching disks its config does not list', function () {
+    fakeAnchorMigration();
+
+    $this->action->execute($this->server, $this->target, false);
+
+    $deletes = collect(Http::recorded())
+        ->map(fn (array $pair) => $pair[0])
+        ->filter(fn ($request) => $request->method() === 'DELETE'
+            && str_contains($request->url(), 'pve1.example.com')
+            && preg_match('#/qemu/\d+\?#', $request->url()));
+
+    expect($deletes)->toHaveCount(1)
+        ->and($deletes->first()->url())->toEndWith('?purge=1');
+});
+
 it('carries the artifact hash and the destination VMID through to the install', function () {
     fakeAnchorMigration();
 

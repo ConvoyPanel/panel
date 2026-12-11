@@ -41,6 +41,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   finds the VMID taken when the guest is created, the server is moved to the next free one.
 - **Deleting a server left its VMID in Proxmox's backup jobs, replication jobs and HA resources**, so the next guest
   given that VMID inherited them. The guest is destroyed with `purge` again.
+- **Deleting a server left behind disks named for its VMID that its config didn't list,** such as one a failed disk
+  operation left. They're now destroyed with the guest. Moving a server to another node still keeps them on the old
+  node, since a node outside the cluster can use the same VMID.
 - **`convoy artisan users:create` with no terminal made the user an administrator** unless `--admin` was given, and
   stopped at any other option it was missing with a bare `Required.`. It now names the options it needs. In a
   terminal, the administrator question defaults to no.

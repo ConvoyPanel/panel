@@ -32,9 +32,9 @@ class ServerBuildService
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function delete(Server $server): string
+    public function delete(Server $server, bool $destroyUnreferencedDisks = false): string
     {
-        return $this->serverClient->setServer($server)->delete();
+        return $this->serverClient->setServer($server)->delete($destroyUnreferencedDisks);
     }
 
     /**
