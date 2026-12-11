@@ -12,7 +12,7 @@ use App\Jobs\Server\BatchSyncNetworkSettingsJob;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockWildcard;
-use App\Support\MacAddress;
+use App\Models\Filters\FiltersExactTyped;
 use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -35,20 +35,11 @@ class AddressBlockController
                 'name',
                 'description',
                 AllowedFilter::exact('version'),
-                // inet and macaddr columns error on text that isn't an IP or
-                // a MAC, so those values are left out: they can't match
-                // anything.
-                AllowedFilter::callback('base_ip', fn ($query, $value) => $query->whereIn('base_ip', self::ips($value))),
-                AllowedFilter::callback('gateway', fn ($query, $value) => $query->whereIn('gateway', self::ips($value))),
-                AllowedFilter::callback('mac_address', fn ($query, $value) => $query->whereIn(
-                    'mac_address',
-                    array_values(array_map(
-                        MacAddress::normalize(...),
-                        array_filter((array) $value, MacAddress::isValid(...)),
-                    )),
-                )),
-                AllowedFilter::exact('prefix_length_to'),
-                AllowedFilter::exact('prefix_length_from'),
+                AllowedFilter::custom('base_ip', FiltersExactTyped::inet()),
+                AllowedFilter::custom('gateway', FiltersExactTyped::inet()),
+                AllowedFilter::custom('mac_address', FiltersExactTyped::macaddr()),
+                AllowedFilter::custom('prefix_length_to', FiltersExactTyped::integer()),
+                AllowedFilter::custom('prefix_length_from', FiltersExactTyped::integer()),
             )
             ->paginate(min($request->query('per_page', 50), 100))
             ->appends($request->query());
@@ -129,18 +120,5 @@ class AddressBlockController
         );
 
         return response()->noContent();
-    }
-
-    /**
-     * The IP addresses among a filter's values.
-     *
-     * @return list<string>
-     */
-    private static function ips(mixed $value): array
-    {
-        return array_values(array_filter(
-            (array) $value,
-            fn ($ip) => is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false,
-        ));
     }
 }

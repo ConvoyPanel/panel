@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Client\Servers;
 
 use App\Data\Audit\AuditLogData;
 use App\Data\PaginationMeta;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\Server;
 use Illuminate\Http\Request;
+use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
@@ -23,7 +25,7 @@ class AuditLogController
             // Eager loaded so a page of entries does not issue a query per row for the actor and
             // the thing acted on.
             ->with(['actor', 'subject'])
-            ->allowedFilters(['event', 'batch'])
+            ->allowedFilters(['event', AllowedFilter::custom('batch', FiltersExactTyped::uuid())])
             ->defaultSort('-created_at')
             ->allowedSorts(['created_at']);
 

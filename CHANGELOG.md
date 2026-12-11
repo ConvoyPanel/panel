@@ -57,6 +57,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **When a migration stopped an upgrade, `convoy upgrade` waited five minutes for the panel, then only said to check
   the logs.** It now gives up as soon as the panel keeps restarting, and prints the error the panel logged, such as
   the migration's reason, with how to reach the database while the panel is down.
+- **Admin API filters failed with a server error when given a value their column can't hold**, such as
+  `filter[actor_id]=abc` on the audit log, an ID past the bigint range, `filter[since]=garbage`, or
+  `filter[is_admin_only]=maybe` on image groups. Every ID, number, boolean, UUID, IP, MAC and date filter in the admin
+  API now finds nothing for such a value. `since` and `until` take an ISO 8601 date or time, and one with an offset is
+  converted to the panel's timezone instead of having the offset ignored.
+- **Filtering an audit log by `batch` always failed with a server error**, in the admin API and on a server's
+  activity feed. It now matches the batch's UUID.
+- **An admin search with a comma in it failed with a server error**, and so did any filter given a nested value, such
+  as `filter[name][a]=x`. A search is now read whole, commas included.
+- **`/api/admin/images/schema?node_id=` with something that isn't an ID failed with a server error.** It now answers
+  with the schema for no node.
 
 ### Added
 

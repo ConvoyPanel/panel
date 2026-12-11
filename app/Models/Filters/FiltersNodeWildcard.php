@@ -9,6 +9,8 @@ class FiltersNodeWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
+        $value = SearchTerm::from($value);
+
         if ($value === '') {
             return;
         }

@@ -17,7 +17,9 @@ use App\Http\Requests\Admin\AddressBlockGroups\DetachNodeRequest;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockGroupWildcard;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersServerWildcard;
+use App\Models\Filters\SearchTerm;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -46,19 +48,8 @@ class AddressBlockGroupController
                 AllowedFilter::custom(
                     '*', new FiltersAddressBlockGroupWildcard,
                 ),
-                AllowedFilter::callback(
-                    'node_id',
-                    function (Builder $query, $value): void {
-                        $nodeIds = is_array($value) ? $value : [$value];
-
-                        $query->whereHas(
-                            'networkInterfaces',
-                            function (Builder $query) use ($nodeIds): void {
-                                $query->whereIn('node_id', $nodeIds);
-                            },
-                        );
-                    },
-                ),
+                // Pools attached to one of the node's interfaces.
+                AllowedFilter::custom('node_id', FiltersExactTyped::bigint(), 'networkInterfaces.node_id'),
                 'name',
                 'description',
             )
@@ -216,6 +207,8 @@ class AddressBlockGroupController
                 // Grouped, or the orWhereHas would escape the group's own constraint and
                 // list interfaces attached to other groups.
                 AllowedFilter::callback('*', function (Builder $query, $value) {
+                    $value = SearchTerm::from($value);
+
                     $query->where(function (Builder $query) use ($value) {
                         $query->whereLike('name', "%{$value}%")
                             ->orWhereHas('node', function (Builder $query) use ($value) {
@@ -224,7 +217,7 @@ class AddressBlockGroupController
                             });
                     });
                 }),
-                AllowedFilter::exact('node_id'),
+                AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
             ])
             ->paginate(min($request->query('per_page', 50), 100))
             ->appends($request->query());
@@ -273,8 +266,8 @@ class AddressBlockGroupController
             ->defaultSort('-id')
             ->allowedFilters([
                 AllowedFilter::custom('*', new FiltersServerWildcard),
-                AllowedFilter::exact('node_id'),
-                AllowedFilter::exact('user_id'),
+                AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
+                AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
                 'name',
             ])
             ->paginate(min($request->query('per_page', 50), 100))

@@ -6,6 +6,7 @@ use App\Data\Image\ImageGroupData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Images\ImageGroupRequest;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\ImageGroup;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\DataCollection;
@@ -17,7 +18,7 @@ class ImageGroupController
     public function index()
     {
         $groups = QueryBuilder::for(ImageGroup::query())
-            ->allowedFilters(['name', AllowedFilter::exact('is_admin_only')])
+            ->allowedFilters(['name', AllowedFilter::custom('is_admin_only', FiltersExactTyped::boolean())])
             ->allowedIncludes(['definitions'])
             ->defaultSort('name')
             ->get();

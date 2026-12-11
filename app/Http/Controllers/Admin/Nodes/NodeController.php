@@ -7,6 +7,7 @@ use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\Node;
 use App\Services\Anchor\AnchorEnrollmentService;
@@ -25,7 +26,7 @@ class NodeController
             ->withCount(['servers'])
             ->allowedFilters([
                 AllowedFilter::custom('*', new FiltersNodeWildcard),
-                AllowedFilter::exact('id'),
+                AllowedFilter::custom('id', FiltersExactTyped::bigint()),
                 'display_name',
                 'fqdn',
                 // Nodes carrying every tag given: `filter[tags]=fra,nvme`.
@@ -34,10 +35,10 @@ class NodeController
                         $query->whereJsonContains('tags', Str::lower((string) $tag));
                     }
                 }),
-                AllowedFilter::exact('relay_id')->nullable(),
+                AllowedFilter::custom('relay_id', FiltersExactTyped::bigint())->nullable(),
                 // The node a host became by enrolling with this key, which is
                 // how the enroll page sees it arrive.
-                AllowedFilter::exact('agent_enrollment_key_id'),
+                AllowedFilter::custom('agent_enrollment_key_id', FiltersExactTyped::bigint()),
                 // Nodes with no agent installed -- the v4 shape, and the thing
                 // the nodes list nudges an operator to finish.
                 AllowedFilter::callback(

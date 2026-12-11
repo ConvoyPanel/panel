@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Auth\Socialite\OidcProvider;
 use App\Enums\Api\ApiKeyType;
+use App\Http\QueryBuilderRequest;
 use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
 use App\Models\Server;
@@ -21,6 +22,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Socialite\Contracts\Factory as Socialite;
+use Spatie\QueryBuilder\QueryBuilderRequest as BaseQueryBuilderRequest;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,7 +40,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // What every QueryBuilder::for() reads its filters from.
+        $this->app->bind(
+            BaseQueryBuilderRequest::class,
+            fn ($app) => QueryBuilderRequest::fromRequest($app['request']),
+        );
     }
 
     /**
