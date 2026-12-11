@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { PASSWORD, storageState } from './support/users'
+import { PASSWORD, storageState, users } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
 
@@ -56,4 +56,22 @@ test('confirming identity to change the email does not save the profile', async 
     expect(profileSaves).toEqual([])
     await expect(page.getByText('Profile updated')).toHaveCount(0)
     await expect(page.getByText("Couldn't change the email")).toHaveCount(0)
+})
+
+test('a refused user shows the field error without a toast', async ({
+    page,
+}) => {
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Add user' })
+    await dialog.getByLabel('Name').fill('E2E Duplicate')
+    await dialog.getByLabel('Email').fill(users.user)
+    await dialog.getByRole('button', { name: 'Add user' }).click()
+
+    await expect(dialog.getByLabel('Email')).toHaveAttribute(
+        'aria-invalid',
+        'true'
+    )
+    await expect(page.getByText("Couldn't save the user")).toHaveCount(0)
 })

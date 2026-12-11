@@ -118,10 +118,12 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
             setOpen(false)
             toast.add({ title: 'Address assigned', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't assign the address", type: 'error' })
-
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: "Couldn't assign the address",
+                    type: 'error',
+                })
+            }
         }
     }
 

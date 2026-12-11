@@ -21,6 +21,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Changing your email also saved your profile.** Confirming your password and submitting the new address each
   submitted the profile form behind the dialog, so "Profile updated" showed up as well. A refused email, password or
   profile change also left an uncaught error in the browser console.
+- **Some dialogs showed an error toast on top of the field error when a value was refused**: Add user, Edit user, and
+  the IP pool, block and address dialogs. They now show the field error only, and the IP dialogs no longer leave an
+  uncaught error in the browser console.
 
 ## v6.0.0-alpha.2
 
