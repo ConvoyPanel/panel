@@ -11,9 +11,9 @@ import blockCidr, {
 } from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import AddressCapacityMeter from '@/features/ipam/components/AddressCapacityMeter.tsx'
 import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-modal.ts'
+import usePoolMutator from '@/features/ipam/hooks/use-pool-mutator.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
-import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/index.lazy.tsx'
 import { AddressBlock, PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Link } from '@tanstack/react-router'
@@ -61,7 +61,7 @@ const AddressBlockTab = () => {
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } =
         useAddressBlocks(queryParams)
-    const mutate = useQueryMutator<PaginatedAddressBlocks>(
+    const mutate = usePoolMutator<PaginatedAddressBlocks>(
         addressBlockQueries.list(groupId, queryParams).queryKey
     )
     const openModal = useOpenModal(useAddressBlockModal)

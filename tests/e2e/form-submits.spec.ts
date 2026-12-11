@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { api } from './support/api'
 import { PASSWORD, storageState, users } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -74,4 +75,45 @@ test('a refused user shows the field error without a toast', async ({
         'true'
     )
     await expect(page.getByText("Couldn't save the user")).toHaveCount(0)
+})
+
+test('adding a block to a pool updates its count', async ({ page }) => {
+    // Any pool an earlier, failed run left behind. Deleting a pool deletes its blocks.
+    await page.goto('/admin/ipam')
+    const name = 'E2E Pool counts'
+    const search = await api(page).get(
+        `/api/admin/address-block-groups?filter[*]=${encodeURIComponent(name)}`
+    )
+    expect(search.ok()).toBe(true)
+    const { items } = await search.json()
+    const pools: { id: number; name: string }[] = Array.isArray(items)
+        ? items
+        : items.data
+    for (const leftover of pools.filter(pool => pool.name === name)) {
+        await api(page).delete(`/api/admin/address-block-groups/${leftover.id}`)
+    }
+
+    const created = await api(page).post('/api/admin/address-block-groups', {
+        name,
+    })
+    expect(created.ok()).toBe(true)
+    const pool = (await created.json()).data as { id: number }
+
+    try {
+        await page.goto(`/admin/ipam/${pool.id}`)
+
+        const blocks = page.getByRole('tab', { name: /^Blocks/ })
+        await expect(blocks).toHaveText('Blocks0')
+
+        await page.getByRole('button', { name: 'Add block' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Add block' })
+        await dialog.getByLabel('Base IP').fill('198.51.100.0')
+        await dialog.getByLabel('Gateway').fill('198.51.100.1')
+        await dialog.getByRole('button', { name: 'Add block' }).click()
+        await expect(dialog).toBeHidden()
+
+        await expect(blocks).toHaveText('Blocks1')
+    } finally {
+        await api(page).delete(`/api/admin/address-block-groups/${pool.id}`)
+    }
 })

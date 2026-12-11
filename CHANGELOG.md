@@ -24,6 +24,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Some dialogs showed an error toast on top of the field error when a value was refused**: Add user, Edit user, and
   the IP pool, block and address dialogs. They now show the field error only, and the IP dialogs no longer leave an
   uncaught error in the browser console.
+- **An IP pool's Blocks and Nodes counts stayed at 0 after adding a block or attaching a node**, until the page was
+  reloaded. They and the pool's capacity now update straight away.
 
 ## v6.0.0-alpha.2
 
