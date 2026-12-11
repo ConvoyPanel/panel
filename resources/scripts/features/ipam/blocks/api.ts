@@ -197,8 +197,11 @@ export const useAddressBlocks = (params: AddressBlockQueryParams) => {
     )
 }
 
+/** Loads the block before its page renders, so a 404 can become the not-found page. */
 export const preloadAddressBlock = (blockGroupId: number, blockId: number) =>
-    queryClient.prefetchQuery(addressBlockQueries.detail(blockGroupId, blockId))
+    queryClient.ensureQueryData(
+        addressBlockQueries.detail(blockGroupId, blockId)
+    )
 
 export const useAddressBlock = () => {
     const params = useParams({ strict: false }) as {

@@ -99,8 +99,12 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                 type: 'success',
             })
         } catch (error) {
-            handleFormErrors(error, form.setError)
-            toast.add({ title: "Couldn't update the server", type: 'error' })
+            if (!handleFormErrors(error, form.setError)) {
+                toast.add({
+                    title: "Couldn't update the server",
+                    type: 'error',
+                })
+            }
         }
     }
 

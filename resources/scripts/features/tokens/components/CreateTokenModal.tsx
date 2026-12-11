@@ -75,8 +75,13 @@ const CreateTokenModal = ({ mutate }: Props) => {
         // dialog while it still shows the one copy of the token.
         onSuccess: token => setCreated(token),
         onError: e => {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't create the token", type: 'error' })
+            if (
+                !handleFormErrors(e, form.setError, {
+                    expires_at: 'expiresIn',
+                })
+            ) {
+                toast.add({ title: "Couldn't create the token", type: 'error' })
+            }
         },
     })
 
@@ -154,7 +159,8 @@ const CreateTokenModal = ({ mutate }: Props) => {
                         <Form {...form}>
                             <form
                                 onSubmit={form.handleSubmit(data =>
-                                    trigger(data)
+                                    // onError has shown the failure.
+                                    trigger(data).catch(() => {})
                                 )}
                                 className={'contents'}
                             >

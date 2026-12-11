@@ -6,7 +6,6 @@ import {
 } from '@/features/settings/api.ts'
 import TelemetryReportDialog from '@/features/settings/components/TelemetryReportDialog.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -55,13 +54,12 @@ const TelemetrySettingsPage = () => {
     const submit = async (data: z.infer<typeof telemetrySettingsSchema>) => {
         try {
             await save(data)
-        } catch (e) {
-            handleFormErrors(e, form.setError)
+        } catch {
+            // Switches don't show a field error, so this toast is the only message.
             toast.add({
                 title: "Couldn't update telemetry settings",
                 type: 'error',
             })
-            console.error(e)
         }
     }
 

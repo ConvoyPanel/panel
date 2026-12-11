@@ -95,9 +95,9 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             close()
             toast.add({ title: 'Block updated', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't save changes", type: 'error' })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: "Couldn't save changes", type: 'error' })
+            }
         }
     }
 

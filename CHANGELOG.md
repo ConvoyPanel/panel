@@ -21,6 +21,24 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
   throttled, so the meter now reads full.
+- **A user, node, server, IP pool or storage page opened with an ID that doesn't exist stayed on loading placeholders.**
+  It now shows the not-found page. With an ID that isn't a number, such as `/admin/users/abc`, the user's page also
+  listed every server and audit event in the panel, because the requests went out without the user filter.
+- **A server's page asked for its power state about 12 times a second**, and kept asking after the server was deleted.
+  It now asks every 2 seconds. Pages that poll a server or node stop once it no longer exists.
+- **Changing your email also saved your profile.** Confirming your password and submitting the new address each
+  submitted the profile form behind the dialog, so "Profile updated" showed up as well. A refused email, password or
+  profile change also left an uncaught error in the browser console.
+- **Some dialogs showed an error toast on top of the field error when a value was refused**: Add user, Edit user, and
+  the IP pool, block and address dialogs. They now show the field error only, and the IP dialogs no longer leave an
+  uncaught error in the browser console.
+- **More forms showed an error toast on top of the field error when a value was refused**: the storage, network
+  interface, VLAN and NAT network dialogs, port forwards, backups, backup schedules and policies, firewall rules, image
+  groups, attaching a node to an IP pool, relays, webhooks, roles, API tokens, SSH keys, sharing or renaming a server,
+  the server password, presets, and the node, server and admin settings pages. They now show the field error only, and
+  none of them leaves an uncaught error in the browser console.
+- **An IP pool's Blocks and Nodes counts stayed at 0 after adding a block or attaching a node**, until the page was
+  reloaded. They and the pool's capacity now update straight away.
 - **Servers built from an image had no network.** The guest was created without a NIC, so `net0` and `ipconfig0` were
   never written and it booted with no network. It is now created with a VirtIO NIC on the server's bridge, with the
   VLAN tag and MAC address the network sync would set.

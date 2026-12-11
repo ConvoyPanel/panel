@@ -193,16 +193,17 @@ const PolicyDialog = ({ target, close }: Props) => {
                 type: 'success',
             })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title:
-                    e instanceof AxiosError && e.response?.data?.message
-                        ? e.response.data.message
-                        : policy
-                          ? 'Couldn’t save the policy.'
-                          : 'Couldn’t create the policy.',
-                type: 'error',
-            })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title:
+                        e instanceof AxiosError && e.response?.data?.message
+                            ? e.response.data.message
+                            : policy
+                              ? 'Couldn’t save the policy.'
+                              : 'Couldn’t create the policy.',
+                    type: 'error',
+                })
+            }
         }
     }
 

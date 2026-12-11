@@ -106,12 +106,12 @@ const MailSettingsPage = () => {
         try {
             await save({ payload, includePassword: passwordTouched() })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: "Couldn't update mail settings",
-                type: 'error',
-            })
-            console.error(e)
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: "Couldn't update mail settings",
+                    type: 'error',
+                })
+            }
         }
     }
 
@@ -136,7 +136,6 @@ const MailSettingsPage = () => {
                 description: transportError(e),
                 type: 'error',
             })
-            console.error(e)
         }
     }
 

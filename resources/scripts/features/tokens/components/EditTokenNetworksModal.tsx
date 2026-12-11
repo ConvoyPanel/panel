@@ -69,13 +69,16 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                 type: 'success',
             })
         } catch (error) {
-            handleFormErrors(error, form.setError, {
-                allowed_networks: 'allowedNetworks',
-            })
-            toast.add({
-                title: "Couldn't update network access",
-                type: 'error',
-            })
+            if (
+                !handleFormErrors(error, form.setError, {
+                    allowed_networks: 'allowedNetworks',
+                })
+            ) {
+                toast.add({
+                    title: "Couldn't update network access",
+                    type: 'error',
+                })
+            }
         }
     }
 

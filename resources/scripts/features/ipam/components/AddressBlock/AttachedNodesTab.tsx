@@ -4,8 +4,8 @@ import {
 } from '@/features/ipam/api.ts'
 import AttachNodeModal from '@/features/ipam/components/AddressBlock/AttachNodeModal.tsx'
 import DetachNodeModal from '@/features/ipam/components/AddressBlock/DetachNodeModal.tsx'
+import usePoolMutator from '@/features/ipam/hooks/use-pool-mutator.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
-import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx'
 import {
     NetworkInterface,
@@ -54,7 +54,7 @@ const AttachedNodesTab = () => {
         Number(addressBlockGroupId),
         queryParams
     )
-    const mutate = useQueryMutator<PaginatedNetworkInterfaces>(
+    const mutate = usePoolMutator<PaginatedNetworkInterfaces>(
         addressBlockGroupQueries.nodes(Number(addressBlockGroupId), queryParams)
             .queryKey
     )

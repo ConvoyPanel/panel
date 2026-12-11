@@ -132,8 +132,6 @@ const Authenticator = () => {
             if (handleFormErrors(e, form.setError)) return
 
             toast.add({ title: "Couldn't verify the code", type: 'error' })
-
-            throw e
         }
     }
 

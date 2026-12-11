@@ -187,16 +187,17 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                 type: 'success',
             })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: errorMessage(
-                    e,
-                    row
-                        ? 'Couldn’t save the schedule.'
-                        : 'Couldn’t create the schedule.'
-                ),
-                type: 'error',
-            })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: errorMessage(
+                        e,
+                        row
+                            ? 'Couldn’t save the schedule.'
+                            : 'Couldn’t create the schedule.'
+                    ),
+                    type: 'error',
+                })
+            }
         }
     }
 

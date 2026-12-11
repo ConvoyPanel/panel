@@ -24,7 +24,7 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
-import { queryClient } from '@/lib/query-client.ts'
+import { pollUntilNotFound, queryClient } from '@/lib/query-client.ts'
 import { rawDataToAddress } from '@/lib/transformers/address.ts'
 import { rawDataToImageGroup } from '@/lib/transformers/image.ts'
 import {
@@ -195,7 +195,7 @@ export const serverQueries = {
         queryOptions({
             queryKey: [...serverQueries.all(uuid), 'resources'] as const,
             queryFn: () => getServerResources(uuid),
-            refetchInterval: 60000,
+            refetchInterval: pollUntilNotFound(60_000),
         }),
     deployment: (uuid: string) =>
         queryOptions({
@@ -211,7 +211,10 @@ export const serverQueries = {
         queryOptions({
             queryKey: [...serverQueries.all(uuid), 'state'] as const,
             queryFn: () => getState(uuid),
-            refetchInterval: 50,
+            // Every 2s, as the admin overview polls the same endpoint. This
+            // was 50ms: the old SWR hook's `refreshInterval: 50` was held to
+            // one request per 2s by SWR's deduping, which React Query lacks.
+            refetchInterval: pollUntilNotFound(2_000),
         }),
     statistics: (
         uuid: string,
@@ -240,8 +243,9 @@ export const serverQueries = {
         }),
 }
 
+/** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (uuid: string) =>
-    queryClient.prefetchQuery(serverQueries.detail(uuid))
+    queryClient.ensureQueryData(serverQueries.detail(uuid))
 
 export const useServer = (
     uuid?: string,
@@ -259,14 +263,14 @@ export const useServer = (
 /**
  * Live guest state, plus `isUnknown` — "we have asked and cannot answer".
  *
- * Consumers must not key an error state off `isError` here. This query carries
- * `refetchInterval: 50`, so a new fetch starts ~immediately after each one
- * settles, and every fetch restarts the retry cycle — which means `isError` is
- * only true for the sliver between one cycle failing and the next beginning. A
- * tile keyed on it flickers skeleton → Unknown → skeleton, and at a 50ms
- * interval the window is too short to paint at all: the four overview tiles sat
- * on their loading skeleton *forever* against an unreachable node, which reads
- * as "still loading" for something that is never going to arrive.
+ * Consumers must not key an error state off `isError` here. This query polls,
+ * and a refetch of a query that has never succeeded puts it back to pending
+ * and restarts the retry cycle, so `isError` is only true between one cycle
+ * failing and the next beginning. A tile keyed on it flickers skeleton →
+ * Unknown → skeleton. When this polled every 50ms the window was too short to
+ * paint at all: the four overview tiles sat on their loading skeleton
+ * *forever* against an unreachable node, which reads as "still loading" for
+ * something that is never going to arrive.
  *
  * So the failure is latched. It clears on the first success, so a node that
  * comes back repaints on its own.
@@ -322,6 +326,12 @@ export const sendPowerCommand = async (
 ): Promise<void> => {
     await apiFetch(ServerController.sendPowerCommand(uuid), {
         body: { command },
+    })
+
+    // Picks up `pendingPowerAction` now rather than at the next poll, so the
+    // buttons stay busy and the progress toast opens straight away.
+    await queryClient.invalidateQueries({
+        queryKey: serverQueries.state(uuid).queryKey,
     })
 }
 

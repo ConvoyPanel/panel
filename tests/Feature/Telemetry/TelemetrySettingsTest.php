@@ -81,6 +81,9 @@ it('does not erase again when it is saved off a second time', function () use ($
 });
 
 it('turns back on under the new installation id', function () use ($settings) {
+    // Frozen, so the second can't tick over between the save and the check.
+    $this->freezeSecond();
+
     $this->actingAs(admin())->putJson('/api/admin/settings/telemetry', ['enabled' => false])->assertOk();
     $installation = $settings()->installation_id;
 

@@ -88,9 +88,9 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             setOpen(false)
             toast.add({ title: 'Block added', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't add the block", type: 'error' })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: "Couldn't add the block", type: 'error' })
+            }
         }
     }
 

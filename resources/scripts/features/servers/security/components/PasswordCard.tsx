@@ -63,11 +63,12 @@ const PasswordCard = ({ uuid }: Props) => {
             form.reset(defaultValues)
         },
         onError: e => {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: `Couldn't update the ${title.toLowerCase()}`,
-                type: 'error',
-            })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: `Couldn't update the ${title.toLowerCase()}`,
+                    type: 'error',
+                })
+            }
         },
     })
 
@@ -89,7 +90,8 @@ const PasswordCard = ({ uuid }: Props) => {
             return
         }
 
-        await trigger(data)
+        // onError has shown the failure.
+        await trigger(data).catch(() => {})
     }
 
     return (

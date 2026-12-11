@@ -56,12 +56,12 @@ const AnchorSettingsPage = () => {
         try {
             await save(data)
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: "Couldn't update Anchor settings",
-                type: 'error',
-            })
-            console.error(e)
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: "Couldn't update Anchor settings",
+                    type: 'error',
+                })
+            }
         }
     }
 

@@ -76,11 +76,12 @@ const EditImageGroupModal = () => {
             })
         },
         onError: e => {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: 'Couldn’t save the image group.',
-                type: 'error',
-            })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t save the image group.',
+                    type: 'error',
+                })
+            }
         },
     })
 

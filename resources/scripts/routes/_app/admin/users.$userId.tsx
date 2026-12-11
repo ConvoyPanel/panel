@@ -1,6 +1,6 @@
 import { preloadUser, useUser } from '@/features/users/api.ts'
 import useTitle from '@/hooks/use-title.ts'
-import { processAxiosError } from '@/utils/http.ts'
+import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import {
     IconHistory,
     IconKey,
@@ -89,6 +89,7 @@ const UserLayout = () => {
 }
 
 export const Route = createFileRoute('/_app/admin/users/$userId')({
+    beforeLoad: ({ params }) => requireNumericIds(params.userId),
     loader: ({ params: { userId } }) =>
         preloadUser(Number(userId)).catch(processAxiosError),
     component: UserLayout,

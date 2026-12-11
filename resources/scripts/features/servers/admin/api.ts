@@ -415,8 +415,9 @@ export const useSetServerSuspension = () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })
 
+/** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (id: number) =>
-    queryClient.prefetchQuery(serverQueries.detail(id))
+    queryClient.ensureQueryData(serverQueries.detail(id))
 
 export const createServer = async ({
     name,

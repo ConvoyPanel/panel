@@ -111,9 +111,12 @@ const EditStorageModal = () => {
 
             toast.add({ title: 'Storage updated', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: 'Couldn’t save the storage.', type: 'error' })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: 'Couldn’t save the storage.',
+                    type: 'error',
+                })
+            }
         }
     }
 

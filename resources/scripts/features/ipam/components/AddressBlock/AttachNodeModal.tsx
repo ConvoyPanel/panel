@@ -63,8 +63,9 @@ const AttachNodeModal = ({ mutate }: Props) => {
             setOpen(false)
             toast.add({ title: 'Node attached', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't attach the node", type: 'error' })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: "Couldn't attach the node", type: 'error' })
+            }
         }
     }
 

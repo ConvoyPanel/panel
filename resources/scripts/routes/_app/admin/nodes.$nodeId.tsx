@@ -1,6 +1,6 @@
 import { preloadNode, useNode } from '@/features/nodes/api.ts'
 import useTitle from '@/hooks/use-title.ts'
-import { processAxiosError } from '@/utils/http.ts'
+import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import {
     IconAdjustmentsHorizontal,
     IconDatabase,
@@ -94,6 +94,7 @@ const NodeLayout = () => {
 }
 
 export const Route = createFileRoute('/_app/admin/nodes/$nodeId')({
+    beforeLoad: ({ params }) => requireNumericIds(params.nodeId),
     loader: ({ params: { nodeId } }) =>
         preloadNode(Number(nodeId)).catch(processAxiosError),
     component: NodeLayout,

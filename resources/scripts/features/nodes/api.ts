@@ -23,7 +23,7 @@ import { useParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
-import { queryClient } from '@/lib/query-client.ts'
+import { pollUntilNotFound, queryClient } from '@/lib/query-client.ts'
 import {
     rawDataToConnectionResult,
     rawDataToNodeStatus,
@@ -135,7 +135,7 @@ export const nodeQueries = {
             queryKey: [...nodeQueries.details(), id, 'status'] as const,
             queryFn: () => getNodeStatus(id as number),
             enabled: typeof id === 'number' && enabled,
-            refetchInterval: 30_000,
+            refetchInterval: pollUntilNotFound(30_000),
             // An unreachable node is a settled answer, not a blip: the endpoint
             // has already classified why. Retrying a 503 three times with
             // backoff only holds the cards on skeletons for seconds before
@@ -158,8 +158,9 @@ export const useNodeTags = () => useQuery(nodeTagsQuery)
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))
 
+/** Loads the node before its page renders, so a 404 can become the not-found page. */
 export const preloadNode = (id: number) =>
-    queryClient.prefetchQuery(nodeQueries.detail(id))
+    queryClient.ensureQueryData(nodeQueries.detail(id))
 
 export const useNode = (id?: number | null) => {
     const params = useParams({ strict: false }) as { nodeId?: number }

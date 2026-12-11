@@ -113,14 +113,14 @@ const PortForwardDialog = ({
                 type: 'success',
             })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({
-                title: forward
-                    ? 'Couldn’t save the port forward.'
-                    : 'Couldn’t add the port forward.',
-                type: 'error',
-            })
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: forward
+                        ? 'Couldn’t save the port forward.'
+                        : 'Couldn’t add the port forward.',
+                    type: 'error',
+                })
+            }
         }
     }
 

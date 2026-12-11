@@ -9,7 +9,6 @@ import {
     MailNotSetUpStatus,
 } from '@/features/settings/components/MailNotConfiguredAlert.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -70,13 +69,12 @@ const AccountSettingsPage = () => {
     const submit = async (data: z.infer<typeof accountSettingsSchema>) => {
         try {
             await save(data)
-        } catch (e) {
-            handleFormErrors(e, form.setError)
+        } catch {
+            // Switches don't show a field error, so this toast is the only message.
             toast.add({
                 title: "Couldn't update account settings",
                 type: 'error',
             })
-            console.error(e)
         }
     }
 

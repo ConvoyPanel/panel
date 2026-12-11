@@ -105,8 +105,31 @@ export const withQueryBuilderParams = (
     }
 }
 
+/** Whether a request failed because what it asked for doesn't exist. */
+export const isNotFoundError = (error: unknown): boolean =>
+    (error as AxiosError | null)?.response?.status === 404
+
+/**
+ * Turns a 404 from a route loader into the router's not-found page. Any other
+ * failure is swallowed, and the page shows its own error state.
+ */
 export const processAxiosError = (error: AxiosError) => {
-    if (error.response?.status === 404) {
+    if (isNotFoundError(error)) {
+        throw notFound()
+    }
+}
+
+/**
+ * Throws the router's not-found unless every value is a whole number above
+ * zero. Routes keyed by a numeric id call it from `beforeLoad`, which runs
+ * before any loader or page sends a request.
+ *
+ * Without it, `Number('abc')` is NaN. The record is requested at `/NaN`, and
+ * `withQueryBuilderParams` drops a NaN filter, so a list meant for one user
+ * comes back with everyone's rows.
+ */
+export const requireNumericIds = (...values: string[]) => {
+    if (!values.every(value => /^[1-9]\d*$/.test(value))) {
         throw notFound()
     }
 }
@@ -208,4 +231,28 @@ export const handleFormErrors = <T extends FieldValues>(
     }
 
     return false // Indicate that the error was not handled
+}
+
+/**
+ * Whether a 422 refused a field outside `fields`, the server's names for the
+ * fields a form shows.
+ *
+ * `handleFormErrors` sets every error the server sends, but an error only
+ * appears under a field the form renders. A form the server can refuse on a
+ * field it doesn't show keeps its toast for that case:
+ *
+ *     if (!handleFormErrors(e, form.setError) || hasFieldErrorsOutside(e, ['name'])) {
+ *         toast.add(...)
+ *     }
+ */
+export const hasFieldErrorsOutside = (
+    error: unknown,
+    fields: readonly string[]
+): boolean => {
+    const response = (error as Partial<ErrorWithResponse> | null)?.response
+    if (response?.status !== 422 || !response.data?.errors) return false
+
+    return Object.keys(response.data.errors).some(
+        field => !fields.includes(field)
+    )
 }

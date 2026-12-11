@@ -46,9 +46,9 @@ const EmailChangeDialog = ({ trigger }: Props) => {
             setOpen(false)
             toast.add({ title: 'Email updated', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-
-            throw e
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({ title: "Couldn't change the email", type: 'error' })
+            }
         }
     }
 
@@ -66,7 +66,14 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                     <ResponsiveDialogTitle>Change email</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    {/* The dialog renders in a portal, but React still bubbles
+                        its submit to the profile form around the trigger. */}
+                    <form
+                        onSubmit={e => {
+                            e.stopPropagation()
+                            void form.handleSubmit(submit)(e)
+                        }}
+                    >
                         <ResponsiveDialogBody>
                             <InputForm
                                 label={'Email'}

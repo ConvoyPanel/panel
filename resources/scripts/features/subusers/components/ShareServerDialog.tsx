@@ -5,7 +5,7 @@ import {
     shareServerSchema,
 } from '@/features/subusers/types.ts'
 import type { UserInvite } from '@/features/users/api.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconMailForward, IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
@@ -77,8 +77,13 @@ const ShareServerDialog = ({ server }: Props) => {
             toast.add({ title: 'Server shared', type: 'success' })
             close()
         } catch (error) {
-            handleFormErrors(error, form.setError)
-            toast.add({ title: "Couldn't share the server", type: 'error' })
+            // The permission picker has no field error.
+            if (
+                !handleFormErrors(error, form.setError) ||
+                hasFieldErrorsOutside(error, ['email'])
+            ) {
+                toast.add({ title: "Couldn't share the server", type: 'error' })
+            }
         }
     }
 

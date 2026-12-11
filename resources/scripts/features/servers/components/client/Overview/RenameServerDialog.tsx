@@ -62,8 +62,12 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
             onOpenChange(false)
             toast.add({ title: 'Server renamed', type: 'success' })
         } catch (e) {
-            handleFormErrors(e, form.setError)
-            toast.add({ title: "Couldn't rename the server", type: 'error' })
+            if (!handleFormErrors(e, form.setError)) {
+                toast.add({
+                    title: "Couldn't rename the server",
+                    type: 'error',
+                })
+            }
         }
     }
 

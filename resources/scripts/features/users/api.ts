@@ -159,5 +159,6 @@ export const useUsers = (params: UserQueryParams) =>
 
 export const useUser = (id: number | null) => useQuery(userQueries.detail(id))
 
+/** Loads the user before its page renders, so a 404 can become the not-found page. */
 export const preloadUser = (id: number) =>
-    queryClient.prefetchQuery(userQueries.detail(id))
+    queryClient.ensureQueryData(userQueries.detail(id))
