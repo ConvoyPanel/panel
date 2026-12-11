@@ -27,6 +27,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   the accounts if two differ only by case.
 - **Admin searches were case-sensitive** for nodes, address pools and blocks, users and servers.
 - **Searching a pool's attached nodes listed interfaces from other pools** when the search matched a node's name.
+- **A URL or API request naming a backup, ISO, image or webhook by something that isn't a UUID failed with a server
+  error** instead of answering 404. So did one naming a user, node, pool or other record by something that isn't a
+  number, and a server named by a number too large to be an ID. A server's short UUID now matches in any case, as
+  its full UUID did.
 - **Searching a node's addresses in the API (`/api/admin/nodes/{node}/addresses`) always failed with a server
   error.** It now matches part of the IP, the address ID, or the block's MAC address. Its `address` and `type`
   filters, which named columns that don't exist, are gone, and `filter[server_id]` with something that isn't an ID
@@ -38,6 +42,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   Postgres `macaddr`. One typed with dashes or dots is converted, instead of being stored as is and refused by
   Proxmox. A NIC whose MAC differs from its block's only in case is no longer rewritten, which unplugged it from the
   running guest. The upgrade stops and names any block whose stored MAC isn't one.
+- **Server, user, backup and ISO UUIDs are stored as Postgres `uuid`, and the audit log's IP address as `inet`,** like
+  the rest of the schema's.
 - **Columns that hold one of a fixed set of values, such as a server's lifecycle or an address's state, refuse any
   other value.** The upgrade stops and names any row holding one.
 

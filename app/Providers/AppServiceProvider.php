@@ -11,12 +11,14 @@ use App\Models\SessionRecord;
 use App\Services\Mail\MailConfigurator;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Socialite\Contracts\Factory as Socialite;
 
@@ -157,13 +159,21 @@ class AppServiceProvider extends ServiceProvider
         // explicitly, like `server` below.
         Route::bind('passkey', fn (string $value) => Passkey::query()->findOrFail($value));
 
+        // By short uuid, uuid or id. Each is only compared with a value of its own shape: postgres
+        // answers text that isn't a uuid, or a number too long for a bigint, with an error rather
+        // than a miss.
         Route::bind('server', function (string $value) {
-
             return Server::query()
-                ->where(strlen($value) === 8 ? 'uuid_short' : 'uuid', $value)
-                // Only match by id for numeric values; postgres errors casting a
-                // uuid string to the bigint id column.
-                ->when(is_numeric($value), fn ($query) => $query->orWhere('id', $value))
+                ->where(function (Builder $query) use ($value) {
+                    $query->whereRaw('false')
+                        // Stored lowercase, as a UUID prints; the full UUID matches in any case as a `uuid`.
+                        ->when(strlen($value) === 8, fn (Builder $query) => $query->orWhere('uuid_short', strtolower($value)))
+                        ->when(Str::isUuid($value), fn (Builder $query) => $query->orWhere('uuid', $value))
+                        ->when(
+                            ctype_digit($value) && strlen($value) <= 18,
+                            fn (Builder $query) => $query->orWhere('id', (int) $value),
+                        );
+                })
                 ->firstOrFail();
         });
     }
