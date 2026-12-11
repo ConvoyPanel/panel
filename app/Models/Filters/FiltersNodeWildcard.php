@@ -14,8 +14,8 @@ class FiltersNodeWildcard implements Filter
         }
 
         $query->where(function (Builder $query) use ($value) {
-            $query->where('fqdn', 'LIKE', "%$value%")
-                ->orWhere('display_name', 'LIKE', "%$value%");
+            $query->whereLike('fqdn', "%{$value}%")
+                ->orWhereLike('display_name', "%{$value}%");
         });
     }
 }

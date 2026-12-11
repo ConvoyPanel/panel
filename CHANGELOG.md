@@ -25,6 +25,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   now stored lowercase, and every address typed in is lowercased before it's looked up. The database refuses a
   second account whose address differs only by case. The upgrade lowercases existing addresses, and stops and names
   the accounts if two differ only by case.
+- **Admin searches were case-sensitive** for nodes, address pools and blocks, users and servers.
+- **Searching a pool's attached nodes listed interfaces from other pools** when the search matched a node's name.
 - **Searching a node's addresses in the API (`/api/admin/nodes/{node}/addresses`) always failed with a server
   error.** It now matches part of the IP, the address ID, or the block's MAC address. Its `address` and `type`
   filters, which named columns that don't exist, are gone, and `filter[server_id]` with something that isn't an ID

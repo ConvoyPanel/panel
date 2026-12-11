@@ -213,12 +213,16 @@ class AddressBlockGroupController
             }])
             ->defaultSort('-id')
             ->allowedFilters([
+                // Grouped, or the orWhereHas would escape the group's own constraint and
+                // list interfaces attached to other groups.
                 AllowedFilter::callback('*', function (Builder $query, $value) {
-                    $query->where('name', 'LIKE', "%$value%")
-                        ->orWhereHas('node', function (Builder $query) use ($value) {
-                            $query->where('fqdn', 'LIKE', "%$value%")
-                                ->orWhere('display_name', 'LIKE', "%$value%");
-                        });
+                    $query->where(function (Builder $query) use ($value) {
+                        $query->whereLike('name', "%{$value}%")
+                            ->orWhereHas('node', function (Builder $query) use ($value) {
+                                $query->whereLike('fqdn', "%{$value}%")
+                                    ->orWhereLike('display_name', "%{$value}%");
+                            });
+                    });
                 }),
                 AllowedFilter::exact('node_id'),
             ])

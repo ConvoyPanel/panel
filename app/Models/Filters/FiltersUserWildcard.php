@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\Filters\Filter;
 
 use function ctype_digit;
-use function strtolower;
 
 class FiltersUserWildcard implements Filter
 {
@@ -26,8 +25,8 @@ class FiltersUserWildcard implements Filter
                 $query->orWhere('id', $value);
             }
 
-            $query->orWhereRaw('LOWER(email) LIKE ?', ['%'.strtolower($value).'%'])
-                ->orWhereRaw('LOWER(name) LIKE ?', ['%'.strtolower($value).'%']);
+            $query->orWhereLike('email', "%{$value}%")
+                ->orWhereLike('name', "%{$value}%");
         });
     }
 }

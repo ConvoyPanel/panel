@@ -144,7 +144,7 @@ it('searches blocks by name, MAC or address', function (string $search) {
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[*]=".urlencode($search))
         ->assertOk()
         ->assertJsonCount(1, 'items');
-})->with(['Publ', 'bc:24:11:87:bf:59', '192.0.2.1']);
+})->with(['publ', 'bc:24:11:87:bf:59', '192.0.2.1']);
 
 it('filters blocks by base IP or gateway, and finds nothing for text that isn\'t an IP', function (string $filter, string $value, int $count) {
     $group = AddressBlockGroup::factory()->create();

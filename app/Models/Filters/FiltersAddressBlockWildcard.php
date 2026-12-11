@@ -15,8 +15,8 @@ class FiltersAddressBlockWildcard implements Filter
         }
 
         $query->where(function (Builder $query) use ($value) {
-            $query->where('name', 'LIKE', "%$value%")
-                ->orWhere('description', 'LIKE', "%$value%");
+            $query->whereLike('name', "%{$value}%")
+                ->orWhereLike('description', "%{$value}%");
 
             // base_ip and gateway are inet columns and mac_address is macaddr.
             // Comparing one with text that isn't an address is an error in
