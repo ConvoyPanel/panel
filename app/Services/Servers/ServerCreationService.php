@@ -17,7 +17,6 @@ use App\Models\ImageDefinition;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Addresses\AddressAllocationService;
-use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -36,8 +35,8 @@ class ServerCreationService
     public function __construct(
         private ServerNetworkService $networkService,
         private BuildServerAction $buildServerAction,
-        private ProxmoxAllocationClient $allocationClient,
         private AddressAllocationService $addressAllocationService,
+        private VmidAllocator $vmids,
     ) {}
 
     /**
@@ -78,7 +77,9 @@ class ServerCreationService
                 'node_id' => $node->id,
                 'network_interface_id' => Arr::get($data, 'limits.network_interface_id'),
                 'storage_id' => $data['storage_id'],
-                'vmid' => $data['vmid'] ?? $this->generateUniqueVmId($node),
+                'vmid' => isset($data['vmid'])
+                    ? $this->vmids->claim($node, (int) $data['vmid'])
+                    : $this->generateUniqueVmId($node),
                 'hostname' => $data['hostname'],
                 'name' => $data['name'],
                 'description' => Arr::get($data, 'description'),
@@ -171,28 +172,7 @@ class ServerCreationService
      */
     public function generateUniqueVmId(Node $node): int
     {
-        $vmid = $this->allocationClient->setNode($node)->getNextVMID();
-        $attempts = 0;
-
-        while (true) {
-            // Check uniqueness in our database
-            if (Server::isUniqueVmId($node, $vmid)) {
-                // Check uniqueness in Proxmox
-                if ($this->allocationClient->isVMIDAvailable($vmid)) {
-                    break;
-                }
-
-                $vmid++;
-            } else {
-                $vmid++;
-            }
-
-            if ($attempts++ > 10) {
-                throw new NoUniqueVmidException;
-            }
-        }
-
-        return $vmid;
+        return $this->vmids->allocate($node);
     }
 
     /**

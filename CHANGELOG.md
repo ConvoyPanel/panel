@@ -35,6 +35,16 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   error.** It now matches part of the IP, the address ID, or the block's MAC address. Its `address` and `type`
   filters, which named columns that don't exist, are gone, and `filter[server_id]` with something that isn't an ID
   finds nothing instead of failing.
+- **Two servers created at once could be given the same VMID**, and so could a server and a guest someone made in
+  Proxmox while its image was still downloading. The panel now hands out VMIDs itself, one cluster (or standalone
+  node) at a time, skipping every VMID a VM or container has and every one it has given a server. If Proxmox still
+  finds the VMID taken when the guest is created, the server is moved to the next free one.
+
+### Added
+
+- **A VMID range per cluster, or per standalone node**, set on the node's settings page, so the panel's guests keep
+  clear of the VMIDs other tools use. The panel counts up through the range, and once the top is used up it reuses
+  the VMIDs below that have come free.
 
 ### Changed
 

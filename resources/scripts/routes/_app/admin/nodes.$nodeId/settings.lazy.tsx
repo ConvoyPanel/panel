@@ -11,6 +11,7 @@ import AnchorSection from '@/features/nodes/components/sections/AnchorSection.ts
 import ConnectionSection from '@/features/nodes/components/sections/ConnectionSection.tsx'
 import GeneralSection from '@/features/nodes/components/sections/GeneralSection.tsx'
 import SpecificationsSection from '@/features/nodes/components/sections/SpecificationsSection.tsx'
+import VmidSection from '@/features/nodes/components/sections/VmidSection.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Node } from '@/types/node.ts'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -161,6 +162,7 @@ const NodeSettings = () => {
                         />
                         <AnchorSection node={node} />
                         <SpecificationsSection />
+                        <VmidSection nodeId={numericNodeId} />
 
                         <Card>
                             <CardHeader>

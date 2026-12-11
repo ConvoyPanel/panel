@@ -182,7 +182,7 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
                 ? Http::response(['errors' => ['vmid' => 'VM 150 already exists']], 400)
                 : Http::response(['data' => 900], 200);
         },
-        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/*/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
         // The guest's power state, which the stop and start steps poll.
         '*/status/current*' => Http::response(['data' => [
             'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
@@ -528,15 +528,15 @@ it('does not leave a duplicate guest behind when a failed attempt is retried', f
 
     $this->server->forceFill(['lifecycle' => ServerLifecycle::READY])->save();
 
-    // The retry succeeds. The destination VMID is free because the rollback
-    // made it free, so the guest lands exactly once.
+    // The retry succeeds, and the guest lands exactly once. It gets the next
+    // VMID rather than the first attempt's: the panel never hands one out twice.
     $this->action->execute($this->server->fresh(), $this->target, false);
 
     expect(anchorCallSequence())->toContain('destroy-source');
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
-        ->vmid->toBe(900);
+        ->vmid->toBe(901);
 
     // Two attempts, one guest: the first transfer was rolled back and the
     // second is the one that landed.
