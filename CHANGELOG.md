@@ -15,6 +15,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   API allows. Both fields now take decimals and save back the same number of bytes.
 - **Saving Build & limits wrote back the bandwidth usage the page had loaded,** dropping whatever the usage sync had
   counted since. Usage is now sent only when it was edited.
+- **The bandwidth usage sync could undo a usage edit or the monthly reset** made while it was reading a server's
+  statistics. It now adds the new traffic to the stored count instead of writing back a total it read earlier.
 - **Turning on a server's backup or bandwidth limit and saving without a number set it to 0.** For bandwidth, that's a
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
