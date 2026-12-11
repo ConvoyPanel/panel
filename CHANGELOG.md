@@ -5,6 +5,17 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Fixed
+
+- A server with a bandwidth limit of 0 now shows a limit of 0 Bytes under Settings → Hardware, and its overview shows
+  the bandwidth as used up. Previously both said Unlimited, while the panel throttled the server to 1 MB/s
+  ([#267](https://github.com/ConvoyPanel/panel/issues/267)).
+- The backup, snapshot and bandwidth limit fields in Create Server and a server's Build settings treat spaces as blank,
+  which means no limit, and take whole numbers only. Previously a space saved a limit of 0, and a bandwidth limit under
+  1 MiB was saved as 0.
+
 ## v5.0.0
 
 Convoy 5 is released, with the same code as 5.0.0-beta.1. It is ready for production panels. The installer picks up

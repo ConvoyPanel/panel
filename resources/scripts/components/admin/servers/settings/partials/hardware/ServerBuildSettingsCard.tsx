@@ -1,6 +1,7 @@
 import { AdminServerContext } from '@/state/admin/server'
 import { useFlashKey } from '@/util/useFlash'
 import useNotify from '@/util/useNotify'
+import { optionalLimit } from '@/util/validation'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { FormProvider, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -38,18 +39,9 @@ const ServerBuildSettingsCard = () => {
         memory: z.preprocess(Number, z.number().min(16)),
         disk: z.preprocess(Number, z.number().min(1)),
         addressIds: z.array(z.preprocess(Number, z.number())),
-        snapshotLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
-        backupLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
-        bandwidthLimit: z.union([
-            z.literal(''),
-            z.preprocess(Number, z.number().min(0)),
-        ]),
+        snapshotLimit: optionalLimit(),
+        backupLimit: optionalLimit(),
+        bandwidthLimit: optionalLimit(),
         bandwidthUsage: z.preprocess(Number, z.number().min(0)),
     })
 

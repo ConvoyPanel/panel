@@ -55,3 +55,10 @@ export const port = (number?: ZodNumber) =>
 
 export const vmid = (number?: ZodNumber) =>
     (number ?? z.number()).int().min(100).max(999999999)
+
+// Blank means no limit. Spaces count as blank, so they never become a limit of 0.
+export const optionalLimit = () =>
+    z.preprocess(
+        value => (typeof value === 'string' ? value.trim() : value),
+        z.union([z.literal(''), z.preprocess(Number, z.number().int().min(0))])
+    )

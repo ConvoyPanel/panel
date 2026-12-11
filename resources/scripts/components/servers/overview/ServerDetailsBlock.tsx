@@ -118,18 +118,21 @@ const ServerDetailsBlock = () => {
     const uptime = convertTimeToSmallest(status?.uptime || 0)
 
     const bandwidth = useMemo(() => {
-        const total = server.limits.bandwidth
-            ? formatBytes(server.limits.bandwidth)
-            : undefined
-        const percentage = server.limits.bandwidth
-            ? Math.floor(
-                  (server.usages.bandwidth / server.limits.bandwidth) * 10000
-              ) / 100
-            : 0
+        const limit = server.limits.bandwidth
+        const usage = server.usages.bandwidth
+
+        const total = limit !== null ? formatBytes(limit) : undefined
+        // 0 is a quota of nothing: the server is throttled from the start.
+        const percentage =
+            limit === null
+                ? 0
+                : limit === 0
+                ? 100
+                : Math.floor((usage / limit) * 10000) / 100
         const used = formatBytes(
-            server.usages.bandwidth,
+            usage,
             undefined,
-            total?.unit ? total.unit : undefined
+            limit ? total!.unit : undefined
         )
 
         return { used, total, percentage }
@@ -233,7 +236,10 @@ const ServerDetailsBlock = () => {
                     variant='outline'
                 >
                     {bandwidth.used.size}{' '}
-                    {bandwidth.total ? '' : bandwidth.used.unit} /{' '}
+                    {bandwidth.used.unit === bandwidth.total?.unit
+                        ? ''
+                        : bandwidth.used.unit}{' '}
+                    /{' '}
                     {bandwidth.total
                         ? `${bandwidth.total.size} ${bandwidth.total.unit}`
                         : tStrings('unlimited')}
