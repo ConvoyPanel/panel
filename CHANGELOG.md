@@ -41,6 +41,22 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   finds the VMID taken when the guest is created, the server is moved to the next free one.
 - **Deleting a server left its VMID in Proxmox's backup jobs, replication jobs and HA resources**, so the next guest
   given that VMID inherited them. The guest is destroyed with `purge` again.
+- **`convoy artisan users:create` with no terminal made the user an administrator** unless `--admin` was given, and
+  stopped at any other option it was missing with a bare `Required.`. It now names the options it needs. In a
+  terminal, the administrator question defaults to no.
+- **`convoy upgrade` with nothing new to install stopped and restarted the panel and reported success**, giving no
+  sign that an install pinned to a release (`CONVOY_VERSION=6.0.0-alpha.1`) stays on it. It now says the panel
+  already runs the newest release for the install, names the pin, and stops nothing. It also reports the panel's
+  version when it's done, not Laravel's.
+- **`convoy` run by a user who can't read `/opt/convoy/.env` failed with Docker Compose's `permission denied`**, and
+  `convoy backup` called the bundled database an external one. It now says to run it with sudo.
+- **`convoy artisan` with the stack stopped failed with database and Redis connection errors.** It now says to start
+  the panel first.
+- **`convoy shell web php -v` opened a shell and ignored the command.** A command after the service now runs in it.
+  `convoy ps` passes its options on too.
+- **When a migration stopped an upgrade, `convoy upgrade` waited five minutes for the panel, then only said to check
+  the logs.** It now gives up as soon as the panel keeps restarting, and prints the error the panel logged, such as
+  the migration's reason, with how to reach the database while the panel is down.
 
 ### Added
 

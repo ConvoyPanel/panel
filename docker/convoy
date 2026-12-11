@@ -104,14 +104,25 @@ INSTALL_DIR=""
 # Sets INSTALL_DIR to the install in DIR, else CONVOY_DIR, else /opt/convoy,
 # and moves into it.
 use_install() {
-    local dir="${1:-${CONVOY_DIR:-$DEFAULT_DIR}}"
+    local dir="${1:-${CONVOY_DIR:-$DEFAULT_DIR}}" elsewhere
+    # sudo drops CONVOY_DIR from the environment unless it's on sudo's line.
+    elsewhere="If it's somewhere else, set CONVOY_DIR to its directory."
+    if [[ -n "${SUDO_USER:-}" && -z "${CONVOY_DIR:-}" ]]; then
+        elsewhere="If it's somewhere else, name it on sudo's line: sudo CONVOY_DIR=/path/to/convoy convoy ..."
+    fi
     case "$(layout_of "$dir")" in
         compose) ;;
         v4)      die "$dir is a v4 install, which upgrades through 5.x. Install 5.x, move v4 onto it with 'convoy import-v4', then upgrade." ;;
-        *)       die "there's no Convoy install in $dir. If it's somewhere else, set CONVOY_DIR to its directory." ;;
+        *)       die "there's no Convoy install in $dir. $elsewhere" ;;
     esac
     INSTALL_DIR="$(cd "$dir" && pwd)"
     cd "$INSTALL_DIR"
+    # Docker Compose reads .env for every command, and the installer makes it
+    # readable by root alone. Without this, the first sign is Compose's
+    # "open .env: permission denied".
+    if [[ -e .env && ! -r .env ]]; then
+        die "$(id -un) can't read $INSTALL_DIR/.env, which holds the install's settings. Run convoy with sudo."
+    fi
 }
 
 require_install() { use_install ""; }
@@ -151,21 +162,106 @@ in_app() {
     "${APP_CMD[@]}" "$@"
 }
 
-run_artisan() { in_app php artisan "$@"; }
+# True when this install defines SERVICE. Dies when Compose can't read the
+# configuration, rather than leave the caller to take that for "no": that made
+# `convoy backup` call the bundled database an external one.
+has_service() {
+    local services
+    services="$(compose config --services 2>&1)" \
+        || die "Docker Compose couldn't read this install's configuration: $(printf '%s\n' "$services" | tail -1)"
+    grep -qx "$1" <<<"$services"
+}
 
-wait_healthy() {
-    local service="$1" limit="$2" waited=0 id
-    until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q "$service")" 2>/dev/null)" == "healthy" ]]; do
-        if (( waited >= limit )); then
-            return 1
-        fi
-        sleep 5
-        waited=$(( waited + 5 ))
-        id="$(compose ps -q "$service" 2>/dev/null || true)"
-        if [[ -n "$id" && "$(docker inspect -f '{{.State.Status}}' "$id" 2>/dev/null)" == "exited" ]]; then
-            return 1
+# Artisan needs the database and Redis. A throwaway container doesn't start
+# them (--no-deps), so with the stack down nearly every command would end in a
+# connection error. With them up and only the panel down, as when it won't
+# start, the throwaway container still runs the command.
+require_app_services() {
+    local service
+    app_running && return 0
+    for service in postgres redis; do
+        if has_service "$service" && ! service_running "$service"; then
+            die "the panel isn't running. Start it with 'convoy up', then run this again."
         fi
     done
+}
+
+run_artisan() { require_app_services; in_app php artisan "$@"; }
+
+# `convoy shell [service] [command...]`: a shell, or the command, in a service.
+cmd_shell() {
+    local service="${1:-web}" flag=-T
+    [[ $# -gt 0 ]] && shift
+    if [[ -t 0 && -t 1 ]]; then
+        flag=-it
+    fi
+    if (( $# )); then
+        compose exec "$flag" "$service" "$@"
+    else
+        # The images are Alpine-based and ship no bash.
+        compose exec "$flag" "$service" sh
+    fi
+}
+
+# "ID RESTARTS" for SERVICE's container, or nothing when there is none.
+container_restarts() {
+    local id
+    id="$(compose ps -a -q "$1" 2>/dev/null | head -n1 || true)"
+    [[ -n "$id" ]] || return 0
+    printf '%s %s\n' "$id" "$(docker inspect -f '{{.RestartCount}}' "$id" 2>/dev/null || echo 0)"
+}
+
+# Waits up to LIMIT seconds for SERVICE to report healthy. Gives up early on a
+# container that has exited or restarted twice more, as the web container
+# does when a migration fails: it won't get healthy by waiting. BEFORE is
+# container_restarts from before the service was started. Compose keeps a
+# container that is already running, as one restarting after a failed upgrade
+# is, and the restarts it had by then don't count.
+wait_healthy() {
+    local service="$1" limit="$2" before="${3:-}" waited=0 id state restarts health base
+    while :; do
+        state="" restarts=0 health="" base=0
+        id="$(compose ps -a -q "$service" 2>/dev/null | head -n1 || true)"
+        if [[ -n "$id" ]]; then
+            read -r state restarts health < <(docker inspect -f '{{.State.Status}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null) || true
+            if [[ "${before%% *}" == "$id" ]]; then
+                base="${before##* }"
+            fi
+        fi
+        [[ "$health" == healthy ]] && return 0
+        if [[ "$state" == exited ]] || (( ${restarts:-0} - base >= 2 )); then
+            return 1
+        fi
+        (( waited < limit )) || return 1
+        sleep 5
+        waited=$(( waited + 5 ))
+    done
+}
+
+# The last error the panel logged since SINCE (a time Docker reads, such as
+# 2026-12-11T04:40:22Z), such as the reason a migration stopped, or nothing.
+# Laravel writes each error to the container's log on one line, followed by
+# its context.
+last_panel_error() {
+    compose logs --no-log-prefix --no-color --since "$1" web 2>/dev/null \
+        | sed -nE 's/^\[[^]]*\] [A-Za-z0-9_-]+\.(ERROR|CRITICAL|ALERT|EMERGENCY): (.*)$/\2/p' \
+        | sed -E 's/ \{"(exception|userId)".*$//' \
+        | tail -n 1
+}
+
+panel_failed_to_start() {
+    local since="$1" reason db=""
+    reason="$(last_panel_error "$since")"
+    if [[ -z "$reason" ]]; then
+        die "the panel didn't become healthy within 5 minutes, so the worker and scheduler are still stopped. Check 'convoy logs web', then run 'convoy up'."
+    fi
+    if bundled_postgres; then
+        load_db_settings
+        db=" While the panel is down, 'convoy shell postgres psql -U $DB_USERNAME $DB_DATABASE' opens the database."
+    fi
+    err "the panel didn't start, so the worker and scheduler are still stopped. It logged:"
+    say "  $reason"
+    die "fix that, then run 'convoy up'.$db"
 }
 
 ##########################################################################
@@ -182,7 +278,7 @@ load_db_settings() {
 # True when the bundled Postgres container is part of this project rather than
 # an external database being used.
 bundled_postgres() {
-    compose config --services 2>/dev/null | grep -qx postgres
+    has_service postgres
 }
 
 cmd_backup() {
@@ -243,6 +339,53 @@ running_image() {
     id="$(compose ps -a -q web 2>/dev/null | head -n1)"
     [[ -n "$id" ]] || return 1
     docker inspect -f '{{.Image}}' "$id" 2>/dev/null
+}
+
+# "service image" for each service, from the configuration as Compose resolves
+# it: one service per two-space key under services:, its image four spaces in.
+service_images() {
+    compose config 2>/dev/null | awk '
+        /^services:/ { inside = 1; next }
+        inside && /^[^ ]/ { inside = 0 }
+        inside && /^  [^ ]/ { service = $1; sub(/:$/, "", service) }
+        inside && /^    image: / { image = $2; gsub(/"/, "", image); print service, image }
+    '
+}
+
+# True when every service already runs on the image `compose pull` left for
+# it: the release (and Postgres, Redis and the relay) haven't changed, so an
+# upgrade would only stop and start the panel. A stopped service, or one Compose
+# can't account for, means there is something to do.
+already_up_to_date() {
+    local service image pulled id running health listed=0
+    while read -r service image; do
+        listed=1
+        pulled="$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null)" || return 1
+        id="$(compose ps -q --status running "$service" 2>/dev/null | head -n1)"
+        [[ -n "$id" ]] || return 1
+        # Running isn't enough: a container still starting, or restarting
+        # after a failed upgrade, means there's something to finish.
+        read -r running health < <(docker inspect -f '{{.Image}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null) || return 1
+        [[ "$running" == "$pulled" && "$health" =~ ^(healthy|none)$ ]] || return 1
+    done < <(service_images)
+    (( listed ))
+}
+
+# The ID of the image `compose pull` left for SERVICE, or nothing.
+pulled_image() {
+    local service image
+    while read -r service image; do
+        if [[ "$service" == "$1" ]]; then
+            docker image inspect -f '{{.Id}}' "$image" 2>/dev/null
+            return
+        fi
+    done < <(service_images)
+    return 1
+}
+
+# The panel's version in the running web container, or nothing.
+running_panel_version() {
+    compose exec -T web cat "$IMAGE_APP_DIR/config/app.php" < /dev/null 2>/dev/null | panel_version_from_tree /dev/stdin || true
 }
 
 # Replaces this command with the copy in the new release's image. Succeeds only
@@ -402,6 +545,9 @@ queue_empty_or_die() {
 # counts as another major, which only costs the wait.
 empty_queue_before_new_major() {
     local old_image="$1" old new old_name new_name
+    # Already on this release, as when an upgrade that stopped is run again:
+    # the queue holds jobs for the code that will run them.
+    [[ "$old_image" == "$(pulled_image web || true)" ]] && return 0
     old="$(docker run --rm --network none --entrypoint cat "$old_image" "$IMAGE_APP_DIR/config/app.php" 2>/dev/null | panel_version_from_tree /dev/stdin || true)"
     new="$(new_release_file config/app.php | panel_version_from_tree /dev/stdin || true)"
     if [[ -n "$(major_of "$old")" && "$(major_of "$old")" == "$(major_of "$new")" ]]; then
@@ -462,6 +608,18 @@ cmd_upgrade() {
         fi
     fi
 
+    if already_up_to_date; then
+        local version pin
+        version="$(running_panel_version)"
+        pin="$(env_get .env CONVOY_VERSION || true)"
+        info "The panel already runs the newest release${version:+ for this install, Convoy $version}, so nothing was stopped or restarted."
+        # 6 follows the major's newest release; 6.0.0-alpha.2 stays put.
+        if [[ "$pin" == *.* ]]; then
+            say "The install is pinned to CONVOY_VERSION=$pin in $INSTALL_DIR/.env. To move to another release, change it there, then run 'convoy upgrade' again."
+        fi
+        return 0
+    fi
+
     old_image="$(running_image || true)"
     trap resume_after_failed_upgrade EXIT
 
@@ -488,16 +646,21 @@ cmd_upgrade() {
     # Migrations run when the web container starts (AUTORUN).
     info "Starting the new release"
     UPGRADE_STOPPED=()
+    local before since
+    before="$(container_restarts web)"
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     compose up -d web
     info "Waiting for the panel to report healthy"
-    wait_healthy web 300 || die "the panel didn't become healthy within 5 minutes, so the worker and scheduler are still stopped. Check 'convoy logs web', then run 'convoy up'."
+    wait_healthy web 300 "$before" || panel_failed_to_start "$since"
 
     info "Starting the worker and scheduler"
     compose up -d --remove-orphans
     wait_healthy worker 120 || warn "the worker isn't healthy yet, so queued jobs won't run until it is. Check 'convoy logs worker'."
 
     trap - EXIT
-    info "Upgrade complete: $(run_artisan --version 2>/dev/null | tail -1)"
+    local version
+    version="$(running_panel_version)"
+    info "Upgrade complete${version:+: Convoy $version}"
 }
 
 ##########################################################################
@@ -1213,7 +1376,7 @@ convoy -- manage a Convoy installation
   convoy upgrade               Back up the database and upgrade Convoy
   convoy backup                Back up the bundled database to <install>/backups
   convoy artisan <args>        Run an Artisan command
-  convoy shell [service]       Open a shell (default: web)
+  convoy shell [service] [cmd] Open a shell, or run a command (default: web)
   convoy horizon               Show queue worker status
   convoy support               Send logs and diagnostics to the Convoy team
   convoy version               Show this command's version
@@ -1241,14 +1404,13 @@ main() {
         up)               require_install; compose up -d --remove-orphans ;;
         down)             require_install; compose down ;;
         restart)          require_install; compose restart "$@" ;;
-        ps)               require_install; compose ps ;;
+        ps)               require_install; compose ps "$@" ;;
         logs)             require_install; compose logs -f --tail=200 "$@" ;;
         upgrade)          require_install; cmd_upgrade ;;
         backup)           require_install; cmd_backup ;;
         artisan)          require_install; run_artisan "$@" ;;
         horizon)          require_install; run_artisan horizon:status ;;
-        # The images are Alpine-based and ship no bash.
-        shell)            require_install; compose exec "${1:-web}" sh ;;
+        shell)            require_install; cmd_shell "$@" ;;
         *)                usage; die "unknown command: $cmd" ;;
     esac
 }
