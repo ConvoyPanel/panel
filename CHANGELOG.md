@@ -7,6 +7,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Fixed
+
+- **Turning on a server's backup or bandwidth limit and saving without a number set it to 0.** For bandwidth, that's a
+  quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
+- **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
+  throttled, so the meter now reads full.
+
 ## v6.0.0-alpha.2
 
 Fixes to installing and running the alpha. It's still an alpha: keep production panels on 5.x.

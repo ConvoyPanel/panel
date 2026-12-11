@@ -152,8 +152,9 @@ ddev npm run test:e2e -- --grep @live         # needs PROXMOX_* exported, see be
 - **Fixtures.** Global setup runs `php artisan db:seed --class=E2eSeeder` before every run. It
   resets three accounts: `admin@e2e.test` (Superadmin), `user@e2e.test` (no role) and
   `guest@e2e.test` (guest), all with the password `password`. It also switches guest accounts off,
-  deletes the `E2E …` roles and the images an earlier run imported or uploaded, and recreates the
-  `E2E Uploads` image. A run therefore works on a fresh `migrate:fresh` and on a reused database
+  deletes the `E2E …` roles and the images an earlier run imported or uploaded, recreates the
+  `E2E Uploads` image, and switches off the limits of the `E2E Limits` server (created with a
+  placeholder node on the first run). A run therefore works on a fresh `migrate:fresh` and on a reused database
   alike. It is also why the runner must sit where `php artisan` can reach the panel's database. Set
   `E2E_SKIP_SEED=1` to point the suite at a panel you've seeded yourself.
 - **Isolation.** The specs share one database and one global guest switch, so they run with one

@@ -108,12 +108,17 @@ const UserResourceCards = ({ resources }: Props) => {
     const bandwidth = sizeParts(resources.bandwidthUsage)
 
     // A server with no limit makes the summed allowance unlimited too, so the
-    // total reads Unmetered and there is no ratio to draw.
+    // total reads Unmetered and there is no ratio to draw. A total of 0 with
+    // servers is all quotas of nothing, which are throttled, so it reads full.
     const limit = resources.bandwidthLimit
     const usedPercent =
-        limit && limit > 0
-            ? Math.min((resources.bandwidthUsage / limit) * 100, 100)
-            : 0
+        limit === null
+            ? 0
+            : limit > 0
+              ? Math.min((resources.bandwidthUsage / limit) * 100, 100)
+              : resources.serversCount > 0
+                ? 100
+                : 0
 
     return (
         <Card>
