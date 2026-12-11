@@ -9,6 +9,14 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Build & limits wouldn't save once a server had used any bandwidth.** Usage is counted in bytes, so the Current
+  usage field held a fraction of a MiB, which the form refused. The field now shows two decimals and takes decimals.
+- **Build & limits also wouldn't save when a server's monthly quota or backup storage wasn't a whole MiB,** which the
+  API allows. Both fields now take decimals and save back the same number of bytes.
+- **Saving Build & limits wrote back the bandwidth usage the page had loaded,** dropping whatever the usage sync had
+  counted since. Usage is now sent only when it was edited.
+- **The bandwidth usage sync could undo a usage edit or the monthly reset** made while it was reading a server's
+  statistics. It now adds the new traffic to the stored count instead of writing back a total it read earlier.
 - **Turning on a server's backup or bandwidth limit and saving without a number set it to 0.** For bandwidth, that's a
   quota of nothing, so the server was throttled. Build & limits now asks for a number, as New server does.
 - **A user's Allocation card showed an empty bandwidth meter when every server had a quota of 0.** Those servers are
@@ -26,8 +34,87 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   uncaught error in the browser console.
 - **An IP pool's Blocks and Nodes counts stayed at 0 after adding a block or attaching a node**, until the page was
   reloaded. They and the pool's capacity now update straight away.
+- **Servers built from an image had no network.** The guest was created without a NIC, so `net0` and `ipconfig0` were
+  never written and it booted with no network. It is now created with a VirtIO NIC on the server's bridge, with the
+  VLAN tag and MAC address the network sync would set.
+- **Editing an address block's gateway, or its MAC address typed in lowercase, didn't update its servers.** The new
+  value was compared with itself after saving. Servers on the block are now re-synced when either one changes.
+- **Searching address blocks failed with a server error** unless the search was an IP address. So did filtering them
+  by base IP or gateway (`filter[base_ip]`, `filter[gateway]`) with something that isn't one.
+- **Email addresses were case-sensitive.** An account saved as `Ada@example.com` couldn't sign in or reset its
+  password as `ada@example.com`, and a second account could be made for the same mailbox in another case. Emails are
+  now stored lowercase, and every address typed in is lowercased before it's looked up. The database refuses a
+  second account whose address differs only by case. The upgrade lowercases existing addresses, and stops and names
+  the accounts if two differ only by case.
+- **Admin searches were case-sensitive** for nodes, address pools and blocks, users and servers.
+- **Searching a pool's attached nodes listed interfaces from other pools** when the search matched a node's name.
+- **A URL or API request naming a backup, ISO, image or webhook by something that isn't a UUID failed with a server
+  error** instead of answering 404. So did one naming a user, node, pool or other record by something that isn't a
+  number, and a server named by a number too large to be an ID. A server's short UUID now matches in any case, as
+  its full UUID did.
+- **Searching a node's addresses in the API (`/api/admin/nodes/{node}/addresses`) always failed with a server
+  error.** It now matches part of the IP, the address ID, or the block's MAC address. Its `address` and `type`
+  filters, which named columns that don't exist, are gone, and `filter[server_id]` with something that isn't an ID
+  finds nothing instead of failing.
+- **Two servers created at once could be given the same VMID**, and so could a server and a guest someone made in
+  Proxmox while its image was still downloading. The panel now hands out VMIDs itself, one cluster (or standalone
+  node) at a time, skipping every VMID a VM or container has and every one it has given a server. If Proxmox still
+  finds the VMID taken when the guest is created, the server is moved to the next free one.
+- **Deleting a server left its VMID in Proxmox's backup jobs, replication jobs and HA resources**, so the next guest
+  given that VMID inherited them. The guest is destroyed with `purge` again.
+- **Deleting a server left behind disks named for its VMID that its config didn't list,** such as one a failed disk
+  operation left. They're now destroyed with the guest. Moving a server to another node still keeps them on the old
+  node, since a node outside the cluster can use the same VMID.
+- **`convoy artisan users:create` with no terminal made the user an administrator** unless `--admin` was given, and
+  stopped at any other option it was missing with a bare `Required.`. It now names the options it needs. In a
+  terminal, the administrator question defaults to no.
+- **`convoy upgrade` with nothing new to install stopped and restarted the panel and reported success**, giving no
+  sign that an install pinned to a release (`CONVOY_VERSION=6.0.0-alpha.1`) stays on it. It now says the panel
+  already runs the newest release for the install, names the pin, and stops nothing. It also reports the panel's
+  version when it's done, not Laravel's.
+- **`convoy` run by a user who can't read `/opt/convoy/.env` failed with Docker Compose's `permission denied`**, and
+  `convoy backup` called the bundled database an external one. It now says to run it with sudo.
+- **`convoy artisan` with the stack stopped failed with database and Redis connection errors.** It now says to start
+  the panel first.
+- **`convoy shell web php -v` opened a shell and ignored the command.** A command after the service now runs in it.
+  `convoy ps` passes its options on too.
+- **When a migration stopped an upgrade, `convoy upgrade` waited five minutes for the panel, then only said to check
+  the logs.** It now gives up as soon as the panel keeps restarting, and prints the error the panel logged, such as
+  the migration's reason, with how to reach the database while the panel is down.
+- **Admin API filters failed with a server error when given a value their column can't hold**, such as
+  `filter[actor_id]=abc` on the audit log, an ID past the bigint range, `filter[since]=garbage`, or
+  `filter[is_admin_only]=maybe` on image groups. Every ID, number, boolean, UUID, IP, MAC and date filter in the admin
+  API now finds nothing for such a value. `since` and `until` take an ISO 8601 date or time, and one with an offset is
+  converted to the panel's timezone instead of having the offset ignored.
+- **Filtering an audit log by `batch` always failed with a server error**, in the admin API and on a server's
+  activity feed. It now matches the batch's UUID.
+- **An admin search with a comma in it failed with a server error**, and so did any filter given a nested value, such
+  as `filter[name][a]=x`. A search is now read whole, commas included.
+- **`/api/admin/images/schema?node_id=` with something that isn't an ID failed with a server error.** It now answers
+  with the schema for no node.
+- **Retyping an IPv6 address block's base IP in another form, such as written out in full, counted as moving the
+  block.** The edit was refused if the block had addresses assigned, and otherwise deleted its free addresses. The same
+  address in another form now leaves the block as it is. Creating or editing a block with a base IP that isn't an
+  address answers with a validation error instead of a server error.
 - **Saving the Superadmin role always failed, even with nothing changed.** Its permissions were compared with the
   empty list it stores instead of the full list the panel shows for it.
+
+### Added
+
+- **A VMID range per cluster, or per standalone node**, set on the node's settings page, so the panel's guests keep
+  clear of the VMIDs other tools use. The panel counts up through the range, and once the top is used up it reuses
+  the VMIDs below that have come free.
+
+### Changed
+
+- **Address block MAC addresses are shown uppercase and colon-separated**, the way Proxmox writes them, and stored as
+  Postgres `macaddr`. One typed with dashes or dots is converted, instead of being stored as is and refused by
+  Proxmox. A NIC whose MAC differs from its block's only in case is no longer rewritten, which unplugged it from the
+  running guest. The upgrade stops and names any block whose stored MAC isn't one.
+- **Server, user, backup and ISO UUIDs are stored as Postgres `uuid`, and the audit log's IP address as `inet`,** like
+  the rest of the schema's.
+- **Columns that hold one of a fixed set of values, such as a server's lifecycle or an address's state, refuse any
+  other value.** The upgrade stops and names any row holding one.
 
 ## v6.0.0-alpha.2
 

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Hash;
  * Run by the suite's global setup before every run, so it resets rather than
  * adds: the three accounts get their password, type and role back, guest
  * accounts are switched off, whatever a previous run imported or uploaded is
- * deleted, and the limits server's limits are switched off again. The account details are mirrored in `tests/e2e/support/users.ts`.
+ * deleted, and the limits server's limits are switched off again and its usage reset to a value that isn't a whole MiB. The account details are mirrored in `tests/e2e/support/users.ts`.
  *
  *   ddev artisan db:seed --class=E2eSeeder
  */
@@ -124,6 +124,8 @@ class E2eSeeder extends Seeder
             'backup_count_limit' => -1,
             'backup_size_limit' => -1,
             'bandwidth_limit' => -1,
+            // Counted in bytes by the usage sync, so rarely a whole MiB.
+            'bandwidth_usage' => 387_254_820,
         ]);
     }
 

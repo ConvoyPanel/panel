@@ -72,6 +72,9 @@ class DestroySourceGuestJob implements ShouldQueue
         $server = $this->step->deployment->server;
 
         try {
+            // Leftover disks are kept here. Nodes outside one cluster can be
+            // handed the same VMID, so on a storage both nodes use, a disk
+            // named for the source's VMID may be the copy just restored.
             $this->step->kickOnce(fn () => $service->delete($server));
         } catch (RequestException $e) {
             if (! $this->isNonexistentVMError($e)) {

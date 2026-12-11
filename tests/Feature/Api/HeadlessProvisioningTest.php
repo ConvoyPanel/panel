@@ -20,6 +20,8 @@ use phpseclib3\Crypt\EC;
 beforeEach(function () {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
+        // No guests yet, so the first VMID is nextid's.
+        '*/api2/json/cluster/resources*' => Http::response(['data' => []]),
         // No live storage report, so the disk-space checks fail open.
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
         '*' => Http::response(['data' => 'dummy-upid']),

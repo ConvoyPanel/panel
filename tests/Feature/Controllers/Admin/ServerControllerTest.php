@@ -230,6 +230,35 @@ it('clears a server speed cap and overage override back to inherited defaults', 
         ->and($server->overage_penalty)->toBeNull();
 });
 
+// The Build & limits page sends usage only when it was edited. The usage sync
+// adds to it between loading the page and saving it, so a save without it must
+// leave the stored count alone.
+it('keeps a server\'s bandwidth usage when a build update leaves it out', function () {
+    fakeProxmox([
+        '*/firewall/ipset' => Http::response(['data' => []], 200),
+    ]);
+
+    [$_owner, $_node, $server] = createServerModel();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $server->update(['bandwidth_usage' => 387_254_820]);
+
+    $this->actingAs($admin)->patchJson(
+        "/api/admin/servers/{$server->uuid}/settings/build",
+        [
+            'cpu' => $server->cpu + 1,
+            'memory' => $server->memory,
+            'disk' => $server->disk,
+            'backup_count_limit' => $server->backup_count_limit,
+            'backup_size_limit' => $server->backup_size_limit,
+            'bandwidth_limit' => $server->bandwidth_limit,
+            'speed_limit' => null,
+            'overage_penalty' => null,
+        ],
+    )->assertOk();
+
+    expect($server->refresh()->bandwidth_usage)->toBe(387_254_820);
+});
+
 it('hides the flag reason from the owning client', function () {
     [$owner, $_, $server] = createServerModel();
     $server->forceFill([

@@ -23,6 +23,8 @@ use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\SearchTerm;
 use App\Models\Server;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,15 +58,15 @@ class AddressController
                  * no LIKE operator.
                  */
                 AllowedFilter::callback('ip', function (Builder $query, $value): void {
-                    $value = is_array($value) ? reset($value) : $value;
+                    $value = SearchTerm::from($value);
 
-                    if ($value === null || $value === '') {
+                    if ($value === '') {
                         return;
                     }
 
                     $query->whereRaw('host(ip) LIKE ?', ['%'.$value.'%']);
                 }),
-                AllowedFilter::exact('server_id')->nullable(),
+                AllowedFilter::custom('server_id', FiltersExactTyped::bigint())->nullable(),
                 /*
                  * The four states an operator sees, not the three the column stores: a system
                  * reservation is a reserved row the panel made and no one can release, so it

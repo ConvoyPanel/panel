@@ -6,6 +6,7 @@ use App\Data\Image\ImageDefinitionData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Images\ImageDefinitionRequest;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\Provisioner;
@@ -19,7 +20,7 @@ class ImageDefinitionController
     public function index(ImageGroup $imageGroup)
     {
         $definitions = QueryBuilder::for($imageGroup->definitions())
-            ->allowedFilters(['name', AllowedFilter::exact('is_admin_only')])
+            ->allowedFilters(['name', AllowedFilter::custom('is_admin_only', FiltersExactTyped::boolean())])
             ->allowedIncludes(['versions'])
             ->defaultSort('name')
             ->with(['versions', 'provisioners'])

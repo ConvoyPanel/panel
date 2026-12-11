@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
@@ -41,6 +42,14 @@ class OAuthConnection extends Model
         return [
             'last_used_at' => 'datetime',
         ];
+    }
+
+    /** Lowercase, like {@see User}'s, so the two can be compared. */
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => $value === null ? null : mb_strtolower(trim($value)),
+        );
     }
 
     public function user(): BelongsTo

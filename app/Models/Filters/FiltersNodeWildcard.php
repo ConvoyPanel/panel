@@ -9,13 +9,15 @@ class FiltersNodeWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
+        $value = SearchTerm::from($value);
+
         if ($value === '') {
             return;
         }
 
         $query->where(function (Builder $query) use ($value) {
-            $query->where('fqdn', 'LIKE', "%$value%")
-                ->orWhere('display_name', 'LIKE', "%$value%");
+            $query->whereLike('fqdn', "%{$value}%")
+                ->orWhereLike('display_name', "%{$value}%");
         });
     }
 }

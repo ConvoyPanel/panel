@@ -24,7 +24,7 @@ class ServerUsagesSyncService
                     StatisticTimeRange::HOUR_AGO,
                 );
 
-                $bandwidth = $server->bandwidth_usage;
+                $used = 0;
                 $endingDate = $server->hydrated_at ? Carbon::parse(
                     $server->hydrated_at,
                 ) : Carbon::now()->firstOfMonth();
@@ -35,15 +35,17 @@ class ServerUsagesSyncService
                         // we multiply it by 60 seconds because each metric is
                         // recorded every 1 minute but the values like netin and
                         // netout are in bytes/sec
-                        $bandwidth += $timepoint->network->in * 60 + $timepoint->network->out * 60;
+                        $used += $timepoint->network->in * 60 + $timepoint->network->out * 60;
                     }
                 }
 
-                if ($bandwidth > 0) {
-                    $server->update([
-                        'bandwidth_usage' => $bandwidth,
-                        'hydrated_at' => now(),
-                    ]);
+                // Added in the database rather than written as a total read
+                // before the statistics call: an admin's edit or the monthly
+                // reset made in the meantime would be overwritten.
+                if ($used > 0) {
+                    $server->increment('bandwidth_usage', $used, ['hydrated_at' => now()]);
+                } elseif ($server->bandwidth_usage > 0) {
+                    $server->update(['hydrated_at' => now()]);
                 }
             } catch (RequestException $e) {
                 // do nothing

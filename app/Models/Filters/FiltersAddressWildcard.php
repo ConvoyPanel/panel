@@ -2,36 +2,42 @@
 
 namespace App\Models\Filters;
 
+use App\Support\MacAddress;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
 use Spatie\QueryBuilder\Filters\Filter;
 
+/**
+ * Searches addresses by part of the IP, by ID, or by their block's MAC.
+ *
+ * `ip` is an inet column and has no LIKE, so it is matched through `host()`,
+ * the bare address as text. A MAC is only compared when the search is one,
+ * since the macaddr column refuses anything else.
+ */
 class FiltersAddressWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
-        $fields = [
-            'id' => false, // false = don't convert to lowercase
-            'address' => true, // true = convert to lowercase
-            'mac_address' => true,
-        ];
+        $values = array_filter((array) $value, fn ($value) => $value !== null && $value !== '');
 
-        $query->where(function (Builder $subQuery) use ($fields, $value) {
-            $first = true;
+        if ($values === []) {
+            return;
+        }
 
-            foreach ($fields as $field => $convertCase) {
-                $method = $first ? 'where' : 'orWhere';
-                $first = false;
+        $query->where(function (Builder $query) use ($values) {
+            foreach ($values as $value) {
+                $value = (string) $value;
 
-                if (is_array($value)) {
-                    $values = $convertCase
-                        ? Arr::map($value, fn ($v) => strtolower($v))
-                        : $value;
-                    $whereInMethod = "{$method}In";
-                    $subQuery->{$whereInMethod}($field, $values);
-                } else {
-                    $fieldValue = $convertCase ? strtolower($value) : $value;
-                    $subQuery->$method($field, $fieldValue);
+                $query->orWhereRaw('host(addresses.ip) LIKE ?', ['%'.strtolower($value).'%']);
+
+                if (ctype_digit($value)) {
+                    $query->orWhere('addresses.id', (int) $value);
+                }
+
+                if (MacAddress::isValid($value)) {
+                    $query->orWhereHas(
+                        'addressBlock',
+                        fn (Builder $block) => $block->where('mac_address', MacAddress::normalize($value)),
+                    );
                 }
             }
         });

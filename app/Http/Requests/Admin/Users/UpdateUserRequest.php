@@ -3,11 +3,13 @@
 namespace App\Http\Requests\Admin\Users;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Models\User;
 use App\Rules\PasswordPolicy;
 
 class UpdateUserRequest extends BaseApiRequest
 {
+    use LowercasesEmail;
     use ResolvesAdminRole;
 
     /**
@@ -28,6 +30,8 @@ class UpdateUserRequest extends BaseApiRequest
         if ($this->input('password') === '') {
             $this->merge(['password' => null]);
         }
+
+        $this->lowercaseEmail();
     }
 
     /**

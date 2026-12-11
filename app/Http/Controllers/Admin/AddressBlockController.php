@@ -12,6 +12,8 @@ use App\Jobs\Server\BatchSyncNetworkSettingsJob;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockWildcard;
+use App\Models\Filters\FiltersExactTyped;
+use App\Support\IpAddress;
 use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -34,11 +36,11 @@ class AddressBlockController
                 'name',
                 'description',
                 AllowedFilter::exact('version'),
-                AllowedFilter::exact('base_ip'),
-                AllowedFilter::exact('gateway'),
-                AllowedFilter::exact('mac_address'),
-                AllowedFilter::exact('prefix_length_to'),
-                AllowedFilter::exact('prefix_length_from'),
+                AllowedFilter::custom('base_ip', FiltersExactTyped::inet()),
+                AllowedFilter::custom('gateway', FiltersExactTyped::inet()),
+                AllowedFilter::custom('mac_address', FiltersExactTyped::macaddr()),
+                AllowedFilter::custom('prefix_length_to', FiltersExactTyped::integer()),
+                AllowedFilter::custom('prefix_length_from', FiltersExactTyped::integer()),
             )
             ->paginate(min($request->query('per_page', 50), 100))
             ->appends($request->query());
@@ -77,7 +79,7 @@ class AddressBlockController
         $this->connection->transaction(
             function () use ($request, $addressBlock) {
                 if (
-                    $addressBlock->base_ip !== $request->string('base_ip')->toString() ||
+                    ! IpAddress::same($addressBlock->base_ip, $request->string('base_ip')->toString()) ||
                     $addressBlock->prefix_length_from !== $request->integer('prefix_length_from') ||
                     $addressBlock->prefix_length_to !== $request->integer('prefix_length_to')
                 ) {
@@ -86,10 +88,7 @@ class AddressBlockController
 
                 $addressBlock->update($request->validated());
 
-                if (
-                    $addressBlock->mac_address !== $request->input('mac_address') ||
-                    $addressBlock->gateway !== $request->input('gateway')
-                ) {
+                if ($addressBlock->wasChanged(['mac_address', 'gateway'])) {
                     dispatch(new BatchSyncNetworkSettingsJob($addressBlock));
                 }
             },

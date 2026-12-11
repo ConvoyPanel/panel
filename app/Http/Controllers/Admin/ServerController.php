@@ -15,6 +15,7 @@ use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
 use App\Http\Requests\Admin\Servers\Settings\UpdateGeneralInfoRequest;
 use App\Http\Requests\Admin\Servers\StoreServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
 use App\Models\User;
@@ -59,8 +60,8 @@ class ServerController
             ->allowedFilters(
                 [
                     AllowedFilter::custom('*', new FiltersServerWildcard),
-                    AllowedFilter::exact('node_id'),
-                    AllowedFilter::exact('user_id'),
+                    AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
+                    AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
                     AllowedFilter::exact('external_id'),
                     'name',
                     'hostname',
