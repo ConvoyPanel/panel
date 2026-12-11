@@ -38,6 +38,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   Postgres `macaddr`. One typed with dashes or dots is converted, instead of being stored as is and refused by
   Proxmox. A NIC whose MAC differs from its block's only in case is no longer rewritten, which unplugged it from the
   running guest. The upgrade stops and names any block whose stored MAC isn't one.
+- **Columns that hold one of a fixed set of values, such as a server's lifecycle or an address's state, refuse any
+  other value.** The upgrade stops and names any row holding one.
 
 ## v6.0.0-alpha.2
 
