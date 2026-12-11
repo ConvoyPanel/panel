@@ -47,7 +47,7 @@ const HardwareDetailsCard = () => {
                             <dl>
                                 <Dt>{t('hardware.bandwidth_alloted')}</Dt>
                                 <Dd>
-                                    {server.limits.bandwidth
+                                    {server.limits.bandwidth !== null
                                         ? bytesToString(server.limits.bandwidth)
                                         : tStrings('unlimited')}
                                 </Dd>

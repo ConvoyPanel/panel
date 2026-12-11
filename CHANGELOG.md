@@ -22,6 +22,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- A server with a bandwidth limit of 0 now shows a limit of 0 Bytes under Settings → Hardware, and its overview shows
+  the bandwidth as used up. Previously both said Unlimited, while the panel throttled the server to 1 MB/s
+  ([#267](https://github.com/ConvoyPanel/panel/issues/267)).
+- Backup, snapshot and bandwidth limits in the admin area take whole numbers only, and a field holding only spaces
+  counts as blank, which means no limit. Previously a space saved a limit of 0, and a bandwidth limit under 1 MiB was
+  saved as 0 ([#267](https://github.com/ConvoyPanel/panel/issues/267), in part).
 - A Windows server built or reinstalled with a password gets that password.
 - A Windows server built or reinstalled with Start Server After Installing turned off stays off.
 
