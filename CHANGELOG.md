@@ -7,6 +7,22 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.3
+
+Fixes for what alpha.2 users reported and what testing turned up after it: servers built from an image get a network
+again, the panel hands out VMIDs itself, and the `convoy` command says what went wrong. It's still an alpha: keep
+production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- --version 6.0.0-alpha.3
+```
+
+To move an earlier alpha install to this release, set `CONVOY_VERSION=6.0.0-alpha.3` in `/opt/convoy/.env` and run
+`convoy upgrade`. Five migrations check the data they convert first, and stop the upgrade naming any rows they can't
+convert: a block MAC address that isn't one, two accounts whose emails differ only in case, a value outside a column's
+set, or a UUID or IP column holding something else. `convoy upgrade` prints that reason. Fix those rows, then run
+`convoy up`.
+
 ### Fixed
 
 - **Build & limits wouldn't save once a server had used any bandwidth.** Usage is counted in bytes, so the Current
