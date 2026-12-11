@@ -13,6 +13,7 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockWildcard;
 use App\Models\Filters\FiltersExactTyped;
+use App\Support\IpAddress;
 use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -78,7 +79,7 @@ class AddressBlockController
         $this->connection->transaction(
             function () use ($request, $addressBlock) {
                 if (
-                    $addressBlock->base_ip !== $request->string('base_ip')->toString() ||
+                    ! IpAddress::same($addressBlock->base_ip, $request->string('base_ip')->toString()) ||
                     $addressBlock->prefix_length_from !== $request->integer('prefix_length_from') ||
                     $addressBlock->prefix_length_to !== $request->integer('prefix_length_to')
                 ) {

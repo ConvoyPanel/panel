@@ -6,9 +6,9 @@ use App\Enums\Network\AddressVersion;
 use App\Http\Requests\Admin\AddressBlocks\Concerns\ValidatesBlockGeometry;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
+use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
-use IPLib\Factory as IPFactory;
 
 class StoreAddressBlockRequest extends BaseApiRequest
 {
@@ -23,16 +23,17 @@ class StoreAddressBlockRequest extends BaseApiRequest
         }
     }
 
+    /**
+     * Writes the addresses the way the database hands them back, so an IPv6
+     * typed out in full compares equal to the same address stored short.
+     */
     protected function prepareForValidation(): void
     {
-        $baseIp = $this->string('base_ip')->toString();
-        /** @var ?string $gateway */
-        $gateway = $this->input('gateway');
+        if ($this->has('base_ip')) {
+            $this->merge(['base_ip' => IpAddress::normalize($this->input('base_ip'))]);
+        }
 
-        $this->merge([
-            'ip' => IPFactory::parseAddressString($baseIp)->toString(),
-            'gateway' => $gateway ? IPFactory::parseAddressString($gateway)->toString() : null,
-        ]);
+        $this->merge(['gateway' => IpAddress::normalize($this->input('gateway'))]);
     }
 
     public function rules(): array

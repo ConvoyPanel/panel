@@ -6,9 +6,9 @@ use App\Enums\Network\AddressVersion;
 use App\Http\Requests\Admin\AddressBlocks\Concerns\ValidatesBlockGeometry;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
+use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
-use IPLib\Factory as IPFactory;
 
 class UpdateAddressBlockRequest extends BaseApiRequest
 {
@@ -23,16 +23,17 @@ class UpdateAddressBlockRequest extends BaseApiRequest
         $this->validateBlockGeometry($validator, $addressBlock->version);
     }
 
+    /**
+     * Writes the addresses the way the database hands them back, so an IPv6
+     * typed out in full compares equal to the same address stored short.
+     */
     protected function prepareForValidation(): void
     {
-        $baseIp = $this->string('base_ip')->toString();
-        /** @var ?string $gateway */
-        $gateway = $this->input('gateway');
+        if ($this->has('base_ip')) {
+            $this->merge(['base_ip' => IpAddress::normalize($this->input('base_ip'))]);
+        }
 
-        $this->merge([
-            'ip' => IPFactory::parseAddressString($baseIp)->toString(),
-            'gateway' => $gateway ? IPFactory::parseAddressString($gateway)->toString() : null,
-        ]);
+        $this->merge(['gateway' => IpAddress::normalize($this->input('gateway'))]);
     }
 
     public function rules(): array
@@ -48,8 +49,12 @@ class UpdateAddressBlockRequest extends BaseApiRequest
 
         // Add validation for critical fields that can't be changed if IPs are attached to servers
         $criticalFieldValidation = function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock, $hasAttachedAddresses) {
+            $unchanged = $attribute === 'base_ip'
+                ? IpAddress::same($value, $addressBlock->base_ip)
+                : $value == $addressBlock->{$attribute};
+
             // If the value is changing and there are attached addresses, fail validation
-            if ($value != $addressBlock->{$attribute} && $hasAttachedAddresses) {
+            if (! $unchanged && $hasAttachedAddresses) {
                 $fail("The {$attribute} cannot be changed because some IP addresses are attached to servers.");
             }
         };

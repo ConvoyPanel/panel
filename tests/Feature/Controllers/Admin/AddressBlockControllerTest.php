@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Jobs\Server\BatchSyncNetworkSettingsJob;
+use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
@@ -164,4 +165,92 @@ it('filters blocks by base IP or gateway, and finds nothing for text that isn\'t
     'gateway' => ['gateway', '192.0.2.1', 1],
     'base IP, not an IP' => ['base_ip', 'notip', 0],
     'gateway, not an IP' => ['gateway', 'notip', 0],
+]);
+
+/** 2001:db8::/120 handed out as /128s, holding 2001:db8::10, given to a server when ASSIGNED. */
+function ipv6Block(bool $assigned = false): array
+{
+    $group = AddressBlockGroup::factory()->create();
+    $block = AddressBlock::factory()->for($group)->create([
+        'base_ip' => '2001:db8::',
+        'gateway' => null,
+        'mac_address' => null,
+        'prefix_length_from' => 120,
+        'prefix_length_to' => 128,
+    ]);
+    $address = Address::factory()->create([
+        'address_block_id' => $block->id,
+        'ip' => '2001:db8::10',
+        'prefix_length' => 128,
+        'server_id' => $assigned ? createServerModel()[2]->id : null,
+    ]);
+
+    return [$group, $block, $address];
+}
+
+// It was compared as text: the edit was refused as a move when an address was
+// assigned, and otherwise deleted the free addresses as if the block had moved.
+it('treats an IPv6 base IP typed another way as unchanged', function (bool $assigned) {
+    [$group, $block, $address] = ipv6Block($assigned);
+
+    $this->actingAs(admin())
+        ->putJson(
+            "/api/admin/address-block-groups/{$group->id}/address-blocks/{$block->id}",
+            addressBlockPayload($block, ['name' => 'Renamed', 'base_ip' => '2001:0DB8:0000:0000:0000:0000:0000:0000']),
+        )
+        ->assertOk()
+        ->assertJsonPath('data.baseIp', '2001:db8::');
+
+    expect(Address::query()->whereKey($address->id)->exists())->toBeTrue()
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_ADDRESS_BLOCK_UPDATED)->sole()->properties['changed'])
+        ->toBe(['name']);
+})->with([
+    'with no address assigned' => false,
+    'with an address assigned' => true,
+]);
+
+it('still refuses to move a block with assigned addresses to another network', function () {
+    [$group, $block] = ipv6Block(assigned: true);
+
+    $this->actingAs(admin())
+        ->putJson(
+            "/api/admin/address-block-groups/{$group->id}/address-blocks/{$block->id}",
+            addressBlockPayload($block, ['base_ip' => '2001:db8:1::']),
+        )
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['base_ip']);
+});
+
+it('still clears a block\'s free addresses when it moves to another network', function () {
+    [$group, $block, $address] = ipv6Block();
+
+    $this->actingAs(admin())
+        ->putJson(
+            "/api/admin/address-block-groups/{$group->id}/address-blocks/{$block->id}",
+            addressBlockPayload($block, ['base_ip' => '2001:db8:1::']),
+        )
+        ->assertOk();
+
+    expect(Address::query()->whereKey($address->id)->exists())->toBeFalse();
+});
+
+it('refuses a base IP that isn\'t an address, rather than failing', function (string $method, array $body) {
+    $group = AddressBlockGroup::factory()->create();
+    $block = AddressBlock::factory()->for($group)->create([
+        'base_ip' => '192.0.2.0',
+        'gateway' => null,
+        'prefix_length_from' => 24,
+        'prefix_length_to' => 32,
+    ]);
+    $url = "/api/admin/address-block-groups/{$group->id}/address-blocks";
+
+    $response = $method === 'post'
+        ? $this->actingAs(admin())->postJson($url, [...addressBlockPayload($block), 'version' => 'ipv4', ...$body])
+        : $this->actingAs(admin())->putJson("{$url}/{$block->id}", array_merge(addressBlockPayload($block), $body));
+
+    $response->assertUnprocessable()->assertJsonValidationErrors(['base_ip']);
+})->with([
+    'created with junk' => ['post', ['base_ip' => 'garbage']],
+    'edited with junk' => ['put', ['base_ip' => 'garbage']],
+    'edited with none' => ['put', ['base_ip' => null]],
 ]);

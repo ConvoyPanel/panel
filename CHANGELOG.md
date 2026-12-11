@@ -68,6 +68,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   as `filter[name][a]=x`. A search is now read whole, commas included.
 - **`/api/admin/images/schema?node_id=` with something that isn't an ID failed with a server error.** It now answers
   with the schema for no node.
+- **Retyping an IPv6 address block's base IP in another form, such as written out in full, counted as moving the
+  block.** The edit was refused if the block had addresses assigned, and otherwise deleted its free addresses. The same
+  address in another form now leaves the block as it is. Creating or editing a block with a base IP that isn't an
+  address answers with a validation error instead of a server error.
 
 ### Added
 
