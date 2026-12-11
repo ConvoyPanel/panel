@@ -5,7 +5,8 @@ import { ComponentProps } from 'react'
 /**
  * The search row at the top of a picker popover (Pickers board): 40px, the
  * glass showing through, a hairline under it. For a list driven by cmdk use
- * `CommandInput`, which draws the same row.
+ * `CommandInput`, which draws the same row. Its text is 16px below `md`, like
+ * `fieldText`, so iOS does not zoom into the page when it takes focus.
  */
 const PopoverSearch = ({
     className,
@@ -22,7 +23,7 @@ const PopoverSearch = ({
             type={'search'}
             autoComplete={'off'}
             className={cn(
-                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden',
+                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden',
                 className
             )}
             {...props}
