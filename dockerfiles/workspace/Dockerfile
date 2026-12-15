@@ -1,4 +1,4 @@
-FROM php:8.2.36-bookworm
+FROM php:8.5.13-bookworm
 
 ARG PHP_XDEBUG
 ARG PHP_XDEBUG_MODE='debug'
@@ -22,14 +22,14 @@ RUN sudo mkdir -p /etc/apt/keyrings; \
 # Pinned, not `latest`: Docker re-downloads a URL on every build, so each new
 # release of the installer threw away the cached layers below and reinstalled
 # every extension, which is how a rebuild could fail on a day nothing changed.
-ADD https://github.com/mlocati/docker-php-extension-installer/releases/download/2.12.3/install-php-extensions /usr/local/bin/
+ADD https://github.com/mlocati/docker-php-extension-installer/releases/download/2.13.4/install-php-extensions /usr/local/bin/
 RUN chmod +x /usr/local/bin/install-php-extensions && \
     install-php-extensions pdo_mysql pcntl opcache gmp
 
 # redis is the one extension PHP doesn't ship with. It comes from Packagist and
 # GitHub through PIE rather than from PECL, which the PHP project has deprecated
 # and which fails for hours at a time.
-RUN --mount=type=bind,from=ghcr.io/php/pie:1.5.2-bin,source=/pie,target=/usr/local/bin/pie \
+RUN --mount=type=bind,from=ghcr.io/php/pie:1.6.4-bin,source=/pie,target=/usr/local/bin/pie \
     apt-get update && \
     apt-get -y install --no-install-recommends $PHPIZE_DEPS && \
     pie install phpredis/phpredis:6.3.0

@@ -5,6 +5,16 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Security
+
+- The panel runs on Laravel 12 instead of Laravel 11, which stopped getting security fixes in March 2026. Together
+  with the dependency updates that come with it, this closes all 93 advisories `composer audit` reported, 36 of them
+  in Laravel itself.
+- The php, workers and workspace images run PHP 8.5.13 instead of 8.2.36. PHP 8.2 gets no security fixes after
+  31 December 2026.
+
 ## v4.7.1
 
 ### Security
