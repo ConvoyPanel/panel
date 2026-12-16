@@ -37,6 +37,7 @@ it('tells an admin deleting a server that the node is unreachable', function () 
 it('keeps the node address out of what the browser sees', function () {
     Http::fake(['*' => Http::failedConnection()]);
     [$_, $_, $node, $server] = createServerModel();
+    $node->update(['fqdn' => 'pve01.convoy-test.invalid']);
 
     $body = test()->actingAs(User::factory()->create(['root_admin' => true]))
         ->deleteJson("/api/admin/servers/{$server->uuid}")
