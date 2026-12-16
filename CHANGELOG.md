@@ -5,7 +5,25 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
-## Unreleased
+## v5.0.1
+
+### Updating
+
+Set up Windows templates as described under Changed before you upgrade. Otherwise Windows servers built after the
+upgrade don't get the password they're given.
+
+An install that follows `5`, as the installer sets it up, gets this release from:
+
+```bash
+convoy upgrade
+```
+
+An install pinned to 5.0.1-rc.1 or another exact release has to follow `5` again first:
+
+```bash
+sed -i 's/^CONVOY_VERSION=.*/CONVOY_VERSION=5/' /opt/convoy/.env
+convoy upgrade
+```
 
 ### Security
 
@@ -16,6 +34,30 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   an open redirect: a link like `https://panel.example.com/index.php/%5Cevil.example` sent visitors to another site
   ([GHSA-3634-2fr7-xpw4](https://github.com/serversideup/docker-php/security/advisories/GHSA-3634-2fr7-xpw4)). It
   also moves to FrankenPHP 1.14.1, a security release.
+
+### Changed
+
+- Server passwords are set through cloud-init alone, on Linux and Windows. A password changed in a server's settings
+  applies the next time the server is started or restarted from Convoy, instead of straight away through the QEMU
+  guest agent.
+- Windows templates need their OS type set to a Windows version in Proxmox, and cloudbase-init configured with
+  `inject_user_password=true` and `first_logon_behaviour=no`. The password goes to the account named by `username` in
+  cloudbase-init's config, so set it to `Administrator` to keep the account Convoy used before. Nodes need
+  qemu-server 8.2.4 or later (Proxmox VE 8.2 and up). Coport's Windows Server templates are already set up this way.
+- A Windows server's password can't start with some symbols, such as `!`, `@`, `%`, `&` and `*`, and can't have a colon
+  before a space or at the end. Proxmox passes it to cloudbase-init as written, and these passwords stop cloudbase-init
+  from setting the server's hostname. Other operating systems take the same passwords as before.
+
+### Fixed
+
+- A server with a bandwidth limit of 0 now shows a limit of 0 Bytes under Settings → Hardware, and its overview shows
+  the bandwidth as used up. Previously both said Unlimited, while the panel throttled the server to 1 MB/s
+  ([#267](https://github.com/ConvoyPanel/panel/issues/267)).
+- Backup, snapshot and bandwidth limits in the admin area take whole numbers only, and a field holding only spaces
+  counts as blank, which means no limit. Previously a space saved a limit of 0, and a bandwidth limit under 1 MiB was
+  saved as 0 ([#267](https://github.com/ConvoyPanel/panel/issues/267), in part).
+- A Windows server built or reinstalled with a password gets that password.
+- A Windows server built or reinstalled with Start Server After Installing turned off stays off.
 
 ## v5.0.1-rc.1
 
