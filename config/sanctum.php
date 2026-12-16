@@ -60,7 +60,7 @@ return [
     */
 
     'middleware' => [
-        'verify_csrf_token' => Convoy\Http\Middleware\VerifyCsrfToken::class,
+        'verify_csrf_token' => Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
         'encrypt_cookies' => Convoy\Http\Middleware\EncryptCookies::class,
     ],
 

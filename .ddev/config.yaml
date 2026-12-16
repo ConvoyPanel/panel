@@ -1,7 +1,9 @@
 name: convoy5x
 type: laravel
 docroot: public
-php_version: "8.4"
+# 8.5, not the image's 8.6: DDEV has no redis extension for PHP 8.6 yet, and the
+# panel talks to Redis through phpredis.
+php_version: "8.5"
 webserver_type: nginx-fpm
 
 # Postgres 17, as in compose.yml.
@@ -22,7 +24,7 @@ corepack_enable: false
 # platform check -- and `ddev composer` still exits 0, so vendor/ silently stays
 # stale and every artisan call dies on the next platform_check.php.
 webimage_extra_packages:
-  - php8.4-gmp
+  - php8.5-gmp
   # Shared libraries for Playwright's headless Chromium, so the e2e specs run the
   # browser in this container (Node lives here, not on the host). The browser
   # binary itself is installed by `ddev npm run test:e2e:install`.

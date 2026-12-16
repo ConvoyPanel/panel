@@ -5,6 +5,18 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Security
+
+- The panel runs on Laravel 13 instead of Laravel 11, which stopped getting security fixes in March 2026. Together
+  with the dependency updates that come with it, this closes all 93 advisories `composer audit` reported, 36 of them
+  in Laravel itself.
+- The image runs PHP 8.6.0 instead of 8.4.28, on serversideup/php v5.2.5 instead of v5.1.5. The new base image fixes
+  an open redirect: a link like `https://panel.example.com/index.php/%5Cevil.example` sent visitors to another site
+  ([GHSA-3634-2fr7-xpw4](https://github.com/serversideup/docker-php/security/advisories/GHSA-3634-2fr7-xpw4)). It
+  also moves to FrankenPHP 1.14.1, a security release.
+
 ## v5.0.1-rc.1
 
 The first release candidate for 5.0.1. Test it before 5.0.1 ships, and keep production panels on 5.0.0 until then.

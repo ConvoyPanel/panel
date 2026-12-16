@@ -42,12 +42,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The versions the Docker image and ddev run (Dockerfile, .ddev/config.yaml).
+      # The PHP version the Docker image runs. phpredis 6.3.0 doesn't build on PHP
+      # 8.6, so redis is the 6.4.0 release candidate until 6.4.0 is out.
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
-          extensions: gmp, pcntl, redis, pdo_pgsql, pgsql, bcmath, intl
+          php-version: '8.6'
+          extensions: gmp, pcntl, redis-6.4.0RC3, pdo_pgsql, pgsql, bcmath, intl
           coverage: none
           tools: composer:v2
 
@@ -112,8 +113,8 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
-          extensions: gmp, pcntl, redis, pdo_pgsql, pgsql, bcmath, intl
+          php-version: '8.6'
+          extensions: gmp, pcntl, redis-6.4.0RC3, pdo_pgsql, pgsql, bcmath, intl
           coverage: none
           tools: composer:v2
 
