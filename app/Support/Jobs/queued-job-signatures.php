@@ -50,12 +50,6 @@ return [
     'App\\Jobs\\Provisioner\\CleanUpProvisioningRunJob' => [
         ['name' => 'runId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
-    'App\\Jobs\\Server\\ApplyWindowsPasswordJob' => [
-        ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
-        ['name' => 'password', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
-        ['name' => 'deadline', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
-        ['name' => 'digest', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
-    ],
     'App\\Jobs\\Server\\BatchSyncNetworkSettingsJob' => [
         ['name' => 'addressBlock', 'type' => 'App\\Models\\AddressBlock', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
@@ -124,6 +118,13 @@ return [
     'App\\Jobs\\Server\\PrepareProvisionersJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'fields', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\PrepareWindowsGuestJob' => [
+        ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'password', 'type' => '?string', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'deadline', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
+        ['name' => 'digest', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
+        ['name' => 'isPasswordSet', 'type' => 'bool', 'optional' => true, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\PurgeBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],

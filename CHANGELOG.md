@@ -127,9 +127,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on
   DHCP. They now take the pool's prefix, and existing ones are corrected.
-- **A new Windows server's password didn't work for the first few minutes.** cloudbase-init sets it several minutes
-  after the sign-in screen appears. The build now also sets it through the QEMU guest agent as soon as the agent
-  answers.
+- **A new Windows server's password didn't work, and it was on DHCP, for the first few minutes.** cloudbase-init sets
+  both a couple of minutes after the sign-in screen appears. The build now also sets the password and static addresses
+  through the QEMU guest agent as soon as Windows setup finishes.
 - **Opening an image group on the Images page showed the last group's images until the new ones loaded.** The sheet
   now shows a placeholder while it loads.
 - **Creating or deleting a NAT network failed with "Not a HASH reference".** Proxmox calls that take no parameters

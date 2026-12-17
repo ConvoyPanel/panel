@@ -33,4 +33,28 @@ class ProxmoxNetworkClient extends ProxmoxClient
             ->sortBy('name', SORT_NATURAL)
             ->values();
     }
+
+    /**
+     * The node's own resolvers, which Proxmox writes into a guest's cloud-init when the guest
+     * names none of its own.
+     *
+     * @return list<string>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getDnsServers(): array
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/dns')
+            ->json();
+
+        $data = $this->getData($response);
+
+        return collect(['dns1', 'dns2', 'dns3'])
+            ->map(fn (string $key) => $data[$key] ?? null)
+            ->filter(fn ($ip) => is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false)
+            ->values()
+            ->all();
+    }
 }
