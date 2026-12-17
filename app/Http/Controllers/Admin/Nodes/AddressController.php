@@ -19,7 +19,22 @@ class AddressController
 {
     public function index(Request $request, Node $node)
     {
-        $addresses = QueryBuilder::for($node->addresses())
+        $query = $node->addresses();
+
+        // On one bridge, only the pools that serve a server there with the VLAN tag of its own
+        // given in `filter[vlan_tag]`, or with none when it's left out.
+        $interfaceId = $request->input('filter.network_interface_id');
+        $interface = is_numeric($interfaceId) ? $node->networkInterfaces()->find((int) $interfaceId) : null;
+
+        if ($interface !== null) {
+            $tag = $request->input('filter.vlan_tag');
+            $query->whereIn(
+                'address_blocks.address_block_group_id',
+                $interface->poolsServing(is_numeric($tag) ? (int) $tag : null)->pluck('address_block_groups.id'),
+            );
+        }
+
+        $addresses = QueryBuilder::for($query)
             ->with('server')
             ->defaultSort('-addresses.id')
             ->allowedSorts([AllowedSort::field('ip', 'addresses.ip')])
@@ -30,6 +45,8 @@ class AddressController
                 // The pools on one bridge, for picking a server's addresses:
                 // its NIC can only reach those.
                 AllowedFilter::custom('network_interface_id', FiltersExactTyped::bigint(), 'network_interfaces.id'),
+                // Read with network_interface_id above.
+                AllowedFilter::callback('vlan_tag', fn () => null),
                 AllowedFilter::exact('state', 'addresses.state'),
             ])
             ->paginate(min($request->query('per_page', 50), 100))->appends(
@@ -51,7 +68,12 @@ class AddressController
 
         // 200, not the 201 a POST gets by default: the address usually existed already.
         return response()->json([
-            'data' => IpamAddressData::from($typed->resolve((string) $request->input('ip'), $node, $interface)),
+            'data' => IpamAddressData::from($typed->resolve(
+                (string) $request->input('ip'),
+                $node,
+                $interface,
+                $request->filled('vlan_tag') ? $request->integer('vlan_tag') : null,
+            )),
         ]);
     }
 }

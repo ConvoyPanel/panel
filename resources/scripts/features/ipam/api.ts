@@ -216,12 +216,14 @@ export const deleteAddressBlockGroup = async (id: number): Promise<void> => {
     await apiFetch(destroyRoute(id))
 }
 
+/** Attaches the pool to a bridge, for one VLAN on it or, with null, any. */
 export const attachNode = async (
     addressBlockGroupId: number,
-    networkInterfaceId: number
+    networkInterfaceId: number,
+    vlanTag: number | null = null
 ): Promise<void> => {
     await apiFetch(attachNodeRoute(addressBlockGroupId), {
-        body: { network_interface_id: networkInterfaceId },
+        body: { network_interface_id: networkInterfaceId, vlan_tag: vlanTag },
     })
 }
 

@@ -40,13 +40,13 @@ class AddressAllocationService
      *
      * @throws InsufficientAddressesException
      */
-    public function handle(int $networkInterfaceId, int $requestedIpv4, int $requestedIpv6): Collection
+    public function handle(int $networkInterfaceId, int $requestedIpv4, int $requestedIpv6, ?int $vlanTag = null): Collection
     {
-        $networkInterface = NetworkInterface::with('addressBlockGroups.addressBlocks')
-            ->findOrFail($networkInterfaceId);
+        $networkInterface = NetworkInterface::findOrFail($networkInterfaceId);
 
+        // Only the pools serving the server's VLAN on this bridge, given its own tag.
         /** @var Collection<string, Collection<int, AddressBlock>> $blocksByVersion */
-        $blocksByVersion = $networkInterface->addressBlockGroups
+        $blocksByVersion = $networkInterface->poolsServing($vlanTag)->with('addressBlocks')->get()
             ->flatMap(fn ($group) => $group->addressBlocks)
             ->groupBy(fn (AddressBlock $block) => $block->version->value);
 

@@ -227,7 +227,31 @@ class NetworkInterface extends Model
             'address_block_group_to_network_interface',
             'network_interface_id',
             'address_block_group_id'
-        );
+        )->withPivot('vlan_tag');
+    }
+
+    /**
+     * The VLAN a server's traffic carries on this bridge: its own tag, or the bridge's default.
+     * Null on a bridge that isn't VLAN-aware, where nothing is tagged.
+     */
+    public function effectiveVlanTag(?int $serverTag): ?int
+    {
+        return $this->is_vlan_aware ? ($serverTag ?? $this->vlan_tag) : null;
+    }
+
+    /**
+     * The pools that give addresses to a server on this bridge with this tag of its own: those
+     * attached for any VLAN, and those attached for the server's VLAN.
+     *
+     * @return BelongsToMany<AddressBlockGroup, $this>
+     */
+    public function poolsServing(?int $serverTag): BelongsToMany
+    {
+        $tag = $this->effectiveVlanTag($serverTag);
+
+        return $this->addressBlockGroups()->where(fn ($query) => $query
+            ->whereNull('address_block_group_to_network_interface.vlan_tag')
+            ->when($tag !== null, fn ($query) => $query->orWhere('address_block_group_to_network_interface.vlan_tag', $tag)));
     }
 
     public function getRouteKeyName(): string

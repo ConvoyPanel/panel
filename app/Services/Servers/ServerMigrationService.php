@@ -196,7 +196,7 @@ class ServerMigrationService
 
         $allocated = $interface === null
             ? null
-            : $this->previewAllocation($interface->id, $counts[0], $counts[1]);
+            : $this->previewAllocation($interface->id, $counts[0], $counts[1], $server->vlan_tag);
 
         return new MigrationPreviewData(
             candidate: $candidate,
@@ -249,7 +249,7 @@ class ServerMigrationService
     {
         [$ipv4, $ipv6] = $this->versionCounts($server->addresses()->with('addressBlock')->get());
 
-        return $this->allocator->handle($interface->id, $ipv4, $ipv6);
+        return $this->allocator->handle($interface->id, $ipv4, $ipv6, $server->vlan_tag);
     }
 
     private function verdict(
@@ -489,7 +489,7 @@ class ServerMigrationService
             ->where('node_id', $target->id)
             ->orderBy('id')
             ->get()
-            ->first(fn (NetworkInterface $interface) => $this->previewAllocation($interface->id, $ipv4, $ipv6) !== null);
+            ->first(fn (NetworkInterface $interface) => $this->previewAllocation($interface->id, $ipv4, $ipv6, $server->vlan_tag) !== null);
     }
 
     /**
@@ -503,7 +503,7 @@ class ServerMigrationService
      *
      * @return Collection<int, Address>|null null when the interface is short
      */
-    private function previewAllocation(int $interfaceId, int $ipv4, int $ipv6): ?Collection
+    private function previewAllocation(int $interfaceId, int $ipv4, int $ipv6, ?int $vlanTag = null): ?Collection
     {
         if ($ipv4 === 0 && $ipv6 === 0) {
             return new Collection;
@@ -512,7 +512,7 @@ class ServerMigrationService
         $this->connection->beginTransaction();
 
         try {
-            $allocated = $this->allocator->handle($interfaceId, $ipv4, $ipv6)
+            $allocated = $this->allocator->handle($interfaceId, $ipv4, $ipv6, $vlanTag)
                 ->each(fn (Address $address) => $address->loadMissing('addressBlock.addressBlockGroup'));
 
             // Touch every accessor the preview reads while the rows still

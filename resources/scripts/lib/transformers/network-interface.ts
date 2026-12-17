@@ -24,6 +24,7 @@ export const rawDataToNetworkInterface = (raw: any): NetworkInterface => ({
     allowedVlanTags: raw.allowedVlanTags ?? null,
     isManagedNat: raw.isManagedNat ?? false,
     isPlacementTarget: raw.isPlacementTarget ?? true,
+    poolVlanTag: raw.poolVlanTag ?? null,
     portForwardStart: raw.portForwardStart ?? null,
     portForwardEnd: raw.portForwardEnd ?? null,
     portForwardLimit: raw.portForwardLimit ?? null,

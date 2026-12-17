@@ -31,14 +31,15 @@ class TypedAddressService
 
     /**
      * @param  ?NetworkInterface  $interface  The bridge the server's NIC sits on; null for any bridge of the node.
+     * @param  ?int  $vlanTag  The server's own tag on that bridge.
      *
      * @throws ValidationException
      */
-    public function resolve(string $ip, Node $node, ?NetworkInterface $interface): Address
+    public function resolve(string $ip, Node $node, ?NetworkInterface $interface, ?int $vlanTag = null): Address
     {
         $ip = $this->normalize($ip);
         $where = $interface !== null ? 'this network interface' : 'this node';
-        $block = $this->blockFor($ip, $node, $interface)
+        $block = $this->blockFor($ip, $node, $interface, $vlanTag)
             ?? $this->fail("{$ip} isn't in a pool on {$where}.");
 
         // Sparse blocks hand out units: one address, or a sub-block that this
@@ -81,13 +82,13 @@ class TypedAddressService
      * The pool holding $ip among those the server could reach. Pools can
      * overlap; the one that already has a row for it wins, then the narrowest.
      */
-    private function blockFor(string $ip, Node $node, ?NetworkInterface $interface): ?AddressBlock
+    private function blockFor(string $ip, Node $node, ?NetworkInterface $interface, ?int $vlanTag): ?AddressBlock
     {
         $version = str_contains($ip, ':') ? AddressVersion::IPv6 : AddressVersion::IPv4;
 
         /** @var Collection<int, AddressBlock> $blocks */
         $blocks = ($interface !== null
-            ? AddressBlock::query()->whereIn('address_block_group_id', $interface->addressBlockGroups()->pluck('address_block_groups.id'))->get()
+            ? AddressBlock::query()->whereIn('address_block_group_id', $interface->poolsServing($vlanTag)->pluck('address_block_groups.id'))->get()
             : $this->reachability->blocksReachableFrom($node))
             ->filter(fn (AddressBlock $block) => $block->version === $version && $block->containsAddress($ip))
             ->values();

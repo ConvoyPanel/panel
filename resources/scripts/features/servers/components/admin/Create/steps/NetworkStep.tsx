@@ -28,11 +28,12 @@ const NetworkStep = () => {
     })
 
     /*
-     * Picked addresses are on the bridge they were picked from. Moving to
-     * another node or bridge leaves them unreachable, so they go. Not on the
+     * Picked addresses are on the bridge and VLAN they were picked from.
+     * Moving to another node, bridge or VLAN can leave them unreachable, so
+     * they go. Not on the
      * first render: coming back to this step keeps them.
      */
-    const placement = `${nodeId}:${networkInterfaceId}`
+    const placement = `${nodeId}:${networkInterfaceId}:${vlanTag}`
     const lastPlacement = useRef(placement)
     useEffect(() => {
         if (lastPlacement.current === placement) return
@@ -118,6 +119,9 @@ const NetworkStep = () => {
                                             networkInterfaceId
                                                 ? Number(networkInterfaceId)
                                                 : null
+                                        }
+                                        vlanTag={
+                                            vlanTag ? Number(vlanTag) : null
                                         }
                                         unavailable={
                                             networkInterfaceId

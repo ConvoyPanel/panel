@@ -148,9 +148,10 @@ class StoreServerRequest extends BaseApiRequest
                     }
 
                     $networkInterfaceId = (int) $this->input('limits.network_interface_id');
+                    $vlanTag = $this->input('limits.vlan_tag');
 
-                    if (! $reachability->isReachableVia($address, $networkInterfaceId)) {
-                        $fail("The address with ID {$value} does not belong to the selected network interface.");
+                    if (! $reachability->isReachableVia($address, $networkInterfaceId, $vlanTag === null ? null : (int) $vlanTag)) {
+                        $fail("{$address->ip} isn't in a pool on the selected network interface and VLAN.");
                     }
                 },
             ],
@@ -390,6 +391,7 @@ class StoreServerRequest extends BaseApiRequest
             disk: (int) $int(Arr::get($input, 'limits.disk')),
             ipv4Count: (int) $int(Arr::get($input, 'limits.addresses_ipv4_count')),
             ipv6Count: (int) $int(Arr::get($input, 'limits.addresses_ipv6_count')),
+            vlanTag: $int(Arr::get($input, 'limits.vlan_tag')),
         );
 
         if ($placement === null) {

@@ -48,6 +48,14 @@ const NodeName = ({ node }: { node: Node | undefined }) => (
     </span>
 )
 
+/** The VLAN the pool serves on a bridge; nothing for a bridge without VLANs. */
+const vlanLabel = (networkInterface: NetworkInterface) =>
+    !networkInterface.isVlanAware
+        ? null
+        : networkInterface.poolVlanTag === null
+          ? 'Any'
+          : `VLAN ${networkInterface.poolVlanTag}`
+
 const AttachedNodesTab = () => {
     const { queryParams, tableProps } = useDataTable()
     const { addressBlockGroupId } = Route.useParams()
@@ -102,6 +110,16 @@ const AttachedNodesTab = () => {
                 </span>
             ),
         },
+        {
+            header: 'VLAN',
+            accessorKey: 'poolVlanTag',
+            meta: { skeletonWidth: '3rem' },
+            cell: ({ row }) => (
+                <span className={'text-muted-foreground tabular-nums'}>
+                    {vlanLabel(row.original)}
+                </span>
+            ),
+        },
         ...(isLocked
             ? []
             : [
@@ -143,6 +161,7 @@ const AttachedNodesTab = () => {
                                     {[
                                         networkInterface.node?.fqdn,
                                         networkInterface.name,
+                                        vlanLabel(networkInterface),
                                     ]
                                         .filter(Boolean)
                                         .join(' · ')}

@@ -7,16 +7,18 @@ use App\Models\NetworkInterface;
 
 class AddressAvailabilityService
 {
-    public function hasSufficientAddresses(int $networkInterfaceId, int $requestedIpv4, int $requestedIpv6): bool
+    /** @param  ?int  $vlanTag  The server's own tag; the bridge's default stands in for none. */
+    public function hasSufficientAddresses(int $networkInterfaceId, int $requestedIpv4, int $requestedIpv6, ?int $vlanTag = null): bool
     {
-        $networkInterface = NetworkInterface::with([
-            'addressBlockGroups.addressBlocks' => fn ($query) => $query->withCount(['addresses' => fn ($q) => $q->whereNotNull('server_id')]),
-        ])->findOrFail($networkInterfaceId);
+        $networkInterface = NetworkInterface::findOrFail($networkInterfaceId);
+        $groups = $networkInterface->poolsServing($vlanTag)->with([
+            'addressBlocks' => fn ($query) => $query->withCount(['addresses' => fn ($q) => $q->whereNotNull('server_id')]),
+        ])->get();
 
         $availableIpv4 = gmp_init(0);
         $availableIpv6 = gmp_init(0);
 
-        foreach ($networkInterface->addressBlockGroups as $group) {
+        foreach ($groups as $group) {
             foreach ($group->addressBlocks as $block) {
                 $isV4 = $block->version === AddressVersion::IPv4;
                 $totalAddressSpace = gmp_pow(2, ($isV4 ? 32 : 128) - $block->prefix_length_from);

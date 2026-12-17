@@ -1,4 +1,6 @@
 import { attachNode } from '@/features/ipam/api.ts'
+import PoolVlanPicker from '@/features/ipam/components/AddressBlock/PoolVlanPicker.tsx'
+import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import NetworkInterfacePicker from '@/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx'
 import NodePicker from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
 import useAfterClose from '@/hooks/use-after-close.ts'
@@ -8,7 +10,7 @@ import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconPlus } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -30,6 +32,8 @@ import { toast } from '@/components/ui/Toast'
 const schema = z.object({
     nodeId: z.string().min(1, 'Required'),
     networkInterfaceId: z.string().min(1, 'Required'),
+    // '' is any VLAN.
+    vlanTag: z.string(),
 })
 
 interface Props {
@@ -45,10 +49,23 @@ const AttachNodeModal = ({ mutate }: Props) => {
         defaultValues: {
             nodeId: '',
             networkInterfaceId: '',
+            vlanTag: '',
         },
     })
 
     const nodeId = form.watch('nodeId')
+    const networkInterfaceId = form.watch('networkInterfaceId')
+    const { data: interfaces } = useNetworkInterfaces(
+        nodeId ? Number(nodeId) : null
+    )
+    const bridge = interfaces?.find(
+        item => String(item.id) === networkInterfaceId
+    )
+
+    // A VLAN only means something on the bridge it was picked for.
+    useEffect(() => {
+        form.setValue('vlanTag', '')
+    }, [form, networkInterfaceId])
 
     const [afterClose, onOpenChangeComplete] = useAfterClose()
 
@@ -56,7 +73,10 @@ const AttachNodeModal = ({ mutate }: Props) => {
         try {
             await attachNode(
                 Number(addressBlockGroupId),
-                Number(data.networkInterfaceId)
+                Number(data.networkInterfaceId),
+                bridge?.isVlanAware && data.vlanTag
+                    ? Number(data.vlanTag)
+                    : null
             )
             await mutate()
             afterClose(() => form.reset())
@@ -94,6 +114,9 @@ const AttachNodeModal = ({ mutate }: Props) => {
                                 <NetworkInterfacePicker
                                     nodeId={nodeId ? Number(nodeId) : null}
                                 />
+                                {bridge?.isVlanAware && (
+                                    <PoolVlanPicker networkInterface={bridge} />
+                                )}
                             </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className='mt-4'>

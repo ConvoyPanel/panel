@@ -102,11 +102,14 @@ export const FREE_ADDRESSES_PER_PAGE = 25
 export const getFreeAddresses = async ({
     nodeId,
     networkInterfaceId,
+    vlanTag = null,
     query,
     page,
 }: {
     nodeId: number
     networkInterfaceId: number | null
+    /** The server's own VLAN tag on the bridge, for the pools that serve it. */
+    vlanTag?: number | null
     query: string
     page: number
 }): Promise<Address[]> => {
@@ -121,6 +124,7 @@ export const getFreeAddresses = async ({
                         '*': query,
                         'state': AddressState.Available,
                         'network_interface_id': networkInterfaceId ?? undefined,
+                        'vlan_tag': vlanTag ?? undefined,
                     },
                     sorts: { ip: 'asc' },
                 }),
@@ -139,16 +143,22 @@ export const getFreeAddresses = async ({
 export const resolveAddress = async ({
     nodeId,
     networkInterfaceId,
+    vlanTag = null,
     ip,
 }: {
     nodeId: number
     networkInterfaceId: number | null
+    vlanTag?: number | null
     ip: string
 }): Promise<Address> =>
     rawDataToAddress(
         (
             await apiFetch<DataResponse<unknown>>(resolveRoute(nodeId), {
-                body: { ip, network_interface_id: networkInterfaceId },
+                body: {
+                    ip,
+                    network_interface_id: networkInterfaceId,
+                    vlan_tag: vlanTag,
+                },
             })
         ).data
     )

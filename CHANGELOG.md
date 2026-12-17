@@ -9,6 +9,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Keep a pool to one VLAN on a bridge.** Attaching a pool to a VLAN-aware bridge can name a VLAN. A server on the
+  bridge then gets addresses from that pool only when it is on that VLAN, by its own tag or the bridge's default. A
+  pool attached without one serves every VLAN, as every pool did before. The pool's Nodes tab shows each bridge's
+  VLAN, the address pickers list only what a server on its VLAN can take, and moving a server to a VLAN its
+  addresses don't come from is refused. Also `vlan_tag` on `POST /address-block-groups/{group}/nodes`.
 - **A note on a reserved address.** Reserve asks for an optional note, such as what the address is held for, and
   the address list shows it under the state. Add note or Edit note changes it later. Releasing or assigning the
   address clears it. Also `note` on `POST …/addresses/{address}/reserve` and `PATCH …/addresses/{address}`.

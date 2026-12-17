@@ -46,6 +46,7 @@ class ServerPlacementResolver
         int $disk,
         int $ipv4Count,
         int $ipv6Count,
+        ?int $vlanTag = null,
     ): ?array {
         $candidates = $nodeId !== null
             ? Node::query()->whereKey($nodeId)->get()
@@ -53,7 +54,7 @@ class ServerPlacementResolver
 
         foreach ($candidates as $node) {
             $storage = $this->storageFor($node, $storageId, $disk);
-            $interface = $this->interfaceFor($node, $networkInterfaceId, $ipv4Count, $ipv6Count);
+            $interface = $this->interfaceFor($node, $networkInterfaceId, $ipv4Count, $ipv6Count, $vlanTag);
 
             if ($storage !== null && $interface !== null) {
                 return [
@@ -152,7 +153,7 @@ class ServerPlacementResolver
      * passes over bridges the operator kept out of placement; a bridge named by the caller is
      * taken either way.
      */
-    private function interfaceFor(Node $node, ?int $networkInterfaceId, int $ipv4Count, int $ipv6Count): ?int
+    private function interfaceFor(Node $node, ?int $networkInterfaceId, int $ipv4Count, int $ipv6Count, ?int $vlanTag): ?int
     {
         $interfaces = $node->networkInterfaces()
             ->when(
@@ -166,7 +167,7 @@ class ServerPlacementResolver
         foreach ($interfaces as $interface) {
             /** @var NetworkInterface $interface */
             if (($ipv4Count === 0 && $ipv6Count === 0)
-                || $this->addresses->hasSufficientAddresses($interface->id, $ipv4Count, $ipv6Count)) {
+                || $this->addresses->hasSufficientAddresses($interface->id, $ipv4Count, $ipv6Count, $vlanTag)) {
                 return $interface->id;
             }
         }

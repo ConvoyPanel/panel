@@ -47,17 +47,13 @@ class AddressReachabilityService
      * bridges and reach a pool through only one of them, so anything that
      * pins a server to a particular interface has to ask about that interface.
      */
-    public function isReachableVia(Address $address, int $networkInterfaceId): bool
+    public function isReachableVia(Address $address, int $networkInterfaceId, ?int $vlanTag = null): bool
     {
-        return NetworkInterface::query()
-            ->where('id', $networkInterfaceId)
-            ->whereHas(
-                'addressBlockGroups',
-                fn (Builder $groups) => $groups->where(
-                    'address_block_groups.id',
-                    $address->addressBlock->address_block_group_id,
-                ),
-            )
+        $interface = NetworkInterface::find($networkInterfaceId);
+
+        // Attached for any VLAN, or for the server's VLAN on this bridge.
+        return $interface !== null && $interface->poolsServing($vlanTag)
+            ->where('address_block_groups.id', $address->addressBlock->address_block_group_id)
             ->exists();
     }
 
@@ -95,9 +91,10 @@ class AddressReachabilityService
             return new Collection;
         }
 
+        // A pool kept to another VLAN doesn't carry this server's traffic, even on its bridge.
         $attached = $interface === null
             ? new Collection
-            : $interface->addressBlockGroups()->pluck('address_block_groups.id');
+            : $interface->poolsServing($server->vlan_tag)->pluck('address_block_groups.id');
 
         $missing = $held->diff($attached);
 
@@ -116,18 +113,9 @@ class AddressReachabilityService
      */
     public function interfacesCarrying(Server $server, Node $node): Collection
     {
-        $held = $this->groupIdsHeldBy($server);
-
-        $query = NetworkInterface::query()->where('node_id', $node->id);
-
-        foreach ($held as $groupId) {
-            $query->whereHas(
-                'addressBlockGroups',
-                fn (Builder $groups) => $groups->where('address_block_groups.id', $groupId),
-            );
-        }
-
-        return $query->get();
+        return NetworkInterface::query()->where('node_id', $node->id)->get()
+            ->filter(fn (NetworkInterface $interface) => $this->unreachableGroupsFor($server, $interface)->isEmpty())
+            ->values();
     }
 
     /**

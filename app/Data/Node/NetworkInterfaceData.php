@@ -58,6 +58,11 @@ class NetworkInterfaceData extends Data
         public DataCollection $vlans,
         #[LoadRelation]
         public Lazy|NodeData $node,
+        /**
+         * Listed from a pool: the VLAN the pool is kept to on this bridge, or
+         * null for any VLAN. Null anywhere else.
+         */
+        public ?int $poolVlanTag = null,
     ) {}
 
     public static function fromModel(NetworkInterface $interface): self
@@ -91,6 +96,9 @@ class NetworkInterfaceData extends Data
                 $interface,
                 fn () => NodeData::from($interface->node),
             ),
+            poolVlanTag: $interface->pivot?->getAttribute('vlan_tag') === null
+                ? null
+                : (int) $interface->pivot->getAttribute('vlan_tag'),
         );
     }
 

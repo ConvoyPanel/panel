@@ -27,6 +27,8 @@ class AttachNodeRequest extends BaseApiRequest
     {
         return [
             'network_interface_id' => 'required|integer|exists:network_interfaces,id',
+            // The VLAN the pool serves on a VLAN-aware bridge. Null is any VLAN.
+            'vlan_tag' => 'sometimes|nullable|integer|min:1|max:4094',
         ];
     }
 
@@ -55,6 +57,12 @@ class AttachNodeRequest extends BaseApiRequest
                         'network_interface_id',
                         "{$interface->name} is a NAT network, which only uses the pool made with it.",
                     );
+
+                    return;
+                }
+
+                if ($this->filled('vlan_tag') && $interface !== null && ! $interface->is_vlan_aware) {
+                    $validator->errors()->add('vlan_tag', "{$interface->name} isn't VLAN-aware, so a pool on it can't be kept to a VLAN.");
                 }
             },
         ];

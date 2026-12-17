@@ -61,7 +61,13 @@ class ServerCreationService
                 $ipv4Count = (int) Arr::get($data, 'limits.addresses_ipv4_count', 0);
                 $ipv6Count = (int) Arr::get($data, 'limits.addresses_ipv6_count', 0);
                 if ($ipv4Count > 0 || $ipv6Count > 0) {
-                    $addresses = $this->addressAllocationService->handle($data['limits']['network_interface_id'], $ipv4Count, $ipv6Count);
+                    $vlanTag = Arr::get($data, 'limits.vlan_tag');
+                    $addresses = $this->addressAllocationService->handle(
+                        $data['limits']['network_interface_id'],
+                        $ipv4Count,
+                        $ipv6Count,
+                        $vlanTag === null ? null : (int) $vlanTag,
+                    );
                 }
             }
 

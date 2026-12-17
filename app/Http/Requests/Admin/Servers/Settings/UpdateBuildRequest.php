@@ -4,10 +4,12 @@ namespace App\Http\Requests\Admin\Servers\Settings;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Address;
+use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
 use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\VlanIsDeclaredOnInterface;
+use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Nodes\StorageCapacityService;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Validator;
@@ -89,6 +91,27 @@ class UpdateBuildRequest extends BaseApiRequest
 
                     foreach ($vlanErrors as $message) {
                         $validator->errors()->add('vlan_tag', $message);
+                    }
+                }
+
+                // A pool kept to one VLAN doesn't carry the server's addresses onto another.
+                // Only asked when the server's network changes, and not when the request
+                // replaces its addresses as well.
+                $interfaceId = $this->input('network_interface_id', $server->network_interface_id);
+                $movesNetwork = (int) $interfaceId !== (int) $server->network_interface_id
+                    || (int) $vlanTag !== (int) $server->vlan_tag;
+                $interface = filled($interfaceId) ? NetworkInterface::find($interfaceId) : null;
+
+                if ($movesNetwork && $interface !== null && ! $this->has('address_ids')) {
+                    $moved = (clone $server)->forceFill(['vlan_tag' => filled($vlanTag) ? (int) $vlanTag : null]);
+                    $stranded = app(AddressReachabilityService::class)->unreachableGroupsFor($moved, $interface);
+
+                    if ($stranded->isNotEmpty()) {
+                        $validator->errors()->add('vlan_tag', sprintf(
+                            "The server's addresses come from %s, which %s this network interface and VLAN.",
+                            $stranded->pluck('name')->join(', ', ' and '),
+                            $stranded->count() === 1 ? "isn't on" : "aren't on",
+                        ));
                     }
                 }
 

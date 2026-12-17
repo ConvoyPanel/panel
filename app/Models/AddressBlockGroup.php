@@ -93,7 +93,7 @@ class AddressBlockGroup extends Model
             'address_block_group_to_network_interface',
             'address_block_group_id',
             'network_interface_id'
-        );
+        )->withPivot('vlan_tag');
     }
 
     /** What a NAT network's pool says about its blocks when one would change. */

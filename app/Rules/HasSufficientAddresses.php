@@ -29,7 +29,9 @@ class HasSufficientAddresses implements DataAwareRule, ValidationRule
             return;
         }
 
-        if (! $this->service->hasSufficientAddresses($value, $ipv4Count, $ipv6Count)) {
+        $vlanTag = $this->data['limits']['vlan_tag'] ?? null;
+
+        if (! $this->service->hasSufficientAddresses($value, $ipv4Count, $ipv6Count, $vlanTag === null ? null : (int) $vlanTag)) {
             $fail('The selected network interface does not have enough available IP addresses.');
         }
     }

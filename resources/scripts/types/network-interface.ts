@@ -33,6 +33,8 @@ export interface NetworkInterface {
     isManagedNat: boolean
     /** Whether automatic placement may pick it. */
     isPlacementTarget: boolean
+    /** Listed from a pool: the VLAN the pool is kept to here, or null for any. */
+    poolVlanTag: number | null
     /** Both null when port forwarding is off. */
     portForwardStart: number | null
     portForwardEnd: number | null

@@ -27,6 +27,8 @@ interface Props {
     'nodeId': number | null
     /** Null lists the free addresses on every bridge of the node. */
     'networkInterfaceId': number | null
+    /** The server's own VLAN tag on the bridge: only pools serving it are listed. */
+    'vlanTag'?: number | null
     'value': Address[]
     'onChange': (addresses: Address[]) => void
     /** Why there is nothing to list yet, such as no network interface picked. */
@@ -67,6 +69,7 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
         {
             nodeId,
             networkInterfaceId,
+            vlanTag = null,
             value,
             onChange,
             unavailable,
@@ -94,12 +97,14 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                 'addresses',
                 'free',
                 networkInterfaceId,
+                vlanTag,
                 debouncedQuery,
             ],
             queryFn: ({ pageParam }) =>
                 getFreeAddresses({
                     nodeId: nodeId!,
                     networkInterfaceId,
+                    vlanTag,
                     query: debouncedQuery,
                     page: pageParam,
                 }),
@@ -119,7 +124,12 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
         const [typedError, setTypedError] = useState<string | null>(null)
         const resolve = useMutation({
             mutationFn: (ip: string) =>
-                resolveAddress({ nodeId: nodeId!, networkInterfaceId, ip }),
+                resolveAddress({
+                    nodeId: nodeId!,
+                    networkInterfaceId,
+                    vlanTag,
+                    ip,
+                }),
             onSuccess: address => {
                 if (!picked.has(address.id)) onChange([...value, address])
                 setQuery('')

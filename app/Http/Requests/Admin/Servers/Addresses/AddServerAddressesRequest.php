@@ -36,7 +36,7 @@ class AddServerAddressesRequest extends BaseApiRequest
                     } elseif ($address->state !== AddressState::Available) {
                         $fail("{$address->ip} is reserved.");
                     } elseif ($server->network_interface_id !== null
-                        ? ! $reachability->isReachableVia($address, $server->network_interface_id)
+                        ? ! $reachability->isReachableVia($address, $server->network_interface_id, $server->vlan_tag)
                         : ! $reachability->isReachable($address, $server->node)) {
                         // The guest's NIC sits on one bridge, so an address
                         // from a pool that isn't on it would never route.

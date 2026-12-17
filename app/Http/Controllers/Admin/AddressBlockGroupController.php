@@ -230,14 +230,20 @@ class AddressBlockGroupController
 
     public function attachNode(AttachNodeRequest $request, AddressBlockGroup $addressBlockGroup)
     {
+        $vlanTag = $request->filled('vlan_tag') ? $request->integer('vlan_tag') : null;
+
+        // Attaching again sets the VLAN on the attachment there is.
         $addressBlockGroup->networkInterfaces()->syncWithoutDetaching([
-            $request->input('network_interface_id'),
+            $request->integer('network_interface_id') => ['vlan_tag' => $vlanTag],
         ]);
 
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_NODE_ATTACHED,
             subject: $addressBlockGroup,
-            properties: ['network_interface_id' => (int) $request->input('network_interface_id')],
+            properties: [
+                'network_interface_id' => $request->integer('network_interface_id'),
+                ...($vlanTag !== null ? ['vlan_tag' => $vlanTag] : []),
+            ],
         );
 
         return response()->json([], 201);

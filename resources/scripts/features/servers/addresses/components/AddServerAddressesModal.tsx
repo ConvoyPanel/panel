@@ -21,6 +21,8 @@ interface Props {
     serverId: number
     nodeId: number
     networkInterfaceId: number | null
+    /** The server's own VLAN tag, for the pools that serve it on the bridge. */
+    vlanTag: number | null
     open: boolean
     onOpenChange: (open: boolean) => void
 }
@@ -41,6 +43,7 @@ const AddServerAddressesModal = ({
     serverId,
     nodeId,
     networkInterfaceId,
+    vlanTag,
     open,
     onOpenChange,
 }: Props) => {
@@ -101,6 +104,7 @@ const AddServerAddressesModal = ({
                         }
                         nodeId={nodeId}
                         networkInterfaceId={networkInterfaceId}
+                        vlanTag={vlanTag}
                         value={picked}
                         onChange={next => {
                             setPicked(next)

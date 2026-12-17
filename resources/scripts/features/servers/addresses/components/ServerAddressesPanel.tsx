@@ -225,6 +225,7 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                     serverId={serverId}
                     nodeId={server.nodeId}
                     networkInterfaceId={server.networkInterfaceId}
+                    vlanTag={server.vlanTag}
                     open={addOpen}
                     onOpenChange={setAddOpen}
                 />
