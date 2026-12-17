@@ -63,7 +63,10 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
 
     Route::prefix('/sessions')->group(function () {
         Route::get('/', [Client\Account\SessionRecordController::class, 'index']);
-        Route::delete('/', [Client\Account\SessionRecordController::class, 'destroyOthers']);
+        // One click signs out every other device, including the owner's own if this cookie is
+        // the stolen one, so it needs a confirmed identity.
+        Route::delete('/', [Client\Account\SessionRecordController::class, 'destroyOthers'])
+            ->middleware(RequireIdentityConfirmation::class);
         Route::delete('/{sessionRecord}', [Client\Account\SessionRecordController::class, 'destroy'])
             ->withoutScopedBindings();
     });

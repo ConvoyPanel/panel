@@ -150,6 +150,7 @@ it('revokes every other session and keeps this one', function () {
     }
 
     $this->actingAs($user)
+        ->withSession(confirmedSession())
         ->withCredentials()
         ->withCookie(config('session.cookie'), $currentId)
         ->deleteJson('/api/client/account/sessions')
@@ -170,7 +171,10 @@ it('cycles the remember token when revoking the other sessions', function () {
         'updated_at' => now()->subWeek(),
     ]);
 
-    $this->actingAs($user)->deleteJson('/api/client/account/sessions')->assertNoContent();
+    $this->actingAs($user)
+        ->withSession(confirmedSession())
+        ->deleteJson('/api/client/account/sessions')
+        ->assertNoContent();
 
     // A remember-me cookie signs a device back in on its own, so the revocation would otherwise
     // last only until the evicted device's next request.
@@ -180,12 +184,25 @@ it('cycles the remember token when revoking the other sessions', function () {
         ->and($user->updated_at->toDateTimeString())->toBe(now()->subWeek()->toDateTimeString());
 });
 
+it('needs a confirmed identity to revoke the other sessions', function () {
+    $user = User::factory()->create(['remember_token' => 'stale-remember-token']);
+    $record = seedSession($user, 'device-a');
+
+    $this->actingAs($user)->deleteJson('/api/client/account/sessions')->assertForbidden();
+
+    expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue()
+        ->and($user->refresh()->remember_token)->toBe('stale-remember-token');
+});
+
 it('records how many sessions it revoked', function () {
     $user = User::factory()->create();
     seedSession($user, 'device-a');
     seedSession($user, 'device-b');
 
-    $this->actingAs($user)->deleteJson('/api/client/account/sessions')->assertNoContent();
+    $this->actingAs($user)
+        ->withSession(confirmedSession())
+        ->deleteJson('/api/client/account/sessions')
+        ->assertNoContent();
 
     expect(AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OTHER_SESSIONS_REVOKED)->sole()->properties->all())
         ->toBe(['count' => 2]);

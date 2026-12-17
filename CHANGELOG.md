@@ -21,9 +21,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   When it changes, the panel takes the new CA if Proxmox reports the same fingerprint over a connection the saved CA
   verifies. Otherwise it keeps the saved CA and shows both fingerprints on the node's page with an Approve button.
   Both are in the audit log. Anchor builds that don't report a fingerprint keep the CA they have.
-- **Revoke all other sessions.** The Sessions card on the security page has a Revoke other sessions button. It signs
-  out every device but the one you're using, including any signed in with "remember me", and is recorded in the audit
-  log with the number of sessions it ended.
+- **Revoke all other sessions.** The Sessions card on the security page has a Revoke other sessions button. After a
+  password or passkey check, it signs out every device but the one you're using, including any signed in with
+  "remember me", and is recorded in the audit log with the number of sessions it ended.
 
 ### Changed
 
