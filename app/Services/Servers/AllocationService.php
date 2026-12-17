@@ -6,6 +6,7 @@ use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\Proxmox\Config\ServerConfigData;
 use App\Enums\Server\Disk\DiskMediaType;
 use App\Enums\Server\DiskInterface;
+use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\CannotModifyPrimaryDiskException;
 use App\Exceptions\Service\Server\Allocation\CannotShrinkDiskException;
@@ -191,6 +192,46 @@ class AllocationService
         if ($payload !== []) {
             $this->configClient->setServer($server)->update($payload, $config->digest);
         }
+    }
+
+    /**
+     * Fill in the primary disk's slot from the guest's config, for a server
+     * built before the build recorded it. The boot disk is the first real
+     * disk in the boot order, else the largest, as an import decides it.
+     *
+     * Best effort: a node that doesn't answer leaves the slot empty, and the
+     * next read tries again.
+     */
+    public function recordPrimaryInterface(Server $server): void
+    {
+        $primary = $server->disks()->where('is_primary', true)->first();
+
+        if ($primary === null || $primary->interface !== null || ! $server->isInstalled()) {
+            return;
+        }
+
+        try {
+            $config = $this->configClient->setServer($server)->getConfig();
+        } catch (RequestException|ConnectionException|AgentUnavailableException) {
+            return;
+        }
+
+        $secondary = $server->disks()->where('is_primary', false)->whereNotNull('interface')->pluck('interface')->all();
+        $real = $config->disks
+            ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK
+                && ! str_contains($disk->volume, 'cloudinit')
+                && ! in_array($disk->interface->value, $secondary, true))
+            ->values();
+
+        if ($real->isEmpty()) {
+            return;
+        }
+
+        $interfaces = $real->map(fn (DiskData $disk) => $disk->interface->value)->all();
+        $boot = $config->bootOrder->first(fn (DiskData $disk) => in_array($disk->interface->value, $interfaces, true))
+            ?? $real->sortByDesc(fn (DiskData $disk) => $disk->size)->first();
+
+        $primary->update(['interface' => $boot->interface->value]);
     }
 
     /**

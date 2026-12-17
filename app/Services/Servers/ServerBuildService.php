@@ -45,11 +45,18 @@ class ServerBuildService
      */
     public function build(Server $server, ImageVersion $version, array $volids): string
     {
-        return $this->serverClient->setServer($server)->create(
+        $upid = $this->serverClient->setServer($server)->create(
             $version,
             $volids,
             $this->networkService->initialNetworkDevice($server),
         );
+
+        // The system disk is imported into the image's boot slot. The primary
+        // disk's row starts without a slot, and nothing else fills it in.
+        $server->disks()->where('is_primary', true)
+            ->update(['interface' => $version->definition->bootDiskSlot()]);
+
+        return $upid;
     }
 
     /**

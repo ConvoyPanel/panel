@@ -296,6 +296,19 @@ it('puts the NIC on the bridge of the address\'s pool, with its MAC', function (
     expect($payload['net0'])->toBe('virtio=BC:24:11:87:BF:59,bridge=vmbr0,firewall=1');
 });
 
+it('records the slot the system disk is imported into on the primary disk', function () {
+    [, , $server] = createServerModel();
+    $server->disks()->create(['storage_id' => $server->storage_id, 'size' => $server->disk, 'is_primary' => true, 'disk_index' => 0]);
+    $version = makeImageVersion(hardware: ['boot_disk_slot' => 'virtio0']);
+
+    $payload = capturedCreatePayload(fn () => app(ServerBuildService::class)
+        ->build($server, $version, [ImageDiskRole::SYSTEM->value => 'local:import/image.qcow2']));
+
+    // Without it the disk table showed the primary as pending forever.
+    expect($payload)->toHaveKey('virtio0')
+        ->and($server->disks()->where('is_primary', true)->value('interface'))->toBe('virtio0');
+});
+
 it('creates no NIC when the server has no bridge to attach one to', function () {
     [, , $server] = createServerModel();
     $version = makeImageVersion();

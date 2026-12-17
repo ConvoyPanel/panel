@@ -24,6 +24,8 @@ class ServerDiskController
      */
     public function index(Server $server)
     {
+        $this->allocationService->recordPrimaryInterface($server);
+
         return ServerDiskData::collect($this->disks($server));
     }
 

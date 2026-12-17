@@ -23,6 +23,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **A server whose owner picks the operating system showed four empty cards instead of the images.** The image list
   was blocked for servers that aren't ready, after the route was renamed in the move from templates to images. The
   picker also shows an error with a retry button when the list fails to load, where it used to stay on placeholders.
+- **The primary disk's interface showed as pending forever.** Nothing recorded which slot the system disk went into.
+  The build records it now, and the disk list reads it from the guest once for servers built before.
 - **Turning TLS verification off for a node broke its consoles through a relay, and migrations from it.** The relay
   and the migration destination checked the node's certificate against public roots, which a Proxmox certificate
   never passes. They now get the node's cluster CA whether or not the panel verifies the node itself.

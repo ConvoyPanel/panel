@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Server\ServerLifecycle;
 use App\Models\ServerDisk;
 use App\Models\Storage;
 use Illuminate\Support\Facades\Http;
@@ -18,7 +19,7 @@ function fakeProxmoxWithStorage(array $overrides = []): void
 
 it('lists a server\'s disks ordered by index', function () {
     [, , $server] = createServerModel();
-    ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0]);
+    ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0, 'interface' => 'scsi0']);
     ServerDisk::factory()->for($server)->secondary()->create(['disk_index' => 1]);
 
     $this->actingAs(admin())
@@ -27,6 +28,33 @@ it('lists a server\'s disks ordered by index', function () {
         ->assertJsonCount(2)
         ->assertJsonPath('0.isPrimary', true)
         ->assertJsonPath('1.isPrimary', false);
+});
+
+it('fills in the primary disk\'s slot from the guest for a server built before it was recorded', function () {
+    fakeProxmox();
+    [, , $server] = createServerModel();
+    ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0]);
+
+    // The fixture boots from sata0, and its ide0 is the cloud-init drive.
+    $this->actingAs(admin())
+        ->getJson("/api/admin/servers/{$server->uuid}/disks")
+        ->assertOk()
+        ->assertJsonPath('0.interface', 'sata0');
+
+    // Kept, so the next read doesn't ask the node again.
+    $this->actingAs(admin())->getJson("/api/admin/servers/{$server->uuid}/disks")->assertOk();
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/config')))->toHaveCount(1);
+});
+
+it('leaves the primary disk\'s slot empty on a server with no operating system yet', function () {
+    [, , $server] = createServerModel();
+    $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+    ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0]);
+
+    $this->actingAs(admin())
+        ->getJson("/api/admin/servers/{$server->uuid}/disks")
+        ->assertOk()
+        ->assertJsonPath('0.interface', null);
 });
 
 it('adds a secondary disk and allocates it on Proxmox', function () {

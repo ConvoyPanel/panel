@@ -183,6 +183,12 @@ class ImageDefinition extends Model
         return OsProfiles::merge($this->ostype, $this->hardware ?? []);
     }
 
+    /** The slot a server built from this image boots from, and has its system disk in. */
+    public function bootDiskSlot(): string
+    {
+        return $this->effectiveHardware()['boot_disk_slot'] ?? 'scsi0';
+    }
+
     protected static function boot(): void
     {
         parent::boot();

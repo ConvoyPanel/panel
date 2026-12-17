@@ -71,7 +71,7 @@ class ProxmoxServerClient extends ProxmoxClient
         $hardware = $definition->effectiveHardware();
         $storage = $server->storage->name;
 
-        $bootSlot = $hardware['boot_disk_slot'] ?? 'scsi0';
+        $bootSlot = $definition->bootDiskSlot();
         $system = $volids[ImageDiskRole::SYSTEM->value]
             ?? throw new ConflictHttpException('This image version has no system disk to import.');
 
