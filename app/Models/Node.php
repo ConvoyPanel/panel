@@ -350,10 +350,16 @@ class Node extends Model
     /**
      * The cluster CA a relay or another node should trust when it connects to
      * this agent, or null when ordinary verification applies.
+     *
+     * Sent whether or not the panel verifies this node itself. A relay or a
+     * migration destination has no way to skip verification, and without the
+     * CA it checks the agent against public roots, which a Proxmox certificate
+     * never chains to. So turning verification off for the node used to break
+     * its consoles through a relay, and migrations from it.
      */
     public function agentTrustedCa(): ?string
     {
-        if (! $this->agentUrlIsDerived() || ! $this->should_verify_tls || blank($this->tls_ca)) {
+        if (! $this->agentUrlIsDerived() || blank($this->tls_ca)) {
             return null;
         }
 

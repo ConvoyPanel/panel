@@ -20,6 +20,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Turning TLS verification off for a node broke its consoles through a relay, and migrations from it.** The relay
+  and the migration destination checked the node's certificate against public roots, which a Proxmox certificate
+  never passes. They now get the node's cluster CA whether or not the panel verifies the node itself.
 - **Swiping back or forward on a phone showed the page change twice.** iOS slides the other page in under the finger,
   then the panel put the page being left back on screen and ran its own transition from it. Back and forward on a touch
   screen, and any back or forward the browser animates itself, now go straight to the page.

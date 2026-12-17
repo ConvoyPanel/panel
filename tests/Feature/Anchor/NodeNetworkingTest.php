@@ -98,6 +98,13 @@ describe('TLS to the node', function () {
         expect(ProxmoxClient::tlsOptions($node))->toBe(['verify' => true]);
     });
 
+    it('hands relays and migration destinations the cluster CA when the panel does not verify the node', function () {
+        $node = remoteConfigAgent(['tls_ca' => networkingCa(), 'should_verify_tls' => false]);
+
+        expect(ProxmoxClient::tlsOptions($node))->toBe(['verify' => false])
+            ->and($node->agentTrustedCa())->toBe(networkingCa());
+    });
+
     it('verifies an overridden agent address the ordinary way', function () {
         $node = remoteConfigAgent(['tls_ca' => networkingCa(), 'agent_public_url' => 'https://agent.example.net']);
 
