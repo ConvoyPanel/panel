@@ -51,6 +51,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Test connection enabled Save on a node's settings page when the host matched the saved numbers.** Save and Discard
+  now appear only when the host's sockets, cores, CPUs or memory differ from what's saved.
 - **Re-enrolling a node that had no cluster CA didn't save the one Anchor sent.** It does now, unless the system trust
   store verifies the node's agent.
 - **A server whose owner picks the operating system showed four empty cards instead of the images.** The image list

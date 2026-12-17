@@ -41,7 +41,9 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         socketCount: String(node.socketCount),
         coreCount: String(node.coreCount),
         cpuCount: String(node.cpuCount),
-        memory: String(Math.round(node.memory / mebibytes)),
+        // Floored, like the connection test: an enrolled node stores Anchor's
+        // byte count, which is rarely a whole MiB.
+        memory: String(Math.floor(node.memory / mebibytes)),
         memoryOverallocate: String(node.memoryOverallocate),
         ...overagePenaltyDefaults(node.overagePenalty),
     }) as unknown as z.input<typeof nodeUpdateSchema>

@@ -41,19 +41,20 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
                    being dirty: without it the test writes the host's real
                    numbers into the fields while Save stays disabled and no
                    Discard appears, so what is on screen can neither be saved
-                   nor reverted. */
-                const filled = { shouldDirty: true }
+                   nor reverted.
 
-                form.setValue(
-                    'socketCount',
-                    result.data!.cpu.socketCount,
-                    filled
-                )
-                form.setValue('coreCount', result.data!.cpu.coreCount, filled)
-                form.setValue('cpuCount', result.data!.cpu.cpuCount, filled)
+                   Written as strings, the way the settings page loads them:
+                   react-hook-form compares values with Object.is, so a number
+                   over an equal string would still mark the form dirty. */
+                const filled = { shouldDirty: true }
+                const { cpu, memory } = result.data!
+
+                form.setValue('socketCount', String(cpu.socketCount), filled)
+                form.setValue('coreCount', String(cpu.coreCount), filled)
+                form.setValue('cpuCount', String(cpu.cpuCount), filled)
                 form.setValue(
                     'memory',
-                    Math.floor(result.data!.memory.total / (1024 * 1024)),
+                    String(Math.floor(memory.total / (1024 * 1024))),
                     filled
                 )
             }
