@@ -1,15 +1,19 @@
 <?php
 
 use App\Actions\Server\BuildServerAction;
+use App\Data\Server\Proxmox\GuestAgent\GuestAgentExecStatusData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Exceptions\Http\Server\Proxmox\GuestAgentUnavailableException;
+use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ApplyWindowsPasswordJob;
 use App\Jobs\Server\SendPowerCommandJob;
 use App\Models\Deployment;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxGuestAgentClient;
+use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Bus;
 
 function buildJobsFor(Server $server, string $ostype, ?string $password, bool $start = true): array
@@ -31,7 +35,7 @@ function buildJobsFor(Server $server, string $ostype, ?string $password, bool $s
 }
 
 /** Runs the job against a VM whose config digest is $digest, with $agent answering for the guest. */
-function runApplyJob(ApplyWindowsPasswordJob $job, string $digest, Closure $agent): void
+function runApplyJob(ApplyWindowsPasswordJob $job, string $digest, Closure $agent, ?string $setupInProgress = '0x0'): void
 {
     $config = Mockery::mock(ProxmoxConfigClient::class);
     $config->shouldReceive('setServer')->andReturnSelf();
@@ -40,6 +44,25 @@ function runApplyJob(ApplyWindowsPasswordJob $job, string $digest, Closure $agen
 
     $client = Mockery::mock(ProxmoxGuestAgentClient::class);
     $client->shouldReceive('setServer')->andReturnSelf();
+
+    // Null: a guest that refuses commands through the agent.
+    if ($setupInProgress === null) {
+        $client->shouldReceive('exec')->andThrow(new RequestException(
+            new Response(new GuzzleResponse(500, [], json_encode(['message' => "Agent error: Command guest-exec has been disabled for this instance\n"]))),
+        ));
+    } else {
+        $client->shouldReceive('exec')->with(['reg.exe', 'query', 'HKLM\\SYSTEM\\Setup', '/v', 'SystemSetupInProgress'])->andReturn(42);
+        $client->shouldReceive('getExecStatus')->with(42)->andReturn(new GuestAgentExecStatusData(
+            exited: true,
+            exitCode: 0,
+            outData: "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\Setup\r\n    SystemSetupInProgress    REG_DWORD    {$setupInProgress}\r\n\r\n",
+            errData: null,
+            outTruncated: false,
+            errTruncated: false,
+            signal: null,
+        ));
+    }
+
     $agent($client);
 
     $job->handle($config, $client);
@@ -74,6 +97,28 @@ it('sets the password once the agent answers', function () {
     runApplyJob(new ApplyWindowsPasswordJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
         $agent->shouldReceive('setUserPassword')->once()->with('Administrator', 'Corr3ct-Horse');
     });
+
+    Bus::assertNotDispatched(ApplyWindowsPasswordJob::class);
+});
+
+it('waits for Windows setup to finish, which resets the password again', function () {
+    Bus::fake();
+    [, , $server] = createServerModel();
+
+    runApplyJob(new ApplyWindowsPasswordJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+        $agent->shouldNotReceive('setUserPassword');
+    }, setupInProgress: '0x1');
+
+    Bus::assertDispatched(ApplyWindowsPasswordJob::class);
+});
+
+it('sets the password on a guest that will not say whether setup is running', function () {
+    Bus::fake();
+    [, , $server] = createServerModel();
+
+    runApplyJob(new ApplyWindowsPasswordJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+        $agent->shouldReceive('setUserPassword')->once()->with('Administrator', 'Corr3ct-Horse');
+    }, setupInProgress: null);
 
     Bus::assertNotDispatched(ApplyWindowsPasswordJob::class);
 });

@@ -18,11 +18,13 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
 use function now;
+use function preg_match;
 use function str_starts_with;
+use function usleep;
 
 /**
- * Sets a new Windows server's Administrator password through the guest agent as soon as it
- * answers.
+ * Sets a new Windows server's Administrator password through the guest agent as soon as Windows
+ * setup has finished.
  *
  * cloudbase-init sets the same password, but only minutes after the sign-in screen appears, and
  * until then the screen takes only the image's own password. The agent answers much sooner.
@@ -39,6 +41,9 @@ class ApplyWindowsPasswordJob implements ShouldQueue
     public const WINDOW_SECONDS = 900;
 
     public const RETRY_DELAY_SECONDS = 10;
+
+    /** Half-second polls for the setup check's answer. */
+    private const EXEC_POLLS = 10;
 
     public int $tries = 1;
 
@@ -72,7 +77,17 @@ class ApplyWindowsPasswordJob implements ShouldQueue
 
             $this->digest = $digest;
 
-            $agent->setServer($this->server)->setUserPassword(WindowsPassword::ACCOUNT, $this->password);
+            $agent->setServer($this->server);
+
+            // The agent answers during setup's specialize pass, and setup resets the
+            // Administrator password again before it finishes, so wait it out.
+            if ($this->isSetupRunning($agent)) {
+                $this->retry();
+
+                return;
+            }
+
+            $agent->setUserPassword(WindowsPassword::ACCOUNT, $this->password);
         } catch (GuestAgentUnavailableException) {
             // Including "not running": the first attempt can beat Proxmox's start task.
             $this->retry();
@@ -94,6 +109,41 @@ class ApplyWindowsPasswordJob implements ShouldQueue
         } catch (ConnectionException) {
             $this->retry();
         }
+    }
+
+    /**
+     * Whether Windows setup (specialize, then OOBE) is still running, from the flag it clears
+     * when it is done. A guest that won't run commands through the agent can't say, and is
+     * given the password anyway.
+     *
+     * @throws GuestAgentUnavailableException
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function isSetupRunning(ProxmoxGuestAgentClient $agent): bool
+    {
+        try {
+            $pid = $agent->exec(['reg.exe', 'query', 'HKLM\\SYSTEM\\Setup', '/v', 'SystemSetupInProgress']);
+        } catch (RequestException $e) {
+            if (str_starts_with((string) ($e->response->json('message') ?? ''), 'Agent error:')) {
+                return false;
+            }
+
+            throw $e;
+        }
+
+        for ($i = 0; $i < self::EXEC_POLLS; $i++) {
+            usleep(500_000);
+
+            $status = $agent->getExecStatus($pid);
+
+            if ($status->exited) {
+                return preg_match('/SystemSetupInProgress\s+REG_DWORD\s+0x1\b/', (string) $status->outData) === 1;
+            }
+        }
+
+        // No answer in time: a guest this busy is most likely still in setup.
+        return true;
     }
 
     private function retry(): void
