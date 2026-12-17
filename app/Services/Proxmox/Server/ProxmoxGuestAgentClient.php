@@ -110,6 +110,8 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
     }
 
     /**
+     * Start a command in the guest. Returns its pid, for getExecStatus().
+     *
      * @throws GuestAgentUnavailableException
      * @throws RequestException
      * @throws ConnectionException
@@ -126,7 +128,8 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
                 ->post('/api2/json/nodes/{node}/qemu/{server}/agent/exec', $payload)
                 ->json();
 
-            return (int) ($this->getData($response)['result']['pid'] ?? 0);
+            // Proxmox's own object, `{pid}`, like file-read's: not the agent's `result`.
+            return (int) ($this->getData($response)['pid'] ?? 0);
         });
     }
 
