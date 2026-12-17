@@ -139,6 +139,13 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'signed out another session',
         detail: p => pick(p, 'ip'),
     },
+    'account.other-sessions.revoked': {
+        verb: 'signed out all other sessions',
+        detail: p =>
+            typeof p.count === 'number'
+                ? `${p.count} ${p.count === 1 ? 'session' : 'sessions'}`
+                : null,
+    },
     'account.oauth-connection.deleted': {
         verb: 'disconnected a linked account',
     },

@@ -31,18 +31,22 @@ class SessionRevocationService
     /**
      * Revoke every session belonging to a user except the one making the request, so an action can
      * evict every other device without logging the actor out of the tab they are performing it in.
+     * Returns how many sessions it revoked.
      */
-    public function revokeOtherSessionsForUser(User $user, string $exceptSessionId): void
+    public function revokeOtherSessionsForUser(User $user, string $exceptSessionId): int
     {
-        $this->revokeForUser($user, $exceptSessionId);
+        return $this->revokeForUser($user, $exceptSessionId);
     }
 
-    private function revokeForUser(User $user, ?string $exceptSessionId = null): void
+    private function revokeForUser(User $user, ?string $exceptSessionId = null): int
     {
-        SessionRecord::query()
+        $records = SessionRecord::query()
             ->where('user_id', $user->getKey())
             ->when($exceptSessionId !== null, fn ($query) => $query->where('session_id', '!=', $exceptSessionId))
-            ->get()
-            ->each(fn (SessionRecord $record) => $this->revoke($record));
+            ->get();
+
+        $records->each(fn (SessionRecord $record) => $this->revoke($record));
+
+        return $records->count();
     }
 }

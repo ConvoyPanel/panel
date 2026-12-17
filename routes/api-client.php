@@ -63,6 +63,7 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
 
     Route::prefix('/sessions')->group(function () {
         Route::get('/', [Client\Account\SessionRecordController::class, 'index']);
+        Route::delete('/', [Client\Account\SessionRecordController::class, 'destroyOthers']);
         Route::delete('/{sessionRecord}', [Client\Account\SessionRecordController::class, 'destroy'])
             ->withoutScopedBindings();
     });

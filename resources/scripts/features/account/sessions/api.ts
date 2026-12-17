@@ -54,6 +54,11 @@ export const revokeSession = async (id: number): Promise<void> => {
     await apiFetch(SessionRecordController.destroy(id))
 }
 
+/** Signs out every session but this one. */
+export const revokeOtherSessions = async (): Promise<void> => {
+    await apiFetch(SessionRecordController.destroyOthers())
+}
+
 export const sessionQueries = {
     all: () => ['account', 'sessions'] as const,
     list: () =>

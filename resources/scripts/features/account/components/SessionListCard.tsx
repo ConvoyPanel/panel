@@ -1,5 +1,6 @@
 import {
     type Session,
+    revokeOtherSessions,
     revokeSession,
     sessionQueries,
     useSessions,
@@ -8,12 +9,16 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { IconDeviceLaptop } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
+import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Tag } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import {
     Card,
+    CardAction,
     CardContent,
+    CardFooter,
     CardHeader,
     CardRow,
     CardTitle,
@@ -24,9 +29,18 @@ import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/Sheet'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
+
+/** Sessions shown in the card; the rest open in a sheet, so the card never grows. */
+const MAX_VISIBLE = 5
 
 /** A device's mark: a laptop glyph on a neutral tile. */
 const DeviceGlyph = () => (
@@ -49,6 +63,14 @@ const SessionListCard = () => {
     const mutate = useQueryMutator<Session[]>(sessionQueries.all())
 
     const { data: sessions, isLoading, isError, refetch } = useSessions()
+    const [showAll, setShowAll] = useState(false)
+
+    // This device first, so the card always shows it. The rest keep the
+    // API's order, most recently active first.
+    const ordered = sessions && [
+        ...sessions.filter(session => session.isCurrent),
+        ...sessions.filter(session => !session.isCurrent),
+    ]
 
     const { mutate: revoke } = useMutation({
         mutationFn: (session: Session) => revokeSession(session.id),
@@ -60,16 +82,46 @@ const SessionListCard = () => {
             toast.add({ title: "Couldn't revoke the session", type: 'error' }),
     })
 
+    const { mutate: revokeOthers, isPending: isRevokingOthers } = useMutation({
+        mutationFn: revokeOtherSessions,
+        onSuccess: () => {
+            mutate(list => list?.filter(s => s.isCurrent))
+            toast.add({ title: 'Other sessions revoked', type: 'success' })
+        },
+        onError: () =>
+            toast.add({
+                title: "Couldn't revoke the other sessions",
+                type: 'error',
+            }),
+    })
+
     const handleRevoke = async (session: Session) => {
         const confirmed = await confirm({
             title: 'Revoke this session?',
-            description: `${session.device} is signed out right away.`,
+            description: `${session.device} would be signed out immediately.`,
             confirmText: 'Revoke',
             confirmButton: { variant: 'destructive' },
         })
         if (!confirmed) return
 
         revoke(session)
+    }
+
+    const others = sessions?.filter(session => !session.isCurrent).length ?? 0
+
+    const handleRevokeOthers = async () => {
+        const confirmed = await confirm({
+            title: 'Revoke all other sessions?',
+            description:
+                others === 1
+                    ? '1 other session would be signed out immediately.'
+                    : `${others.toLocaleString('en-US')} other sessions would be signed out immediately.`,
+            confirmText: 'Revoke all',
+            confirmButton: { variant: 'destructive' },
+        })
+        if (!confirmed) return
+
+        revokeOthers()
     }
 
     // No column labels: a device, an address and "Active 5 minutes ago" each
@@ -137,32 +189,84 @@ const SessionListCard = () => {
         <Card>
             <CardHeader>
                 <CardTitle>Sessions</CardTitle>
+                {others > 0 && (
+                    <CardAction>
+                        <Button
+                            variant={'outline'}
+                            disabled={isRevokingOthers}
+                            onClick={handleRevokeOthers}
+                        >
+                            Revoke other sessions
+                        </Button>
+                    </CardAction>
+                )}
             </CardHeader>
             {isError && !sessions ? (
                 <CardContent>
                     <CollectionErrorState onRetry={refetch} />
                 </CardContent>
-            ) : isLoading || !sessions ? (
+            ) : isLoading || !ordered ? (
                 <CardContent variant={'rows'}>
                     <CardRow className={'min-h-12'}>
                         <Skeleton className={'h-5 w-full'} />
                     </CardRow>
                 </CardContent>
             ) : (
-                <CardTable
-                    caption={'Sessions'}
-                    rows={sessions}
-                    rowKey={session => session.id}
-                    columns={columns}
-                    empty={
-                        <SimpleEmptyState
-                            illustration={'none'}
-                            icon={IconDeviceLaptop}
-                            title={'No sessions'}
-                        />
-                    }
-                />
+                <>
+                    <CardTable
+                        caption={'Sessions'}
+                        rows={ordered.slice(0, MAX_VISIBLE)}
+                        rowKey={session => session.id}
+                        columns={columns}
+                        empty={
+                            <SimpleEmptyState
+                                illustration={'none'}
+                                icon={IconDeviceLaptop}
+                                title={'No sessions'}
+                            />
+                        }
+                    />
+                    {ordered.length > MAX_VISIBLE && (
+                        <CardFooter>
+                            <span>
+                                {MAX_VISIBLE} of{' '}
+                                {ordered.length.toLocaleString('en-US')}
+                            </span>
+                            <Button
+                                variant={'outline'}
+                                onClick={() => setShowAll(true)}
+                            >
+                                Show all
+                            </Button>
+                        </CardFooter>
+                    )}
+                </>
             )}
+
+            <Sheet open={showAll} onOpenChange={setShowAll}>
+                <SheetContent
+                    side={'right'}
+                    className={'flex w-full flex-col sm:max-w-2xl'}
+                >
+                    <SheetHeader>
+                        <SheetTitle>Sessions</SheetTitle>
+                    </SheetHeader>
+                    <div
+                        className={
+                            'min-h-0 flex-1 overflow-y-auto overscroll-contain'
+                        }
+                    >
+                        <Card>
+                            <CardTable
+                                caption={'Sessions'}
+                                rows={ordered ?? []}
+                                rowKey={session => session.id}
+                                columns={columns}
+                            />
+                        </Card>
+                    </div>
+                </SheetContent>
+            </Sheet>
         </Card>
     )
 }

@@ -1,10 +1,13 @@
 <?php
 
 use App\Data\User\SessionRecordData;
+use App\Enums\Audit\AuditEvent;
+use App\Models\AuditLog;
 use App\Models\SessionRecord;
 use App\Models\User;
 use App\Services\Api\CreateAccountTokenService;
 use App\Services\Users\UserDeletionService;
+use Illuminate\Support\Str;
 
 function seedSession(User $user, string $sessionId, array $attrs = []): SessionRecord
 {
@@ -129,6 +132,63 @@ it('only lets a user revoke their own session', function () {
         ->assertNotFound();
 
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue();
+});
+
+it('revokes every other session and keeps this one', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $handler = app('session')->getHandler();
+
+    // The request carries this session's cookie, so the row seeded for it is the current one. A
+    // JSON request sends cookies only with credentials.
+    $currentId = Str::random(40);
+    $current = seedSession($user, $currentId);
+
+    foreach (['device-a', 'device-b', 'theirs'] as $sessionId) {
+        seedSession($sessionId === 'theirs' ? $other : $user, $sessionId);
+        storeSession($sessionId);
+    }
+
+    $this->actingAs($user)
+        ->withCredentials()
+        ->withCookie(config('session.cookie'), $currentId)
+        ->deleteJson('/api/client/account/sessions')
+        ->assertNoContent();
+
+    expect(SessionRecord::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$current->id])
+        ->and($handler->read('device-a'))->toBe('')
+        ->and($handler->read('device-b'))->toBe('')
+        // Someone else's session is not this account's to revoke.
+        ->and($handler->read('theirs'))->not->toBe('')
+        ->and(SessionRecord::query()->where('user_id', $other->id)->count())->toBe(1)
+        ->and($this->app['auth']->guard('web')->check())->toBeTrue();
+});
+
+it('cycles the remember token when revoking the other sessions', function () {
+    $user = User::factory()->create([
+        'remember_token' => 'stale-remember-token',
+        'updated_at' => now()->subWeek(),
+    ]);
+
+    $this->actingAs($user)->deleteJson('/api/client/account/sessions')->assertNoContent();
+
+    // A remember-me cookie signs a device back in on its own, so the revocation would otherwise
+    // last only until the evicted device's next request.
+    $user->refresh();
+
+    expect($user->remember_token)->not->toBe('stale-remember-token')
+        ->and($user->updated_at->toDateTimeString())->toBe(now()->subWeek()->toDateTimeString());
+});
+
+it('records how many sessions it revoked', function () {
+    $user = User::factory()->create();
+    seedSession($user, 'device-a');
+    seedSession($user, 'device-b');
+
+    $this->actingAs($user)->deleteJson('/api/client/account/sessions')->assertNoContent();
+
+    expect(AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OTHER_SESSIONS_REVOKED)->sole()->properties->all())
+        ->toBe(['count' => 2]);
 });
 
 it('destroys a user\'s store sessions and rows through the user deletion service', function () {
