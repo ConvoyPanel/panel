@@ -25,6 +25,11 @@ const INHERIT = '__inherit__'
 
 interface Props {
     networkInterface?: NetworkInterface
+    /**
+     * A tag to list even when the bridge doesn't declare it: a built server's
+     * own, so its form shows what it's on.
+     */
+    keepTag?: number | null
 }
 
 /**
@@ -32,7 +37,7 @@ interface Props {
  * this is a picker over the registry rather than a free-text tag box. The
  * matching server-side rule is `VlanIsDeclaredOnInterface`.
  */
-const VlanPicker = ({ networkInterface }: Props) => {
+const VlanPicker = ({ networkInterface, keepTag }: Props) => {
     const { control } = useFormContext()
 
     // Declared and allowed only. An undeclared VLAN is listed on the Network
@@ -44,7 +49,11 @@ const VlanPicker = ({ networkInterface }: Props) => {
         vlan => vlan.id !== null && vlan.isAllowed
     )
     const isTrunk = networkInterface?.isVlanAware ?? false
-    const disabled = !isTrunk || vlans.length === 0
+    const kept =
+        keepTag != null && !vlans.some(vlan => vlan.tag === keepTag)
+            ? keepTag
+            : null
+    const disabled = !isTrunk || (vlans.length === 0 && kept === null)
 
     // What the server gets when no VLAN is picked: the bridge's own tag.
     const inheritLabel = networkInterface?.vlanTag
@@ -66,8 +75,14 @@ const VlanPicker = ({ networkInterface }: Props) => {
             value: String(vlan.tag),
             label: `VLAN ${vlan.tag}`,
         })),
+        ...(kept === null
+            ? []
+            : [{ value: String(kept), label: `VLAN ${kept}` }]),
     ]
-    const names = new Map(vlans.map(vlan => [String(vlan.tag), vlan.name]))
+    const names = new Map<string, string | null>(
+        vlans.map(vlan => [String(vlan.tag), vlan.name])
+    )
+    if (kept !== null) names.set(String(kept), 'Not declared')
 
     return (
         <FormField

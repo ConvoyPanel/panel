@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Move a server to another bridge or VLAN.** Build & limits has a Network card. Saving moves the server's NIC. The
+  server's addresses have to come from pools on the new bridge and VLAN, or the save is refused.
 - **Default nameservers for new servers.** A pool and a node can each set up to 3 nameservers. A server is built with
   those of the pool its first address comes from, or else its node's. With neither, Proxmox gives the guest the
   node's own resolvers, as before. Also `nameservers` on the pool and node update endpoints.

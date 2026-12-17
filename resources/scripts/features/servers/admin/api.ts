@@ -104,6 +104,9 @@ export const serverBuildSchema = refineOveragePenalty(
             .int()
             .min(1, 'Pick a day from 1 to 31.')
             .max(31, 'Pick a day from 1 to 31.'),
+        networkInterfaceId: z.string().min(1, 'Pick a network interface.'),
+        // Blank is the bridge's own tag.
+        vlanTag: z.string(),
         speedLimit: speedLimitSchema,
         ...overagePenaltyFields,
     })
@@ -569,8 +572,12 @@ const MEBIBYTE = 1024 * 1024
 /** Usage is left out when it wasn't edited, so the stored count is kept. */
 export type ServerBuildUpdate = Omit<
     z.infer<typeof serverBuildSchema>,
-    'bandwidthUsage'
-> & { bandwidthUsage?: number }
+    'bandwidthUsage' | 'networkInterfaceId' | 'vlanTag'
+> & {
+    bandwidthUsage?: number
+    /** Sent only to move the server: the request checks its addresses fit. */
+    network?: { networkInterfaceId: number; vlanTag: number | null }
+}
 
 export const updateServerBuild = async (
     serverId: number,
@@ -600,6 +607,13 @@ export const updateServerBuild = async (
                           ),
                       }),
                 bandwidth_reset_day: payload.bandwidthResetDay,
+                ...(payload.network === undefined
+                    ? {}
+                    : {
+                          network_interface_id:
+                              payload.network.networkInterfaceId,
+                          vlan_tag: payload.network.vlanTag,
+                      }),
                 speed_limit:
                     payload.speedLimit === -1
                         ? null

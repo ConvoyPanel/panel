@@ -12,6 +12,7 @@ import {
 } from '@/features/servers/admin/api.ts'
 import ServerGeneralCard from '@/features/servers/components/admin/detail/ServerGeneralCard.tsx'
 import ServerHardwareCard from '@/features/servers/components/admin/detail/ServerHardwareCard.tsx'
+import ServerNetworkFields from '@/features/servers/components/admin/detail/ServerNetworkFields.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
@@ -51,6 +52,11 @@ const defaultsFromServer = (
         Math.round((server.bandwidth.usage / MEBIBYTE) * 100) / 100
     ),
     bandwidthResetDay: String(server.bandwidth.resetDay),
+    networkInterfaceId:
+        server.networkInterfaceId === null
+            ? ''
+            : String(server.networkInterfaceId),
+    vlanTag: server.vlanTag === null ? '' : String(server.vlanTag),
     // A null column is uncapped, which the form holds as -1 (the speed
     // limit's switch is off) — the same sentinel the quota and backup limits
     // use.
@@ -87,11 +93,20 @@ const ServerBuildSettings = () => {
         try {
             // The usage sync adds to the count between loading the page and
             // saving it. Sending the loaded value back would wipe that out.
+            const { networkInterfaceId, vlanTag, ...build } = payload
+            const dirty = form.formState.dirtyFields
             const updatedServer = await save({
-                ...payload,
-                bandwidthUsage: form.formState.dirtyFields.bandwidthUsage
+                ...build,
+                bandwidthUsage: dirty.bandwidthUsage
                     ? payload.bandwidthUsage
                     : undefined,
+                network:
+                    dirty.networkInterfaceId || dirty.vlanTag
+                        ? {
+                              networkInterfaceId: Number(networkInterfaceId),
+                              vlanTag: vlanTag === '' ? null : Number(vlanTag),
+                          }
+                        : undefined,
             })
             await mutateServer(() => updatedServer, false)
             await mutateServerLists()
@@ -105,12 +120,12 @@ const ServerBuildSettings = () => {
                 'bandwidth_usage': 'bandwidthUsage',
                 'bandwidth_reset_day': 'bandwidthResetDay',
                 'speed_limit': 'speedLimit',
+                'network_interface_id': 'networkInterfaceId',
+                'vlan_tag': 'vlanTag',
                 'overage_penalty': 'overagePenaltyMode',
                 'overage_penalty.action': 'overagePenaltyAction',
                 'overage_penalty.rate': 'overagePenaltyRate',
             }
-            // A save is also refused when the server's VLAN tag is no longer
-            // declared on its bridge, and this page has no VLAN field.
             if (
                 !handleFormErrors(error, form.setError, mapping) ||
                 hasFieldErrorsOutside(error, [
@@ -208,6 +223,8 @@ const ServerBuildSettings = () => {
                                 />
                             </CardContent>
                         </Card>
+
+                        <ServerNetworkFields server={server} />
 
                         <Card className={'@xl:col-span-2'}>
                             <CardHeader>
