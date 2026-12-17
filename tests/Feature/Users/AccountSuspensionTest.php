@@ -1,0 +1,147 @@
+<?php
+
+use App\Enums\Api\ApiKeyType;
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\ServerLifecycle;
+use App\Models\AuditLog;
+use App\Models\Server;
+use App\Models\SessionRecord;
+use App\Models\User;
+use App\Services\Users\UserSuspensionService;
+use Illuminate\Support\Facades\Http;
+
+beforeEach(function () {
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
+    [$this->owner, $this->node, $this->server] = createServerModel();
+});
+
+function suspendAccount(User $admin, User $user)
+{
+    return test()->actingAs($admin)->postJson("/api/admin/users/{$user->id}/suspend");
+}
+
+it('suspends the account, signs it out and suspends its servers', function () {
+    fakeProxmox();
+    SessionRecord::query()->create([
+        'session_id' => 'owner-device',
+        'user_id' => $this->owner->id,
+        'ip_address' => '203.0.113.7',
+        'user_agent' => 'Mozilla/5.0',
+        'last_active_at' => now(),
+    ]);
+
+    suspendAccount($this->admin, $this->owner)
+        ->assertOk()
+        ->assertJsonPath('failed_servers', [])
+        ->assertJsonPath('data.suspendedAt', fn ($value) => $value !== null);
+
+    $server = $this->server->fresh();
+    expect($this->owner->fresh()->isSuspended())->toBeTrue()
+        ->and($server->isSuspended())->toBeTrue()
+        ->and($server->is_suspended_with_owner)->toBeTrue()
+        ->and(SessionRecord::query()->where('user_id', $this->owner->id)->exists())->toBeFalse()
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_USER_SUSPENDED)->exists())->toBeTrue();
+});
+
+it('lifts only the server suspensions that came with the account', function () {
+    fakeProxmox();
+    $other = Server::factory()->create(['user_id' => $this->owner->id, 'node_id' => $this->node->id, 'suspended_at' => now()]);
+
+    suspendAccount($this->admin, $this->owner)->assertOk();
+
+    $this->actingAs($this->admin)
+        ->postJson("/api/admin/users/{$this->owner->id}/unsuspend")
+        ->assertOk();
+
+    expect($this->owner->fresh()->isSuspended())->toBeFalse()
+        ->and($this->server->fresh()->isSuspended())->toBeFalse()
+        ->and($other->fresh()->isSuspended())->toBeTrue();
+});
+
+it('reports a server whose node did not take the suspension', function () {
+    Http::fake(['*' => Http::response(['errors' => 'down'], 500)]);
+
+    suspendAccount($this->admin, $this->owner)
+        ->assertOk()
+        ->assertJsonPath('failed_servers.0.uuid', $this->server->uuid);
+
+    expect($this->owner->fresh()->isSuspended())->toBeTrue()
+        ->and($this->server->fresh()->isSuspended())->toBeFalse();
+});
+
+it('suspends a server with no guest without asking its node', function () {
+    Http::fake(['*' => Http::response(['errors' => 'down'], 500)]);
+    $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+
+    suspendAccount($this->admin, $this->owner)
+        ->assertOk()
+        ->assertJsonPath('failed_servers', []);
+
+    expect($this->server->fresh()->isSuspended())->toBeTrue();
+});
+
+it('turns a suspended account away from the API and the login form', function () {
+    fakeProxmox();
+    $this->owner->update(['password' => 'Sup3rSecret!']);
+    $token = $this->owner->createToken('cli', ApiKeyType::ACCOUNT)->plainTextToken;
+
+    // Through the service, so the test client isn't already signed in as the admin.
+    app(UserSuspensionService::class)->suspend($this->owner);
+
+    $this->postJson('/api/auth/login', [
+        'email' => $this->owner->email,
+        'password' => 'Sup3rSecret!',
+    ])->assertStatus(422)->assertJsonPath('errors.email.0', 'This account is suspended.');
+
+    $this->assertGuest();
+
+    $this->withToken($token)->getJson('/api/client/servers')->assertForbidden();
+});
+
+it('will not give a server to a suspended account', function () {
+    fakeProxmox();
+    $other = User::factory()->create(['suspended_at' => now()]);
+
+    $this->actingAs($this->admin)
+        ->patchJson("/api/admin/servers/{$this->server->uuid}", ['user_id' => $other->id])
+        ->assertJsonValidationErrors('user_id');
+});
+
+it('refuses to suspend the signed-in admin', function () {
+    suspendAccount($this->admin, $this->admin)->assertBadRequest();
+});
+
+it('lists and revokes an account sessions', function () {
+    $user = User::factory()->create();
+    $handler = app('session')->getHandler();
+
+    foreach (['laptop', 'phone'] as $id) {
+        SessionRecord::query()->create([
+            'session_id' => $id,
+            'user_id' => $user->id,
+            'ip_address' => '203.0.113.7',
+            'user_agent' => 'Mozilla/5.0',
+            'last_active_at' => now(),
+        ]);
+        $handler->write($id, 'live');
+    }
+
+    $sessions = $this->actingAs($this->admin)
+        ->getJson("/api/admin/users/{$user->id}/sessions")
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->json('data');
+
+    $this->actingAs($this->admin)
+        ->deleteJson("/api/admin/users/{$user->id}/sessions/{$sessions[0]['id']}")
+        ->assertNoContent();
+
+    expect(SessionRecord::query()->where('user_id', $user->id)->count())->toBe(1);
+
+    $this->actingAs($this->admin)
+        ->deleteJson("/api/admin/users/{$user->id}/sessions")
+        ->assertNoContent();
+
+    expect(SessionRecord::query()->where('user_id', $user->id)->exists())->toBeFalse()
+        ->and($handler->read('phone'))->toBe('');
+});

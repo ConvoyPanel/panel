@@ -13,12 +13,14 @@ use App\Http\Requests\Admin\Users\StoreUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersUserWildcard;
+use App\Models\Server;
 use App\Models\User;
 use App\Notifications\UserInvited;
 use App\Services\Auth\SessionRevocationService;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Users\UserDeletionService;
 use App\Services\Users\UserInviteService;
+use App\Services\Users\UserSuspensionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +38,7 @@ class UserController
         private UserInviteService $invites,
         private MailConfigurator $mail,
         private SessionRevocationService $sessions,
+        private UserSuspensionService $suspension,
     ) {}
 
     public function index(Request $request)
@@ -318,6 +321,55 @@ class UserController
         return response()->noContent();
     }
 
+    /**
+     * Suspend the account and the servers it owns. Answers with the account and the servers
+     * whose node didn't take the suspension, which are still running.
+     */
+    public function suspend(Request $request, User $user)
+    {
+        if ($user->is($request->user())) {
+            throw new BadRequestHttpException('You cannot suspend the account you are signed in as.');
+        }
+
+        $failed = $this->suspension->suspend($user);
+
+        Audit::record(
+            AuditEvent::ADMIN_USER_SUSPENDED,
+            subject: $user,
+            properties: array_filter(['failed_servers' => count($failed) ?: null]),
+        );
+
+        return $this->suspensionResult($user, $failed);
+    }
+
+    public function unsuspend(User $user)
+    {
+        $failed = $this->suspension->unsuspend($user);
+
+        Audit::record(
+            AuditEvent::ADMIN_USER_UNSUSPENDED,
+            subject: $user,
+            properties: array_filter(['failed_servers' => count($failed) ?: null]),
+        );
+
+        return $this->suspensionResult($user, $failed);
+    }
+
+    /** @param  list<Server>  $failed */
+    private function suspensionResult(User $user, array $failed)
+    {
+        $user->loadCount(['servers']);
+
+        // 200 rather than the 201 a Data object answers a POST with: nothing is created.
+        return response()->json([
+            'data' => UserData::from($user),
+            'failed_servers' => array_map(
+                fn (Server $server) => ['id' => $server->id, 'uuid' => $server->uuid, 'name' => $server->name],
+                $failed,
+            ),
+        ]);
+    }
+
     public function getSSOToken(User $user)
     {
         // A guest is not a customer of the provider, so there is no billing session for this link
@@ -325,6 +377,10 @@ class UserController
         // somebody else shared a server.
         if ($user->isGuest()) {
             throw new BadRequestHttpException('A guest account cannot be signed in to.');
+        }
+
+        if ($user->isSuspended()) {
+            throw new BadRequestHttpException('A suspended account cannot be signed in to.');
         }
 
         // A single-use, expiring Laravel signed URL — the integration redirects the browser

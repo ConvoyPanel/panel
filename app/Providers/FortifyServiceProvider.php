@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Auth\DisableAuthenticator;
 use App\Actions\Auth\EnableAuthenticator;
+use App\Actions\Auth\EnsureAccountIsNotSuspended;
 use App\Actions\Auth\EnsureGuestAccessIsEnabled;
 use App\Actions\Auth\RedirectIfSecondFactorAuthenticatable;
 use App\Http\Requests\Auth\SecondFactorLoginRequest;
@@ -52,6 +53,7 @@ class FortifyServiceProvider extends ServiceProvider
             // After the credentials are proven, so refusing a locked-out guest cannot be used to
             // discover which addresses have accounts.
             EnsureGuestAccessIsEnabled::class,
+            EnsureAccountIsNotSuspended::class,
             PrepareAuthenticatedSession::class,
         ]));
 

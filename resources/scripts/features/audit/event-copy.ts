@@ -139,6 +139,13 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'signed out another session',
         detail: p => pick(p, 'ip'),
     },
+    'account.sessions.revoked': {
+        verb: 'signed out every session',
+        detail: p =>
+            typeof p.count === 'number'
+                ? `${p.count} ${p.count === 1 ? 'session' : 'sessions'}`
+                : null,
+    },
     'account.other-sessions.revoked': {
         verb: 'signed out all other sessions',
         detail: p =>
@@ -511,6 +518,20 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.user.role-changed': {
         verb: 'changed an admin role',
         detail: p => pick(p, 'to') ?? 'no admin access',
+    },
+    'admin.user.suspended': {
+        verb: 'suspended a user',
+        detail: p =>
+            typeof p.failed_servers === 'number'
+                ? `${p.failed_servers} ${p.failed_servers === 1 ? 'server' : 'servers'} not suspended`
+                : null,
+    },
+    'admin.user.unsuspended': {
+        verb: 'unsuspended a user',
+        detail: p =>
+            typeof p.failed_servers === 'number'
+                ? `${p.failed_servers} ${p.failed_servers === 1 ? 'server' : 'servers'} still suspended`
+                : null,
     },
     'admin.user.type-changed': {
         verb: 'changed an account type',

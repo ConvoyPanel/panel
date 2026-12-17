@@ -80,6 +80,10 @@ class OAuthController
             return $this->failLogin($e->errorCode());
         }
 
+        if ($user->isSuspended()) {
+            return $this->failLogin('account_suspended');
+        }
+
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 

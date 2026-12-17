@@ -7,6 +7,7 @@ use App\Data\User\ApiKeyData;
 use App\Data\User\OAuthConnectionData;
 use App\Data\User\PasskeyData;
 use App\Data\User\SSHKeyData;
+use App\Data\User\SessionRecordData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Middleware\RequireIdentityConfirmation;
@@ -15,8 +16,11 @@ use App\Models\OAuthConnection;
 use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
 use App\Models\SSHKey;
+use App\Models\SessionRecord;
 use App\Models\User;
+use App\Services\Auth\SessionRevocationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -41,6 +45,7 @@ class UserCredentialController
 {
     public function __construct(
         private DisableAuthenticator $disableAuthenticator,
+        private SessionRevocationService $revocation,
     ) {}
 
     public function apiKeys(User $user)
@@ -141,6 +146,65 @@ class UserCredentialController
             AuditEvent::ACCOUNT_OAUTH_CONNECTION_DELETED,
             subject: $user,
             properties: ['provider' => $provider],
+        );
+
+        return response()->noContent();
+    }
+
+    /** The account's signed-in browsers. Rows whose session has ended are dropped as they are read. */
+    public function sessions(User $user)
+    {
+        $handler = app('session')->getHandler();
+
+        [$live, $stale] = $user->sessionRecords()
+            ->latest('last_active_at')
+            ->get()
+            ->partition(fn (SessionRecord $record) => $handler->read($record->session_id) !== '');
+
+        if ($stale->isNotEmpty()) {
+            SessionRecord::query()->whereKey($stale->modelKeys())->delete();
+        }
+
+        return SessionRecordData::collect(
+            $live->map(fn (SessionRecord $record) => SessionRecordData::fromModel($record, '')),
+            DataCollection::class,
+        );
+    }
+
+    public function destroySession(Request $request, User $user, SessionRecord $sessionRecord)
+    {
+        $this->denySelf($request, $user);
+
+        $ipAddress = $sessionRecord->ip_address;
+
+        $this->revocation->revoke($sessionRecord);
+
+        Audit::record(
+            AuditEvent::ACCOUNT_SESSION_REVOKED,
+            subject: $user,
+            properties: ['ip' => $ipAddress],
+        );
+
+        return response()->noContent();
+    }
+
+    /**
+     * Sign the account out everywhere, "remember me" included: a new remember token makes
+     * every such cookie useless, as a password change does.
+     */
+    public function destroySessions(Request $request, User $user)
+    {
+        $this->denySelf($request, $user);
+
+        User::query()->whereKey($user->getKey())->toBase()->update(['remember_token' => Str::random(60)]);
+
+        $count = $user->sessionRecords()->count();
+        $this->revocation->revokeAllForUser($user);
+
+        Audit::record(
+            AuditEvent::ACCOUNT_SESSIONS_REVOKED,
+            subject: $user,
+            properties: ['count' => $count],
         );
 
         return response()->noContent();

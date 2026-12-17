@@ -11,6 +11,7 @@ export const rawDataToAdminUser = (data: any): AdminUser => ({
     adminRole: data.adminRole ?? null,
     serversCount: data.serversCount,
     createdAt: data.createdAt ?? null,
+    suspendedAt: data.suspendedAt ?? null,
 })
 
 /**

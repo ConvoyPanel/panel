@@ -32,8 +32,12 @@ class ServerSuspensionService
 
         $previous = $server->suspended_at;
 
+        $wasWithOwner = $server->is_suspended_with_owner;
+
+        // Lifted by hand or with the account, a server is no longer suspended for its owner.
         $server->update([
             'suspended_at' => $isSuspending ? now() : null,
+            ...($isSuspending ? [] : ['is_suspended_with_owner' => false]),
         ]);
 
         try {
@@ -42,7 +46,7 @@ class ServerSuspensionService
             // Restore the timestamp we replaced rather than recomputing it: on a failed
             // unsuspend that puts the original suspension time back, instead of silently
             // resetting the clock to now.
-            $server->update(['suspended_at' => $previous]);
+            $server->update(['suspended_at' => $previous, 'is_suspended_with_owner' => $wasWithOwner]);
 
             throw $exception;
         }

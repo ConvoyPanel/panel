@@ -1,5 +1,5 @@
 import { useUser as useCurrentUser } from '@/features/auth/api.ts'
-import { userQueries, useUsers } from '@/features/users/api.ts'
+import { useUsers, userQueries } from '@/features/users/api.ts'
 import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
@@ -60,6 +60,7 @@ const UserName = ({ user }: { user: AdminUser }) => (
             {user.name}
         </Link>
         {user.type === 'guest' && <Tag>Guest</Tag>}
+        {user.suspendedAt && <Tag>Suspended</Tag>}
     </span>
 )
 

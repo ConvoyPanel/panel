@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\AccountSuspension;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +35,10 @@ class SsoController
 
         if (! $user instanceof User) {
             throw new UnauthorizedHttpException('', 'The single sign-on link references an unknown user.');
+        }
+
+        if ($user->isSuspended()) {
+            throw new UnauthorizedHttpException('', AccountSuspension::message());
         }
 
         // Whoever is signed in on this browser (usually the admin who minted the link) is signed

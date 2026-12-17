@@ -6,6 +6,8 @@ export interface AdminUser extends BaseUser {
     externalId: string | null
     serversCount: number
     createdAt: string | null
+    /** When an admin suspended the account, or null. */
+    suspendedAt: string | null
 }
 
 export type PaginatedAdminUsers = PaginatedResult<AdminUser>

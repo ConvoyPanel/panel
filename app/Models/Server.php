@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property ServerLifecycle $lifecycle
  * @property ?string $external_id
  * @property ?CarbonImmutable $suspended_at
+ * @property bool $is_suspended_with_owner Suspended because its owner's account was, not on its own.
  * @property ?CarbonImmutable $flagged_at
  * @property ?ServerFlagReason $flag_reason
  * @property ?array<string, mixed> $flag_properties
@@ -113,6 +114,7 @@ class Server extends Model
             'lifecycle' => ServerLifecycle::class,
             'owner_changed_at' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
+            'is_suspended_with_owner' => 'boolean',
             'flagged_at' => 'immutable_datetime',
             'flag_reason' => ServerFlagReason::class,
             'flag_properties' => 'array',

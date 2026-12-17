@@ -1,5 +1,6 @@
 import type { ApiKey } from '@/features/account/api-keys/api.ts'
 import type { OAuthConnection } from '@/features/account/oauth/api.ts'
+import { type Session, deviceLabel } from '@/features/account/sessions/api.ts'
 import { rawDataToPasskey } from '@/features/account/transforms.ts'
 import type { Passkey, SSHKey } from '@/features/account/types.ts'
 import UserCredentialController from '@/wayfinder/actions/App/Http/Controllers/Admin/UserCredentialController'
@@ -30,6 +31,16 @@ const routes = {
     destroyPasskey:
         UserCredentialController.destroyPasskey[
             '/api/admin/users/{user}/passkeys/{passkey}'
+        ],
+    sessions:
+        UserCredentialController.sessions['/api/admin/users/{user}/sessions'],
+    destroySession:
+        UserCredentialController.destroySession[
+            '/api/admin/users/{user}/sessions/{sessionRecord}'
+        ],
+    destroySessions:
+        UserCredentialController.destroySessions[
+            '/api/admin/users/{user}/sessions'
         ],
     oauthConnections:
         UserCredentialController.oauthConnections[
@@ -106,6 +117,29 @@ export const getUserOAuthConnections = async (
     return data.map(rawDataToConnection)
 }
 
+export const getUserSessions = async (userId: number): Promise<Session[]> => {
+    const { data } = await apiFetch<
+        DataResponse<App.Data.User.SessionRecordData[]>
+    >(routes.sessions(userId))
+
+    return data.map(session => ({
+        id: session.id,
+        ipAddress: session.ipAddress,
+        device: deviceLabel(session.userAgent),
+        lastActiveAt: new Date(session.lastActiveAt),
+        isCurrent: false,
+    }))
+}
+
+export const revokeUserSession = async (userId: number, id: number) => {
+    await apiFetch(routes.destroySession([userId, id]))
+}
+
+/** Signs the account out on every device, "remember me" included. */
+export const revokeUserSessions = async (userId: number) => {
+    await apiFetch(routes.destroySessions(userId))
+}
+
 export const revokeUserApiKey = async (userId: number, id: number) => {
     await apiFetch(routes.destroyApiKey([userId, id]))
 }
@@ -136,6 +170,14 @@ export const userCredentialQueries = {
             ] as const,
             queryFn: () => getUserApiKeys(userId),
         }),
+    sessions: (userId: number) =>
+        queryOptions({
+            queryKey: [
+                ...userCredentialQueries.all(userId),
+                'sessions',
+            ] as const,
+            queryFn: () => getUserSessions(userId),
+        }),
     sshKeys: (userId: number) =>
         queryOptions({
             queryKey: [
@@ -164,6 +206,9 @@ export const userCredentialQueries = {
 
 export const useUserApiKeys = (userId: number) =>
     useQuery(userCredentialQueries.apiKeys(userId))
+
+export const useUserSessions = (userId: number) =>
+    useQuery(userCredentialQueries.sessions(userId))
 
 export const useUserSSHKeys = (userId: number) =>
     useQuery(userCredentialQueries.sshKeys(userId))

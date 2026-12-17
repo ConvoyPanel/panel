@@ -9,6 +9,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Suspend a user.** The user page has a Suspend button. A suspended account is signed out everywhere, can't sign in
+  by password, passkey, OAuth, sign-in link or invite, and its API keys are refused. Every server it owns is suspended
+  and stopped. Servers whose node doesn't answer are named in the result and keep running; suspending again retries
+  them. Unsuspending lifts the account and the servers that were suspended with it, not ones suspended on their own.
+  A suspended account can't be given a server. Also `POST /users/{user}/suspend` and `/unsuspend`.
+- **See and sign out a user's sessions.** The Security tab on a user's page lists the browsers signed in to the
+  account, each with a Sign out, and Sign out all, which also ends "remember me" sign-ins.
 - **Create and edit server presets on the presets page.** New preset opens a form with every setting the New server
   form can take from a preset, and a preset's name opens the same form to change it. Its uuid stays the same, so
   integrations that create servers from it keep working. Save as preset is on every step of the New server page.

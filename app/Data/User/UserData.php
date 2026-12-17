@@ -36,6 +36,8 @@ class UserData extends Data
         public ?AdminRoleData $adminRole,
         public int|Optional $serversCount,
         public ?CarbonImmutable $createdAt,
+        /** When an admin suspended the account, or null. See UserSuspensionService. */
+        public ?CarbonImmutable $suspendedAt,
         /*
          * Everything below belongs to the admin detail page and is Optional on purpose. This same
          * object is the payload of `/api/client/user` and of `createdBy` on an API key, and those
@@ -91,6 +93,9 @@ class UserData extends Data
                 : Optional::create(),
             createdAt: $user->created_at
                 ? CarbonImmutable::parse($user->created_at)
+                : null,
+            suspendedAt: $user->suspended_at
+                ? CarbonImmutable::parse($user->suspended_at)
                 : null,
         );
     }

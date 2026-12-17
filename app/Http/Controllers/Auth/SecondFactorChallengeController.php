@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\AccountSuspension;
 use App\Actions\Auth\GeneratePasskeyAuthenticationOptionsAction;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Models\Passkey;
@@ -77,6 +78,7 @@ class SecondFactorChallengeController
         $user = $id ? $this->guard->getProvider()->retrieveById($id) : null;
 
         abort_unless($user instanceof User, 403);
+        AccountSuspension::ensure($user);
 
         return $user;
     }

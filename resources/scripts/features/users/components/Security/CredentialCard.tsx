@@ -2,7 +2,14 @@ import { Key, ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
-import { Card, CardContent, CardHeader, CardRow, CardTitle } from '@/components/ui/Card'
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardHeader,
+    CardRow,
+    CardTitle,
+} from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import {
@@ -49,6 +56,8 @@ interface Props<T> {
     /** The one destructive action, last in the row's menu. */
     revokeLabel: string
     onRevoke: (item: T) => void
+    /** One action on the whole list, in the title row. */
+    action?: ReactNode
 }
 
 /**
@@ -72,6 +81,7 @@ const CredentialCard = <T,>({
     details,
     revokeLabel,
     onRevoke,
+    action,
 }: Props<T>) => {
     const columns: CardTableColumn<T>[] = [
         {
@@ -84,7 +94,9 @@ const CredentialCard = <T,>({
                 <span className={'flex min-w-0 items-center gap-3'}>
                     <CredentialGlyph icon={icon} />
                     <span className={'flex min-w-0 flex-col'}>
-                        <span className={'text-foreground truncate font-medium'}>
+                        <span
+                            className={'text-foreground truncate font-medium'}
+                        >
                             {name(item)}
                         </span>
                         <span
@@ -130,6 +142,7 @@ const CredentialCard = <T,>({
             {!labels && (
                 <CardHeader>
                     <CardTitle>{title}</CardTitle>
+                    {action && <CardAction>{action}</CardAction>}
                 </CardHeader>
             )}
             {isError && !items ? (

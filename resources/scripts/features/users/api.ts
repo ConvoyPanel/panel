@@ -37,6 +37,9 @@ const destroyRoute = UserController.destroy['/api/admin/users/{user}']
 const inviteRoute = UserController.invite['/api/admin/users/{user}/invite']
 const revokeInviteRoute =
     UserController.revokeInvite['/api/admin/users/{user}/invite']
+const suspendRoute = UserController.suspend['/api/admin/users/{user}/suspend']
+const unsuspendRoute =
+    UserController.unsuspend['/api/admin/users/{user}/unsuspend']
 const signInRoute =
     UserController.getSSOToken['/api/admin/users/{user}/generate-sso-token']
 
@@ -126,6 +129,31 @@ export const sendInvite = async (id: number): Promise<UserInvite> =>
 
 export const revokeInvite = async (id: number): Promise<void> => {
     await apiFetch(revokeInviteRoute(id))
+}
+
+/** A server whose node didn't take the account's suspension, or its lifting. */
+export interface SuspensionFailure {
+    id: number
+    uuid: string
+    name: string
+}
+
+/**
+ * Suspends the account and the servers it owns, or lifts both. Servers whose
+ * node didn't answer come back in `failedServers`, as they were.
+ */
+export const setUserSuspended = async (
+    id: number,
+    suspended: boolean
+): Promise<{ user: AdminUser; failedServers: SuspensionFailure[] }> => {
+    const response = await apiFetch<
+        DataResponse<unknown> & { failed_servers: SuspensionFailure[] }
+    >((suspended ? suspendRoute : unsuspendRoute)(id))
+
+    return {
+        user: rawDataToAdminUser(response.data),
+        failedServers: response.failed_servers ?? [],
+    }
 }
 
 /**

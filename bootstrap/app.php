@@ -3,6 +3,7 @@
 use App\Exceptions\HasErrorCode;
 use App\Http\Middleware\AdminAuthenticate;
 use App\Http\Middleware\EnforceAdminPermissions;
+use App\Http\Middleware\EnforceAccountSuspension;
 use App\Http\Middleware\EnforceGuestAccess;
 use App\Http\Middleware\EnforceTokenAbilities;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;
@@ -39,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     'auth:web,sanctum',
                     'throttle:api-tokens',
                     EnforceGuestAccess::class,
+                    EnforceAccountSuspension::class,
                     EnforceTokenAbilities::class.':'.AccountTokenAbilities::class,
                     HandleIdempotencyKeys::class,
                 ])->prefix('/api/client')
@@ -49,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 Route::middleware([
                     'auth',
                     EnforceGuestAccess::class,
+                    EnforceAccountSuspension::class,
                     AdminAuthenticate::class,
                     EnforceAdminPermissions::class,
                 ])
@@ -66,6 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 // token-forbidden routes opt out via DenyApiTokenAccess.
                 Route::middleware([
                     'auth:sanctum',
+                    EnforceAccountSuspension::class,
                     AdminAuthenticate::class,
                     EnforceTokenNetworkRestrictions::class,
                     // After the allowlist: a token with one is not limited (see

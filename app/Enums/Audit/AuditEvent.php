@@ -54,6 +54,7 @@ enum AuditEvent: string
     case ACCOUNT_API_KEY_DELETED = 'account.api-key.deleted';
     case ACCOUNT_SESSION_REVOKED = 'account.session.revoked';
     case ACCOUNT_OTHER_SESSIONS_REVOKED = 'account.other-sessions.revoked';
+    case ACCOUNT_SESSIONS_REVOKED = 'account.sessions.revoked';
     case ACCOUNT_OAUTH_CONNECTION_DELETED = 'account.oauth-connection.deleted';
 
     // -----------------------------------------------------------------------------------------
@@ -214,6 +215,8 @@ enum AuditEvent: string
     case ADMIN_USER_INVITE_REVOKED = 'admin.user.invite-revoked';
     case ADMIN_USER_TYPE_CHANGED = 'admin.user.type-changed';
     case ADMIN_USER_ROLE_CHANGED = 'admin.user.role-changed';
+    case ADMIN_USER_SUSPENDED = 'admin.user.suspended';
+    case ADMIN_USER_UNSUSPENDED = 'admin.user.unsuspended';
     case ADMIN_ROLE_CREATED = 'admin.role.created';
     case ADMIN_ROLE_UPDATED = 'admin.role.updated';
     case ADMIN_ROLE_DELETED = 'admin.role.deleted';
@@ -284,6 +287,7 @@ enum AuditEvent: string
             self::ACCOUNT_API_KEY_DELETED,
             self::ACCOUNT_SESSION_REVOKED,
             self::ACCOUNT_OTHER_SESSIONS_REVOKED,
+            self::ACCOUNT_SESSIONS_REVOKED,
             self::ACCOUNT_OAUTH_CONNECTION_DELETED,
             self::ADMIN_USER_CREATED,
             self::ADMIN_USER_UPDATED,
@@ -291,6 +295,8 @@ enum AuditEvent: string
             self::ADMIN_USER_SSO_TOKEN_GENERATED,
             self::ADMIN_USER_TYPE_CHANGED,
             self::ADMIN_USER_ROLE_CHANGED,
+            self::ADMIN_USER_SUSPENDED,
+            self::ADMIN_USER_UNSUSPENDED,
             self::ADMIN_ROLE_CREATED,
             self::ADMIN_ROLE_UPDATED,
             self::ADMIN_ROLE_DELETED,

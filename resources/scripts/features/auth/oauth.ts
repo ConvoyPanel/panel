@@ -9,12 +9,13 @@ export const oauthProviders = (): OAuthProvider[] =>
  * Build the URL that starts a provider handshake. This is a full-page browser navigation (the OAuth
  * redirect flow can't ride on `fetch`), optionally carrying the SPA path to land on after login.
  */
-export const oauthRedirectUrl = (providerId: string, intended?: string): string => {
+export const oauthRedirectUrl = (
+    providerId: string,
+    intended?: string
+): string => {
     const base = `/api/auth/oauth/${encodeURIComponent(providerId)}/redirect`
 
-    return intended
-        ? `${base}?intended=${encodeURIComponent(intended)}`
-        : base
+    return intended ? `${base}?intended=${encodeURIComponent(intended)}` : base
 }
 
 /** Human-readable copy for the `oauth_error` codes the callback can redirect back with. */
@@ -28,6 +29,8 @@ export const oauthErrorMessage = (code: string): string => {
             return 'The single sign-on request expired or was invalid. Please try again.'
         case 'oauth_provider_not_enabled':
             return 'That single sign-on provider is not available.'
+        case 'account_suspended':
+            return 'This account is suspended.'
         default:
             return 'Single sign-on failed. Please try again.'
     }

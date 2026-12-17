@@ -1,5 +1,10 @@
 import { useUser as useCurrentUser } from '@/features/auth/api.ts'
-import { getSignInLink, useUser, userQueries } from '@/features/users/api.ts'
+import {
+    getSignInLink,
+    setUserSuspended,
+    useUser,
+    userQueries,
+} from '@/features/users/api.ts'
 import AccountCard from '@/features/users/components/Overview/AccountCard.tsx'
 import InviteNotice from '@/features/users/components/Overview/InviteNotice.tsx'
 import UserActivityCard from '@/features/users/components/Overview/UserActivityCard.tsx'
@@ -38,8 +43,73 @@ const UserOverview = () => {
     const canSignInAs =
         !!user &&
         user.type !== 'guest' &&
+        !user.suspendedAt &&
         user.id !== currentUserId &&
         (me?.adminPermissions?.includes('users.impersonate') ?? false)
+
+    const canSuspend = !!user && user.id !== currentUserId
+
+    const toggleSuspension = async () => {
+        if (!user) return
+
+        const suspending = !user.suspendedAt
+        const servers = user.serversCount
+        const theirServers =
+            servers === 0
+                ? null
+                : servers === 1
+                  ? 'Their server is suspended and stopped.'
+                  : `Their ${servers} servers are suspended and stopped.`
+
+        const confirmed = await confirm({
+            title: suspending
+                ? `Suspend ${user.name}?`
+                : `Unsuspend ${user.name}?`,
+            description: suspending
+                ? `They're signed out and can't sign in or use their API keys.${theirServers ? ` ${theirServers}` : ''}`
+                : 'They can sign in again. Servers suspended with the account are unsuspended and started.',
+            confirmText: suspending ? 'Suspend' : 'Unsuspend',
+            ...(suspending
+                ? { confirmButton: { variant: 'destructive' } }
+                : {}),
+        })
+        if (!confirmed) return
+
+        try {
+            const { failedServers } = await setUserSuspended(
+                user.id,
+                suspending
+            )
+            await queryClient.invalidateQueries({ queryKey: userQueries.all() })
+            await queryClient.invalidateQueries({
+                queryKey: ['admin', 'servers'],
+            })
+
+            if (failedServers.length > 0) {
+                toast.add({
+                    title: suspending
+                        ? 'Suspended, but not every server'
+                        : 'Unsuspended, but not every server',
+                    description: `${failedServers.map(server => server.name).join(', ')}: the node didn't answer. Try again, or change ${failedServers.length === 1 ? 'it' : 'them'} from the server page.`,
+                    type: 'error',
+                })
+
+                return
+            }
+
+            toast.add({
+                title: suspending ? 'User suspended' : 'User unsuspended',
+                type: 'success',
+            })
+        } catch {
+            toast.add({
+                title: suspending
+                    ? "Couldn't suspend the user"
+                    : "Couldn't unsuspend the user",
+                type: 'error',
+            })
+        }
+    }
 
     const signInAs = async () => {
         if (!user) return
@@ -73,8 +143,11 @@ const UserOverview = () => {
                         <span className={'min-w-0 break-all'}>
                             {user.email}
                         </span>
-                        {(user.adminRole || user.type === 'guest') && (
+                        {(user.adminRole ||
+                            user.type === 'guest' ||
+                            user.suspendedAt) && (
                             <span className={'flex flex-wrap gap-1'}>
+                                {user.suspendedAt && <Tag>Suspended</Tag>}
                                 {user.type === 'guest' && <Tag>Guest</Tag>}
                                 {user.adminRole && (
                                     <Tag>{user.adminRole.name}</Tag>
@@ -100,6 +173,18 @@ const UserOverview = () => {
                         >
                             Delete
                         </Button>
+                        {canSuspend && (
+                            <Button
+                                variant={
+                                    user.suspendedAt
+                                        ? 'outline'
+                                        : 'destructiveOutline'
+                                }
+                                onClick={toggleSuspension}
+                            >
+                                {user.suspendedAt ? 'Unsuspend' : 'Suspend'}
+                            </Button>
+                        )}
                         {canSignInAs && (
                             <Button variant={'outline'} onClick={signInAs}>
                                 Sign in as

@@ -6,6 +6,7 @@ use App\Enums\Server\AddressImportDecision;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\OwnerIsNotAGuest;
+use App\Rules\OwnerIsNotSuspended;
 use Illuminate\Validation\Rule;
 
 /**
@@ -22,7 +23,7 @@ class ImportGuestRequest extends BaseApiRequest
         $rules = Server::getRules();
 
         return [
-            'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest],
+            'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
             'name' => $rules['name'],
             'hostname' => $rules['hostname'],
 

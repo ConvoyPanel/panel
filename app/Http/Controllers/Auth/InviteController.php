@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\AccountSuspension;
 use App\Actions\Auth\GeneratePasskeyRegisterOptionsAction;
 use App\Actions\Auth\StorePasskeyAction;
 use App\Enums\Audit\AuditEvent;
@@ -59,6 +60,8 @@ class InviteController
         $invite = $this->resolveOrFail($token);
 
         $user = $this->invites->accept($invite, $request->string('password')->toString());
+
+        AccountSuspension::ensure($user, 'password');
 
         Auth::login($user);
 
@@ -149,6 +152,8 @@ class InviteController
 
             return [$user, $recoveryCodesCreated];
         });
+
+        AccountSuspension::ensure($user, 'password');
 
         Auth::login($user);
 

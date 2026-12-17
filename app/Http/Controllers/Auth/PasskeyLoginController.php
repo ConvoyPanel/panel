@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\AccountSuspension;
 use App\Actions\Auth\GeneratePasskeyAuthenticationOptionsAction;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Models\Passkey;
@@ -46,6 +47,8 @@ class PasskeyLoginController
 
         /** @var Passkey $passkey (config binds passkeys.models.passkey to our subclass) */
         $user = $passkey->user;
+
+        AccountSuspension::ensure($user);
 
         auth()->login($user);
 

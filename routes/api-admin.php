@@ -514,6 +514,10 @@ Route::post(
 Route::post('/users/{user}/invite', [Admin\UserController::class, 'invite']);
 Route::delete('/users/{user}/invite', [Admin\UserController::class, 'revokeInvite']);
 
+// The account and every server it owns. See App\Services\Users\UserSuspensionService.
+Route::post('/users/{user}/suspend', [Admin\UserController::class, 'suspend']);
+Route::post('/users/{user}/unsuspend', [Admin\UserController::class, 'unsuspend']);
+
 /*
  * One account's credentials, from the admin side: list them, and take them away.
  *
@@ -530,6 +534,10 @@ Route::prefix('/users/{user}')->group(function () {
 
     Route::get('/passkeys', [Admin\UserCredentialController::class, 'passkeys']);
     Route::delete('/passkeys/{passkey}', [Admin\UserCredentialController::class, 'destroyPasskey']);
+
+    Route::get('/sessions', [Admin\UserCredentialController::class, 'sessions']);
+    Route::delete('/sessions', [Admin\UserCredentialController::class, 'destroySessions']);
+    Route::delete('/sessions/{sessionRecord}', [Admin\UserCredentialController::class, 'destroySession']);
 
     Route::get('/oauth-connections', [Admin\UserCredentialController::class, 'oauthConnections']);
     Route::delete(

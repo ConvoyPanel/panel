@@ -33,6 +33,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
  * @property string $name
  * @property string $email
  * @property string|null $avatar_path
+ * @property \Illuminate\Support\Carbon|null $suspended_at
  * @property UserType $type
  * @property ?int $admin_role_id
  * @property ?AdminRole $adminRole
@@ -117,7 +118,17 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
             'password' => 'hashed',
             'type' => UserType::class,
             'last_active_at' => 'datetime',
+            'suspended_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether an admin has suspended the account. A suspended account can't sign in or use
+     * its API keys, and its servers are suspended with it. See UserSuspensionService.
+     */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
     }
 
     /**
@@ -299,6 +310,16 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     {
         return $this->morphMany(PersonalAccessToken::class, 'tokenable')
             ->where('type', '=', ApiKeyType::ACCOUNT->value);
+    }
+
+    /**
+     * The account's signed-in browser sessions, as recorded alongside the session store.
+     *
+     * @return HasMany<SessionRecord, $this>
+     */
+    public function sessionRecords(): HasMany
+    {
+        return $this->hasMany(SessionRecord::class);
     }
 
     /**

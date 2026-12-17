@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Auth\AccountSuspension;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 
 /**
@@ -21,6 +22,16 @@ use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
  */
 class SecondFactorLoginRequest extends TwoFactorLoginRequest
 {
+    /** A suspended account is turned away here too: this challenge ends in a session. */
+    public function challengedUser()
+    {
+        $user = parent::challengedUser();
+
+        AccountSuspension::ensure($user, 'code');
+
+        return $user;
+    }
+
     public function hasValidCode()
     {
         if (blank($this->challengedUser()->two_factor_secret)) {
