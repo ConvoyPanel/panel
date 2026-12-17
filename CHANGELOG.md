@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Port forwards on the Application API.** `GET`, `POST`, `PUT` and `DELETE /servers/{server}/port-forwards`, so a
+  billing system can open ports for a server on a NAT network.
 - **Move a server to another bridge or VLAN.** Build & limits has a Network card. Saving moves the server's NIC. The
   server's addresses have to come from pools on the new bridge and VLAN, or the save is refused.
 - **Default nameservers for new servers.** A pool and a node can each set up to 3 nameservers. A server is built with

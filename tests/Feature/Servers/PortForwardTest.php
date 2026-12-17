@@ -5,7 +5,8 @@ use App\Jobs\Node\SyncPortForwardsJob;
 use App\Models\Address;
 use App\Models\NetworkInterface;
 use App\Models\PortForward;
-use App\Models\Server;
+use App\Models\User;
+use App\Services\Api\CreateApplicationTokenService;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -292,7 +293,7 @@ it('leaves out forwards it cannot apply', function () {
 });
 
 it('takes forwards off the node when forwarding is switched off on the bridge', function () {
-    $admin = \App\Models\User::factory()->create(['is_root_admin' => true]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($this->owner)
         ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
@@ -307,4 +308,28 @@ it('takes forwards off the node when forwarding is switched off on the bridge', 
         ->assertOk();
 
     expect(lastPush($this))->toBe([]);
+});
+
+it('manages a server\'s forwards with an application token', function () {
+    $token = app(CreateApplicationTokenService::class)
+        ->handle(User::factory()->create(['is_root_admin' => true]), 'billing', ['*'])
+        ->plainTextToken;
+    $url = "/api/application/servers/{$this->server->uuid}/port-forwards";
+
+    $id = $this->withToken($token)
+        ->postJson($url, ['protocol' => 'tcp', 'private_port' => 22])
+        ->assertCreated()
+        ->assertJsonPath('data.publicPort', 20000)
+        ->json('data.id');
+
+    $this->withToken($token)->getJson($url)->assertOk()->assertJsonCount(1, 'data.forwards');
+
+    $this->withToken($token)
+        ->putJson("{$url}/{$id}", ['protocol' => 'udp', 'public_port' => 20005, 'private_port' => 53])
+        ->assertOk()
+        ->assertJsonPath('data.publicPort', 20005);
+
+    $this->withToken($token)->deleteJson("{$url}/{$id}")->assertNoContent();
+
+    expect(PortForward::query()->count())->toBe(0);
 });

@@ -326,6 +326,14 @@ Route::prefix('/servers')->group(function () {
                     Route::get('/log', [Admin\Servers\FirewallController::class, 'log']);
                 });
 
+                // `{port_forward}` is scope-bound through `{server}`.
+                Route::prefix('/port-forwards')->group(function () {
+                    Route::get('/', [Admin\Servers\PortForwardController::class, 'index']);
+                    Route::post('/', [Admin\Servers\PortForwardController::class, 'store']);
+                    Route::put('/{port_forward}', [Admin\Servers\PortForwardController::class, 'update']);
+                    Route::delete('/{port_forward}', [Admin\Servers\PortForwardController::class, 'destroy']);
+                });
+
                 Route::prefix('/subusers')->group(function () {
                     Route::get('/', [Admin\Servers\SubuserController::class, 'index']);
                     Route::post('/', [Admin\Servers\SubuserController::class, 'store']);
