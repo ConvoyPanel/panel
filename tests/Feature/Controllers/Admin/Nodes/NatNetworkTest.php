@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Network\AddressState;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
@@ -154,6 +155,23 @@ it('creates an SDN NAT network with a pool for it', function () {
         ->and($block->prefix_length_from)->toBe(24)
         ->and($block->prefix_length_to)->toBe(32)
         ->and($block->gateway)->toBe('10.98.0.1');
+
+    // Its addresses exist, so a server can take one: the network address,
+    // gateway and broadcast held back, the rest free.
+    expect($block->addresses()->count())->toBe(256)
+        ->and($block->addresses()->where('state', AddressState::Available)->count())->toBe(253)
+        ->and($block->addresses()->where('state', AddressState::Reserved)->orderBy('ip')->pluck('ip')->all())
+        ->toBe(['10.98.0.0', '10.98.0.1', '10.98.0.255']);
+});
+
+it('creates every address of a large NAT network', function () {
+    fakeSdn();
+
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat", ['name' => 'natnet', 'cidr' => '10.98.0.0/20'])
+        ->assertCreated();
+
+    expect(AddressBlock::query()->sole()->addresses()->count())->toBe(4096);
 });
 
 it('refuses a public or oversized network', function (string $cidr) {

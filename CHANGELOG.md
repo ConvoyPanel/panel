@@ -64,6 +64,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Creating or deleting a NAT network failed with "Not a HASH reference".** Proxmox calls that take no parameters
   went out with `[]` as their body, which Proxmox can't read. They now send `{}`. Snapshot rollback and the guest
   agent's ping, shutdown and fstrim sent the same body and are fixed too.
+- **A new NAT network had no addresses to give servers.** Creating a server on it failed with "There are not enough
+  available IP addresses". Its pool's block was made without generating its addresses. They're generated with the
+  network now.
 - **Test connection enabled Save on a node's settings page when the host matched the saved numbers.** Save and Discard
   now appear only when the host's sockets, cores, CPUs or memory differ from what's saved.
 - **Re-enrolling a node that had no cluster CA didn't save the one Anchor sent.** It does now, unless the system trust

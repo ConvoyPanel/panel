@@ -25,37 +25,8 @@ class GenerateAddressesAction
             );
         }
 
-        $fromPrefix = $addressBlock->prefix_length_from;
-        $toPrefix = $addressBlock->prefix_length_to;
-        $baseIp = $addressBlock->base_ip;
-
-        $allAddresses = $addressBlock->version === AddressVersion::IPv4
-            ? $this->calculateIPv4Subnets($baseIp, $fromPrefix, $toPrefix)
-            : $this->calculateIPv6Subnets($baseIp, $fromPrefix, $toPrefix);
-
-        $existing = $addressBlock->addresses()->pluck('ip')->toArray();
-        $toCreate = array_diff($allAddresses, $existing);
-        $batchToCreate = array_slice($toCreate, 0, self::BATCH_SIZE);
-
-        // Network / broadcast / gateway are materialized but auto-reserved so they're never allocated.
-        $systemReserved = array_flip($addressBlock->systemReservedAddresses());
-
-        // Prepare data for batch insert
-        $insertData = [];
-        foreach ($batchToCreate as $ip) {
-            $insertData[] = [
-                'address_block_id' => $addressBlock->id,
-                'server_id' => null,
-                'ip' => $ip,
-                'prefix_length' => $toPrefix,
-                'state' => isset($systemReserved[$ip])
-                    ? AddressState::Reserved->value
-                    : AddressState::Available->value,
-                'state_reason' => isset($systemReserved[$ip])
-                    ? AddressStateReason::System->value
-                    : null,
-            ];
-        }
+        $toCreate = $this->missingAddresses($addressBlock);
+        $insertData = $this->rows($addressBlock, array_slice($toCreate, 0, self::BATCH_SIZE));
 
         if (! empty($insertData)) {
             $addressBlock->addresses()->insert($insertData);
@@ -70,6 +41,69 @@ class GenerateAddressesAction
             remaining: $remainingCount,
             isComplete: $isComplete,
         );
+    }
+
+    /**
+     * Every address a dense block is missing, in one go rather than a
+     * batch per request. For a block Convoy makes itself, such as a NAT
+     * network's, whose addresses have to exist before a server can take
+     * one. Nothing to do for a sparse block.
+     *
+     * @return int how many addresses were created
+     */
+    public function executeAll(AddressBlock $addressBlock): int
+    {
+        if ($addressBlock->isSparse()) {
+            return 0;
+        }
+
+        $created = 0;
+
+        foreach (array_chunk($this->missingAddresses($addressBlock), 1000) as $chunk) {
+            $addressBlock->addresses()->insert($this->rows($addressBlock, $chunk));
+            $created += count($chunk);
+        }
+
+        return $created;
+    }
+
+    /** @return list<string> the block's addresses that have no row yet */
+    private function missingAddresses(AddressBlock $addressBlock): array
+    {
+        $fromPrefix = $addressBlock->prefix_length_from;
+        $toPrefix = $addressBlock->prefix_length_to;
+        $baseIp = $addressBlock->base_ip;
+
+        $allAddresses = $addressBlock->version === AddressVersion::IPv4
+            ? $this->calculateIPv4Subnets($baseIp, $fromPrefix, $toPrefix)
+            : $this->calculateIPv6Subnets($baseIp, $fromPrefix, $toPrefix);
+
+        $existing = $addressBlock->addresses()->pluck('ip')->toArray();
+
+        return array_values(array_diff($allAddresses, $existing));
+    }
+
+    /**
+     * @param  list<string>  $ips
+     * @return list<array<string, mixed>>
+     */
+    private function rows(AddressBlock $addressBlock, array $ips): array
+    {
+        // Network / broadcast / gateway are materialized but auto-reserved so they're never allocated.
+        $systemReserved = array_flip($addressBlock->systemReservedAddresses());
+
+        return array_map(fn (string $ip) => [
+            'address_block_id' => $addressBlock->id,
+            'server_id' => null,
+            'ip' => $ip,
+            'prefix_length' => $addressBlock->prefix_length_to,
+            'state' => isset($systemReserved[$ip])
+                ? AddressState::Reserved->value
+                : AddressState::Available->value,
+            'state_reason' => isset($systemReserved[$ip])
+                ? AddressStateReason::System->value
+                : null,
+        ], $ips);
     }
 
     private function calculateIPv4Subnets(string $baseIp, int $fromPrefix, int $toPrefix): array

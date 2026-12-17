@@ -2,6 +2,7 @@
 
 namespace App\Services\Nodes;
 
+use App\Actions\Ipam\GenerateAddressesAction;
 use App\Data\Node\Network\NodeBridgeData;
 use App\Enums\Activity\TaskStatus;
 use App\Exceptions\Proxmox\RequestException;
@@ -39,6 +40,7 @@ class NatNetworkService
         private ProxmoxNetworkClient $network,
         private ProxmoxActivityClient $activity,
         private ConnectionInterface $connection,
+        private GenerateAddressesAction $generateAddresses,
     ) {}
 
     /**
@@ -94,12 +96,16 @@ class NatNetworkService
                 'nat_network_id' => $interface->id,
             ]);
 
-            $pool->addressBlocks()->create([
+            $block = $pool->addressBlocks()->create([
                 'base_ip' => $subnet->getStartAddress()->toString(),
                 'prefix_length_from' => $subnet->getNetworkPrefix(),
                 'prefix_length_to' => 32,
                 'gateway' => $gateway,
             ]);
+
+            // A dense block hands out only addresses that have a row, and
+            // nobody is going to press Generate on a block Convoy made.
+            $this->generateAddresses->executeAll($block);
 
             $pool->networkInterfaces()->attach($interface->id);
 
