@@ -1,11 +1,11 @@
 import {
-    useApproveClusterCa,
     useNode,
     useNodeStatus,
     useUnflagCluster,
 } from '@/features/nodes/api.ts'
 import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
+import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotice.tsx'
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.ts'
@@ -350,71 +350,6 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
                     }
                 >
                     Confirm members
-                </Button>
-            </AlertAction>
-        </Alert>
-    )
-}
-
-/**
- * A cluster CA the node's agent reported that the panel couldn't verify over
- * a connection its saved CA checks. The saved CA stays in use until an admin
- * compares the fingerprint with the node's and approves it.
- */
-const ClusterCaNotice = ({ node }: { node: Node }) => {
-    const approve = useApproveClusterCa()
-
-    return (
-        <Alert variant={'warning'}>
-            <AlertTitle>Cluster CA changed</AlertTitle>
-            <AlertDescription className={'space-y-2'}>
-                <p>
-                    Convoy couldn’t verify the new CA, so it still uses the
-                    current one.
-                </p>
-                <dl
-                    className={
-                        'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1'
-                    }
-                >
-                    <dt>Current</dt>
-                    <dd className={'font-mono text-xs break-all'}>
-                        {node.clusterCaFingerprint}
-                    </dd>
-                    <dt>New</dt>
-                    <dd className={'font-mono text-xs break-all'}>
-                        {node.pendingClusterCaFingerprint}
-                    </dd>
-                </dl>
-                <p>
-                    On the node:{' '}
-                    <code className={'font-mono text-xs break-all'}>
-                        openssl x509 -noout -fingerprint -sha256 -in
-                        /etc/pve/pve-root-ca.pem
-                    </code>
-                </p>
-            </AlertDescription>
-            <AlertAction>
-                <Button
-                    variant={'outline'}
-                    size={'sm'}
-                    loading={approve.isPending}
-                    onClick={() =>
-                        approve.mutate(node.id, {
-                            onSuccess: () =>
-                                toast.add({
-                                    title: 'New CA approved',
-                                    type: 'success',
-                                }),
-                            onError: () =>
-                                toast.add({
-                                    title: "Couldn't approve the new CA",
-                                    type: 'error',
-                                }),
-                        })
-                    }
-                >
-                    Approve
                 </Button>
             </AlertAction>
         </Alert>
