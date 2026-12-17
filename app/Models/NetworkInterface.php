@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\VlanTagSet;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,6 +16,7 @@ use Illuminate\Support\Collection;
  * @property ?string $description
  * @property bool $is_vlan_aware
  * @property ?int $vlan_tag
+ * @property ?string $allowed_vlan_tags
  * @property ?string $sdn_zone
  * @property ?int $port_forward_start
  * @property ?int $port_forward_end
@@ -131,13 +133,33 @@ class NetworkInterface extends Model
     }
 
     /**
+     * The tags this bridge lets through, or null when it isn't VLAN-aware.
+     * Both come from Proxmox when it lists the bridge (see BridgeSyncService).
+     */
+    public function allowedVlanTags(): ?VlanTagSet
+    {
+        return $this->is_vlan_aware
+            ? VlanTagSet::parse($this->allowed_vlan_tags)
+            : null;
+    }
+
+    /** Whether a server on this bridge can be on VLAN $tag. */
+    public function carriesVlan(int $tag): bool
+    {
+        return $this->allowedVlanTags()?->contains($tag) ?? false;
+    }
+
+    /**
      * How many servers resolve to each tag on this bridge, keyed by tag.
      *
-     * A server on an aware bridge with a null `vlan_tag` inherits the bridge
-     * default, so the grouping has to be on the resolved value — grouping on
+     * A server with a null `vlan_tag` inherits the bridge default, so the
+     * grouping has to be on the resolved value — grouping on
      * `servers.vlan_tag` alone would file those under "untagged" while Proxmox
-     * has them on the bridge's tag. A non-aware bridge forces a null tag for
-     * every server on it, so there is nothing to group.
+     * has them on the bridge's tag.
+     *
+     * A bridge that isn't VLAN-aware is counted too. Its servers normally have
+     * no tag, but one that Proxmox stopped reporting as VLAN-aware keeps the
+     * tags its servers had, and those are the servers to show as stranded.
      *
      * @return Collection<int, int>
      */
@@ -161,9 +183,7 @@ class NetworkInterface extends Model
      */
     public static function vlanUsageFor(iterable $interfaces): Collection
     {
-        $ids = collect($interfaces)
-            ->filter(fn (self $interface) => $interface->is_vlan_aware)
-            ->pluck('id');
+        $ids = collect($interfaces)->pluck('id');
 
         if ($ids->isEmpty()) {
             return collect();

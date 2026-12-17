@@ -1,3 +1,4 @@
+import { restrictedVlanTags } from '@/features/nodes/components/Network/bridges.ts'
 import { useFormContext } from 'react-hook-form'
 
 import { FieldGroup } from '@/components/ui/Field'
@@ -8,14 +9,6 @@ import {
     TextareaForm,
 } from '@/components/ui/Forms'
 
-/**
- * The fields adding and editing a network interface share. The default tag
- * only means something on a VLAN-aware bridge, so it appears once the box is
- * ticked.
- *
- * `fromNode` is for a bridge picked from the node's own list: its name and
- * VLAN mode came from Proxmox, so they aren't offered for editing.
- */
 /**
  * Port forwarding settings, shared with the NAT network form. The range is
  * what customers may pick public ports from.
@@ -74,13 +67,25 @@ export const PortForwardingFields = () => {
     )
 }
 
+/**
+ * The fields adding and editing a network interface share. The default tag
+ * only means something on a VLAN-aware bridge, so it appears once the bridge
+ * is one.
+ *
+ * `fromNode` is for a bridge Proxmox lists: its name and VLAN mode come from
+ * there, so they aren't offered for editing.
+ */
 const NetworkInterfaceFields = ({
     fromNode = false,
+    allowedVlanTags = null,
 }: {
     fromNode?: boolean
+    /** The tags Proxmox lets through the bridge, when it lists it. */
+    allowedVlanTags?: string | null
 }) => {
     const { watch } = useFormContext()
     const isVlanAware = watch('isVlanAware')
+    const restricted = restrictedVlanTags(allowedVlanTags)
 
     return (
         <FieldGroup>
@@ -109,7 +114,9 @@ const NetworkInterfaceFields = ({
                     max={4094}
                     placeholder={'None'}
                     description={
-                        'Servers on this bridge use this tag unless they set their own.'
+                        restricted
+                            ? `Servers on this bridge use this tag unless they set their own. Proxmox allows ${restricted}.`
+                            : 'Servers on this bridge use this tag unless they set their own.'
                     }
                 />
             )}

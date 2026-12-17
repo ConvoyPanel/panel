@@ -11,6 +11,7 @@ export const rawDataToVlan = (raw: any): Vlan => ({
     name: raw.name,
     description: raw.description,
     serversCount: raw.serversCount ?? 0,
+    isAllowed: raw.isAllowed ?? true,
 })
 
 export const rawDataToNetworkInterface = (raw: any): NetworkInterface => ({
@@ -20,6 +21,7 @@ export const rawDataToNetworkInterface = (raw: any): NetworkInterface => ({
     description: raw.description,
     isVlanAware: raw.isVlanAware,
     vlanTag: raw.vlanTag,
+    allowedVlanTags: raw.allowedVlanTags ?? null,
     isManagedNat: raw.isManagedNat ?? false,
     portForwardStart: raw.portForwardStart ?? null,
     portForwardEnd: raw.portForwardEnd ?? null,
@@ -27,6 +29,7 @@ export const rawDataToNetworkInterface = (raw: any): NetworkInterface => ({
     publicAddress: raw.publicAddress ?? null,
     serversCount: raw.serversCount ?? 0,
     addressPoolsCount: raw.addressPoolsCount ?? 0,
+    ipRanges: raw.ipRanges ?? [],
     vlans: (raw.vlans ?? []).map(rawDataToVlan),
     node: raw.node ?? undefined,
 })
@@ -35,6 +38,7 @@ export const rawDataToNodeBridge = (raw: any): NodeBridge => ({
     name: raw.name,
     kind: raw.kind,
     isVlanAware: raw.isVlanAware,
+    allowedVlanTags: raw.allowedVlanTags ?? null,
     isActive: raw.isActive,
     cidr: raw.cidr ?? null,
     cidr6: raw.cidr6 ?? null,

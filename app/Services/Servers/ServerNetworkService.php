@@ -103,13 +103,21 @@ class ServerNetworkService
             : (($ipv4Interface instanceof NetworkInterface ? $ipv4Interface : null)
                 ?? ($ipv6Interface instanceof NetworkInterface ? $ipv6Interface : null));
 
+        $tag = $networkInterface instanceof NetworkInterface
+            ? ($server->vlan_tag ?? $networkInterface->vlan_tag)
+            : null;
+        $isVlanAware = (bool) $networkInterface?->is_vlan_aware;
+
         return [
             'macAddress' => $macAddress,
             'bridge' => $networkInterface?->name,
-            'hasDesiredVlanTag' => $networkInterface instanceof NetworkInterface,
-            'vlanTag' => $networkInterface?->is_vlan_aware
-                ? ($server->vlan_tag ?? $networkInterface->vlan_tag)
-                : null,
+            // A tagged server on a bridge Proxmox no longer reports as
+            // VLAN-aware keeps whatever tag its NIC has. Stripping it would
+            // move the guest onto the untagged network; the Network page shows
+            // the server instead, for an admin to sort out.
+            'hasDesiredVlanTag' => $networkInterface instanceof NetworkInterface
+                && ($isVlanAware || $tag === null),
+            'vlanTag' => $isVlanAware ? $tag : null,
         ];
     }
 

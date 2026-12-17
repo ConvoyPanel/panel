@@ -3,6 +3,7 @@
 namespace App\Data\Node\Network;
 
 use App\Enums\Node\Network\BridgeKind;
+use App\Support\VlanTagSet;
 use Illuminate\Support\Arr;
 use Spatie\LaravelData\Data;
 
@@ -15,6 +16,11 @@ class NodeBridgeData extends Data
         public string $name,
         public BridgeKind $kind,
         public bool $isVlanAware,
+        /**
+         * The tags a VLAN-aware bridge lets through, in `VlanTagSet` form;
+         * null when the bridge isn't VLAN-aware.
+         */
+        public ?string $allowedVlanTags,
         public bool $isActive,
         public ?string $cidr,
         public ?string $cidr6,
@@ -31,11 +37,15 @@ class NodeBridgeData extends Data
         }
 
         $comment = trim((string) Arr::get($raw, 'comments', ''));
+        $isVlanAware = (bool) Arr::get($raw, 'bridge_vlan_aware', false);
 
         return new self(
             name: $raw['iface'],
             kind: $kind,
-            isVlanAware: (bool) Arr::get($raw, 'bridge_vlan_aware', false),
+            isVlanAware: $isVlanAware,
+            allowedVlanTags: $isVlanAware
+                ? VlanTagSet::parse(Arr::get($raw, 'bridge_vids'))->toString()
+                : null,
             // SDN vnets have no `active` flag of their own; they exist once applied.
             isActive: (bool) Arr::get($raw, 'active', $kind === BridgeKind::SDN),
             cidr: Arr::get($raw, 'cidr'),

@@ -104,11 +104,12 @@ const NetworkStep = ({
         run(
             'bridge',
             async () => {
+                // Proxmox sets the VLAN mode of a bridge it lists, so it isn't
+                // sent. A tagged guest on a bridge Proxmox doesn't list gets
+                // "Make VLAN-aware" on the VLAN row after this.
                 await createNetworkInterface(preview.nodeId, {
                     name: preview.bridge!,
                     description: '',
-                    // A tagged guest needs it, and it settles the VLAN row too.
-                    isVlanAware: preview.vlanTag !== null,
                     vlanTag: null,
                 })
                 await queryClient.invalidateQueries({
@@ -142,6 +143,10 @@ const NetworkStep = ({
             },
             `Couldn't make ${bridge} VLAN-aware`
         )
+
+    /** Proxmox sets this bridge's VLAN mode; reading the guest again reads it too. */
+    const checkVlanAgain = () =>
+        run('vlan', async () => {}, `Couldn't read ${bridge} again`)
 
     const changedIpam = () =>
         Promise.all([
@@ -415,15 +420,27 @@ const NetworkStep = ({
                             detail={
                                 isVlanSettled(preview)
                                     ? undefined
-                                    : isBridgeSettled(preview)
-                                      ? `${bridge} isn't VLAN-aware`
-                                      : `Settled once ${bridge} is added`
+                                    : !isBridgeSettled(preview)
+                                      ? `Settled once ${bridge} is added`
+                                      : preview.isVlanAwareSetInProxmox
+                                        ? `Turn on VLAN aware for ${bridge} in Proxmox`
+                                        : `${bridge} isn't VLAN-aware`
                             }
                             actions={
                                 !isVlanSettled(preview) &&
                                 isBridgeSettled(preview) &&
-                                canManageNodes &&
-                                action('Make VLAN-aware', makeVlanAware, 'vlan')
+                                (preview.isVlanAwareSetInProxmox
+                                    ? action(
+                                          'Check again',
+                                          checkVlanAgain,
+                                          'vlan'
+                                      )
+                                    : canManageNodes &&
+                                      action(
+                                          'Make VLAN-aware',
+                                          makeVlanAware,
+                                          'vlan'
+                                      ))
                             }
                         >
                             {preview.vlanTag}

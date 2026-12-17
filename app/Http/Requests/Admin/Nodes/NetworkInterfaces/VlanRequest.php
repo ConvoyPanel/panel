@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Nodes\NetworkInterfaces;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\NetworkInterface;
 use App\Models\Vlan;
+use App\Services\Nodes\BridgeSyncService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -28,10 +29,27 @@ class VlanRequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
-                if (! $this->networkInterface()->is_vlan_aware) {
+                $interface = $this->networkInterface();
+                $bridge = app(BridgeSyncService::class)->refresh($interface);
+
+                if (! $interface->is_vlan_aware) {
+                    $validator->errors()->add('tag', $bridge !== null
+                        ? "{$interface->name} isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then declare VLANs on it."
+                        : 'The network interface must be marked VLAN-aware before declaring VLANs on it.');
+
+                    return;
+                }
+
+                // Only a new tag is held to the list, so a VLAN that Proxmox
+                // stopped allowing can still be renamed or described.
+                $vlan = $this->route('vlan');
+                $tag = $this->integer('tag');
+                $isNewTag = ! $vlan instanceof Vlan || $vlan->tag !== $tag;
+
+                if ($isNewTag && $this->filled('tag') && ! $interface->carriesVlan($tag)) {
                     $validator->errors()->add(
                         'tag',
-                        'The network interface must be marked VLAN-aware before declaring VLANs on it.',
+                        "{$interface->name} only allows VLAN tags {$interface->allowedVlanTags()?->describe()} in Proxmox.",
                     );
                 }
             },

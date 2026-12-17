@@ -57,7 +57,10 @@ const NetworkStep = () => {
         if (!vlanTag || !interfaces) return
 
         const isDeclared = (selectedInterface?.vlans ?? []).some(
-            vlan => String(vlan.tag) === String(vlanTag)
+            vlan =>
+                vlan.id !== null &&
+                vlan.isAllowed &&
+                String(vlan.tag) === String(vlanTag)
         )
 
         if (!isDeclared) setValue('vlanTag', '')

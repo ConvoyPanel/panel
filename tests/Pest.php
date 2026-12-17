@@ -234,6 +234,23 @@ function fakeProxmox(array $overrides = []): void
 }
 
 /**
+ * Fake the node's bridge list, `GET /nodes/{node}/network`, which the panel
+ * reads to keep each interface's VLAN settings in step with Proxmox. Each
+ * entry is a bridge as PVE describes it; `type` defaults to a Linux bridge.
+ *
+ * @param  list<array<string, mixed>>  $bridges
+ * @param  array<string, mixed>  $overrides  further URL patterns, matched first
+ */
+function fakeNodeBridges(array $bridges, array $overrides = []): void
+{
+    Http::fake($overrides + [
+        '*/network*' => Http::response([
+            'data' => array_map(fn (array $bridge) => $bridge + ['type' => 'bridge', 'active' => 1], $bridges),
+        ]),
+    ]);
+}
+
+/**
  * A finished, successful Proxmox task, as `/nodes/{node}/tasks/{upid}/status`
  * reports it.
  *

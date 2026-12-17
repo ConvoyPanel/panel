@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Jobs\Server\SyncNetworkSettingsJob;
+use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AddressBlockGroupToInterface;
 use App\Models\AuditLog;
@@ -9,6 +11,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
 use App\Models\Vlan;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     $this->user = User::factory()->create([
@@ -127,9 +130,35 @@ it('counts the address pools attached to an interface', function () {
     $response->assertOk()->assertJsonPath('data.0.addressPoolsCount', 1);
 });
 
-it('drops declared vlans when the bridge stops trunking', function () {
+it('lists the ip ranges of the pools attached to an interface', function () {
+    $pool = AddressBlockGroup::factory()->create();
+    $other = AddressBlockGroup::factory()->create();
+    foreach ([$pool, $other] as $group) {
+        AddressBlockGroupToInterface::create([
+            'address_block_group_id' => $group->id,
+            'network_interface_id' => $this->interface->id,
+        ]);
+    }
+    AddressBlock::factory()->for($pool, 'addressBlockGroup')->create([
+        'base_ip' => '2001:db8::', 'prefix_length_from' => 64, 'prefix_length_to' => 128,
+    ]);
+    AddressBlock::factory()->for($pool, 'addressBlockGroup')->create([
+        'base_ip' => '203.0.113.0', 'prefix_length_from' => 24, 'prefix_length_to' => 32,
+    ]);
+    AddressBlock::factory()->for($other, 'addressBlockGroup')->create([
+        'base_ip' => '198.51.100.0', 'prefix_length_from' => 25, 'prefix_length_to' => 32,
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces")
+        ->assertOk()
+        ->assertJsonPath('data.0.ipRanges', ['198.51.100.0/25', '203.0.113.0/24', '2001:db8::/64']);
+});
+
+it('drops declared vlans when an admin turns off VLAN-aware on a bridge Proxmox does not list', function () {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create();
     Vlan::factory()->for($trunk, 'networkInterface')->create(['tag' => 205]);
+    fakeNodeBridges([['iface' => 'vmbr0']]);
 
     $response = $this->actingAs($this->user)->putJson(
         "/api/admin/nodes/{$this->node->id}/network-interfaces/{$trunk->id}",
@@ -204,6 +233,7 @@ it('lists the bridges the node reports', function () {
             'name' => 'natnet',
             'kind' => 'sdn',
             'isVlanAware' => false,
+            'allowedVlanTags' => null,
             'isActive' => true,
             'cidr' => null,
             'cidr6' => null,
@@ -214,6 +244,7 @@ it('lists the bridges the node reports', function () {
             'name' => 'vmbr0',
             'kind' => 'linux',
             'isVlanAware' => false,
+            'allowedVlanTags' => null,
             'isActive' => true,
             'cidr' => '203.0.113.10/24',
             'cidr6' => null,
@@ -224,6 +255,8 @@ it('lists the bridges the node reports', function () {
             'name' => 'vmbr2',
             'kind' => 'linux',
             'isVlanAware' => true,
+            // No `bridge_vids`: Proxmox's own default.
+            'allowedVlanTags' => '2-4094',
             'isActive' => false,
             'cidr' => null,
             'cidr6' => null,
@@ -233,4 +266,133 @@ it('lists the bridges the node reports', function () {
     ]);
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/network?type=any_bridge'));
+});
+
+it('takes the VLAN settings of a bridge the node lists from Proxmox', function () {
+    fakeNodeBridges([
+        ['iface' => 'vmbr5', 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200 10 20'],
+    ]);
+
+    $response = $this->actingAs($this->user)->postJson(
+        "/api/admin/nodes/{$this->node->id}/network-interfaces",
+        ['name' => 'vmbr5', 'vlan_tag' => 150],
+    );
+
+    $response->assertCreated()
+        ->assertJsonPath('data.isVlanAware', true)
+        ->assertJsonPath('data.allowedVlanTags', '10,20,100-200')
+        ->assertJsonPath('data.vlanTag', 150);
+});
+
+it('refuses a VLAN-aware setting that Proxmox contradicts', function () {
+    fakeNodeBridges([['iface' => 'vmbr5']]);
+
+    $this->actingAs($this->user)
+        ->postJson(
+            "/api/admin/nodes/{$this->node->id}/network-interfaces",
+            ['name' => 'vmbr5', 'is_vlan_aware' => true],
+        )
+        ->assertJsonValidationErrors([
+            'is_vlan_aware' => 'vmbr5 isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then try again.',
+        ]);
+
+    expect(NetworkInterface::query()->where('name', 'vmbr5')->exists())->toBeFalse();
+});
+
+it('keeps the admin’s VLAN setting for a bridge the node does not list', function () {
+    fakeNodeBridges([['iface' => 'vmbr0']]);
+
+    $this->actingAs($this->user)
+        ->postJson(
+            "/api/admin/nodes/{$this->node->id}/network-interfaces",
+            ['name' => 'vmbr9', 'is_vlan_aware' => true, 'vlan_tag' => 300],
+        )
+        ->assertCreated()
+        ->assertJsonPath('data.isVlanAware', true)
+        ->assertJsonPath('data.allowedVlanTags', '2-4094')
+        ->assertJsonPath('data.vlanTag', 300);
+});
+
+it('refuses a default tag the bridge does not allow', function () {
+    $trunk = NetworkInterface::factory()->for($this->node)->trunk()->create(['name' => 'vmbr5']);
+    fakeNodeBridges([
+        ['iface' => 'vmbr5', 'bridge_vlan_aware' => 1, 'bridge_vids' => '10 20 100-200'],
+    ]);
+
+    $this->actingAs($this->user)
+        ->putJson(
+            "/api/admin/nodes/{$this->node->id}/network-interfaces/{$trunk->id}",
+            ['name' => 'vmbr5', 'vlan_tag' => 300],
+        )
+        ->assertJsonValidationErrors([
+            'vlan_tag' => 'vmbr5 only allows VLAN tags 10, 20 and 100–200 in Proxmox.',
+        ]);
+});
+
+it('brings the saved interfaces up to date when the node’s bridges are read', function () {
+    $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create(['name' => 'vmbr5']);
+    $narrowed = NetworkInterface::factory()->for($this->node)->trunk()->create(['name' => 'vmbr6']);
+    Vlan::factory()->for($trunk, 'networkInterface')->create(['tag' => 205]);
+    Vlan::factory()->for($narrowed, 'networkInterface')->create(['tag' => 15]);
+    Vlan::factory()->for($narrowed, 'networkInterface')->create(['tag' => 30]);
+    $server = Server::factory()->for($this->node)->create([
+        'network_interface_id' => $trunk->id,
+        'vlan_tag' => 205,
+    ]);
+
+    fakeNodeBridges([
+        ['iface' => 'vmbr0', 'bridge_vlan_aware' => 1],
+        ['iface' => 'vmbr5'],
+        ['iface' => 'vmbr6', 'bridge_vlan_aware' => 1, 'bridge_vids' => '10-20'],
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces/proxmox")
+        ->assertOk();
+
+    expect($this->interface->refresh())
+        ->is_vlan_aware->toBeTrue()
+        ->allowed_vlan_tags->toBe('2-4094');
+    expect($trunk->refresh())
+        ->is_vlan_aware->toBeFalse()
+        ->vlan_tag->toBe(100);
+    expect($narrowed->refresh()->allowed_vlan_tags)->toBe('10-20');
+
+    // Nothing the servers are on is cleared, and no guest NIC is rewritten.
+    expect($server->refresh()->vlan_tag)->toBe(205)
+        ->and(Vlan::query()->count())->toBe(3);
+    Queue::assertNotPushed(SyncNetworkSettingsJob::class);
+
+    $interfaces = collect(
+        $this->actingAs($this->user)
+            ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces")
+            ->assertOk()
+            ->json('data'),
+    )->keyBy('name');
+
+    expect(collect($interfaces['vmbr5']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['serversCount'], $vlan['isAllowed']])->all())
+        ->toBe([[205, 1, false]])
+        ->and(collect($interfaces['vmbr6']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['isAllowed']])->all())
+        ->toBe([[15, true], [30, false]]);
+});
+
+it('keeps the default tag when a bridge Proxmox stopped reporting as VLAN-aware is saved', function () {
+    $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create(['name' => 'vmbr5']);
+    $server = Server::factory()->for($this->node)->create([
+        'network_interface_id' => $trunk->id,
+        'vlan_tag' => 205,
+    ]);
+    fakeNodeBridges([['iface' => 'vmbr5']]);
+
+    $this->actingAs($this->user)
+        ->putJson(
+            "/api/admin/nodes/{$this->node->id}/network-interfaces/{$trunk->id}",
+            ['name' => 'vmbr5', 'description' => 'Uplink', 'vlan_tag' => null],
+        )
+        ->assertOk()
+        ->assertJsonPath('data.isVlanAware', false);
+
+    expect($trunk->refresh()->vlan_tag)->toBe(100)
+        ->and($server->refresh()->vlan_tag)->toBe(205);
+    Queue::assertNotPushed(SyncNetworkSettingsJob::class);
 });

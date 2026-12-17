@@ -21,8 +21,9 @@ class VlanController
         $vlans = $networkInterface->vlans()
             ->orderBy('tag')
             ->get()
-            ->each(function (Vlan $vlan) use ($usage) {
+            ->each(function (Vlan $vlan) use ($networkInterface, $usage) {
                 $vlan->servers_count = (int) $usage->get($vlan->tag, 0);
+                $vlan->setRelation('networkInterface', $networkInterface);
             });
 
         return VlanData::collect($vlans, DataCollection::class);
@@ -36,6 +37,7 @@ class VlanController
         // already be in use — a server could have been carrying it before
         // anyone wrote it down.
         $vlan->servers_count = (int) $networkInterface->vlanUsage()->get($vlan->tag, 0);
+        $vlan->setRelation('networkInterface', $networkInterface);
 
         Audit::record(
             AuditEvent::ADMIN_NODE_VLAN_CREATED,
@@ -57,6 +59,7 @@ class VlanController
         );
 
         $vlan->servers_count = (int) $networkInterface->vlanUsage()->get($vlan->tag, 0);
+        $vlan->setRelation('networkInterface', $networkInterface);
 
         return VlanData::from($vlan);
     }

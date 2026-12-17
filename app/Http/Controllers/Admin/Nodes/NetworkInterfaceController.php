@@ -14,8 +14,8 @@ use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Nodes\BridgeSyncService;
 use App\Services\Nodes\NatNetworkService;
-use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Spatie\LaravelData\DataCollection;
@@ -23,7 +23,7 @@ use Spatie\LaravelData\DataCollection;
 class NetworkInterfaceController
 {
     public function __construct(
-        private ProxmoxNetworkClient $client,
+        private BridgeSyncService $bridges,
         private NatNetworkService $natNetworks,
     ) {}
 
@@ -31,7 +31,7 @@ class NetworkInterfaceController
     {
         $interfaces = $node->networkInterfaces()
             ->withCount(['servers', 'addressBlockGroups'])
-            ->with('vlans')
+            ->with(['vlans', 'addressBlockGroups.addressBlocks'])
             ->get();
 
         return NetworkInterfaceData::collect(
@@ -42,12 +42,14 @@ class NetworkInterfaceController
 
     /**
      * The bridges the node itself reports, for picking one to add and for
-     * flagging a saved interface the node no longer has.
+     * flagging a saved interface the node no longer has. Reading them also
+     * brings each saved interface's VLAN settings up to date, so the client
+     * refetches the list when an answer here disagrees with it.
      */
     public function fetchFromProxmox(Node $node)
     {
         return NodeBridgeData::collect(
-            $this->client->setNode($node)->getBridges(),
+            $this->bridges->sync($node),
             DataCollection::class,
         );
     }
@@ -71,8 +73,8 @@ class NetworkInterfaceController
 
     public function store(NetworkInterfaceRequest $request, Node $node)
     {
-        $data = $request->validated();
-        if (($data['is_vlan_aware'] ?? false) === false) {
+        $data = $request->interfaceAttributes();
+        if (! $data['is_vlan_aware']) {
             $data['vlan_tag'] = null;
         }
 
@@ -119,9 +121,18 @@ class NetworkInterfaceController
 
     public function update(NetworkInterfaceRequest $request, Node $node, NetworkInterface $networkInterface)
     {
-        $data = $request->validated();
-        if (($data['is_vlan_aware'] ?? $networkInterface->is_vlan_aware) === false) {
-            $data['vlan_tag'] = null;
+        $data = $request->interfaceAttributes();
+        $isSynced = $request->isSyncedFromProxmox();
+        if (! $data['is_vlan_aware']) {
+            // A default tag left from before Proxmox stopped reporting the
+            // bridge as VLAN-aware stays until the admin sorts the servers on
+            // it out. The form has no tag field for such a bridge, so a save
+            // there would otherwise clear it unasked.
+            if ($isSynced) {
+                unset($data['vlan_tag']);
+            } else {
+                $data['vlan_tag'] = null;
+            }
         }
 
         $networkInterface->update($data);
@@ -130,8 +141,13 @@ class NetworkInterfaceController
             dispatch(new SyncPortForwardsJob($node->id));
         }
 
-        if ($networkInterface->wasChanged(['name', 'is_vlan_aware', 'vlan_tag'])) {
-            if (! $networkInterface->is_vlan_aware) {
+        // A change Proxmox reported is left alone, the same as a sync leaves
+        // it: no tags cleared and no guest NICs rewritten. Only an admin
+        // switching VLAN-aware on a bridge Proxmox doesn't list acts on it.
+        $isAwareChangedHere = ! $isSynced && $networkInterface->wasChanged('is_vlan_aware');
+
+        if ($networkInterface->wasChanged(['name', 'vlan_tag']) || $isAwareChangedHere) {
+            if ($isAwareChangedHere && ! $networkInterface->is_vlan_aware) {
                 Server::query()
                     ->where('network_interface_id', $networkInterface->id)
                     ->update(['vlan_tag' => null]);
@@ -174,7 +190,7 @@ class NetworkInterfaceController
         return NetworkInterfaceData::from(
             $interface
                 ->loadCount(['servers', 'addressBlockGroups'])
-                ->load('vlans'),
+                ->load(['vlans', 'addressBlockGroups.addressBlocks']),
         );
     }
 

@@ -124,6 +124,61 @@ it('clears a NIC VLAN tag when the selected interface has no desired tag', funct
         && ! str_contains($request['net0'], 'tag='));
 });
 
+/**
+ * Proxmox reported the bridge as no longer VLAN-aware, and the sync kept the
+ * server's tag. Stripping it from the NIC would put the guest on the untagged
+ * network, so the tag is left as the NIC has it.
+ */
+it('leaves the NIC tag of a tagged server on a bridge that stopped being VLAN-aware', function () {
+    Http::fake([
+        '*/qemu/*/config' => Http::response(serverConfigFixture([
+            'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=0,tag=205',
+        ]), 200),
+        '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*' => Http::response(['data' => 'ok'], 200),
+    ]);
+
+    [, $node, $server] = createServerModel();
+    $interface = NetworkInterface::create([
+        'node_id' => $node->id,
+        'name' => 'vmbr1',
+        'is_vlan_aware' => false,
+    ]);
+    $server->update(['network_interface_id' => $interface->id, 'vlan_tag' => 205]);
+
+    app(ServerNetworkService::class)->syncSettings($server);
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+        && $request->method() === 'POST'
+        && isset($request['net0'])
+        && str_contains($request['net0'], 'tag=205'));
+});
+
+it('clears a NIC tag on a bridge that is not VLAN-aware when the server has none', function () {
+    Http::fake([
+        '*/qemu/*/config' => Http::response(serverConfigFixture([
+            'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
+        ]), 200),
+        '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*' => Http::response(['data' => 'ok'], 200),
+    ]);
+
+    [, $node, $server] = createServerModel();
+    $interface = NetworkInterface::create([
+        'node_id' => $node->id,
+        'name' => 'vmbr1',
+        'is_vlan_aware' => false,
+    ]);
+    $server->update(['network_interface_id' => $interface->id, 'vlan_tag' => null]);
+
+    app(ServerNetworkService::class)->syncSettings($server);
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+        && $request->method() === 'POST'
+        && isset($request['net0'])
+        && ! str_contains($request['net0'], 'tag='));
+});
+
 it('preserves existing NIC VLAN tags when no network interface is selected or inferred', function () {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([

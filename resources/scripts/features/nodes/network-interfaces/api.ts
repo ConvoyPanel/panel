@@ -5,8 +5,9 @@ import {
 } from '@/types/network-interface.ts'
 import NetworkInterfaceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NetworkInterfaceController'
 import VlanController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/VlanController'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
@@ -104,9 +105,15 @@ export const natNetworkSchema = z
 type ForwardingKey = keyof typeof forwardingFields
 type InterfaceInput = z.infer<typeof networkInterfaceSchema>
 
-/** Leave the forwarding fields out to keep what the interface has. */
-export type NetworkInterfacePayload = Omit<InterfaceInput, ForwardingKey> &
-    Partial<Pick<InterfaceInput, ForwardingKey>>
+/**
+ * Leave the forwarding fields out to keep what the interface has. Leave
+ * `isVlanAware` out for a bridge Proxmox lists: the panel reads it from there.
+ */
+export type NetworkInterfacePayload = Omit<
+    InterfaceInput,
+    ForwardingKey | 'isVlanAware'
+> &
+    Partial<Pick<InterfaceInput, ForwardingKey | 'isVlanAware'>>
 
 /** The forwarding fields as the API takes them; all null when it's off. */
 const forwardingPayload = (payload: NetworkInterfacePayload) =>
@@ -215,6 +222,44 @@ export const useNodeBridges = (nodeId: number, enabled = true) =>
         ...networkInterfaceQueries.bridges(nodeId),
         enabled: enabled && !!nodeId,
     })
+
+/**
+ * Reading the node's bridges also brings each saved interface's VLAN settings
+ * up to date from Proxmox. When an answer disagrees with the cached list, the
+ * list is refetched, once per answer, so a list that stays out of step can't
+ * refetch in a loop.
+ */
+export const useRefetchStaleInterfaces = (
+    nodeId: number,
+    interfaces: NetworkInterface[] | undefined,
+    bridges: NodeBridge[] | undefined
+) => {
+    const queryClient = useQueryClient()
+    const checked = useRef<NodeBridge[] | undefined>(undefined)
+
+    useEffect(() => {
+        if (!interfaces || !bridges || checked.current === bridges) return
+
+        checked.current = bridges
+
+        const isStale = interfaces.some(item => {
+            const bridge = bridges.find(bridge => bridge.name === item.name)
+
+            return (
+                bridge !== undefined &&
+                (bridge.isVlanAware !== item.isVlanAware ||
+                    bridge.allowedVlanTags !== item.allowedVlanTags)
+            )
+        })
+
+        if (isStale) {
+            void queryClient.invalidateQueries({
+                queryKey: networkInterfaceQueries.all(nodeId),
+                exact: true,
+            })
+        }
+    }, [queryClient, nodeId, interfaces, bridges])
+}
 
 export const useNetworkInterfaces = (id?: number | null) => {
     const { nodeId: routeNodeId } = useParams({ strict: false })

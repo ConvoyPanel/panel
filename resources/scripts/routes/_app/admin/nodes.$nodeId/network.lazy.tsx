@@ -8,6 +8,7 @@ import VlanFormModal from '@/features/nodes/components/Network/VlanFormModal.tsx
 import {
     useNetworkInterfaces,
     useNodeBridges,
+    useRefetchStaleInterfaces,
 } from '@/features/nodes/network-interfaces/api.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
@@ -49,6 +50,7 @@ const NodeNetwork = () => {
     } = useNetworkInterfaces()
     const { nodeId } = Route.useParams()
     const { data: bridges } = useNodeBridges(Number(nodeId))
+    useRefetchStaleInterfaces(Number(nodeId), interfaces, bridges)
 
     // No interfaces: the empty state is the page (Empty board).
     if (interfaces?.length === 0) {

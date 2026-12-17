@@ -100,3 +100,45 @@ it('leaves server tags alone when a declaration is deleted', function () {
     // being undeclared.
     expect($server->refresh()->vlan_tag)->toBe(205);
 });
+
+it('refuses a tag the bridge does not allow in Proxmox', function () {
+    fakeNodeBridges([
+        ['iface' => $this->trunk->name, 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200'],
+    ]);
+
+    $this->actingAs($this->user)
+        ->postJson($this->url, ['tag' => 205])
+        ->assertJsonValidationErrors([
+            'tag' => "{$this->trunk->name} only allows VLAN tags 100–200 in Proxmox.",
+        ]);
+
+    $this->actingAs($this->user)
+        ->postJson($this->url, ['tag' => 150])
+        ->assertCreated()
+        ->assertJsonPath('data.isAllowed', true);
+});
+
+it('reads the bridge from Proxmox before declaring a vlan on it', function () {
+    fakeNodeBridges([['iface' => $this->trunk->name]]);
+
+    $this->actingAs($this->user)
+        ->postJson($this->url, ['tag' => 205])
+        ->assertJsonValidationErrors([
+            'tag' => "{$this->trunk->name} isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then declare VLANs on it.",
+        ]);
+
+    expect($this->trunk->refresh()->is_vlan_aware)->toBeFalse();
+});
+
+it('still renames a vlan that Proxmox stopped allowing', function () {
+    $vlan = Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
+    fakeNodeBridges([
+        ['iface' => $this->trunk->name, 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200'],
+    ]);
+
+    $this->actingAs($this->user)
+        ->putJson("{$this->url}/{$vlan->id}", ['tag' => 205, 'name' => 'Old customers'])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Old customers')
+        ->assertJsonPath('data.isAllowed', false);
+});

@@ -13,6 +13,11 @@ export interface Vlan {
     name: string | null
     description: string | null
     serversCount: number
+    /**
+     * The bridge lets this tag through: it's VLAN-aware in Proxmox and the tag
+     * is in its allowed list.
+     */
+    isAllowed: boolean
 }
 
 export interface NetworkInterface {
@@ -22,6 +27,8 @@ export interface NetworkInterface {
     description: string | null
     isVlanAware: boolean
     vlanTag: number | null
+    /** Tags the bridge lets through, as `2-4094` or `10,20,100-200`. Null when it isn't VLAN-aware. */
+    allowedVlanTags: string | null
     /** Convoy created this bridge as an SDN NAT network. */
     isManagedNat: boolean
     /** Both null when port forwarding is off. */
@@ -32,7 +39,13 @@ export interface NetworkInterface {
     publicAddress: string | null
     serversCount: number
     addressPoolsCount: number
-    /** Declared and in-use VLANs merged, tag-ascending. Empty on a non-trunk. */
+    /** The blocks of the pools attached to it, as CIDRs: IPv4 first, then IPv6. */
+    ipRanges: string[]
+    /**
+     * Declared and in-use VLANs merged, tag-ascending. Empty on a bridge that
+     * isn't VLAN-aware, unless Proxmox stopped reporting it as VLAN-aware
+     * while servers were on its VLANs.
+     */
     vlans: Vlan[]
     node?: Node
 }
@@ -44,6 +57,8 @@ export interface NodeBridge {
     name: string
     kind: BridgeKind
     isVlanAware: boolean
+    /** Same form as `NetworkInterface.allowedVlanTags`. */
+    allowedVlanTags: string | null
     isActive: boolean
     cidr: string | null
     cidr6: string | null

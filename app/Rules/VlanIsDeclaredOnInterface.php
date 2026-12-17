@@ -4,11 +4,16 @@ namespace App\Rules;
 
 use App\Models\NetworkInterface;
 use App\Models\Vlan;
+use App\Services\Nodes\BridgeSyncService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * A server may only be put on a VLAN that has been declared on its bridge.
+ * A server may only be put on a VLAN that has been declared on its bridge, and
+ * that the bridge lets through.
+ *
+ * The bridge's VLAN settings are read from Proxmox first, so a bridge changed
+ * there since the Network page was last opened is checked as it is now.
  *
  * The bridge's own default tag is deliberately *not* held to this — it is a
  * plain column on `network_interfaces` and can name a tag nobody declared, which
@@ -34,8 +39,18 @@ class VlanIsDeclaredOnInterface implements ValidationRule
             return;
         }
 
+        $bridge = app(BridgeSyncService::class)->refresh($interface);
+
         if (! $interface->is_vlan_aware) {
-            $fail('The selected network interface must be VLAN-aware before assigning a VLAN tag.');
+            $fail($bridge !== null
+                ? "{$interface->name} isn’t VLAN-aware in Proxmox, so a server on it can’t have a VLAN tag."
+                : 'The selected network interface must be VLAN-aware before assigning a VLAN tag.');
+
+            return;
+        }
+
+        if (! $interface->carriesVlan((int) $value)) {
+            $fail("{$interface->name} only allows VLAN tags {$interface->allowedVlanTags()?->describe()} in Proxmox.");
 
             return;
         }

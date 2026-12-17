@@ -122,3 +122,31 @@ it('rejects moving a server to a bridge where its tag is not declared', function
         ])
         ->assertJsonValidationErrorFor('vlan_tag');
 });
+
+it('rejects a declared VLAN the bridge does not allow in Proxmox', function () use ($payload) {
+    Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
+    fakeNodeBridges([['iface' => $this->trunk->name, 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200']]);
+
+    $this->actingAs($this->user)
+        ->postJson('/api/admin/servers', $payload($this, [
+            'network_interface_id' => $this->trunk->id,
+            'vlan_tag' => 205,
+        ]))
+        ->assertJsonValidationErrors([
+            'limits.vlan_tag' => "{$this->trunk->name} only allows VLAN tags 100–200 in Proxmox.",
+        ]);
+});
+
+it('rejects a VLAN on a bridge Proxmox no longer reports as VLAN-aware', function () use ($payload) {
+    Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
+    fakeNodeBridges([['iface' => $this->trunk->name]]);
+
+    $this->actingAs($this->user)
+        ->postJson('/api/admin/servers', $payload($this, [
+            'network_interface_id' => $this->trunk->id,
+            'vlan_tag' => 205,
+        ]))
+        ->assertJsonValidationErrorFor('limits.vlan_tag');
+
+    expect($this->trunk->refresh()->is_vlan_aware)->toBeFalse();
+});

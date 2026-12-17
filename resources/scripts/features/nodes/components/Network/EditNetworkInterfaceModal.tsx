@@ -5,6 +5,7 @@ import {
     networkInterfaceQueries,
     networkInterfaceSchema,
     updateNetworkInterface,
+    useNodeBridges,
 } from '@/features/nodes/network-interfaces/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
@@ -39,6 +40,14 @@ const EditNetworkInterfaceModal = () => {
         data: networkInterface,
         close,
     } = useModal(useNetworkInterfacesModalStore, 'edit')
+    const { data: bridges } = useNodeBridges(Number(nodeId), open)
+
+    // Proxmox sets the VLAN mode of a bridge it lists, and a NAT network's
+    // vnet is never VLAN-aware.
+    const isFromNode =
+        (networkInterface?.isManagedNat ?? false) ||
+        (bridges?.some(bridge => bridge.name === networkInterface?.name) ??
+            false)
 
     const form = useForm({
         resolver: zodResolver(networkInterfaceSchema),
@@ -77,7 +86,7 @@ const EditNetworkInterfaceModal = () => {
             const updatedInterface = await updateNetworkInterface(
                 Number(nodeId),
                 networkInterface.id,
-                data
+                isFromNode ? { ...data, isVlanAware: undefined } : data
             )
 
             await mutate(data => {
@@ -115,7 +124,10 @@ const EditNetworkInterfaceModal = () => {
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody>
                             <NetworkInterfaceFields
-                                fromNode={networkInterface?.isManagedNat}
+                                fromNode={isFromNode}
+                                allowedVlanTags={
+                                    networkInterface?.allowedVlanTags
+                                }
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>

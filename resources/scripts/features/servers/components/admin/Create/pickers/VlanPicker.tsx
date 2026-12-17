@@ -35,11 +35,13 @@ interface Props {
 const VlanPicker = ({ networkInterface }: Props) => {
     const { control } = useFormContext()
 
-    // Declared only. An undeclared VLAN is listed on the Network page because
-    // servers are already on it, but it has no `vlans` row — offering it here
-    // would hand the user a choice `VlanIsDeclaredOnInterface` then rejects.
+    // Declared and allowed only. An undeclared VLAN is listed on the Network
+    // page because servers are already on it, but it has no `vlans` row, and
+    // a declared one the bridge doesn't allow in Proxmox can't carry traffic.
+    // Offering either would hand the user a choice `VlanIsDeclaredOnInterface`
+    // then rejects.
     const vlans = (networkInterface?.vlans ?? []).filter(
-        vlan => vlan.id !== null
+        vlan => vlan.id !== null && vlan.isAllowed
     )
     const isTrunk = networkInterface?.isVlanAware ?? false
     const disabled = !isTrunk || vlans.length === 0

@@ -1,3 +1,4 @@
+import { restrictedVlanTags } from '@/features/nodes/components/Network/bridges.ts'
 import useVlansModalStore from '@/features/nodes/hooks/use-vlans-modal-store.ts'
 import {
     createVlan,
@@ -48,6 +49,9 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
 
     const networkInterface = data?.networkInterface
     const vlan = data?.vlan ?? null
+    const restricted = restrictedVlanTags(
+        networkInterface?.allowedVlanTags ?? null
+    )
 
     const form = useForm({
         resolver: zodResolver(vlanSchema),
@@ -130,6 +134,11 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                                     min={1}
                                     max={4094}
                                     autoComplete={'off'}
+                                    description={
+                                        restricted
+                                            ? `${networkInterface?.name} allows ${restricted} in Proxmox.`
+                                            : undefined
+                                    }
                                 />
                                 <InputForm
                                     name={'name'}
@@ -151,7 +160,9 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                                 }
                             />
                             <FormButton>
-                                {mode === 'edit' ? 'Save changes' : 'Declare VLAN'}
+                                {mode === 'edit'
+                                    ? 'Save changes'
+                                    : 'Declare VLAN'}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

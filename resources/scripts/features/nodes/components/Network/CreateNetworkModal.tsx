@@ -156,7 +156,11 @@ const CreateNetworkModal = () => {
 
     const submit = async (data: z.infer<typeof networkInterfaceSchema>) => {
         try {
-            const networkInterface = await createNetworkInterface(id, data)
+            // Proxmox sets the VLAN mode of a bridge it lists.
+            const networkInterface = await createNetworkInterface(
+                id,
+                bridge ? { ...data, isVlanAware: undefined } : data
+            )
 
             await mutate(data => {
                 if (!data) return
@@ -251,6 +255,7 @@ const CreateNetworkModal = () => {
                             {picked && (
                                 <NetworkInterfaceFields
                                     fromNode={bridge !== undefined}
+                                    allowedVlanTags={bridge?.allowedVlanTags}
                                 />
                             )}
                         </ResponsiveDialogBody>

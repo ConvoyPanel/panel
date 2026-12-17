@@ -2,13 +2,21 @@
 
 namespace App\Http\Requests\Admin\Nodes\NetworkInterfaces;
 
+use App\Data\Node\Network\NodeBridgeData;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\NetworkInterface;
+use App\Models\Node;
+use App\Services\Nodes\BridgeSyncService;
+use App\Support\VlanTagSet;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Validator;
 
 class NetworkInterfaceRequest extends BaseApiRequest
 {
+    private bool $hasLookedUpBridge = false;
+
+    private ?NodeBridgeData $bridge = null;
+
     public function rules(): array
     {
         return Arr::except(NetworkInterface::getRules(), ['node_id']);
@@ -18,26 +26,45 @@ class NetworkInterfaceRequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
-                $networkInterface = $this->route('network_interface');
-                $isVlanAware = $this->has('is_vlan_aware')
-                    ? $this->boolean('is_vlan_aware')
-                    : ($networkInterface instanceof NetworkInterface && $networkInterface->is_vlan_aware);
-
-                if ($this->filled('vlan_tag') && ! $isVlanAware) {
-                    $validator->errors()->add(
-                        'vlan_tag',
-                        'The network interface must be marked VLAN-aware before assigning a VLAN tag.',
-                    );
-                }
+                $networkInterface = $this->existing();
+                $name = $this->bridgeName();
+                $isManagedNat = $networkInterface?->isManagedNat() ?? false;
 
                 // A NAT network's name is its SDN vnet's, and the vnet is never VLAN-aware.
-                if ($networkInterface instanceof NetworkInterface && $networkInterface->isManagedNat()) {
+                if ($isManagedNat) {
                     if ($this->has('name') && $this->input('name') !== $networkInterface->name) {
                         $validator->errors()->add('name', 'A NAT network can’t be renamed.');
                     }
 
-                    if ($isVlanAware) {
+                    if ($this->boolean('is_vlan_aware')) {
                         $validator->errors()->add('is_vlan_aware', 'A NAT network can’t be VLAN-aware.');
+                    }
+                }
+
+                // Proxmox decides for a bridge it lists. Asking for the other
+                // setting is refused, so the admin knows where to change it.
+                $bridge = ($this->has('is_vlan_aware') || $this->filled('vlan_tag')) ? $this->bridge() : null;
+
+                if (! $isManagedNat && $bridge !== null && $this->has('is_vlan_aware')
+                    && $this->boolean('is_vlan_aware') !== $bridge->isVlanAware) {
+                    $validator->errors()->add('is_vlan_aware', $bridge->isVlanAware
+                        ? "{$name} is VLAN-aware in Proxmox. Turn off VLAN aware for it in Proxmox, then try again."
+                        : "{$name} isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then try again.");
+                }
+
+                if ($this->filled('vlan_tag') && ! $validator->errors()->has('is_vlan_aware')) {
+                    $isVlanAware = $bridge?->isVlanAware ?? $this->requestedVlanAware();
+                    $allowed = $bridge?->allowedVlanTags;
+
+                    if (! $isVlanAware) {
+                        $validator->errors()->add('vlan_tag', $bridge !== null
+                            ? "{$name} isn’t VLAN-aware in Proxmox, so it can’t have a default VLAN tag."
+                            : 'The network interface must be marked VLAN-aware before assigning a VLAN tag.');
+                    } elseif ($allowed !== null && ! VlanTagSet::parse($allowed)->contains($this->integer('vlan_tag'))) {
+                        $validator->errors()->add(
+                            'vlan_tag',
+                            "{$name} only allows VLAN tags ".VlanTagSet::parse($allowed)->describe().' in Proxmox.',
+                        );
                     }
                 }
 
@@ -59,5 +86,75 @@ class NetworkInterfaceRequest extends BaseApiRequest
                 }
             },
         ];
+    }
+
+    /**
+     * The validated fields, with the VLAN settings Proxmox reports for a
+     * bridge it lists in place of anything the request asked for.
+     *
+     * @return array<string, mixed>
+     */
+    public function interfaceAttributes(): array
+    {
+        $data = $this->validated();
+        $bridge = $this->bridge();
+
+        if ($bridge !== null) {
+            $data['is_vlan_aware'] = $bridge->isVlanAware;
+            $data['allowed_vlan_tags'] = $bridge->allowedVlanTags;
+        } else {
+            $data['is_vlan_aware'] = $this->requestedVlanAware();
+        }
+
+        return $data;
+    }
+
+    /**
+     * Whether the VLAN settings come from Proxmox, which they do when the node
+     * lists the bridge.
+     */
+    public function isSyncedFromProxmox(): bool
+    {
+        return $this->bridge() !== null;
+    }
+
+    /**
+     * The bridge as the node reports it, read once per request. Null when the
+     * node doesn't list it (or couldn't be read), which leaves the VLAN
+     * settings to the admin.
+     */
+    private function bridge(): ?NodeBridgeData
+    {
+        if (! $this->hasLookedUpBridge) {
+            $this->hasLookedUpBridge = true;
+
+            $node = $this->route('node');
+            $name = $this->bridgeName();
+
+            $this->bridge = $node instanceof Node && $name !== ''
+                ? app(BridgeSyncService::class)->find($node, $name)
+                : null;
+        }
+
+        return $this->bridge;
+    }
+
+    private function requestedVlanAware(): bool
+    {
+        return $this->has('is_vlan_aware')
+            ? $this->boolean('is_vlan_aware')
+            : ($this->existing()?->is_vlan_aware ?? false);
+    }
+
+    private function bridgeName(): string
+    {
+        return (string) ($this->input('name') ?? $this->existing()?->name ?? '');
+    }
+
+    private function existing(): ?NetworkInterface
+    {
+        $networkInterface = $this->route('network_interface');
+
+        return $networkInterface instanceof NetworkInterface ? $networkInterface : null;
     }
 }

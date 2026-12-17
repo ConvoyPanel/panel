@@ -27,6 +27,7 @@ use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Nodes\BridgeSyncService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use Illuminate\Http\Client\ConnectionException;
@@ -51,6 +52,7 @@ class GuestImportService
     public function __construct(
         private ProxmoxResourceClient $resources,
         private ProxmoxConfigClient $config,
+        private BridgeSyncService $bridges,
     ) {}
 
     /**
@@ -125,6 +127,11 @@ class GuestImportService
             ? null
             : NetworkInterface::query()->where('node_id', $node->id)->where('name', $net0->bridge)->first();
 
+        // A tagged guest needs a VLAN-aware bridge, and the fix for one that
+        // isn't is made in Proxmox, so read it again on every preview.
+        $isVlanAwareSetInProxmox = $interface !== null && $net0?->vlanTag !== null
+            && $this->bridges->refresh($interface) !== null;
+
         $disks = $this->disks($node, $config);
         $pools = $interface === null
             ? collect()
@@ -145,6 +152,7 @@ class GuestImportService
             vlanTag: $net0?->vlanTag,
             networkInterfaceId: $interface?->id,
             isInterfaceVlanAware: (bool) $interface?->is_vlan_aware,
+            isVlanAwareSetInProxmox: $isVlanAwareSetInProxmox,
             pools: $pools
                 ->map(fn (AddressBlockGroup $pool) => new ImportRefData($pool->id, $pool->name))
                 ->values()

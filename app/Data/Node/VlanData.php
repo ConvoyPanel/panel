@@ -2,6 +2,7 @@
 
 namespace App\Data\Node;
 
+use App\Models\NetworkInterface;
 use App\Models\Vlan;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -24,6 +25,11 @@ class VlanData extends Data
         public ?string $name,
         public ?string $description,
         public int $serversCount,
+        /**
+         * Whether the bridge lets this tag through: it's VLAN-aware in
+         * Proxmox and the tag is in its allowed list.
+         */
+        public bool $isAllowed,
     ) {}
 
     public static function fromModel(Vlan $vlan): self
@@ -35,18 +41,20 @@ class VlanData extends Data
             name: $vlan->name,
             description: $vlan->description,
             serversCount: (int) ($vlan->servers_count ?? 0),
+            isAllowed: $vlan->networkInterface->carriesVlan($vlan->tag),
         );
     }
 
-    public static function undeclared(int $networkInterfaceId, int $tag, int $serversCount): self
+    public static function undeclared(NetworkInterface $interface, int $tag, int $serversCount): self
     {
         return new self(
             id: null,
-            networkInterfaceId: $networkInterfaceId,
+            networkInterfaceId: $interface->id,
             tag: $tag,
             name: null,
             description: null,
             serversCount: $serversCount,
+            isAllowed: $interface->carriesVlan($tag),
         );
     }
 }

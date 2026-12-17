@@ -27,6 +27,16 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Changed
 
+- **The node's Network page lists each bridge's IP ranges.** The table has a name, the IP ranges of the pools attached to
+  the bridge, and a server count. VLAN-aware and NAT bridges say so after the name. The description, port forwarding
+  range and allowed VLAN tags are in the Edit dialog.
+- **A bridge's VLAN settings come from Proxmox.** For a bridge Proxmox lists, the panel reads whether it's VLAN-aware
+  and which tags it allows (`bridge_vids`, 2–4094 when unset) when the node's Network page loads, and again before a
+  VLAN is declared, a server is put on a VLAN or a tagged guest is imported. The VLAN-aware checkbox is only shown for a
+  bridge Proxmox doesn't list, and the API refuses an `is_vlan_aware` that contradicts Proxmox. A tag outside the
+  bridge's list can't be declared or given to a server. VLANs already outside it, or on a bridge that's no longer
+  VLAN-aware, are marked Not allowed on the Network page. Reading Proxmox never clears a server's tag or a declared VLAN
+  and never rewrites a guest's NIC.
 - **The Sessions card shows at most five sessions.** This device comes first. Show all opens the full list in a sheet,
   where sessions can be revoked too.
 - **Revoking a session asks for a password or passkey check first,** the same as revoking an API token.

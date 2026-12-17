@@ -1,3 +1,4 @@
+import { formatVlanTags } from '@/features/nodes/components/Network/bridges.ts'
 import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import useVlansModalStore from '@/features/nodes/hooks/use-vlans-modal-store.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
@@ -10,7 +11,7 @@ import { cn } from '@/utils'
 import { IconCornerDownRight } from '@tabler/icons-react'
 import { Fragment } from 'react'
 
-import { Badge, Tag } from '@/components/ui/Badge'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import {
@@ -33,11 +34,61 @@ import {
 } from '@/components/ui/Tooltip'
 
 /*
- * Columns that give way on a narrow screen, so the name, mode, servers and
- * menu still fit at phone width.
+ * The IP ranges give way on a narrow screen, so the name, servers and menu
+ * still fit at phone width. The name takes the room they leave.
  */
-const secondary = 'text-muted-foreground hidden @xl:table-cell'
-const tertiary = 'hidden @2xl:table-cell'
+const rangesColumn = 'hidden @xl:table-cell w-full max-w-0'
+const nameColumn = 'w-full max-w-0 @xl:w-px @xl:max-w-none whitespace-nowrap'
+
+/** Muted text after a name: what kind of bridge it is, or a VLAN's label. */
+const Aside = ({
+    children,
+    className,
+}: {
+    children: string
+    className?: string
+}) => (
+    <span
+        className={cn(
+            'text-muted-foreground max-w-48 min-w-0 truncate font-normal',
+            className
+        )}
+    >
+        {children}
+    </span>
+)
+
+/**
+ * The first two ranges, and how many more there are. A node's bridge rarely
+ * has more than an IPv4 and an IPv6 block, so two cover the usual case.
+ */
+const IpRanges = ({ ranges }: { ranges: string[] }) => {
+    if (ranges.length === 0) {
+        return <span className={'text-faint'}>None</span>
+    }
+
+    const rest = ranges.slice(2)
+
+    return (
+        <span className={'flex min-w-0 items-center gap-1.5'}>
+            <span className={'text-muted-foreground truncate tabular-nums'}>
+                {ranges.slice(0, 2).join(', ')}
+            </span>
+            {rest.length > 0 && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <span className={'text-faint shrink-0'} tabIndex={0}>
+                            +{rest.length}
+                        </span>
+                    </TooltipTrigger>
+                    <TooltipContent className={'tabular-nums'}>
+                        {rest.join(', ')}
+                    </TooltipContent>
+                </Tooltip>
+            )}
+        </span>
+    )
+}
 
 /** A count, or a faint "None" when there is nothing to count. */
 const Count = ({ value }: { value: number }) =>
@@ -46,6 +97,29 @@ const Count = ({ value }: { value: number }) =>
     ) : (
         <span className={'text-faint'}>None</span>
     )
+
+/**
+ * A VLAN the bridge doesn't let through in Proxmox: the bridge stopped being
+ * VLAN-aware, or the tag isn't in its allowed list.
+ */
+const NotAllowed = ({
+    networkInterface,
+}: {
+    networkInterface: NetworkInterface
+}) => (
+    <Tooltip>
+        <TooltipTrigger asChild>
+            <Badge variant={'warning'} tabIndex={0}>
+                Not allowed
+            </Badge>
+        </TooltipTrigger>
+        <TooltipContent className={'max-w-64'}>
+            {networkInterface.isVlanAware && networkInterface.allowedVlanTags
+                ? `${networkInterface.name} only allows VLAN tags ${formatVlanTags(networkInterface.allowedVlanTags)} in Proxmox.`
+                : `${networkInterface.name} isn’t VLAN-aware in Proxmox.`}
+        </TooltipContent>
+    </Tooltip>
+)
 
 /**
  * One VLAN under its trunk, indented under the bridge's name. A VLAN that a
@@ -61,50 +135,58 @@ const VlanRow = ({
 }) => {
     const openVlanModal = useOpenModal(useVlansModalStore)
     const isDeclared = vlan.id !== null
+    const label = [
+        isDeclared ? vlan.name : 'Undeclared',
+        networkInterface.vlanTag === vlan.tag && 'Bridge default',
+    ]
+        .filter(Boolean)
+        .join(' · ')
 
     return (
         <TableRow>
-            <TableCell>
-                <span className={'flex items-center gap-2 pl-1'}>
+            <TableCell className={nameColumn}>
+                <span className={'flex min-w-0 items-center gap-2 pl-1'}>
                     <IconCornerDownRight
                         aria-hidden
                         className={'text-placeholder size-4 shrink-0'}
                         stroke={1.75}
                     />
-                    <span className={'whitespace-nowrap tabular-nums'}>
+                    <span className={'shrink-0 tabular-nums'}>
                         VLAN {vlan.tag}
                     </span>
-                </span>
-            </TableCell>
-            <TableCell className={cn(secondary, 'max-w-0 truncate')}>
-                {vlan.name}
-            </TableCell>
-            <TableCell>
-                <span className={'flex gap-1'}>
-                    {networkInterface.vlanTag === vlan.tag && (
-                        <Tag>bridge default</Tag>
+                    {/* Too little room for it beside a badge on a phone. */}
+                    {label && (
+                        <Aside className={'hidden @md:block'}>{label}</Aside>
                     )}
-                    {!isDeclared && <Tag>undeclared</Tag>}
+                    {!vlan.isAllowed && (
+                        <NotAllowed networkInterface={networkInterface} />
+                    )}
                 </span>
             </TableCell>
-            <TableCell className={tertiary} />
+            <TableCell className={rangesColumn} />
             <TableCell className={'text-right'}>
                 <Count value={vlan.serversCount} />
             </TableCell>
             <TableCell className={'text-right'}>
                 {isDeclared ? (
                     <Actions>
-                        <DropdownMenuItem
-                            onClick={() =>
-                                openVlanModal('edit', {
-                                    networkInterface,
-                                    vlan,
-                                })
-                            }
-                        >
-                            Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
+                        {/* A bridge that isn't VLAN-aware refuses edits to
+                            its VLANs; they can only be deleted. */}
+                        {networkInterface.isVlanAware && (
+                            <>
+                                <DropdownMenuItem
+                                    onClick={() =>
+                                        openVlanModal('edit', {
+                                            networkInterface,
+                                            vlan,
+                                        })
+                                    }
+                                >
+                                    Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                            </>
+                        )}
                         <DropdownMenuItem
                             variant={'destructive'}
                             onClick={() =>
@@ -118,16 +200,21 @@ const VlanRow = ({
                         </DropdownMenuItem>
                     </Actions>
                 ) : (
-                    <Button
-                        size={'sm'}
-                        variant={'ghost'}
-                        className={'-mr-2'}
-                        onClick={() =>
-                            openVlanModal('create', { networkInterface, vlan })
-                        }
-                    >
-                        Declare
-                    </Button>
+                    vlan.isAllowed && (
+                        <Button
+                            size={'sm'}
+                            variant={'ghost'}
+                            className={'-mr-2'}
+                            onClick={() =>
+                                openVlanModal('create', {
+                                    networkInterface,
+                                    vlan,
+                                })
+                            }
+                        >
+                            Declare
+                        </Button>
+                    )
                 )}
             </TableCell>
         </TableRow>
@@ -163,41 +250,26 @@ const InterfaceRow = ({
     const openModal = useOpenModal(useNetworkInterfacesModalStore)
     const openVlanModal = useOpenModal(useVlansModalStore)
 
+    // Only the exceptions are named; a plain bridge is most of them.
+    const kind = networkInterface.isManagedNat
+        ? 'NAT'
+        : networkInterface.isVlanAware
+          ? 'VLAN-aware'
+          : null
+
     return (
         <TableRow>
             <TableCell
-                className={'text-foreground font-medium whitespace-nowrap'}
+                className={cn(nameColumn, 'text-foreground font-medium')}
             >
-                <span className={'flex items-center gap-2'}>
-                    {networkInterface.name}
+                <span className={'flex min-w-0 items-center gap-2'}>
+                    <span className={'shrink-0'}>{networkInterface.name}</span>
+                    {kind && <Aside>{kind}</Aside>}
                     {isMissing && <MissingBridge />}
                 </span>
             </TableCell>
-            <TableCell className={cn(secondary, 'max-w-0 truncate')}>
-                {networkInterface.description}
-            </TableCell>
-            <TableCell>
-                {/* A trunk is the exception worth a tag; almost every bridge
-                    is untagged, which says itself quietly. */}
-                <span className={'flex gap-1'}>
-                    {networkInterface.isManagedNat && <Tag>NAT</Tag>}
-                    {networkInterface.isVlanAware ? (
-                        <Tag>trunk</Tag>
-                    ) : (
-                        !networkInterface.isManagedNat && (
-                            <span className={'text-faint'}>Untagged</span>
-                        )
-                    )}
-                    {networkInterface.portForwardStart !== null && (
-                        <Tag>
-                            ports {networkInterface.portForwardStart}–
-                            {networkInterface.portForwardEnd}
-                        </Tag>
-                    )}
-                </span>
-            </TableCell>
-            <TableCell className={cn(tertiary, 'text-right')}>
-                <Count value={networkInterface.addressPoolsCount} />
+            <TableCell className={rangesColumn}>
+                <IpRanges ranges={networkInterface.ipRanges} />
             </TableCell>
             <TableCell className={'text-right'}>
                 <Count value={networkInterface.serversCount} />
@@ -254,14 +326,8 @@ const NetworkInterfaceTable = ({
             </caption>
             <TableHeader>
                 <TableRow>
-                    <TableHead className={'w-px'}>Name</TableHead>
-                    <TableHead className={cn(secondary, 'w-full')}>
-                        Description
-                    </TableHead>
-                    <TableHead className={'w-px'}>Mode</TableHead>
-                    <TableHead className={cn(tertiary, 'w-px text-right')}>
-                        Address pools
-                    </TableHead>
+                    <TableHead className={nameColumn}>Name</TableHead>
+                    <TableHead className={rangesColumn}>IP ranges</TableHead>
                     <TableHead className={'w-px text-right'}>Servers</TableHead>
                     <TableHead className={'w-px'}>
                         <span className={'sr-only'}>Actions</span>

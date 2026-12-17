@@ -29,6 +29,11 @@ class GuestImportPreviewData extends Data
         public readonly ?int $networkInterfaceId,
         public readonly bool $isInterfaceVlanAware,
         /**
+         * Proxmox lists the bridge, so whether it is VLAN-aware is set there
+         * and not in Convoy. Only read for a tagged guest.
+         */
+        public readonly bool $isVlanAwareSetInProxmox,
+        /**
          * Pools attached to that interface, for adding a block an address falls in.
          *
          * @var array<int, ImportRefData>
