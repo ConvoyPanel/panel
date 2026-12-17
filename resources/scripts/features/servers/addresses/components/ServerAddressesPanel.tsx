@@ -86,6 +86,7 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
             await makePrimary.mutateAsync(address.id)
             toast.add({
                 title: `${address.ip} is now the primary ${versionOf(address)} address`,
+                description: 'Takes effect when the server restarts.',
                 type: 'success',
             })
         } catch (e) {
@@ -169,12 +170,6 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
     return (
         <>
             <Heading>IP addresses</Heading>
-            <p className='text-muted-foreground -mt-2 text-sm'>
-                Cloud-init configures the primary IPv4 and IPv6 address on the
-                server, and it picks up a new one when it restarts. Other
-                addresses are let through its firewall and have to be set up
-                inside the server.
-            </p>
 
             <DataTable
                 toolbar

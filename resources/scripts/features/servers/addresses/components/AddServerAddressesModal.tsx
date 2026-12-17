@@ -94,6 +94,11 @@ const AddServerAddressesModal = ({
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'space-y-2'}>
                     <AddressChecklist
+                        // Short enough that the dialog, or the drawer on a
+                        // phone, never scrolls around the list.
+                        listClassName={
+                            'max-h-[clamp(7rem,calc(100dvh-25rem),16rem)] md:max-h-[clamp(7rem,calc(100dvh-16rem),16rem)]'
+                        }
                         nodeId={nodeId}
                         networkInterfaceId={networkInterfaceId}
                         value={picked}

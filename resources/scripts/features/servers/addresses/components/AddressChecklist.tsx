@@ -32,6 +32,8 @@ interface Props {
     /** Why there is nothing to list yet, such as no network interface picked. */
     'unavailable'?: string
     'aria-invalid'?: boolean
+    /** Classes for the scrolling list, such as a lower height cap in a dialog. */
+    'listClassName'?: string
 }
 
 /** A whole IPv4 or IPv6 address, as opposed to part of one to search for. */
@@ -69,6 +71,7 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
             onChange,
             unavailable,
             'aria-invalid': invalid,
+            listClassName,
         },
         ref
     ) => {
@@ -300,7 +303,13 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                 ) : (
                     <ul
                         aria-label={'Free addresses'}
-                        className={'max-h-64 overflow-y-auto p-1'}
+                        // Relative: each checkbox has a hidden input placed
+                        // absolutely, and with no positioned ancestor below
+                        // the dialog they lengthen the dialog, not the list.
+                        className={cn(
+                            'relative max-h-64 overflow-y-auto p-1',
+                            listClassName
+                        )}
                         onScroll={event => {
                             const list = event.currentTarget
                             if (
@@ -347,15 +356,6 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                                                 }
                                             >
                                                 {versionLabels[address.version]}
-                                            </span>
-                                        )}
-                                        {address.gateway && (
-                                            <span
-                                                className={
-                                                    'text-faint hidden font-mono text-xs sm:inline'
-                                                }
-                                            >
-                                                via {address.gateway}
                                             </span>
                                         )}
                                     </label>
