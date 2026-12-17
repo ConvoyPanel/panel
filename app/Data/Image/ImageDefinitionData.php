@@ -23,6 +23,8 @@ class ImageDefinitionData extends Data
         public ?string $registrySlug,
         public ?string $description,
         public bool $isAdminOnly,
+        /** Lower first within its group; ties sort by name. */
+        public int $sortOrder,
         public string $ostype,
         /**
          * What the admin has actually overridden. Sent alongside the effective
@@ -68,6 +70,7 @@ class ImageDefinitionData extends Data
             registrySlug: $definition->registry_slug,
             description: $definition->description,
             isAdminOnly: (bool) $definition->is_admin_only,
+            sortOrder: (int) ($definition->sort_order ?? 0),
             ostype: $definition->ostype,
             hardware: $definition->hardware ?? [],
             effectiveHardware: $definition->effectiveHardware(),

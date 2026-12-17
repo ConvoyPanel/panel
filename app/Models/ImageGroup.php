@@ -19,6 +19,7 @@ use Ramsey\Uuid\Uuid;
  * @property ?string $description
  * @property ?string $icon
  * @property bool $is_admin_only
+ * @property int $sort_order Lower first; ties sort by name.
  */
 class ImageGroup extends Model
 {
@@ -30,6 +31,8 @@ class ImageGroup extends Model
         'name' => 'required|string|max:40',
         'description' => 'nullable|string|max:1000',
         'is_admin_only' => 'sometimes|boolean',
+        // Lower first; ties sort by name.
+        'sort_order' => 'sometimes|integer|min:0|max:65535',
     ];
 
     protected $guarded = ['id'];
@@ -65,9 +68,10 @@ class ImageGroup extends Model
     /**
      * @return HasMany<ImageDefinition, $this>
      */
+    /** In the order the lists show them: by sort order, then name. */
     public function definitions(): HasMany
     {
-        return $this->hasMany(ImageDefinition::class);
+        return $this->hasMany(ImageDefinition::class)->orderBy('sort_order')->orderBy('name');
     }
 
     protected static function boot(): void

@@ -62,6 +62,8 @@ export interface ImageDefinition {
     effectiveHardware: Record<string, unknown>
     minimumCores: number | null
     minimumMemory: number | null
+    /** Lower first within its group; ties sort by name. */
+    sortOrder: number
     /** The provisioners a server built from it runs, in order. */
     provisionerUuids: string[]
     /** What deploying it asks for: every provisioner's fields, one per key. */
@@ -77,6 +79,8 @@ export interface ImageGroup {
     description: string | null
     icon: ImageIcon | null
     isAdminOnly: boolean
+    /** Lower first; ties sort by name. */
+    sortOrder: number
     definitions?: ImageDefinition[]
 }
 

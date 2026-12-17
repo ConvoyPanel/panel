@@ -15,7 +15,7 @@ class ImageDefinitionRequest extends BaseApiRequest
     public function rules(): array
     {
         $rules = Arr::only(ImageDefinition::getRules(), [
-            'name', 'description', 'is_admin_only', 'ostype', 'minimum_cores', 'minimum_memory',
+            'name', 'description', 'is_admin_only', 'ostype', 'minimum_cores', 'minimum_memory', 'sort_order',
         ]);
 
         // Checked against a node's own schema when the form names one, so an

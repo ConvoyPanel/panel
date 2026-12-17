@@ -69,7 +69,7 @@ class SettingsController
     {
         $isAdmin = $request->user()->isAdmin();
 
-        $groups = QueryBuilder::for(ImageGroup::query())
+        $groups = QueryBuilder::for(ImageGroup::query()->orderBy('sort_order')->orderBy('name'))
             ->allowedFilters(['name']);
 
         if (! $isAdmin) {

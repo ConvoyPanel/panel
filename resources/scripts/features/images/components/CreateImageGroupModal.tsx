@@ -42,6 +42,7 @@ const CreateImageGroupModal = () => {
             description: '',
             icon: null,
             isAdminOnly: false,
+            sortOrder: 0,
         },
     })
 
@@ -105,6 +106,13 @@ const CreateImageGroupModal = () => {
                                 description={'Customers see this.'}
                             />
                             <ImageIconSelect />
+                            <InputForm
+                                name={'sortOrder'}
+                                label={'Sort order'}
+                                type={'number'}
+                                min={0}
+                                description={'Lower first. Ties sort by name.'}
+                            />
                             <CheckboxForm
                                 name={'isAdminOnly'}
                                 label={'Admin only'}

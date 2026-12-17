@@ -20,7 +20,7 @@ class ImageGroupController
         $groups = QueryBuilder::for(ImageGroup::query())
             ->allowedFilters(['name', AllowedFilter::custom('is_admin_only', FiltersExactTyped::boolean())])
             ->allowedIncludes(['definitions'])
-            ->defaultSort('name')
+            ->defaultSort('sort_order', 'name')
             ->get();
 
         return ImageGroupData::collect($groups, DataCollection::class);

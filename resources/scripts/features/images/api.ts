@@ -1,15 +1,11 @@
-import {
-    keepPreviousData,
-    queryOptions,
-    useQuery,
-} from '@tanstack/react-query'
-import { z } from 'zod'
-
-import { rawDataToImageGroup } from '@/lib/transformers/image.ts'
-import { apiFetch, type DataResponse } from '@/lib/api'
 import { ImageGroup, ImageIcon } from '@/types/image.ts'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ImageGroupController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageGroupController'
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
+
+import { type DataResponse, apiFetch } from '@/lib/api'
+import { rawDataToImageGroup } from '@/lib/transformers/image.ts'
 
 export type ImageGroupQueryParams = QueryBuilderParams<'name' | 'isAdminOnly'>
 
@@ -21,6 +17,7 @@ export const imageGroupSchema = z.object({
         z.nativeEnum(ImageIcon).nullable()
     ),
     isAdminOnly: z.boolean(),
+    sortOrder: z.coerce.number().int().min(0).max(65535),
 })
 
 // ImageGroupController is served under both the panel (`/api/admin`) and
@@ -59,24 +56,33 @@ export const useImageGroups = (params: ImageGroupQueryParams) =>
 
 export const createImageGroup = async ({
     isAdminOnly,
+    sortOrder,
     ...rest
 }: z.infer<typeof imageGroupSchema>): Promise<ImageGroup> =>
     rawDataToImageGroup(
         (
             await apiFetch<DataResponse<unknown>>(storeRoute(), {
-                body: { ...rest, is_admin_only: isAdminOnly },
+                body: {
+                    ...rest,
+                    is_admin_only: isAdminOnly,
+                    sort_order: sortOrder,
+                },
             })
         ).data
     )
 
 export const updateImageGroup = async (
     uuid: string,
-    { isAdminOnly, ...rest }: z.infer<typeof imageGroupSchema>
+    { isAdminOnly, sortOrder, ...rest }: z.infer<typeof imageGroupSchema>
 ): Promise<ImageGroup> =>
     rawDataToImageGroup(
         (
             await apiFetch<DataResponse<unknown>>(updateRoute(uuid), {
-                body: { ...rest, is_admin_only: isAdminOnly },
+                body: {
+                    ...rest,
+                    is_admin_only: isAdminOnly,
+                    sort_order: sortOrder,
+                },
             })
         ).data
     )

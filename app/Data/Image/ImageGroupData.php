@@ -19,6 +19,8 @@ class ImageGroupData extends Data
         public ?string $description,
         public ?string $icon,
         public bool $isAdminOnly,
+        /** Lower first; ties sort by name. */
+        public int $sortOrder,
         #[LoadRelation]
         /** @var Lazy|DataCollection<int, ImageDefinitionData> */
         public Lazy|DataCollection $definitions,
@@ -32,6 +34,7 @@ class ImageGroupData extends Data
             description: $group->description,
             icon: $group->icon,
             isAdminOnly: (bool) $group->is_admin_only,
+            sortOrder: (int) ($group->sort_order ?? 0),
             definitions: Lazy::whenLoaded(
                 'definitions',
                 $group,

@@ -22,7 +22,6 @@ class ImageDefinitionController
         $definitions = QueryBuilder::for($imageGroup->definitions())
             ->allowedFilters(['name', AllowedFilter::custom('is_admin_only', FiltersExactTyped::boolean())])
             ->allowedIncludes(['versions'])
-            ->defaultSort('name')
             ->with(['versions', 'provisioners'])
             ->get();
 

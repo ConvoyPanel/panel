@@ -28,8 +28,17 @@ export const imageDefinitionSchema = z.object({
      * an empty object is a complete, valid answer rather than a blank form.
      */
     hardware: z.record(z.string(), z.unknown()).optional(),
-    minimumCores: z.coerce.number().min(1).nullable(),
-    minimumMemory: z.coerce.number().min(1).nullable(),
+    // Blank is no minimum.
+    minimumCores: z.preprocess(
+        value => (value === '' || value == null ? null : value),
+        z.coerce.number().int().min(1, 'At least 1.').nullable()
+    ),
+    /** MiB. */
+    minimumMemory: z.preprocess(
+        value => (value === '' || value == null ? null : value),
+        z.coerce.number().int().min(1, 'At least 1 MiB.').nullable()
+    ),
+    sortOrder: z.coerce.number().int().min(0).max(65535),
     /** In the order they run. Left out, the image keeps the ones it has. */
     provisionerUuids: z.array(z.string()).max(10).optional(),
 })
@@ -55,6 +64,7 @@ const toBody = ({
     isAdminOnly,
     minimumCores,
     minimumMemory,
+    sortOrder,
     provisionerUuids,
     ...rest
 }: z.infer<typeof imageDefinitionSchema>) => ({
@@ -62,6 +72,7 @@ const toBody = ({
     is_admin_only: isAdminOnly,
     minimum_cores: minimumCores,
     minimum_memory: minimumMemory,
+    sort_order: sortOrder,
     ...(provisionerUuids !== undefined && {
         provisioner_uuids: provisionerUuids,
     }),

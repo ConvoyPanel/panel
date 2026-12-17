@@ -51,6 +51,7 @@ const EditImageGroupModal = () => {
                 description: modalData.description ?? '',
                 icon: modalData.icon as ImageIcon,
                 isAdminOnly: modalData.isAdminOnly,
+                sortOrder: modalData.sortOrder,
             })
         }
     }, [modalData])
@@ -107,6 +108,13 @@ const EditImageGroupModal = () => {
                                 description={'Customers see this.'}
                             />
                             <ImageIconSelect />
+                            <InputForm
+                                name={'sortOrder'}
+                                label={'Sort order'}
+                                type={'number'}
+                                min={0}
+                                description={'Lower first. Ties sort by name.'}
+                            />
                             <CheckboxForm
                                 name={'isAdminOnly'}
                                 label={'Admin only'}

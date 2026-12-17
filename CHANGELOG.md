@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Order image groups and images.** Each has a sort order; lower comes first and ties sort by name, so existing
+  lists stay alphabetical. It applies to the admin lists, the create form and a customer's reinstall picker.
+- **Edit an image's minimum vCPUs and memory.** The image form shows both. They were only set by a catalogue import.
 - **Name staff in customers' activity logs.** Settings → Accounts has Name staff. On, a customer sees which admin
   acted on their server; off, as before, they see Staff.
 - **Set up single sign-on in the panel.** Settings → Single sign-on turns Google, GitHub, GitLab and OpenID Connect
