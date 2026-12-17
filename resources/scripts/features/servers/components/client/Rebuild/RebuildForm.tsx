@@ -57,7 +57,11 @@ const RebuildForm = ({ server }: Props) => {
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.uuid).queryKey
     )
-    const { data: imageGroups } = useImageGroups(server.uuid)
+    const {
+        data: imageGroups,
+        isError: imageGroupsFailed,
+        refetch: refetchImageGroups,
+    } = useImageGroups(server.uuid)
     const [isConfirming, setConfirming] = useState(false)
 
     const form = useForm<ReinstallServerInput>({
@@ -191,7 +195,11 @@ const RebuildForm = ({ server }: Props) => {
                         <CardTitle>Operating system</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <ImageGroupField groups={imageGroups} />
+                        <ImageGroupField
+                            groups={imageGroups}
+                            failed={imageGroupsFailed}
+                            onRetry={() => refetchImageGroups()}
+                        />
                     </CardContent>
                 </Card>
 

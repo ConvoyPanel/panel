@@ -15,12 +15,17 @@ class AuthenticateServerAccess
 {
     /**
      * Routes that this middleware should not apply to regardless of the server's condition.
+     *
+     * A server awaiting its first operating system is not ready, and its owner
+     * picks one from the image list, so that list has to be here. Names, not
+     * paths: renaming one of these routes without updating it here blocks the
+     * route for every server that isn't ready.
      */
-    protected array $except = [
+    public const EXCEPT = [
         'client.servers.show',
         'client.servers.show.deployment',
         'client.servers.show.retry-installation',
-        'client.servers.template-groups.index',
+        'client.servers.image-groups.index',
         'client.servers.show.reinstall',
     ];
 
@@ -52,7 +57,7 @@ class AuthenticateServerAccess
         // Both axes, spelled out. Suspension used to be a lifecycle value, so `isReady()`
         // alone happened to cover it; now that they are separate columns, dropping either
         // check silently opens the API up to one of the two conditions.
-        if (($server->isSuspended() || ! $server->isReady()) && ! $request->routeIs($this->except)) {
+        if (($server->isSuspended() || ! $server->isReady()) && ! $request->routeIs(self::EXCEPT)) {
             throw new ServerUnavailableException($server);
         }
 

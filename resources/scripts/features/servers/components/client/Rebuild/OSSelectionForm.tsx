@@ -51,7 +51,11 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.uuid).queryKey
     )
-    const { data: imageGroups } = useImageGroups(server.uuid)
+    const {
+        data: imageGroups,
+        isError: imageGroupsFailed,
+        refetch: refetchImageGroups,
+    } = useImageGroups(server.uuid)
 
     const form = useForm<ReinstallServerInput>({
         resolver: zodResolver(reinstallServerSchema),
@@ -142,7 +146,11 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                 <FieldGroup>
                     <Field>
                         <FieldTitle>Operating system</FieldTitle>
-                        <ImageGroupField groups={imageGroups} />
+                        <ImageGroupField
+                            groups={imageGroups}
+                            failed={imageGroupsFailed}
+                            onRetry={() => refetchImageGroups()}
+                        />
                     </Field>
 
                     <Field>

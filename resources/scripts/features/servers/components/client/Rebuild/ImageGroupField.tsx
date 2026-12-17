@@ -1,6 +1,7 @@
 import ImageGroupCard from '@/features/servers/components/client/Rebuild/ImageGroupCard'
 import { ImageGroup } from '@/types/image.ts'
 
+import CollectionErrorState from '@/components/ui/EmptyStates/CollectionErrorState'
 import {
     FormControl,
     FormField,
@@ -12,6 +13,9 @@ import Skeleton from '@/components/ui/Skeleton'
 
 interface Props {
     groups?: ImageGroup[]
+    /** The list failed to load. Without this the loading cards never go away. */
+    failed?: boolean
+    onRetry?: () => void
 }
 
 /**
@@ -20,38 +24,44 @@ interface Props {
  * puts it in, and the `@container` a `@md:` would measure is AppLayout's whole
  * content area, not the card (see docs/card-design.md).
  */
-const ImageGroupField = ({ groups }: Props) => (
-    <FormField
-        name={'imageGroupUuid'}
-        render={({ field }) => (
-            <FormItem>
-                <FormControl>
-                    <RadioGroup
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        className={
-                            'grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]'
-                        }
-                    >
-                        {groups
-                            ? groups.map(group => (
-                                  <ImageGroupCard
-                                      key={group.uuid}
-                                      group={group}
-                                  />
-                              ))
-                            : Array.from({ length: 4 }, (_, index) => (
-                                  <Skeleton
-                                      key={index}
-                                      className={'h-[4.5rem]'}
-                                  />
-                              ))}
-                    </RadioGroup>
-                </FormControl>
-                <FormMessage />
-            </FormItem>
-        )}
-    />
-)
+const ImageGroupField = ({ groups, failed, onRetry }: Props) =>
+    failed && !groups ? (
+        <CollectionErrorState
+            title={'Couldn’t load the operating systems'}
+            onRetry={onRetry}
+        />
+    ) : (
+        <FormField
+            name={'imageGroupUuid'}
+            render={({ field }) => (
+                <FormItem>
+                    <FormControl>
+                        <RadioGroup
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            className={
+                                'grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]'
+                            }
+                        >
+                            {groups
+                                ? groups.map(group => (
+                                      <ImageGroupCard
+                                          key={group.uuid}
+                                          group={group}
+                                      />
+                                  ))
+                                : Array.from({ length: 4 }, (_, index) => (
+                                      <Skeleton
+                                          key={index}
+                                          className={'h-[4.5rem]'}
+                                      />
+                                  ))}
+                        </RadioGroup>
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    )
 
 export default ImageGroupField
