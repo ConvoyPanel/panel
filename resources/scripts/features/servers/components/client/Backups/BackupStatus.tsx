@@ -1,6 +1,7 @@
 import { Backup, BackupErrorCode } from '@/features/servers/types.ts'
 
 import { Badge } from '@/components/ui/Badge'
+import { LinearProgressBar } from '@/components/ui/Progress'
 import { StatusDot } from '@/components/ui/Status'
 
 /** What went wrong, for the codes that say more than "failed". */
@@ -13,8 +14,9 @@ const ERROR_LABELS: Record<BackupErrorCode, string | null> = {
 
 /**
  * Where a backup stands, from its error code and completion time: a failure
- * is a pill with its reason, a backup still being written a blue dot, a
- * finished one a quiet Ready (Backups board).
+ * is a pill with its reason, a backup still being written a blue dot and
+ * its percent once vzdump reports one, a finished one a quiet Ready
+ * (Backups board).
  */
 const BackupStatus = ({ backup }: { backup: Backup }) => {
     if (backup.errorCode !== null) {
@@ -37,9 +39,23 @@ const BackupStatus = ({ backup }: { backup: Backup }) => {
 
     if (backup.completedAt === null) {
         return (
-            <StatusDot tone='info' className='text-muted-foreground'>
-                In progress
-            </StatusDot>
+            <span className='flex min-w-0 items-center gap-3'>
+                <StatusDot tone='info' className='text-muted-foreground'>
+                    In progress
+                </StatusDot>
+                {backup.progress !== null && (
+                    <>
+                        <LinearProgressBar
+                            value={backup.progress}
+                            aria-label='Backup progress'
+                            className='w-24 shrink-0'
+                        />
+                        <span className='text-muted-foreground tabular-nums'>
+                            {backup.progress}%
+                        </span>
+                    </>
+                )}
+            </span>
         )
     }
 

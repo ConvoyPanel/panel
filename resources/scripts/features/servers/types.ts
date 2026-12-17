@@ -68,6 +68,8 @@ export interface Backup {
     errorMessage: string | null
     fileName: string
     size: number
+    /** Percent written so far, while it runs. Null before the first report. */
+    progress: number | null
     completedAt: Date | null
     createdAt: Date
 }

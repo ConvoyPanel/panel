@@ -26,6 +26,8 @@ class MonitorBackupJob implements ShouldQueue
 
     public int $timeout = 60;
 
+    private const LOG_LINES = 5000;
+
     public function retryUntil(): Carbon
     {
         return now()->addDay();
@@ -46,13 +48,21 @@ class MonitorBackupJob implements ShouldQueue
     {
         $task = $client->setServer($this->backup->server)->getStatus($this->upid);
 
+        // A long backup writes a progress line per percent, so the default
+        // 100 lines would stop short of the latest one, and of the ERROR line
+        // that ends a backup failing late.
+        $logs = $client->setServer($this->backup->server)->getLogsByTask($this->upid, limitLinesTo: self::LOG_LINES);
+
         if ($task->status === TaskStatus::RUNNING) {
+            $progress = $this->extractProgress($logs);
+            if ($progress !== null && $progress !== $this->backup->progress) {
+                $this->backup->update(['progress' => $progress]);
+            }
+
             $this->release(3);
 
             return;
         }
-
-        $logs = $client->setServer($this->backup->server)->getLogsByTask($this->upid);
 
         // get the filename of the backup (e.g. vzdump-qemu-101-2021_01_01-00_00_00.vma.zstd)
         $fileName = null;
@@ -88,6 +98,24 @@ class MonitorBackupJob implements ShouldQueue
                 'completed_at' => Carbon::now(),
             ]);
         }
+    }
+
+    /**
+     * The percent on the last progress line of the vzdump log, such as
+     * `INFO:  42% (13.4 GiB of 32.0 GiB) in 1m 5s, read: ...`.
+     *
+     * @param  iterable<object{text: string}>  $logs
+     */
+    private function extractProgress(iterable $logs): ?int
+    {
+        $progress = null;
+        foreach ($logs as $log) {
+            if (preg_match('/^INFO:\s+(\d{1,3})% \(/', $log->text, $matches)) {
+                $progress = min((int) $matches[1], 100);
+            }
+        }
+
+        return $progress;
     }
 
     /**

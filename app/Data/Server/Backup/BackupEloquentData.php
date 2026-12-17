@@ -30,6 +30,8 @@ class BackupEloquentData extends Data
         public ?string $errorMessage,
         public ?string $fileName,
         public ?int $size,
+        // Percent written so far, while it runs.
+        public ?int $progress,
         public ?CarbonImmutable $completedAt,
         public CarbonImmutable $createdAt,
     ) {}
@@ -58,6 +60,7 @@ class BackupEloquentData extends Data
                 : null,
             fileName: $backup->file_name,
             size: $backup->getRawOriginal('size') !== null ? (int) $backup->size : null,
+            progress: $backup->progress,
             completedAt: $backup->completed_at
                 ? CarbonImmutable::parse($backup->completed_at)
                 : null,

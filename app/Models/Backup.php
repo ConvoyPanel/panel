@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?CarbonImmutable $scheduled_for
  * @property ?string $file_name
  * @property ?int $size
+ * @property ?int $progress
  * @property ?BackupErrorCode $error_code
  * @property ?string $error_message
  * @property ?CarbonImmutable $completed_at
@@ -56,6 +57,7 @@ class Backup extends Model
         'scheduled_for' => 'nullable|date',
         'file_name' => 'nullable|string',
         'size' => 'nullable|numeric|min:0',
+        'progress' => 'nullable|integer|min:0|max:100',
         'completed_at' => 'nullable|date',
     ];
 
@@ -64,6 +66,7 @@ class Backup extends Model
         return [
             'completed_at' => 'datetime',
             'size' => 'integer',
+            'progress' => 'integer',
             'error_code' => BackupErrorCode::class,
             'trigger' => BackupTrigger::class,
             'scheduled_for' => 'immutable_datetime',

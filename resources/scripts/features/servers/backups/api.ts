@@ -47,6 +47,14 @@ export const backupQueries = {
                 }
             },
             placeholderData: keepPreviousData,
+            // While a backup is being written, check back for its progress
+            // and for it finishing.
+            refetchInterval: query =>
+                query.state.data?.items.some(
+                    backup => backup.completedAt === null
+                )
+                    ? 3000
+                    : false,
         }),
 }
 
