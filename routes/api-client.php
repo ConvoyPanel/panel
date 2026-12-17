@@ -163,6 +163,8 @@ Route::prefix('/servers/{server}')->middleware(
 
     Route::get('/statistics', Client\Servers\StatisticController::class);
     Route::get('/resources', Client\Servers\ResourceController::class);
+    Route::get('/host-keys', Client\Servers\HostKeyController::class)
+        ->name('servers.show.host-keys');
 
     Route::prefix('/backups')->group(function () {
         Route::get('/', [Client\Servers\BackupController::class, 'index'])

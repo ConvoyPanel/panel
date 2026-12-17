@@ -76,7 +76,7 @@ support, because a screen that cannot read its own state is not a usable grant.
 
 | Permission | Policy ability | Endpoints |
 | --- | --- | --- |
-| *(implicit, every sub-user)* | — | `GET /servers/{server}`, `/state`, `/deployment`, `/addresses`, `/resources` |
+| *(implicit, every sub-user)* | — | `GET /servers/{server}`, `/state`, `/deployment`, `/addresses`, `/resources`, `/host-keys` |
 | `activity.read` | `viewActivity` | `GET /audit-logs` |
 | `statistics.read` | `viewStatistics` | `GET /statistics` |
 | `power.start` | `sendPowerCommand` (`start`, `resume`) | `POST /power` |
@@ -117,7 +117,7 @@ neither half depends on the other still being there.
 
 #### Endpoints with no entry in issue #96
 
-`/firewall/**`, `/port-forwards/**`, `/statistics`, `/resources`, `/addresses`, `/audit-logs`, `/deployment`,
+`/firewall/**`, `/port-forwards/**`, `/statistics`, `/resources`, `/host-keys`, `/addresses`, `/audit-logs`, `/deployment`,
 `/settings/reinstall`, `/retry-installation`, `/settings/hardware/serial-console`,
 `/settings/hardware/display-console`, and ISO **unmount**. All are covered above.
 

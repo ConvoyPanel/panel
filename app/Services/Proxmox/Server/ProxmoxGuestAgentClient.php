@@ -158,8 +158,9 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
                 ->get('/api2/json/nodes/{node}/qemu/{server}/agent/file-read', ['file' => $file])
                 ->json();
 
-            // Proxmox returns content (potentially truncated)
-            return $this->getData($response)['result']['content'] ?? '';
+            // Unlike the other agent endpoints this is Proxmox's own object, `{content,
+            // truncated}`, not the agent's `result`. The content arrives decoded.
+            return $this->getData($response)['content'] ?? '';
         });
     }
 
@@ -309,7 +310,7 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
                 }
 
                 if (preg_match('/VM \d+ is not running/', $message)) {
-                    throw new GuestAgentUnavailableException('The server is not running. Please start the server to perform this action.', $e);
+                    throw new GuestAgentUnavailableException('The server is not running. Please start the server to perform this action.', $e, isServerStopped: true);
                 }
             }
 

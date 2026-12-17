@@ -1,3 +1,4 @@
+import HostKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/HostKeyController'
 import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -96,3 +97,45 @@ export const describeSSHKey = (
         comment: rest.length ? rest.join(' ') : null,
     }
 }
+
+export type ServerHostKeys = App.Data.Server.ServerHostKeysData
+export type ServerHostKey = App.Data.Server.ServerHostKeyData
+
+/**
+ * The guest's SSH host keys, read through its agent. A guest that can't be read still answers:
+ * `failure` says why, and the keys are the ones from the last read that worked.
+ */
+export const getServerHostKeys = async (
+    uuid: string
+): Promise<ServerHostKeys> => {
+    const { data } = await apiFetch<DataResponse<ServerHostKeys>>(
+        HostKeyController(uuid)
+    )
+
+    return data
+}
+
+export const serverHostKeyQueries = {
+    all: (uuid: string) => ['servers', uuid, 'host-keys'] as const,
+    detail: (uuid: string) =>
+        queryOptions({
+            queryKey: serverHostKeyQueries.all(uuid),
+            queryFn: () => getServerHostKeys(uuid),
+            // Each read is three file reads through Proxmox and the guest
+            // agent, and host keys change about never.
+            staleTime: 60_000,
+        }),
+}
+
+export const useServerHostKeys = (uuid: string) =>
+    useQuery(serverHostKeyQueries.detail(uuid))
+
+/**
+ * `known_hosts` lines for the keys: every address of the server in one comma-separated host
+ * field, so pasting them trusts the server before the first connection.
+ */
+export const knownHostsLines = (
+    addresses: string[],
+    keys: ServerHostKey[]
+): string =>
+    keys.map(key => `${addresses.join(',')} ${key.publicKey}`).join('\n')

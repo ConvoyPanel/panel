@@ -24,6 +24,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Revoke all other sessions.** The Sessions card on the security page has a Revoke other sessions button. After a
   password or passkey check, it signs out every device but the one you're using, including any signed in with
   "remember me", and is recorded in the audit log with the number of sessions it ended.
+- **See a server's SSH host key fingerprints.** The server's Security page has a Host keys card with the SHA256
+  fingerprint of each ED25519, ECDSA and RSA host key, read from inside the guest through the QEMU guest agent, and a
+  button that copies `known_hosts` lines for the server's addresses. The last keys read stay on the card while the
+  server is off, and are cleared when it is rebuilt or restored from a backup. Every sub-user can see them.
 
 ### Changed
 

@@ -49,6 +49,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?int $bandwidth_reset_day
  * @property ?int $vlan_tag
+ * @property ?list<string> $host_keys The guest's SSH host keys as its agent last reported them, one `<algorithm> <base64>` line each.
+ * @property ?CarbonImmutable $host_keys_fetched_at When they were read. Both are cleared when a rebuild or restore replaces the disk.
  * @property Node $node
  * @property ?NetworkInterface $networkInterface
  * @property ?ImageDefinition $imageDefinition
@@ -123,6 +125,8 @@ class Server extends Model
             'overage_penalty' => OveragePenaltyCast::class,
             'bandwidth_reset_day' => 'integer',
             'vlan_tag' => 'integer',
+            'host_keys' => 'array',
+            'host_keys_fetched_at' => 'immutable_datetime',
         ];
     }
 

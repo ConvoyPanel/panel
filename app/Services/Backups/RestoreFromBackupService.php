@@ -42,8 +42,11 @@ class RestoreFromBackupService
         }
 
         $this->connection->transaction(function () use ($server, $backup) {
+            // The restored disk has the host keys it had when the backup was taken.
             $server->update([
                 'lifecycle' => ServerLifecycle::RESTORING_BACKUP->value,
+                'host_keys' => null,
+                'host_keys_fetched_at' => null,
             ]);
 
             $upid = $this->proxmoxClient->setServer($server)->restore($backup);

@@ -46,7 +46,12 @@ class RebuildServerAction
             $this->onComplete($deployment),
         ]);
 
-        $deployment->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
+        // The new disk gets new host keys, so the old ones would only mislead.
+        $deployment->server->update([
+            'lifecycle' => ServerLifecycle::INSTALLING,
+            'host_keys' => null,
+            'host_keys_fetched_at' => null,
+        ]);
 
         Bus::chain($jobs)
             ->catch($this->onFail($deployment))
