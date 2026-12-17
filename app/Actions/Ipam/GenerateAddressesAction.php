@@ -92,11 +92,13 @@ class GenerateAddressesAction
         // Network / broadcast / gateway are materialized but auto-reserved so they're never allocated.
         $systemReserved = array_flip($addressBlock->systemReservedAddresses());
 
+        $prefixLength = $addressBlock->addressPrefixLength();
+
         return array_map(fn (string $ip) => [
             'address_block_id' => $addressBlock->id,
             'server_id' => null,
             'ip' => $ip,
-            'prefix_length' => $addressBlock->prefix_length_to,
+            'prefix_length' => $prefixLength,
             'state' => isset($systemReserved[$ip])
                 ? AddressState::Reserved->value
                 : AddressState::Available->value,

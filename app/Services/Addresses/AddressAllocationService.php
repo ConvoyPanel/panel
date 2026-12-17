@@ -178,7 +178,7 @@ class AddressAllocationService
                 [
                     $block->firstAllocatableAddress(), $prefix, $stride, $block->id, $prefix, $lastUnit,
                     $lastUnit, $reserved, $block->id, $stride,
-                    $block->id, $prefix, AddressState::Available->value,
+                    $block->id, $block->addressPrefixLength(), AddressState::Available->value,
                 ],
             );
 
@@ -212,7 +212,7 @@ class AddressAllocationService
             DB::insert(
                 'INSERT INTO addresses (address_block_id, ip, prefix_length, server_id, state, state_reason)
                  VALUES (?, ?::inet, ?, NULL, ?, ?) ON CONFLICT (address_block_id, ip) DO NOTHING',
-                [$block->id, $ip, $block->prefix_length_to, AddressState::Reserved->value, AddressStateReason::System->value],
+                [$block->id, $ip, $block->addressPrefixLength(), AddressState::Reserved->value, AddressStateReason::System->value],
             );
         }
     }

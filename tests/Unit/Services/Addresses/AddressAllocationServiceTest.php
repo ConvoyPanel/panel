@@ -196,6 +196,18 @@ it('mints fresh addresses from a sparse IPv4 block instead of pre-materializing 
         ->and($network->state_reason)->toBe(AddressStateReason::System);
 });
 
+it('mints single addresses with the block\'s own prefix, not /32 or /128', function (AddressVersion $version, string $baseIp, int $from) {
+    ['interface' => $interface] = interfaceWithSparseBlock($version, $baseIp, $from);
+
+    $allocated = $version === AddressVersion::IPv4 ? allocate($interface->id, 1, 0) : allocate($interface->id, 0, 1);
+
+    expect((int) $allocated->sole()->prefix_length)->toBe($from)
+        ->and(Address::query()->distinct()->pluck('prefix_length')->map(fn ($p) => (int) $p)->all())->toBe([$from]);
+})->with([
+    'IPv4' => [AddressVersion::IPv4, '10.0.0.0', 8],
+    'IPv6' => [AddressVersion::IPv6, '2001:db8::', 48],
+]);
+
 it('mints from a sparse IPv6 block without materializing the address space', function () {
     ['interface' => $interface, 'block' => $block] = interfaceWithSparseBlock(AddressVersion::IPv6, '2001:db8::', 48);
     expect($block->isSparse())->toBeTrue();

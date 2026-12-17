@@ -162,6 +162,10 @@ it('creates an SDN NAT network with a pool for it', function () {
         ->and($block->addresses()->where('state', AddressState::Available)->count())->toBe(253)
         ->and($block->addresses()->where('state', AddressState::Reserved)->orderBy('ip')->pluck('ip')->all())
         ->toBe(['10.98.0.0', '10.98.0.1', '10.98.0.255']);
+
+    // On the network's own prefix: a /32 with the gateway off-subnet is what
+    // Windows refuses, leaving the guest on DHCP.
+    expect($block->addresses()->distinct()->pluck('prefix_length')->map(fn ($p) => (int) $p)->all())->toBe([24]);
 });
 
 it('creates every address of a large NAT network', function () {

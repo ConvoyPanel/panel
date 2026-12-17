@@ -99,6 +99,20 @@ class AddressBlock extends Model
         return $this->version === AddressVersion::IPv4 ? 32 : 128;
     }
 
+    /**
+     * The prefix a guest configures with an address from this block.
+     *
+     * A block that hands out single addresses puts them on one shared segment, so the guest takes
+     * the segment's prefix: 10.10.0.2/24, not /32. Windows refuses a /32 whose gateway is off the
+     * subnet. A block that delegates sub-blocks gives each guest its whole unit.
+     */
+    public function addressPrefixLength(): int
+    {
+        return $this->prefix_length_to === $this->maxPrefixLength()
+            ? $this->prefix_length_from
+            : $this->prefix_length_to;
+    }
+
     /** Number of allocatable units = 2^(prefix_to - prefix_from). */
     public function allocatableHostBits(): int
     {
