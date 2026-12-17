@@ -720,8 +720,8 @@ const searchScene = buildIsoScene(K, ({ slab, extrude }) => {
     )
 })
 
-/** A warning sign lying flat, a mark raised on it and its light red. */
-const alertScene = buildIsoScene(K, ({ extrude, line }) => {
+/** A warning sign lying flat, a mark raised on it. */
+const alertScene = buildIsoScene(K, ({ extrude }) => {
     extrude(
         facing(
             32,
@@ -756,8 +756,6 @@ const alertScene = buildIsoScene(K, ({ extrude, line }) => {
         3
     )
     extrude(facing(32, 32, circle(0, -12, 5.5, 24)), 12, 3)
-    const [x, y] = facing(32, 32, [[0, -28]])[0]
-    light(line, [x, y, 6], 'var(--danger)')
 })
 
 /** A server with its light on, and a dashed one seated on it: the next. */
