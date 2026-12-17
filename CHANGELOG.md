@@ -15,6 +15,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **iOS zoomed into the page when the search box at the top of a picker took focus,** such as the owner picker on New
   server. Its text was 14px; it is now 16px on phones, like the other fields.
 - **A node's Network page pushed Create NAT network off the left edge of a phone screen.** The two buttons now wrap.
+- **Saving an image the server refused looked like nothing happened.** The image form had nowhere to show an error on
+  its hardware settings, so the fields greyed out, came back, and the form stayed open with no message. The error now
+  shows under Hardware. A refusal on a field the form doesn't show, such as the minimum cores, shows a toast.
+- **Form fields greyed out for a moment on every save,** which looked like an error when the save was fast. Fields now
+  keep their look and can't be changed until the save finishes, and the save button shows that it's in progress.
+  Saving an image also closes its form as soon as the server answers, and shows `Image updated`.
 
 ## v6.0.0-alpha.3
 

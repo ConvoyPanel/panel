@@ -55,7 +55,9 @@ const SelectForm = ({
                             // a `reset()` lands (e.g. while a query resolves)
                             // would otherwise stay stuck on the placeholder.
                             value={field.value ?? null}
-                            disabled={disabled || formState.isSubmitting}
+                            disabled={disabled}
+                            // Not disabled while saving: see InputForm.
+                            readOnly={formState.isSubmitting}
                         >
                             <FormControl>
                                 <SelectTrigger className='w-full'>

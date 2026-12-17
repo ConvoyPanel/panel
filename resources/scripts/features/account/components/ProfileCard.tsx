@@ -260,8 +260,8 @@ const ProfileCard = () => {
                                                 <Input
                                                     {...field}
                                                     autoComplete={'name'}
-                                                    disabled={
-                                                        !canChangeName ||
+                                                    disabled={!canChangeName}
+                                                    readOnly={
                                                         formState.isSubmitting
                                                     }
                                                 />

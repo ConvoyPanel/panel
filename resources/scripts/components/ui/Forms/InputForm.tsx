@@ -90,8 +90,8 @@ const InputForm = ({
                             <InputGroupInput
                                 {...props}
                                 {...field}
-                                disabled={
-                                    props.disabled || formState.isSubmitting
+                                readOnly={
+                                    props.readOnly || formState.isSubmitting
                                 }
                             />
                         </FormControl>
@@ -104,7 +104,11 @@ const InputForm = ({
                         <Input
                             {...props}
                             {...field}
-                            disabled={props.disabled || formState.isSubmitting}
+                            // Read-only, not disabled, while the form saves:
+                            // a disabled field turns grey, and on a fast save
+                            // that flashes like an error. FormButton shows
+                            // the save is in progress.
+                            readOnly={props.readOnly || formState.isSubmitting}
                         />
                     </FormControl>
                 )

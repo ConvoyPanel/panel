@@ -57,7 +57,7 @@ const PermissionPicker = ({ name }: Props) => {
                                     onCheckedChange={checked =>
                                         toggle(permission, checked === true)
                                     }
-                                    disabled={form.formState.isSubmitting}
+                                    readOnly={form.formState.isSubmitting}
                                 />
                                 <div
                                     className={

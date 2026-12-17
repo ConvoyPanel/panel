@@ -51,14 +51,14 @@ const SourceField = ({ name, label, groups }: Props) => (
                         <Input
                             {...field}
                             placeholder={'Anywhere'}
-                            disabled={formState.isSubmitting}
+                            readOnly={formState.isSubmitting}
                         />
                     ) : (
                         <InputGroup>
                             <InputGroupInput
                                 {...field}
                                 placeholder={'Anywhere'}
-                                disabled={formState.isSubmitting}
+                                readOnly={formState.isSubmitting}
                             />
                             <InputGroupAddon align={'inline-end'}>
                                 <DropdownMenu>

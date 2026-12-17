@@ -103,7 +103,14 @@ const ResourceComboboxForm = <T,>({
             render={({ field, formState }) => (
                 <FormItem>
                     <FormLabel>{label}</FormLabel>
-                    <Popover open={open} onOpenChange={setOpen}>
+                    <Popover
+                        open={open}
+                        // Not disabled while saving (see InputForm), but it
+                        // doesn't open either.
+                        onOpenChange={next =>
+                            setOpen(next && !formState.isSubmitting)
+                        }
+                    >
                         <FormControl>
                             <PopoverTrigger asChild>
                                 <Button
@@ -113,7 +120,6 @@ const ResourceComboboxForm = <T,>({
                                     aria-expanded={open}
                                     aria-controls={listId}
                                     aria-autocomplete={'list'}
-                                    disabled={formState.isSubmitting}
                                     // A field that opens a list, not a
                                     // button: the 36px field's height, padding
                                     // and weight, and no hover fill.

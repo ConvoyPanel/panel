@@ -195,15 +195,16 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                                     <FormLabel>
                                                         Events
                                                     </FormLabel>
+                                                    {/* Unchanged while saving,
+                                                        but not disabled: see
+                                                        InputForm. */}
                                                     <EventPicker
                                                         value={field.value}
                                                         onChange={value =>
+                                                            !formState.isSubmitting &&
                                                             field.onChange(
                                                                 value
                                                             )
-                                                        }
-                                                        disabled={
-                                                            formState.isSubmitting
                                                         }
                                                     />
                                                     <FormMessage />

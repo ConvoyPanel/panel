@@ -118,7 +118,7 @@ const PermissionPicker = () => {
                                     onCheckedChange={checked =>
                                         toggle(permission, checked === true)
                                     }
-                                    disabled={form.formState.isSubmitting}
+                                    readOnly={form.formState.isSubmitting}
                                 />
                                 <div
                                     className={'flex min-w-0 flex-col gap-0.5'}

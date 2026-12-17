@@ -57,7 +57,9 @@ const CheckboxForm = ({
                             // uncontrolled and ignore every later value.
                             checked={field.value ?? false}
                             onCheckedChange={field.onChange}
-                            disabled={disabled || formState.isSubmitting}
+                            disabled={disabled}
+                            // Not disabled while saving: see InputForm.
+                            readOnly={props.readOnly || formState.isSubmitting}
                         />
                     </FormControl>
                     <div className='flex min-w-0 flex-col gap-0.5'>

@@ -50,19 +50,23 @@ const TagsForm = ({
             name={name}
             render={({ field, formState }) => {
                 const tags: string[] = field.value ?? []
-                const isDisabled = disabled || formState.isSubmitting
+                const isDisabled = disabled
+                // Not disabled while saving (see InputForm), but the tags
+                // can't change either.
+                const isSaving = formState.isSubmitting
 
                 const commit = () => {
                     const tag = normalize(draft)
                     setDraft('')
 
-                    if (tag && !tags.includes(tag)) {
+                    if (tag && !tags.includes(tag) && !isSaving) {
                         field.onChange([...tags, tag])
                     }
                 }
 
-                const remove = (tag: string) =>
-                    field.onChange(tags.filter(t => t !== tag))
+                const remove = (tag: string) => {
+                    if (!isSaving) field.onChange(tags.filter(t => t !== tag))
+                }
 
                 const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
                     if ([',', ' ', 'Enter'].includes(event.key)) {
@@ -136,6 +140,7 @@ const TagsForm = ({
                                             : undefined
                                     }
                                     disabled={isDisabled}
+                                    readOnly={isSaving}
                                     onChange={e => setDraft(e.target.value)}
                                     onKeyDown={onKeyDown}
                                     onBlur={() => {

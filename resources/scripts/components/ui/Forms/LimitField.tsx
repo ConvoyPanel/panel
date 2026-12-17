@@ -102,8 +102,6 @@ const LimitFieldRow = ({
         )
     }
 
-    const isDisabled = disabled || isSubmitting
-
     return (
         <FormItem
             data-slot={'setting-row'}
@@ -117,11 +115,13 @@ const LimitFieldRow = ({
                 <FormMessage />
             </div>
             <div className={'flex shrink-0 items-center gap-3'}>
+                {/* Not disabled while saving: see InputForm. */}
                 <Switch
                     aria-label={label}
                     checked={!off}
                     onCheckedChange={setOn}
-                    disabled={isDisabled}
+                    disabled={disabled}
+                    readOnly={isSubmitting}
                 />
                 <InputGroup className={cn('w-[132px]', fieldClassName)}>
                     <FormControl>
@@ -149,7 +149,8 @@ const LimitFieldRow = ({
                                       type,
                                       value: field.value ?? '',
                                       onChange: field.onChange,
-                                      disabled: isDisabled,
+                                      disabled,
+                                      readOnly: isSubmitting,
                                   })}
                         />
                     </FormControl>

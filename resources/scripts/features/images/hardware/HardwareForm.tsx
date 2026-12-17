@@ -1,11 +1,12 @@
 import { useHardwareSchema } from '@/features/images/hardware/api'
 import { HardwareSchema, PveParameter } from '@/types/image.ts'
 import { IconPlus, IconX } from '@tabler/icons-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { FieldError } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
 import {
@@ -47,10 +48,23 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
     const form = useFormContext()
     const { data: schema, isLoading } = useHardwareSchema(nodeId)
     const [showAdvanced, setShowAdvanced] = useState(false)
+    const errorRef = useRef<HTMLDivElement>(null)
 
     const hardware: Record<string, unknown> = form.watch('hardware') ?? {}
     const defaults =
         schema?.defaults?.[ostype] ?? schema?.defaults?.['l26'] ?? {}
+    // The server refuses the overlay as a whole, so its message goes under
+    // the section rather than under one field.
+    const error = form.formState.errors.hardware as
+        | { message?: string }
+        | undefined
+
+    // Save is at the bottom of a long form, so the message could otherwise
+    // land out of sight.
+    useEffect(() => {
+        if (error?.message)
+            errorRef.current?.scrollIntoView({ block: 'nearest' })
+    }, [error?.message])
 
     const set = (key: string, value: unknown) => {
         const next = { ...hardware }
@@ -64,6 +78,7 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
         }
 
         form.setValue('hardware', next, { shouldDirty: true })
+        form.clearErrors('hardware')
     }
 
     const promoted = useMemo(
@@ -120,6 +135,8 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
                     removable
                 />
             ))}
+
+            <FieldError ref={errorRef} errors={[error]} />
 
             {showAdvanced ? (
                 <AddSetting

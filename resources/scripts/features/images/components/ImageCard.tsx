@@ -11,7 +11,7 @@ import ProvisionerPicker from '@/features/provisioners/components/ProvisionerPic
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup, ImageSource, ImageVersion } from '@/types/image.ts'
 import { ImageDefinition } from '@/types/image.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCpu } from '@tabler/icons-react'
 import { format } from 'date-fns'
@@ -101,7 +101,9 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     : values
             )
 
-            await mutate(data => {
+            // The refetch runs in the background. The response is the row
+            // already, so the form closes without waiting for it.
+            void mutate(data => {
                 if (!data) return data
 
                 return data.map(t =>
@@ -112,8 +114,22 @@ const ImageCard = ({ imageGroup, image }: Props) => {
             })
 
             setIsEditing(false)
+            toast.add({ title: 'Image updated', type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
+            // The form doesn't show the minimums, and the admin-only
+            // checkbox has no error line, so a refusal there needs the toast.
+            const shown = [
+                'name',
+                'description',
+                'ostype',
+                'hardware',
+                ...(ostype.startsWith('win') ? [] : ['provisioner_uuids']),
+            ]
+
+            if (
+                !handleFormErrors(e, form.setError) ||
+                hasFieldErrorsOutside(e, shown)
+            ) {
                 toast.add({
                     title: 'Couldn’t save the image.',
                     type: 'error',
