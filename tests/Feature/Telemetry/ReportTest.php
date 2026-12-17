@@ -160,9 +160,8 @@ it('counts audit events from when counting started in the first report', functio
 });
 
 it('reports which of the bundled OAuth providers are configured, never one an operator added', function () use ($build) {
+    oauthSettings(['github_enabled' => true, 'github_client_id' => 'abc', 'github_client_secret' => 'def']);
     config([
-        'oauth.providers.github.enabled' => true,
-        'services.github.client_id' => 'abc',
         'oauth.providers.acme-internal-sso' => ['enabled' => true, 'label' => 'Acme SSO'],
         'services.acme-internal-sso.client_id' => 'xyz',
     ]);

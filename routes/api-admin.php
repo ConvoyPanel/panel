@@ -671,6 +671,15 @@ Route::prefix('/settings')->group(function () {
     );
 
     Route::get(
+        '/oauth',
+        [Admin\Settings\OAuthSettingsController::class, 'show'],
+    );
+    Route::put(
+        '/oauth',
+        [Admin\Settings\OAuthSettingsController::class, 'update'],
+    );
+
+    Route::get(
         '/telemetry',
         [Admin\Settings\TelemetrySettingsController::class, 'show'],
     );

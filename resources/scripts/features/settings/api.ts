@@ -7,6 +7,7 @@ import AccountSettingsController from '@/wayfinder/actions/App/Http/Controllers/
 import AnchorSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/AnchorSettingsController'
 import BandwidthSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/BandwidthSettingsController'
 import MailSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/MailSettingsController'
+import OAuthSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/OAuthSettingsController'
 import PermissionSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/PermissionSettingsController'
 import TelemetrySettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/TelemetrySettingsController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -281,6 +282,91 @@ export const testMailSettings = async ({
             body: {
                 ...mailBody(payload, includePassword),
                 ...(recipient ? { recipient } : {}),
+            },
+        })
+    ).data
+
+// --- Single sign-on ---------------------------------------------------------
+
+export type OAuthSettings = App.Data.Admin.Settings.OAuthSettingsData
+export type OAuthProviderSettings =
+    App.Data.Admin.Settings.OAuthProviderSettingsData
+
+export const OAUTH_PROVIDERS = ['google', 'github', 'gitlab', 'oidc'] as const
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number]
+
+const oauthShowRoute = OAuthSettingsController.show['/api/admin/settings/oauth']
+const oauthUpdateRoute =
+    OAuthSettingsController.update['/api/admin/settings/oauth']
+
+const oauthProviderSchema = z.object({
+    enabled: z.boolean(),
+    clientId: z.string().trim(),
+    // Never filled from the server. Left alone, the stored secret stays.
+    clientSecret: z.string(),
+})
+
+export const oauthSettingsSchema = z.object({
+    registration: z.boolean(),
+    linkByVerifiedEmail: z.boolean(),
+    google: oauthProviderSchema,
+    github: oauthProviderSchema,
+    gitlab: oauthProviderSchema,
+    oidc: oauthProviderSchema,
+    oidcLabel: z.string().trim().max(40),
+    oidcBaseUrl: z.string().trim(),
+    oidcScopes: z.string().trim(),
+    oidcAuthUrl: z.string().trim(),
+    oidcTokenUrl: z.string().trim(),
+    oidcUserinfoUrl: z.string().trim(),
+})
+
+export type OAuthSettingsForm = z.infer<typeof oauthSettingsSchema>
+
+export const oauthSettingsQuery = () =>
+    queryOptions({
+        queryKey: [...settingsQueries.all(), 'oauth'] as const,
+        queryFn: async () =>
+            (await apiFetch<DataResponse<OAuthSettings>>(oauthShowRoute()))
+                .data,
+    })
+
+export const useOAuthSettings = () => useQuery(oauthSettingsQuery())
+
+/** `secretsTouched` lists the providers whose secret field was edited; only those are sent. */
+export const updateOAuthSettings = async ({
+    payload,
+    secretsTouched,
+}: {
+    payload: OAuthSettingsForm
+    secretsTouched: OAuthProvider[]
+}): Promise<OAuthSettings> =>
+    (
+        await apiFetch<DataResponse<OAuthSettings>>(oauthUpdateRoute(), {
+            body: {
+                registration: payload.registration,
+                link_by_verified_email: payload.linkByVerifiedEmail,
+                providers: Object.fromEntries(
+                    OAUTH_PROVIDERS.map(provider => [
+                        provider,
+                        {
+                            enabled: payload[provider].enabled,
+                            client_id: payload[provider].clientId,
+                            ...(secretsTouched.includes(provider)
+                                ? {
+                                      client_secret:
+                                          payload[provider].clientSecret,
+                                  }
+                                : {}),
+                        },
+                    ])
+                ),
+                oidc_label: payload.oidcLabel,
+                oidc_base_url: payload.oidcBaseUrl,
+                oidc_scopes: payload.oidcScopes,
+                oidc_auth_url: payload.oidcAuthUrl,
+                oidc_token_url: payload.oidcTokenUrl,
+                oidc_userinfo_url: payload.oidcUserinfoUrl,
             },
         })
     ).data

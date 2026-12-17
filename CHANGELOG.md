@@ -9,6 +9,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Set up single sign-on in the panel.** Settings → Single sign-on turns Google, GitHub, GitLab and OpenID Connect
+  sign-in on and off, holds their client IDs and secrets, and shows the redirect URI for each. It also has the
+  account matching and account creation switches. An upgrade copies what `OAUTH_*` set, once; after that the
+  environment isn't read for these providers.
 - **Port forwards on the Application API.** `GET`, `POST`, `PUT` and `DELETE /servers/{server}/port-forwards`, so a
   billing system can open ports for a server on a NAT network.
 - **Move a server to another bridge or VLAN.** Build & limits has a Network card. Saving moves the server's NIC. The

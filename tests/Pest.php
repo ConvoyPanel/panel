@@ -11,6 +11,7 @@ use App\Models\Server;
 use App\Models\ServerSubuser;
 use App\Models\User;
 use App\Services\Servers\ServerCreationService;
+use App\Settings\OAuthSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -338,4 +339,21 @@ function installableImage(): ImageDefinition
     ]);
 
     return $definition;
+}
+
+/**
+ * Sets sign-in settings the way Settings → Single sign-on would. They are the only source for
+ * the bundled providers, so tests set them here rather than through config().
+ *
+ * @param  array<string, mixed>  $values  OAuthSettings properties
+ */
+function oauthSettings(array $values): void
+{
+    $settings = app(OAuthSettings::class);
+
+    foreach ($values as $property => $value) {
+        $settings->{$property} = $value;
+    }
+
+    $settings->save();
 }

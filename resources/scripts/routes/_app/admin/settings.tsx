@@ -4,6 +4,7 @@ import {
     IconAnchor,
     IconChartBar,
     IconGauge,
+    IconKey,
     IconMail,
     IconRefresh,
     IconUserCog,
@@ -48,6 +49,11 @@ const nav: SidebarNav = {
                     icon: IconUsersGroup,
                     label: 'Sharing',
                     path: '/admin/settings/permissions',
+                },
+                {
+                    icon: IconKey,
+                    label: 'Single sign-on',
+                    path: '/admin/settings/sign-in',
                 },
                 {
                     icon: IconMail,

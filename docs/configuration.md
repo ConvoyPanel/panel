@@ -178,26 +178,29 @@ Minted via `POST /api/application/users/{user}/generate-sso-token`.
 
 ## OAuth / OIDC (optional)
 
-Convoy acts as the Relying Party — see `config/oauth.php`. A provider appears on
-the login screen only when its `*_ENABLED` flag is true **and** its client id and
-secret are both set.
+Sign-in with Google, GitHub, GitLab and a generic OpenID Connect provider is set
+up in **Settings → Single sign-on**, which shows the redirect URI to register
+with each provider. A provider appears on the login screen once it's turned on
+there with a client ID and secret.
+
+The `OAUTH_*` variables below are read once, when an upgrade creates those
+settings, so a panel that configured sign-in in `.env` keeps it. After that
+they're ignored; change sign-in on the settings page.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `OAUTH_REGISTRATION` | `false` | Auto-create a non-admin user for an identity matching no existing account. |
 | `OAUTH_LINK_BY_VERIFIED_EMAIL` | `true` | Link a provider identity to an existing account by verified email. |
 
-Per provider — `GOOGLE`, `GITHUB`, `GITLAB`:
+Per provider — `GOOGLE`, `GITHUB`, `GITLAB`, `OIDC`:
 
 - `OAUTH_<PROVIDER>_ENABLED` (default `false`)
 - `OAUTH_<PROVIDER>_CLIENT_ID`
 - `OAUTH_<PROVIDER>_CLIENT_SECRET`
-- `OAUTH_<PROVIDER>_REDIRECT_URI` (default `/api/auth/oauth/<provider>/callback`)
 
-Generic OpenID Connect works against any standards-compliant IdP (Keycloak,
-Authentik, Okta). Set `OAUTH_OIDC_BASE_URL` to the issuer and the endpoints are
-read from its `/.well-known/openid-configuration`; `OAUTH_OIDC_AUTH_URL`,
-`OAUTH_OIDC_TOKEN_URL` and `OAUTH_OIDC_USERINFO_URL` only need setting when
-discovery is non-standard. `OAUTH_OIDC_LABEL` (default `OpenID Connect`) is the
-login-button text and `OAUTH_OIDC_SCOPES` (default `profile,email`) is a comma
-list; `openid` is always requested.
+`OAUTH_<PROVIDER>_REDIRECT_URI` (default `/api/auth/oauth/<provider>/callback`)
+is still read from the environment. For OpenID Connect, `OAUTH_OIDC_BASE_URL`,
+`OAUTH_OIDC_LABEL`, `OAUTH_OIDC_SCOPES`, `OAUTH_OIDC_AUTH_URL`,
+`OAUTH_OIDC_TOKEN_URL` and `OAUTH_OIDC_USERINFO_URL` are imported the same way.
+
+A provider added to `config/oauth.php` by hand is still configured there.

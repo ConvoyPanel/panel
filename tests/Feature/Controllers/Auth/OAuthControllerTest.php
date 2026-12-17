@@ -6,14 +6,13 @@ use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
-/** Enable a provider the way an operator would (config/oauth.php flag + config/services.php creds). */
+/** Enable a provider the way an operator would, on Settings → Single sign-on. */
 function enableProvider(string $provider = 'google'): void
 {
-    config([
-        "oauth.providers.{$provider}.enabled" => true,
-        "oauth.providers.{$provider}.label" => ucfirst($provider),
-        "services.{$provider}.client_id" => 'client-id',
-        "services.{$provider}.client_secret" => 'client-secret',
+    oauthSettings([
+        "{$provider}_enabled" => true,
+        "{$provider}_client_id" => 'client-id',
+        "{$provider}_client_secret" => 'client-secret',
     ]);
 }
 
@@ -89,7 +88,7 @@ it('logs in through an existing connection', function () {
 
 it('links to an existing user by verified email on first sign-in', function () {
     enableProvider();
-    config(['oauth.link_by_verified_email' => true]);
+    oauthSettings(['link_by_verified_email' => true]);
     $user = User::factory()->create(['email' => 'jane@example.com']);
 
     fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: true));
@@ -106,7 +105,7 @@ it('links to an existing user by verified email on first sign-in', function () {
 
 it('does not link by email when the provider email is unverified', function () {
     enableProvider();
-    config(['oauth.link_by_verified_email' => true, 'oauth.registration' => false]);
+    oauthSettings(['link_by_verified_email' => true, 'registration' => false]);
     User::factory()->create(['email' => 'jane@example.com']);
 
     fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: false));
@@ -118,7 +117,7 @@ it('does not link by email when the provider email is unverified', function () {
 
 it('refuses an unknown identity when registration is disabled', function () {
     enableProvider();
-    config(['oauth.registration' => false, 'oauth.link_by_verified_email' => true]);
+    oauthSettings(['registration' => false, 'link_by_verified_email' => true]);
 
     fakeSocialiteCallback(socialiteUser(email: 'nobody@example.com'));
 
@@ -130,7 +129,7 @@ it('refuses an unknown identity when registration is disabled', function () {
 
 it('provisions a new non-admin user when registration is enabled', function () {
     enableProvider();
-    config(['oauth.registration' => true]);
+    oauthSettings(['registration' => true]);
 
     fakeSocialiteCallback(socialiteUser(email: 'new@example.com', verified: true));
 
@@ -151,7 +150,7 @@ it('provisions a new non-admin user when registration is enabled', function () {
 
 it('does not provision from an unverified email even with registration on', function () {
     enableProvider();
-    config(['oauth.registration' => true]);
+    oauthSettings(['registration' => true]);
 
     fakeSocialiteCallback(socialiteUser(email: 'spoof@example.com', verified: false));
 
@@ -209,7 +208,7 @@ it('conflicts when linking an identity already owned by another user', function 
 
 it('links by verified email whatever case the provider sends it in', function () {
     enableProvider();
-    config(['oauth.link_by_verified_email' => true]);
+    oauthSettings(['link_by_verified_email' => true]);
     $user = User::factory()->create(['email' => 'jane@example.com']);
 
     fakeSocialiteCallback(socialiteUser(email: 'Jane@Example.com', verified: true));

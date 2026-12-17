@@ -583,6 +583,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'sent a test email',
         detail: p => pick(p, 'host'),
     },
+    'admin.settings.oauth-updated': {
+        verb: 'changed the single sign-on settings',
+        detail: p => changedFields(p),
+    },
     'admin.settings.permissions-updated': {
         verb: 'updated the sharing settings',
         detail: () => null,

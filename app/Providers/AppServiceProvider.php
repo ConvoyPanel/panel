@@ -9,6 +9,8 @@ use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
 use App\Models\Server;
 use App\Models\SessionRecord;
+use App\Services\Auth\OAuthAuthenticationService;
+use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -71,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
         $this->bootRateLimits();
         $this->bootOidc();
         $this->bootMail();
+        $this->bootOAuth();
     }
 
     /**
@@ -96,6 +99,22 @@ class AppServiceProvider extends ServiceProvider
                 $this->app->make(MailConfigurator::class)->apply();
             } catch (\Throwable) {
                 // Environment stays in charge.
+            }
+        });
+    }
+
+    /**
+     * Sign-in providers come from Settings → Single sign-on. They are applied when the service
+     * that lists and checks them is resolved, which the sign-in routes do before building a
+     * Socialite driver, so nothing else pays for the read.
+     */
+    public function bootOAuth(): void
+    {
+        $this->app->afterResolving(OAuthAuthenticationService::class, function () {
+            try {
+                $this->app->make(OAuthConfigurator::class)->apply();
+            } catch (\Throwable) {
+                // Before the settings exist (a fresh install mid-migrate) config/oauth.php stands.
             }
         });
     }
