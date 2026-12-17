@@ -378,3 +378,19 @@ it('closes a node to new servers and sets its vCPU overallocation', function () 
         ->assertJsonPath('data.isAcceptingServers', false)
         ->assertJsonPath('data.cpuOverallocate', null);
 });
+
+it('sets the nameservers servers built on the node get', function () {
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['nameservers' => ['9.9.9.9', '2620:fe::fe']]))
+        ->assertOk()
+        ->assertJsonPath('data.nameservers', ['9.9.9.9', '2620:fe::fe']);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['nameservers' => ['resolver.example']]))
+        ->assertJsonValidationErrorFor('nameservers.0');
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['nameservers' => null]))
+        ->assertOk()
+        ->assertJsonPath('data.nameservers', null);
+});

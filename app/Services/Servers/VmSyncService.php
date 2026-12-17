@@ -18,10 +18,14 @@ readonly class VmSyncService
     ) {}
 
     /**
+     * Brings the guest's config in line with the server. $freshGuest is for a guest just built
+     * from an image, which also gets its pool's or node's default nameservers; on a built
+     * server they are the customer's to change and are left alone.
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(Server $server, ?callable $onProgress = null): void
+    public function handle(Server $server, ?callable $onProgress = null, bool $freshGuest = false): void
     {
         if ($onProgress === null) {
             $onProgress = fn () => null;
@@ -37,10 +41,33 @@ readonly class VmSyncService
         $this->allocationService->syncDisks($server);
 
         $this->cloudinitService->setHostname($server, $server->hostname);
+
+        if ($freshGuest) {
+            $this->applyDefaultNameservers($server);
+        }
         $onProgress();
 
         $this->networkService->syncSettings($server);
         $onProgress();
+    }
+
+    /**
+     * Gives a guest just built from an image the nameservers its pool or node sets. With none
+     * set, the image's own setting stays, and without one Proxmox hands out the node's resolvers.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function applyDefaultNameservers(Server $server): void
+    {
+        $nameservers = $this->cloudinitService->defaultNameservers(
+            $server,
+            $this->networkService->getPrimaryAddresses($server),
+        );
+
+        if ($nameservers !== []) {
+            $this->cloudinitService->setNameservers($server, $nameservers);
+        }
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\IpConfigData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Exceptions\Proxmox\RequestException;
@@ -58,6 +59,26 @@ class CloudinitService
         $nameservers = collect($this->configClient->setServer($server)->getConfig())->where('key', '=', 'nameserver')->first();
 
         return $nameservers ? explode(' ', $nameservers['value']) : [];
+    }
+
+    /**
+     * The nameservers a server is built with: those of the pool its primary address comes from
+     * (IPv4 first), else its node's. Empty when neither sets any, which leaves Proxmox to give
+     * the guest the node's own resolvers.
+     *
+     * @return list<string>
+     */
+    public function defaultNameservers(Server $server, PrimaryAddressesData $primary): array
+    {
+        foreach ([$primary->ipv4, $primary->ipv6] as $address) {
+            $pool = $address?->addressBlock?->addressBlockGroup;
+
+            if ($pool !== null && ! empty($pool->nameservers)) {
+                return array_values($pool->nameservers);
+            }
+        }
+
+        return array_values($server->node->nameservers ?? []);
     }
 
     public function setNameservers(Server $server, array $nameservers): void

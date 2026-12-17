@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Default nameservers for new servers.** A pool and a node can each set up to 3 nameservers. A server is built with
+  those of the pool its first address comes from, or else its node's. With neither, Proxmox gives the guest the
+  node's own resolvers, as before. Also `nameservers` on the pool and node update endpoints.
 - **Move a server's disk to another storage on its node.** Disks has Move on every disk, the primary one included.
   Proxmox copies the disk while the server runs and removes the old volume once the copy has finished. The disk
   shows where it's going until then. A resize or a migration waits for the move. Also

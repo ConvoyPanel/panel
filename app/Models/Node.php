@@ -22,6 +22,7 @@ use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
 /**
+ * @property ?list<string> $nameservers For servers built here whose pool sets none.
  * @property int $id
  * @property list<string> $tags
  * @property string $display_name
@@ -111,6 +112,9 @@ class Node extends Model
         'cpu_overallocate' => 'sometimes|nullable|integer|min:0|max:10000',
         // Off, nothing new is created on the node or moved to it.
         'is_accepting_servers' => 'sometimes|boolean',
+        // What a server built here resolves with when its pool sets none. resolv.conf reads 3.
+        'nameservers' => 'sometimes|nullable|array|max:3',
+        'nameservers.*' => 'ip',
         // 'network' => ['required', 'string', 'max:191', 'regex:/^\S*$/u'],
         // The agent installed on this host. Every column is nullable and stays
         // that way: a node upgraded from v4 has no agent at all, and inventing
@@ -153,6 +157,7 @@ class Node extends Model
             'memory' => 'integer',
             'is_accepting_servers' => 'boolean',
             'cpu_overallocate' => 'integer',
+            'nameservers' => 'array',
             'overage_penalty' => OveragePenaltyCast::class,
             'status' => NodeStatus::class,
             'status_code' => ConnectionErrorCode::class,

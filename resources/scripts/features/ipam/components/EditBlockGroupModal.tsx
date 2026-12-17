@@ -7,6 +7,7 @@ import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
+import { formatNameservers } from '@/utils/nameservers.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -43,6 +44,7 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
         defaultValues: {
             name: '',
             description: '',
+            nameservers: '',
         },
     })
 
@@ -52,6 +54,7 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
         form.reset({
             name: blockGroup.name,
             description: blockGroup.description || '',
+            nameservers: formatNameservers(blockGroup.nameservers),
         })
     }, [blockGroup])
 
@@ -103,6 +106,15 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
                                 <TextareaForm
                                     name={'description'}
                                     label={'Description'}
+                                />
+                                <InputForm
+                                    name={'nameservers'}
+                                    label={'Nameservers'}
+                                    placeholder={'1.1.1.1 1.0.0.1'}
+                                    className={'font-mono'}
+                                    description={
+                                        'For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.'
+                                    }
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>

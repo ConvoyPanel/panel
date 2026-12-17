@@ -67,6 +67,12 @@ class NodeData extends Data
         public int $cpuAllocated,
         /** Off while the node is being drained: nothing new is created on it or moved to it. */
         public bool $isAcceptingServers,
+        /**
+         * Nameservers for servers built here whose pool sets none; null leaves the node's own.
+         *
+         * @var list<string>|null
+         */
+        public ?array $nameservers,
         public ?int $relayId,
         /**
          * The agent installed on this host, or null where none is. Every
@@ -132,6 +138,7 @@ class NodeData extends Data
             cpuOverallocate: $node->cpu_overallocate,
             cpuAllocated: (int) ($node->cpu_allocated ?? 0),
             isAcceptingServers: $node->is_accepting_servers ?? true,
+            nameservers: $node->nameservers ?: null,
             relayId: $node->relay_id,
             agentCompatibility: $node->hasAnchor() ? $node->anchorCompatibility() : null,
             agentVersion: $node->agent_version,

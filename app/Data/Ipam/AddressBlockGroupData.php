@@ -22,6 +22,13 @@ class AddressBlockGroupData extends Data
          * to that network alone, and its blocks can't change.
          */
         public ?NatNetworkRefData $natNetwork,
+        /**
+         * Nameservers for servers whose first address comes from this pool; null leaves it
+         * to the node.
+         *
+         * @var list<string>|null
+         */
+        public ?array $nameservers = null,
     ) {}
 
     public static function fromModel(AddressBlockGroup $group): self
@@ -36,6 +43,7 @@ class AddressBlockGroupData extends Data
             natNetwork: $group->belongsToNatNetwork()
                 ? NatNetworkRefData::fromInterface($group->loadMissing('natNetwork.node')->natNetwork)
                 : null,
+            nameservers: $group->nameservers ?: null,
         );
     }
 }

@@ -18,6 +18,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property string $name
  * @property ?string $description
  * @property ?int $nat_network_id
+ * @property ?list<string> $nameservers For servers whose first address comes from this pool.
  * @property ?NetworkInterface $natNetwork
  * @property Collection<int, AddressBlock> $addressBlocks
  */
@@ -32,7 +33,17 @@ class AddressBlockGroup extends Model
     public static array $validationRules = [
         'name' => 'required|string|max:40',
         'description' => 'nullable|string|max:191',
+        // What a server whose first address comes from this pool resolves with.
+        'nameservers' => 'sometimes|nullable|array|max:3',
+        'nameservers.*' => 'ip',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'nameservers' => 'array',
+        ];
+    }
 
     /**
      * Gets the nodes that this address block group is connected to via network interfaces.

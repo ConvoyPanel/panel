@@ -50,7 +50,8 @@ class ConfigureVmJob implements ShouldQueue
     public function handle(VmSyncService $service): void
     {
         $this->step->run(
-            fn () => $service->handle($this->step->deployment->server),
+            // Only a build queues this step, so the guest is always fresh from its image.
+            fn () => $service->handle($this->step->deployment->server, freshGuest: true),
         );
     }
 }

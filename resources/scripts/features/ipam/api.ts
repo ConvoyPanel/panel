@@ -12,6 +12,7 @@ import {
     type QueryBuilderParams,
     withQueryBuilderParams,
 } from '@/utils/http.ts'
+import { parseNameservers } from '@/utils/nameservers.ts'
 import AddressBlockGroupController from '@/wayfinder/actions/App/Http/Controllers/Admin/AddressBlockGroupController'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -34,6 +35,16 @@ export type ServerInclude = 'node'
 export const addressBlockGroupSchema = z.object({
     name: z.string().min(1).max(40),
     description: z.string().max(191),
+    // Spaces or commas between them; blank leaves it to the node.
+    nameservers: z.string(),
+})
+
+const blockGroupBody = ({
+    nameservers,
+    ...rest
+}: z.infer<typeof addressBlockGroupSchema>) => ({
+    ...rest,
+    nameservers: parseNameservers(nameservers),
 })
 
 // AddressBlockGroupController is served under both the panel (`/api/admin`) and
@@ -196,8 +207,11 @@ export const createAddressBlockGroup = async (
     payload: z.infer<typeof addressBlockGroupSchema>
 ) =>
     rawDataToAddressBlockGroup(
-        (await apiFetch<DataResponse<unknown>>(storeRoute(), { body: payload }))
-            .data
+        (
+            await apiFetch<DataResponse<unknown>>(storeRoute(), {
+                body: blockGroupBody(payload),
+            })
+        ).data
     )
 
 export const updateAddressBlockGroup = async (
@@ -207,7 +221,7 @@ export const updateAddressBlockGroup = async (
     rawDataToAddressBlockGroup(
         (
             await apiFetch<DataResponse<unknown>>(updateRoute(id), {
-                body: params,
+                body: blockGroupBody(params),
             })
         ).data
     )

@@ -40,6 +40,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
         defaultValues: {
             name: '',
             description: '',
+            nameservers: '',
         },
     })
 
@@ -98,6 +99,15 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                                 <TextareaForm
                                     name={'description'}
                                     label={'Description'}
+                                />
+                                <InputForm
+                                    name={'nameservers'}
+                                    label={'Nameservers'}
+                                    placeholder={'1.1.1.1 1.0.0.1'}
+                                    className={'font-mono'}
+                                    description={
+                                        'For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.'
+                                    }
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>

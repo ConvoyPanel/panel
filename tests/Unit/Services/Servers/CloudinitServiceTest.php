@@ -1,10 +1,12 @@
 <?php
 
+use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\CloudinitConfigData;
 use App\Data\Server\Proxmox\Config\IpConfigData;
 use App\Exceptions\Http\Server\ConfigModifiedException;
 use App\Models\Address;
 use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Services\Servers\CloudinitService;
 use Illuminate\Support\Facades\Http;
 
@@ -118,4 +120,22 @@ it('threads the config digest through setIpConfig and surfaces a mismatch as a 4
 
     expect(fn () => app(CloudinitService::class)->setIpConfig($server, null, null))
         ->toThrow(ConfigModifiedException::class);
+});
+
+it('takes the default nameservers from the pool of the primary address, then the node', function () {
+    [, $node, $server] = createServerModel();
+    $pool = AddressBlockGroup::factory()->create();
+    $block = AddressBlock::factory()->create(['address_block_group_id' => $pool->id]);
+    $address = Address::factory()->create(['address_block_id' => $block->id]);
+    $primary = new PrimaryAddressesData(ipv4: $address, ipv6: null);
+    $service = app(CloudinitService::class);
+
+    expect($service->defaultNameservers($server, $primary))->toBe([]);
+
+    $node->update(['nameservers' => ['9.9.9.9']]);
+    expect($service->defaultNameservers($server->refresh(), $primary))->toBe(['9.9.9.9']);
+
+    $pool->update(['nameservers' => ['1.1.1.1', '1.0.0.1']]);
+    expect($service->defaultNameservers($server, new PrimaryAddressesData(ipv4: $address->fresh(), ipv6: null)))
+        ->toBe(['1.1.1.1', '1.0.0.1']);
 });

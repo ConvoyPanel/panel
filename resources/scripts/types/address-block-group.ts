@@ -13,6 +13,8 @@ export interface AddressBlockGroup {
      * that network alone, and its blocks' ranges can't change.
      */
     natNetwork: NatNetworkRef | null
+    /** For servers whose first address comes from this pool. Null leaves it to the node. */
+    nameservers: string[] | null
 }
 
 export interface NatNetworkRef {

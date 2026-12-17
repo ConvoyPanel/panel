@@ -8,6 +8,7 @@ import {
     type QueryBuilderParams,
     withQueryBuilderParams,
 } from '@/utils/http.ts'
+import { parseNameservers } from '@/utils/nameservers.ts'
 import { hostname } from '@/utils/validation.ts'
 import ClusterController from '@/wayfinder/actions/App/Http/Controllers/Admin/ClusterController'
 import NodeConnectionTestController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeConnectionTestController'
@@ -68,6 +69,8 @@ export const nodeSchema = z.object({
         z.coerce.number().int().min(0, 'Invalid').nullable()
     ),
     isAcceptingServers: z.boolean(),
+    // Spaces or commas between them; blank is none.
+    nameservers: z.string(),
 })
 
 // NodeController is served under both the panel (`/api/admin`) and Application
@@ -199,6 +202,7 @@ export const updateNode = async (
         memoryOverallocate,
         cpuOverallocate,
         isAcceptingServers,
+        nameservers,
     } = payload
 
     const body: Record<string, unknown> = {
@@ -214,6 +218,7 @@ export const updateNode = async (
         memory_overallocate: memoryOverallocate,
         cpu_overallocate: cpuOverallocate,
         is_accepting_servers: isAcceptingServers,
+        nameservers: parseNameservers(nameservers),
         // Always sent: null is meaningful here (it clears the override back to
         // "inherit").
         overage_penalty: overagePenaltyPayload(payload),

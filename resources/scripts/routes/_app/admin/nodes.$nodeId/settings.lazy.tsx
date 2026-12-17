@@ -15,6 +15,7 @@ import VmidSection from '@/features/nodes/components/sections/VmidSection.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Node } from '@/types/node.ts'
 import { handleFormErrors } from '@/utils/http.ts'
+import { formatNameservers } from '@/utils/nameservers.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -26,7 +27,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import FormToolbar from '@/components/ui/FormToolbar'
-import { SwitchRow } from '@/components/ui/Forms'
+import { InputForm, SwitchRow } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -49,6 +50,7 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         cpuOverallocate:
             node.cpuOverallocate === null ? '' : String(node.cpuOverallocate),
         isAcceptingServers: node.isAcceptingServers,
+        nameservers: formatNameservers(node.nameservers),
         ...overagePenaltyDefaults(node.overagePenalty),
     }) as unknown as z.input<typeof nodeUpdateSchema>
 
@@ -177,6 +179,17 @@ const NodeSettings = () => {
                                     label={'Take new servers'}
                                     description={
                                         'Off, no server is created on this node or migrated to it. Its servers keep running, and guests already on it can still be imported.'
+                                    }
+                                />
+                            </CardContent>
+                            <CardContent className={'border-t'}>
+                                <InputForm
+                                    name={'nameservers'}
+                                    label={'Nameservers'}
+                                    placeholder={'1.1.1.1 1.0.0.1'}
+                                    className={'font-mono'}
+                                    description={
+                                        'For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers.'
                                     }
                                 />
                             </CardContent>

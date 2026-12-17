@@ -91,3 +91,17 @@ it('detaches a pool from one bridge and leaves the node\'s other bridges on it',
 
     expect($pool->networkInterfaces()->pluck('network_interfaces.id')->all())->toBe([$elsewhere->id]);
 });
+
+it('sets the nameservers a pool\'s servers get', function () {
+    $group = AddressBlockGroup::factory()->create();
+
+    $this->actingAs(admin())->putJson("/api/admin/address-block-groups/{$group->id}", [
+        'name' => $group->name,
+        'nameservers' => ['1.1.1.1', '1.0.0.1'],
+    ])->assertOk()->assertJsonPath('data.nameservers', ['1.1.1.1', '1.0.0.1']);
+
+    $this->actingAs(admin())->putJson("/api/admin/address-block-groups/{$group->id}", [
+        'name' => $group->name,
+        'nameservers' => ['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4'],
+    ])->assertJsonValidationErrorFor('nameservers');
+});

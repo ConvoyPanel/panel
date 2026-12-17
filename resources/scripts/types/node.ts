@@ -23,6 +23,8 @@ export interface Node {
     cpuAllocated: number
     /** Off while the node is being drained: no new server is created on it or moved to it. */
     isAcceptingServers: boolean
+    /** For servers built here whose pool sets none. Null leaves the node's own resolvers. */
+    nameservers: string[] | null
     /** The relay console sessions to this node go through, if any. */
     relayId: number | null
     /** Anchor on the node, which carries every Proxmox API call. Null without one. */
