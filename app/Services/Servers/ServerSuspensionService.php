@@ -32,7 +32,7 @@ class ServerSuspensionService
 
         $previous = $server->suspended_at;
 
-        $wasWithOwner = $server->is_suspended_with_owner;
+        $wasWithOwner = (bool) $server->is_suspended_with_owner;
 
         // Lifted by hand or with the account, a server is no longer suspended for its owner.
         $server->update([

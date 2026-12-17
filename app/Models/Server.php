@@ -75,6 +75,11 @@ class Server extends Model
         'created_at',
     ];
 
+    /** The column default, so a server made in this request reads it before a refresh. */
+    protected $attributes = [
+        'is_suspended_with_owner' => false,
+    ];
+
     public static array $validationRules = [
         'name' => 'required|string|min:1|max:40',
         'external_id' => 'sometimes|nullable|string|max:191|unique:servers,external_id',
