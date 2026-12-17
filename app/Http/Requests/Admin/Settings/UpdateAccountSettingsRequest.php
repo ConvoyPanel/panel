@@ -18,6 +18,7 @@ class UpdateAccountSettingsRequest extends BaseApiRequest
             'allow_avatar_change' => 'required|boolean',
             'allow_password_reset' => 'required|boolean',
             'send_server_ready_email' => 'required|boolean',
+            'reveal_staff_identity' => 'required|boolean',
         ];
     }
 }

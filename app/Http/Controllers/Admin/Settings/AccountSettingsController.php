@@ -8,17 +8,19 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Settings\UpdateAccountSettingsRequest;
 use App\Services\Users\AccountPolicyResolver;
 use App\Settings\AccountSettings;
+use App\Settings\AuditSettings;
 
 class AccountSettingsController
 {
-    public function show(AccountSettings $settings, AccountPolicyResolver $resolver): AccountSettingsData
+    public function show(AccountSettings $settings, AuditSettings $audit, AccountPolicyResolver $resolver): AccountSettingsData
     {
-        return $this->present($settings, $resolver);
+        return $this->present($settings, $audit, $resolver);
     }
 
     public function update(
         UpdateAccountSettingsRequest $request,
         AccountSettings $settings,
+        AuditSettings $audit,
         AccountPolicyResolver $resolver,
     ): AccountSettingsData {
         $settings->allow_name_change = $request->boolean('allow_name_change');
@@ -30,6 +32,9 @@ class AccountSettingsController
 
         $settings->save();
 
+        $audit->reveal_staff_identity = $request->boolean('reveal_staff_identity');
+        $audit->save();
+
         // No subject: this is panel-wide configuration, not an action on a record.
         Audit::record(
             AuditEvent::ADMIN_SETTINGS_ACCOUNT_UPDATED,
@@ -40,10 +45,11 @@ class AccountSettingsController
                 'allow_avatar_change' => $settings->allow_avatar_change,
                 'allow_password_reset' => $settings->allow_password_reset,
                 'send_server_ready_email' => $settings->send_server_ready_email,
+                'reveal_staff_identity' => $audit->reveal_staff_identity,
             ],
         );
 
-        return $this->present($settings, $resolver);
+        return $this->present($settings, $audit, $resolver);
     }
 
     /**
@@ -51,7 +57,7 @@ class AccountSettingsController
      * can never disagree about what the stored policy means. The two email
      * switches have no per-user resolution, so they are read as stored.
      */
-    private function present(AccountSettings $settings, AccountPolicyResolver $resolver): AccountSettingsData
+    private function present(AccountSettings $settings, AuditSettings $audit, AccountPolicyResolver $resolver): AccountSettingsData
     {
         $policy = $resolver->global();
 
@@ -62,6 +68,7 @@ class AccountSettingsController
             allowAvatarChange: $policy->canChangeAvatar,
             allowPasswordReset: $settings->allow_password_reset,
             sendServerReadyEmail: $settings->send_server_ready_email,
+            revealStaffIdentity: $audit->reveal_staff_identity,
         );
     }
 }

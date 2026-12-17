@@ -140,6 +140,7 @@ export const accountSettingsSchema = z.object({
     allowAvatarChange: z.boolean(),
     allowPasswordReset: z.boolean(),
     sendServerReadyEmail: z.boolean(),
+    revealStaffIdentity: z.boolean(),
 })
 
 const getAccountSettings = async (): Promise<AccountSettings> =>
@@ -165,6 +166,7 @@ export const updateAccountSettings = async (
                 allow_avatar_change: payload.allowAvatarChange,
                 allow_password_reset: payload.allowPasswordReset,
                 send_server_ready_email: payload.sendServerReadyEmail,
+                reveal_staff_identity: payload.revealStaffIdentity,
             },
         })
     ).data

@@ -4,6 +4,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Settings\AccountSettings;
+use App\Settings\AuditSettings;
 
 beforeEach(function () {
     $this->user = User::factory()->create(['is_root_admin' => true]);
@@ -33,8 +34,10 @@ it('stores the policy it was given', function () {
             'allow_avatar_change' => false,
             'allow_password_reset' => true,
             'send_server_ready_email' => false,
+            'reveal_staff_identity' => true,
         ])
         ->assertOk()
+        ->assertJsonPath('data.revealStaffIdentity', true)
         ->assertJsonPath('data.allowNameChange', false)
         ->assertJsonPath('data.allowEmailChange', false)
         ->assertJsonPath('data.allowPasswordChange', true)
@@ -49,7 +52,8 @@ it('stores the policy it was given', function () {
         ->and($settings->allow_password_change)->toBeTrue()
         ->and($settings->allow_avatar_change)->toBeFalse()
         ->and($settings->allow_password_reset)->toBeTrue()
-        ->and($settings->send_server_ready_email)->toBeFalse();
+        ->and($settings->send_server_ready_email)->toBeFalse()
+        ->and(app(AuditSettings::class)->refresh()->reveal_staff_identity)->toBeTrue();
 });
 
 it('records what the policy was changed to', function () {
@@ -60,6 +64,7 @@ it('records what the policy was changed to', function () {
         'allow_avatar_change' => true,
         'allow_password_reset' => false,
         'send_server_ready_email' => true,
+        'reveal_staff_identity' => false,
     ]);
 
     $entry = AuditLog::query()
@@ -82,6 +87,7 @@ it('refuses a partial policy', function () {
             'allow_avatar_change',
             'allow_password_reset',
             'send_server_ready_email',
+            'reveal_staff_identity',
         ]);
 });
 

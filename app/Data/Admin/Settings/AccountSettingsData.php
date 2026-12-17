@@ -22,5 +22,7 @@ class AccountSettingsData extends Data
         public bool $allowAvatarChange,
         public bool $allowPasswordReset,
         public bool $sendServerReadyEmail,
+        /** Customers see which admin acted in their activity log, rather than "Staff". */
+        public bool $revealStaffIdentity,
     ) {}
 }

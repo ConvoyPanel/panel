@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Name staff in customers' activity logs.** Settings → Accounts has Name staff. On, a customer sees which admin
+  acted on their server; off, as before, they see Staff.
 - **Set up single sign-on in the panel.** Settings → Single sign-on turns Google, GitHub, GitLab and OpenID Connect
   sign-in on and off, holds their client IDs and secrets, and shows the redirect URI for each. It also has the
   account matching and account creation switches. An upgrade copies what `OAUTH_*` set, once; after that the

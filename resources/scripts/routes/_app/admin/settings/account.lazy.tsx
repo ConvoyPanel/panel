@@ -42,6 +42,7 @@ const AccountSettingsPage = () => {
             allowAvatarChange: true,
             allowPasswordReset: false,
             sendServerReadyEmail: true,
+            revealStaffIdentity: false,
         },
     })
 
@@ -55,6 +56,7 @@ const AccountSettingsPage = () => {
             allowAvatarChange: settings.allowAvatarChange,
             allowPasswordReset: settings.allowPasswordReset,
             sendServerReadyEmail: settings.sendServerReadyEmail,
+            revealStaffIdentity: settings.revealStaffIdentity,
         })
     }, [form, settings])
 
@@ -153,6 +155,21 @@ const AccountSettingsPage = () => {
                                 />
                             </CardContent>
                             <MailNotSetUpFooter />
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Activity log</CardTitle>
+                            </CardHeader>
+                            <CardContent variant={'flush'}>
+                                <SwitchRow
+                                    name={'revealStaffIdentity'}
+                                    label={'Name staff'}
+                                    description={
+                                        'Users see which admin acted on their server. Off, they see Staff.'
+                                    }
+                                />
+                            </CardContent>
                         </Card>
 
                         <div className={'flex justify-end'}>
