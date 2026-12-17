@@ -6,6 +6,7 @@ import {
     useISOs,
 } from '@/features/isos/api'
 import CreateISOModal from '@/features/isos/components/CreateISOModal'
+import EditISOModal from '@/features/isos/components/EditISOModal'
 import { useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -46,6 +47,7 @@ function IsoLibrary() {
     const { data, isLoading, isError, refetch } = useISOs(search || undefined)
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
+    const [editing, setEditing] = useState<ISO | null>(null)
 
     const refresh = () =>
         queryClient.invalidateQueries({ queryKey: isoQueries.all() })
@@ -132,6 +134,9 @@ function IsoLibrary() {
             align: 'right',
             cell: iso => (
                 <Actions>
+                    <DropdownMenuItem onClick={() => setEditing(iso)}>
+                        Edit
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                         onClick={() => void setAdminOnly(iso, !iso.isAdminOnly)}
                     >
@@ -211,6 +216,8 @@ function IsoLibrary() {
                     />
                 </Card>
             )}
+
+            <EditISOModal iso={editing} onClose={() => setEditing(null)} />
         </>
     )
 }

@@ -68,7 +68,13 @@ class ISOController
 
     public function update(UpdateISORequest $request, ISO $iso)
     {
-        $iso->update($request->validated());
+        $values = $request->validated();
+
+        if (array_key_exists('sha256', $values) && $values['sha256'] !== null) {
+            $values['sha256'] = strtolower($values['sha256']);
+        }
+
+        $iso->update($values);
 
         Audit::record(
             AuditEvent::ADMIN_ISO_UPDATED,

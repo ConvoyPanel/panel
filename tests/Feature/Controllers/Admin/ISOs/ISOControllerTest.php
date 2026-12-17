@@ -90,19 +90,55 @@ it('renames an ISO', function () {
         ->assertJsonPath('data.name', 'Updated ISO');
 });
 
-it('leaves the source alone on update', function () {
-    // Nodes have already fetched against the file name and hash; changing
-    // either would leave copies on disk that no longer match the record.
-    $iso = ISO::factory()->create(['file_name' => 'original.iso']);
+it('changes the file name, URL and checksum of a linked ISO', function () {
+    $iso = ISO::factory()->create([
+        'file_name' => 'original.iso',
+        'url' => 'https://old-mirror.example.com/os.iso',
+        'path' => null,
+        'sha256' => null,
+    ]);
+    $hash = str_repeat('ab', 32);
+
+    // A new mirror and a first checksum describe the same file, so the name can stay.
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/isos/{$iso->uuid}", [
+            'name' => $iso->name,
+            'url' => 'https://new-mirror.example.com/os.iso',
+            'sha256' => strtoupper($hash),
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.url', 'https://new-mirror.example.com/os.iso')
+        ->assertJsonPath('data.sha256', $hash);
+
+    // A different checksum is a different file: nodes would keep the old copy under this name.
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/isos/{$iso->uuid}", ['name' => $iso->name, 'sha256' => str_repeat('cd', 32)])
+        ->assertJsonValidationErrors(['file_name' => 'A new checksum is a new file. Give it a new file name so nodes fetch it again.']);
 
     $this->actingAs($this->user)
         ->putJson("/api/admin/isos/{$iso->uuid}", [
-            'name' => 'Renamed',
-            'file_name' => 'rewritten.iso',
+            'name' => $iso->name,
+            'sha256' => str_repeat('cd', 32),
+            'file_name' => 'os-2.iso',
         ])
-        ->assertOk();
+        ->assertOk()
+        ->assertJsonPath('data.fileName', 'os-2.iso');
 
-    expect($iso->fresh()->file_name)->toBe('original.iso');
+    expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_ISO_UPDATED)->latest('id')->first()->properties['changed'])
+        ->toContain('file_name', 'sha256');
+});
+
+it('refuses a URL on an uploaded ISO, and a file name another ISO has', function () {
+    $taken = ISO::factory()->create(['file_name' => 'taken.iso']);
+    $iso = ISO::factory()->create(['url' => null, 'path' => 'isos/uploaded.iso']);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/isos/{$iso->uuid}", [
+            'name' => $iso->name,
+            'url' => 'https://example.com/os.iso',
+            'file_name' => $taken->file_name,
+        ])
+        ->assertJsonValidationErrors(['url', 'file_name']);
 });
 
 it('deletes an ISO without touching any node', function () {

@@ -93,14 +93,33 @@ export const createISO = async (
     (await apiFetch<DataResponse<ISO>>(storeRoute(), { body: toBody(values) }))
         .data
 
-/** Only the label and its visibility; the source is fixed once nodes have it. */
+/**
+ * The label and visibility, and optionally the file name, URL (a linked ISO
+ * only) and checksum. A new checksum needs a new file name.
+ */
 export const updateISO = async (
     uuid: string,
-    values: { name: string; isAdminOnly: boolean }
+    values: {
+        name: string
+        isAdminOnly: boolean
+        fileName?: string
+        url?: string
+        sha256?: string | null
+    }
 ): Promise<ISO> =>
     (
         await apiFetch<DataResponse<ISO>>(updateRoute(uuid), {
-            body: { name: values.name, is_admin_only: values.isAdminOnly },
+            body: {
+                name: values.name,
+                is_admin_only: values.isAdminOnly,
+                ...(values.fileName === undefined
+                    ? {}
+                    : { file_name: values.fileName }),
+                ...(values.url === undefined ? {} : { url: values.url }),
+                ...(values.sha256 === undefined
+                    ? {}
+                    : { sha256: values.sha256 }),
+            },
         })
     ).data
 
