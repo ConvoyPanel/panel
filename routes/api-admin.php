@@ -333,6 +333,9 @@ Route::prefix('/servers')->group(function () {
                 });
 
                 Route::prefix('/settings')->group(function () {
+                    // Admin only, unlike the client-area routes around it.
+                    Route::get('/hardware', [Admin\Servers\HardwareController::class, 'show']);
+                    Route::patch('/hardware', [Admin\Servers\HardwareController::class, 'update']);
                     Route::get('/hardware/storage', [Admin\Servers\SettingsController::class, 'getStorage']);
                     Route::put('/hardware/boot-order', [Admin\Servers\SettingsController::class, 'updateBootOrder']);
                     Route::get('/hardware/serial-console', [Admin\Servers\SettingsController::class, 'getSerialConsole']);

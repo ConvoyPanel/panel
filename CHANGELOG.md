@@ -9,6 +9,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Change a server's CPU type, start on boot and guest agent.** The admin server page's Build & limits has a
+  Hardware card. A generic CPU type such as `x86-64-v2-AES` lets a server live-migrate between nodes with different
+  CPUs. The CPU type and agent change when the server next starts from off. A rebuild keeps these settings. Also
+  `GET` and `PATCH /servers/{server}/settings/hardware`.
+- **Move the day a server's bandwidth quota resets.** Build & limits has Resets on day, so the quota can line up
+  with a billing cycle. Also `bandwidth_reset_day` on `PATCH /servers/{server}/settings/build`.
 - **Keep a pool to one VLAN on a bridge.** Attaching a pool to a VLAN-aware bridge can name a VLAN. A server on the
   bridge then gets addresses from that pool only when it is on that VLAN, by its own tag or the bridge's default. A
   pool attached without one serves every VLAN, as every pool did before. The pool's Nodes tab shows each bridge's
@@ -66,6 +72,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Changed
 
+- **New servers start when their node boots.** Images left start on boot off, so after a node rebooted its servers
+  stayed off. It's on by default now, and an image can still turn it off.
 - **A NAT network's address pool belongs to it.** The pool can't be attached anywhere else, detached or deleted, and
   no other pool can be attached to the NAT network. Its block can be renamed, but its range and gateway can't change,
   and the pool takes no other block. IPAM shows which NAT network a pool belongs to. Deleting the NAT network deletes

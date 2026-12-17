@@ -99,6 +99,11 @@ export const serverBuildSchema = refineOveragePenalty(
         bandwidthLimit: unlimitedOrNonNegativeMib,
         // Not whole MiB: usage is counted in bytes.
         bandwidthUsage: z.coerce.number().min(0),
+        bandwidthResetDay: z.coerce
+            .number()
+            .int()
+            .min(1, 'Pick a day from 1 to 31.')
+            .max(31, 'Pick a day from 1 to 31.'),
         speedLimit: speedLimitSchema,
         ...overagePenaltyFields,
     })
@@ -594,6 +599,7 @@ export const updateServerBuild = async (
                               payload.bandwidthUsage * MEBIBYTE
                           ),
                       }),
+                bandwidth_reset_day: payload.bandwidthResetDay,
                 speed_limit:
                     payload.speedLimit === -1
                         ? null

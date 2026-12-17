@@ -117,6 +117,12 @@ enum AuditEvent: string
     case ADMIN_SERVER_UNSUSPENDED = 'admin.server.unsuspended';
     case ADMIN_SERVER_DISK_CREATED = 'admin.server.disk-created';
     case ADMIN_SERVER_DISK_UPDATED = 'admin.server.disk-updated';
+    // An operator moved a disk to another storage on the server's node. Properties carry the disk
+    // and both storages' names.
+    case ADMIN_SERVER_DISK_MOVED = 'admin.server.disk-moved';
+    // An operator changed the guest's CPU type, start on boot or guest agent. Properties carry
+    // which of them changed, and to what.
+    case ADMIN_SERVER_HARDWARE_UPDATED = 'admin.server.hardware-updated';
     case ADMIN_SERVER_DISK_DELETED = 'admin.server.disk-deleted';
     // An operator changed which addresses the server holds after it was created. Properties carry
     // the addresses, by IP.

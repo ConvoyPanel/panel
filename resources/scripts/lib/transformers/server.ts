@@ -36,6 +36,7 @@ export const rawDataToServer = (data: any): Server => ({
     bandwidth: {
         usage: data.bandwidthUsage,
         limit: data.bandwidthLimit,
+        resetDay: data.bandwidthResetDay ?? new Date(data.createdAt).getDate(),
         speedLimit: data.speedLimit,
         overagePenalty: data.overagePenalty,
     },

@@ -45,7 +45,8 @@ class OsProfiles
     public const SYNTHESIZED_KEYS = ['tpm'];
 
     /**
-     * Shared by every guest. `cpu: host` is the right baseline -- the Windows
+     * Shared by every guest. An image can override any of them, and an operator can change the
+     * CPU type, start on boot and the agent on a built server. `cpu: host` is the right baseline -- the Windows
      * Server 2025 installer probes for SSE4.1/4.2 -- at the cost of blocking
      * live migration between heterogeneous nodes, which is an override an
      * operator makes deliberately rather than a surprise.
@@ -57,6 +58,8 @@ class OsProfiles
         'scsihw' => 'virtio-scsi-single',
         'cpu' => 'host',
         'agent' => '1',
+        // Back up after the node reboots, the way a server is expected to.
+        'onboot' => '1',
     ];
 
     public static function isWindows(string $ostype): bool

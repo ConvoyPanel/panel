@@ -93,6 +93,8 @@ export interface Server {
     bandwidth: {
         usage: number
         limit: number
+        /** The day of the month (1–31) the quota starts over. */
+        resetDay: number
         speedLimit: number | null
         overagePenalty: App.Data.Server.OveragePenaltyData | null
     }

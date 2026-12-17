@@ -495,3 +495,17 @@ describe('deleting a server', function () {
             ->assertConflict();
     });
 });
+
+it('moves the day a server\'s bandwidth quota resets', function () {
+    fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []], 200)]);
+    [, , $server] = createServerModel();
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['bandwidth_reset_day' => 15]))
+        ->assertOk()
+        ->assertJsonPath('data.bandwidthResetDay', 15);
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['bandwidth_reset_day' => 32]))
+        ->assertJsonValidationErrorFor('bandwidth_reset_day');
+});

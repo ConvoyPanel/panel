@@ -11,6 +11,7 @@ import {
     useServer,
 } from '@/features/servers/admin/api.ts'
 import ServerGeneralCard from '@/features/servers/components/admin/detail/ServerGeneralCard.tsx'
+import ServerHardwareCard from '@/features/servers/components/admin/detail/ServerHardwareCard.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
@@ -49,6 +50,7 @@ const defaultsFromServer = (
     bandwidthUsage: String(
         Math.round((server.bandwidth.usage / MEBIBYTE) * 100) / 100
     ),
+    bandwidthResetDay: String(server.bandwidth.resetDay),
     // A null column is uncapped, which the form holds as -1 (the speed
     // limit's switch is off) — the same sentinel the quota and backup limits
     // use.
@@ -101,6 +103,7 @@ const ServerBuildSettings = () => {
                 'backup_size_limit': 'backupSizeLimit',
                 'bandwidth_limit': 'bandwidthLimit',
                 'bandwidth_usage': 'bandwidthUsage',
+                'bandwidth_reset_day': 'bandwidthResetDay',
                 'speed_limit': 'speedLimit',
                 'overage_penalty': 'overagePenaltyMode',
                 'overage_penalty.action': 'overagePenaltyAction',
@@ -144,6 +147,8 @@ const ServerBuildSettings = () => {
             <Heading>Build & limits</Heading>
 
             <ServerGeneralCard server={server} />
+
+            <ServerHardwareCard server={server} />
 
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit as any)}>
@@ -239,6 +244,16 @@ const ServerBuildSettings = () => {
                                             min={0}
                                             step={'any'}
                                             suffix={'MiB'}
+                                        />
+                                        <InputForm
+                                            name={'bandwidthResetDay'}
+                                            label={'Resets on day'}
+                                            type={'number'}
+                                            min={1}
+                                            max={31}
+                                            description={
+                                                'Of each month. 29 to 31 reset on the last day of a shorter month.'
+                                            }
                                         />
                                     </div>
                                     <OveragePenaltyFields

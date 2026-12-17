@@ -39,6 +39,9 @@ class UpdateBuildRequest extends BaseApiRequest
             // so it emitted an undefined-key warning and mapped to a phantom column.
             'bandwidth_limit' => $rules['bandwidth_limit'],
             'bandwidth_usage' => $rules['bandwidth_usage'],
+            // The day of the month the quota starts over; 29 to 31 fall on the last day of a
+            // shorter month.
+            'bandwidth_reset_day' => 'sometimes|integer|min:1|max:31',
             'backup_count_limit' => $rules['backup_count_limit'],
             'backup_size_limit' => $rules['backup_size_limit'],
             // Persistent NIC speed cap (bytes/s, null = unlimited) and the

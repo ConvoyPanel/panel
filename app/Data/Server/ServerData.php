@@ -83,6 +83,8 @@ class ServerData extends Data
          */
         public bool $hasBackupStorage,
         public int $bandwidthLimit,
+        /** The day of the month (1–31) the bandwidth quota starts over. */
+        public int $bandwidthResetDay,
         public ?int $speedLimit,
         public ?OveragePenaltyData $overagePenalty,
         public ?int $vlanTag,
@@ -144,6 +146,7 @@ class ServerData extends Data
             backupSizeLimit: $server->backup_size_limit,
             hasBackupStorage: $server->node->hasBackupStorage(),
             bandwidthLimit: (int) $server->bandwidth_limit,
+            bandwidthResetDay: $server->bandwidthResetDay(),
             speedLimit: $server->speed_limit,
             overagePenalty: $server->overage_penalty,
             vlanTag: $server->vlan_tag,

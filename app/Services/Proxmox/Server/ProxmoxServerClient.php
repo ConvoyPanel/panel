@@ -68,7 +68,8 @@ class ProxmoxServerClient extends ProxmoxClient
     {
         $server = $this->getServer();
         $definition = $version->definition;
-        $hardware = $definition->effectiveHardware();
+        // What an operator changed on the server outlives a rebuild.
+        $hardware = array_merge($definition->effectiveHardware(), $server->hardware_overrides ?? []);
         $storage = $server->storage->name;
 
         $bootSlot = $definition->bootDiskSlot();

@@ -317,6 +317,19 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'added a disk',
         detail: p => pick(p, 'size'),
     },
+    'admin.server.hardware-updated': {
+        verb: 'changed the hardware settings',
+        detail: changedFields,
+    },
+    'admin.server.disk-moved': {
+        verb: 'moved a disk',
+        detail: p => {
+            const from = pick(p, 'from')
+            const to = pick(p, 'to')
+
+            return from && to ? `${from} to ${to}` : null
+        },
+    },
     'admin.server.disk-updated': {
         verb: 'resized a disk',
         detail: p => {
