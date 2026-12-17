@@ -4,7 +4,9 @@ namespace App\Http\Requests\Admin\AddressBlockGroups;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlockGroup;
+use App\Models\Node;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class DetachNodeRequest extends BaseApiRequest
@@ -24,8 +26,15 @@ class DetachNodeRequest extends BaseApiRequest
      */
     public function rules(): array
     {
+        $node = $this->route('node');
+
         return [
-            // No validation rules needed as the params are in the route
+            // One bridge of the node, or every bridge when left out.
+            'network_interface_id' => [
+                'sometimes',
+                'integer',
+                Rule::exists('network_interfaces', 'id')->where('node_id', $node instanceof Node ? $node->id : $node),
+            ],
         ];
     }
 

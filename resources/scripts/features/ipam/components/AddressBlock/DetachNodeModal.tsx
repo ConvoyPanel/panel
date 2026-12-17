@@ -1,8 +1,10 @@
 import { detachNode } from '@/features/ipam/api.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx'
-import { PaginatedNetworkInterfaces } from '@/types/network-interface.ts'
-import { Node } from '@/types/node.ts'
+import {
+    NetworkInterface,
+    PaginatedNetworkInterfaces,
+} from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
 
 import { Button } from '@/components/ui/Button'
@@ -19,31 +21,43 @@ import { toast } from '@/components/ui/Toast'
 
 interface Props {
     mutate: Mutator<PaginatedNetworkInterfaces>
-    node: Node | null
+    networkInterface: NetworkInterface | null
     open: boolean
     onOpenChange: (open: boolean) => void
 }
 
-const DetachNodeModal = ({ mutate, node, open, onOpenChange }: Props) => {
+/** Detaches the pool from one bridge, the row it was opened from. */
+const DetachNodeModal = ({
+    mutate,
+    networkInterface,
+    open,
+    onOpenChange,
+}: Props) => {
     const { addressBlockGroupId } = Route.useParams()
 
     const [state, submit] = useAsyncFunction(async () => {
         try {
-            if (!node) return
+            if (!networkInterface) return
 
-            await detachNode(Number(addressBlockGroupId), node.id)
+            await detachNode(
+                Number(addressBlockGroupId),
+                networkInterface.nodeId,
+                networkInterface.id
+            )
             await mutate(data => {
                 if (!data) return
 
                 return {
                     ...data,
-                    items: data.items.filter(item => item.nodeId !== node.id),
+                    items: data.items.filter(
+                        item => item.id !== networkInterface.id
+                    ),
                 }
             }, false)
-            toast.add({ title: 'Node detached', type: 'success' })
+            toast.add({ title: 'Bridge detached', type: 'success' })
             onOpenChange(false)
         } catch (e) {
-            toast.add({ title: "Couldn't detach the node", type: 'error' })
+            toast.add({ title: "Couldn't detach the bridge", type: 'error' })
             throw e
         }
     })
@@ -53,12 +67,16 @@ const DetachNodeModal = ({ mutate, node, open, onOpenChange }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Detach {node?.displayName || 'node'}?
+                        Detach {networkInterface?.name ?? 'bridge'}
+                        {networkInterface?.node
+                            ? ` on ${networkInterface.node.displayName}`
+                            : ''}
+                        ?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Detaching this node stops its servers from getting new
-                        addresses from this block group. Addresses already
-                        assigned stay assigned.
+                        Servers on this bridge stop getting new addresses from
+                        this pool. Addresses already assigned stay assigned. The
+                        node's other bridges keep the pool.
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>

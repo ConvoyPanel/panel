@@ -245,13 +245,20 @@ class AddressBlockGroupController
 
     public function detachNode(DetachNodeRequest $request, AddressBlockGroup $addressBlockGroup, Node $node): Response
     {
-        $interfaceIds = $node->networkInterfaces()->pluck('id');
-        $addressBlockGroup->networkInterfaces()->detach($interfaceIds);
+        // One bridge when the request names it, otherwise every bridge on the node.
+        $one = $request->has('network_interface_id');
+        $interfaces = $node->networkInterfaces()
+            ->when($one, fn ($query) => $query->whereKey($request->integer('network_interface_id')))
+            ->get(['id', 'name']);
+        $addressBlockGroup->networkInterfaces()->detach($interfaces->pluck('id'));
 
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_NODE_DETACHED,
             subject: $addressBlockGroup,
-            properties: ['node' => $node->name],
+            properties: [
+                'node' => $node->name,
+                ...($one ? ['interface' => $interfaces->first()?->name] : []),
+            ],
         );
 
         return response()->noContent();

@@ -225,14 +225,16 @@ export const attachNode = async (
     })
 }
 
+/** Detaches the pool from one bridge on the node. */
 export const detachNode = async (
     addressBlockGroupId: number,
-    nodeId: number
+    nodeId: number,
+    networkInterfaceId: number
 ): Promise<void> => {
     await apiFetch(
-        detachNodeRoute({
-            address_block_group: addressBlockGroupId,
-            node: nodeId,
-        })
+        detachNodeRoute(
+            { address_block_group: addressBlockGroupId, node: nodeId },
+            { query: { network_interface_id: networkInterfaceId } }
+        )
     )
 }

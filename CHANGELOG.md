@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Detach a pool from one bridge.** Detach on a pool's Nodes tab now takes the pool off that bridge only. It used to
+  take it off every bridge on the node. `DELETE /address-block-groups/{group}/nodes/{node}` takes
+  `network_interface_id` for the same; without it, every bridge on the node is detached as before.
 - **Stop new servers on a node.** A node's settings have Take new servers. Off, nothing is created on the node or
   migrated to it, by hand, by tags, by a preset or through the API. Its servers keep running, and guests already on it
   can still be imported. The node picker says when a node isn't taking servers.

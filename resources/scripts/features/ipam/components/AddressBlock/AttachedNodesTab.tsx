@@ -60,7 +60,7 @@ const AttachedNodesTab = () => {
             .queryKey
     )
 
-    const [selectedNode, setSelectedNode] = useState<Node | null>(null)
+    const [selected, setSelected] = useState<NetworkInterface | null>(null)
     // A NAT network's pool stays on that network alone: no attach or detach.
     const { data: group } = useAddressBlockGroup()
     const isLocked = !!group?.natNetwork
@@ -68,7 +68,7 @@ const AttachedNodesTab = () => {
     const renderActions = (networkInterface: NetworkInterface) => (
         <DropdownMenuItem
             variant={'destructive'}
-            onClick={() => setSelectedNode(networkInterface.node || null)}
+            onClick={() => setSelected(networkInterface)}
         >
             Detach
         </DropdownMenuItem>
@@ -163,9 +163,9 @@ const AttachedNodesTab = () => {
             />
             <DetachNodeModal
                 mutate={mutate}
-                node={selectedNode}
-                open={!!selectedNode}
-                onOpenChange={open => !open && setSelectedNode(null)}
+                networkInterface={selected}
+                open={!!selected}
+                onOpenChange={open => !open && setSelected(null)}
             />
         </TabsContent>
     )

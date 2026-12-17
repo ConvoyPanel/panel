@@ -60,3 +60,34 @@ it('records only the fields a pool update changed', function () {
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_UPDATED)->sole()->properties['changed'])
         ->toBe(['name']);
 });
+
+it('detaches a pool from one bridge and leaves the node\'s other bridges on it', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $node = Node::factory()->create();
+    $pool = AddressBlockGroup::factory()->create();
+    $vmbr0 = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
+    $vmbr1 = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1']);
+    $elsewhere = NetworkInterface::create(['node_id' => Node::factory()->create()->id, 'name' => 'vmbr0']);
+    $pool->networkInterfaces()->attach([$vmbr0->id, $vmbr1->id, $elsewhere->id]);
+
+    // A bridge on another node isn't this node's to detach.
+    $this->actingAs($admin)
+        ->deleteJson("/api/admin/address-block-groups/{$pool->id}/nodes/{$node->id}?network_interface_id={$elsewhere->id}")
+        ->assertJsonValidationErrorFor('network_interface_id');
+
+    $this->actingAs($admin)
+        ->deleteJson("/api/admin/address-block-groups/{$pool->id}/nodes/{$node->id}?network_interface_id={$vmbr0->id}")
+        ->assertNoContent();
+
+    expect($pool->networkInterfaces()->pluck('network_interfaces.id')->sort()->values()->all())
+        ->toBe(collect([$vmbr1->id, $elsewhere->id])->sort()->values()->all())
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_NODE_DETACHED)->sole()->properties['interface'])
+        ->toBe('vmbr0');
+
+    // Without a bridge, every bridge on the node goes, as before.
+    $this->actingAs($admin)
+        ->deleteJson("/api/admin/address-block-groups/{$pool->id}/nodes/{$node->id}")
+        ->assertNoContent();
+
+    expect($pool->networkInterfaces()->pluck('network_interfaces.id')->all())->toBe([$elsewhere->id]);
+});
