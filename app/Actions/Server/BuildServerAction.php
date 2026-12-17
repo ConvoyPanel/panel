@@ -8,6 +8,7 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\ApplyWindowsPasswordJob;
 use App\Jobs\Server\ConfigureVmJob;
 use App\Jobs\Server\FetchImageJob;
 use App\Jobs\Server\ImportVmJob;
@@ -16,6 +17,7 @@ use App\Jobs\Server\SendPowerCommandJob;
 use App\Jobs\Server\UpdatePasswordJob;
 use App\Jobs\Server\UpdateSshKeysJob;
 use App\Models\Deployment;
+use App\Services\Images\OsProfiles;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
@@ -188,6 +190,12 @@ class BuildServerAction
                 ],
             ])[0];
             $jobs[] = new SendPowerCommandJob($step, PowerCommand::START);
+
+            // Not a step: it doesn't hold up the build, and cloudbase-init sets the password
+            // anyway if the agent never answers.
+            if (filled($accountPassword) && OsProfiles::isWindows($deployment->imageDefinition?->ostype ?? '')) {
+                $jobs[] = new ApplyWindowsPasswordJob($deployment->server, $accountPassword);
+            }
         }
 
         return $jobs;

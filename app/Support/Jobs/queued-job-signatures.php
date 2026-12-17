@@ -50,6 +50,12 @@ return [
     'App\\Jobs\\Provisioner\\CleanUpProvisioningRunJob' => [
         ['name' => 'runId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\ApplyWindowsPasswordJob' => [
+        ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'password', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'deadline', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
+        ['name' => 'digest', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\BatchSyncNetworkSettingsJob' => [
         ['name' => 'addressBlock', 'type' => 'App\\Models\\AddressBlock', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
