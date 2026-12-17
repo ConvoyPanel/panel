@@ -66,20 +66,52 @@ class ValidHardwareProfile implements ValidationRule
                 continue;
             }
 
-            if (in_array($key, self::COMPUTED_KEYS, true) || preg_match(self::COMPUTED_PATTERN, (string) $key)) {
+            // `net[n]` is the panel's as much as `net0` is.
+            $numbered = str_ends_with((string) $key, '[n]') ? substr((string) $key, 0, -3).'0' : (string) $key;
+
+            if (in_array($key, self::COMPUTED_KEYS, true) || preg_match(self::COMPUTED_PATTERN, $numbered)) {
                 $fail("The panel sets `{$key}` itself when the server is built; it cannot be part of the profile.");
 
                 continue;
             }
 
-            if (! array_key_exists($key, $schema)) {
+            // Proxmox's own name for a family of numbered settings, which it
+            // never accepts as a key.
+            if ($numbered !== (string) $key) {
+                $fail("`{$key}` isn't a setting of its own. Use a numbered one, such as `{$numbered}`.");
+
+                continue;
+            }
+
+            $definition = self::definitionFor((string) $key, $schema);
+
+            if (is_null($definition)) {
                 $fail("Proxmox does not accept a `{$key}` setting when creating a guest.");
 
                 continue;
             }
 
-            $this->checkAgainstSchema($key, $setting, $schema[$key], $fail);
+            $this->checkAgainstSchema($key, $setting, $definition, $fail);
         }
+    }
+
+    /**
+     * The schema entry for a key. Proxmox lists a numbered setting once, as
+     * `serial[n]`, and accepts it as `serial0`, `serial1` and so on, so a key
+     * ending in a number falls back to that entry.
+     *
+     * @param  array<string, array<string, mixed>>  $schema
+     * @return array<string, mixed>|null
+     */
+    private static function definitionFor(string $key, array $schema): ?array
+    {
+        if (array_key_exists($key, $schema)) {
+            return $schema[$key];
+        }
+
+        $family = preg_replace('/\d+$/', '[n]', $key);
+
+        return $family !== $key ? ($schema[$family] ?? null) : null;
     }
 
     /**

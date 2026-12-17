@@ -1,6 +1,7 @@
 <?php
 
 use App\Rules\ValidHardwareProfile;
+use App\Services\Anchor\AnchorSchemaService;
 use Illuminate\Support\Facades\Validator;
 
 function hardwareErrors(array $hardware): array
@@ -52,4 +53,40 @@ it('takes Proxmox booleans in the shapes Proxmox uses', function () {
 
 it('rejects a list where a single value belongs', function () {
     expect(hardwareErrors(['machine' => ['q35', 'pc']])[0])->toContain('single value');
+});
+
+it('accepts the profile a catalogue image arrives with, with no node to ask', function () {
+    // Every Linux image in the catalogue has a serial console, and the image
+    // form checks against the bundled copy, so this is what an admin saves.
+    expect(hardwareErrors([
+        'agent' => 1,
+        'bios' => 'seabios',
+        'cpu' => 'host',
+        'machine' => 'q35',
+        'scsihw' => 'virtio-scsi-single',
+        'serial0' => 'socket',
+    ]))->toBeEmpty();
+});
+
+it('matches a numbered setting to the entry Proxmox lists as `name[n]`', function () {
+    // A node's schema comes straight from PVE's apidoc.js, which has
+    // `usb[n]` and `serial[n]` and never `usb0`.
+    $schema = Mockery::mock(AnchorSchemaService::class);
+    $schema->shouldReceive('forNode')->andReturn([
+        'usb[n]' => ['type' => 'string', 'description' => 'Configure an USB device (n is 0 to 4).'],
+        'smbios1' => ['type' => 'string'],
+    ]);
+    app()->instance(AnchorSchemaService::class, $schema);
+
+    expect(hardwareErrors(['usb0' => 'host=1234:5678']))->toBeEmpty()
+        ->and(hardwareErrors(['usb3' => 'spice']))->toBeEmpty()
+        ->and(hardwareErrors(['usb1' => ['a', 'b']])[0])->toContain('single value')
+        // A name that ends in a number of its own is still looked up as itself.
+        ->and(hardwareErrors(['smbios1' => 'uuid=0']))->toBeEmpty()
+        ->and(hardwareErrors(['vga0' => 'std'])[0])->toContain('does not accept');
+});
+
+it('refuses the `name[n]` family name itself', function () {
+    expect(hardwareErrors(['serial[n]' => 'socket'])[0])->toContain('such as `serial0`')
+        ->and(hardwareErrors(['net[n]' => 'virtio'])[0])->toContain('sets `net[n]` itself');
 });

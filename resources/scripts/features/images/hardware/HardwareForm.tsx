@@ -25,6 +25,14 @@ import {
  */
 const PROMOTED = ['bios', 'machine', 'scsihw', 'cpu', 'agent', 'vga', 'boot']
 
+/**
+ * Proxmox lists a numbered setting once, as `serial[n]`, and takes it as
+ * `serial0`, `serial1` and so on.
+ */
+const definitionFor = (schema: HardwareSchema | undefined, key: string) =>
+    schema?.parameters?.[key] ??
+    schema?.parameters?.[key.replace(/\d+$/, '[n]')]
+
 interface Props {
     /** Whose Proxmox to validate against. Null uses the panel's bundled copy. */
     nodeId?: number | null
@@ -48,6 +56,13 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
     const form = useFormContext()
     const { data: schema, isLoading } = useHardwareSchema(nodeId)
     const [showAdvanced, setShowAdvanced] = useState(false)
+    // Settings added here or emptied, which keep their row until Remove.
+    // An empty value isn't stored, so `hardware` alone would drop the row.
+    const [kept, setKept] = useState<string[]>([])
+    const keep = (key: string) =>
+        setKept(current =>
+            current.includes(key) ? current : [...current, key]
+        )
     const errorRef = useRef<HTMLDivElement>(null)
 
     const hardware: Record<string, unknown> = form.watch('hardware') ?? {}
@@ -90,7 +105,7 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
         [schema]
     )
 
-    const extra = Object.keys(hardware).filter(
+    const extra = [...new Set([...Object.keys(hardware), ...kept])].filter(
         key => !PROMOTED.includes(key) && !schema?.metaKeys?.includes(key)
     )
 
@@ -128,11 +143,17 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
                 <HardwareField
                     key={key}
                     name={key}
-                    parameter={schema?.parameters?.[key] ?? {}}
+                    parameter={definitionFor(schema, key) ?? {}}
                     value={hardware[key]}
                     inherited={defaults[key]}
-                    onChange={value => set(key, value)}
-                    removable
+                    onChange={value => {
+                        keep(key)
+                        set(key, value)
+                    }}
+                    onRemove={() => {
+                        setKept(current => current.filter(k => k !== key))
+                        set(key, '')
+                    }}
                 />
             ))}
 
@@ -143,7 +164,7 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
                     schema={schema}
                     taken={[...PROMOTED, ...extra]}
                     onAdd={key => {
-                        set(key, '')
+                        keep(key)
                         setShowAdvanced(false)
                     }}
                     onCancel={() => setShowAdvanced(false)}
@@ -168,7 +189,8 @@ interface FieldProps {
     value: unknown
     inherited: unknown
     onChange: (value: unknown) => void
-    removable?: boolean
+    /** A setting outside the promoted ones, which can be taken off again. */
+    onRemove?: () => void
 }
 
 const HardwareField = ({
@@ -177,7 +199,7 @@ const HardwareField = ({
     value,
     inherited,
     onChange,
-    removable,
+    onRemove,
 }: FieldProps) => {
     const isSet = value !== undefined && value !== null && value !== ''
     const placeholder =
@@ -191,15 +213,15 @@ const HardwareField = ({
         <div className={'space-y-1.5'}>
             <div className={'flex items-center justify-between gap-2'}>
                 <Label>{name}</Label>
-                {isSet && (
+                {(isSet || onRemove) && (
                     <button
                         type={'button'}
                         className={
                             'text-hint text-muted-foreground hover:text-foreground underline-offset-4 hover:underline'
                         }
-                        onClick={() => onChange('')}
+                        onClick={onRemove ?? (() => onChange(''))}
                     >
-                        {removable ? 'Remove' : 'Reset'}
+                        {onRemove ? 'Remove' : 'Reset'}
                     </button>
                 )}
             </div>
@@ -254,7 +276,17 @@ const AddSetting = ({
     onAdd: (key: string) => void
     onCancel: () => void
 }) => {
+    // A numbered family is offered as its first free number.
+    const nextFree = (family: string) => {
+        const base = family.slice(0, -'[n]'.length)
+        let index = 0
+        while (taken.includes(`${base}${index}`)) index++
+
+        return `${base}${index}`
+    }
+
     const options = Object.keys(schema?.parameters ?? {})
+        .map(key => (key.endsWith('[n]') ? nextFree(key) : key))
         .filter(key => !taken.includes(key))
         .sort()
 

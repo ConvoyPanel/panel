@@ -65,6 +65,11 @@
     "hotplug": {
       "type": "string",
       "description": "Selectively enable hotplug features."
+    },
+    "serial[n]": {
+      "type": "string",
+      "pattern": "(/dev/[^,]+|socket)",
+      "description": "Create a serial device inside the VM (n is 0 to 3)"
     }
   }
 }

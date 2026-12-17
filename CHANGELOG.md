@@ -21,6 +21,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Form fields greyed out for a moment on every save,** which looked like an error when the save was fast. Fields now
   keep their look and can't be changed until the save finishes, and the save button shows that it's in progress.
   Saving an image also closes its form as soon as the server answers, and shows `Image updated`.
+- **Images imported from the catalogue couldn't be saved from the admin form.** Proxmox lists numbered settings once,
+  as `serial[n]`, and the panel looked `serial0` up by its exact name, so it refused the serial console every Linux
+  image in the catalogue has. A numbered setting is now checked against its `[n]` entry, with or without a node to ask.
+- **Add setting in an image's hardware added nothing.** It now adds the setting's row, which stays until you remove
+  it, and offers a numbered setting at its next free number, such as `serial1`.
 
 ## v6.0.0-alpha.3
 
