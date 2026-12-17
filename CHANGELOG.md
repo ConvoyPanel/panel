@@ -75,6 +75,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   network now.
 - **Test connection enabled Save on a node's settings page when the host matched the saved numbers.** Save and Discard
   now appear only when the host's sockets, cores, CPUs or memory differ from what's saved.
+- **The primary disk couldn't be made larger from a server's settings page.** The check compared it with a node disk
+  limit that no longer exists, so any growth was refused. It now checks the free space on the disk's storage, and a
+  smaller size is refused, since a disk can't be shrunk. The disks list shows the new size.
+- **Resetting a user's password from the admin area left them signed in.** It now signs the account out on every
+  device, including "remember me", the way changing your own password does.
+- **A node's Anchor identity and cluster CA could be changed through `PUT /nodes/{node}`.** Enrollment sets the
+  identity and a changed CA goes through the review dialog. The update endpoint ignores both now.
+- **`PATCH /servers/{server}` changed the panel's VMID and lifecycle for a server without touching the guest.** Both
+  fields are ignored now.
+- **Sending `address_ids` to `PATCH /servers/{server}/settings/build` failed with a server error.** It was checked
+  against a table that doesn't exist.
+- **A node with a long name couldn't save its settings.** The form allowed 50 characters and the API 191. Both allow
+  191 now.
 - **Re-enrolling a node that had no cluster CA didn't save the one Anchor sent.** It does now, unless the system trust
   store verifies the node's agent.
 - **A server whose owner picks the operating system showed four empty cards instead of the images.** The image list

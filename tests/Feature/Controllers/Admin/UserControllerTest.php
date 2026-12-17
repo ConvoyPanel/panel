@@ -177,6 +177,54 @@ it('resets another account password when one is supplied', function () {
     expect(Hash::check(ADMIN_SET_PASSPHRASE, $target->fresh()->password))->toBeTrue();
 });
 
+it('signs the account out everywhere when an admin resets its password', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create(['remember_token' => 'old-token']);
+    allowBreachCheck();
+
+    SessionRecord::query()->create([
+        'session_id' => 'target-device',
+        'user_id' => $target->id,
+        'ip_address' => '203.0.113.7',
+        'user_agent' => 'Mozilla/5.0',
+        'last_active_at' => now(),
+    ]);
+    $handler = app('session')->getHandler();
+    $handler->write('target-device', 'live');
+
+    $this->actingAs($admin)->putJson("/api/admin/users/{$target->id}", [
+        'name' => $target->name,
+        'email' => $target->email,
+        'is_root_admin' => false,
+        'password' => ADMIN_SET_PASSPHRASE,
+    ])->assertOk();
+
+    expect(SessionRecord::query()->where('user_id', $target->id)->exists())->toBeFalse()
+        ->and($handler->read('target-device'))->toBe('')
+        ->and($target->fresh()->remember_token)->not->toBe('old-token');
+});
+
+it('leaves sessions alone when an update does not touch the password', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create();
+
+    SessionRecord::query()->create([
+        'session_id' => 'target-device',
+        'user_id' => $target->id,
+        'ip_address' => '203.0.113.7',
+        'user_agent' => 'Mozilla/5.0',
+        'last_active_at' => now(),
+    ]);
+
+    $this->actingAs($admin)->putJson("/api/admin/users/{$target->id}", [
+        'name' => 'Renamed',
+        'email' => $target->email,
+        'is_root_admin' => false,
+    ])->assertOk();
+
+    expect(SessionRecord::query()->where('user_id', $target->id)->exists())->toBeTrue();
+});
+
 it('refuses to let an admin demote or delete their own account', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 

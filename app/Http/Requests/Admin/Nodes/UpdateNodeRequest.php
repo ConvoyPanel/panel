@@ -5,13 +5,19 @@ namespace App\Http\Requests\Admin\Nodes;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Node;
 use App\Support\NodeTags;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Validator;
 
 class UpdateNodeRequest extends BaseApiRequest
 {
     public function rules(): array
     {
-        return Node::getRulesForUpdate($this->parameter('node', Node::class));
+        // The Anchor identity and the cluster CA have their own paths: enrollment sets the
+        // identity, and a changed CA is reviewed before it is trusted (`cluster-ca/approve`).
+        return Arr::except(
+            Node::getRulesForUpdate($this->parameter('node', Node::class)),
+            ['agent_uuid', 'tls_ca'],
+        );
     }
 
     protected function prepareForValidation(): void

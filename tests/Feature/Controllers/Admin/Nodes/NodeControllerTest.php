@@ -345,3 +345,18 @@ it('records only the fields a node update changed', function () {
     expect($entries)->toHaveCount(2)
         ->and($entries[1]->properties['changed'])->toBe(['display_name']);
 });
+
+it('leaves the Anchor identity and cluster CA out of a node update', function () {
+    $this->node->update(['agent_uuid' => '11111111-1111-4111-8111-111111111111', 'tls_ca' => 'trusted-ca']);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload([
+            'agent_uuid' => '22222222-2222-4222-8222-222222222222',
+            'tls_ca' => 'swapped-ca',
+        ]))
+        ->assertOk();
+
+    $node = $this->node->fresh();
+    expect($node->agent_uuid)->toBe('11111111-1111-4111-8111-111111111111')
+        ->and($node->tls_ca)->toBe('trusted-ca');
+});

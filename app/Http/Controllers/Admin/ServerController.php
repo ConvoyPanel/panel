@@ -173,6 +173,11 @@ class ServerController
         // smbios_uuid), and getChanges() only remembers the last save.
         $changed = $server->getChangedAttributeNames();
 
+        // The primary disk row mirrors the column; the disks list reads the row.
+        if (in_array('disk', $changed, true)) {
+            $server->primaryDisk()->update(['size' => $server->disk]);
+        }
+
         // Build/limit-only forms must not have to echo the server's addresses
         // back merely to preserve them. Only reconcile IP assignments when a
         // caller explicitly includes that part of the payload.

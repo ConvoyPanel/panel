@@ -8,6 +8,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\VlanIsDeclaredOnInterface;
+use App\Services\Nodes\StorageCapacityService;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Validator;
 
@@ -30,7 +31,7 @@ class UpdateBuildRequest extends BaseApiRequest
             ],
             'vlan_tag' => $rules['vlan_tag'],
             'address_ids' => 'sometimes|nullable|array',
-            'address_ids.*' => 'integer|exists:ip_addresses,id',
+            'address_ids.*' => 'integer|exists:addresses,id',
             // NOTE: a dead 'backup_limit' => $rules['backup_limit'] line was removed
             // here — that rule key never existed (the column is backup_count_limit),
             // so it emitted an undefined-key warning and mapped to a phantom column.
@@ -91,20 +92,26 @@ class UpdateBuildRequest extends BaseApiRequest
                     }
                 }
 
-                // check if the memory and disk isn't exceeding the node limits
                 $node = Node::findOrFail($server->node_id)->load('servers');
 
                 $nodeMemoryLimit = ($node->memory * (($node->memory_overallocate / 100) + 1)) - ($node->memory_allocated - $server->memory);
-                $nodeDiskLimit = ($node->disk * (($node->disk_overallocate / 100) + 1)) - ($node->disk_allocated - $server->disk);
 
                 $memory = intval($this->input('memory'));
-                $disk = intval($this->input('disk'));
                 if ($memory > $nodeMemoryLimit || $memory < 0) {
                     $validator->errors()->add('memory', 'The memory value exceeds the node\'s limit.');
                 }
 
-                if ($disk > $nodeDiskLimit || $disk < 0) {
-                    $validator->errors()->add('disk', 'The disk value exceeds the node\'s limit.');
+                // Disk space is a storage's, not the node's: only the growth needs room, on the
+                // storage the primary disk lives on.
+                $disk = intval($this->input('disk'));
+                if ($disk < $server->disk) {
+                    $validator->errors()->add('disk', 'A disk can\'t be shrunk.');
+                } elseif ($disk > $server->disk && $server->storage !== null) {
+                    $error = app(StorageCapacityService::class)->rejects($node, $server->storage, $disk - $server->disk);
+
+                    if ($error !== null) {
+                        $validator->errors()->add('disk', $error);
+                    }
                 }
             },
         ];

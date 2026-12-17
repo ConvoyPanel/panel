@@ -196,6 +196,96 @@ it('updates build limits and server bandwidth overrides without touching address
         ->and($server->overage_penalty?->rate)->toBe(10_000_000);
 });
 
+/**
+ * The build form's fields at the server's current values, with `$overrides` on top.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function buildPayload(Server $server, array $overrides = []): array
+{
+    return [
+        'cpu' => $server->cpu,
+        'memory' => $server->memory,
+        'disk' => $server->disk,
+        'backup_count_limit' => $server->backup_count_limit,
+        'backup_size_limit' => $server->backup_size_limit,
+        'bandwidth_limit' => $server->bandwidth_limit,
+        ...$overrides,
+    ];
+}
+
+function fakeStorageFree(string $name, int $avail): array
+{
+    return ['*/storage' => Http::response(['data' => [[
+        'storage' => $name,
+        'total' => $avail * 2,
+        'used' => $avail,
+        'avail' => $avail,
+        'enabled' => 1,
+        'active' => 1,
+        'shared' => 0,
+        'content' => 'images,rootdir',
+    ]]], 200)];
+}
+
+it('grows the primary disk when its storage has room', function () {
+    [$_owner, $_node, $server] = createServerModel();
+    $server->storage->update(['reserved_bytes' => 0]);
+    $server->disks()->create(['storage_id' => $server->storage_id, 'size' => $server->disk, 'is_primary' => true, 'disk_index' => 0]);
+    fakeProxmox([
+        ...fakeStorageFree($server->storage->name, 100 * 1024 ** 3),
+        '*/firewall/ipset' => Http::response(['data' => []], 200),
+    ]);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $grown = $server->disk + 1024 ** 3;
+
+    $this->actingAs($admin)
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['disk' => $grown]))
+        ->assertOk();
+
+    expect($server->fresh()->disk)->toBe($grown)
+        ->and($server->primaryDisk()->first()->size)->toBe($grown);
+});
+
+it('refuses to grow the primary disk past its storage free space', function () {
+    [$_owner, $_node, $server] = createServerModel();
+    $server->storage->update(['reserved_bytes' => 0]);
+    fakeProxmox(fakeStorageFree($server->storage->name, 1024 ** 3));
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['disk' => $server->disk + 2 * 1024 ** 3]))
+        ->assertJsonValidationErrors('disk');
+});
+
+it('refuses to shrink the primary disk', function () {
+    [$_owner, $_node, $server] = createServerModel();
+    fakeProxmox();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['disk' => $server->disk - 1]))
+        ->assertJsonValidationErrors('disk');
+});
+
+it('ignores a vmid or lifecycle sent with the general settings', function () {
+    [$_owner, $_node, $server] = createServerModel();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $vmid = $server->vmid;
+
+    $this->actingAs($admin)->patchJson("/api/admin/servers/{$server->uuid}", [
+        'name' => 'renamed',
+        'vmid' => $vmid + 1,
+        'lifecycle' => 'installing',
+    ])->assertOk();
+
+    $server->refresh();
+    expect($server->name)->toBe('renamed')
+        ->and($server->vmid)->toBe($vmid)
+        ->and($server->lifecycle)->toBe(ServerLifecycle::READY);
+});
+
 it('clears a server speed cap and overage override back to inherited defaults', function () {
     fakeProxmox([
         '*/firewall/ipset' => Http::response(['data' => []], 200),

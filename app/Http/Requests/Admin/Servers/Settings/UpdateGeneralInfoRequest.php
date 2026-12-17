@@ -18,8 +18,9 @@ class UpdateGeneralInfoRequest extends BaseApiRequest
             'external_id' => $rules['external_id'],
             'hostname' => [...$rules['hostname'], ...[new Hostname]],
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest],
-            'vmid' => $rules['vmid'],
-            'lifecycle' => $rules['lifecycle'],
+            // Not `vmid` or `lifecycle`: both describe the guest on Proxmox, and writing either
+            // here would only change the panel's record of it. A VMID changes by migration; a
+            // lifecycle moves by installing, restoring, migrating or deleting.
         ]);
     }
 }

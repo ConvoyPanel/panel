@@ -15,6 +15,7 @@ use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersUserWildcard;
 use App\Models\User;
 use App\Notifications\UserInvited;
+use App\Services\Auth\SessionRevocationService;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Users\UserDeletionService;
 use App\Services\Users\UserInviteService;
@@ -34,6 +35,7 @@ class UserController
         private UserDeletionService $userDeletion,
         private UserInviteService $invites,
         private MailConfigurator $mail,
+        private SessionRevocationService $sessions,
     ) {}
 
     public function index(Request $request)
@@ -236,6 +238,19 @@ class UserController
                 ...($request->has('external_id') ? ['external_id' => $request->input('external_id')] : []),
                 ...(is_null($request->password) ? [] : ['password' => $request->password]),
             ]);
+
+            // A reset is often done because the account is thought compromised, so it signs the
+            // account out everywhere, the way the user's own password change does. The remember
+            // token goes too: a "remember me" cookie signs in on its own.
+            if ($user->wasChanged('password')) {
+                $user->forceFill(['remember_token' => Str::random(60)])->save();
+
+                // An admin resetting their own password keeps the tab they did it in. Through an
+                // application token there is no such tab.
+                $request->user()->is($user) && $request->hasSession()
+                    ? $this->sessions->revokeOtherSessionsForUser($user, $request->session()->getId())
+                    : $this->sessions->revokeAllForUser($user);
+            }
 
             $user->unsetRelation('adminRole');
 

@@ -52,7 +52,7 @@ export const nodeSchema = z.object({
     displayName: z
         .string()
         .min(1, 'Display name is required')
-        .max(50, "Display name can't exceed 50 characters"),
+        .max(191, "Display name can't exceed 191 characters"),
     tags: tagsSchema,
     fqdn: hostname().min(1).max(191),
     name: z.string().min(1).max(191),
