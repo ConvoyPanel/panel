@@ -242,10 +242,17 @@ class UserController
                 ...(is_null($request->password) ? [] : ['password' => $request->password]),
             ]);
 
+            // Read before the remember token is cycled below: that save resets wasChanged().
+            $changed = array_filter([
+                'email' => $user->wasChanged('email') ? $user->email : null,
+                'name' => $user->wasChanged('name') ? $user->name : null,
+                'password_changed' => $user->wasChanged('password') ?: null,
+            ], fn ($value) => $value !== null);
+
             // A reset is often done because the account is thought compromised, so it signs the
             // account out everywhere, the way the user's own password change does. The remember
             // token goes too: a "remember me" cookie signs in on its own.
-            if ($user->wasChanged('password')) {
+            if (isset($changed['password_changed'])) {
                 $user->forceFill(['remember_token' => Str::random(60)])->save();
 
                 // An admin resetting their own password keeps the tab they did it in. Through an
@@ -262,11 +269,7 @@ class UserController
             Audit::record(
                 AuditEvent::ADMIN_USER_UPDATED,
                 subject: $user,
-                properties: array_filter([
-                    'email' => $user->wasChanged('email') ? $user->email : null,
-                    'name' => $user->wasChanged('name') ? $user->name : null,
-                    'password_changed' => $user->wasChanged('password') ?: null,
-                ], fn ($value) => $value !== null),
+                properties: $changed,
             );
 
             // Separate, permanently retained events: who can administer the panel and which
