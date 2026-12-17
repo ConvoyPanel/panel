@@ -5,7 +5,7 @@ namespace App\Http\Requests\Admin\Servers\Disks;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Models\ServerDisk;
-use App\Services\Nodes\LiveStorageService;
+use App\Services\Nodes\StorageCapacityService;
 use Closure;
 
 class ResizeServerDiskRequest extends BaseApiRequest
@@ -31,9 +31,9 @@ class ResizeServerDiskRequest extends BaseApiRequest
                         return;
                     }
 
-                    $free = app(LiveStorageService::class)->freeForConvoy($server->node, $disk->storage);
-                    if ($free !== null && $delta > $free) {
-                        $fail("The storage \"{$disk->storage->name}\" does not have enough disk space available.");
+                    $error = app(StorageCapacityService::class)->rejects($server->node, $disk->storage, $delta);
+                    if ($error !== null) {
+                        $fail($error);
                     }
                 },
             ],

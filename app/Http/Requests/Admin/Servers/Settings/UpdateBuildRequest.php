@@ -101,6 +101,13 @@ class UpdateBuildRequest extends BaseApiRequest
                     $validator->errors()->add('memory', 'The memory value exceeds the node\'s limit.');
                 }
 
+                $cpu = intval($this->input('cpu'));
+                $cpuCeiling = $node->cpuCeiling();
+                if ($cpuCeiling !== null && $cpu > $server->cpu
+                    && $node->cpu_allocated - $server->cpu + $cpu > $cpuCeiling) {
+                    $validator->errors()->add('cpu', 'The node has handed out all the vCPUs its overallocation allows.');
+                }
+
                 // Disk space is a storage's, not the node's: only the growth needs room, on the
                 // storage the primary disk lives on.
                 $disk = intval($this->input('disk'));

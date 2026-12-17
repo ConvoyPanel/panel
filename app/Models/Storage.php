@@ -38,6 +38,8 @@ use Illuminate\Support\Str;
  * @property bool $stores_import
  * @property bool $stores_snippets
  * @property int $server_usage
+ * @property ?int $overallocate Percent over capacity the disk handed out may reach; null is no limit.
+ * @property bool $is_placement_target Whether automatic placement may pick it.
  * @property int $backup_usage
  * @property int $iso_usage
  * @property ?StorageToNode $pivot
@@ -49,6 +51,11 @@ class Storage extends Model
 
     public $timestamps = false;
 
+    /** The column default, so a storage made in this request reads it before a refresh. */
+    protected $attributes = [
+        'is_placement_target' => true,
+    ];
+
     protected $guarded = [
         'id',
     ];
@@ -59,6 +66,8 @@ class Storage extends Model
         'name' => 'required|string|max:191',
         'size' => 'required|numeric|min:1',
         'reserved_bytes' => 'nullable|numeric|min:0',
+        'overallocate' => 'nullable|integer|min:0|max:10000',
+        'is_placement_target' => 'sometimes|boolean',
         // No `stores_*` rules: the content flags are never submitted. They are
         // read off Proxmox at registration and restated by every poll, so
         // accepting a client's version of them would only let it disagree with
@@ -71,6 +80,8 @@ class Storage extends Model
             'size' => 'integer',
             'reserved_bytes' => 'integer',
             'is_pve_shared' => 'boolean',
+            'overallocate' => 'integer',
+            'is_placement_target' => 'boolean',
         ];
     }
 

@@ -7,7 +7,7 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Rules\StorageAllows;
-use App\Services\Nodes\LiveStorageService;
+use App\Services\Nodes\StorageCapacityService;
 use Closure;
 
 class AddServerDiskRequest extends BaseApiRequest
@@ -28,17 +28,17 @@ class AddServerDiskRequest extends BaseApiRequest
                 'required',
                 'numeric',
                 'min:1',
-                // Reject a disk that won't fit the target storage's free-for-Convoy
-                // (live physical free − reserve). Fails open when the node is offline.
+                // Reject a disk that won't fit the target storage: its free space less the
+                // reserve, and its overallocation if it has one. See StorageCapacityService.
                 function (string $attribute, mixed $value, Closure $fail) use ($server) {
                     $storage = Storage::find($this->input('storage_id'));
                     if (! $storage instanceof Storage) {
                         return;
                     }
 
-                    $free = app(LiveStorageService::class)->freeForConvoy($server->node, $storage);
-                    if ($free !== null && (int) $value > $free) {
-                        $fail("The storage \"{$storage->name}\" does not have enough disk space available.");
+                    $error = app(StorageCapacityService::class)->rejects($server->node, $storage, (int) $value);
+                    if ($error !== null) {
+                        $fail($error);
                     }
                 },
             ],

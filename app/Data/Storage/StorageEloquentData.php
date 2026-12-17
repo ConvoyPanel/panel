@@ -23,6 +23,10 @@ class StorageEloquentData extends Data
         public string $name,
         public int $size,
         public ?int $reservedBytes,
+        /** Percent over capacity the disk handed out may reach; null is no limit. */
+        public ?int $overallocate,
+        /** Whether automatic placement may pick it. */
+        public bool $isPlacementTarget,
         public bool $storesKvm,
         public bool $storesLxc,
         public bool $storesLxcTemplates,
@@ -130,6 +134,8 @@ class StorageEloquentData extends Data
             name: $storage->name,
             size: (int) $storage->size,
             reservedBytes: $storage->reserved_bytes,
+            overallocate: $storage->overallocate,
+            isPlacementTarget: $storage->is_placement_target ?? true,
             storesKvm: (bool) $storage->stores_kvm,
             storesLxc: (bool) $storage->stores_lxc,
             storesLxcTemplates: (bool) $storage->stores_lxc_templates,

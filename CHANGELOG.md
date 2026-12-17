@@ -9,6 +9,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Stop new servers on a node.** A node's settings have Take new servers. Off, nothing is created on the node or
+  migrated to it, by hand, by tags, by a preset or through the API. Its servers keep running, and guests already on it
+  can still be imported. The node picker says when a node isn't taking servers.
+- **Overallocation for storage.** A storage can cap the disk the panel hands out on it at its size plus a percentage.
+  On thin storage a new disk takes almost nothing until it's written to, so free space alone never stops the panel
+  promising more than the pool holds. Creates, resizes, added disks and automatic placement all keep to it. Unset
+  means no limit, as before.
+- **Overallocation for vCPUs.** A node can cap the vCPUs handed out across its servers at its threads plus a
+  percentage. Unset means no limit, as before.
+- **Keep a storage out of automatic placement.** Off, the panel doesn't pick the storage for a new server on its own.
+  It can still be chosen by hand.
 - **Suspend a user.** The user page has a Suspend button. A suspended account is signed out everywhere, can't sign in
   by password, passkey, OAuth, sign-in link or invite, and its API keys are refused. Every server it owns is suspended
   and stopped. Servers whose node doesn't answer are named in the result and keep running; suspending again retries

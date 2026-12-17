@@ -62,6 +62,12 @@ export const nodeSchema = z.object({
     cpuCount: z.coerce.number().int().min(1, 'Invalid'),
     memory: z.coerce.number().int().min(1, 'Invalid'),
     memoryOverallocate: z.coerce.number().int().min(0, 'Invalid'),
+    // Blank is no limit.
+    cpuOverallocate: z.preprocess(
+        value => (value === '' || value == null ? null : value),
+        z.coerce.number().int().min(0, 'Invalid').nullable()
+    ),
+    isAcceptingServers: z.boolean(),
 })
 
 // NodeController is served under both the panel (`/api/admin`) and Application
@@ -191,6 +197,8 @@ export const updateNode = async (
         cpuCount,
         memory,
         memoryOverallocate,
+        cpuOverallocate,
+        isAcceptingServers,
     } = payload
 
     const body: Record<string, unknown> = {
@@ -204,6 +212,8 @@ export const updateNode = async (
         cpu_count: cpuCount,
         memory,
         memory_overallocate: memoryOverallocate,
+        cpu_overallocate: cpuOverallocate,
+        is_accepting_servers: isAcceptingServers,
         // Always sent: null is meaningful here (it clears the override back to
         // "inherit").
         overage_penalty: overagePenaltyPayload(payload),

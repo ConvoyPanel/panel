@@ -7,18 +7,19 @@ use App\Models\Storage;
 
 /**
  * Whether a storage can take more disk. Every path that hands out disk space asks here, so a
- * create, a resize and an added disk are held to the same limits.
+ * create, a resize, an added disk and automatic placement are held to the same limits:
+ *
+ * - live free space, less the storage's reserve, which fails open when the node doesn't
+ *   answer;
+ * - when the storage has an `overallocate`, the disk the panel has handed out on it against
+ *   its capacity. That is the limit that matters on thin storage, where a new disk takes
+ *   almost nothing until it is written to and free space keeps looking ample.
  */
 class StorageCapacityService
 {
     public function __construct(private LiveStorageService $live) {}
 
-    /**
-     * Why the storage can't take `$bytes` more, or null when it can.
-     *
-     * Live free space fails open when the node doesn't answer: a check that can't be made
-     * shouldn't block the operator.
-     */
+    /** Why the storage can't take `$bytes` more, or null when it can. */
     public function rejects(Node $node, Storage $storage, int $bytes): ?string
     {
         if ($bytes <= 0) {
@@ -31,6 +32,39 @@ class StorageCapacityService
             return "The storage \"{$storage->name}\" does not have enough disk space available.";
         }
 
+        $limit = $this->provisioningLimit($node, $storage);
+
+        if ($limit !== null && $this->provisioned($storage) + $bytes > $limit) {
+            return "The storage \"{$storage->name}\" has handed out all the disk its overallocation allows.";
+        }
+
         return null;
+    }
+
+    /**
+     * Bytes of disk the panel may hand out on the storage in all, or null for no limit:
+     * capacity plus the overallocation. Null too when the capacity isn't known.
+     */
+    public function provisioningLimit(Node $node, Storage $storage): ?int
+    {
+        if ($storage->overallocate === null) {
+            return null;
+        }
+
+        $capacity = $this->live->get($node, $storage->name)?->total
+            ?? $storage->recordedCapacity($node)['total']
+            ?? ($storage->size > 0 ? (int) $storage->size : null);
+
+        if ($capacity === null) {
+            return null;
+        }
+
+        return (int) floor($capacity * (1 + $storage->overallocate / 100));
+    }
+
+    /** Disk handed out on the storage: its servers' disks and the backups kept on it. */
+    public function provisioned(Storage $storage): int
+    {
+        return (int) $storage->serverDisks()->sum('size') + (int) $storage->backups()->sum('size');
     }
 }

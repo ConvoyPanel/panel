@@ -279,6 +279,10 @@ class ServerMigrationService
         // amount to the same thing: `qm migrate` refuses outright, and an
         // archive restored elsewhere would reference a device that is not
         // there.
+        if (! $target->is_accepting_servers) {
+            return $blocked("This node isn't taking new servers.");
+        }
+
         if ($preconditions->localResources !== []) {
             return $blocked(sprintf(
                 'Proxmox will not migrate this guest anywhere while %s is passed through to it.',

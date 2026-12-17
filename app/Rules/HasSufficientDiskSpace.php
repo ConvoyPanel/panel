@@ -4,7 +4,7 @@ namespace App\Rules;
 
 use App\Models\Node;
 use App\Models\Storage;
-use App\Services\Nodes\LiveStorageService;
+use App\Services\Nodes\StorageCapacityService;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -63,7 +63,7 @@ class HasSufficientDiskSpace implements DataAwareRule, ValidationRule
             $requestedByStorage[(int) $storageId] = ($requestedByStorage[(int) $storageId] ?? 0) + (int) $size;
         }
 
-        $liveStorage = app(LiveStorageService::class);
+        $capacity = app(StorageCapacityService::class);
 
         foreach ($requestedByStorage as $storageId => $requested) {
             $storage = Storage::query()
@@ -74,14 +74,9 @@ class HasSufficientDiskSpace implements DataAwareRule, ValidationRule
                 continue;
             }
 
-            $freeForConvoy = $liveStorage->freeForConvoy($node, $storage);
-            if ($freeForConvoy === null) {
-                // Node offline / storage not reported — fail open.
-                continue;
-            }
-
-            if ($requested > $freeForConvoy) {
-                $fail("The storage \"{$storage->name}\" does not have enough disk space available.");
+            $error = $capacity->rejects($node, $storage, $requested);
+            if ($error !== null) {
+                $fail($error);
             }
         }
     }

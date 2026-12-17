@@ -9,6 +9,7 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Services\Addresses\AddressAvailabilityService;
 use App\Services\Nodes\LiveStorageService;
+use App\Services\Nodes\StorageCapacityService;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,6 +28,7 @@ class ServerPlacementResolver
 {
     public function __construct(
         private LiveStorageService $liveStorage,
+        private StorageCapacityService $capacity,
         private AddressAvailabilityService $addresses,
     ) {}
 
@@ -80,7 +82,9 @@ class ServerPlacementResolver
             return collect();
         }
 
-        $query = Node::query();
+        // A node switched off for new servers is being drained, and placement is how most
+        // servers arrive.
+        $query = Node::query()->where('is_accepting_servers', true);
 
         foreach ($tags as $tag) {
             $query->whereJsonContains('tags', $tag);
@@ -88,6 +92,7 @@ class ServerPlacementResolver
 
         return $query
             ->withSum('servers as allocated_memory', 'memory')
+            ->withSum('servers as allocated_cpu', 'cpu')
             ->get()
             ->reject(fn (Node $node) => $node->currentStatus() === NodeStatus::UNREACHABLE)
             ->map(function (Node $node) {
@@ -99,10 +104,20 @@ class ServerPlacementResolver
                     'free' => $ceiling - (int) $node->getAttribute('allocated_memory'),
                 ];
             })
-            ->filter(fn (array $candidate) => $cpu <= $candidate['node']->cpu_count && $memory <= $candidate['free'])
+            ->filter(fn (array $candidate) => $cpu <= $candidate['node']->cpu_count
+                && $memory <= $candidate['free']
+                && $this->hasCpuRoom($candidate['node'], $cpu))
             ->sortByDesc(fn (array $candidate) => $candidate['ceiling'] > 0 ? $candidate['free'] / $candidate['ceiling'] : 0)
             ->pluck('node')
             ->values();
+    }
+
+    /** Whether the node's vCPU overallocation, if it has one, leaves room for `$cpu` more. */
+    private function hasCpuRoom(Node $node, int $cpu): bool
+    {
+        $ceiling = $node->cpuCeiling();
+
+        return $ceiling === null || (int) $node->getAttribute('allocated_cpu') + $cpu <= $ceiling;
     }
 
     /**
@@ -117,12 +132,16 @@ class ServerPlacementResolver
             return $node->storages()->whereKey($storageId)->exists() ? $storageId : null;
         }
 
-        $storages = $node->storages()->stores(StorageContentType::KVM)->orderBy('storages.id')->get()
+        // Only storages the operator leaves to the panel; one switched off can still be picked
+        // by hand.
+        $storages = $node->storages()->stores(StorageContentType::KVM)
+            ->where('storages.is_placement_target', true)
+            ->orderBy('storages.id')->get()
+            ->filter(fn (Storage $storage) => $this->capacity->rejects($node, $storage, $disk) === null)
             ->map(fn (Storage $storage) => [
                 'id' => $storage->id,
                 'free' => $this->liveStorage->freeForConvoy($node, $storage),
             ])
-            ->filter(fn (array $storage) => $storage['free'] === null || $storage['free'] >= $disk)
             ->sortByDesc(fn (array $storage) => $storage['free'] ?? -1);
 
         return $storages->first()['id'] ?? null;

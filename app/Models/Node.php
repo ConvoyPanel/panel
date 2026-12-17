@@ -44,6 +44,9 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property int $cpu_count
  * @property int $memory
  * @property int $memory_allocated
+ * @property int $cpu_allocated
+ * @property bool $is_accepting_servers
+ * @property ?int $cpu_overallocate
  * @property int $memory_overallocate
  * @property int $disk
  * @property int $disk_allocated
@@ -89,6 +92,8 @@ class Node extends Model
     /** @var array<string, mixed> */
     protected $attributes = [
         'tags' => '[]',
+        // The column defaults, so a node made in this request reads them before a refresh.
+        'is_accepting_servers' => true,
     ];
 
     public static array $validationRules = [
@@ -102,6 +107,10 @@ class Node extends Model
         'cpu_count' => 'required|integer|min:1',
         'memory' => 'required|integer',
         'memory_overallocate' => 'required|integer',
+        // Percent over the node's threads the vCPUs handed out may reach; null is no limit.
+        'cpu_overallocate' => 'sometimes|nullable|integer|min:0|max:10000',
+        // Off, nothing new is created on the node or moved to it.
+        'is_accepting_servers' => 'sometimes|boolean',
         // 'network' => ['required', 'string', 'max:191', 'regex:/^\S*$/u'],
         // The agent installed on this host. Every column is nullable and stays
         // that way: a node upgraded from v4 has no agent at all, and inventing
@@ -142,6 +151,8 @@ class Node extends Model
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
             'memory' => 'integer',
+            'is_accepting_servers' => 'boolean',
+            'cpu_overallocate' => 'integer',
             'overage_penalty' => OveragePenaltyCast::class,
             'status' => NodeStatus::class,
             'status_code' => ConnectionErrorCode::class,
@@ -523,11 +534,32 @@ class Node extends Model
     }
 
     /**
+     * vCPUs the node may hand out in all, or null for no limit: its threads plus the
+     * overallocation.
+     */
+    public function cpuCeiling(): ?int
+    {
+        return $this->cpu_overallocate === null
+            ? null
+            : (int) floor($this->cpu_count * (1 + $this->cpu_overallocate / 100));
+    }
+
+    /**
      * Gets the total memory used from adding up all the associated servers' allocated memory.
      */
     public function getMemoryAllocatedAttribute(): int
     {
-        return $this->servers->sum('memory');
+        return array_key_exists('servers_sum_memory', $this->attributes)
+            ? (int) $this->attributes['servers_sum_memory']
+            : $this->servers->sum('memory');
+    }
+
+    /** vCPUs handed out to the node's servers. */
+    public function getCpuAllocatedAttribute(): int
+    {
+        return array_key_exists('servers_sum_cpu', $this->attributes)
+            ? (int) $this->attributes['servers_sum_cpu']
+            : $this->servers->sum('cpu');
     }
 
     /**

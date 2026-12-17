@@ -360,3 +360,21 @@ it('leaves the Anchor identity and cluster CA out of a node update', function ()
     expect($node->agent_uuid)->toBe('11111111-1111-4111-8111-111111111111')
         ->and($node->tls_ca)->toBe('trusted-ca');
 });
+
+it('closes a node to new servers and sets its vCPU overallocation', function () {
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload([
+            'is_accepting_servers' => false,
+            'cpu_overallocate' => 200,
+        ]))
+        ->assertOk()
+        ->assertJsonPath('data.isAcceptingServers', false)
+        ->assertJsonPath('data.cpuOverallocate', 200);
+
+    // Null puts the vCPUs back to no limit; leaving the switch out leaves it as it is.
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['cpu_overallocate' => null]))
+        ->assertOk()
+        ->assertJsonPath('data.isAcceptingServers', false)
+        ->assertJsonPath('data.cpuOverallocate', null);
+});

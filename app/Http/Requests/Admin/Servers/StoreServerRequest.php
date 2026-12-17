@@ -16,6 +16,7 @@ use App\Rules\HasSufficientMemory;
 use App\Rules\ImageFitsStorage;
 use App\Rules\ImageIsAvailable;
 use App\Rules\NetworkInterfaceBelongsToNode;
+use App\Rules\NodeAcceptsServers;
 use App\Rules\OwnerIsNotAGuest;
 use App\Rules\OwnerIsNotSuspended;
 use App\Rules\ProvisionersCanRunOn;
@@ -75,7 +76,7 @@ class StoreServerRequest extends BaseApiRequest
                     }
                 },
             ],
-            'node_id' => $this->unlessLocated($rules['node_id']),
+            'node_id' => [...$this->unlessLocated($rules['node_id']), new NodeAcceptsServers],
             'storage_id' => [
                 ...$this->unlessLocated($rules['storage_id']),
                 new StorageAllows(StorageContentType::KVM),

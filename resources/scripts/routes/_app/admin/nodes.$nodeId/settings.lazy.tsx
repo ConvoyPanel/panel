@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
 import FormToolbar from '@/components/ui/FormToolbar'
+import { SwitchRow } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -45,6 +46,9 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
         // byte count, which is rarely a whole MiB.
         memory: String(Math.floor(node.memory / mebibytes)),
         memoryOverallocate: String(node.memoryOverallocate),
+        cpuOverallocate:
+            node.cpuOverallocate === null ? '' : String(node.cpuOverallocate),
+        isAcceptingServers: node.isAcceptingServers,
         ...overagePenaltyDefaults(node.overagePenalty),
     }) as unknown as z.input<typeof nodeUpdateSchema>
 
@@ -163,6 +167,20 @@ const NodeSettings = () => {
 
                     <div className={'flex flex-col gap-4 pt-5'}>
                         <GeneralSection />
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>New servers</CardTitle>
+                            </CardHeader>
+                            <CardContent variant={'flush'}>
+                                <SwitchRow
+                                    name={'isAcceptingServers'}
+                                    label={'Take new servers'}
+                                    description={
+                                        'Off, no server is created on this node or migrated to it. Its servers keep running, and guests already on it can still be imported.'
+                                    }
+                                />
+                            </CardContent>
+                        </Card>
                         <ConnectionSection
                             nodeId={numericNodeId}
                             agentUrlOverride={node.agentPublicUrl}

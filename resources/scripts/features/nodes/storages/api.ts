@@ -38,6 +38,9 @@ export const storageSchema = z.object({
     name: z.string().min(1).max(191),
     size: z.coerce.number().min(1),
     reservedBytes: z.coerce.number().min(0).nullable().optional(),
+    // Null is no limit. Both left out when registering, which takes the defaults.
+    overallocate: z.coerce.number().int().min(0).nullable().optional(),
+    isPlacementTarget: z.boolean().optional(),
 })
 
 // StorageController is served under both the panel (`/api/admin`) and
@@ -162,6 +165,8 @@ export const updateStorage = async (
         name,
         size,
         reservedBytes,
+        overallocate,
+        isPlacementTarget,
     }: z.infer<typeof storageSchema>
 ) =>
     rawDataToNodeStorage(
@@ -175,6 +180,8 @@ export const updateStorage = async (
                         name,
                         size,
                         reserved_bytes: reservedBytes,
+                        overallocate,
+                        is_placement_target: isPlacementTarget,
                     },
                 }
             )

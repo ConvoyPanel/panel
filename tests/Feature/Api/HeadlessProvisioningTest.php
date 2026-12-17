@@ -4,6 +4,7 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\ServerPreset;
 use App\Models\Storage;
 use App\Models\User;
@@ -291,6 +292,104 @@ describe('presets', function () {
             ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, 'node_id' => $ams->id]))
             ->assertCreated()
             ->assertJsonPath('data.nodeId', $ams->id);
+    });
+});
+
+describe('node and storage limits', function () {
+    it('creates nothing on a node that is not taking servers', function () {
+        $closed = nodeWithParts(['tags' => ['fra'], 'is_accepting_servers' => false]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $closed->id]))
+            ->assertJsonValidationErrors(['node_id' => "This node isn't taking new servers."]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->assertJsonValidationErrorFor('node_tags');
+
+        $open = nodeWithParts(['tags' => ['fra']]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->assertCreated()
+            ->assertJsonPath('data.nodeId', $open->id);
+    });
+
+    it('holds a node to its vCPU overallocation', function () {
+        $node = nodeWithParts(['cpu_count' => 4, 'cpu_overallocate' => 50]);
+        Server::factory()->for($node)->create(['cpu' => 4]);
+
+        // 4 threads at 50% is 6 vCPUs, and 4 are handed out.
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 3]))
+            ->assertJsonValidationErrors(['limits.cpu' => 'The node has handed out all the vCPUs its overallocation allows.']);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 2]))
+            ->assertCreated();
+    });
+
+    it('leaves vCPUs unlimited on a node with no overallocation set', function () {
+        $node = nodeWithParts(['cpu_count' => 4]);
+        Server::factory()->for($node)->create(['cpu' => 40]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 4]))
+            ->assertCreated();
+    });
+
+    it('holds a storage to its overallocation, which live free space does not show on thin storage', function () {
+        $gib = 1024 * 1024 * 1024;
+        $node = Node::factory()->create();
+        $storage = Storage::factory()->create(['size' => 100 * $gib, 'overallocate' => 20]);
+        $node->storages()->attach($storage);
+        NetworkInterface::factory()->for($node)->create();
+        ServerDisk::factory()->create(['storage_id' => $storage->id, 'size' => 110 * $gib]);
+
+        // 100 GiB at 20% is 120 GiB, and 110 GiB is handed out.
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(
+                ['node_id' => $node->id, 'storage_id' => $storage->id],
+                ['disk' => 20 * $gib],
+            ))
+            ->assertJsonValidationErrors(['limits.disk' => "The storage \"{$storage->name}\" has handed out all the disk its overallocation allows."]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(
+                ['node_id' => $node->id, 'storage_id' => $storage->id],
+                ['disk' => 10 * $gib],
+            ))
+            ->assertCreated();
+    });
+
+    it('places on a full storage only when no other has room, and never on one kept out of placement', function () {
+        $gib = 1024 * 1024 * 1024;
+        $node = Node::factory()->create(['tags' => ['fra']]);
+        $full = Storage::factory()->create(['size' => 10 * $gib, 'overallocate' => 0]);
+        $manual = Storage::factory()->create(['is_placement_target' => false]);
+        $open = Storage::factory()->create();
+        $node->storages()->attach([$full->id, $manual->id, $open->id]);
+        NetworkInterface::factory()->for($node)->create();
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']], ['disk' => 20 * $gib]))
+            ->assertCreated();
+
+        expect(Server::query()->latest('id')->value('storage_id'))->toBe($open->id);
+
+        $open->update(['is_placement_target' => false]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']], ['disk' => 20 * $gib]))
+            ->assertJsonValidationErrorFor('node_tags');
+
+        // Picked by hand, a storage kept out of placement still takes the server.
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(
+                ['node_id' => $node->id, 'storage_id' => $manual->id],
+                ['disk' => 20 * $gib],
+            ))
+            ->assertCreated();
     });
 });
 

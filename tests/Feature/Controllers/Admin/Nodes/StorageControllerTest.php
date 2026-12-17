@@ -402,3 +402,19 @@ it('records only the fields a storage update changed', function () {
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_STORAGE_UPDATED)->sole()->properties['changed'])
         ->toBe(['description']);
 });
+
+it('sets a storage overallocation and keeps it out of automatic placement', function () {
+    fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}", [
+            'name' => $this->storage->name,
+            'size' => $this->storage->size,
+            'description' => 'thin pool',
+            'overallocate' => 50,
+            'is_placement_target' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.overallocate', 50)
+        ->assertJsonPath('data.isPlacementTarget', false);
+});

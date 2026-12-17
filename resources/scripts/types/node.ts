@@ -18,6 +18,11 @@ export interface Node {
     memory: number
     memoryOverallocate: number
     memoryAllocated: number
+    /** Percent over `cpuCount` the vCPUs handed out may reach. Null is no limit. */
+    cpuOverallocate: number | null
+    cpuAllocated: number
+    /** Off while the node is being drained: no new server is created on it or moved to it. */
+    isAcceptingServers: boolean
     /** The relay console sessions to this node go through, if any. */
     relayId: number | null
     /** Anchor on the node, which carries every Proxmox API call. Null without one. */

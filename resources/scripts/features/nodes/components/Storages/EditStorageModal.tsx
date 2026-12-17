@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/Button'
 import { CardContent } from '@/components/ui/Card'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm, LimitField } from '@/components/ui/Forms'
+import { InputForm, LimitField, SwitchRow } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -58,6 +58,8 @@ const EditStorageModal = () => {
             size: '',
             // Off: no headroom (LimitField's off value).
             reservedBytes: null as number | string | null,
+            overallocate: null as number | string | null,
+            isPlacementTarget: true,
         },
     })
 
@@ -73,6 +75,11 @@ const EditStorageModal = () => {
                 storage.reservedBytes != null
                     ? (storage.reservedBytes / 1024 / 1024).toString()
                     : null,
+            overallocate:
+                storage.overallocate != null
+                    ? storage.overallocate.toString()
+                    : null,
+            isPlacementTarget: storage.isPlacementTarget,
         })
     }, [storage])
 
@@ -160,6 +167,24 @@ const EditStorageModal = () => {
                                         offLabel={'None'}
                                         offValue={null}
                                         min={0}
+                                    />
+                                    <LimitField
+                                        name={'overallocate'}
+                                        label={'Overallocation'}
+                                        description={
+                                            'How far the disk handed out may exceed the storage’s size. For thin storage, where free space doesn’t show what servers were promised.'
+                                        }
+                                        suffix={'%'}
+                                        offLabel={'No limit'}
+                                        offValue={null}
+                                        min={0}
+                                    />
+                                    <SwitchRow
+                                        name={'isPlacementTarget'}
+                                        label={'Automatic placement'}
+                                        description={
+                                            'Off, the panel doesn’t pick this storage for a new server. It can still be chosen by hand.'
+                                        }
                                     />
                                 </CardContent>
                             </FieldGroup>

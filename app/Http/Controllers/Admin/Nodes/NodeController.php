@@ -25,6 +25,9 @@ class NodeController
     {
         $nodes = QueryBuilder::for(Node::query()->with('cluster'))
             ->withCount(['servers'])
+            // Summed here rather than by the accessors, which would load every node's servers.
+            ->withSum('servers as servers_sum_memory', 'memory')
+            ->withSum('servers as servers_sum_cpu', 'cpu')
             ->allowedFilters([
                 AllowedFilter::custom('*', new FiltersNodeWildcard),
                 AllowedFilter::custom('id', FiltersExactTyped::bigint()),
@@ -71,7 +74,7 @@ class NodeController
 
     public function show(Node $node)
     {
-        $node->append(['memory_allocated'])
+        $node->append(['memory_allocated', 'cpu_allocated'])
             ->loadCount('servers');
 
         return NodeData::from($node);
@@ -89,7 +92,7 @@ class NodeController
             properties: ['name' => $node->name, 'changed' => $node->getChangedAttributeNames()],
         );
 
-        $node->append(['memory_allocated'])
+        $node->append(['memory_allocated', 'cpu_allocated'])
             ->loadCount('servers');
 
         return NodeData::from($node);

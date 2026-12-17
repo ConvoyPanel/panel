@@ -198,11 +198,12 @@ const SpecificationsSection = () => (
                     title={'Processor'}
                     aside={<ProcessorTag />}
                 />
-                {/* Only cpuCount is enforced (app/Rules/HasSufficientCPU.php);
-                    sockets and cores are recorded for reference. The
+                {/* Only cpuCount and the overallocation are enforced
+                    (app/Rules/HasSufficientCPU.php); sockets and cores are
+                    recorded for reference. The
                     descriptions say so, since three peer number boxes otherwise
                     imply all three carry equal weight. */}
-                <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-3'}>
+                <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-4'}>
                     <InputForm
                         name={'socketCount'}
                         label={'Sockets'}
@@ -220,6 +221,14 @@ const SpecificationsSection = () => (
                         label={'CPUs'}
                         type={'number'}
                         description={'Threads. Caps a server’s vCPUs.'}
+                    />
+                    <InputForm
+                        name={'cpuOverallocate'}
+                        label={'Overallocation'}
+                        type={'number'}
+                        suffix={'%'}
+                        placeholder={'No limit'}
+                        description={'Caps all servers’ vCPUs together.'}
                     />
                 </div>
             </div>

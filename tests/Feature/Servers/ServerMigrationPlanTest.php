@@ -64,6 +64,19 @@ it('preserves the addresses when the destination bridge carries the same pool', 
         ->and($plan->candidates[0]->bridgeName)->toBe('vmbr0');
 });
 
+it('blocks a destination that is not taking new servers', function () {
+    fakeMigrationPreflight();
+
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+    $this->target->update(['is_accepting_servers' => false]);
+
+    $plan = $this->service->plan($this->server);
+
+    expect($plan->candidates[0]->disposition)->toBe(MigrationDisposition::Blocked)
+        ->and($plan->candidates[0]->blockedReason)->toBe("This node isn't taking new servers.");
+});
+
 it('blocks when the destination has a same-named bridge that is not attached to the pool', function () {
     // The topology model is incomplete rather than genuinely different, and PVE
     // treats the two vmbr0s as one network. Guessing between those is the

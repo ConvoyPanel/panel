@@ -112,6 +112,14 @@ export const NodeList = ({
                         <StatusDot tone={'danger'} className={'text-hint'}>
                             Unreachable
                         </StatusDot>
+                    ) : !node.isAcceptingServers ? (
+                        <span
+                            className={
+                                'text-hint text-muted-foreground shrink-0'
+                            }
+                        >
+                            Not taking servers
+                        </span>
                     ) : (
                         <span
                             className={

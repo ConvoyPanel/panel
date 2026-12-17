@@ -7,6 +7,10 @@ export interface Storage {
     name: string
     size: number
     reservedBytes: number | null
+    /** Percent over capacity the disk handed out may reach. Null is no limit. */
+    overallocate: number | null
+    /** Whether automatic placement may pick it. */
+    isPlacementTarget: boolean
     storesKvm: boolean
     storesLxc: boolean
     storesLxcTemplates: boolean

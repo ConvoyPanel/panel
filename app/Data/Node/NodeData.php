@@ -62,6 +62,11 @@ class NodeData extends Data
         public int $memory,
         public int $memoryOverallocate,
         public int $memoryAllocated,
+        /** Percent over the node's threads the vCPUs handed out may reach; null is no limit. */
+        public ?int $cpuOverallocate,
+        public int $cpuAllocated,
+        /** Off while the node is being drained: nothing new is created on it or moved to it. */
+        public bool $isAcceptingServers,
         public ?int $relayId,
         /**
          * The agent installed on this host, or null where none is. Every
@@ -124,6 +129,9 @@ class NodeData extends Data
             memory: (int) $node->memory,
             memoryOverallocate: $node->memory_overallocate,
             memoryAllocated: (int) ($node->memory_allocated ?? 0),
+            cpuOverallocate: $node->cpu_overallocate,
+            cpuAllocated: (int) ($node->cpu_allocated ?? 0),
+            isAcceptingServers: $node->is_accepting_servers ?? true,
             relayId: $node->relay_id,
             agentCompatibility: $node->hasAnchor() ? $node->anchorCompatibility() : null,
             agentVersion: $node->agent_version,
