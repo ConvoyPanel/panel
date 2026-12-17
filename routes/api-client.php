@@ -61,14 +61,16 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
         });
     });
 
+    // Revoking signs a device out, the owner's own included if this cookie is the stolen one, so
+    // it needs a confirmed identity. The list stays ungated: it renders onto the security page.
     Route::prefix('/sessions')->group(function () {
         Route::get('/', [Client\Account\SessionRecordController::class, 'index']);
-        // One click signs out every other device, including the owner's own if this cookie is
-        // the stolen one, so it needs a confirmed identity.
-        Route::delete('/', [Client\Account\SessionRecordController::class, 'destroyOthers'])
-            ->middleware(RequireIdentityConfirmation::class);
-        Route::delete('/{sessionRecord}', [Client\Account\SessionRecordController::class, 'destroy'])
-            ->withoutScopedBindings();
+
+        Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+            Route::delete('/', [Client\Account\SessionRecordController::class, 'destroyOthers']);
+            Route::delete('/{sessionRecord}', [Client\Account\SessionRecordController::class, 'destroy'])
+                ->withoutScopedBindings();
+        });
     });
 
     // Federated (OAuth/OIDC) identities linked to the account. Linking itself is a browser redirect

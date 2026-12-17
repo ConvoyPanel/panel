@@ -29,7 +29,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 - **The Sessions card shows at most five sessions.** This device comes first. Show all opens the full list in a sheet,
   where sessions can be revoked too.
-
+- **Revoking a session asks for a password or passkey check first,** the same as revoking an API token.
 - **Enrollment checks which address reaches the node before it replies.** `anchor enroll` answers on port 2115 while
   the panel tries the node's hostname, then the address the enrollment came from, and prints which one the panel kept,
   or each address and why it failed. A node no address reached is kept at the address the enrollment came from and

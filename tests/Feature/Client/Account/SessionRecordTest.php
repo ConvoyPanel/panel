@@ -116,10 +116,24 @@ it('revokes another session', function () {
     $record = seedSession($user, 'other-device');
 
     $this->actingAs($user)
+        ->withSession(confirmedSession())
         ->deleteJson("/api/client/account/sessions/{$record->id}")
         ->assertNoContent();
 
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeFalse();
+});
+
+it('needs a confirmed identity to revoke a session', function () {
+    $user = User::factory()->create();
+    $record = seedSession($user, 'other-device');
+    storeSession('other-device');
+
+    $this->actingAs($user)
+        ->deleteJson("/api/client/account/sessions/{$record->id}")
+        ->assertForbidden();
+
+    expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue()
+        ->and(app('session')->getHandler()->read('other-device'))->not->toBe('');
 });
 
 it('only lets a user revoke their own session', function () {
@@ -128,6 +142,7 @@ it('only lets a user revoke their own session', function () {
     $record = seedSession($other, 'victim-device');
 
     $this->actingAs($user)
+        ->withSession(confirmedSession())
         ->deleteJson("/api/client/account/sessions/{$record->id}")
         ->assertNotFound();
 

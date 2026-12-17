@@ -11,7 +11,6 @@ import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { useState } from 'react'
 
-import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import {
@@ -60,11 +59,11 @@ const lastActive = (session: Session) =>
     `Active ${formatDistanceToNow(session.lastActiveAt, { addSuffix: true })}`
 
 const SessionListCard = () => {
-    const confirm = useConfirmationStore(state => state.confirm)
     const mutate = useQueryMutator<Session[]>(sessionQueries.all())
 
     const { data: sessions, isLoading, isError, refetch } = useSessions()
     const [showAll, setShowAll] = useState(false)
+    const [sessionToRevoke, setSessionToRevoke] = useState<Session | null>(null)
     // How many other sessions the open confirmation is about; null when it's
     // closed.
     const [othersToRevoke, setOthersToRevoke] = useState<number | null>(null)
@@ -76,7 +75,7 @@ const SessionListCard = () => {
         ...sessions.filter(session => !session.isCurrent),
     ]
 
-    const { mutate: revoke } = useMutation({
+    const { mutateAsync: revoke } = useMutation({
         mutationFn: (session: Session) => revokeSession(session.id),
         onSuccess: (_, session) => {
             mutate(list => list?.filter(s => s.id !== session.id))
@@ -98,18 +97,6 @@ const SessionListCard = () => {
                 type: 'error',
             }),
     })
-
-    const handleRevoke = async (session: Session) => {
-        const confirmed = await confirm({
-            title: 'Revoke this session?',
-            description: `${session.device} would be signed out immediately.`,
-            confirmText: 'Revoke',
-            confirmButton: { variant: 'destructive' },
-        })
-        if (!confirmed) return
-
-        revoke(session)
-    }
 
     const others = sessions?.filter(session => !session.isCurrent).length ?? 0
 
@@ -165,7 +152,7 @@ const SessionListCard = () => {
                     <Actions>
                         <DropdownMenuItem
                             variant={'destructive'}
-                            onClick={() => handleRevoke(session)}
+                            onClick={() => setSessionToRevoke(session)}
                         >
                             Revoke
                         </DropdownMenuItem>
@@ -258,8 +245,18 @@ const SessionListCard = () => {
                 </Sheet>
             </Card>
 
-            {/* Revoking every other session is behind RequireIdentityConfirmation,
-            so it needs the gate the plain confirm() alert can't carry. */}
+            {/* Revoking is behind RequireIdentityConfirmation, so it needs the
+                gate the plain confirm() alert can't carry. */}
+            <ConfirmWithAuthDialog
+                subject={sessionToRevoke}
+                onClose={() => setSessionToRevoke(null)}
+                title={'Revoke this session?'}
+                description={session =>
+                    `${session.device} would be signed out immediately.`
+                }
+                confirmText={'Revoke'}
+                onConfirm={revoke}
+            />
             <ConfirmWithAuthDialog
                 subject={othersToRevoke}
                 onClose={() => setOthersToRevoke(null)}
