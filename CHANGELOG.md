@@ -55,6 +55,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Opening an image group on the Images page showed the last group's images until the new ones loaded.** The sheet
+  now shows a placeholder while it loads.
 - **Test connection enabled Save on a node's settings page when the host matched the saved numbers.** Save and Discard
   now appear only when the host's sockets, cores, CPUs or memory differ from what's saved.
 - **Re-enrolling a node that had no cluster CA didn't save the one Anchor sent.** It does now, unless the system trust

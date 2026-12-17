@@ -2,7 +2,6 @@ import { ImageDefinition } from '@/types/image.ts'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ImageDefinitionController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageDefinitionController'
 import {
-    keepPreviousData,
     queryOptions,
     useMutation,
     useQuery,
@@ -95,7 +94,8 @@ export const imageDefinitionQueries = {
             ] as const,
             queryFn: () => getImageDefinitions(imageGroupUuid!, params),
             enabled: !!imageGroupUuid,
-            placeholderData: keepPreviousData,
+            // No keepPreviousData: the key changes with the group, and showing
+            // one group's images under another's header while it loads is wrong.
         }),
 }
 
