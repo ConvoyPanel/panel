@@ -81,6 +81,7 @@ Route::prefix('/nodes')->group(function () {
         // Re-keys the agent on this host. The node is the installation, so this
         // hangs off the node rather than off a record of its own.
         Route::post('/agent/enrollment', [Admin\Nodes\NodeController::class, 'agentEnrollment']);
+        Route::post('/cluster-ca/approve', [Admin\Nodes\NodeController::class, 'approveClusterCa']);
 
         Route::prefix('/storages')->group(function () {
             Route::get('/', [Admin\Nodes\StorageController::class, 'index']);

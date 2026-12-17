@@ -99,13 +99,17 @@ class EnrollmentController
      * a relay's are not, which is the price of the node and its agent being one
      * record -- paid here, in one place, rather than by every reader.
      *
-     * A node takes the cluster CA if it sent one. Its agent has to carry the
-     * panel's Proxmox calls, the only way the panel reaches the node's API,
-     * and answer the address check; an older build is turned away before
-     * anything is rotated, so the agent already on the host keeps working.
+     * A node takes the cluster CA if it sent one, unless the system trust
+     * store verifies its agent. Its agent has to carry the panel's Proxmox
+     * calls, the only way the panel reaches the node's API, and answer the
+     * address check; an older build is turned away before anything is
+     * rotated, so the agent already on the host keeps working.
      *
      * A node's address is checked once it is re-keyed, at the address and with
      * the TLS settings it already has, and only reported: an admin chose them.
+     * A verified node with no CA is tried with the system trust store and
+     * then the CA, as at self-registration, and keeps the CA only if that is
+     * what verified it.
      * A node behind an agent address override is not checked, because
      * `anchor enroll` does not answer behind the operator's proxy.
      *
@@ -163,18 +167,36 @@ class EnrollmentController
                     : []),
             ]);
 
-            if ($node !== null && $node->tls_ca !== null && $ca !== null) {
-                $node->update(['tls_ca' => $ca]);
+            /*
+             * A node verified through the system trust store has no CA, and
+             * keeps none: that is checked below. One that isn't verified takes
+             * it, for the relays and migration destinations that connect to
+             * its agent and always verify.
+             */
+            if ($node !== null && $ca !== null && ($node->tls_ca !== null || ! $node->should_verify_tls)) {
+                $node->update(['tls_ca' => $ca, 'pending_tls_ca' => null, 'pending_tls_ca_at' => null]);
             }
 
             return $installation;
         });
 
-        $check = $installation instanceof Node && $installation->agentUrlIsDerived() && filled($installation->fqdn)
-            ? $this->addressCheck->check($installation)
-            : null;
+        if (! $installation instanceof Node || ! $installation->agentUrlIsDerived() || blank($installation->fqdn)) {
+            return [$installation, null];
+        }
 
-        return [$installation, $check];
+        // Verified with no CA: the system trust store first, as at
+        // self-registration, and the CA only if that fails.
+        if ($ca !== null && $installation->should_verify_tls && $installation->tls_ca === null) {
+            $check = $this->addressCheck->find([$installation->fqdn], $ca);
+
+            if ($check->reached() && $check->ca !== null) {
+                $installation->update(['tls_ca' => $check->ca]);
+            }
+
+            return [$installation, $check];
+        }
+
+        return [$installation, $this->addressCheck->check($installation)];
     }
 
     /**

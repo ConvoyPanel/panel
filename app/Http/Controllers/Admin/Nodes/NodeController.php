@@ -11,6 +11,7 @@ use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\Node;
 use App\Services\Anchor\AnchorEnrollmentService;
+use App\Services\Anchor\ClusterCaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -111,6 +112,18 @@ class NodeController
         );
 
         return $details;
+    }
+
+    /**
+     * Trusts the cluster CA held for this node: one its agent reported that
+     * the panel couldn't verify over a connection its saved CA checks.
+     */
+    public function approveClusterCa(Node $node, ClusterCaService $clusterCa)
+    {
+        $clusterCa->approve($node);
+
+        // 200, not the 201 a POST gets by default: nothing was created.
+        return response()->json(['data' => $this->show($node)]);
     }
 
     public function destroy(Node $node)

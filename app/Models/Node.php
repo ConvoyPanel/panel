@@ -28,6 +28,8 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property string $name
  * @property bool $should_verify_tls
  * @property string|null $tls_ca
+ * @property string|null $pending_tls_ca
+ * @property Carbon|null $pending_tls_ca_at
  * @property NodeStatus $status
  * @property ConnectionErrorCode|null $status_code
  * @property string|null $status_message
@@ -146,6 +148,7 @@ class Node extends Model
             'last_seen_at' => 'datetime',
             'status_checked_at' => 'datetime',
             'consecutive_failures' => 'integer',
+            'pending_tls_ca_at' => 'datetime',
         ];
     }
 

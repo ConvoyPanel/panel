@@ -6,6 +6,11 @@ export interface Node {
     displayName: string
     name: string
     shouldVerifyTls: boolean
+    /** SHA-256 of the cluster CA the panel trusts for this node, as Proxmox writes it. */
+    clusterCaFingerprint: string | null
+    /** A new cluster CA the panel couldn't verify, held until an admin approves it. */
+    pendingClusterCaFingerprint: string | null
+    pendingClusterCaAt: string | null
     fqdn: string
     socketCount: number
     coreCount: number

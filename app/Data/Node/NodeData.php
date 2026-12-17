@@ -8,6 +8,7 @@ use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Models\Node;
+use App\Services\Anchor\ClusterCaService;
 use App\Services\Servers\OveragePenaltyResolver;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -46,6 +47,14 @@ class NodeData extends Data
         /** @var array<string, mixed>|null */
         public ?array $clusterFlagProperties,
         public bool $shouldVerifyTls,
+        /** SHA-256 of the cluster CA the panel trusts for this node, as Proxmox writes it. */
+        public ?string $clusterCaFingerprint,
+        /**
+         * A new cluster CA the node's agent reported that the panel couldn't
+         * verify, waiting for an admin to approve it, and since when.
+         */
+        public ?string $pendingClusterCaFingerprint,
+        public ?string $pendingClusterCaAt,
         public string $fqdn,
         public int $socketCount,
         public int $coreCount,
@@ -105,6 +114,9 @@ class NodeData extends Data
             clusterFlagReason: $node->cluster?->flag_reason,
             clusterFlagProperties: $node->cluster?->flag_properties,
             shouldVerifyTls: $node->should_verify_tls,
+            clusterCaFingerprint: ClusterCaService::fingerprint($node->tls_ca),
+            pendingClusterCaFingerprint: ClusterCaService::fingerprint($node->pending_tls_ca),
+            pendingClusterCaAt: $node->pending_tls_ca_at?->toIso8601String(),
             fqdn: $node->fqdn,
             socketCount: $node->socket_count,
             coreCount: $node->core_count,

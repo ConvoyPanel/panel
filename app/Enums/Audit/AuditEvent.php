@@ -153,6 +153,11 @@ enum AuditEvent: string
     case ADMIN_NODE_STORAGE_UPDATED = 'admin.node.storage-updated';
     case ADMIN_NODE_STORAGE_DELETED = 'admin.node.storage-deleted';
     case ADMIN_NODE_STORAGE_BACKUP_ORDER_UPDATED = 'admin.node.storage-backup-order-updated';
+    // The first two have no actor: the node's agent reported a new cluster CA.
+    // Updated means the panel verified it, held that it couldn't.
+    case ADMIN_NODE_CLUSTER_CA_UPDATED = 'admin.node.cluster-ca-updated';
+    case ADMIN_NODE_CLUSTER_CA_HELD = 'admin.node.cluster-ca-held';
+    case ADMIN_NODE_CLUSTER_CA_APPROVED = 'admin.node.cluster-ca-approved';
     // The operator cleared the cluster identity tripwire (see ClusterIdentityService).
     case ADMIN_CLUSTER_UNFLAGGED = 'admin.cluster.unflagged';
     // Retired: locations were replaced by node tags. See self::isRetired().
@@ -297,6 +302,10 @@ enum AuditEvent: string
             self::ADMIN_WEBHOOK_DELETED,
             self::ADMIN_SERVER_DELETED,
             self::ADMIN_NODE_DELETED,
+            // Which certificate authority the panel trusts for a node.
+            self::ADMIN_NODE_CLUSTER_CA_UPDATED,
+            self::ADMIN_NODE_CLUSTER_CA_HELD,
+            self::ADMIN_NODE_CLUSTER_CA_APPROVED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_CREATED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_REVOKED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_DELETED,

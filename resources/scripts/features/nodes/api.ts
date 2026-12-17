@@ -249,6 +249,19 @@ export const testConnection = async (
     return rawDataToConnectionResult(data)
 }
 
+const approveClusterCaRoute =
+    NodeController.approveClusterCa[
+        '/api/admin/nodes/{node}/cluster-ca/approve'
+    ]
+
+/** Trusts the cluster CA held for a node, one the panel couldn't verify. */
+export const useApproveClusterCa = () =>
+    useMutation({
+        mutationFn: (nodeId: number) => apiFetch(approveClusterCaRoute(nodeId)),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: nodeQueries.all() }),
+    })
+
 const unflagClusterRoute =
     ClusterController.unflag['/api/admin/clusters/{cluster}/unflag']
 

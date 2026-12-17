@@ -397,6 +397,18 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'reordered backup storage',
         detail: () => null,
     },
+    'admin.node.cluster-ca-updated': {
+        verb: "updated a node's cluster CA",
+        detail: defaultDetail,
+    },
+    'admin.node.cluster-ca-held': {
+        verb: "held a node's new cluster CA for approval",
+        detail: defaultDetail,
+    },
+    'admin.node.cluster-ca-approved': {
+        verb: "approved a node's new cluster CA",
+        detail: defaultDetail,
+    },
     'admin.location.created': { verb: 'created a location' },
     'admin.location.updated': {
         verb: 'updated a location',

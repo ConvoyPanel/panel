@@ -17,6 +17,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   addresses from the pools on the server's network interface, the same way, removes them and picks which one is
   primary. Changes are written to the guest's firewall, cloud-init and NIC, and the guest picks up a new primary
   address when it restarts. Removing the primary address makes another of the same version primary.
+- **Keep a node's cluster CA current.** Anchor reports the fingerprint of the node's cluster CA with each heartbeat.
+  When it changes, the panel takes the new CA if Proxmox reports the same fingerprint over a connection the saved CA
+  verifies. Otherwise it keeps the saved CA and shows both fingerprints on the node's page with an Approve button.
+  Both are in the audit log. Anchor builds that don't report a fingerprint keep the CA they have.
 
 ### Changed
 
@@ -31,6 +35,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Re-enrolling a node that had no cluster CA didn't save the one Anchor sent.** It does now, unless the system trust
+  store verifies the node's agent.
 - **A server whose owner picks the operating system showed four empty cards instead of the images.** The image list
   was blocked for servers that aren't ready, after the route was renamed in the move from templates to images. The
   picker also shows an error with a retry button when the list fails to load, where it used to stay on placeholders.
