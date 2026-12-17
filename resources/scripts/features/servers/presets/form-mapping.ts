@@ -1,4 +1,5 @@
-import type { ServerPresetSettings } from '@/types/server-preset'
+import type { PresetEditorValues } from '@/features/servers/presets/api.ts'
+import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import type { UseFormSetValue } from 'react-hook-form'
 
 /**
@@ -10,7 +11,19 @@ import type { UseFormSetValue } from 'react-hook-form'
  * stores them in MiB (ServerPresetSettingsData), so both directions convert.
  * -1 (no limit) passes through either way.
  */
+/**
+ * Where a preset puts a server: on any node, on a node carrying every one of
+ * some tags, or on one node, which is the only case that can also name its
+ * storage, bridge and extra disks.
+ */
+export type PresetPlacement = 'any' | 'tags' | 'node'
+
 export interface PresetFormValues {
+    /** The preset editor's own choice. The create form has none: see placementOf. */
+    placement?: PresetPlacement
+    nodeTags?: string[]
+    /** The create form's: whether the node is the panel's pick rather than the operator's. */
+    nodeAuto?: boolean
     nodeId?: string
     storageId?: string
     cpu?: number | string
@@ -56,6 +69,18 @@ const stringOrNull = (value: unknown): string | null =>
     typeof value === 'string' && value !== '' ? value : null
 
 /**
+ * The placement a form stands for. The create form says it with `nodeAuto`:
+ * a node the panel picked is not a choice worth saving, the tags it picked by
+ * are.
+ */
+const placementOf = (values: PresetFormValues): PresetPlacement => {
+    if (values.placement) return values.placement
+    if (values.nodeAuto === false && values.nodeId) return 'node'
+
+    return (values.nodeTags?.length ?? 0) > 0 ? 'tags' : 'any'
+}
+
+/**
  * Read a preset out of the form as it currently stands.
  *
  * Identity — name, hostname, VMID, owner — and the account password are
@@ -65,7 +90,14 @@ const stringOrNull = (value: unknown): string | null =>
 export const presetSettingsFromForm = (
     values: PresetFormValues
 ): Partial<ServerPresetSettings> => {
-    const nodeId = numberOrNull(values.nodeId)
+    const placement = placementOf(values)
+    const nodeId = placement === 'node' ? numberOrNull(values.nodeId) : null
+    const nodeTags =
+        placement === 'node'
+            ? null
+            : placement === 'tags'
+              ? (values.nodeTags ?? [])
+              : []
 
     // Storage, bridge and extra disks are ids that only mean something on the
     // node they were picked on, so without a node they are dropped rather than
@@ -85,6 +117,7 @@ export const presetSettingsFromForm = (
 
     return {
         nodeId,
+        nodeTags,
         storageId: nodeId == null ? null : numberOrNull(values.storageId),
         cpu: numberOrNull(values.cpu),
         memory: mibOrNull(values.memory),
@@ -132,6 +165,15 @@ export const applyPresetSettings = (
     // node that was selected before.
     set('nodeId', settings.nodeId?.toString())
     set('storageId', settings.storageId?.toString())
+    // Tags leave the node to the panel, which picks among the nodes carrying
+    // them; a node named outright is the operator's own choice.
+    if (settings.nodeTags != null) {
+        set('nodeTags', settings.nodeTags)
+        set('nodeAuto', true)
+    } else if (settings.nodeId != null) {
+        set('nodeTags', [])
+        set('nodeAuto', false)
+    }
 
     set('cpu', settings.cpu)
     set('memory', toGib(settings.memory))
@@ -190,4 +232,57 @@ export const describePresetSettings = (
         )
 
     return parts.length > 0 ? parts.join(' · ') : 'No resource limits saved'
+}
+
+/** Where a preset puts a server, for the presets table. */
+export const describePresetPlacement = (settings: ServerPresetSettings) => {
+    if (settings.nodeId != null) return 'One node'
+    if (settings.nodeTags?.length)
+        return `Tagged ${settings.nodeTags.join(', ')}`
+
+    return 'Any node'
+}
+
+/** The preset editor's answers, read from a saved preset. */
+export const presetFormValues = (
+    preset: Pick<ServerPreset, 'name' | 'description' | 'settings'> | null
+): PresetEditorValues => {
+    const settings = preset?.settings
+    const text = (value: number | null | undefined) =>
+        value == null ? '' : String(value)
+
+    return {
+        name: preset?.name ?? '',
+        description: preset?.description ?? '',
+        placement:
+            settings?.nodeId != null
+                ? 'node'
+                : settings?.nodeTags?.length
+                  ? 'tags'
+                  : 'any',
+        nodeTags: settings?.nodeTags ?? [],
+        nodeId: text(settings?.nodeId),
+        storageId: text(settings?.storageId),
+        cpu: text(settings?.cpu),
+        memory: text(toGib(settings?.memory ?? null)),
+        disk: text(toGib(settings?.disk ?? null)),
+        disks:
+            settings?.disks?.map(disk => ({
+                storageId: String(disk.storageId),
+                size: String(disk.size),
+            })) ?? [],
+        bandwidth: text(toGib(settings?.bandwidth ?? null)),
+        speedLimit: text(settings?.speedLimit),
+        backupCount: text(settings?.backupCount),
+        backupSize: text(toGib(settings?.backupSize ?? null)),
+        networkInterfaceId: text(settings?.networkInterfaceId),
+        vlanTag: text(settings?.vlanTag),
+        addressesIpv4Count: text(settings?.addressesIpv4Count),
+        addressesIpv6Count: text(settings?.addressesIpv6Count),
+        deferredOsSelection: settings?.deferredOsSelection ?? false,
+        shouldCreateVm: settings?.shouldCreateVm ?? true,
+        imageGroupId: settings?.imageGroupUuid ?? '',
+        imageUuid: settings?.imageUuid ?? '',
+        shouldStartOnCompletion: settings?.shouldStartOnCompletion ?? true,
+    }
 }

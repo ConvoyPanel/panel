@@ -9,6 +9,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Create and edit server presets on the presets page.** New preset opens a form with every setting the New server
+  form can take from a preset, and a preset's name opens the same form to change it. Its uuid stays the same, so
+  integrations that create servers from it keep working. Save as preset is on every step of the New server page.
+- **Presets can place servers by node tag.** A preset can name one node, any node, or nodes carrying every one of
+  some tags. Applied in the New server form, the automatic pick keeps to those tags. Through the API, a create with
+  the preset and no `node_id` goes to the emptiest node with the tags.
 - **Choose a new server's IP addresses.** New server's network step has Automatic, which takes a count as before, and
   Manual, which lists the free addresses in the pools on the chosen network interface to tick. Typing a whole address
   and pressing Enter adds it, including an IPv6 address or one in a large IPv4 pool that hasn't been handed out yet,
@@ -75,6 +81,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   network now.
 - **Test connection enabled Save on a node's settings page when the host matched the saved numbers.** Save and Discard
   now appear only when the host's sockets, cores, CPUs or memory differ from what's saved.
+- **A preset's image wasn't filled in when the preset was applied.** The API returned it under the old template
+  names, which the form doesn't read.
 - **The primary disk couldn't be made larger from a server's settings page.** The check compared it with a node disk
   limit that no longer exists, so any growth was refused. It now checks the free space on the disk's storage, and a
   smaller size is refused, since a disk can't be shrunk. The disks list shows the new size.

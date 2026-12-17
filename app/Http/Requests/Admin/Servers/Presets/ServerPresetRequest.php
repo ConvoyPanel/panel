@@ -8,6 +8,7 @@ use App\Models\ServerPreset;
 use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\StorageAllows;
 use App\Rules\VlanIsDeclaredOnInterface;
+use App\Support\NodeTags;
 use Closure;
 use Illuminate\Validation\Rule;
 
@@ -39,6 +40,16 @@ class ServerPresetRequest extends BaseApiRequest
                 // saving one without its node would produce a preset that
                 // points at nothing recognisable once applied.
                 Rule::requiredIf(fn () => $this->hasNodeScopedSettings()),
+            ],
+            // Placement by tag, for when any node carrying them will do. A
+            // preset names a node or tags, not both: the node's storage and
+            // bridge would be ids on a node the tags might not pick.
+            ...NodeTags::rules('settings.node_tags'),
+            'settings.node_tags' => [
+                'nullable',
+                'array',
+                'max:'.NodeTags::MAX_COUNT,
+                'prohibited_unless:settings.node_id,null',
             ],
             'settings.storage_id' => [
                 'nullable',
@@ -100,6 +111,22 @@ class ServerPresetRequest extends BaseApiRequest
         ];
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('settings.node_tags')) {
+            $settings = $this->input('settings');
+            $settings['node_tags'] = NodeTags::normalize($settings['node_tags']);
+            $this->merge(['settings' => $settings]);
+        }
+    }
+
+    public function messages(): array
+    {
+        return [
+            'settings.node_tags.prohibited_unless' => 'A preset can name a node or node tags, not both.',
+        ];
+    }
+
     /**
      * Whether the payload carries any setting that is only meaningful on one
      * particular node.
@@ -127,8 +154,9 @@ class ServerPresetRequest extends BaseApiRequest
     {
         $validated = $this->validated();
 
+        // Except an empty tag list, which says something: any node will do.
         $validated['settings'] = collect($validated['settings'] ?? [])
-            ->reject(fn ($value) => $value === null || $value === [])
+            ->reject(fn ($value, $key) => $value === null || ($value === [] && $key !== 'node_tags'))
             ->all();
 
         return $validated;

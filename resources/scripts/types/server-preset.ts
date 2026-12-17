@@ -12,6 +12,11 @@
 export interface ServerPresetSettings {
     /** Node-scoped ids below are only saved alongside the node they were picked on. */
     nodeId: number | null
+    /**
+     * Instead of a node, the tags a node must carry, every one. An empty list
+     * is any node; null says nothing about placement.
+     */
+    nodeTags: string[] | null
     storageId: number | null
     cpu: number | null
     /** Mebibytes. */

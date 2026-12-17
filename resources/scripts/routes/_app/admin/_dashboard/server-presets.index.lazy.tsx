@@ -1,20 +1,22 @@
-import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import {
     serverPresetQueries,
     useServerPresets,
 } from '@/features/servers/presets/api.ts'
 import DeletePresetModal from '@/features/servers/presets/components/DeletePresetModal.tsx'
-import EditPresetModal from '@/features/servers/presets/components/EditPresetModal.tsx'
-import ShowPresetModal from '@/features/servers/presets/components/ShowPresetModal.tsx'
-import { describePresetSettings } from '@/features/servers/presets/form-mapping.ts'
+import {
+    describePresetPlacement,
+    describePresetSettings,
+} from '@/features/servers/presets/form-mapping.ts'
 import createModalStore, { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { ServerPreset } from '@/types/server-preset'
-import { createLazyFileRoute } from '@tanstack/react-router'
+import { IconPlus } from '@tabler/icons-react'
+import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 
 import { Tag } from '@/components/ui/Badge'
+import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import {
     DropdownMenuItem,
@@ -26,22 +28,18 @@ import { Heading } from '@/components/ui/Typography'
 
 export const useServerPresetsModalStore = createModalStore<
     ServerPreset,
-    'show' | 'edit' | 'delete'
+    'delete'
 >()
 
-const PresetName = ({ preset }: { preset: ServerPreset }) => {
-    const openModal = useOpenModal(useServerPresetsModalStore)
-
-    return (
-        <button
-            type='button'
-            className='text-foreground block max-w-full truncate text-left font-medium underline-offset-4 hover:underline'
-            onClick={() => openModal('show', preset)}
-        >
-            {preset.name}
-        </button>
-    )
-}
+const PresetName = ({ preset }: { preset: ServerPreset }) => (
+    <Link
+        to={'/admin/server-presets/$presetUuid'}
+        params={{ presetUuid: preset.uuid }}
+        className='text-foreground block max-w-full truncate text-left font-medium underline-offset-4 hover:underline'
+    >
+        {preset.name}
+    </Link>
+)
 
 // A preset that names a node also carries that node's storage and bridge, so
 // it only applies cleanly there.
@@ -49,18 +47,25 @@ const PresetScope = ({ preset }: { preset: ServerPreset }) =>
     preset.settings.nodeId != null ? (
         <Tag>Node-specific</Tag>
     ) : (
-        <span className='text-hint text-muted-foreground'>Any node</span>
+        <span className='text-hint text-muted-foreground'>
+            {describePresetPlacement(preset.settings)}
+        </span>
     )
 
 const PresetActions = ({ preset }: { preset: ServerPreset }) => {
     const openModal = useOpenModal(useServerPresetsModalStore)
+    const navigate = useNavigate()
 
     return (
         <>
-            <DropdownMenuItem onClick={() => openModal('show', preset)}>
-                View settings
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => openModal('edit', preset)}>
+            <DropdownMenuItem
+                onClick={() =>
+                    navigate({
+                        to: '/admin/server-presets/$presetUuid',
+                        params: { presetUuid: preset.uuid },
+                    })
+                }
+            >
                 Edit
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -113,10 +118,18 @@ const columns: ColumnDef<ServerPreset>[] = [
     )),
 ]
 
+const NewPresetButton = () => (
+    <Link
+        to={'/admin/server-presets/create'}
+        className={buttonVariants({ variant: 'default' })}
+    >
+        <IconPlus className={'size-4'} /> New preset
+    </Link>
+)
+
 /**
- * Presets are written from the New server form, the only screen that knows
- * what a workable build looks like, so this page renames, shows and deletes
- * them rather than offering a second way to make one.
+ * Presets are made here or saved from the New server form, and edited here
+ * in full.
  */
 const ServerPresetsIndex = () => {
     const { data, isError, refetch } = useServerPresets()
@@ -131,13 +144,7 @@ const ServerPresetsIndex = () => {
         preset.name.toLowerCase().includes(needle)
     )
 
-    const overlays = (
-        <>
-            <ShowPresetModal />
-            <EditPresetModal mutate={mutate} />
-            <DeletePresetModal mutate={mutate} />
-        </>
-    )
+    const overlays = <DeletePresetModal mutate={mutate} />
 
     // None at all: the empty state is the page (Empty board).
     if (data && data.length === 0) {
@@ -147,8 +154,8 @@ const ServerPresetsIndex = () => {
                     page
                     illustration={'template'}
                     title='No presets'
-                    description='Save a preset from the New server form.'
-                    action={<NewServerButton />}
+                    description='Create a preset, or save one from the New server form.'
+                    action={<NewPresetButton />}
                 />
                 {overlays}
             </>
@@ -169,6 +176,7 @@ const ServerPresetsIndex = () => {
                 skeletonRows={4}
                 isError={isError}
                 onRetry={refetch}
+                rightActions={<NewPresetButton />}
                 mobileRow={row => {
                     const preset = row.original
 
@@ -206,7 +214,7 @@ const ServerPresetsIndex = () => {
 }
 
 export const Route = createLazyFileRoute(
-    '/_app/admin/_dashboard/server-presets'
+    '/_app/admin/_dashboard/server-presets/'
 )({
     component: ServerPresetsIndex,
 })

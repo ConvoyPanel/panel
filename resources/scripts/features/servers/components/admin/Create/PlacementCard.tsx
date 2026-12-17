@@ -62,19 +62,29 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
  * can't know in advance.
  */
 const PlacementCard = () => {
-    const [nodeId, nodeAuto, cpu, memory, ipv4, ipv6, addressMode, picked] =
-        useWatch({
-            name: [
-                'nodeId',
-                'nodeAuto',
-                'cpu',
-                'memory',
-                'addressesIpv4Count',
-                'addressesIpv6Count',
-                'addressMode',
-                'addresses',
-            ],
-        })
+    const [
+        nodeId,
+        nodeAuto,
+        nodeTags,
+        cpu,
+        memory,
+        ipv4,
+        ipv6,
+        addressMode,
+        picked,
+    ] = useWatch({
+        name: [
+            'nodeId',
+            'nodeAuto',
+            'nodeTags',
+            'cpu',
+            'memory',
+            'addressesIpv4Count',
+            'addressesIpv6Count',
+            'addressMode',
+            'addresses',
+        ],
+    })
     const { clearErrors } = useFormContext()
     const { data, isLoading } = useNodeOptions()
     const nodes = data?.items ?? []
@@ -84,7 +94,9 @@ const PlacementCard = () => {
     useHoldDialogDismiss(open)
 
     const adding = Math.round((Number(memory) || 0) * 1024) * 1024 * 1024
-    const autoPick = data ? pickNode(nodes, Number(cpu) || 1, adding) : null
+    const autoPick = data
+        ? pickNode(nodes, Number(cpu) || 1, adding, nodeTags ?? [])
+        : null
 
     // Follow the size while the pick is the panel's: a bigger preset can move
     // the server to a node with more room.
@@ -195,6 +207,10 @@ const PlacementCard = () => {
                                             <span className={'font-medium'}>
                                                 Auto
                                             </span>
+                                            <NodeTags
+                                                tags={nodeTags ?? []}
+                                                max={2}
+                                            />
                                             <span className={'flex-1'} />
                                             {autoPick && (
                                                 <span

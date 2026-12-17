@@ -1,7 +1,7 @@
 import { deleteServerPreset } from '@/features/servers/presets/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
-import { useServerPresetsModalStore } from '@/routes/_app/admin/_dashboard/server-presets.lazy.tsx'
+import { useServerPresetsModalStore } from '@/routes/_app/admin/_dashboard/server-presets.index.lazy.tsx'
 import { Mutator } from '@/types/query.ts'
 import type { ServerPreset } from '@/types/server-preset'
 

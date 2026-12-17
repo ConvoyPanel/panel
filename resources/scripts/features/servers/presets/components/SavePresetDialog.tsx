@@ -4,6 +4,7 @@ import {
     serverPresetSchema,
 } from '@/features/servers/presets/api.ts'
 import {
+    describePresetPlacement,
     describePresetSettings,
     presetSettingsFromForm,
 } from '@/features/servers/presets/form-mapping.ts'
@@ -127,6 +128,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
                                         'text-hint text-muted-foreground tabular-nums'
                                     }
                                 >
+                                    {describePresetPlacement(settings)} ·{' '}
                                     {describePresetSettings(settings)}
                                 </p>
                             )}

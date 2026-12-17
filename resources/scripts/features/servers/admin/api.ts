@@ -252,6 +252,8 @@ export const serverSchema = z
         imageGroupId: z.string().optional(),
         presetUuid: z.string().optional(),
         nodeAuto: z.boolean().optional(),
+        // The tags a preset asked for, which the panel's own pick keeps to.
+        nodeTags: z.array(z.string()).optional(),
     })
     .superRefine((data, ctx) => {
         if (data.addressMode === 'manual' && data.addresses.length === 0) {

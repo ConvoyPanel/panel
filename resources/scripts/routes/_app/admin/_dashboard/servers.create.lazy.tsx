@@ -254,18 +254,19 @@ const CreateServerPage = () => {
                                             Back
                                         </Button>
                                     )}
-                                    {step === REVIEW && (
-                                        <SavePresetDialog
-                                            trigger={
-                                                <Button
-                                                    type={'button'}
-                                                    variant={'ghost'}
-                                                >
-                                                    Save as preset
-                                                </Button>
-                                            }
-                                        />
-                                    )}
+                                    {/* On every step: a preset is a partial
+                                        answer, so it can be saved as soon as
+                                        the build it should repeat is filled in. */}
+                                    <SavePresetDialog
+                                        trigger={
+                                            <Button
+                                                type={'button'}
+                                                variant={'ghost'}
+                                            >
+                                                Save as preset
+                                            </Button>
+                                        }
+                                    />
                                 </div>
                                 <div className={'flex gap-2'}>
                                     <Link

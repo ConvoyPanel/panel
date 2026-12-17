@@ -6,11 +6,7 @@ import { z } from 'zod'
 import { type DataResponse, apiFetch } from '@/lib/api'
 import { rawDataToServerPreset } from '@/lib/transformers/server-preset.ts'
 
-/**
- * A preset's own details. The settings it carries are not edited here — they
- * are captured from the server-create form, which is the only place that knows
- * what a valid build looks like.
- */
+/** A preset's own details, as the Save as preset dialog asks for them. */
 export const serverPresetSchema = z.object({
     name: z.string().min(1, 'Name is required.').max(191),
     description: z.preprocess(
@@ -18,6 +14,100 @@ export const serverPresetSchema = z.object({
         z.string().max(191).nullable()
     ),
 })
+
+/** Blank, or a number `check` accepts. The editor's fields are all text. */
+const blankOr = (check: (value: number) => boolean, message: string) =>
+    z
+        .union([z.string(), z.number()])
+        .transform(value => String(value).trim())
+        .refine(
+            value =>
+                value === '' ||
+                (Number.isFinite(Number(value)) && check(Number(value))),
+            message
+        )
+
+const wholeFrom = (min: number, max = Number.MAX_SAFE_INTEGER) =>
+    blankOr(
+        value => Number.isInteger(value) && value >= min && value <= max,
+        max === Number.MAX_SAFE_INTEGER
+            ? `Must be a whole number, ${min} or more`
+            : `Must be a whole number from ${min} to ${max}`
+    )
+
+/** A limit: -1 is off (LimitField), anything else 0 or more. */
+const limit = blankOr(value => value === -1 || value >= 0, 'Must be 0 or more')
+
+/**
+ * The preset editor. Every setting may be left blank, which leaves that field
+ * of the New server form alone when the preset is applied. Sizes are in GiB,
+ * as the create form holds them.
+ */
+export const presetEditorSchema = z
+    .object({
+        name: z
+            .string()
+            .trim()
+            .min(1, 'Required')
+            .max(191, 'Must be at most 191 characters'),
+        description: z
+            .string()
+            .trim()
+            .max(191, 'Must be at most 191 characters'),
+        placement: z.enum(['any', 'tags', 'node']),
+        nodeTags: z.array(z.string()),
+        nodeId: z.string(),
+        storageId: z.string(),
+        cpu: wholeFrom(1, 100000),
+        memory: blankOr(value => value >= 0.125, 'Must be at least 128 MiB'),
+        disk: blankOr(value => value >= 1, 'Must be at least 1 GiB'),
+        disks: z.array(
+            z.object({
+                storageId: z.string().min(1, 'Required'),
+                size: blankOr(
+                    value => value >= 1,
+                    'Must be at least 1 GiB'
+                ).refine(value => value !== '', 'Required'),
+            })
+        ),
+        bandwidth: limit,
+        speedLimit: blankOr(
+            value => value === -1 || value >= 1,
+            'Must be at least 1 MB/s'
+        ),
+        backupCount: blankOr(
+            value => Number.isInteger(value) && value >= -1,
+            'Must be a whole number, 0 or more'
+        ),
+        backupSize: limit,
+        networkInterfaceId: z.string(),
+        vlanTag: z.string(),
+        addressesIpv4Count: wholeFrom(0, 100),
+        addressesIpv6Count: wholeFrom(0, 100),
+        deferredOsSelection: z.boolean(),
+        shouldCreateVm: z.boolean(),
+        imageGroupId: z.string(),
+        imageUuid: z.string(),
+        shouldStartOnCompletion: z.boolean(),
+    })
+    .superRefine((data, ctx) => {
+        if (data.placement === 'tags' && data.nodeTags.length === 0) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['nodeTags'],
+                message: 'Add at least one tag',
+            })
+        }
+        if (data.placement === 'node' && !data.nodeId) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['nodeId'],
+                message: 'Required',
+            })
+        }
+    })
+
+export type PresetEditorValues = z.input<typeof presetEditorSchema>
 
 // ServerPresetController is served under both the panel (`/api/admin`) and
 // Application (`/api/application`) prefixes, so Wayfinder emits URI-keyed
@@ -54,6 +144,7 @@ export const useServerPresets = () => useQuery(serverPresetQueries.list())
 const settingsPayload = (settings: Partial<ServerPresetSettings>) => {
     const payload: Record<string, unknown> = {
         node_id: settings.nodeId,
+        node_tags: settings.nodeTags,
         storage_id: settings.storageId,
         cpu: settings.cpu,
         memory: settings.memory,

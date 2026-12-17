@@ -190,3 +190,54 @@ it('records only the fields a preset update changed', function () {
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_PRESET_UPDATED)->sole()->properties['changed'])
         ->toBe(['name']);
 });
+
+it('saves node tags, lowercased, as the placement', function () {
+    $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
+        'name' => 'Frankfurt',
+        'settings' => ['node_tags' => ['FRA ', 'nvme'], 'cpu' => 2],
+    ])->assertCreated()
+        ->assertJsonPath('data.settings.nodeTags', ['fra', 'nvme']);
+});
+
+it('keeps an empty tag list, which means any node', function () {
+    $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
+        'name' => 'Anywhere',
+        'settings' => ['node_tags' => [], 'cpu' => 2],
+    ])->assertCreated();
+
+    expect(ServerPreset::query()->where('name', 'Anywhere')->sole()->settings)
+        ->toBe(['node_tags' => [], 'cpu' => 2]);
+});
+
+it('refuses a preset that names both a node and node tags', function () {
+    $node = Node::factory()->create();
+
+    $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
+        'name' => 'Both',
+        'settings' => ['node_id' => $node->id, 'node_tags' => ['fra']],
+    ])->assertStatus(422)->assertJsonValidationErrors('settings.node_tags');
+});
+
+it('returns the image a preset saved', function () {
+    $preset = ServerPreset::factory()->create([
+        'settings' => ['image_uuid' => 'image-uuid', 'image_group_uuid' => 'group-uuid'],
+    ]);
+
+    $this->actingAs($this->admin)->getJson("/api/admin/server-presets/{$preset->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.settings.imageUuid', 'image-uuid')
+        ->assertJsonPath('data.settings.imageGroupUuid', 'group-uuid');
+});
+
+it('changes the settings of a preset and keeps its uuid', function () {
+    $preset = ServerPreset::factory()->create(['settings' => ['cpu' => 2]]);
+
+    $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [
+        'name' => $preset->name,
+        'settings' => ['cpu' => 4, 'memory' => 4096],
+    ])->assertOk()
+        ->assertJsonPath('data.uuid', $preset->uuid)
+        ->assertJsonPath('data.settings.cpu', 4);
+
+    expect($preset->fresh()->settings)->toBe(['cpu' => 4, 'memory' => 4096]);
+});

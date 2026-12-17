@@ -54,6 +54,7 @@ export const serverFormDefaults: ServerFormInput = {
     shouldStartOnCompletion: true,
     presetUuid: '',
     nodeAuto: true,
+    nodeTags: [],
 }
 
 /** GiB to bytes, through whole MiB: Proxmox sizes memory in MiB. */
@@ -143,10 +144,12 @@ export const nodeMemoryCeiling = (node: Node) =>
 export const pickNode = (
     nodes: Node[],
     cpu: number,
-    memoryBytes: number
+    memoryBytes: number,
+    tags: string[] = []
 ): Node | null =>
     nodes
         .filter(node => node.status !== 'unreachable')
+        .filter(node => tags.every(tag => node.tags.includes(tag)))
         .map(node => {
             const ceiling = nodeMemoryCeiling(node)
 

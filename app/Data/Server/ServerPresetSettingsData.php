@@ -33,6 +33,13 @@ class ServerPresetSettingsData extends Data
          * without a node — see ServerPresetRequest.
          */
         public ?int $nodeId = null,
+        /**
+         * Instead of a node: the tags a node must carry, every one of them, for
+         * the panel to place the server there. An empty list is any node.
+         *
+         * @var list<string>|null
+         */
+        public ?array $nodeTags = null,
         public ?int $storageId = null,
         public ?int $cpu = null,
         /** Mebibytes. */
@@ -65,12 +72,12 @@ class ServerPresetSettingsData extends Data
         public ?bool $deferredOsSelection = null,
         public ?bool $shouldCreateVm = null,
         /**
-         * The template's group, which the form needs to repopulate its template
-         * picker — the picker lists by group, so restoring the template alone
+         * The image's group, which the form needs to repopulate its image
+         * picker — the picker lists by group, so restoring the image alone
          * would leave it showing an empty list next to a chosen OS.
          */
-        public ?string $templateGroupUuid = null,
-        public ?string $templateUuid = null,
+        public ?string $imageGroupUuid = null,
+        public ?string $imageUuid = null,
         public ?bool $shouldStartOnCompletion = null,
     ) {}
 }

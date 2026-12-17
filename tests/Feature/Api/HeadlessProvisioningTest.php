@@ -270,6 +270,28 @@ describe('presets', function () {
             ->and($server->backup_size_limit)->toBe(10240 * 1024 * 1024)
             ->and($server->speed_limit)->toBe(100_000_000);
     });
+
+    it('places a server on a node carrying the preset tags', function () {
+        nodeWithParts(['tags' => ['ams']]);
+        $fra = nodeWithParts(['tags' => ['fra']]);
+        $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra']]]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid]))
+            ->assertCreated()
+            ->assertJsonPath('data.nodeId', $fra->id);
+    });
+
+    it('lets a node named in the request win over the preset tags', function () {
+        $ams = nodeWithParts(['tags' => ['ams']]);
+        nodeWithParts(['tags' => ['fra']]);
+        $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra']]]);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, 'node_id' => $ams->id]))
+            ->assertCreated()
+            ->assertJsonPath('data.nodeId', $ams->id);
+    });
 });
 
 it('installs ssh keys with the build and lets them stand in for a password', function () {
