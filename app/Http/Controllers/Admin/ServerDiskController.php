@@ -6,10 +6,13 @@ use App\Data\Server\ServerDiskData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\Disks\AddServerDiskRequest;
+use App\Http\Requests\Admin\Servers\Disks\MoveServerDiskRequest;
 use App\Http\Requests\Admin\Servers\Disks\ResizeServerDiskRequest;
 use App\Models\Server;
 use App\Models\ServerDisk;
+use App\Models\Storage;
 use App\Services\Servers\AllocationService;
+use App\Services\Servers\DiskMoveService;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 
@@ -71,6 +74,28 @@ class ServerDiskController
     /**
      * Remove a secondary disk and reclaim its space on Proxmox.
      */
+    /**
+     * Moves the disk to another storage on the node. Proxmox copies it in the background, so the
+     * response says where it's going and the disk changes storage once the copy is done.
+     */
+    public function move(MoveServerDiskRequest $request, Server $server, ServerDisk $disk, DiskMoveService $moves)
+    {
+        $from = $disk->storage->name;
+        $storage = Storage::findOrFail($request->integer('storage_id'));
+
+        $moves->start($server, $disk, $storage);
+
+        Audit::record(
+            AuditEvent::ADMIN_SERVER_DISK_MOVED,
+            subject: $server,
+            properties: ['disk' => $disk->interface, 'from' => $from, 'to' => $storage->name],
+        );
+
+        return ServerDiskData::from($disk->refresh()->load(['storage', 'movingToStorage']))
+            ->toResponse($request)
+            ->setStatusCode($disk->isMoving() ? 202 : 200);
+    }
+
     public function destroy(Server $server, ServerDisk $disk): Response
     {
         $properties = ['size' => $disk->size, 'disk_index' => $disk->disk_index];
@@ -91,6 +116,6 @@ class ServerDiskController
      */
     private function disks(Server $server): Collection
     {
-        return $server->disks()->with('storage')->orderBy('disk_index')->get();
+        return $server->disks()->with(['storage', 'movingToStorage'])->orderBy('disk_index')->get();
     }
 }

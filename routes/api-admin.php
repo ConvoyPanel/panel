@@ -240,6 +240,7 @@ Route::prefix('/servers')->group(function () {
                 Route::get('/', [Admin\ServerDiskController::class, 'index']);
                 Route::post('/', [Admin\ServerDiskController::class, 'store']);
                 Route::patch('/{disk}', [Admin\ServerDiskController::class, 'update']);
+                Route::post('/{disk}/move', [Admin\ServerDiskController::class, 'move']);
                 Route::delete('/{disk}', [Admin\ServerDiskController::class, 'destroy']);
             });
 

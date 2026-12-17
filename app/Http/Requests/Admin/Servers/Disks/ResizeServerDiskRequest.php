@@ -26,6 +26,12 @@ class ResizeServerDiskRequest extends BaseApiRequest
                 // reflects the disk's current allocation. Shrink is handled by
                 // the service (CannotShrinkDiskException). Fails open offline.
                 function (string $attribute, mixed $value, Closure $fail) use ($server, $disk) {
+                    if ($disk->isMoving()) {
+                        $fail('Wait for the disk to finish moving before resizing it.');
+
+                        return;
+                    }
+
                     $delta = (int) $value - (int) $disk->size;
                     if ($delta <= 0) {
                         return;

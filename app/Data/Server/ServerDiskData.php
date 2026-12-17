@@ -15,6 +15,8 @@ class ServerDiskData extends Data
         public ?string $interface,
         public bool $isPrimary,
         public int $diskIndex,
+        /** The storage a running move copies the disk to; null when none is running. */
+        public ?string $movingToStorageName = null,
     ) {}
 
     public static function fromModel(ServerDisk $disk): self
@@ -27,6 +29,7 @@ class ServerDiskData extends Data
             interface: $disk->interface,
             isPrimary: (bool) $disk->is_primary,
             diskIndex: $disk->disk_index,
+            movingToStorageName: $disk->movingToStorage?->name,
         );
     }
 }

@@ -3,8 +3,10 @@
 namespace App\Services\Proxmox\Server;
 
 use App\Data\Server\Proxmox\Config\DiskData;
+use App\Exceptions\Proxmox\RequestException;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Services\Servers\DiskResizeService;
+use Illuminate\Http\Client\ConnectionException;
 
 class ProxmoxDiskClient extends ProxmoxClient
 {
@@ -17,6 +19,28 @@ class ProxmoxDiskClient extends ProxmoxClient
      *
      * @return mixed the task UPID, or null on a node that resized inline
      */
+    /**
+     * Copy a disk to another storage on the node, and remove the old volume once the copy
+     * has finished. Works with the guest running.
+     *
+     * @return string Task UPID
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function move(string $interface, string $storage): string
+    {
+        $response = $this->getHttpClientWithParams()
+            ->post('/api2/json/nodes/{node}/qemu/{server}/move_disk', [
+                'disk' => $interface,
+                'storage' => $storage,
+                'delete' => 1,
+            ])
+            ->json();
+
+        return (string) $this->getData($response);
+    }
+
     public function setDiskSize(DiskData $disk, int $bytes)
     {
         $kibibytes = floor($bytes / 1024);

@@ -97,5 +97,9 @@ class ServerMigrationController
         if ($server->flagged_at !== null) {
             throw new ServerFlaggedException($server);
         }
+
+        if ($server->disks()->whereNotNull('moving_to_storage_id')->exists()) {
+            throw new ConflictHttpException('A disk on this server is being moved. Wait for it to finish before migrating.');
+        }
     }
 }

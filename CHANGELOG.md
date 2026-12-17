@@ -9,6 +9,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Move a server's disk to another storage on its node.** Disks has Move on every disk, the primary one included.
+  Proxmox copies the disk while the server runs and removes the old volume once the copy has finished. The disk
+  shows where it's going until then. A resize or a migration waits for the move. Also
+  `POST /servers/{server}/disks/{disk}/move`.
 - **Change a server's CPU type, start on boot and guest agent.** The admin server page's Build & limits has a
   Hardware card. A generic CPU type such as `x86-64-v2-AES` lets a server live-migrate between nodes with different
   CPUs. The CPU type and agent change when the server next starts from off. A rebuild keeps these settings. Also

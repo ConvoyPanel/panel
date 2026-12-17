@@ -1,5 +1,6 @@
 import { useServer } from '@/features/servers/admin/api.ts'
 import AddServerDiskModal from '@/features/servers/components/admin/detail/AddServerDiskModal.tsx'
+import MoveServerDiskModal from '@/features/servers/components/admin/detail/MoveServerDiskModal.tsx'
 import ResizeServerDiskModal from '@/features/servers/components/admin/detail/ResizeServerDiskModal.tsx'
 import {
     type ServerDisk,
@@ -58,6 +59,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
 
     const [addOpen, setAddOpen] = useState(false)
     const [resizeDisk, setResizeDisk] = useState<ServerDisk | null>(null)
+    const [moveDisk, setMoveDisk] = useState<ServerDisk | null>(null)
 
     const handleRemove = async (disk: ServerDisk) => {
         const confirmed = await confirm({
@@ -77,23 +79,34 @@ const ServerDisksPanel = ({ serverId }: Props) => {
         }
     }
 
-    const renderActions = (disk: ServerDisk) => {
-        if (disk.isPrimary) return null
-
-        return (
-            <>
-                <DropdownMenuItem onClick={() => setResizeDisk(disk)}>
-                    Resize
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                    variant={'destructive'}
-                    onClick={() => void handleRemove(disk)}
-                >
-                    Remove
-                </DropdownMenuItem>
-            </>
-        )
-    }
+    // The primary disk is resized on Build & limits and can't be removed, but
+    // it can move like any other.
+    const renderActions = (disk: ServerDisk) => (
+        <>
+            <DropdownMenuItem
+                disabled={!!disk.movingToStorageName}
+                onClick={() => setMoveDisk(disk)}
+            >
+                Move
+            </DropdownMenuItem>
+            {!disk.isPrimary && (
+                <>
+                    <DropdownMenuItem
+                        disabled={!!disk.movingToStorageName}
+                        onClick={() => setResizeDisk(disk)}
+                    >
+                        Resize
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        variant={'destructive'}
+                        onClick={() => void handleRemove(disk)}
+                    >
+                        Remove
+                    </DropdownMenuItem>
+                </>
+            )}
+        </>
+    )
 
     const columns: ColumnDef<ServerDisk>[] = [
         {
@@ -119,7 +132,16 @@ const ServerDisksPanel = ({ serverId }: Props) => {
         {
             header: 'Storage',
             accessorKey: 'storageName',
-            cell: ({ row }) => row.original.storageName ?? '—',
+            cell: ({ row }) => (
+                <span className={'flex flex-col'}>
+                    <span>{row.original.storageName ?? '—'}</span>
+                    {row.original.movingToStorageName && (
+                        <span className={'text-hint text-muted-foreground'}>
+                            Moving to {row.original.movingToStorageName}
+                        </span>
+                    )}
+                </span>
+            ),
         },
         {
             header: 'Size',
@@ -129,14 +151,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
         {
             id: 'actions',
             size: 40,
-            cell: ({ row }) =>
-                row.original.isPrimary ? (
-                    <span className='text-muted-foreground text-xs'>
-                        Managed
-                    </span>
-                ) : (
-                    <Actions>{renderActions(row.original)}</Actions>
-                ),
+            cell: ({ row }) => <Actions>{renderActions(row.original)}</Actions>,
         },
     ]
 
@@ -185,6 +200,8 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                                 <ItemDescription>
                                     {disk.storageName ?? 'Unknown storage'} ·{' '}
                                     {formatBytes(disk.size)}
+                                    {disk.movingToStorageName &&
+                                        ` · Moving to ${disk.movingToStorageName}`}
                                 </ItemDescription>
                                 <Badge
                                     variant={
@@ -195,11 +212,9 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                                     {disk.isPrimary ? 'Primary' : 'Data'}
                                 </Badge>
                             </ItemContent>
-                            {!disk.isPrimary && (
-                                <ItemActions>
-                                    <Actions>{renderActions(disk)}</Actions>
-                                </ItemActions>
-                            )}
+                            <ItemActions>
+                                <Actions>{renderActions(disk)}</Actions>
+                            </ItemActions>
                         </Item>
                     )
                 }}
@@ -218,6 +233,13 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                 serverId={serverId}
                 disk={resizeDisk}
                 onOpenChange={open => !open && setResizeDisk(null)}
+            />
+
+            <MoveServerDiskModal
+                serverId={serverId}
+                nodeId={server?.nodeId ?? null}
+                disk={moveDisk}
+                onOpenChange={open => !open && setMoveDisk(null)}
             />
         </>
     )

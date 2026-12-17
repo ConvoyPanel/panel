@@ -1,3 +1,4 @@
+import ServerDiskController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerDiskController'
 import {
     queryOptions,
     useMutation,
@@ -5,8 +6,7 @@ import {
     useQueryClient,
 } from '@tanstack/react-query'
 
-import { apiFetch, type DataResponse } from '@/lib/api'
-import ServerDiskController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerDiskController'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 export type ServerDisk = App.Data.Server.ServerDiskData
 
@@ -21,6 +21,8 @@ const updateRoute =
     ServerDiskController.update['/api/admin/servers/{server}/disks/{disk}']
 const destroyRoute =
     ServerDiskController.destroy['/api/admin/servers/{server}/disks/{disk}']
+const moveRoute =
+    ServerDiskController.move['/api/admin/servers/{server}/disks/{disk}/move']
 
 // The `{server}` route binds by id, uuid_short, or uuid (see the AppServiceProvider
 // route binding), so a numeric admin serverId works directly. Sizes are bytes.
@@ -33,13 +35,44 @@ export const diskQueries = {
         queryOptions({
             queryKey: diskQueries.all(server),
             // The index endpoint returns a bare array (no `data` envelope).
-            queryFn: () =>
-                apiFetch<ServerDisk[]>(indexRoute(String(server))),
+            queryFn: () => apiFetch<ServerDisk[]>(indexRoute(String(server))),
         }),
 }
 
 export const useServerDisks = (server: ServerRef) =>
-    useQuery(diskQueries.list(server))
+    useQuery({
+        ...diskQueries.list(server),
+        // While a disk is being copied, check back until it lands.
+        refetchInterval: query =>
+            query.state.data?.some(disk => disk.movingToStorageName)
+                ? 5000
+                : false,
+    })
+
+/** Moves a disk to another storage on its node; the copy runs in the background. */
+export const useMoveServerDisk = (server: ServerRef) => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async ({
+            diskId,
+            storageId,
+        }: {
+            diskId: number
+            storageId: number
+        }) =>
+            (
+                await apiFetch<DataResponse<ServerDisk>>(
+                    moveRoute([String(server), diskId]),
+                    { body: { storage_id: storageId } }
+                )
+            ).data,
+        onSuccess: () =>
+            queryClient.invalidateQueries({
+                queryKey: diskQueries.all(server),
+            }),
+    })
+}
 
 export interface AddDiskInput {
     storageId: number
@@ -72,7 +105,13 @@ export const useResizeServerDisk = (server: ServerRef) => {
     return useMutation({
         // `size` is the new total size in bytes (grow only; the backend rejects
         // a shrink with `cannot_shrink_disk`).
-        mutationFn: async ({ diskId, size }: { diskId: number; size: number }) =>
+        mutationFn: async ({
+            diskId,
+            size,
+        }: {
+            diskId: number
+            size: number
+        }) =>
             (
                 await apiFetch<DataResponse<ServerDisk>>(
                     updateRoute([String(server), diskId]),
