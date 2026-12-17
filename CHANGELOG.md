@@ -7,6 +7,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Changed
+
+- **Enrollment checks which address reaches the node before it replies.** `anchor enroll` answers on port 2115 while
+  the panel tries the node's hostname, then the address the enrollment came from, and prints which one the panel kept,
+  or each address and why it failed. A node no address reached is kept at the address the enrollment came from and
+  shown as unreachable with those reasons, and the status check keeps trying it. A node used to be listed at its
+  hostname until its agent first checked in, often a short name that nothing resolved. Re-keying a node checks the
+  address it already has and leaves it as it is.
+- **Enrollment needs an Anchor that answers the address check.** An older Anchor is refused, without using up the key
+  or replacing the node's credentials, with a message to update Anchor and run the command again.
+
 ### Fixed
 
 - **Swiping back or forward on a phone showed the page change twice.** iOS slides the other page in under the finger,

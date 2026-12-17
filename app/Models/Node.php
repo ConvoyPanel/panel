@@ -35,7 +35,6 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property Carbon|null $status_checked_at
  * @property int $consecutive_failures
  * @property string $fqdn
- * @property list<string>|null $address_candidates
  * @property ?int $cluster_id
  * @property ?Cluster $cluster
  * @property int $socket_count
@@ -141,7 +140,6 @@ class Node extends Model
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
             'memory' => 'integer',
-            'address_candidates' => 'array',
             'overage_penalty' => OveragePenaltyCast::class,
             'status' => NodeStatus::class,
             'status_code' => ConnectionErrorCode::class,
@@ -333,16 +331,6 @@ class Node extends Model
         return $this->hasAnchor()
             && filled($this->anchorPublicUrl())
             && $this->anchorCan(AnchorProtocol::PVE_PROXY_CAPABILITY);
-    }
-
-    /**
-     * Whether the panel is still finding out which address reaches this node.
-     * Only a node that enrolled itself starts out this way, and only while the
-     * agent is reached at the node's own address.
-     */
-    public function isFindingAddress(): bool
-    {
-        return filled($this->address_candidates) && $this->agentUrlIsDerived();
     }
 
     /**

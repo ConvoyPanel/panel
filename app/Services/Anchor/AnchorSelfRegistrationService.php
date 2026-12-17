@@ -19,22 +19,30 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  * Proxmox calls go through, so there is nothing left to ask anyone. Tags come
  * from the key. Overcommit and relay start unset and are edited on the node.
  *
- * Which address reaches the node is not settled here. The agent only starts
- * serving after it has enrolled, so there is nothing to try yet. The node
- * keeps the addresses worth trying, and the first status poll after the agent
- * checks in finds the one that works ({@see NodeAddressDiscoveryService}).
+ * Which address reaches the node is settled before the panel replies:
+ * `anchor enroll` answers on port 2115 while it waits, and
+ * {@see AgentAddressCheckService} tries the reported hostname and then the
+ * address the request came from. A node no address reached is kept at the
+ * latter and marked unreachable with what each address said, and the status
+ * poll goes on trying it.
  */
 class AnchorSelfRegistrationService
 {
     /** Why an agent that cannot carry the panel's Proxmox calls is turned away. */
     public const OUTDATED_AGENT = "This version of Anchor can't carry the panel's Proxmox API calls. Update Anchor on this host and run the command again.";
 
+    /** Why an agent that cannot answer the address check is turned away. */
+    public const UNCHECKED_AGENT = "This version of Anchor can't answer the panel's address check. Update Anchor on this host and run the command again.";
+
+    public function __construct(private AgentAddressCheckService $addressCheck) {}
+
     /**
      * @param  array<string, mixed>  $report
+     * @return array{node: Node, check: AgentAddressCheck}
      *
      * @throws UnprocessableEntityHttpException when the key or the report cannot make a node
      */
-    public function register(string $token, AnchorMode $mode, array $report, ?string $ca): Node
+    public function register(string $token, AnchorMode $mode, array $report, ?string $ca): array
     {
         // Checked before anything else so an invalid key costs nothing, and
         // again under the lock below.
@@ -46,9 +54,7 @@ class AnchorSelfRegistrationService
             );
         }
 
-        if (! self::carriesProxmoxCalls($report)) {
-            throw new UnprocessableEntityHttpException(self::OUTDATED_AGENT);
-        }
+        self::ensureCurrentAgent($report);
 
         $name = Arr::get($report, 'pve_node_name');
 
@@ -61,7 +67,15 @@ class AnchorSelfRegistrationService
         $name = trim($name);
         $addresses = $this->addresses($report);
 
-        return DB::transaction(function () use ($token, $mode, $report, $name, $addresses, $ca) {
+        // Before the transaction: each address can take seconds, and the key's
+        // row stays locked for as long as the transaction is open.
+        $check = $this->addressCheck->find($addresses, $ca);
+        // Where the node is kept when no address answered: the address the
+        // request came from, never the reported hostname, which is often a
+        // short name nothing resolves.
+        $address = $check->address ?? $addresses[array_key_last($addresses)];
+
+        $node = DB::transaction(function () use ($token, $mode, $report, $name, $address, $ca, $check) {
             /*
              * Locked because two machines booting from one image present the
              * same single-use key at the same moment. Without it both read
@@ -75,17 +89,22 @@ class AnchorSelfRegistrationService
                 'name' => Str::limit($name, 191, ''),
                 'display_name' => Str::limit(is_string($hostname) && $hostname !== '' ? $hostname : $name, 191, ''),
                 'tags' => $key->tags ?? [],
-                'fqdn' => $addresses[0],
-                'address_candidates' => $addresses,
+                'fqdn' => $address,
                 'should_verify_tls' => true,
-                'tls_ca' => $ca,
+                'tls_ca' => $check->reached() ? $check->ca : $ca,
                 'socket_count' => max(1, (int) Arr::get($cpu, 'sockets', 1)),
                 'core_count' => max(1, (int) Arr::get($cpu, 'cores', 1)),
                 'cpu_count' => max(1, (int) Arr::get($cpu, 'threads', 1)),
                 'memory' => max(1, (int) Arr::get($report, 'memory_bytes', 1)),
                 'memory_overallocate' => 0,
-                // Not asked yet: the agent has not started.
-                'status' => NodeStatus::UNKNOWN,
+                // Reached, but the Proxmox API not asked yet: the next status
+                // poll does that.
+                ...($check->reached() ? ['status' => NodeStatus::UNKNOWN] : [
+                    'status' => NodeStatus::UNREACHABLE,
+                    'status_code' => $check->failureCode(),
+                    'status_message' => $check->failure(),
+                    'status_checked_at' => now(),
+                ]),
                 'agent_uuid' => (string) Str::uuid(),
                 'agent_secret' => Str::random(64),
                 'agent_enrollment_key_id' => $key->id,
@@ -102,6 +121,42 @@ class AnchorSelfRegistrationService
 
             return $node;
         });
+
+        return ['node' => $node, 'check' => $check];
+    }
+
+    /**
+     * Turns away an agent too old for this panel, before anything is spent or
+     * rotated, so the one already on the host keeps working and the command
+     * works again once Anchor is updated.
+     *
+     * @param  array<string, mixed>  $report
+     *
+     * @throws UnprocessableEntityHttpException
+     */
+    public static function ensureCurrentAgent(array $report): void
+    {
+        if (! self::carriesProxmoxCalls($report)) {
+            throw new UnprocessableEntityHttpException(self::OUTDATED_AGENT);
+        }
+
+        if (! self::answersAddressCheck($report)) {
+            throw new UnprocessableEntityHttpException(self::UNCHECKED_AGENT);
+        }
+    }
+
+    /**
+     * Whether `anchor enroll` answers on port 2115 while the panel checks the
+     * node's address.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    public static function answersAddressCheck(array $report): bool
+    {
+        $capabilities = Arr::get($report, 'capabilities');
+
+        return is_array($capabilities)
+            && in_array(AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY, $capabilities, true);
     }
 
     /**
@@ -142,7 +197,8 @@ class AnchorSelfRegistrationService
 
     /**
      * The addresses that might reach the agent, best first: the hostname the
-     * machine reported, then the address its request came from.
+     * machine reported, then the address its request came from, which is last
+     * whenever the machine reported one.
      *
      * @param  array<string, mixed>  $report
      * @return non-empty-list<string>

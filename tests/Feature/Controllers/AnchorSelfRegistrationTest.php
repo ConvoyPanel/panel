@@ -5,19 +5,19 @@ use App\Enums\Anchor\AnchorMode;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
-use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\AnchorEnrollmentKey;
 use App\Models\AuditLog;
 use App\Models\Node;
+use App\Services\Anchor\AgentAddressCheckService;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Services\Anchor\AnchorSelfRegistrationService;
-use App\Services\Nodes\NodeAddressDiscoveryService;
 use App\Services\Nodes\NodeConnectionTestService;
-use App\Services\Nodes\NodeStatusPollService;
 use App\Support\Anchor\AnchorProtocol;
 use Database\Factories\AnchorEnrollmentKeyFactory;
+use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Http;
 
 const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHRlc3QgY2x1c3RlciBDQTAKBggqhkjOPQQD\n-----END CERTIFICATE-----\n";
 
@@ -29,9 +29,57 @@ const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHR
  */
 beforeEach(function () {
     Cache::flush();
-    // Enrolling never calls the node: the agent is not serving yet.
+    // Enrolling never calls the node's Proxmox API, only the agent's /health.
     proxmoxAnswers(fn () => throw new LogicException('Nothing should call the node here.'));
+    fakeAgent();
+    // What most hosts look like: a hostname nothing resolves, and the agent at
+    // the address the request came from, with Proxmox's certificate.
+    agentAnswers(fn (string $host, bool|string $verify) => match (true) {
+        $host === 'pve-07.example.com' => 'dns',
+        $verify === true => 'tls',
+        default => 'ok',
+    });
 });
+
+/**
+ * Answers the panel's address check from now on. `$answer` gets the host tried
+ * and Guzzle's `verify` option (true for the system trust store, a CA file path
+ * otherwise), and says `ok`, `dns`, `tls`, `timeout` or `refused`.
+ *
+ * Every try is kept in `$GLOBALS['agentTries']` as [host, whether the CA was
+ * used], and its timeouts in `$GLOBALS['agentTimeouts']`. The fake itself is
+ * registered once, in beforeEach, because the first fake registered answers.
+ *
+ * @param  Closure(string, bool|string): string  $answer
+ */
+function agentAnswers(Closure $answer): void
+{
+    $GLOBALS['agentAnswer'] = $answer;
+    $GLOBALS['agentTries'] = [];
+    $GLOBALS['agentTimeouts'] = [];
+}
+
+function fakeAgent(): void
+{
+    Http::fake(function (Request $request, array $options): PromiseInterface {
+        $host = trim((string) parse_url($request->url(), PHP_URL_HOST), '[]');
+        $verify = $options['verify'] ?? true;
+        $GLOBALS['agentTries'][] = [$host, is_string($verify)];
+        $GLOBALS['agentTimeouts'][] = [$options['timeout'] ?? null, $options['connect_timeout'] ?? null];
+
+        $failure = match (($GLOBALS['agentAnswer'])($host, $verify)) {
+            'ok' => null,
+            'dns' => "cURL error 6: Could not resolve host: {$host}",
+            'tls' => 'cURL error 35: SSL certificate problem: self-signed certificate in certificate chain',
+            'timeout' => 'cURL error 28: Connection timed out after 3001 milliseconds',
+            'refused' => "cURL error 7: Failed to connect to {$host} port 2115: Connection refused",
+        };
+
+        return $failure === null
+            ? Http::response(['status' => 'ok'])
+            : Http::failedConnection($failure)($request);
+    });
+}
 
 /**
  * Mints a key without logging anyone in.
@@ -62,7 +110,12 @@ function hostReport(array $overrides = []): array
         'memory_bytes' => 549755813888,
         'version' => '0.2.0',
         'protocol' => ['min' => 1, 'max' => 1],
-        'capabilities' => ['console.qemu.vnc', 'console.qemu.terminal', AnchorProtocol::PVE_PROXY_CAPABILITY],
+        'capabilities' => [
+            'console.qemu.vnc',
+            'console.qemu.terminal',
+            AnchorProtocol::PVE_PROXY_CAPABILITY,
+            AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY,
+        ],
         'proxmox_ca' => CLUSTER_CA,
     ], $overrides);
 }
@@ -86,26 +139,6 @@ function proxmoxAnswers(Closure $answer): void
     });
 }
 
-function failed(ConnectionErrorCode $code): ConnectionResultData
-{
-    return new ConnectionResultData(success: false, errorMessage: "Failed: {$code->value}", errorCode: $code);
-}
-
-/** Enrolls the host and marks its agent as having checked in. */
-function enrolledAndCheckedIn(): Node
-{
-    test()->postJson('/api/anchor/enroll', [
-        'token' => issueKey(),
-        'mode' => 'agent',
-        'report' => hostReport(),
-    ])->assertOk();
-
-    $node = Node::sole();
-    $node->forceFill(['agent_last_seen_at' => now()])->save();
-
-    return $node;
-}
-
 it('creates a node from what the host reports', function () {
     $token = issueKey();
 
@@ -119,9 +152,8 @@ it('creates a node from what the host reports', function () {
 
     expect($node->name)->toBe('pve-07')
         ->and($node->display_name)->toBe('pve-07.example.com')
-        ->and($node->fqdn)->toBe('pve-07.example.com')
-        // Tried once the agent is up, in this order.
-        ->and($node->address_candidates)->toBe(['pve-07.example.com', '127.0.0.1'])
+        // The hostname didn't resolve, so the address the request came from.
+        ->and($node->fqdn)->toBe('127.0.0.1')
         ->and($node->should_verify_tls)->toBeTrue()
         ->and($node->tls_ca)->toBe(CLUSTER_CA)
         ->and($node->socket_count)->toBe(2)
@@ -135,7 +167,7 @@ it('creates a node from what the host reports', function () {
         ->and($node->agent_capabilities)->toContain(AnchorProtocol::PVE_PROXY_CAPABILITY)
         // No override: the agent is reached at the node's own address.
         ->and($node->agent_public_url)->toBeNull()
-        ->and($node->anchorPublicUrl())->toBe('https://pve-07.example.com:2115')
+        ->and($node->anchorPublicUrl())->toBe('https://127.0.0.1:2115')
         ->and($node->agent_version)->toBe('0.2.0')
         ->and($response->json('config.installation_id'))->toBe($node->agent_uuid)
         ->and($response->json('config.secret'))->toBe($node->agent_secret);
@@ -160,82 +192,50 @@ it('gives the node the tags on its key', function () {
     expect(Node::sole()->tags)->toBe(['fra', 'nvme']);
 });
 
-it('waits for the agent to check in before looking for the address', function () {
+it('tells anchor enroll which address reached the node, and why the others did not', function () {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
         'report' => hostReport(),
-    ])->assertOk();
+    ])->assertOk()
+        ->assertJsonPath('name', 'pve-07.example.com')
+        ->assertJsonPath('reachability', [
+            'address' => '127.0.0.1',
+            'attempts' => [
+                ['address' => 'pve-07.example.com', 'error' => "didn't resolve"],
+                ['address' => '127.0.0.1', 'error' => null],
+            ],
+            'hint' => null,
+        ]);
 
-    $node = Node::sole();
-
-    expect(app(NodeStatusPollService::class)->handle($node))->toBe(NodeStatus::UNKNOWN)
-        ->and($node->refresh()->address_candidates)->toBe(['pve-07.example.com', '127.0.0.1']);
+    // A DNS failure says nothing about the certificate, so the CA is tried
+    // only where the system trust store refused it.
+    expect($GLOBALS['agentTries'])->toBe([
+        ['pve-07.example.com', false],
+        ['127.0.0.1', false],
+        ['127.0.0.1', true],
+    ]);
 });
 
 it('keeps the hostname when it answers with a public certificate', function () {
-    $node = enrolledAndCheckedIn();
-    proxmoxAnswers(fn () => new ConnectionResultData(success: true));
+    agentAnswers(fn () => 'ok');
 
-    expect(app(NodeAddressDiscoveryService::class)->discover($node))->toBeNull();
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(),
+    ])->assertOk()->assertJsonPath('reachability.address', 'pve-07.example.com');
 
-    $node->refresh();
+    $node = Node::sole();
     expect($node->fqdn)->toBe('pve-07.example.com')
         // The system trust store was enough, so the cluster CA is not pinned.
         ->and($node->tls_ca)->toBeNull()
-        ->and($node->address_candidates)->toBeNull()
-        ->and($node->isFindingAddress())->toBeFalse();
+        ->and($node->status)->toBe(NodeStatus::UNKNOWN);
 });
 
 it('verifies TLS with the cluster CA when the system trust store rejects the host', function () {
-    $node = enrolledAndCheckedIn();
-    proxmoxAnswers(fn (Node $node) => $node->tls_ca === null
-        ? failed(ConnectionErrorCode::TLS_ERROR)
-        : new ConnectionResultData(success: true));
+    agentAnswers(fn (string $host, bool|string $verify) => $verify === true ? 'tls' : 'ok');
 
-    expect(app(NodeAddressDiscoveryService::class)->discover($node))->toBeNull();
-
-    $node->refresh();
-    expect($node->should_verify_tls)->toBeTrue()
-        ->and($node->tls_ca)->toBe(CLUSTER_CA)
-        ->and($node->address_candidates)->toBeNull();
-});
-
-it('falls back to the address the request came from', function () {
-    $node = enrolledAndCheckedIn();
-    proxmoxAnswers(fn (Node $node) => $node->fqdn === 'pve-07.example.com'
-        ? failed(ConnectionErrorCode::DNS_ERROR)
-        : new ConnectionResultData(success: true));
-
-    expect(app(NodeAddressDiscoveryService::class)->discover($node))->toBeNull()
-        ->and($node->refresh()->fqdn)->toBe('127.0.0.1');
-});
-
-it('marks the node unreachable when no address answers, and tries again later', function () {
-    $node = enrolledAndCheckedIn();
-    $tried = [];
-    proxmoxAnswers(function (Node $node) use (&$tried) {
-        $tried[] = [$node->fqdn, $node->tls_ca !== null];
-
-        return failed(ConnectionErrorCode::TIMEOUT);
-    });
-
-    expect(app(NodeStatusPollService::class)->handle($node))->toBe(NodeStatus::UNREACHABLE);
-
-    $node->refresh();
-
-    // A timeout says nothing about the certificate, so the CA is not tried.
-    expect($tried)->toBe([['pve-07.example.com', false], ['127.0.0.1', false]])
-        ->and($node->status_code)->toBe(ConnectionErrorCode::TIMEOUT)
-        // Kept, so the next poll tries again and the address can be fixed in
-        // node settings in the meantime.
-        ->and($node->fqdn)->toBe('pve-07.example.com')
-        ->and($node->tls_ca)->toBe(CLUSTER_CA)
-        ->and($node->address_candidates)->toBe(['pve-07.example.com', '127.0.0.1']);
-});
-
-it('looks for the address as soon as the agent checks in, once a minute at most', function () {
-    Queue::fake();
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -243,38 +243,75 @@ it('looks for the address as soon as the agent checks in, once a minute at most'
     ])->assertOk();
 
     $node = Node::sole();
-
-    foreach (range(1, 2) as $ignored) {
-        $this->withToken($node->anchorUuid().'.'.$node->anchorSecret())
-            ->postJson('/api/anchor/heartbeat', [
-                'version' => '0.3.0',
-                'mode' => 'agent',
-                'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
-                'capabilities' => $node->anchorCapabilities(),
-            ])->assertOk();
-    }
-
-    Queue::assertPushed(PollNodeStatusJob::class, 1);
+    expect($node->fqdn)->toBe('pve-07.example.com')
+        ->and($node->tls_ca)->toBe(CLUSTER_CA)
+        ->and($GLOBALS['agentTries'])->toBe([['pve-07.example.com', false], ['pve-07.example.com', true]]);
 });
 
-it('forgets the addresses it was trying once an admin sets one', function () {
+it('enrolls a node no address reached, at the address the request came from, as unreachable', function () {
+    agentAnswers(fn (string $host) => $host === '127.0.0.1' ? 'timeout' : 'dns');
+
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
         'report' => hostReport(),
-    ])->assertOk();
-
-    $node = Node::sole();
-
-    $this->actingAs(admin())
-        ->putJson("/api/admin/nodes/{$node->id}", [
-            ...$node->only(['name', 'display_name', 'socket_count', 'core_count', 'cpu_count', 'memory', 'memory_overallocate']),
-            'fqdn' => 'pve-07.internal',
+    ])->assertOk()
+        ->assertJsonPath('reachability.address', null)
+        ->assertJsonPath('reachability.attempts', [
+            ['address' => 'pve-07.example.com', 'error' => "didn't resolve"],
+            ['address' => '127.0.0.1', 'error' => "didn't answer on port 2115"],
         ])
-        ->assertOk();
+        ->assertJsonPath('reachability.hint', "Allow port 2115 from Convoy to this node, or set the node's address on its Settings page in Convoy.");
 
-    expect($node->refresh()->fqdn)->toBe('pve-07.internal')
-        ->and($node->address_candidates)->toBeNull();
+    $node = Node::sole();
+    // Never the hostname, which nothing resolved. The status poll keeps
+    // trying this address, and it can be changed on the node's page.
+    expect($node->fqdn)->toBe('127.0.0.1')
+        ->and($node->tls_ca)->toBe(CLUSTER_CA)
+        ->and($node->status)->toBe(NodeStatus::UNREACHABLE)
+        ->and($node->status_code)->toBe(ConnectionErrorCode::TIMEOUT)
+        ->and($node->status_message)->toBe("Convoy couldn't reach the agent: pve-07.example.com didn't resolve; 127.0.0.1 didn't answer on port 2115.")
+        ->and(AnchorEnrollmentKey::sole()->uses)->toBe(1);
+});
+
+it('says to check the certificate when no address took it', function () {
+    agentAnswers(fn () => 'tls');
+
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(),
+    ])->assertOk()
+        ->assertJsonPath('reachability.attempts.1', [
+            'address' => '127.0.0.1',
+            'error' => "served a certificate Convoy doesn't trust",
+        ])
+        ->assertJsonPath('reachability.hint', "Check the certificate Proxmox serves on port 8006, or set the node's address on its Settings page in Convoy.");
+});
+
+it('gives each try of the address check a few seconds at most', function () {
+    agentAnswers(fn () => 'ok');
+
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(),
+    ])->assertOk();
+
+    expect($GLOBALS['agentTimeouts'])->toBe([[AgentAddressCheckService::TIMEOUT_SECONDS, AgentAddressCheckService::TIMEOUT_SECONDS]]);
+});
+
+it('refuses an Anchor that cannot answer the address check, without spending the key', function () {
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(['capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]]),
+    ])->assertUnprocessable()
+        ->assertJsonPath('message', AnchorSelfRegistrationService::UNCHECKED_AGENT);
+
+    expect(Node::count())->toBe(0)
+        ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0)
+        ->and($GLOBALS['agentTries'])->toBe([]);
 });
 
 it('refuses an Anchor that cannot carry the Proxmox API calls, without spending the key', function () {
@@ -408,7 +445,8 @@ it('lets the enroll page find the node a key created', function () {
 
 it('re-keys an existing node', function () {
     [, $node] = createServerModel();
-    $node->update(Node::factory()->withAgent()->raw());
+    // At its own address: the factory gives an agent an override.
+    $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => null]);
     $nodes = Node::count();
     $secret = $node->agent_secret;
 
@@ -418,13 +456,77 @@ it('re-keys an existing node', function () {
 
     // Tokens are told apart by shape rather than by which lookup happens to
     // hit, so a mistyped rotation token is never evaluated as a new host.
+    agentAnswers(fn () => 'ok');
+    $fqdn = $node->fqdn;
+
     $this->postJson('/api/anchor/enroll', ['token' => $token, 'report' => hostReport()])
         ->assertOk()
-        ->assertJsonPath('config.installation_id', $node->refresh()->agent_uuid);
+        ->assertJsonPath('config.installation_id', $node->refresh()->agent_uuid)
+        // Checked at the address the node has, and only reported: an admin
+        // chose it.
+        ->assertJsonPath('reachability.address', $fqdn);
 
     expect(Node::count())->toBe($nodes)
+        ->and($node->fqdn)->toBe($fqdn)
         ->and($node->agent_secret)->not->toBe($secret)
-        ->and($node->agent_capabilities)->toContain(AnchorProtocol::PVE_PROXY_CAPABILITY);
+        ->and($node->agent_capabilities)->toContain(AnchorProtocol::PVE_PROXY_CAPABILITY)
+        ->and($GLOBALS['agentTries'])->toHaveCount(1);
+});
+
+it('reports the address a re-keyed node could not be reached at, and leaves it', function () {
+    [, $node] = createServerModel();
+    // At its own address: the factory gives an agent an override.
+    $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => null]);
+    agentAnswers(fn () => 'refused');
+    $fqdn = $node->fqdn;
+
+    $token = $this->actingAs(admin())
+        ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")
+        ->json('data.token');
+
+    $this->postJson('/api/anchor/enroll', ['token' => $token, 'report' => hostReport()])
+        ->assertOk()
+        ->assertJsonPath('reachability.address', null)
+        ->assertJsonPath('reachability.attempts', [
+            ['address' => $fqdn, 'error' => 'refused the connection on port 2115'],
+        ]);
+
+    expect($node->refresh()->fqdn)->toBe($fqdn);
+});
+
+it('does not check a re-keyed node behind an agent address override', function () {
+    [, $node] = createServerModel();
+    $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => 'https://agent.example.net']);
+
+    $token = $this->actingAs(admin())
+        ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")
+        ->json('data.token');
+
+    $this->postJson('/api/anchor/enroll', ['token' => $token, 'report' => hostReport()])
+        ->assertOk()
+        ->assertJsonPath('reachability', null);
+
+    expect($GLOBALS['agentTries'])->toBe([]);
+});
+
+it('refuses to re-key a node with an Anchor that cannot answer the address check', function () {
+    [, $node] = createServerModel();
+    $node->update(Node::factory()->withAgent()->raw());
+    $secret = $node->agent_secret;
+
+    $token = $this->actingAs(admin())
+        ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")
+        ->json('data.token');
+
+    $this->postJson('/api/anchor/enroll', [
+        'token' => $token,
+        'report' => hostReport(['capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY]]),
+    ])->assertUnprocessable()
+        ->assertJsonPath('message', AnchorSelfRegistrationService::UNCHECKED_AGENT);
+
+    $node->refresh();
+    expect($node->agent_secret)->toBe($secret)
+        ->and($node->agent_enrollment_token_hash)->toBe(hash('sha256', $token));
 });
 
 it('refuses to re-key a node with an Anchor that cannot carry the Proxmox API calls', function () {

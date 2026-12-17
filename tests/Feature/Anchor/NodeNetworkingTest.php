@@ -201,12 +201,13 @@ describe('re-enrollment', function () {
     }
 
     it('writes TLS on every interface for an agent that can take it', function () {
+        Http::fake(['*' => Http::response(['status' => 'ok'])]);
         $node = remoteConfigAgent(capabilities: []);
 
         $config = $this->postJson('/api/anchor/enroll', [
             'token' => rotationToken($node),
             'mode' => 'agent',
-            'report' => ['capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
+            'report' => ['capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY, AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
         ])->assertOk()->json('config');
 
         expect($config)->toMatchArray([
@@ -217,12 +218,13 @@ describe('re-enrollment', function () {
     });
 
     it('keeps an older agent on loopback without TLS', function () {
+        Http::fake(['*' => Http::response(['status' => 'ok'])]);
         $node = remoteConfigAgent(capabilities: []);
 
         $config = $this->postJson('/api/anchor/enroll', [
             'token' => rotationToken($node),
             'mode' => 'agent',
-            'report' => ['capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]],
+            'report' => ['capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY]],
         ])->assertOk()->json('config');
 
         expect($config)->toMatchArray(['listen_addr' => '127.0.0.1:2115', 'tls' => 'off']);

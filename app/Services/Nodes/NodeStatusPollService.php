@@ -46,24 +46,10 @@ class NodeStatusPollService
         private NodeResourceSnapshotCache $resourceSnapshots,
         private StorageDiscoveryService $storageDiscovery,
         private StorageLinkSyncService $storageLinkSync,
-        private NodeAddressDiscoveryService $addresses,
     ) {}
 
     public function handle(Node $node): NodeStatus
     {
-        if ($node->isFindingAddress()) {
-            // Enrolled, but the agent has not started yet: nothing to ask.
-            if ($node->agent_last_seen_at === null) {
-                return $node->currentStatus();
-            }
-
-            $failure = $this->addresses->discover($node);
-
-            if ($failure !== null) {
-                return $this->markUnreachable($node, $failure->errorMessage ?? 'No address reached the node.', $failure->errorCode);
-            }
-        }
-
         try {
             $resources = $this->client->setNode($node)->getResourceSnapshot();
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $e) {

@@ -79,13 +79,6 @@ class NodeController
     public function update(UpdateNodeRequest $request, Node $node)
     {
         $node->fill($request->validated());
-
-        // An address an admin typed settles the question a self-enrolled node
-        // was still asking.
-        if ($node->isDirty('fqdn')) {
-            $node->address_candidates = null;
-        }
-
         $node->save();
 
         // Record which fields moved, never their values.

@@ -8,6 +8,8 @@ use App\Facades\Audit;
 use App\Http\Requests\Anchor\ConsumeEnrollmentRequest;
 use App\Models\Node;
 use App\Models\Relay;
+use App\Services\Anchor\AgentAddressCheck;
+use App\Services\Anchor\AgentAddressCheckService;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Services\Anchor\AnchorSelfRegistrationService;
 use App\Services\Anchor\BundledRelayService;
@@ -20,6 +22,7 @@ class EnrollmentController
     public function __construct(
         private AnchorSelfRegistrationService $selfRegistration,
         private BundledRelayService $bundledRelay,
+        private AgentAddressCheckService $addressCheck,
     ) {}
 
     public function __invoke(ConsumeEnrollmentRequest $request)
@@ -39,19 +42,28 @@ class EnrollmentController
             throw new UnprocessableEntityHttpException('This token enrolls the bundled relay. Run the enrollment with --mode relay.');
         }
 
-        $installation = match (true) {
-            $this->bundledRelay->matches($token) => $this->bundledRelay->enroll($request->report()),
+        [$installation, $check] = match (true) {
+            $this->bundledRelay->matches($token) => [$this->bundledRelay->enroll($request->report()), null],
             Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX) => $this->selfRegister($request, $token),
             default => $this->rotate($token, $request->proxmoxCa(), $request->report()),
         };
 
-        return response()->json(['config' => $this->config($installation)]);
+        return response()->json([
+            'config' => $this->config($installation),
+            'name' => $installation->anchorName(),
+            // `anchor enroll` prints the result from this.
+            'reachability' => $check?->toResponse(),
+        ]);
     }
 
-    /** A host the panel has never seen, holding a valid enrollment key. */
-    private function selfRegister(ConsumeEnrollmentRequest $request, string $token): Node
+    /**
+     * A host the panel has never seen, holding a valid enrollment key.
+     *
+     * @return array{0: Node, 1: AgentAddressCheck}
+     */
+    private function selfRegister(ConsumeEnrollmentRequest $request, string $token): array
     {
-        $node = $this->selfRegistration->register(
+        ['node' => $node, 'check' => $check] = $this->selfRegistration->register(
             token: $token,
             mode: $request->mode(),
             report: $request->report(),
@@ -77,7 +89,7 @@ class EnrollmentController
             ],
         );
 
-        return $node;
+        return [$node, $check];
     }
 
     /**
@@ -88,15 +100,21 @@ class EnrollmentController
      * record -- paid here, in one place, rather than by every reader.
      *
      * A node takes the cluster CA if it sent one. Its agent has to carry the
-     * panel's Proxmox calls, the only way the panel reaches the node's API;
-     * an older build is turned away before anything is rotated, so the agent
-     * already on the host keeps working.
+     * panel's Proxmox calls, the only way the panel reaches the node's API,
+     * and answer the address check; an older build is turned away before
+     * anything is rotated, so the agent already on the host keeps working.
+     *
+     * A node's address is checked once it is re-keyed, at the address and with
+     * the TLS settings it already has, and only reported: an admin chose them.
+     * A node behind an agent address override is not checked, because
+     * `anchor enroll` does not answer behind the operator's proxy.
      *
      * @param  array<string, mixed>  $report
+     * @return array{0: Node|Relay, 1: AgentAddressCheck|null}
      */
-    private function rotate(string $token, ?string $ca, array $report): Node|Relay
+    private function rotate(string $token, ?string $ca, array $report): array
     {
-        return DB::transaction(function () use ($token, $ca, $report) {
+        $installation = DB::transaction(function () use ($token, $ca, $report) {
             $hash = hash('sha256', $token);
 
             $node = Node::where('agent_enrollment_token_hash', $hash)->lockForUpdate()->first();
@@ -111,8 +129,8 @@ class EnrollmentController
                 throw new UnprocessableEntityHttpException('The enrollment token is invalid or expired.');
             }
 
-            if ($node !== null && ! AnchorSelfRegistrationService::carriesProxmoxCalls($report)) {
-                throw new UnprocessableEntityHttpException(AnchorSelfRegistrationService::OUTDATED_AGENT);
+            if ($node !== null) {
+                AnchorSelfRegistrationService::ensureCurrentAgent($report);
             }
 
             $prefix = $node !== null ? 'agent_' : '';
@@ -151,6 +169,12 @@ class EnrollmentController
 
             return $installation;
         });
+
+        $check = $installation instanceof Node && $installation->agentUrlIsDerived() && filled($installation->fqdn)
+            ? $this->addressCheck->check($installation)
+            : null;
+
+        return [$installation, $check];
     }
 
     /**

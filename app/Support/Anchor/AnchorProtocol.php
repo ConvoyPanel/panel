@@ -33,6 +33,13 @@ final class AnchorProtocol
     /** The agent forwards Proxmox API calls to its node, with a token it holds. */
     public const PVE_PROXY_CAPABILITY = 'pve.proxy';
 
+    /**
+     * `anchor enroll` answers `/health` on port 2115 while the panel handles the
+     * enrollment, so the panel can check which address reaches the node before
+     * it replies. Reported in the enrollment report only.
+     */
+    public const ENROLL_REACHABILITY_CAPABILITY = 'enroll.reachability';
+
     /** Where the agent takes Proxmox API calls. The Proxmox path follows it. */
     public const PVE_PROXY_PATH = '/api/v1/pve';
 
