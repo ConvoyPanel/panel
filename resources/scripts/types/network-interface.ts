@@ -31,6 +31,8 @@ export interface NetworkInterface {
     allowedVlanTags: string | null
     /** Convoy created this bridge as an SDN NAT network. */
     isManagedNat: boolean
+    /** Whether automatic placement may pick it. */
+    isPlacementTarget: boolean
     /** Both null when port forwarding is off. */
     portForwardStart: number | null
     portForwardEnd: number | null

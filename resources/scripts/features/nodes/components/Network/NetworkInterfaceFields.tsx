@@ -78,10 +78,13 @@ export const PortForwardingFields = () => {
 const NetworkInterfaceFields = ({
     fromNode = false,
     allowedVlanTags = null,
+    placement = false,
 }: {
     fromNode?: boolean
     /** The tags Proxmox lets through the bridge, when it lists it. */
     allowedVlanTags?: string | null
+    /** Offer keeping the bridge out of automatic placement. Edit only. */
+    placement?: boolean
 }) => {
     const { watch } = useFormContext()
     const isVlanAware = watch('isVlanAware')
@@ -117,6 +120,15 @@ const NetworkInterfaceFields = ({
                         restricted
                             ? `Servers on this bridge use this tag unless they set their own. Proxmox allows ${restricted}.`
                             : 'Servers on this bridge use this tag unless they set their own.'
+                    }
+                />
+            )}
+            {placement && (
+                <CheckboxForm
+                    name={'isPlacementTarget'}
+                    label={'Use for automatic placement'}
+                    description={
+                        'Off, the panel doesn’t pick this bridge for a new server. It can still be chosen by hand.'
                     }
                 />
             )}

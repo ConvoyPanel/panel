@@ -56,6 +56,7 @@ const EditNetworkInterfaceModal = () => {
             description: '',
             isVlanAware: false,
             vlanTag: '' as number | string | null,
+            isPlacementTarget: true,
             ...forwardingValues(),
         },
     })
@@ -69,6 +70,7 @@ const EditNetworkInterfaceModal = () => {
             description: networkInterface.description ?? '',
             isVlanAware: networkInterface.isVlanAware,
             vlanTag: networkInterface.vlanTag ?? '',
+            isPlacementTarget: networkInterface.isPlacementTarget,
             ...forwardingValues(networkInterface),
         })
     }, [networkInterface])
@@ -128,6 +130,7 @@ const EditNetworkInterfaceModal = () => {
                                 allowedVlanTags={
                                     networkInterface?.allowedVlanTags
                                 }
+                                placement
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>

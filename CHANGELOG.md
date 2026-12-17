@@ -24,8 +24,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   means no limit, as before.
 - **Overallocation for vCPUs.** A node can cap the vCPUs handed out across its servers at its threads plus a
   percentage. Unset means no limit, as before.
-- **Keep a storage out of automatic placement.** Off, the panel doesn't pick the storage for a new server on its own.
-  It can still be chosen by hand.
+- **Keep a storage or a bridge out of automatic placement.** Off, the panel doesn't pick the storage or bridge for a
+  new server on its own, such as a NAT network or a backup share. It can still be chosen by hand.
 - **Suspend a user.** The user page has a Suspend button. A suspended account is signed out everywhere, can't sign in
   by password, passkey, OAuth, sign-in link or invite, and its API keys are refused. Every server it owns is suspended
   and stopped. Servers whose node doesn't answer are named in the result and keep running; suspending again retries

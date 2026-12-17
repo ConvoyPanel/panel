@@ -82,6 +82,8 @@ export const networkInterfaceSchema = z
         description: z.string().max(191),
         isVlanAware: z.boolean(),
         vlanTag: vlanTagSchema,
+        // Left out when adding one, which takes the default: on.
+        isPlacementTarget: z.boolean().optional(),
         ...forwardingFields,
     })
     .superRefine(requireRange)
@@ -322,6 +324,7 @@ export const updateNetworkInterface = async (
                         description: payload.description,
                         is_vlan_aware: payload.isVlanAware,
                         vlan_tag: payload.vlanTag,
+                        is_placement_target: payload.isPlacementTarget,
                         ...forwardingPayload(payload),
                     },
                 }

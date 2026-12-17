@@ -77,6 +77,7 @@ const emptyValues = {
     description: '',
     isVlanAware: false,
     vlanTag: '' as number | string | null,
+    isPlacementTarget: true,
     ...forwardingValues(),
 }
 

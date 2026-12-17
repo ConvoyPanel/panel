@@ -147,11 +147,19 @@ class ServerPlacementResolver
         return $storages->first()['id'] ?? null;
     }
 
-    /** The node's first bridge with enough free addresses for the server. */
+    /**
+     * The node's first bridge with enough free addresses for the server. Picking on its own, it
+     * passes over bridges the operator kept out of placement; a bridge named by the caller is
+     * taken either way.
+     */
     private function interfaceFor(Node $node, ?int $networkInterfaceId, int $ipv4Count, int $ipv6Count): ?int
     {
         $interfaces = $node->networkInterfaces()
-            ->when($networkInterfaceId !== null, fn ($query) => $query->whereKey($networkInterfaceId))
+            ->when(
+                $networkInterfaceId !== null,
+                fn ($query) => $query->whereKey($networkInterfaceId),
+                fn ($query) => $query->where('is_placement_target', true),
+            )
             ->orderBy('id')
             ->get();
 

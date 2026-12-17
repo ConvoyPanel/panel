@@ -31,6 +31,8 @@ class NetworkInterfaceData extends Data
         public ?string $allowedVlanTags,
         /** Convoy created this bridge as an SDN NAT network. */
         public bool $isManagedNat,
+        /** Whether automatic placement may pick it. */
+        public bool $isPlacementTarget,
         public ?int $portForwardStart,
         public ?int $portForwardEnd,
         public ?int $portForwardLimit,
@@ -69,6 +71,7 @@ class NetworkInterfaceData extends Data
             vlanTag: $interface->vlan_tag,
             allowedVlanTags: $interface->allowedVlanTags()?->toString(),
             isManagedNat: $interface->isManagedNat(),
+            isPlacementTarget: $interface->is_placement_target ?? true,
             portForwardStart: $interface->port_forward_start,
             portForwardEnd: $interface->port_forward_end,
             portForwardLimit: $interface->port_forward_limit,

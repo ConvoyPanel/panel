@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
  * @property ?int $vlan_tag
  * @property ?string $allowed_vlan_tags
  * @property ?string $sdn_zone
+ * @property bool $is_placement_target Whether automatic placement may pick it.
  * @property ?int $port_forward_start
  * @property ?int $port_forward_end
  * @property ?int $port_forward_limit
@@ -49,6 +50,7 @@ class NetworkInterface extends Model
 
     protected $attributes = [
         'is_vlan_aware' => false,
+        'is_placement_target' => true,
     ];
 
     public static array $validationRules = [
@@ -61,6 +63,8 @@ class NetworkInterface extends Model
         'port_forward_end' => 'nullable|integer|min:1|max:65535|required_with:port_forward_start|gte:port_forward_start',
         'port_forward_limit' => 'nullable|integer|min:1|max:65535',
         'public_address' => 'nullable|string|max:255',
+        // Off, automatic placement doesn't pick the bridge. It can still be chosen by hand.
+        'is_placement_target' => 'sometimes|boolean',
     ];
 
     /**
@@ -83,6 +87,7 @@ class NetworkInterface extends Model
     {
         return [
             'is_vlan_aware' => 'boolean',
+            'is_placement_target' => 'boolean',
             'vlan_tag' => 'integer',
             'port_forward_start' => 'integer',
             'port_forward_end' => 'integer',

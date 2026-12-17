@@ -362,6 +362,28 @@ describe('node and storage limits', function () {
             ->assertCreated();
     });
 
+    it('passes over a bridge kept out of placement unless it is named', function () {
+        $node = Node::factory()->create(['tags' => ['fra']]);
+        $node->storages()->attach(Storage::factory()->create());
+        $nat = NetworkInterface::factory()->for($node)->create(['name' => 'natnet', 'is_placement_target' => false]);
+        $public = NetworkInterface::factory()->for($node)->create(['name' => 'vmbr0']);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->assertCreated();
+
+        expect(Server::query()->latest('id')->value('network_interface_id'))->toBe($public->id);
+
+        $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(
+                ['node_id' => $node->id],
+                ['network_interface_id' => $nat->id],
+            ))
+            ->assertCreated();
+
+        expect(Server::query()->latest('id')->value('network_interface_id'))->toBe($nat->id);
+    });
+
     it('places on a full storage only when no other has room, and never on one kept out of placement', function () {
         $gib = 1024 * 1024 * 1024;
         $node = Node::factory()->create(['tags' => ['fra']]);
