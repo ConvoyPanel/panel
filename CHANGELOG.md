@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **A note on a reserved address.** Reserve asks for an optional note, such as what the address is held for, and
+  the address list shows it under the state. Add note or Edit note changes it later. Releasing or assigning the
+  address clears it. Also `note` on `POST …/addresses/{address}/reserve` and `PATCH …/addresses/{address}`.
 - **Detach a pool from one bridge.** Detach on a pool's Nodes tab now takes the pool off that bridge only. It used to
   take it off every bridge on the node. `DELETE /address-block-groups/{group}/nodes/{node}` takes
   `network_interface_id` for the same; without it, every bridge on the node is detached as before.

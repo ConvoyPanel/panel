@@ -18,6 +18,7 @@ use App\Exceptions\Service\Address\AddressNotReservedException;
 use App\Exceptions\Service\Address\AddressReservedBySystemException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Addresses\BulkAddressRequest;
+use App\Http\Requests\Admin\Addresses\ReserveAddressRequest;
 use App\Http\Requests\Admin\Addresses\UpdateAddressRequest;
 use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\Address;
@@ -140,6 +141,8 @@ class AddressController
                     ? AddressState::Assigned
                     : AddressState::Available;
                 $validated['state_reason'] = null;
+                // A note says why an address is held; assigned or freed, it no longer is.
+                $validated['note'] = null;
             }
 
             $address->update($validated);
@@ -175,21 +178,24 @@ class AddressController
         return IpamAddressData::from($address);
     }
 
-    public function reserve(AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address)
+    public function reserve(ReserveAddressRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address)
     {
         if ($address->state !== AddressState::Available) {
             throw new AddressNotAvailableException;
         }
 
+        $note = filled($request->validated('note')) ? trim($request->validated('note')) : null;
+
         $address->update([
             'state' => AddressState::Reserved,
             'state_reason' => AddressStateReason::Admin,
+            'note' => $note,
         ]);
 
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_RESERVED,
             subject: $address,
-            properties: ['address' => $address->ip],
+            properties: ['address' => $address->ip, ...($note !== null ? ['note' => $note] : [])],
         );
 
         $address->load('server', 'addressBlock');
@@ -215,7 +221,7 @@ class AddressController
             throw new AddressHeldForMigrationException;
         }
 
-        $address->update(['state' => AddressState::Available, 'state_reason' => null]);
+        $address->update(['state' => AddressState::Available, 'state_reason' => null, 'note' => null]);
 
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_UNRESERVED,
@@ -352,6 +358,7 @@ class AddressController
                 'release' => $addressBlock->addresses()->whereIn('id', $ids)->update([
                     'state' => AddressState::Available,
                     'state_reason' => null,
+                    'note' => null,
                 ]),
                 'delete' => $addressBlock->addresses()->whereIn('id', $ids)->delete(),
                 default => null,

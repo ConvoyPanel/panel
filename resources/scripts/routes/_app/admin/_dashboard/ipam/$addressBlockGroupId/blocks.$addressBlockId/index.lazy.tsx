@@ -1,6 +1,5 @@
 import {
     addressQueries,
-    reserveAddress,
     unreserveAddress,
     useAddresses,
 } from '@/features/ipam/blocks/addresses/api.ts'
@@ -16,6 +15,7 @@ import AddressBulkActions from '@/features/ipam/components/AddressBlock/AddressB
 import DeleteAddressModal from '@/features/ipam/components/AddressBlock/DeleteAddressModal.tsx'
 import EditAddressBlockModal from '@/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx'
 import EditAddressModal from '@/features/ipam/components/AddressBlock/EditAddressModal'
+import ReserveAddressDialog from '@/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx'
 import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import AddressStateLabel, {
     AddressStateKind,
@@ -27,7 +27,11 @@ import { useAddressModal } from '@/features/ipam/hooks/use-address-modal.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { Address, AddressState, PaginatedAddresses } from '@/types/address.ts'
+import {
+    Address,
+    AddressStateReason,
+    PaginatedAddresses,
+} from '@/types/address.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute, useParams } from '@tanstack/react-router'
@@ -164,35 +168,33 @@ const BlockIndex = () => {
         [map, selectedIds]
     )
 
-    const { mutate: toggleReservation } = useMutation({
+    // Reserving asks for a note first; releasing doesn't.
+    const [reserving, setReserving] = useState<Address | null>(null)
+
+    const replaceRow = async (updated: Address) => {
+        await mutate(data => {
+            if (!data) return
+            return {
+                ...data,
+                items: data.items.map(item =>
+                    item.id === updated.id ? updated : item
+                ),
+            }
+        }, false)
+
+        // The header meter reads the block's own counts, which may have moved.
+        await queryClient.invalidateQueries({
+            queryKey: addressBlockQueries.detail(groupId, blockId).queryKey,
+        })
+    }
+
+    const { mutate: release } = useMutation({
         mutationFn: async (address: Address) => {
-            const updated =
-                address.state === AddressState.Reserved
-                    ? await unreserveAddress(groupId, blockId, address.id)
-                    : await reserveAddress(groupId, blockId, address.id)
+            await replaceRow(
+                await unreserveAddress(groupId, blockId, address.id)
+            )
 
-            await mutate(data => {
-                if (!data) return
-                return {
-                    ...data,
-                    items: data.items.map(item =>
-                        item.id === updated.id ? updated : item
-                    ),
-                }
-            }, false)
-
-            // The header meter reads the block's own counts, which just moved.
-            await queryClient.invalidateQueries({
-                queryKey: addressBlockQueries.detail(groupId, blockId).queryKey,
-            })
-
-            toast.add({
-                title:
-                    updated.state === AddressState.Reserved
-                        ? 'Address reserved'
-                        : 'Address released',
-                type: 'success',
-            })
+            toast.add({ title: 'Address released', type: 'success' })
         },
         onError: () =>
             toast.add({
@@ -210,16 +212,18 @@ const BlockIndex = () => {
                     Edit
                 </DropdownMenuItem>
                 {kind === 'available' && (
-                    <DropdownMenuItem
-                        onClick={() => toggleReservation(address)}
-                    >
+                    <DropdownMenuItem onClick={() => setReserving(address)}>
                         Reserve
                     </DropdownMenuItem>
                 )}
+                {kind === 'reserved' &&
+                    address.stateReason === AddressStateReason.Admin && (
+                        <DropdownMenuItem onClick={() => setReserving(address)}>
+                            {address.note ? 'Edit note' : 'Add note'}
+                        </DropdownMenuItem>
+                    )}
                 {kind === 'reserved' && (
-                    <DropdownMenuItem
-                        onClick={() => toggleReservation(address)}
-                    >
+                    <DropdownMenuItem onClick={() => release(address)}>
                         Release
                     </DropdownMenuItem>
                 )}
@@ -251,13 +255,20 @@ const BlockIndex = () => {
         {
             header: 'State',
             accessorKey: 'state',
-            size: 140,
+            size: 200,
             meta: { skeletonWidth: '5rem' },
             cell: ({ row }) => (
-                <AddressStateLabel
-                    kind={addressStateKind(row.original)}
-                    className={'text-muted-foreground'}
-                />
+                <span className={'flex min-w-0 flex-col'}>
+                    <AddressStateLabel
+                        kind={addressStateKind(row.original)}
+                        className={'text-muted-foreground'}
+                    />
+                    {row.original.note && (
+                        <span className={'text-hint text-faint truncate'}>
+                            {row.original.note}
+                        </span>
+                    )}
+                </span>
             ),
         },
         {
@@ -385,6 +396,11 @@ const BlockIndex = () => {
                                         <AddressStateLabel
                                             kind={addressStateKind(address)}
                                         />
+                                        {address.note && (
+                                            <span className={'truncate'}>
+                                                {address.note}
+                                            </span>
+                                        )}
                                         {address.server && (
                                             <ServerLink
                                                 server={address.server}
@@ -411,6 +427,13 @@ const BlockIndex = () => {
                 />
             )}
             <EditAddressModal mutate={mutate} />
+            <ReserveAddressDialog
+                addressBlockGroupId={groupId}
+                addressBlockId={blockId}
+                address={reserving}
+                close={() => setReserving(null)}
+                onSaved={replaceRow}
+            />
             <DeleteAddressModal mutate={mutate} />
             {/* The block card's Edit opens this. Delete stays on the pool's list: removing the
                 block from the page that is about it would strand the reader on a dead route. */}

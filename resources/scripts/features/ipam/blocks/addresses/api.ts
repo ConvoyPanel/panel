@@ -227,14 +227,35 @@ export const updateAddress = async (
 export const reserveAddress = async (
     blockGroupId: number,
     blockId: number,
-    addressId: number
+    addressId: number,
+    note: string | null = null
 ): Promise<Address> => {
     const { data } = await apiFetch<DataResponse<unknown>>(
         reserveRoute({
             address_block_group: blockGroupId,
             address_block: blockId,
             address: addressId,
-        })
+        }),
+        { body: { note } }
+    )
+
+    return rawDataToAddress(data)
+}
+
+/** Changes why a reserved address is held. */
+export const updateAddressNote = async (
+    blockGroupId: number,
+    blockId: number,
+    addressId: number,
+    note: string | null
+): Promise<Address> => {
+    const { data } = await apiFetch<DataResponse<unknown>>(
+        updateRoute({
+            address_block_group: blockGroupId,
+            address_block: blockId,
+            address: addressId,
+        }),
+        { body: { note } }
     )
 
     return rawDataToAddress(data)

@@ -22,6 +22,8 @@ class IpamAddressData extends Data
         public ?int $serverId,
         public AddressState $state,
         public ?AddressStateReason $stateReason,
+        /** Why an operator reserved it. Only a reserved address has one. */
+        public ?string $note,
         public AddressVersion $version,
         public string $ip,
         public int $prefixLength,
@@ -41,6 +43,7 @@ class IpamAddressData extends Data
             serverId: $address->server_id,
             state: $address->state,
             stateReason: $address->state_reason,
+            note: $address->note,
             version: $address->version,
             ip: $address->ip,
             prefixLength: $address->prefix_length,

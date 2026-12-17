@@ -20,6 +20,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property ?int $server_id
  * @property AddressState $state
  * @property ?AddressStateReason $state_reason
+ * @property ?string $note Why an operator reserved it.
  * @property AddressVersion $version
  * @property string $ip
  * @property int $prefix_length

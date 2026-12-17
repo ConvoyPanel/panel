@@ -30,6 +30,8 @@ export interface Address {
     serverId: number | null
     state: AddressState
     stateReason: AddressStateReason | null
+    /** Why an operator reserved it. Only a reserved address has one. */
+    note: string | null
     version: AddressVersion
     ip: string
     prefixLength: number

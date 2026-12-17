@@ -14,6 +14,7 @@ export const rawDataToAddress = (data: any): Address => ({
     serverId: data.serverId,
     state: data.state as AddressState,
     stateReason: (data.stateReason ?? null) as AddressStateReason | null,
+    note: data.note ?? null,
     version:
         data.version === 'ipv4' ? AddressVersion.IPv4 : AddressVersion.IPv6,
     ip: data.ip,

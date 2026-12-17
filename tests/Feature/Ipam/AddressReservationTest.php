@@ -111,3 +111,24 @@ it('auto-reserves the network, broadcast and gateway addresses when generating a
         ->where('state_reason', AddressStateReason::System)
         ->count())->toBe(3);
 });
+
+it('keeps a note on a reserved address, and drops it on release', function () {
+    $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.60', 'state' => AddressState::Available]);
+    $updateUrl = str_replace('/reserve', '', reserveUrl($address));
+
+    // An address that isn't reserved can't carry one.
+    $this->actingAs($this->admin)->patchJson($updateUrl, ['note' => 'router'])
+        ->assertJsonValidationErrors(['note' => 'Only a reserved address can carry a note.']);
+
+    $this->actingAs($this->admin)->postJson(reserveUrl($address), ['note' => '  core router '])
+        ->assertSuccessful()
+        ->assertJsonPath('data.note', 'core router');
+
+    $this->actingAs($this->admin)->patchJson($updateUrl, ['note' => 'held for Acme'])
+        ->assertOk()
+        ->assertJsonPath('data.note', 'held for Acme')
+        ->assertJsonPath('data.state', 'reserved');
+
+    $this->actingAs($this->admin)->deleteJson(reserveUrl($address))->assertSuccessful();
+    expect($address->refresh()->note)->toBeNull();
+});

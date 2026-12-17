@@ -15,6 +15,18 @@ class UpdateAddressRequest extends BaseApiRequest
         $reachability = app(AddressReachabilityService::class);
 
         return [
+            // Only a reserved address carries a note; it says why the address is held.
+            'note' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:191',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (filled($value) && $this->parameter('address', Address::class)->state !== AddressState::Reserved) {
+                        $fail('Only a reserved address can carry a note.');
+                    }
+                },
+            ],
             'server_id' => [
                 ...Address::getRules()['server_id'],
                 function (string $attribute, mixed $value, \Closure $fail) use ($reachability) {
