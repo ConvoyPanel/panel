@@ -2,8 +2,8 @@
 
 use App\Exceptions\HasErrorCode;
 use App\Http\Middleware\AdminAuthenticate;
-use App\Http\Middleware\EnforceAdminPermissions;
 use App\Http\Middleware\EnforceAccountSuspension;
+use App\Http\Middleware\EnforceAdminPermissions;
 use App\Http\Middleware\EnforceGuestAccess;
 use App\Http\Middleware\EnforceTokenAbilities;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;

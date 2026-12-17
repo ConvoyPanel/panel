@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Auth\AccountSuspension;
 use App\Actions\Auth\GeneratePasskeyAuthenticationOptionsAction;
+use App\Auth\AccountSuspension;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Models\Passkey;
 use App\Models\User;

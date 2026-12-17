@@ -33,7 +33,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
  * @property string $name
  * @property string $email
  * @property string|null $avatar_path
- * @property \Illuminate\Support\Carbon|null $suspended_at
+ * @property Carbon|null $suspended_at
  * @property UserType $type
  * @property ?int $admin_role_id
  * @property ?AdminRole $adminRole
