@@ -14,7 +14,7 @@ import {
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 import { formatGib, steps } from '../form'
-import { describeAddressCounts, useChosen } from './use-step-summary'
+import { describeAddressChoice, useChosen } from './use-step-summary'
 
 const ReviewCard = ({
     step,
@@ -151,10 +151,7 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                     {values.vlanTag ? `VLAN ${values.vlanTag}` : 'None'}
                 </CardDetail>
                 <CardDetail label={'Addresses'}>
-                    {describeAddressCounts(
-                        values.addressesIpv4Count,
-                        values.addressesIpv6Count
-                    ) || 'None'}
+                    {describeAddressChoice(values) || 'None'}
                 </CardDetail>
             </ReviewCard>
 

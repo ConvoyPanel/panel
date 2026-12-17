@@ -127,6 +127,10 @@ Route::prefix('/nodes')->group(function () {
             '/addresses',
             [Admin\Nodes\AddressController::class, 'index'],
         );
+        Route::post(
+            '/addresses/resolve',
+            [Admin\Nodes\AddressController::class, 'resolve'],
+        );
 
         /*
          |--------------------------------------------------------------------------
@@ -236,6 +240,13 @@ Route::prefix('/servers')->group(function () {
                 Route::post('/', [Admin\ServerDiskController::class, 'store']);
                 Route::patch('/{disk}', [Admin\ServerDiskController::class, 'update']);
                 Route::delete('/{disk}', [Admin\ServerDiskController::class, 'destroy']);
+            });
+
+            Route::prefix('/addresses')->scopeBindings()->group(function () {
+                Route::get('/', [Admin\ServerAddressController::class, 'index']);
+                Route::post('/', [Admin\ServerAddressController::class, 'store']);
+                Route::post('/{address}/primary', [Admin\ServerAddressController::class, 'primary']);
+                Route::delete('/{address}', [Admin\ServerAddressController::class, 'destroy']);
             });
 
             /*

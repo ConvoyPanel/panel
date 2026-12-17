@@ -218,6 +218,29 @@ it('reclaims a freed row before minting new ones in a sparse block', function ()
 
     $allocated = allocate($interface->id, 2, 0);
 
-    // Reclaim grabs the freed .1; minting appends .6 (MAX .5 + 1), never re-minting below the cursor.
-    expect($allocated->pluck('ip')->sort()->values()->all())->toBe(['10.0.0.1', '10.0.0.6']);
+    // Reclaim grabs the freed .1; minting takes the lowest unit with no row, .2.
+    expect($allocated->pluck('ip')->sort()->values()->all())->toBe(['10.0.0.1', '10.0.0.2']);
+});
+
+it('mints under an address that was typed or imported high in a sparse block', function () {
+    ['interface' => $interface, 'block' => $block] = interfaceWithSparseBlock(AddressVersion::IPv4, '10.0.0.0', 8);
+
+    // In the block's last usable unit. Taking the unit after the highest row
+    // would hand out the broadcast next and then call the block full.
+    Address::factory()->for($block)->create(['ip' => '10.255.255.254']);
+    Address::factory()->for($block)->create(['ip' => '10.0.0.1', 'state' => AddressState::Assigned, 'server_id' => Server::factory()->create()->id]);
+
+    expect(allocate($interface->id, 3, 0)->pluck('ip')->sort()->values()->all())
+        ->toBe(['10.0.0.2', '10.0.0.3', '10.255.255.254']);
+});
+
+it('never mints the broadcast of a sparse IPv4 block', function () {
+    ['interface' => $interface, 'block' => $block] = interfaceWithSparseBlock(AddressVersion::IPv4, '10.0.0.0', 8);
+    Address::factory()->for($block)->create(['ip' => '10.255.255.253', 'state' => AddressState::Assigned, 'server_id' => Server::factory()->create()->id]);
+    Address::factory()->for($block)->create(['ip' => '10.255.255.254', 'state' => AddressState::Assigned, 'server_id' => Server::factory()->create()->id]);
+
+    $allocated = allocate($interface->id, 1, 0);
+
+    expect($allocated->pluck('ip')->all())->toBe(['10.0.0.1'])
+        ->and(Address::where('ip', '10.255.255.255')->exists())->toBeFalse();
 });

@@ -7,6 +7,7 @@ import {
     IconArrowUpRight,
     IconDatabase,
     IconLayoutGrid,
+    IconNetwork,
     IconServer,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
@@ -63,6 +64,11 @@ const ServerLayout = () => {
                         icon: IconAdjustmentsHorizontal,
                         label: 'Build & limits',
                         path: `/admin/servers/${serverId}/settings`,
+                    },
+                    {
+                        icon: IconNetwork,
+                        label: 'IP addresses',
+                        path: `/admin/servers/${serverId}/addresses`,
                     },
                 ],
             },

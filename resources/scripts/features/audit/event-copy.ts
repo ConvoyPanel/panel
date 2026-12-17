@@ -313,6 +313,22 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'admin.server.disk-deleted': { verb: 'removed a disk', detail: () => null },
+    'admin.server.addresses-added': {
+        verb: 'added IP addresses',
+        detail: p => {
+            const addresses = p.addresses
+
+            return Array.isArray(addresses) ? addresses.join(', ') : null
+        },
+    },
+    'admin.server.address-removed': {
+        verb: 'removed an IP address',
+        detail: p => pick(p, 'address'),
+    },
+    'admin.server.primary-address-changed': {
+        verb: 'changed the primary IP address',
+        detail: p => pick(p, 'address'),
+    },
     'admin.server.rehomed': {
         verb: 'moved the server between nodes',
         detail: p => {

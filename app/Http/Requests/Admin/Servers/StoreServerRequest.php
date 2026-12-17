@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Servers;
 
+use App\Enums\Network\AddressState;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Address;
@@ -138,6 +139,10 @@ class StoreServerRequest extends BaseApiRequest
 
                     if ($address->server_id) {
                         $fail("The address with ID {$value} is already allocated to another server.");
+                    } elseif ($address->state !== AddressState::Available) {
+                        // Assigning skips anything that isn't free, so the
+                        // server would be created without it.
+                        $fail("{$address->ip} is reserved.");
                     }
 
                     $networkInterfaceId = (int) $this->input('limits.network_interface_id');

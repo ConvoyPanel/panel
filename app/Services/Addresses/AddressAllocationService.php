@@ -24,7 +24,8 @@ class AddressAllocationService
      *     dense (pre-materialized) blocks and freed rows from sparse blocks. `SKIP LOCKED` makes
      *     concurrent allocations grab *different* rows (no double-assign).
      *  2. **Mint** — if a version is still short, mint fresh rows from its *sparse* blocks (large
-     *     v4 / any v6, which are never pre-materialized because that would be billions of rows).
+     *     v4 / any v6, which are never pre-materialized because that would be billions of rows),
+     *     lowest free unit first.
      *     See {@see mintFromSparseBlock()}.
      *
      * This replaced an O(address-space) offset walk — `for ($i = 0; $i < $range->getSize(); ...)`
@@ -109,63 +110,80 @@ class AddressAllocationService
     }
 
     /**
-     * Mint up to $count fresh addresses at the top of a sparse block, appending after the highest
-     * address already stored (`MAX(ip)`, served O(log N) by the unique (address_block_id, ip)
-     * index). No offset walk and no pre-materialization: a v6 /64 hands out its first N addresses
-     * in N index lookups, never 2^64 rows.
+     * Mint up to $count fresh addresses from a sparse block, each the lowest unit with no row.
      *
-     * The block row is locked `FOR UPDATE` first so concurrent allocations against the *same* sparse
-     * block serialize their cursor advance — the next candidate is always `MAX(ip) + stride`, which
-     * by definition can't already exist, so no unique conflict and no double-assign. (Freed rows
-     * below the cursor re-enter via the reclaim query above, not here.)
+     * A free unit is either the block's first or the one right after a unit that has a row, so the
+     * candidates are those and nothing walks the address space: a v6 /64 hands out its first N
+     * addresses without 2^64 of anything. Rows are not only written here, in order: an operator
+     * can type any address in the block and an import claims whatever the guest used. Taking the
+     * unit after the highest row instead would skip everything under such a row, and call the
+     * block full once one sat in its last unit.
+     *
+     * The block row is locked `FOR UPDATE` first so concurrent allocations against the *same*
+     * sparse block serialize (TypedAddressService takes the same lock). Freed rows are not minted
+     * again; they re-enter through the reclaim query above.
      *
      * @return Collection<int, Address>
      */
     private function mintFromSparseBlock(AddressBlock $block, int $count): Collection
     {
-        // Serialize cursor advancement for this block (held until the outer transaction commits).
+        // Serialize minting for this block (held until the outer transaction commits).
         DB::table('address_blocks')->where('id', $block->id)->lockForUpdate()->first();
 
-        // Materialize the low system-reserved units (network / the gateway's unit) as reserved rows
-        // so minting — which appends after MAX(ip) — starts above them and never hands them out. The
-        // broadcast (block ceiling) is intentionally not materialized: it sits at the very top, so a
-        // reserved row there would make MAX(ip) the ceiling and stall minting. At sparse-block scale
-        // (2^16+ addresses) minting never climbs near the broadcast anyway.
-        //
-        // Caveat, unchanged from when this only handled the raw gateway: a gateway high up in a
-        // sparse block pushes MAX(ip) up with it, so the units below it are skipped rather than
-        // minted. Gateways sit at the bottom of a prefix in practice (.1, ::1).
+        // The network and the gateway's unit as reserved rows, which the capacity and the map
+        // read. The broadcast is left out of the table and out of the candidates below instead.
         $this->reserveLowSystemAddresses($block);
 
         $stride = $block->unitStride();
-        $lastAddress = $block->lastAllocatableAddress();
+        $prefix = $block->prefix_length_to;
+        $lastUnit = $block->unitContaining($block->lastAllocatableAddress());
+        $reserved = '{'.implode(',', $block->systemReservedAddresses()).'}';
         $mintedIds = [];
 
         for ($i = 0; $i < $count; $i++) {
-            // Compute the next candidate (MAX(ip)+stride, or base_ip for an empty block), range-check
-            // it against the block ceiling, and insert it — all in one statement so the cursor read
-            // and the insert can't interleave. ON CONFLICT is a defensive no-op (see method doc).
+            // One statement, so finding the gap and filling it can't interleave. A row's unit is
+            // its address masked to the block's output prefix: an imported row holds the guest's
+            // own address, which need not be where its unit starts.
             $row = DB::selectOne(
                 <<<'SQL'
-                WITH cand AS (
-                    SELECT COALESCE(
-                        (SELECT MAX(ip) FROM addresses WHERE address_block_id = ?) + ?::bigint,
-                        ?::inet
-                    ) AS ip
+                WITH units AS (
+                    SELECT ?::inet AS ip
+                    UNION
+                    SELECT host(network(set_masklen(ip, ?)))::inet + ?::bigint
+                    FROM addresses
+                    WHERE address_block_id = ?
+                      AND host(network(set_masklen(ip, ?)))::inet < ?::inet
                 ),
-                chk AS (SELECT ip, ip <= ?::inet AS ok FROM cand),
+                cand AS (
+                    SELECT u.ip FROM units u
+                    WHERE u.ip <= ?::inet
+                      AND NOT (u.ip = ANY (?::inet[]))
+                      AND NOT EXISTS (
+                          SELECT 1 FROM addresses a
+                          WHERE a.address_block_id = ?
+                            AND a.ip >= u.ip
+                            AND a.ip <= u.ip + (?::bigint - 1)
+                      )
+                    ORDER BY u.ip
+                    LIMIT 1
+                ),
                 ins AS (
                     INSERT INTO addresses (address_block_id, ip, prefix_length, server_id, state)
-                    SELECT ?, ip, ?, NULL, ? FROM chk WHERE ok
+                    SELECT ?, ip, ?, NULL, ? FROM cand
                     ON CONFLICT (address_block_id, ip) DO NOTHING
                     RETURNING id
                 )
-                SELECT (SELECT ok FROM chk) AS ok, (SELECT id FROM ins) AS inserted_id
+                SELECT EXISTS (SELECT 1 FROM cand) AS ok, (SELECT id FROM ins) AS inserted_id
                 SQL,
-                [$block->id, $stride, $block->base_ip, $lastAddress, $block->id, $block->prefix_length_to, AddressState::Available->value],
+                [
+                    $block->firstAllocatableAddress(), $prefix, $stride, $block->id, $prefix, $lastUnit,
+                    $lastUnit, $reserved, $block->id, $stride,
+                    $block->id, $prefix, AddressState::Available->value,
+                ],
             );
 
-            // !ok = block exhausted; inserted_id null with ok = unexpected conflict — stop either way.
+            // !ok = block exhausted; inserted_id null with ok = a conflict the lock should have
+            // prevented. Stop either way rather than loop.
             if (! $row->ok || $row->inserted_id === null) {
                 break;
             }

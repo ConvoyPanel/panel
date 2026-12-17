@@ -153,6 +153,14 @@ export const applyPresetSettings = (
     set('vlanTag', settings.vlanTag?.toString())
     set('addressesIpv4Count', settings.addressesIpv4Count)
     set('addressesIpv6Count', settings.addressesIpv6Count)
+    // A preset's counts are for automatic assignment, which hand-picked
+    // addresses would otherwise override.
+    if (
+        settings.addressesIpv4Count != null ||
+        settings.addressesIpv6Count != null
+    ) {
+        set('addressMode', 'auto')
+    }
 
     set('deferredOsSelection', settings.deferredOsSelection)
     set('shouldCreateVm', settings.shouldCreateVm)

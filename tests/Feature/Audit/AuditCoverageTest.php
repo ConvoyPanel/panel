@@ -27,6 +27,7 @@ const AUDIT_EXEMPT = [
     'NodeConnectionTestController@__invoke' => 'Connection probe; reads only.',
     'VersionController@check' => 'Checks for panel updates; changes nothing.',
     'WebhookDeliveryController@redeliver' => 'Resends a delivery the panel already sent; changes nothing.',
+    'AddressController@resolve' => 'Writes a free address the pool already held, at most; giving it to a server is audited.',
 
     // Authentication is audited from Laravel's events, not from Fortify's controllers.
     // See App\Listeners\AuditAuthenticationSubscriber.

@@ -9,6 +9,7 @@ import type {
     TimeRange,
 } from '@/features/servers/detail/api.ts'
 import { rawDataToServerResources } from '@/features/servers/transforms'
+import type { Address } from '@/types/address.ts'
 import type {
     PaginatedServers,
     Server,
@@ -230,7 +231,10 @@ export const serverSchema = z
                 .min(0, 'Must be 0 or more')
                 .max(100, 'Must be at most 100')
         ),
-        addresses: z.array(z.string()).optional(),
+        // Automatic takes the counts above from the bridge's pools; by hand,
+        // these addresses and no others.
+        addressMode: z.enum(['auto', 'manual']),
+        addresses: z.array(z.custom<Address>()),
 
         // Server creation options
         deferredOsSelection: z.boolean(),
@@ -250,6 +254,13 @@ export const serverSchema = z
         nodeAuto: z.boolean().optional(),
     })
     .superRefine((data, ctx) => {
+        if (data.addressMode === 'manual' && data.addresses.length === 0) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['addresses'],
+                message: 'Choose at least one address',
+            })
+        }
         if (data.shouldCreateVm && !data.deferredOsSelection) {
             if (!data.accountPassword) {
                 ctx.addIssue({
@@ -438,6 +449,7 @@ export const createServer = async ({
     vlanTag,
     addressesIpv4Count,
     addressesIpv6Count,
+    addressMode,
     addresses,
     deferredOsSelection,
     shouldCreateVm,
@@ -480,9 +492,20 @@ export const createServer = async ({
                             ? Number(networkInterfaceId)
                             : undefined,
                         vlan_tag: vlanTag,
-                        addresses_ipv4_count: addressesIpv4Count,
-                        addresses_ipv6_count: addressesIpv6Count,
-                        addresses: addresses?.map(Number),
+                        // Counts above zero make the panel allocate and
+                        // ignore the list, so a hand-picked list sends none.
+                        ...(addressMode === 'manual'
+                            ? {
+                                  addresses_ipv4_count: 0,
+                                  addresses_ipv6_count: 0,
+                                  addresses: addresses.map(
+                                      address => address.id
+                                  ),
+                              }
+                            : {
+                                  addresses_ipv4_count: addressesIpv4Count,
+                                  addresses_ipv6_count: addressesIpv6Count,
+                              }),
                     },
                     deferred_os_selection: deferredOsSelection,
                     should_create_vm: shouldCreateVm,

@@ -4,6 +4,7 @@ import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts
 import { useStorages } from '@/features/nodes/storages/api.ts'
 import { useServerPresets } from '@/features/servers/presets/api.ts'
 import { useUser } from '@/features/users/api.ts'
+import type { Address } from '@/types/address.ts'
 import { useWatch } from 'react-hook-form'
 
 import { type StepId, formatGib } from '../form'
@@ -54,6 +55,17 @@ export const describeAddressCounts = (ipv4: unknown, ipv6: unknown) =>
         .filter(Boolean)
         .join(', ')
 
+/** The counts, or the addresses themselves when they were picked by hand. */
+export const describeAddressChoice = (values: Record<string, any>) =>
+    values.addressMode === 'manual'
+        ? ((values.addresses ?? []) as Address[])
+              .map(address => address.ip)
+              .join(', ')
+        : describeAddressCounts(
+              values.addressesIpv4Count,
+              values.addressesIpv6Count
+          )
+
 /** The chosen value each step shows under its label in the step list. */
 export const useStepSummary = (): Record<StepId, string | null> => {
     const { values, owner, node, preset, networkInterface, image } = useChosen()
@@ -68,13 +80,7 @@ export const useStepSummary = (): Record<StepId, string | null> => {
             (Number(values.cpu) > 0
                 ? `${Number(values.cpu)} vCPU · ${formatGib(values.memory)}`
                 : null),
-        network: join(
-            networkInterface?.name,
-            describeAddressCounts(
-                values.addressesIpv4Count,
-                values.addressesIpv6Count
-            )
-        ),
+        network: join(networkInterface?.name, describeAddressChoice(values)),
         os: values.deferredOsSelection
             ? 'Owner chooses'
             : !values.shouldCreateVm

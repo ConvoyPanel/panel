@@ -7,6 +7,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Added
+
+- **Choose a new server's IP addresses.** New server's network step has Automatic, which takes a count as before, and
+  Manual, which lists the free addresses in the pools on the chosen network interface to tick. Typing a whole address
+  and pressing Enter adds it, including an IPv6 address or one in a large IPv4 pool that hasn't been handed out yet,
+  which the list can't show.
+- **Change a server's IP addresses after it is created.** The admin server page has an IP addresses tab that adds free
+  addresses from the pools on the server's network interface, the same way, removes them and picks which one is
+  primary. Changes are written to the guest's firewall, cloud-init and NIC, and the guest picks up a new primary
+  address when it restarts. Removing the primary address makes another of the same version primary.
+
 ### Changed
 
 - **Enrollment checks which address reaches the node before it replies.** `anchor enroll` answers on port 2115 while
@@ -25,6 +36,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   picker also shows an error with a retry button when the list fails to load, where it used to stay on placeholders.
 - **The primary disk's interface showed as pending forever.** Nothing recorded which slot the system disk went into.
   The build records it now, and the disk list reads it from the guest once for servers built before.
+- **A large IPv4 pool or an IPv6 pool could stop handing out addresses.** It took the address after the highest one
+  it had stored, so an imported guest's address near the top made it skip everything below, or call itself full. It
+  now takes the lowest free one. It also never hands out the broadcast address of a large IPv4 pool.
+- **A reserved address could be picked for a new server.** The server was created without it. Creation now refuses it.
+- **Removing a server's primary address left the guest configured with it.** The primary moves to another address the
+  server still holds, or is cleared.
 - **Turning TLS verification off for a node broke its consoles through a relay, and migrations from it.** The relay
   and the migration destination checked the node's certificate against public roots, which a Proxmox certificate
   never passes. They now get the node's cluster CA whether or not the panel verifies the node itself.

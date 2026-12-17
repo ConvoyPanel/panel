@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Enums\Network\AddressState;
+use App\Enums\Network\AddressVersion;
 use App\Enums\Server\NetworkDeviceModel;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
@@ -250,5 +251,34 @@ class ServerNetworkService
                 ->whereIn('id', $addressesToRemove)
                 ->update(['server_id' => null, 'state' => AddressState::Available, 'state_reason' => null]);
         }
+
+        $this->keepPrimaryAddressesHeld($server);
+    }
+
+    /**
+     * Points the server's primary IPv4 and IPv6 at addresses it holds.
+     *
+     * The guest's cloud-init config and its NIC's MAC come from the primaries,
+     * and a primary is read by its id, so one the server gave up would still
+     * be configured on the guest. A primary the server still holds stays;
+     * otherwise the lowest address of that version it holds takes its place.
+     */
+    public function keepPrimaryAddressesHeld(Server $server): void
+    {
+        $held = $server->addresses()->with('addressBlock')->orderBy('ip')->get();
+
+        $pick = function (?int $current, AddressVersion $version) use ($held): ?int {
+            $ofVersion = $held->filter(fn (Address $address) => $address->version === $version);
+
+            return $ofVersion->contains('id', $current) ? $current : $ofVersion->first()?->id;
+        };
+
+        $server->update([
+            'primary_ipv4_address_id' => $pick($server->primary_ipv4_address_id, AddressVersion::IPv4),
+            'primary_ipv6_address_id' => $pick($server->primary_ipv6_address_id, AddressVersion::IPv6),
+        ]);
+
+        $server->unsetRelation('primaryIPv4Address');
+        $server->unsetRelation('primaryIPv6Address');
     }
 }

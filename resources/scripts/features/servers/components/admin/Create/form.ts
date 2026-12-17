@@ -43,6 +43,7 @@ export const serverFormDefaults: ServerFormInput = {
     vlanTag: '',
     addressesIpv4Count: 1,
     addressesIpv6Count: 0,
+    addressMode: 'auto',
     addresses: [],
     deferredOsSelection: false,
     shouldCreateVm: true,
@@ -304,6 +305,8 @@ export const steps: Step[] = [
             'vlanTag',
             'addressesIpv4Count',
             'addressesIpv6Count',
+            'addressMode',
+            'addresses',
         ],
     },
     {

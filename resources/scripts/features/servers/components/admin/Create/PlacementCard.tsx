@@ -34,6 +34,7 @@ import {
     useChangeNode,
     useNodeOptions,
 } from './pickers/NodePicker'
+import { describeAddressChoice } from './steps/use-step-summary'
 
 const GIB = 1024 * 1024 * 1024
 
@@ -61,16 +62,19 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
  * can't know in advance.
  */
 const PlacementCard = () => {
-    const [nodeId, nodeAuto, cpu, memory, ipv4, ipv6] = useWatch({
-        name: [
-            'nodeId',
-            'nodeAuto',
-            'cpu',
-            'memory',
-            'addressesIpv4Count',
-            'addressesIpv6Count',
-        ],
-    })
+    const [nodeId, nodeAuto, cpu, memory, ipv4, ipv6, addressMode, picked] =
+        useWatch({
+            name: [
+                'nodeId',
+                'nodeAuto',
+                'cpu',
+                'memory',
+                'addressesIpv4Count',
+                'addressesIpv6Count',
+                'addressMode',
+                'addresses',
+            ],
+        })
     const { clearErrors } = useFormContext()
     const { data, isLoading } = useNodeOptions()
     const nodes = data?.items ?? []
@@ -277,7 +281,12 @@ const PlacementCard = () => {
                                             'text-foreground truncate font-medium tabular-nums'
                                         }
                                     >
-                                        {describeAddresses(ipv4, ipv6)}
+                                        {addressMode === 'manual'
+                                            ? describeAddressChoice({
+                                                  addressMode,
+                                                  addresses: picked,
+                                              }) || 'None'
+                                            : describeAddresses(ipv4, ipv6)}
                                     </span>
                                 </div>
                             </div>

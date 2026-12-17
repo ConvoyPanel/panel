@@ -1,19 +1,44 @@
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
-import { useEffect } from 'react'
+import AddressChecklist from '@/features/servers/addresses/components/AddressChecklist.tsx'
+import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
+import {
+    SegmentedControl,
+    SegmentedControlItem,
+} from '@/components/ui/ToggleGroup'
 
 import NetworkInterfacePicker from '../pickers/NetworkInterfacePicker'
 import VlanPicker from '../pickers/VlanPicker'
 
-/** Step 3: the bridge, its VLAN, and how many addresses come with it. */
+/** Step 3: the bridge, its VLAN, and the addresses that come with it. */
 const NetworkStep = () => {
     const { setValue } = useFormContext()
-    const [nodeId, networkInterfaceId, vlanTag] = useWatch({
-        name: ['nodeId', 'networkInterfaceId', 'vlanTag'],
+    const [nodeId, networkInterfaceId, vlanTag, addressMode] = useWatch({
+        name: ['nodeId', 'networkInterfaceId', 'vlanTag', 'addressMode'],
     })
+
+    /*
+     * Picked addresses are on the bridge they were picked from. Moving to
+     * another node or bridge leaves them unreachable, so they go. Not on the
+     * first render: coming back to this step keeps them.
+     */
+    const placement = `${nodeId}:${networkInterfaceId}`
+    const lastPlacement = useRef(placement)
+    useEffect(() => {
+        if (lastPlacement.current === placement) return
+        lastPlacement.current = placement
+        setValue('addresses', [])
+    }, [placement, setValue])
     const { data: interfaces } = useNetworkInterfaces(
         nodeId ? Number(nodeId) : null
     )
@@ -54,22 +79,74 @@ const NetworkStep = () => {
                     />
                     <VlanPicker networkInterface={selectedInterface} />
                 </div>
-                <div
-                    className={
-                        'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
-                    }
-                >
-                    <InputForm
-                        name={'addressesIpv4Count'}
-                        label={'IPv4 addresses'}
-                        inputMode={'numeric'}
+                <FormField
+                    name={'addressMode'}
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Addresses</FormLabel>
+                            <FormControl>
+                                <SegmentedControl<string>
+                                    value={field.value}
+                                    onValueChange={field.onChange}
+                                    aria-label={'How addresses are assigned'}
+                                    className={'w-fit'}
+                                >
+                                    <SegmentedControlItem value={'auto'}>
+                                        Automatic
+                                    </SegmentedControlItem>
+                                    <SegmentedControlItem value={'manual'}>
+                                        Manual
+                                    </SegmentedControlItem>
+                                </SegmentedControl>
+                            </FormControl>
+                        </FormItem>
+                    )}
+                />
+                {addressMode === 'manual' ? (
+                    <FormField
+                        name={'addresses'}
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormControl>
+                                    <AddressChecklist
+                                        ref={field.ref}
+                                        nodeId={nodeId ? Number(nodeId) : null}
+                                        networkInterfaceId={
+                                            networkInterfaceId
+                                                ? Number(networkInterfaceId)
+                                                : null
+                                        }
+                                        unavailable={
+                                            networkInterfaceId
+                                                ? undefined
+                                                : 'Select a network interface to see its free addresses.'
+                                        }
+                                        value={field.value ?? []}
+                                        onChange={field.onChange}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
                     />
-                    <InputForm
-                        name={'addressesIpv6Count'}
-                        label={'IPv6 addresses'}
-                        inputMode={'numeric'}
-                    />
-                </div>
+                ) : (
+                    <div
+                        className={
+                            'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
+                        }
+                    >
+                        <InputForm
+                            name={'addressesIpv4Count'}
+                            label={'IPv4 addresses'}
+                            inputMode={'numeric'}
+                        />
+                        <InputForm
+                            name={'addressesIpv6Count'}
+                            label={'IPv6 addresses'}
+                            inputMode={'numeric'}
+                        />
+                    </div>
+                )}
             </CardContent>
         </Card>
     )

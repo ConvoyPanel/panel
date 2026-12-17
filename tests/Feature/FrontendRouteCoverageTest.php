@@ -32,7 +32,6 @@ const ROUTES_WITHOUT_A_CALLER = [
 
     // Read through another response on the screens that show them.
     'Admin\Nodes\VlanController@index' => 'each network interface carries its VLANs',
-    'Admin\Nodes\AddressController@index' => 'the node IPAM tab reads address blocks',
 
     // The Application API's copies of the client server endpoints. The admin server page links
     // to the server's client pages, which call the client routes.

@@ -116,6 +116,11 @@ enum AuditEvent: string
     case ADMIN_SERVER_DISK_CREATED = 'admin.server.disk-created';
     case ADMIN_SERVER_DISK_UPDATED = 'admin.server.disk-updated';
     case ADMIN_SERVER_DISK_DELETED = 'admin.server.disk-deleted';
+    // An operator changed which addresses the server holds after it was created. Properties carry
+    // the addresses, by IP.
+    case ADMIN_SERVER_ADDRESSES_ADDED = 'admin.server.addresses-added';
+    case ADMIN_SERVER_ADDRESS_REMOVED = 'admin.server.address-removed';
+    case ADMIN_SERVER_PRIMARY_ADDRESS_CHANGED = 'admin.server.primary-address-changed';
     // Recorded by the placement reconciler when PVE moved the guest (HA
     // recovery, migration) and Convoy followed. Actor is the SystemActor.
     case ADMIN_SERVER_REHOMED = 'admin.server.rehomed';
