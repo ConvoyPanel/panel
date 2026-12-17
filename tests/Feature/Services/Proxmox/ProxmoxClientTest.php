@@ -58,6 +58,24 @@ it('sends Proxmox calls to the node agent, signed for exactly that request', fun
     });
 });
 
+/**
+ * Laravel encodes no data as `[]`, which Proxmox can't read as parameters
+ * ("Not a HASH reference"). Applying SDN changes sends nothing else.
+ */
+it('sends a call with no parameters as an empty JSON object', function () {
+    Http::fake(['*' => Http::response(['data' => 'UPID:pve-01:1'])]);
+    $node = proxiedNode();
+
+    proxmoxClientFor($node)->getHttpClient()->put('/api2/json/cluster/sdn');
+
+    Http::assertSent(function (Request $request) use ($node) {
+        expect($request->body())->toBe('{}')
+            ->and(pveClaim($node, $request)['sha256'])->toBe(hash('sha256', '{}'));
+
+        return true;
+    });
+});
+
 it('signs the query along with the path', function () {
     Http::fake(['*' => Http::response(['data' => []])]);
     $node = proxiedNode();

@@ -57,6 +57,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 - **Opening an image group on the Images page showed the last group's images until the new ones loaded.** The sheet
   now shows a placeholder while it loads.
+- **Creating or deleting a NAT network failed with "Not a HASH reference".** Proxmox calls that take no parameters
+  went out with `[]` as their body, which Proxmox can't read. They now send `{}`. Snapshot rollback and the guest
+  agent's ping, shutdown and fstrim sent the same body and are fixed too.
 - **Test connection enabled Save on a node's settings page when the host matched the saved numbers.** Save and Discard
   now appear only when the host's sockets, cores, CPUs or memory differ from what's saved.
 - **Re-enrolling a node that had no cluster CA didn't save the one Anchor sent.** It does now, unless the system trust

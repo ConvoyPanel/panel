@@ -9,6 +9,7 @@ use App\Models\Server;
 use App\Services\Api\JWTService;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
@@ -147,6 +148,7 @@ abstract class ProxmoxClient
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
             ])
+            ->withRequestMiddleware(fn (RequestInterface $request) => self::withObjectBody($request))
             ->withRequestMiddleware(fn (RequestInterface $request) => $request->withHeader(
                 'Authorization',
                 'Bearer '.self::tokenFor($node, $request),
@@ -155,6 +157,28 @@ abstract class ProxmoxClient
             ->throw(function (Response $response) {
                 throw new RequestException($response);
             });
+    }
+
+    /**
+     * A POST or PUT with no parameters goes out as `{}`, not `[]`.
+     *
+     * Laravel encodes empty data as a JSON array, and Proxmox reads a JSON
+     * body as its parameters, so `[]` fails with "Not a HASH reference".
+     * Applying SDN changes, rolling back a snapshot and the guest agent's
+     * ping, shutdown and fstrim all take no parameters. Runs before the
+     * request is signed, so the token covers the body that is sent.
+     */
+    private static function withObjectBody(RequestInterface $request): RequestInterface
+    {
+        $body = $request->getBody();
+        $contents = (string) $body;
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        return $contents === '[]'
+            ? $request->withBody(Utils::streamFor('{}'))
+            : $request;
     }
 
     /**
