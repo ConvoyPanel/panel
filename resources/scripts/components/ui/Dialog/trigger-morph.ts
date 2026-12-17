@@ -542,7 +542,12 @@ export const useTriggerMorph = ({
     }, [framesFor, trigger])
 
     const isOpen = phase === 'open'
-    const moving = isOpen || phase === 'closing'
+    // `done` keeps the close transitions. `finish` runs on a timer, and a
+    // transition that started a frame late is still running then; dropping
+    // the list would cancel it, and Base UI, waiting on the box's
+    // animations, never unmounts the dialog after a cancel, which leaves its
+    // invisible backdrop over the page.
+    const moving = isOpen || phase === 'closing' || phase === 'done'
     const look = frames ? (isOpen ? frames.end : frames.start) : null
     const fade = frames?.fade ?? reduced
     const transitions = isOpen ? OPEN : CLOSE
