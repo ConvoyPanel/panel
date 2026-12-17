@@ -157,11 +157,6 @@ const SSHKeysCard = ({ uuid }: Props) => {
                                                 {named?.name ??
                                                     comment ??
                                                     'One-off key'}
-                                                {!named && (
-                                                    <Badge variant={'outline'}>
-                                                        One-off
-                                                    </Badge>
-                                                )}
                                             </ItemTitle>
                                             <Badge
                                                 variant={'secondary'}
