@@ -159,6 +159,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                     uuid={server.uuid}
                     server={server}
                     live={state.data}
+                    liveUpdatedAt={state.dataUpdatedAt}
                     liveUnknown={state.isError && !state.data}
                 />
             )}

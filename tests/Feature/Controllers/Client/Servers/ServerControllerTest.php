@@ -90,6 +90,30 @@ it('writes a live state read back into the guest state cache', function () {
         ->assertJsonPath('items.0.powerState', PowerState::RUNNING->value);
 });
 
+it('returns the guest disk and network counters with the live state', function () {
+    [$owner, $_, $server] = createServerModel();
+
+    Http::fake(['*/status/current' => Http::response(['data' => [
+        'status' => PowerState::RUNNING->value,
+        'uptime' => 120,
+        'cpu' => 0.1,
+        'maxmem' => 1024,
+        'mem' => 512,
+        'diskread' => 4096,
+        'diskwrite' => 2048,
+        'netin' => 300,
+        'netout' => 600,
+    ]], 200)]);
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->assertOk()
+        ->assertJsonPath('data.diskRead', 4096)
+        ->assertJsonPath('data.diskWrite', 2048)
+        ->assertJsonPath('data.netIn', 300)
+        ->assertJsonPath('data.netOut', 600);
+});
+
 it('does not let a non-owner send a power command', function () {
     fakeProxmox();
 

@@ -29,6 +29,7 @@ import { rawDataToAddress } from '@/lib/transformers/address.ts'
 import { rawDataToImageGroup } from '@/lib/transformers/image.ts'
 import {
     rawDataToServer,
+    rawDataToServerStateData,
     rawDataToServerTimepointData,
 } from '@/lib/transformers/server.ts'
 
@@ -92,15 +93,7 @@ export const getState = async (uuid: string): Promise<ServerStateData> => {
         ServerController.getState(uuid)
     )
 
-    return {
-        powerState: data.powerState,
-        cpuUsed: data.cpuUsed,
-        memoryTotal: data.memoryTotal,
-        memoryUsed: data.memoryUsed,
-        uptime: data.uptime,
-        pendingPowerAction: data.pendingPowerAction ?? null,
-        lastPowerAction: data.lastPowerAction ?? null,
-    }
+    return rawDataToServerStateData(data)
 }
 
 export const getServerResources = async (

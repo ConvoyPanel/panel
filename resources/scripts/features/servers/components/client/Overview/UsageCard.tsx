@@ -1,8 +1,10 @@
 import {
     type LiveUsage,
+    type UsageRange,
     type UsageSource,
     rangeLabels,
     useHeldValue,
+    useLiveSamples,
     useServerUsage,
 } from '@/features/servers/components/client/Overview/usage.ts'
 import type { TimeRange } from '@/features/servers/detail/api.ts'
@@ -26,8 +28,13 @@ interface Props {
     uuid: string
     server: Server | undefined
     live: LiveUsage | undefined
+    /** When `live` was read, so each poll is one sample even if unchanged. */
+    liveUpdatedAt: number
     liveUnknown: boolean
-    /** The ranges offered, shortest first; the first is the default. */
+    /**
+     * The history ranges offered, shortest first; the first is the default.
+     * Live always comes before them.
+     */
     ranges?: TimeRange[]
     size?: 'default' | 'lg'
     columns?: 1 | 2
@@ -44,21 +51,24 @@ const UsageCard = ({
     uuid,
     server,
     live,
+    liveUpdatedAt,
     liveUnknown,
     ranges = ['hour', 'day', 'week'],
     size = 'default',
     columns = 2,
     source,
 }: Props) => {
-    const [range, setRange] = useState<TimeRange>(ranges[0])
+    const [range, setRange] = useState<UsageRange>(ranges[0])
 
     const held = useHeldValue(live)
+    const liveSamples = useLiveSamples(live, liveUpdatedAt)
 
     const charts = useServerUsage({
         uuid,
         server,
         live: held,
         liveUnknown,
+        liveSamples,
         range,
         size,
         source,
@@ -70,13 +80,13 @@ const UsageCard = ({
                 <CardTitle>Usage</CardTitle>
                 {/* Proportional digits: the range labels are not counts. */}
                 <CardAction className={'normal-nums'}>
-                    <SegmentedControl<TimeRange>
+                    <SegmentedControl<UsageRange>
                         size={'sm'}
                         value={range}
                         onValueChange={setRange}
                         aria-label={'Range'}
                     >
-                        {ranges.map(option => (
+                        {(['live', ...ranges] as UsageRange[]).map(option => (
                             <SegmentedControlItem key={option} value={option}>
                                 {rangeLabels[option]}
                             </SegmentedControlItem>

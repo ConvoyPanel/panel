@@ -17,8 +17,15 @@ import {
     percentAxis,
 } from '@/components/ui/Chart'
 
-/** The range control's labels. The API has these five presets and no others. */
-export const rangeLabels: Record<TimeRange, string> = {
+/**
+ * A history range from the API, which has these five presets and no others,
+ * or `live`: the last few minutes, built in the browser from the state polls.
+ */
+export type UsageRange = TimeRange | 'live'
+
+/** The range control's labels. */
+export const rangeLabels: Record<UsageRange, string> = {
+    live: 'Live',
     hour: '1h',
     day: '24h',
     week: '7d',
@@ -34,7 +41,8 @@ const rangeSpans: Record<TimeRange, string> = {
     year: 'the last year',
 }
 
-const timeFormats: Record<TimeRange, string> = {
+const timeFormats: Record<UsageRange, string> = {
+    live: 'HH:mm:ss',
     hour: 'HH:mm',
     day: 'HH:mm',
     week: 'MMM d',
@@ -42,7 +50,8 @@ const timeFormats: Record<TimeRange, string> = {
     year: 'MMM yyyy',
 }
 
-const stampFormats: Record<TimeRange, string> = {
+const stampFormats: Record<UsageRange, string> = {
+    live: 'HH:mm:ss',
     hour: 'HH:mm',
     day: 'MMM d, HH:mm',
     week: 'MMM d, HH:mm',
@@ -53,7 +62,7 @@ const stampFormats: Record<TimeRange, string> = {
 /* Built once per range so the charts see the same functions on every render
    and their memo holds. */
 const formatters = Object.fromEntries(
-    (Object.keys(timeFormats) as TimeRange[]).map(range => [
+    (Object.keys(timeFormats) as UsageRange[]).map(range => [
         range,
         {
             time: (time: Date) => format(time, timeFormats[range]),
@@ -61,7 +70,7 @@ const formatters = Object.fromEntries(
         },
     ])
 ) as Record<
-    TimeRange,
+    UsageRange,
     { time: (time: Date) => string; stamp: (time: Date) => string }
 >
 
@@ -123,6 +132,114 @@ export interface LiveUsage {
     /** 0 to 1 of the server's vCPUs. */
     cpuUsed: number
     memoryUsed: number
+    /** Bytes since the guest started. */
+    diskRead?: number | null
+    diskWrite?: number | null
+    netIn?: number | null
+    netOut?: number | null
+}
+
+/** How often the state query polls, so how far apart live samples are. */
+const LIVE_STEP = 2_000
+
+/** Five minutes of live samples. */
+const LIVE_SLOTS = 150
+
+/* Polling stops while the tab is hidden. A run with a hole this long in it
+   starts over rather than drawing one rate across the hole. */
+const LIVE_GAP = 10_000
+
+interface LiveSample {
+    at: number
+    cpu: number
+    memory: number
+    read: number
+    write: number
+    in: number
+    out: number
+}
+
+/** The change in a byte counter per second, or NaN when there is none to give. */
+const counterRate = (
+    now: number | null | undefined,
+    before: number | null | undefined,
+    seconds: number
+) =>
+    now == null || before == null || now < before
+        ? Number.NaN
+        : (now - before) / seconds
+
+/**
+ * The live readings collected since the card mounted, at most `LIVE_SLOTS`,
+ * oldest first. Disk and network come as counters, so their rates come from
+ * two readings in a row. A counter that went down means the guest restarted,
+ * and that sample has no rate.
+ */
+export const useLiveSamples = (
+    live: LiveUsage | undefined,
+    updatedAt: number
+): LiveSample[] => {
+    const [samples, setSamples] = useState<LiveSample[]>([])
+    const previous = useRef<{ at: number; live: LiveUsage } | null>(null)
+
+    useEffect(() => {
+        if (!live || !updatedAt || previous.current?.at === updatedAt) return
+
+        const before = previous.current
+        previous.current = { at: updatedAt, live }
+
+        const elapsed = before ? updatedAt - before.at : 0
+        const continues = before !== null && elapsed > 0 && elapsed <= LIVE_GAP
+        const seconds = elapsed / 1000
+        const rate = (key: 'diskRead' | 'diskWrite' | 'netIn' | 'netOut') =>
+            continues
+                ? counterRate(live[key], before.live[key], seconds)
+                : Number.NaN
+
+        const sample: LiveSample = {
+            at: updatedAt,
+            cpu: live.cpuUsed * 100,
+            memory: live.memoryUsed,
+            read: rate('diskRead'),
+            write: rate('diskWrite'),
+            in: rate('netIn'),
+            out: rate('netOut'),
+        }
+
+        setSamples(list =>
+            continues ? [...list, sample].slice(-LIVE_SLOTS) : [sample]
+        )
+    }, [live, updatedAt])
+
+    return samples
+}
+
+/* The live window is always `LIVE_SLOTS` wide: the samples sit at the right
+   and the slots before the first one are empty, so the line grows in from
+   the right and the time labels hold still. */
+const liveHistory = (samples: LiveSample[]) => {
+    const empty = LIVE_SLOTS - samples.length
+    const start = samples.length ? samples[0].at : Date.now()
+    const pad = (values: number[]) => [
+        ...Array<number>(empty).fill(Number.NaN),
+        ...values,
+    ]
+
+    return {
+        timestamps: [
+            ...Array.from(
+                { length: empty },
+                (_, index) => new Date(start - (empty - index) * LIVE_STEP)
+            ),
+            ...samples.map(sample => new Date(sample.at)),
+        ],
+        cpu: pad(samples.map(sample => sample.cpu)),
+        memory: pad(samples.map(sample => sample.memory)),
+        read: pad(samples.map(sample => sample.read)),
+        write: pad(samples.map(sample => sample.write)),
+        in: pad(samples.map(sample => sample.in)),
+        out: pad(samples.map(sample => sample.out)),
+    }
 }
 
 interface Options {
@@ -132,7 +249,9 @@ interface Options {
     live: LiveUsage | undefined
     /** Asked and could not get a reading (the node is unreachable). */
     liveUnknown: boolean
-    range: TimeRange
+    /** The live readings so far, drawn when `range` is `live`. */
+    liveSamples: LiveSample[]
+    range: UsageRange
     size?: MetricChartProps['size']
     /**
      * Which API to read history and disk use from: the client one on a
@@ -177,18 +296,23 @@ export const useServerUsage = ({
     server,
     live,
     liveUnknown,
+    liveSamples,
     range,
     size = 'default',
     source = 'client',
 }: Options): UsageChart[] => {
     const queries = usageQueries[source]
+    const isLive = range === 'live'
     const statistics = useQuery({
-        ...queries.statistics(uuid, range),
+        ...queries.statistics(uuid, isLive ? 'hour' : range),
         refetchInterval: 60_000,
+        enabled: !isLive,
     })
     const resources = useQuery(queries.resources(uuid))
 
     const history = useMemo(() => {
+        if (isLive) return liveHistory(liveSamples)
+
         const points = statistics.data ?? []
 
         return {
@@ -200,7 +324,7 @@ export const useServerUsage = ({
             in: points.map(point => point.network.in),
             out: points.map(point => point.network.out),
         }
-    }, [statistics.data])
+    }, [isLive, liveSamples, statistics.data])
 
     const series = useMemo(
         () => ({
@@ -232,12 +356,19 @@ export const useServerUsage = ({
         [history, memoryLimit]
     )
 
-    const loading = statistics.isPending
-    const message = statistics.isError
-        ? "Couldn't load usage history"
-        : !loading && history.timestamps.length < 2
-          ? `No usage recorded in ${rangeSpans[range]}`
-          : undefined
+    const loading = isLive
+        ? liveSamples.length === 0 && !liveUnknown
+        : statistics.isPending
+    const message =
+        range === 'live'
+            ? liveUnknown && liveSamples.length === 0
+                ? "Couldn't load live usage"
+                : undefined
+            : statistics.isError
+              ? "Couldn't load usage history"
+              : !loading && history.timestamps.length < 2
+                ? `No usage recorded in ${rangeSpans[range]}`
+                : undefined
 
     const shared = {
         timestamps: history.timestamps,
@@ -246,6 +377,9 @@ export const useServerUsage = ({
         loading,
         message,
         size,
+        // A full live window shifts one slot a poll; easing every point to
+        // its neighbour's height reads as a wobble, not a scroll.
+        animate: !isLive,
     }
 
     const unknown = liveUnknown ? '—' : undefined

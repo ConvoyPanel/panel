@@ -15,7 +15,7 @@ const RANGES: TimeRange[] = ['hour', 'day', 'week', 'month', 'year']
  */
 const UsageGraphs = ({ uuid }: { uuid: string }) => {
     const { data: server } = useServer(uuid)
-    const { data: state, isUnknown } = useServerState(uuid)
+    const { data: state, dataUpdatedAt, isUnknown } = useServerState(uuid)
 
     return (
         <>
@@ -23,12 +23,8 @@ const UsageGraphs = ({ uuid }: { uuid: string }) => {
             <UsageCard
                 uuid={uuid}
                 server={server}
-                live={
-                    state && {
-                        cpuUsed: state.cpuUsed,
-                        memoryUsed: state.memoryUsed,
-                    }
-                }
+                live={state}
+                liveUpdatedAt={dataUpdatedAt}
                 liveUnknown={isUnknown}
                 ranges={RANGES}
                 size={'lg'}

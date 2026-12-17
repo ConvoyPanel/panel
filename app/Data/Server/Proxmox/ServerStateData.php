@@ -19,6 +19,12 @@ class ServerStateData extends Data
         // the raw Proxmox status, so fromRaw() leaves them null.
         public ?PendingPowerActionData $pendingPowerAction = null,
         public ?PowerActionResultData $lastPowerAction = null,
+        // Bytes since the guest started, so they drop to zero on a restart.
+        // The live charts turn two readings into a rate.
+        public ?int $diskRead = null,
+        public ?int $diskWrite = null,
+        public ?int $netIn = null,
+        public ?int $netOut = null,
     ) {}
 
     public static function fromRaw(array $raw): self
@@ -29,6 +35,10 @@ class ServerStateData extends Data
             'cpuUsed' => $raw['cpu'],
             'memoryTotal' => $raw['maxmem'],
             'memoryUsed' => $raw['mem'],
+            'diskRead' => $raw['diskread'] ?? null,
+            'diskWrite' => $raw['diskwrite'] ?? null,
+            'netIn' => $raw['netin'] ?? null,
+            'netOut' => $raw['netout'] ?? null,
         ]);
     }
 }

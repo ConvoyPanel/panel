@@ -138,6 +138,11 @@ export interface ServerStateData {
     uptime: number
     pendingPowerAction: PendingPowerAction | null
     lastPowerAction: PowerActionResult | null
+    /** Bytes since the guest started; null when Proxmox left them out. */
+    diskRead: number | null
+    diskWrite: number | null
+    netIn: number | null
+    netOut: number | null
 }
 
 export interface ServerTimepointData {

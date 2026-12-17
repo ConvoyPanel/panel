@@ -51,6 +51,10 @@ export const rawDataToServerStateData = (data: any): ServerStateData => ({
     uptime: data.uptime,
     pendingPowerAction: data.pendingPowerAction ?? null,
     lastPowerAction: data.lastPowerAction ?? null,
+    diskRead: data.diskRead ?? null,
+    diskWrite: data.diskWrite ?? null,
+    netIn: data.netIn ?? null,
+    netOut: data.netOut ?? null,
 })
 
 export const rawDataToServerTimepointData = (

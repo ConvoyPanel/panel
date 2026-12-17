@@ -50,6 +50,8 @@ export interface MetricChartProps {
     loading?: boolean
     /** Shown in place of the plot when there is nothing to draw. */
     message?: ReactNode
+    /** Ease a new set of samples into place. Off for a scrolling window. */
+    animate?: boolean
     className?: string
 }
 
@@ -183,6 +185,7 @@ const MetricChart = ({
     size = 'default',
     loading = false,
     message,
+    animate = true,
     className,
 }: MetricChartProps) => {
     const height = plotHeights[size]
@@ -347,7 +350,9 @@ const MetricChart = ({
                                     style={retarget(shapes[0].area)}
                                     fill={color}
                                     fillOpacity={0.1}
-                                    className={retargetClass}
+                                    className={
+                                        animate ? retargetClass : undefined
+                                    }
                                 />
                                 {shapes
                                     .map((shape, index) => (
@@ -365,7 +370,11 @@ const MetricChart = ({
                                                 index ? '4 3' : undefined
                                             }
                                             vectorEffect={'non-scaling-stroke'}
-                                            className={retargetClass}
+                                            className={
+                                                animate
+                                                    ? retargetClass
+                                                    : undefined
+                                            }
                                         />
                                     ))
                                     .reverse()}

@@ -34,7 +34,11 @@ const Heading = () => {
 }
 
 const Usage = ({ server }: { server: Server | undefined }) => {
-    const { data: state, isUnknown } = useServerState(server?.uuid)
+    const {
+        data: state,
+        dataUpdatedAt,
+        isUnknown,
+    } = useServerState(server?.uuid)
 
     if (!server) return null
 
@@ -42,12 +46,8 @@ const Usage = ({ server }: { server: Server | undefined }) => {
         <UsageCard
             uuid={server.uuid}
             server={server}
-            live={
-                state && {
-                    cpuUsed: state.cpuUsed,
-                    memoryUsed: state.memoryUsed,
-                }
-            }
+            live={state}
+            liveUpdatedAt={dataUpdatedAt}
             liveUnknown={isUnknown}
         />
     )
