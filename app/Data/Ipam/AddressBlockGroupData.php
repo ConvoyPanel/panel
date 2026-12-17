@@ -17,6 +17,11 @@ class AddressBlockGroupData extends Data
         public int $addressBlocksCount,
         public int $nodesCount,
         public AddressCapacityData $capacity,
+        /**
+         * The NAT network this pool was made for. Such a pool stays attached
+         * to that network alone, and its blocks can't change.
+         */
+        public ?NatNetworkRefData $natNetwork,
     ) {}
 
     public static function fromModel(AddressBlockGroup $group): self
@@ -28,6 +33,9 @@ class AddressBlockGroupData extends Data
             addressBlocksCount: (int) ($group->address_blocks_count ?? 0),
             nodesCount: (int) ($group->nodes_count ?? 0),
             capacity: AddressCapacityData::forGroup($group),
+            natNetwork: $group->belongsToNatNetwork()
+                ? NatNetworkRefData::fromInterface($group->loadMissing('natNetwork.node')->natNetwork)
+                : null,
         );
     }
 }

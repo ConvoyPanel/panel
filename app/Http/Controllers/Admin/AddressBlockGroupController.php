@@ -43,6 +43,7 @@ class AddressBlockGroupController
             // The pool's total size is the sum of its blocks' geometry, so the rows come along
             // rather than costing a query per pool to add them up.
             ->with('addressBlocks:id,address_block_group_id,base_ip,prefix_length_from,prefix_length_to')
+            ->with('natNetwork.node')
             ->defaultSort('-id')
             ->allowedFilters(
                 AllowedFilter::custom(
@@ -182,6 +183,8 @@ class AddressBlockGroupController
     public function destroy(AddressBlockGroup $addressBlockGroup): Response
     {
         Gate::authorize('delete', $addressBlockGroup);
+
+        $addressBlockGroup->refuseIfNatPool('address_block_group', 'Delete the NAT network to remove it.');
 
         $name = $addressBlockGroup->name;
 

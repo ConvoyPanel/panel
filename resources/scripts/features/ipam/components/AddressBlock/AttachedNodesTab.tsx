@@ -1,5 +1,6 @@
 import {
     addressBlockGroupQueries,
+    useAddressBlockGroup,
     useAttachedNodes,
 } from '@/features/ipam/api.ts'
 import AttachNodeModal from '@/features/ipam/components/AddressBlock/AttachNodeModal.tsx'
@@ -60,6 +61,9 @@ const AttachedNodesTab = () => {
     )
 
     const [selectedNode, setSelectedNode] = useState<Node | null>(null)
+    // A NAT network's pool stays on that network alone: no attach or detach.
+    const { data: group } = useAddressBlockGroup()
+    const isLocked = !!group?.natNetwork
 
     const renderActions = (networkInterface: NetworkInterface) => (
         <DropdownMenuItem
@@ -98,9 +102,13 @@ const AttachedNodesTab = () => {
                 </span>
             ),
         },
-        actionsColumn<NetworkInterface>(({ row }) =>
-            renderActions(row.original)
-        ),
+        ...(isLocked
+            ? []
+            : [
+                  actionsColumn<NetworkInterface>(({ row }) =>
+                      renderActions(row.original)
+                  ),
+              ]),
     ]
 
     return (
@@ -140,11 +148,17 @@ const AttachedNodesTab = () => {
                                         .join(' · ')}
                                 </span>
                             </div>
-                            <Actions>{renderActions(networkInterface)}</Actions>
+                            {!isLocked && (
+                                <Actions>
+                                    {renderActions(networkInterface)}
+                                </Actions>
+                            )}
                         </div>
                     )
                 }}
-                rightActions={<AttachNodeModal mutate={mutate} />}
+                rightActions={
+                    isLocked ? undefined : <AttachNodeModal mutate={mutate} />
+                }
                 {...tableProps}
             />
             <DetachNodeModal

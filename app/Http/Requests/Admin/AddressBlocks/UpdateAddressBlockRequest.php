@@ -6,6 +6,7 @@ use App\Enums\Network\AddressVersion;
 use App\Http\Requests\Admin\AddressBlocks\Concerns\ValidatesBlockGeometry;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
@@ -21,6 +22,25 @@ class UpdateAddressBlockRequest extends BaseApiRequest
 
         // Version is immutable on update, so the block's own value is authoritative.
         $this->validateBlockGeometry($validator, $addressBlock->version);
+
+        // A NAT network's block is its subnet in Proxmox. Its name and
+        // description can still change; nothing that moves the range can.
+        $validator->after(function (Validator $validator) use ($addressBlock) {
+            $refusal = $addressBlock->addressBlockGroup->natPoolRefusal(AddressBlockGroup::NAT_BLOCKS_FIXED);
+
+            if ($refusal === null) {
+                return;
+            }
+
+            $changed = collect(['base_ip', 'prefix_length_from', 'prefix_length_to', 'gateway'])
+                ->first(fn (string $field) => $this->has($field) && (in_array($field, ['base_ip', 'gateway'], true)
+                    ? ! IpAddress::same($this->input($field), $addressBlock->{$field})
+                    : (int) $this->input($field) !== (int) $addressBlock->{$field}));
+
+            if ($changed !== null) {
+                $validator->errors()->add($changed, $refusal);
+            }
+        });
     }
 
     /**

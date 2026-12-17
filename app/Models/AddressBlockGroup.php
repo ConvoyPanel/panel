@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Models\Concerns\CountsAddressStates;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
@@ -15,6 +17,8 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property int $id
  * @property string $name
  * @property ?string $description
+ * @property ?int $nat_network_id
+ * @property ?NetworkInterface $natNetwork
  * @property Collection<int, AddressBlock> $addressBlocks
  */
 class AddressBlockGroup extends Model
@@ -90,6 +94,56 @@ class AddressBlockGroup extends Model
             'address_block_group_id',
             'network_interface_id'
         );
+    }
+
+    /** What a NAT network's pool says about its blocks when one would change. */
+    public const NAT_BLOCKS_FIXED = 'Its block is the network’s range in Proxmox and can’t change.';
+
+    /**
+     * The NAT network this pool was made for, if any. Its one block is the
+     * network's subnet in Proxmox, so the pool stays attached to that network
+     * alone and its blocks don't change.
+     *
+     * @return BelongsTo<NetworkInterface, $this>
+     */
+    public function natNetwork(): BelongsTo
+    {
+        return $this->belongsTo(NetworkInterface::class, 'nat_network_id');
+    }
+
+    public function belongsToNatNetwork(): bool
+    {
+        return $this->nat_network_id !== null;
+    }
+
+    /**
+     * Why a change can't be made to this pool, or null when it isn't a NAT
+     * network's. $then is the sentence that follows: what happens instead.
+     */
+    public function natPoolRefusal(string $then): ?string
+    {
+        if (! $this->belongsToNatNetwork()) {
+            return null;
+        }
+
+        /** @var NetworkInterface $network */
+        $network = $this->natNetwork()->with('node')->firstOrFail();
+
+        return "This pool belongs to the NAT network {$network->name} on {$network->node->name}. {$then}";
+    }
+
+    /**
+     * @param  string  $field  the request field the message is filed under
+     *
+     * @throws ValidationException when this is a NAT network's pool
+     */
+    public function refuseIfNatPool(string $field, string $then): void
+    {
+        $message = $this->natPoolRefusal($then);
+
+        if ($message !== null) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
     }
 
     /**

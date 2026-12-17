@@ -8,6 +8,19 @@ export interface AddressBlockGroup {
     addressBlocksCount: number
     nodesCount: number
     capacity: AddressCapacity
+    /**
+     * The NAT network this pool was made for. Such a pool stays attached to
+     * that network alone, and its blocks' ranges can't change.
+     */
+    natNetwork: NatNetworkRef | null
+}
+
+export interface NatNetworkRef {
+    /** The network interface's id. */
+    id: number
+    name: string
+    nodeId: number
+    nodeName: string
 }
 
 export type PaginatedAddressBlockGroups = PaginatedResult<AddressBlockGroup>

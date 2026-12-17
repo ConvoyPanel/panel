@@ -1,3 +1,4 @@
+import { useAddressBlockGroup } from '@/features/ipam/api.ts'
 import {
     addressBlockQueries,
     useAddressBlocks,
@@ -65,19 +66,27 @@ const AddressBlockTab = () => {
         addressBlockQueries.list(groupId, queryParams).queryKey
     )
     const openModal = useOpenModal(useAddressBlockModal)
+    // A NAT network's block is its subnet in Proxmox: it can be renamed, but
+    // not deleted, and the pool takes no other block.
+    const { data: group } = useAddressBlockGroup()
+    const isLocked = !!group?.natNetwork
 
     const renderActions = (block: AddressBlock) => (
         <>
             <DropdownMenuItem onClick={() => openModal('edit', block)}>
                 Edit
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-                variant={'destructive'}
-                onClick={() => openModal('delete', block)}
-            >
-                Delete
-            </DropdownMenuItem>
+            {!isLocked && (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant={'destructive'}
+                        onClick={() => openModal('delete', block)}
+                    >
+                        Delete
+                    </DropdownMenuItem>
+                </>
+            )}
         </>
     )
 
@@ -180,10 +189,12 @@ const AddressBlockTab = () => {
                     )
                 }}
                 rightActions={
-                    <CreateAddressBlockModal
-                        addressBlockGroupId={groupId}
-                        mutate={mutate}
-                    />
+                    isLocked ? undefined : (
+                        <CreateAddressBlockModal
+                            addressBlockGroupId={groupId}
+                            mutate={mutate}
+                        />
+                    )
                 }
                 {...tableProps}
             />

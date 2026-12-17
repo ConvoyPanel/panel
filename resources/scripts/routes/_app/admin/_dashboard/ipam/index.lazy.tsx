@@ -42,13 +42,18 @@ const IpamIndex = () => {
             <DropdownMenuItem onClick={() => openModal('edit', group)}>
                 Edit
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-                variant={'destructive'}
-                onClick={() => openModal('delete', group)}
-            >
-                Delete
-            </DropdownMenuItem>
+            {/* A NAT network's pool goes when the network is deleted. */}
+            {!group.natNetwork && (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant={'destructive'}
+                        onClick={() => openModal('delete', group)}
+                    >
+                        Delete
+                    </DropdownMenuItem>
+                </>
+            )}
         </>
     )
 

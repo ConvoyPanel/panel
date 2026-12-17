@@ -31,6 +31,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Changed
 
+- **A NAT network's address pool belongs to it.** The pool can't be attached anywhere else, detached or deleted, and
+  no other pool can be attached to the NAT network. Its block can be renamed, but its range and gateway can't change,
+  and the pool takes no other block. IPAM shows which NAT network a pool belongs to. Deleting the NAT network deletes
+  its pool. Pools made for NAT networks before this release are left as normal pools.
 - **The node's Network page lists each bridge's IP ranges.** The table has a name, the IP ranges of the pools attached to
   the bridge, and a server count. VLAN-aware and NAT bridges say so after the name. The description, port forwarding
   range and allowed VLAN tags are in the Edit dialog.

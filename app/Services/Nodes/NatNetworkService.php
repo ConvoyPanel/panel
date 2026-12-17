@@ -91,7 +91,7 @@ class NatNetworkService
 
             $pool = AddressBlockGroup::create([
                 'name' => Str::limit("{$name} on {$node->name}", 40, ''),
-                'description' => 'NAT network',
+                'nat_network_id' => $interface->id,
             ]);
 
             $pool->addressBlocks()->create([
@@ -108,8 +108,8 @@ class NatNetworkService
     }
 
     /**
-     * Removes the SDN zone, vnet and subnet behind a NAT network, and the
-     * address pools only it used.
+     * Removes the SDN zone, vnet and subnet behind a NAT network, its pool,
+     * and any other pool only it used.
      *
      * @throws SdnChangeFailedException
      */
@@ -144,7 +144,9 @@ class NatNetworkService
             $pools = $interface->addressBlockGroups()
                 ->withCount('networkInterfaces')
                 ->get()
-                ->filter(fn (AddressBlockGroup $pool) => $pool->network_interfaces_count === 1);
+                ->filter(fn (AddressBlockGroup $pool) => $pool->network_interfaces_count === 1)
+                ->merge(AddressBlockGroup::query()->where('nat_network_id', $interface->id)->get())
+                ->unique('id');
 
             $interface->delete();
 

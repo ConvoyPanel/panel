@@ -1,3 +1,4 @@
+import { useAddressBlockGroup } from '@/features/ipam/api.ts'
 import {
     addressBlockSchema,
     updateAddressBlock,
@@ -13,7 +14,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
-import { FieldGroup } from '@/components/ui/Field'
+import { FieldDescription, FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
@@ -38,6 +39,8 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         data: addressBlock,
         close,
     } = useModal(useAddressBlockModal, 'edit')
+    const { data: group } = useAddressBlockGroup()
+    const natNetwork = group?.natNetwork ?? null
 
     const form = useForm({
         resolver: zodResolver(addressBlockSchema),
@@ -120,10 +123,12 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                     <InputForm
                                         name={'baseIp'}
                                         label={'Base IP'}
+                                        disabled={!!natNetwork}
                                     />
                                     <InputForm
                                         name={'gateway'}
                                         label={'Gateway'}
+                                        disabled={!!natNetwork}
                                     />
                                 </div>
                                 <div className={'grid grid-cols-2 gap-4'}>
@@ -133,6 +138,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                         type={'number'}
                                         min={0}
                                         max={128}
+                                        disabled={!!natNetwork}
                                     />
                                     <InputForm
                                         name={'prefixLengthTo'}
@@ -140,8 +146,16 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                         type={'number'}
                                         min={0}
                                         max={128}
+                                        disabled={!!natNetwork}
                                     />
                                 </div>
+                                {natNetwork && (
+                                    <FieldDescription className={'-mt-2'}>
+                                        The range and gateway are{' '}
+                                        {natNetwork.name}’s subnet in Proxmox,
+                                        so they can’t change.
+                                    </FieldDescription>
+                                )}
                                 <InputForm
                                     name={'macAddress'}
                                     label={'MAC address'}

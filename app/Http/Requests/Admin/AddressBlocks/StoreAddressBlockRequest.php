@@ -6,6 +6,7 @@ use App\Enums\Network\AddressVersion;
 use App\Http\Requests\Admin\AddressBlocks\Concerns\ValidatesBlockGeometry;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
@@ -21,6 +22,17 @@ class StoreAddressBlockRequest extends BaseApiRequest
         if ($version !== null) {
             $this->validateBlockGeometry($validator, $version);
         }
+
+        $validator->after(function (Validator $validator) {
+            $pool = $this->route('address_block_group');
+            $refusal = $pool instanceof AddressBlockGroup
+                ? $pool->natPoolRefusal(AddressBlockGroup::NAT_BLOCKS_FIXED)
+                : null;
+
+            if ($refusal !== null) {
+                $validator->errors()->add('base_ip', $refusal);
+            }
+        });
     }
 
     /**

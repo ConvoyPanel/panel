@@ -4,6 +4,7 @@ import AttachedNodesTab from '@/features/ipam/components/AddressBlock/AttachedNo
 import AddressPoolCard from '@/features/ipam/components/AddressPoolCard.tsx'
 import EditBlockGroupModal from '@/features/ipam/components/EditBlockGroupModal.tsx'
 import IdentityLine from '@/features/ipam/components/IdentityLine.tsx'
+import NatPoolOwner from '@/features/ipam/components/NatPoolOwner.tsx'
 import useBlockGroupModalStore from '@/features/ipam/hooks/use-block-group-modal-store.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -28,7 +29,14 @@ const GroupBlocks = () => {
                 <Heading className={'break-words'}>{group?.name}</Heading>
                 {/* The group's own description, written by whoever made it:
                     the identity line under the heading, not a subtitle. */}
-                <IdentityLine parts={[group?.description]} />
+                <IdentityLine
+                    parts={[
+                        group?.natNetwork && (
+                            <NatPoolOwner network={group.natNetwork} />
+                        ),
+                        group?.description,
+                    ]}
+                />
             </div>
             <PageToolbar
                 actions={

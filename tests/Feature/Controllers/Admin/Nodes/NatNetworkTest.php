@@ -148,6 +148,7 @@ it('creates an SDN NAT network with a pool for it', function () {
         ->and($interface->description)->toBe('Customer NAT');
 
     $pool = $interface->addressBlockGroups()->sole();
+    expect($pool->nat_network_id)->toBe($interface->id);
     $block = $pool->addressBlocks()->sole();
     expect($block->base_ip)->toBe('10.98.0.0')
         ->and($block->prefix_length_from)->toBe(24)
@@ -292,4 +293,147 @@ it('does not let a NAT network be renamed', function () {
         ->putJson("/api/admin/nodes/{$this->node->id}/network-interfaces/{$interface->id}", ['name' => 'other'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('name');
+});
+
+/**
+ * A NAT network, its pool and the pool's block, as creating one leaves them.
+ *
+ * @return array{NetworkInterface, AddressBlockGroup, AddressBlock}
+ */
+function natNetworkWithPool(Node $node): array
+{
+    $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'natnet', 'sdn_zone' => 'natnet']);
+    $pool = AddressBlockGroup::create(['name' => 'natnet on pve-01', 'nat_network_id' => $interface->id]);
+    $block = $pool->addressBlocks()->create([
+        'base_ip' => '10.98.0.0',
+        'prefix_length_from' => 24,
+        'prefix_length_to' => 32,
+        'gateway' => '10.98.0.1',
+    ]);
+    $pool->networkInterfaces()->attach($interface->id);
+
+    return [$interface, $pool, $block];
+}
+
+it('says which NAT network a pool belongs to', function () {
+    [$interface, $pool] = natNetworkWithPool($this->node);
+    $other = AddressBlockGroup::factory()->create();
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/address-block-groups/{$pool->id}")
+        ->assertOk()
+        ->assertJsonPath('data.natNetwork', [
+            'id' => $interface->id,
+            'name' => 'natnet',
+            'nodeId' => $this->node->id,
+            'nodeName' => 'pve-01',
+        ]);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/admin/address-block-groups')
+        ->assertOk()
+        ->assertJsonPath('items.0.natNetwork', null)
+        ->assertJsonPath('items.1.natNetwork.name', 'natnet');
+
+    expect($other->fresh()->nat_network_id)->toBeNull();
+});
+
+it('does not attach a NAT network\'s pool anywhere else', function () {
+    [, $pool] = natNetworkWithPool($this->node);
+    $bridge = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
+
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/address-block-groups/{$pool->id}/nodes", ['network_interface_id' => $bridge->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['network_interface_id' => 'This pool belongs to the NAT network natnet on pve-01.']);
+
+    expect($pool->networkInterfaces()->pluck('name')->all())->toBe(['natnet']);
+});
+
+it('does not attach another pool to a NAT network', function () {
+    [$interface] = natNetworkWithPool($this->node);
+    $other = AddressBlockGroup::factory()->create();
+
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/address-block-groups/{$other->id}/nodes", ['network_interface_id' => $interface->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['network_interface_id' => 'natnet is a NAT network, which only uses the pool made with it.']);
+
+    expect($other->networkInterfaces()->count())->toBe(0);
+});
+
+it('does not detach or delete a NAT network\'s pool', function () {
+    [, $pool] = natNetworkWithPool($this->node);
+
+    $this->actingAs($this->user)
+        ->deleteJson("/api/admin/address-block-groups/{$pool->id}/nodes/{$this->node->id}")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['node' => 'Delete the NAT network to remove it.']);
+
+    $this->actingAs($this->user)
+        ->deleteJson("/api/admin/address-block-groups/{$pool->id}")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['address_block_group' => 'Delete the NAT network to remove it.']);
+
+    expect($pool->fresh())->not->toBeNull()
+        ->and($pool->networkInterfaces()->count())->toBe(1);
+});
+
+it('does not add, delete or move a NAT network\'s block', function () {
+    [, $pool, $block] = natNetworkWithPool($this->node);
+    $blocks = "/api/admin/address-block-groups/{$pool->id}/address-blocks";
+    $payload = [
+        'name' => null,
+        'description' => null,
+        'base_ip' => '10.98.0.0',
+        'gateway' => '10.98.0.1',
+        'mac_address' => null,
+        'prefix_length_from' => 24,
+        'prefix_length_to' => 32,
+    ];
+
+    $this->actingAs($this->user)
+        ->postJson($blocks, [...$payload, 'version' => 'ipv4', 'base_ip' => '10.97.0.0', 'gateway' => '10.97.0.1'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['base_ip' => 'Its block is the network’s range in Proxmox and can’t change.']);
+
+    $this->actingAs($this->user)
+        ->deleteJson("{$blocks}/{$block->id}")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('address_block');
+
+    $this->actingAs($this->user)
+        ->putJson("{$blocks}/{$block->id}", [...$payload, 'gateway' => '10.98.0.254'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('gateway');
+
+    $this->actingAs($this->user)
+        ->putJson("{$blocks}/{$block->id}", [...$payload, 'prefix_length_from' => 25])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('prefix_length_from');
+
+    // Its name and description are Convoy's own.
+    $this->actingAs($this->user)
+        ->putJson("{$blocks}/{$block->id}", [...$payload, 'name' => 'Guests', 'description' => 'NAT guests'])
+        ->assertOk();
+
+    expect($pool->addressBlocks()->count())->toBe(1)
+        ->and($block->fresh())
+        ->name->toBe('Guests')
+        ->gateway->toBe('10.98.0.1')
+        ->prefix_length_from->toBe(24);
+});
+
+it('deletes a NAT network\'s pool with it even when it was attached elsewhere first', function () {
+    $sdn = fakeSdn();
+    [$interface, $pool] = natNetworkWithPool($this->node);
+    $sdn->zones = $sdn->vnets = ['natnet'];
+    // Attached before pools were locked to their NAT network.
+    $pool->networkInterfaces()->attach(NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0'])->id);
+
+    $this->actingAs($this->user)
+        ->deleteJson("/api/admin/nodes/{$this->node->id}/network-interfaces/{$interface->id}")
+        ->assertNoContent();
+
+    expect($pool->fresh())->toBeNull();
 });
