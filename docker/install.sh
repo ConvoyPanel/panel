@@ -281,6 +281,11 @@ docker compose exec -T web php artisan users:create \
     --password "$admin_password" \
     --admin true </dev/null >/dev/null || die "could not create the administrator. The panel is running; create one with: convoy artisan users:create"
 
+# What every enrollment command pins. Printed here, over SSH, so it can be
+# compared with the commands the browser shows, which on an IP address come
+# through a certificate warning.
+panel_key="$(docker compose exec -T web php artisan anchor:panel-key --fingerprint </dev/null 2>/dev/null || true)"
+
 cat <<EOF
 
 ${GREEN}${BOLD}Convoy is installed.${RESET}
@@ -288,6 +293,7 @@ ${GREEN}${BOLD}Convoy is installed.${RESET}
   URL        ${BOLD}$scheme://$DOMAIN${RESET}
   Email      $ADMIN_EMAIL
   Password   ${BOLD}$admin_password${RESET}
+  Panel key  ${panel_key:-run 'convoy panel-key' to see it}
 
   ${DIM}Change this password after signing in. It is not stored anywhere else.${RESET}
 
@@ -297,10 +303,11 @@ Manage the install with ${BOLD}convoy${RESET}:
   convoy logs web             follow the panel's logs
   convoy upgrade              back up, pull, restart
   convoy artisan <cmd>        run an Artisan command
+  convoy panel-key            the panel key nodes pin
 
 Configuration lives in ${BOLD}$CONVOY_DIR/.env${RESET}.
 EOF
 
 if [[ "$AUTO_HTTPS" == "off" ]]; then
-    printf '\n%s\n' "${YELLOW}The certificate is self-signed. Your browser will warn on first visit.${RESET}"
+    printf '\n%s\n' "${YELLOW}The certificate is self-signed. Your browser will warn on first visit. Before you run an enrollment command on a node, check that its --panel-key matches the panel key above.${RESET}"
 fi

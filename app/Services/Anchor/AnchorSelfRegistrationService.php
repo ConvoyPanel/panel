@@ -34,6 +34,13 @@ class AnchorSelfRegistrationService
     /** Why an agent that cannot answer the address check is turned away. */
     public const UNCHECKED_AGENT = "This version of Anchor can't answer the panel's address check. Update Anchor on this host and run the command again.";
 
+    /**
+     * Why an installation that can't check the panel's identity key is turned
+     * away: the enrollment command pins it with `--panel-key`.
+     */
+    public const OUTDATED_PANEL_IDENTITY = 'Update Anchor on this host. This panel needs Anchor '
+        .AnchorProtocol::PANEL_IDENTITY_ANCHOR_VERSION.' or later.';
+
     public function __construct(private AgentAddressCheckService $addressCheck) {}
 
     /**
@@ -142,6 +149,25 @@ class AnchorSelfRegistrationService
 
         if (! self::answersAddressCheck($report)) {
             throw new UnprocessableEntityHttpException(self::UNCHECKED_AGENT);
+        }
+
+        self::ensurePanelIdentity($report);
+    }
+
+    /**
+     * Turns away an agent or relay that doesn't check the panel's identity
+     * key, before anything is spent or rotated.
+     *
+     * @param  array<string, mixed>  $report
+     *
+     * @throws UnprocessableEntityHttpException
+     */
+    public static function ensurePanelIdentity(array $report): void
+    {
+        $capabilities = Arr::get($report, 'capabilities');
+
+        if (! is_array($capabilities) || ! in_array(AnchorProtocol::PANEL_IDENTITY_CAPABILITY, $capabilities, true)) {
+            throw new UnprocessableEntityHttpException(self::OUTDATED_PANEL_IDENTITY);
         }
     }
 

@@ -6,8 +6,9 @@
 # certificate marked as a CA whenever it finds none. That one changed with every
 # new container, so every upgrade, and Anchor refuses a CA as a server
 # certificate whatever trusts it. This one names APP_DOMAIN, is no CA, and is
-# kept in the storage volume, so the fingerprint the enrollment command carries
-# (--panel-tls-sha256) stays valid across upgrades.
+# kept in the storage volume. The panel's identity key vouches for it to Anchor,
+# which accepts it because the key it pinned signs its fingerprint, and keeping
+# it the same across upgrades means Anchor doesn't have to fetch the new one.
 
 script_name="convoy-tls"
 

@@ -1,0 +1,88 @@
+{
+    "comment": "Ed25519 vectors for the Convoy panel identity protocol v1. Seeds are test-only.",
+    "keys": {
+        "old": {
+            "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+            "public_key": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+            "fingerprint": "sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+            "key_id": "56475aa75463474c"
+        },
+        "new": {
+            "seed_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+            "public_key": "Kay64UG8yvCyLhqU000LxzYeUm0L/hLIl5S8kyKWbdc=",
+            "fingerprint": "sha256:24f6ed6acbfe1009c030d7ca567c33ca4830911498236b5561a6c82abec5de28",
+            "key_id": "24f6ed6acbfe1009"
+        }
+    },
+    "responses": [
+        {
+            "status": 200,
+            "nonce": "00112233445566778899aabbccddeeff",
+            "ts": 1766059200,
+            "body": "{\"config\":null}",
+            "signed_message": "convoy-anchor-response-v1\n200\n00112233445566778899aabbccddeeff\n1766059200\ned4b2c7aaf7cf967a78d06d9cb24cb386e97bc2d54ca6dd3c1a2dd747fde57df",
+            "header": "v1 key=56475aa75463474c ts=1766059200 sig=UpHSORjRlv2iynVMoH8WIg5Ap4PgS1VgbThjoQ96_VAxu0QlddVX2dEHDZDv1V6kArkKyUR2UFIJC0ap_aDHDg"
+        },
+        {
+            "status": 401,
+            "nonce": "ffeeddccbbaa99887766554433221100",
+            "ts": 1766059260,
+            "body": "{\"message\":\"Unauthenticated.\"}",
+            "signed_message": "convoy-anchor-response-v1\n401\nffeeddccbbaa99887766554433221100\n1766059260\n8031180d4d982a471ca97ef5a04e8d013d003c5c19e80d0a5f45401c4463ec27",
+            "header": "v1 key=56475aa75463474c ts=1766059260 sig=OnLSnI1ix5EakvhgzQaweoW7Ov5ULXap0yACU0Mo5Pvp0YMEzMTI3NAdFP2VMyqLep64pkrxRyVzAqL82nWfBw"
+        },
+        {
+            "status": 204,
+            "nonce": "0123456789abcdef0123456789abcdef",
+            "ts": 1766059320,
+            "body": "",
+            "signed_message": "convoy-anchor-response-v1\n204\n0123456789abcdef0123456789abcdef\n1766059320\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "header": "v1 key=56475aa75463474c ts=1766059320 sig=vk8jVOWwM7Uq3rEi5S92450aYG15G6nYMq7zF7Wt22a7pBldRwbM7kVDBzz1F7g8qRAOakZtwu70PUN2NlqQAw"
+        }
+    ],
+    "refused": [
+        {
+            "why": "signed by a key other than the pinned one",
+            "status": 200,
+            "nonce": "00112233445566778899aabbccddeeff",
+            "ts": 1766059200,
+            "body": "{\"config\":null}",
+            "header": "v1 key=24f6ed6acbfe1009 ts=1766059200 sig=TaeynmYBnxpHbQl-zLvXgOLSZvroMWj6WBpK6a7g_wctfLxByIlKBJte-LLftlPKbRy4PpynQQpoGNaY5UJTBA"
+        },
+        {
+            "why": "body changed after signing",
+            "status": 200,
+            "nonce": "00112233445566778899aabbccddeeff",
+            "ts": 1766059200,
+            "body": "{\"config\":{}}",
+            "header": "v1 key=56475aa75463474c ts=1766059200 sig=UpHSORjRlv2iynVMoH8WIg5Ap4PgS1VgbThjoQ96_VAxu0QlddVX2dEHDZDv1V6kArkKyUR2UFIJC0ap_aDHDg"
+        },
+        {
+            "why": "different nonce",
+            "status": 200,
+            "nonce": "00112233445566778899aabbccddeefe",
+            "ts": 1766059200,
+            "body": "{\"config\":null}",
+            "header": "v1 key=56475aa75463474c ts=1766059200 sig=UpHSORjRlv2iynVMoH8WIg5Ap4PgS1VgbThjoQ96_VAxu0QlddVX2dEHDZDv1V6kArkKyUR2UFIJC0ap_aDHDg"
+        },
+        {
+            "why": "different status",
+            "status": 201,
+            "nonce": "00112233445566778899aabbccddeeff",
+            "ts": 1766059200,
+            "body": "{\"config\":null}",
+            "header": "v1 key=56475aa75463474c ts=1766059200 sig=UpHSORjRlv2iynVMoH8WIg5Ap4PgS1VgbThjoQ96_VAxu0QlddVX2dEHDZDv1V6kArkKyUR2UFIJC0ap_aDHDg"
+        }
+    ],
+    "rotation": {
+        "statement": "convoy-panel-key-rotation-v1\n56475aa75463474c\nKay64UG8yvCyLhqU000LxzYeUm0L/hLIl5S8kyKWbdc=\n1766059200",
+        "object": {
+            "public_key": "Kay64UG8yvCyLhqU000LxzYeUm0L/hLIl5S8kyKWbdc=",
+            "id": "24f6ed6acbfe1009",
+            "fingerprint": "sha256:24f6ed6acbfe1009c030d7ca567c33ca4830911498236b5561a6c82abec5de28",
+            "issued_at": 1766059200,
+            "old_signature": "l0QzC7OS1OvHM_HCkN7csihmWYxuw-nLIXJWKfup73UoyVN1WokOtVZaaitlKmbmsh8Usem9G2yKG1WAo9GlAQ",
+            "new_signature": "VesjI9q2rzgAYD8JaukZiwE__eR9vaJAwYqfL95QEhLetj3lu7xahXnJLfD6Erlphq8TXWBYKK2i87VlRBKbAw"
+        }
+    }
+}

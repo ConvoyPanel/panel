@@ -3,6 +3,8 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/anchor
+/storage/tls
 /storage/uiverify
 /vendor
 .env

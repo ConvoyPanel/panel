@@ -33,6 +33,10 @@ storage/framework/cache/data/*
 storage/framework/sessions/*
 storage/framework/views/*
 storage/*.key
+# The panel's identity key and certificate. An image that carried a dev
+# checkout's would hand them to every new install's storage volume.
+storage/anchor
+storage/tls
 
 # Development-only tooling and docs.
 tests

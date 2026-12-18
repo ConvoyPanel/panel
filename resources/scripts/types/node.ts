@@ -33,6 +33,12 @@ export interface Node {
     agentPublicUrl: string | null
     agentEnrolledAt: string | null
     agentCapabilities: string[]
+    /** Which of the panel's keys the agent has pinned. Null until it enrolls. */
+    agentPanelKeyStatus: App.Enums.Anchor.PanelKeyStatus | null
+    /** How the agent's last connection to the panel was verified. */
+    agentPanelTlsMode: App.Enums.Anchor.PanelTlsMode | null
+    /** Pins the panel's key on the node, when it has none or a retired one. */
+    agentPanelKeyCommand: string | null
     serversCount: number
     /**
      * Reachability as of `statusCheckedAt`, written by the `nodes:poll`

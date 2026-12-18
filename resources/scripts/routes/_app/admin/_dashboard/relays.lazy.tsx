@@ -1,5 +1,6 @@
 import { deleteRelay, relayQueries, useRelays } from '@/features/anchors/api.ts'
 import AnchorStatusCell from '@/features/anchors/components/AnchorStatusCell.tsx'
+import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
 import RelayDialog, {
     type RelayDialogTarget,
 } from '@/features/anchors/components/RelayDialog.tsx'
@@ -191,6 +192,17 @@ const Relays = () => {
                 <>
                     <Heading>Relays</Heading>
                     <PageToolbar actions={addButton} />
+                    {relays.map(relay => (
+                        <PanelLinkNotices
+                            key={relay.id}
+                            kind={'relay'}
+                            name={relay.name}
+                            tlsMode={relay.panelTlsMode}
+                            keyStatus={relay.panelKeyStatus}
+                            pinCommand={relay.panelKeyCommand}
+                            bundled={relay.bundled}
+                        />
+                    ))}
                     {isLoading ? (
                         <Skeleton className={'rounded-tray h-40'} />
                     ) : (

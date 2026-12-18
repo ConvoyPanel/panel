@@ -138,6 +138,15 @@ Applied to calls out to Proxmox and Anchor.
 | `GUZZLE_CONNECT_TIMEOUT` | `5` | Seconds to establish a connection. |
 | `GUZZLE_TIMEOUT` | `15` | Seconds for the whole request. Raise it if a hypervisor is slow to answer, but not far: a long timeout means a wedged node holds queue workers open instead of failing fast. |
 
+## Anchor
+
+What the [panel key](deployment.md#the-panel-key) vouches for, besides a certificate a CA issued for the panel URL.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `ANCHOR_VOUCHED_CERTIFICATES` | unset | SHA-256 fingerprints of certificates Anchor should accept for the panel, comma-separated, in hex with or without colons. For a proxy of your own whose certificate no CA issued. The panel's own certificate on an IP install, and the one it serves for `APP_DOMAIN`, are vouched for without this. |
+| `ANCHOR_SELF_TLS_ADDRESS` | `127.0.0.1:8443` | Where the panel reads the certificate its web server presents for `APP_DOMAIN`, with a TLS handshake to itself. Empty skips it. |
+
 ## Update checks
 
 | Variable | Default | Notes |

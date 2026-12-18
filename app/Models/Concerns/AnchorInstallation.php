@@ -4,8 +4,11 @@ namespace App\Models\Concerns;
 
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Anchor\AnchorMode;
+use App\Enums\Anchor\PanelKeyStatus;
+use App\Enums\Anchor\PanelTlsMode;
 use App\Models\Node;
 use App\Models\Relay;
+use App\Services\Anchor\PanelIdentity;
 use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Support\Carbon;
@@ -55,6 +58,46 @@ trait AnchorInstallation
      * @param  array<string, mixed>  $payload
      */
     abstract public function recordAnchorHeartbeat(array $payload): void;
+
+    /** The id of the panel key the installation last reported pinning. */
+    abstract public function anchorPanelKey(): ?string;
+
+    /** How its last connection to the panel was verified. */
+    abstract public function anchorPanelTlsMode(): ?PanelTlsMode;
+
+    /** Which of the panel's keys it has pinned. Null until it has enrolled. */
+    public function anchorPanelKeyStatus(): ?PanelKeyStatus
+    {
+        if ($this->anchorUuid() === null || $this->anchorEnrolledAt() === null) {
+            return null;
+        }
+
+        $id = $this->anchorPanelKey();
+
+        if ($id === null) {
+            return PanelKeyStatus::NONE;
+        }
+
+        $identity = app(PanelIdentity::class);
+        $key = $identity->find($id);
+
+        return match (true) {
+            $key === null => PanelKeyStatus::RETIRED,
+            $key->is($identity->primary()) => PanelKeyStatus::PINNED,
+            default => PanelKeyStatus::PREVIOUS,
+        };
+    }
+
+    /**
+     * `anchor pin-panel-key` with the primary key, for an installation that
+     * has no key pinned or one the panel no longer holds. Null otherwise.
+     */
+    public function anchorPanelKeyCommand(): ?string
+    {
+        return in_array($this->anchorPanelKeyStatus(), [PanelKeyStatus::NONE, PanelKeyStatus::RETIRED], true)
+            ? app(PanelIdentity::class)->pinCommand()
+            : null;
+    }
 
     public function anchorCompatibility(): AnchorCompatibility
     {

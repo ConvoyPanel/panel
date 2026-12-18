@@ -7,6 +7,8 @@ import {
     IconArrowUp,
     IconCheck,
     IconDisc,
+    IconKey,
+    IconLockOpen,
     IconNetwork,
     IconServer2,
     IconShieldOff,
@@ -102,6 +104,107 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
 const serversWith = (status: 'failed' | 'flagged') =>
     ({ to: '/admin/servers', search: { status } }) as LinkProps
 
+const nodeLink = (id: number) =>
+    ({
+        to: '/admin/nodes/$nodeId',
+        params: { nodeId: String(id) },
+    }) as LinkProps
+
+/** "3 nodes and 1 relay", leaving out whichever is none. */
+const installations = (nodes: number, relays: number): string =>
+    [
+        nodes > 0 ? plural(nodes, 'node') : null,
+        relays > 0 ? plural(relays, 'relay') : null,
+    ]
+        .filter(Boolean)
+        .join(' and ')
+
+/**
+ * How Anchor on each node and relay trusts the panel. A certificate no CA
+ * vouches for is one entry for all of them: on an install on an IP address
+ * every node has it. Verification off and plain HTTP are one entry each, and
+ * so is a node or relay on a retired panel key, grouped.
+ */
+const panelLinkItems = (data: OverviewData): AttentionItem[] => {
+    const items: AttentionItem[] = []
+    // The bundled relay reaches the panel inside the stack, over HTTP on purpose.
+    const relays = data.relays.filter(
+        relay => !(relay.bundled && relay.panelTlsMode === 'plain')
+    )
+    const installs = [
+        ...data.nodes.map(node => ({
+            id: `node-${node.id}`,
+            name: node.displayName,
+            node: true,
+            tlsMode: node.panelTlsMode,
+            keyStatus: node.panelKeyStatus,
+            link: nodeLink(node.id),
+        })),
+        ...relays.map(relay => ({
+            id: `relay-${relay.id}`,
+            name: relay.name,
+            node: false,
+            tlsMode: relay.panelTlsMode,
+            keyStatus: relay.panelKeyStatus,
+            link: { to: '/admin/relays' } as LinkProps,
+        })),
+    ]
+
+    const count = (list: typeof installs) =>
+        installations(
+            list.filter(item => item.node).length,
+            list.filter(item => !item.node).length
+        )
+
+    const retired = installs.filter(item => item.keyStatus === 'retired')
+    if (retired.length > 0) {
+        items.push({
+            id: 'panel-key-retired',
+            tone: 'danger',
+            icon: IconKey,
+            title: `${count(retired)} on a retired panel key`,
+            detail: 'Anchor refuses the panel’s replies until the new key is pinned.',
+            action: {
+                label: 'Review',
+                link: { to: '/admin/settings/anchor' },
+            },
+        })
+    }
+
+    installs
+        .filter(item => item.tlsMode === 'off' || item.tlsMode === 'plain')
+        .forEach(item => {
+            items.push({
+                id: `panel-tls-${item.id}`,
+                tone: 'danger',
+                icon: IconLockOpen,
+                title:
+                    item.tlsMode === 'off'
+                        ? `Anchor on ${item.name} doesn’t verify the panel’s certificate`
+                        : `Anchor on ${item.name} connects to the panel over HTTP`,
+                detail: 'Its enrollment token and secret can be read on the network.',
+                action: { label: 'Review', link: item.link },
+            })
+        })
+
+    const pinned = installs.filter(item => item.tlsMode === 'pinned')
+    if (pinned.length > 0) {
+        items.push({
+            id: 'panel-tls-pinned',
+            tone: 'warning',
+            icon: IconShieldOff,
+            title: 'Panel certificate not CA-verified',
+            detail: `Anchor on ${count(pinned)} accepts it because the panel key vouches for it.`,
+            action: {
+                label: 'Review',
+                link: { to: '/admin/settings/anchor' },
+            },
+        })
+    }
+
+    return items
+}
+
 /** Real problems worth surfacing, most severe first. Empty when all is well. */
 const deriveAttention = (
     data: OverviewData,
@@ -153,6 +256,8 @@ const deriveAttention = (
             action: { label: 'View', link: { to: '/admin/backup-policies' } },
         })
     }
+
+    items.push(...panelLinkItems(data))
 
     nodes
         .filter(node => node.firewallEnforced === false)

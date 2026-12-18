@@ -3,6 +3,7 @@ import {
     withQueryBuilderParams,
 } from '@/utils/http.ts'
 import AnchorEnrollmentKeyController from '@/wayfinder/actions/App/Http/Controllers/Admin/AnchorEnrollmentKeyController'
+import AnchorPanelKeyController from '@/wayfinder/actions/App/Http/Controllers/Admin/AnchorPanelKeyController'
 import NodeController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeController'
 import RelayController from '@/wayfinder/actions/App/Http/Controllers/Admin/RelayController'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import type {
     EnrollmentKey,
     PaginatedEnrollmentKeys,
     PaginatedRelays,
+    PanelKey,
     Relay,
     enrollmentKeySchema,
     relaySchema,
@@ -113,6 +115,27 @@ export const revokeEnrollmentKey = async (id: number): Promise<EnrollmentKey> =>
 export const deleteEnrollmentKey = async (id: number): Promise<void> => {
     await apiFetch(keys.destroy(id))
 }
+
+/* The panel's identity key --------------------------------------------- */
+
+export const getPanelKey = async (): Promise<PanelKey> =>
+    (
+        await apiFetch<DataResponse<PanelKey>>(
+            AnchorPanelKeyController.show['/api/admin/anchors/panel-key']()
+        )
+    ).data
+
+export const panelKeyQueries = {
+    all: () => ['admin', 'anchor-panel-key'] as const,
+    detail: () =>
+        queryOptions({
+            queryKey: panelKeyQueries.all(),
+            queryFn: getPanelKey,
+            refetchInterval: 30_000,
+        }),
+}
+
+export const usePanelKey = () => useQuery(panelKeyQueries.detail())
 
 /* Relays ---------------------------------------------------------------- */
 

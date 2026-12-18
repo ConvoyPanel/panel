@@ -10,6 +10,7 @@ use App\Data\Admin\Overview\MetricTrendData;
 use App\Data\Admin\Overview\NodeSummaryData;
 use App\Data\Admin\Overview\OverviewData;
 use App\Data\Admin\Overview\OverviewTrendsData;
+use App\Data\Admin\Overview\RelaySummaryData;
 use App\Data\Admin\Overview\ResourceAllocationData;
 use App\Data\Admin\Overview\ServerBreakdownData;
 use App\Enums\Node\Storage\StorageContentType;
@@ -21,6 +22,7 @@ use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\ISO;
 use App\Models\Node;
+use App\Models\Relay;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
@@ -33,7 +35,9 @@ use Spatie\LaravelData\DataCollection;
 
 class OverviewService
 {
-    private const CACHE_KEY = 'admin:overview';
+    // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
+    // copy that lacks a property.
+    private const CACHE_KEY = 'admin:overview:2';
 
     private const CACHE_SECONDS = 15;
 
@@ -50,6 +54,7 @@ class OverviewService
         // The DataCollection context is not preserved across cache serialization; re-apply the
         // endpoint contract so cached responses keep `nodes` as an array instead of `{ data: [] }`.
         $data->nodes->withoutWrapping();
+        $data->relays->withoutWrapping();
 
         return $data;
     }
@@ -96,6 +101,17 @@ class OverviewService
             isos: $this->isos(),
             nodes: NodeSummaryData::collect(
                 $nodes->map(fn (Node $node) => $this->node($node, $allocations))->values(),
+                DataCollection::class,
+            )->withoutWrapping(),
+            relays: RelaySummaryData::collect(
+                Relay::query()->whereNotNull('enrolled_at')->orderBy('name')->get()
+                    ->map(fn (Relay $relay) => new RelaySummaryData(
+                        id: $relay->id,
+                        name: $relay->name,
+                        bundled: $relay->bundled,
+                        panelTlsMode: $relay->panel_tls_mode,
+                        panelKeyStatus: $relay->anchorPanelKeyStatus(),
+                    ))->values(),
                 DataCollection::class,
             )->withoutWrapping(),
             trends: $this->trends(),
@@ -150,7 +166,10 @@ class OverviewService
     private function loadNodes(): Collection
     {
         return Node::query()
-            ->select(['id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at', 'cluster_id'])
+            ->select([
+                'id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at', 'cluster_id',
+                'agent_uuid', 'agent_enrolled_at', 'agent_panel_key', 'agent_panel_tls_mode',
+            ])
             ->with('cluster:id,firewall_enforced')
             ->withCount('servers')
             ->orderBy('display_name')
@@ -323,6 +342,8 @@ class OverviewService
             memory: $this->allocation($allocated, (int) $node->memory),
             resources: $this->resourceSnapshots->for($node),
             firewallEnforced: $node->cluster?->firewall_enforced,
+            panelTlsMode: $node->agent_panel_tls_mode,
+            panelKeyStatus: $node->anchorPanelKeyStatus(),
         );
     }
 

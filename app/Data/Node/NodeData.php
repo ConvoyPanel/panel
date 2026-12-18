@@ -4,6 +4,8 @@ namespace App\Data\Node;
 
 use App\Data\Server\OveragePenaltyData;
 use App\Enums\Anchor\AnchorCompatibility;
+use App\Enums\Anchor\PanelKeyStatus;
+use App\Enums\Anchor\PanelTlsMode;
 use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
@@ -95,6 +97,12 @@ class NodeData extends Data
         public ?string $agentEnrolledAt,
         /** @var array<int, string> */
         public array $agentCapabilities,
+        /** Which of the panel's keys the agent has pinned. Null until it enrolls. */
+        public ?PanelKeyStatus $agentPanelKeyStatus,
+        /** How the agent's last connection to the panel was verified. Null until it reports it. */
+        public ?PanelTlsMode $agentPanelTlsMode,
+        /** What pins the panel's key on the node, when it has none or one the panel no longer holds. */
+        public ?string $agentPanelKeyCommand,
         public int $serversCount,
         /**
          * Reachability as of {@see $statusCheckedAt}, written by `nodes:poll`
@@ -158,6 +166,9 @@ class NodeData extends Data
             agentLastSeenAt: $node->agent_last_seen_at?->toIso8601String(),
             agentEnrolledAt: $node->agent_enrolled_at?->toIso8601String(),
             agentCapabilities: $node->agent_capabilities ?? [],
+            agentPanelKeyStatus: $node->anchorPanelKeyStatus(),
+            agentPanelTlsMode: $node->agent_panel_tls_mode,
+            agentPanelKeyCommand: $node->anchorPanelKeyCommand(),
             serversCount: (int) ($node->servers_count ?? 0),
             status: $node->currentStatus(),
             // Only meaningful alongside a live `unreachable`; a stale row keeps

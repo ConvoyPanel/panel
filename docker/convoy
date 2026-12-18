@@ -303,8 +303,30 @@ cmd_backup() {
         die "the database backup failed. Check 'convoy logs postgres'."
     fi
 
+    backup_panel_keys "$backup_dir/convoy-$stamp"
+
     info "Backup complete ($(du -h "$file" | cut -f1))"
     printf '%s\n' "$file"
+}
+
+# The panel's identity key, and a rotation's new key, next to the dump as
+# PREFIX.identity.key and PREFIX.identity.next.key. Every node and relay has
+# the key pinned, so a panel restored without it has to enroll them all again.
+# A release from before the key has none, and nothing is written.
+PANEL_KEY_FILES=(identity.key identity.next.key)
+backup_panel_keys() {
+    local prefix="$1" name what
+    app_cmd -T
+    for name in "${PANEL_KEY_FILES[@]}"; do
+        ( umask 077; "${APP_CMD[@]}" cat "storage/anchor/$name" < /dev/null > "$prefix.$name" 2>/dev/null ) || true
+        if [[ -s "$prefix.$name" ]]; then
+            what="key"
+            [[ "$name" == identity.key ]] || what="new key from the rotation in progress"
+            info "Saved the panel's $what to $prefix.$name"
+        else
+            rm -f "$prefix.$name"
+        fi
+    done
 }
 
 ##########################################################################
@@ -1399,10 +1421,12 @@ convoy -- manage a Convoy installation
   convoy ps                    Show container status
   convoy logs [service]        Follow logs
   convoy upgrade               Back up the database and upgrade Convoy
-  convoy backup                Back up the bundled database to <install>/backups
+  convoy backup                Back up the bundled database and the panel key to <install>/backups
   convoy artisan <args>        Run an Artisan command
   convoy shell [service] [cmd] Open a shell, or run a command (default: web)
   convoy horizon               Show queue worker status
+  convoy panel-key [action]    Show the panel key Anchor pins, or rotate, retire or replace it
+  convoy enrollment-command    Print the command that enrolls a node or relay
   convoy support               Send logs and diagnostics to the Convoy team
   convoy version               Show this command's version
 
@@ -1411,9 +1435,10 @@ The install is in /opt/convoy unless CONVOY_DIR names another directory.
 Examples:
   convoy logs web
   convoy artisan users:create
-  convoy upgrade
+  convoy enrollment-command pve-07
 
-Run 'convoy support --help' for its options.
+Run 'convoy support --help', 'convoy panel-key --help' or
+'convoy enrollment-command --help' for their options.
 
 EOF
 }
@@ -1435,6 +1460,8 @@ main() {
         backup)           require_install; cmd_backup ;;
         artisan)          require_install; run_artisan "$@" ;;
         horizon)          require_install; run_artisan horizon:status ;;
+        panel-key)        require_install; run_artisan anchor:panel-key "$@" ;;
+        enrollment-command) require_install; run_artisan anchor:enrollment-command "$@" ;;
         shell)            require_install; cmd_shell "$@" ;;
         *)                usage; die "unknown command: $cmd" ;;
     esac

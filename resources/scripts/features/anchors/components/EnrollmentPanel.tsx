@@ -1,3 +1,4 @@
+import CommandBlock from '@/features/anchors/components/CommandBlock.tsx'
 import type { AnchorEnrollment } from '@/features/anchors/types.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useMutation } from '@tanstack/react-query'
@@ -6,7 +7,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, AlertAction, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { CardContent, CardFooter } from '@/components/ui/Card'
-import { CopyButton } from '@/components/ui/CopyValue.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { StatusDot } from '@/components/ui/Status'
 
@@ -19,7 +19,9 @@ interface Props {
      * enrolling a brand-new machine, installing an agent on a node carried over
      * from v4, and re-keying a relay.
      */
-    issueToken: () => Promise<AnchorEnrollment>
+    issueToken: () => Promise<
+        Pick<AnchorEnrollment, 'command' | 'expiresAt' | 'checkPanelKey'>
+    >
     /** Something has arrived, so stop polling and stop offering the command. */
     done: boolean
     /** A stable id for what this panel is issuing for; re-issues when it changes. */
@@ -144,23 +146,21 @@ const EnrollmentPanel = ({
 
                 {command && (
                     // A read-only value field, not an input: the text is
-                    // pasted once and never typed into. The copy button sits
-                    // 4px inside its top and right edges, centred on the
-                    // first line.
-                    <div
-                        className={
-                            'rounded-control bg-field-off flex items-start gap-2 p-1 pl-3 shadow-[inset_0_0_0_1px_var(--hairline)]'
-                        }
-                    >
-                        <code
-                            className={
-                                'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all'
-                            }
-                        >
-                            {command}
-                        </code>
-                        <CopyButton value={command} label={'install command'} />
-                    </div>
+                    // pasted once and never typed into.
+                    <CommandBlock command={command} label={'install command'} />
+                )}
+
+                {/* The browser clicked through a certificate warning to get
+                    here, so the page, and the key in it, could be someone
+                    else's. The panel's host can say for sure. */}
+                {command && issue.data?.checkPanelKey && (
+                    <p className={'text-hint text-muted-foreground mt-2'}>
+                        This page didn’t come over a CA-verified connection.
+                        Before you run the command, check that its --panel-key
+                        matches what{' '}
+                        <code className={'font-mono'}>convoy panel-key</code>{' '}
+                        prints on the panel’s host.
+                    </p>
                 )}
             </CardContent>
 

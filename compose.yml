@@ -36,8 +36,8 @@ services:
       # give it an IP address.
       CADDY_AUTO_HTTPS: ${CONVOY_AUTO_HTTPS:-on}
       # With automatic HTTPS off, the certificate the panel serves. It is kept in
-      # the storage volume, so it survives upgrades, and the enrollment command
-      # pins it for Anchor (docker/entrypoint.d/4-convoy-tls.sh).
+      # the storage volume, so it survives upgrades, and the panel's key vouches
+      # for it to Anchor (docker/entrypoint.d/4-convoy-tls.sh).
       SSL_CERTIFICATE_FILE: /var/www/html/storage/tls/panel.crt
       SSL_PRIVATE_KEY_FILE: /var/www/html/storage/tls/panel.key
       # Browsers send no SNI when the URL is an IP, and behind Docker's port
@@ -145,7 +145,7 @@ services:
     # Pinned, and moved with each panel release, so an install runs a relay
     # that matches its panel. `latest` names only a stable Anchor release, and
     # there is none yet, so it would not pull at all.
-    image: ${CONVOY_ANCHOR_IMAGE:-ghcr.io/convoypanel/anchor}:${CONVOY_ANCHOR_VERSION:-0.1.0-alpha.3}
+    image: ${CONVOY_ANCHOR_IMAGE:-ghcr.io/convoypanel/anchor}:${CONVOY_ANCHOR_VERSION:-0.1.0-alpha.4}
     restart: unless-stopped
     environment:
       CONVOY_RELAY_TOKEN: ${CONVOY_RELAY_TOKEN:-}
@@ -153,6 +153,12 @@ services:
     # never published), then serves. The volume keeps the enrolled identity
     # across restarts. The token is what turns it on: without one it waits
     # rather than restarting in a loop, even if it enrolled before.
+    #
+    # That link never leaves the host, so the relay pins the panel's key the
+    # first time it sees it and checks every reply against it from then on. A
+    # relay enrolled before the panel had a key pins it at its next start, and
+    # once one is pinned, pin-panel-key does nothing. It is tried for a minute,
+    # since the panel may still be starting.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -161,8 +167,14 @@ services:
           exec sleep infinity
         fi
         if [ ! -f /etc/anchor/anchor.toml ]; then
-          anchor enroll --mode relay --panel-url http://web:8081 --token "$$CONVOY_RELAY_TOKEN" || exit 1
+          anchor enroll --mode relay --panel-url http://web:8081 --token "$$CONVOY_RELAY_TOKEN" --panel-key first-use || exit 1
         fi
+        tries=0
+        until anchor pin-panel-key first-use; do
+          tries=$$((tries + 1))
+          [ "$$tries" -ge 12 ] && break
+          sleep 5
+        done
         exec anchor serve
     volumes:
       - relay:/etc/anchor

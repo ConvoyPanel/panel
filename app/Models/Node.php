@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\OveragePenaltyCast;
 use App\Data\Server\OveragePenaltyData;
 use App\Enums\Anchor\AnchorMode;
+use App\Enums\Anchor\PanelTlsMode;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
@@ -69,6 +70,9 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property array<string, mixed>|null $agent_reported_facts
  * @property string|null $agent_config_revision
  * @property array{revision: string, message: string}|null $agent_config_error
+ * @property string|null $agent_panel_key The id of the panel key the agent has pinned.
+ * @property PanelTlsMode|null $agent_panel_tls_mode
+ * @property string|null $agent_panel_certificate_sha256
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?Relay $relay
  * @property-read ?StorageToNode $pivot Present when reached through Storage::nodes().
@@ -154,6 +158,7 @@ class Node extends Model
             'tags' => 'array',
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
+            'agent_panel_tls_mode' => PanelTlsMode::class,
             'memory' => 'integer',
             'is_accepting_servers' => 'boolean',
             'cpu_overallocate' => 'integer',
@@ -461,7 +466,22 @@ class Node extends Model
                 'agent_config_revision' => $payload['config_revision'],
                 'agent_config_error' => $payload['config_error'] ?? null,
             ] : []),
+            ...(array_key_exists('panel_key', $payload) ? ['agent_panel_key' => $payload['panel_key']] : []),
+            ...(array_key_exists('panel_tls_mode', $payload) ? [
+                'agent_panel_tls_mode' => $payload['panel_tls_mode'],
+                'agent_panel_certificate_sha256' => $payload['panel_certificate_sha256'] ?? null,
+            ] : []),
         ]);
+    }
+
+    public function anchorPanelKey(): ?string
+    {
+        return $this->agent_panel_key;
+    }
+
+    public function anchorPanelTlsMode(): ?PanelTlsMode
+    {
+        return $this->agent_panel_tls_mode;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Anchor\AnchorMode;
+use App\Enums\Anchor\PanelTlsMode;
 use App\Models\Concerns\AnchorInstallation;
 use App\Services\Anchor\BundledRelayService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -37,10 +38,16 @@ use Illuminate\Support\Carbon;
  * @property string|null $config_revision
  * @property array{revision: string, message: string}|null $config_error
  * @property bool $bundled
+ * @property string|null $panel_key The id of the panel key the relay has pinned.
+ * @property PanelTlsMode|null $panel_tls_mode
+ * @property string|null $panel_certificate_sha256
  */
 class Relay extends Model
 {
-    use AnchorInstallation, HasFactory;
+    use AnchorInstallation {
+        anchorPanelKeyCommand as traitPanelKeyCommand;
+    }
+    use HasFactory;
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
@@ -82,6 +89,7 @@ class Relay extends Model
             'reported_facts' => 'array',
             'config_error' => 'array',
             'bundled' => 'boolean',
+            'panel_tls_mode' => PanelTlsMode::class,
         ];
     }
 
@@ -176,7 +184,30 @@ class Relay extends Model
                 'config_revision' => $payload['config_revision'],
                 'config_error' => $payload['config_error'] ?? null,
             ] : []),
+            ...(array_key_exists('panel_key', $payload) ? ['panel_key' => $payload['panel_key']] : []),
+            ...(array_key_exists('panel_tls_mode', $payload) ? [
+                'panel_tls_mode' => $payload['panel_tls_mode'],
+                'panel_certificate_sha256' => $payload['panel_certificate_sha256'] ?? null,
+            ] : []),
         ]);
+    }
+
+    public function anchorPanelKey(): ?string
+    {
+        return $this->panel_key;
+    }
+
+    public function anchorPanelTlsMode(): ?PanelTlsMode
+    {
+        return $this->panel_tls_mode;
+    }
+
+    /** The bundled relay runs in the panel's stack, so its command runs through `convoy` on the panel's host. */
+    public function anchorPanelKeyCommand(): ?string
+    {
+        $command = $this->traitPanelKeyCommand();
+
+        return $command !== null && $this->bundled ? "convoy shell relay {$command}" : $command;
     }
 
     public function getRouteKeyName(): string

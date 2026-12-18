@@ -52,6 +52,16 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   archive, Anchor's error quoted the archive's URL with its 6-hour token, and the panel kept it as the step's failure
   reason, where an admin or the failed-job log could read it. Failure messages now lose URL query strings, tokens,
   secrets and passwords before they're stored, and again before they're shown.
+- **The panel's replies to Anchor weren't signed, and a heartbeat token could be sent twice.** Anchor checked only
+  the TLS certificate of whatever answered at the panel's address. The panel now has an Ed25519 identity key, created
+  on first start in `storage/anchor/identity.key`, and signs every response from `/api/anchor` with it, errors and
+  throttling included, over the status, the body, the time and a nonce from the request. Enrollment commands pin the
+  key with `--panel-key`, and Anchor 0.1.0-alpha.4 refuses a reply that the key didn't sign, that answers another
+  request, or that is more than five minutes old. Enrolling needs that release: an older
+  Anchor is refused before the token is spent, with "Update Anchor on this host. This panel needs Anchor
+  0.1.0-alpha.4 or later." Nodes already enrolled keep working, and once updated, Anchor pins the key from a
+  heartbeat reply when its connection to the panel is verified. The panel accepts each heartbeat token once: one
+  whose `jti` it accepted in the last 3 minutes gets a 401, `This heartbeat token was already used.`
 
 ### Added
 
@@ -59,6 +69,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   dialog lists a member twice: Proxmox migration and Anchor copy. The Anchor copy stops the server for the whole copy
   and gives it a new VMID, and it works when Proxmox refuses to migrate the guest. Proxmox migration stays the
   default. Also `transport` (`cluster` or `anchor`) on `POST /servers/{server}/migration`.
+- **`convoy panel-key` and `convoy enrollment-command`.** `convoy panel-key` prints the panel key's fingerprint and the
+  `anchor pin-panel-key` command for a host that is already enrolled. `rotate` starts moving every node and relay to a
+  new key, which each takes on its next heartbeat, `retire` deletes the old key once all have, and `replace` makes a
+  new key the old one doesn't vouch for, for a key that may have leaked. `convoy enrollment-command <node>` prints a
+  node's enrollment command, `--relay <relay>` a relay's, and `--new <name>` a single-use command for a new node, good
+  for 15 minutes. The installer prints the fingerprint at the end. On an install whose certificate no CA issued, the
+  panel says to compare the key in an enrollment command with `convoy panel-key`.
+- **The panel key on Settings → Anchor, and how each node trusts the panel.** Settings → Anchor shows the key's
+  fingerprint, a rotation's progress and the nodes and relays with no key pinned. A node's page and the Relays page
+  flag a certificate no CA vouches for ("Panel certificate not CA-verified"), certificate verification turned off in
+  `anchor.toml`, and plain HTTP, and Needs attention lists them, the first as one entry for all nodes. A node or relay
+  with no key pinned, or one the panel no longer holds, shows the `anchor pin-panel-key` command.
+  `ANCHOR_VOUCHED_CERTIFICATES` lists certificates for a proxy of your own that no CA issued.
 
 ### Changed
 
@@ -68,6 +91,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Anchor heartbeats can be signed instead of carrying the secret.** The panel accepts a heartbeat token signed with
   the installation's secret, for the `anchor.heartbeat` audience and the request's body, as current Anchor builds send.
   The `<uuid>.<secret>` bearer older builds send is still accepted.
+- **The bundled relay runs Anchor 0.1.0-alpha.4 and pins the panel key.** It enrolls with `--panel-key first-use`
+  over the stack's internal link, and a relay enrolled before pins the key at its next start. The panel needs Anchor
+  0.1.0-alpha.4 on every node and relay it enrolls.
+- **`convoy backup` saves the panel key next to the dump,** as `convoy-<time>.identity.key`, readable by root alone.
+  A panel restored without it has to enroll every node and relay again. docs/deployment.md says how to put it back.
 
 ### Removed
 
@@ -124,9 +152,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   refused only when its entry gives a reason and Proxmox doesn't also list it as allowed.
 - **An install on an IP address couldn't manage any node.** Its self-signed certificate was marked as a CA, named only
   `localhost` and changed with every new container, and Anchor refused it, so `anchor enroll` failed with
-  `CaUsedAsEndEntity`. The panel now keeps a certificate for its address in the storage volume, and the enrollment
-  commands for nodes and relays add `--panel-tls-sha256` with its fingerprint, which Anchor trusts. Needs the next
-  Anchor release.
+  `CaUsedAsEndEntity`. The panel now keeps a certificate for its address in the storage volume, and its key vouches
+  for it: Anchor accepts a certificate whose fingerprint the panel signed. Each node shows "Panel certificate not
+  CA-verified", and Needs attention has one entry for all of them. Moving the install to a domain later needs no
+  re-enrollment. Needs Anchor 0.1.0-alpha.4.
 - **Upgrading from 5.x left every request failing.** A 5.x `.env` names its cache `CACHE_DRIVER`, which Laravel 11
   stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
   with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already

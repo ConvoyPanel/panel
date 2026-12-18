@@ -5,7 +5,6 @@ namespace App\Services\Anchor;
 use App\Data\Anchor\AnchorEnrollmentData;
 use App\Models\Node;
 use App\Models\Relay;
-use App\Support\Anchor\PanelCertificate;
 use Illuminate\Support\Str;
 
 /**
@@ -18,6 +17,11 @@ use Illuminate\Support\Str;
  */
 class AnchorEnrollmentService
 {
+    public function __construct(
+        private PanelIdentity $identity,
+        private VouchedCertificates $certificates,
+    ) {}
+
     public function issue(Node|Relay $installation): AnchorEnrollmentData
     {
         $token = 'anc_enroll_'.Str::random(64);
@@ -36,17 +40,22 @@ class AnchorEnrollmentService
         // The same URL the enrollment response will write into the agent's
         // config, so the command shown here cannot disagree with what the
         // agent ends up using.
-        $command = sprintf(
-            "anchor enroll --panel-url %s --token '%s'%s",
-            $installation->anchorPanelUrl(),
-            $token,
-            PanelCertificate::enrollmentArgument(),
-        );
-
         return new AnchorEnrollmentData(
             token: $token,
-            command: $command,
+            command: self::command($installation->anchorPanelUrl(), $token, $this->identity->fingerprint()),
             expiresAt: $expiresAt->toIso8601String(),
+            panelKey: $this->identity->fingerprint(),
+            checkPanelKey: ! $this->certificates->panelIsCaVerified(),
         );
+    }
+
+    /**
+     * `anchor enroll` for a panel URL and token. `--panel-key` is the key
+     * Anchor pins: it refuses any response from the panel that the key didn't
+     * sign, and through it the certificates the key vouches for.
+     */
+    public static function command(string $panelUrl, string $token, string $fingerprint): string
+    {
+        return sprintf("anchor enroll --panel-url %s --token '%s' --panel-key %s", $panelUrl, $token, $fingerprint);
     }
 }

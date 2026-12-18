@@ -198,6 +198,11 @@ enum AuditEvent: string
      * of an installation, self-enrollment included.
      */
     case ADMIN_ANCHOR_SELF_ENROLLED = 'admin.anchor.self-enrolled';
+    // The panel's identity key (`convoy panel-key`): a rotation started, finished, or the key
+    // replaced outright.
+    case ADMIN_ANCHOR_PANEL_KEY_ROTATED = 'admin.anchor.panel-key-rotated';
+    case ADMIN_ANCHOR_PANEL_KEY_RETIRED = 'admin.anchor.panel-key-retired';
+    case ADMIN_ANCHOR_PANEL_KEY_REPLACED = 'admin.anchor.panel-key-replaced';
 
     // -----------------------------------------------------------------------------------------
     // IP address management. Subject is the block group, block, or address.
@@ -336,7 +341,10 @@ enum AuditEvent: string
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_UPDATED,
             self::ADMIN_ANCHOR_APPROVED,
             self::ADMIN_ANCHOR_REJECTED,
-            self::ADMIN_ANCHOR_SELF_ENROLLED => AuditRetention::FOREVER,
+            self::ADMIN_ANCHOR_SELF_ENROLLED,
+            self::ADMIN_ANCHOR_PANEL_KEY_ROTATED,
+            self::ADMIN_ANCHOR_PANEL_KEY_RETIRED,
+            self::ADMIN_ANCHOR_PANEL_KEY_REPLACED => AuditRetention::FOREVER,
             default => AuditRetention::STANDARD,
         };
     }

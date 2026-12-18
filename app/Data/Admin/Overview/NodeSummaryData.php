@@ -2,6 +2,8 @@
 
 namespace App\Data\Admin\Overview;
 
+use App\Enums\Anchor\PanelKeyStatus;
+use App\Enums\Anchor\PanelTlsMode;
 use App\Enums\Node\NodeStatus;
 use Spatie\LaravelData\Data;
 
@@ -19,5 +21,9 @@ class NodeSummaryData extends Data
         public ?NodeResourceSnapshotData $resources,
         /** Whether Proxmox enforces guest firewalls on this node. Null until checked. */
         public ?bool $firewallEnforced = null,
+        /** How its agent's last connection to the panel was verified. Null until it reports it. */
+        public ?PanelTlsMode $panelTlsMode = null,
+        /** Which of the panel's keys its agent has pinned. Null until it enrolls. */
+        public ?PanelKeyStatus $panelKeyStatus = null,
     ) {}
 }

@@ -51,4 +51,39 @@ final class AnchorProtocol
      * the token is good for nothing else.
      */
     public const HEARTBEAT_AUDIENCE = 'anchor.heartbeat';
+
+    /**
+     * How long an accepted heartbeat token's `jti` is remembered, so a captured
+     * token can't be sent again. Covers the token's two-minute life and the
+     * clock leeway.
+     */
+    public const HEARTBEAT_JTI_TTL_SECONDS = 180;
+
+    /**
+     * The installation checks the panel's identity key: it verifies the
+     * signature on every response and pins the key (`--panel-key`). Reported in
+     * the enrollment report and heartbeats.
+     */
+    public const PANEL_IDENTITY_CAPABILITY = 'panel.identity';
+
+    /** The oldest Anchor release that checks the panel's identity key. */
+    public const PANEL_IDENTITY_ANCHOR_VERSION = '0.1.0-alpha.4';
+
+    /** 16 fresh random bytes, hex, on every request; signed back in the response. */
+    public const NONCE_HEADER = 'Convoy-Nonce';
+
+    /** The id of the key the installation has pinned. Absent when it has none. */
+    public const PANEL_KEY_HEADER = 'Convoy-Panel-Key';
+
+    /** `v1 key=<key id> ts=<unix> sig=<base64url>` on every response. */
+    public const SIGNATURE_HEADER = 'Convoy-Signature';
+
+    /** The first line of the message a response signature covers. */
+    public const RESPONSE_CONTEXT = 'convoy-anchor-response-v1';
+
+    /** The first line of the statement that hands installations a new key. */
+    public const ROTATION_CONTEXT = 'convoy-panel-key-rotation-v1';
+
+    /** The version of the identity document and of the `panel_identity` object. */
+    public const IDENTITY_VERSION = 1;
 }

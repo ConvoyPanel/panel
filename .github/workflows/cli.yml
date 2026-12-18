@@ -33,3 +33,8 @@ jobs:
       # panel doesn't start.
       - name: Upgrade
         run: tests/cli/upgrade.sh
+
+      # `convoy panel-key`, `convoy enrollment-command`, and that `convoy
+      # backup` keeps the panel's key with the dump.
+      - name: Panel key
+        run: tests/cli/panel-key.sh

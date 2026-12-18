@@ -115,6 +115,7 @@ function hostReport(array $overrides = []): array
             'console.qemu.terminal',
             AnchorProtocol::PVE_PROXY_CAPABILITY,
             AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY,
+            AnchorProtocol::PANEL_IDENTITY_CAPABILITY,
         ],
         'proxmox_ca' => CLUSTER_CA,
     ], $overrides);
