@@ -12,10 +12,15 @@
 script_name="convoy-tls"
 
 [ "${SSL_MODE:-off}" = "off" ] && exit 0
-[ "${CADDY_AUTO_HTTPS:-on}" = "off" ] || exit 0
 
 cert="${SSL_CERTIFICATE_FILE:-/etc/ssl/private/self-signed-web.crt}"
 key="${SSL_PRIVATE_KEY_FILE:-/etc/ssl/private/self-signed-web.key}"
+
+# 5-generate-ssl.sh writes a certificate here whatever the HTTPS mode, and fails
+# the container if the directory is missing, as it is on a new storage volume.
+mkdir -p "$(dirname "$cert")" "$(dirname "$key")" || exit 1
+
+[ "${CADDY_AUTO_HTTPS:-on}" = "off" ] || exit 0
 domain="${APP_DOMAIN:-localhost}"
 
 case "$domain" in
@@ -33,7 +38,6 @@ if [ -f "$cert" ] && [ -f "$key" ] \
     exit 0
 fi
 
-mkdir -p "$(dirname "$cert")" "$(dirname "$key")" || exit 1
 echo "🔐 $script_name: generating the panel's certificate for $domain"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
     -keyout "$key" -out "$cert" -days 3650 \
