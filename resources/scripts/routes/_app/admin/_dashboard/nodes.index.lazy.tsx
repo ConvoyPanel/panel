@@ -87,7 +87,7 @@ const NodeName = ({ node }: { node: Node }) => (
             to='/admin/nodes/$nodeId'
             params={{ nodeId: String(node.id) }}
         >
-            {node.displayName}
+            <bdi>{node.displayName}</bdi>
         </Link>
         {/* The cluster identity tripwire; the node's own page carries the
             confirm action. */}

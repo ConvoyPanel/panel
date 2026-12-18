@@ -1,6 +1,7 @@
 import { useDeleteServer } from '@/features/servers/admin/api.ts'
 import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
 import type { Server } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useState } from 'react'
 
@@ -41,8 +42,8 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
                             setPending(null)
                             toast.add({
                                 title: noPurge
-                                    ? `Removed ${server.name} from Convoy`
-                                    : `Deleting ${server.name}`,
+                                    ? `Removed ${isolate(server.name)} from Convoy`
+                                    : `Deleting ${isolate(server.name)}`,
                                 type: 'success',
                             })
                             onDeleted?.()

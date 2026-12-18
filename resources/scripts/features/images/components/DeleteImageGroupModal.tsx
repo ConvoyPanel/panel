@@ -60,7 +60,7 @@ const DeleteImageGroupModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {modalData?.name}?
+                        Delete <bdi>{modalData?.name}</bdi>?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         Deleting this image group also deletes its images and

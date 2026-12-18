@@ -7,6 +7,7 @@ use App\Facades\Audit;
 use App\Models\PersonalAccessToken;
 use App\Models\SystemActor;
 use App\Rules\IpAddressOrCidr;
+use App\Rules\NoBidiControls;
 use App\Services\Api\CreateApplicationTokenService;
 use App\Support\Api\TokenAbilities;
 use Carbon\CarbonImmutable;
@@ -62,7 +63,7 @@ class CreateApplicationTokenCommand extends Command
         ];
 
         $validator = Validator::make($input, [
-            'name' => ['required', 'string', 'between:1,191'],
+            'name' => ['required', 'string', 'between:1,191', new NoBidiControls],
             'abilities' => ['array'],
             'abilities.*' => ['string', Rule::in(TokenAbilities::all())],
             'allowed_networks' => ['array', 'max:100'],

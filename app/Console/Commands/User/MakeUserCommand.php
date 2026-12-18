@@ -27,6 +27,7 @@ namespace App\Console\Commands\User;
 
 use App\Exceptions\Model\DataValidationException;
 use App\Models\User;
+use App\Rules\NoBidiControls;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -162,7 +163,7 @@ class MakeUserCommand extends Command
 
         return [
             'email' => $rules['email'],
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'password' => ['required', 'string'],
             'is_root_admin' => $rules['is_root_admin'],
         ];

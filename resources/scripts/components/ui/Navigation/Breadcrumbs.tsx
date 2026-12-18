@@ -35,7 +35,8 @@ const trim = (path: string) =>
  *
  * Inside a resource (a nav with a `context`), the trail is the resource's list,
  * then its name, then whatever page below it has a title: "Nodes > pve-ams-02 >
- * Storages". The resource's own overview adds nothing after the name.
+ * Storages". The resource's own overview adds nothing after the name. Each
+ * crumb is isolated, since a name is whatever someone typed.
  */
 const Breadcrumbs = ({ nav }: Props) => {
     const matches = useRouterState({ select: s => s.matches })
@@ -79,14 +80,16 @@ const Breadcrumbs = ({ nav }: Props) => {
                         <BreadcrumbItem className='min-w-0'>
                             {index === crumbs.length - 1 ? (
                                 <BreadcrumbPage className='text-foreground truncate font-medium'>
-                                    {crumb.title}
+                                    <bdi>{crumb.title}</bdi>
                                 </BreadcrumbPage>
                             ) : (
                                 <BreadcrumbLink
                                     asChild
                                     className='focus-visible:shadow-focus truncate rounded-sm outline-none'
                                 >
-                                    <Link to={crumb.path}>{crumb.title}</Link>
+                                    <Link to={crumb.path}>
+                                        <bdi>{crumb.title}</bdi>
+                                    </Link>
                                 </BreadcrumbLink>
                             )}
                         </BreadcrumbItem>

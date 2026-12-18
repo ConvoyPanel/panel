@@ -7,6 +7,7 @@ import {
 } from '@/features/isos/api'
 import CreateISOModal from '@/features/isos/components/CreateISOModal'
 import EditISOModal from '@/features/isos/components/EditISOModal'
+import { isolate } from '@/utils/bidi.ts'
 import { useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -65,7 +66,7 @@ function IsoLibrary() {
 
     const confirmAndDelete = async (iso: ISO) => {
         const ok = await confirm({
-            title: `Delete ${iso.name}?`,
+            title: `Delete ${isolate(iso.name)}?`,
             description:
                 'Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.',
             confirmText: 'Delete ISO',
@@ -94,7 +95,7 @@ function IsoLibrary() {
                             'text-foreground max-w-[16rem] truncate font-medium'
                         }
                     >
-                        {iso.name}
+                        <bdi>{iso.name}</bdi>
                     </span>
                     {iso.isAdminOnly && <Tag>Admin only</Tag>}
                 </span>

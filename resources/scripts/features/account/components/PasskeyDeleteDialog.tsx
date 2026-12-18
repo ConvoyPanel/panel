@@ -64,7 +64,7 @@ const PasskeyDeleteDialog = () => {
             <ResponsiveDialogContent className={'max-h-[50vh]'}>
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
-                        Delete {passkey?.name}?
+                        Delete <bdi>{passkey?.name}</bdi>?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         Deleting this passkey means it can no longer be used to

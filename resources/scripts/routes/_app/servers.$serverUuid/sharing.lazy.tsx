@@ -6,6 +6,7 @@ import {
 import EditSubuserDialog from '@/features/subusers/components/EditSubuserDialog.tsx'
 import ShareServerDialog from '@/features/subusers/components/ShareServerDialog.tsx'
 import { type Subuser, permissionLabels } from '@/features/subusers/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconUsers } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -65,7 +66,7 @@ const Sharing = () => {
     const confirmAndRemove = async (subuser: Subuser) => {
         const confirmed = await confirm({
             title: 'Remove access',
-            description: `${subuser.name} (${subuser.email}) loses access to this server immediately.`,
+            description: `${isolate(subuser.name)} (${subuser.email}) loses access to this server immediately.`,
             confirmText: 'Remove',
             confirmButton: { variant: 'destructive' },
         })

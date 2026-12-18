@@ -200,8 +200,15 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                                 <ItemDescription>
                                     {disk.storageName ?? 'Unknown storage'} ·{' '}
                                     {formatBytes(disk.size)}
-                                    {disk.movingToStorageName &&
-                                        ` · Moving to ${disk.movingToStorageName}`}
+                                    {disk.movingToStorageName && (
+                                        <>
+                                            {' '}
+                                            · Moving to{' '}
+                                            <bdi>
+                                                {disk.movingToStorageName}
+                                            </bdi>
+                                        </>
+                                    )}
                                 </ItemDescription>
                                 <Badge
                                     variant={

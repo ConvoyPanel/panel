@@ -215,7 +215,13 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
             <ResponsiveDialogContent className={'@container sm:max-w-3xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {editing ? `Edit ${editing.name}` : 'Add provisioner'}
+                        {editing ? (
+                            <>
+                                Edit <bdi>{editing.name}</bdi>
+                            </>
+                        ) : (
+                            'Add provisioner'
+                        )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>

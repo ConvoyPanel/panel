@@ -11,6 +11,7 @@ import {
     type AdminRole,
     adminPermissionLabels,
 } from '@/features/roles/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -79,10 +80,10 @@ const Roles = () => {
 
         const confirmed = await confirm({
             title: role.isSystem
-                ? `${role.name} is built in`
+                ? `${isolate(role.name)} is built in`
                 : held > 0
-                  ? `${role.name} is in use`
-                  : `Delete ${role.name}?`,
+                  ? `${isolate(role.name)} is in use`
+                  : `Delete ${isolate(role.name)}?`,
             description: role.isSystem
                 ? "A built-in role can't be deleted. Duplicate it if you need a variation."
                 : held > 0
@@ -103,7 +104,7 @@ const Roles = () => {
             cell: role => (
                 <span className={'flex items-center gap-2 whitespace-nowrap'}>
                     <span className={'text-foreground font-medium'}>
-                        {role.name}
+                        <bdi>{role.name}</bdi>
                     </span>
                     {role.isSystem && <Tag>Built in</Tag>}
                 </span>
@@ -117,7 +118,10 @@ const Roles = () => {
             // the table.
             className: 'text-muted-foreground max-w-0',
             cell: role => (
-                <span className={'block truncate'} title={role.description ?? undefined}>
+                <span
+                    className={'block truncate'}
+                    title={role.description ?? undefined}
+                >
                     {role.description}
                 </span>
             ),

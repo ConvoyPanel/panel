@@ -7,6 +7,7 @@ import {
 } from '@/features/users/credentials/api.ts'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconFingerprint } from '@tabler/icons-react'
 import { format, formatDistanceToNow } from 'date-fns'
 
@@ -27,7 +28,7 @@ const PasskeysCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<Passkey>({
         queryKey: userCredentialQueries.passkeys(userId).queryKey,
         remove: passkey => revokeUserPasskey(userId, passkey.id),
-        question: passkey => `Revoke ${passkey.name}?`,
+        question: passkey => `Revoke ${isolate(passkey.name)}?`,
         successTitle: 'Passkey revoked',
         errorTitle: "Couldn't revoke the passkey",
         nameOf: () => 'This passkey',

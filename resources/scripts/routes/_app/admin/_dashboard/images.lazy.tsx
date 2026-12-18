@@ -35,7 +35,7 @@ const ImageGroupName = ({ group }: { group: ImageGroup }) => {
                 className='text-foreground truncate text-left font-medium underline-offset-4 hover:underline'
                 onClick={() => openModal('show', group)}
             >
-                {group.name}
+                <bdi>{group.name}</bdi>
             </button>
             {group.isAdminOnly && <Tag>Admin only</Tag>}
         </span>

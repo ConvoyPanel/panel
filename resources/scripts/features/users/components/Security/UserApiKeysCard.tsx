@@ -14,6 +14,7 @@ import {
 } from '@/features/users/credentials/api.ts'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconKey } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -32,7 +33,7 @@ const UserApiKeysCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<ApiKey>({
         queryKey: userCredentialQueries.apiKeys(userId).queryKey,
         remove: key => revokeUserApiKey(userId, key.id),
-        question: key => `Revoke ${key.name}?`,
+        question: key => `Revoke ${isolate(key.name)}?`,
         successTitle: 'API key revoked',
         errorTitle: "Couldn't revoke the API key",
         nameOf: () => 'This key',

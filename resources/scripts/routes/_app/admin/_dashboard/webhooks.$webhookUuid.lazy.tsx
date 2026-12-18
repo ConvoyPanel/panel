@@ -222,7 +222,9 @@ const WebhookDetail = () => {
             accessorKey: 'event',
             enableHiding: false,
             meta: { skeletonWidth: '12rem' },
-            cell: ({ row }) => <EventButton delivery={row.original} onView={setViewing} />,
+            cell: ({ row }) => (
+                <EventButton delivery={row.original} onView={setViewing} />
+            ),
         },
         {
             header: 'Status',
@@ -286,7 +288,9 @@ const WebhookDetail = () => {
             {/* The name, then the identity line under it: the URL, whether
                 it is on and what it listens to (Node board). */}
             <div className={'flex min-w-0 flex-col gap-1.5'}>
-                <Heading className={'break-all'}>{webhookName(webhook)}</Heading>
+                <Heading className={'break-all'}>
+                    <bdi>{webhookName(webhook)}</bdi>
+                </Heading>
                 <div
                     className={
                         'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
@@ -324,7 +328,9 @@ const WebhookDetail = () => {
                                     variant={'ghost'}
                                     size={'icon'}
                                     aria-label={'More actions'}
-                                    className={'text-faint hover:text-foreground'}
+                                    className={
+                                        'text-faint hover:text-foreground'
+                                    }
                                 >
                                     <IconDots className={'size-4'} />
                                 </Button>
@@ -404,7 +410,9 @@ const WebhookDetail = () => {
                     <Card>
                         <CardContent>
                             {filtered ? (
-                                <DataTableFilteredEmpty onClear={clearFilters} />
+                                <DataTableFilteredEmpty
+                                    onClear={clearFilters}
+                                />
                             ) : (
                                 <SimpleEmptyState
                                     illustration={'log'}
@@ -425,8 +433,13 @@ const WebhookDetail = () => {
                             role={'listitem'}
                             className={'flex items-center gap-3 py-3 pr-2 pl-4'}
                         >
-                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
-                                <EventButton delivery={delivery} onView={setViewing} />
+                            <div
+                                className={'flex min-w-0 flex-1 flex-col gap-1'}
+                            >
+                                <EventButton
+                                    delivery={delivery}
+                                    onView={setViewing}
+                                />
                                 <span
                                     className={
                                         'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'

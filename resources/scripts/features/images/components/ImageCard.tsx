@@ -219,7 +219,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
             >
                 <p className={'min-w-0 flex-1'}>
                     <span className={'text-foreground font-medium'}>
-                        Delete {image.name}?
+                        Delete <bdi>{image.name}</bdi>?
                     </span>{' '}
                     <span className={'text-muted-foreground'}>
                         Its versions go with it.
@@ -266,7 +266,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         }
                         onClick={() => setShowingVersions(true)}
                     >
-                        {image.name}
+                        <bdi>{image.name}</bdi>
                     </button>
                     {version && <Tag className={'tabular-nums'}>{version}</Tag>}
                     {!image.latestVersion && (

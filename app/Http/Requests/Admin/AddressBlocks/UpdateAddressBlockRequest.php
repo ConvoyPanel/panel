@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\AddressBlocks\Concerns\ValidatesBlockGeometry;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Rules\NoBidiControls;
 use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
@@ -59,6 +60,7 @@ class UpdateAddressBlockRequest extends BaseApiRequest
     public function rules(): array
     {
         $rules = Arr::except(AddressBlock::getRules(), ['address_block_group_id']);
+        $rules['name'][] = new NoBidiControls;
 
         // Get the address block from the route
         /** @var AddressBlock $addressBlock */

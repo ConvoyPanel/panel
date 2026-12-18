@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Client\Account;
 
+use App\Rules\NoBidiControls;
 use App\Support\Api\AccountTokenAbilities;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,7 +13,7 @@ class StoreApiKeyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|between:1,191',
+            'name' => ['required', 'string', 'between:1,191', new NoBidiControls],
             // Omit for a full-access token; otherwise scope it to specific resource abilities.
             'abilities' => 'sometimes|array',
             'abilities.*' => ['string', Rule::in(AccountTokenAbilities::all())],

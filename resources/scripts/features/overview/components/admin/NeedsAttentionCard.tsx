@@ -1,5 +1,6 @@
 import { type UpdateStatus, useUpdateStatus } from '@/features/updates/api.ts'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import {
     IconAlertTriangle,
     IconArchive,
@@ -47,6 +48,7 @@ interface AttentionItem {
     id: string
     tone: ItemTone
     icon: TablerIcon
+    /** A name in it goes through `isolate()`. */
     title: string
     /** One line of fact under the title. */
     detail?: string
@@ -159,7 +161,7 @@ const deriveAttention = (
                 id: `node-firewall-${node.id}`,
                 tone: 'warning',
                 icon: IconShieldOff,
-                title: `Firewall not enforced on ${node.displayName}`,
+                title: `Firewall not enforced on ${isolate(node.displayName)}`,
                 detail: "Server firewall rules don't apply until you turn it on.",
                 action: {
                     label: 'Review',
@@ -178,7 +180,7 @@ const deriveAttention = (
                 id: `node-capacity-${node.id}`,
                 tone: 'warning',
                 icon: IconServer2,
-                title: `${node.displayName} near memory capacity`,
+                title: `${isolate(node.displayName)} near memory capacity`,
                 detail: `Allocated ${Math.round(node.memory.percent)}% of ${bytes(node.memory.total)}.`,
                 action: {
                     label: 'View',

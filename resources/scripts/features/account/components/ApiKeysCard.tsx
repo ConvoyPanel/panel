@@ -12,6 +12,7 @@ import {
 } from '@/features/tokens/expiry.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { IconApi } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
@@ -189,7 +190,7 @@ const ApiKeysCard = () => {
             <ConfirmWithAuthDialog
                 subject={keyToRevoke}
                 onClose={() => setKeyToRevoke(null)}
-                title={`Revoke ${revoking.current?.name ?? 'token'}?`}
+                title={`Revoke ${isolate(revoking.current?.name ?? 'token')}?`}
                 description={() =>
                     "Anything using this token loses access to the API immediately. This can't be undone."
                 }

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Support\Bidi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -34,7 +35,7 @@ class PasswordResetRequested extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject('Reset your '.config('app.name').' password')
             ->view('mail.password-reset', [
-                'name' => $notifiable->name,
+                'name' => Bidi::isolate($notifiable->name),
                 'link' => self::url($this->token, $notifiable->getEmailForPasswordReset()),
                 'expiry' => $minutes.' '.($minutes === 1 ? 'minute' : 'minutes'),
             ]);

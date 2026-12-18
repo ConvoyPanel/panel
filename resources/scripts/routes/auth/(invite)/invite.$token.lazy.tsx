@@ -149,7 +149,9 @@ const AcceptInvite = () => {
         <>
             {/* The address is the account's identity line, under its name. */}
             <CardHeader>
-                <CardTitle as={'h1'}>Welcome, {invite.name}</CardTitle>
+                <CardTitle as={'h1'}>
+                    Welcome, <bdi>{invite.name}</bdi>
+                </CardTitle>
                 <CardDescription>{invite.email}</CardDescription>
             </CardHeader>
             <Form {...form}>

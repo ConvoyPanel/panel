@@ -97,7 +97,7 @@ const ServerLink = ({ server }: { server: { id: number; name: string } }) => (
         to={'/admin/servers/$serverId'}
         params={{ serverId: String(server.id) }}
     >
-        {server.name}
+        <bdi>{server.name}</bdi>
     </Link>
 )
 

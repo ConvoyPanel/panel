@@ -125,8 +125,16 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                 {disks.map((disk, index) => (
                     <CardDetail key={index} label={`Disk ${index + 2}`}>
                         {formatGib(disk.size)}
-                        {storageOf(disk.storageId) &&
-                            ` on ${storageOf(disk.storageId)?.displayName ?? storageOf(disk.storageId)?.name}`}
+                        {storageOf(disk.storageId) && (
+                            <>
+                                {' '}
+                                on{' '}
+                                <bdi>
+                                    {storageOf(disk.storageId)?.displayName ??
+                                        storageOf(disk.storageId)?.name}
+                                </bdi>
+                            </>
+                        )}
                     </CardDetail>
                 ))}
                 <CardDetail label={'Bandwidth'}>

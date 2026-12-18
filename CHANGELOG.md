@@ -85,6 +85,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   upgraded it sets it and restarts the panel.
 - **A malformed Anchor bearer got a 500.** A heartbeat whose bearer named something other than a UUID failed with a
   database error instead of a 401.
+- **A name could reverse the text printed after it.** A name holding U+202E, the right-to-left override, showed
+  reversed in every list, and so did whatever came after it on the same line, such as the rest of an audit entry, a
+  toast or an email. The panel now refuses U+202A to U+202E and U+2066 to U+2069 with a 422 in the names people type:
+  servers and their hostnames, users, images and image groups, nodes and storages, presets, roles, IP pools, ISOs,
+  backups, SSH keys, API tokens and the rest. Names already stored keep these characters. Lists, page titles, the audit
+  and activity feeds, Needs attention, dialogs, toasts and emails now set each name apart from the text around it, so
+  an override stays inside the name and a name in Arabic or Hebrew still reads right to left.
 
 ## v6.0.0-alpha.4
 

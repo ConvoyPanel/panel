@@ -148,9 +148,13 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                {current
-                                    ? `Edit ${webhookName(current)}`
-                                    : 'Add webhook'}
+                                {current ? (
+                                    <>
+                                        Edit <bdi>{webhookName(current)}</bdi>
+                                    </>
+                                ) : (
+                                    'Add webhook'
+                                )}
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <Form {...form}>

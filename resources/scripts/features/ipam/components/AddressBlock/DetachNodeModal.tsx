@@ -68,9 +68,13 @@ const DetachNodeModal = ({
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         Detach {networkInterface?.name ?? 'bridge'}
-                        {networkInterface?.node
-                            ? ` on ${networkInterface.node.displayName}`
-                            : ''}
+                        {networkInterface?.node && (
+                            <>
+                                {' '}
+                                on{' '}
+                                <bdi>{networkInterface.node.displayName}</bdi>
+                            </>
+                        )}
                         ?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>

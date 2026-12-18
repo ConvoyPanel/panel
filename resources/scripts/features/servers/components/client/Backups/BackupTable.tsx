@@ -33,7 +33,7 @@ const formatCreated = (date: Date) => {
 const BackupName = ({ backup }: { backup: Backup }) => (
     <span className='flex min-w-0 items-center gap-2'>
         <span className='text-foreground truncate font-medium'>
-            {backup.name}
+            <bdi>{backup.name}</bdi>
         </span>
         {backup.isLocked && (
             <span title='Locked' className='text-faint flex shrink-0'>

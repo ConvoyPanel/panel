@@ -70,9 +70,17 @@ const DeleteAddressModal = ({ mutate }: Props) => {
                         Delete {address?.ip}?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        {address?.serverId
-                            ? `Deleting this address takes it away from ${address.server?.name ?? 'its server'} and removes it from the block.`
-                            : 'Deleting this address removes it from the block.'}
+                        {address?.serverId ? (
+                            <>
+                                Deleting this address takes it away from{' '}
+                                <bdi>
+                                    {address.server?.name ?? 'its server'}
+                                </bdi>{' '}
+                                and removes it from the block.
+                            </>
+                        ) : (
+                            'Deleting this address removes it from the block.'
+                        )}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>

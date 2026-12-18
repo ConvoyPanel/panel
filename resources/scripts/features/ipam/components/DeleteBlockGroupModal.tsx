@@ -67,7 +67,7 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {blockGroup?.name}?
+                        Delete <bdi>{blockGroup?.name}</bdi>?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         Deleting this block group also deletes its blocks and

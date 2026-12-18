@@ -141,11 +141,11 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                                 )}
                             >
                                 <span className='text-foreground truncate font-medium'>
-                                    {contentNav.context.title}
+                                    <bdi>{contentNav.context.title}</bdi>
                                 </span>
                                 {contentNav.context.subtitle ? (
                                     <span className='text-hint text-muted-foreground truncate tabular-nums'>
-                                        {contentNav.context.subtitle}
+                                        <bdi>{contentNav.context.subtitle}</bdi>
                                     </span>
                                 ) : null}
                             </span>

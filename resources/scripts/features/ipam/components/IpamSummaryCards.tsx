@@ -118,7 +118,7 @@ const IpamSummaryCards = () => {
                                     ),
                                 }}
                             >
-                                {summary.fullestBlock.label} at{' '}
+                                <bdi>{summary.fullestBlock.label}</bdi> at{' '}
                                 {summary.fullestBlock.percent}%
                             </Link>
                         )

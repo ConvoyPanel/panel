@@ -7,6 +7,7 @@ import UserPicker from '@/features/servers/components/admin/Create/pickers/UserP
 import { useUser, userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCheck } from '@tabler/icons-react'
@@ -72,8 +73,8 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
 
         if (ownerChanged) {
             const ok = await confirm({
-                title: `Change the owner of ${server.name}?`,
-                description: `${picked?.name ?? 'The new owner'} gets the server and its backups. ${owner?.name ?? 'The current owner'} and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled.`,
+                title: `Change the owner of ${isolate(server.name)}?`,
+                description: `${isolate(picked?.name ?? 'The new owner')} gets the server and its backups. ${isolate(owner?.name ?? 'The current owner')} and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled.`,
                 confirmText: 'Change owner',
                 confirmButton: { variant: 'destructive' },
             })

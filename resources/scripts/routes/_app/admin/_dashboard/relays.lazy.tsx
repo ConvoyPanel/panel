@@ -4,6 +4,7 @@ import RelayDialog, {
     type RelayDialogTarget,
 } from '@/features/anchors/components/RelayDialog.tsx'
 import type { Relay } from '@/features/anchors/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
@@ -58,7 +59,7 @@ const Relays = () => {
 
     const confirmAndDelete = async (relay: Relay) => {
         const confirmed = await confirm({
-            title: `Delete ${relay.name}?`,
+            title: `Delete ${isolate(relay.name)}?`,
             description:
                 relay.nodesCount > 0
                     ? `Deleting this relay stops console sessions through it for ${relay.nodesCount === 1 ? 'the node' : `the ${relay.nodesCount} nodes`} that use it.`
@@ -82,7 +83,7 @@ const Relays = () => {
                     }
                     onClick={() => setTarget({ mode: 'edit', relay })}
                 >
-                    {relay.name}
+                    <bdi>{relay.name}</bdi>
                 </button>
             ),
         },

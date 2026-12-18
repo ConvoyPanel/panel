@@ -58,7 +58,7 @@ const UserName = ({ user }: { user: AdminUser }) => (
             to='/admin/users/$userId'
             params={{ userId: String(user.id) }}
         >
-            {user.name}
+            <bdi>{user.name}</bdi>
         </Link>
         {user.type === 'guest' && <Tag>Guest</Tag>}
         {user.suspendedAt && <Tag>Suspended</Tag>}
@@ -67,7 +67,9 @@ const UserName = ({ user }: { user: AdminUser }) => (
 
 const RoleName = ({ user }: { user: AdminUser }) =>
     user.adminRole ? (
-        <span>{user.adminRole.name}</span>
+        <span>
+            <bdi>{user.adminRole.name}</bdi>
+        </span>
     ) : (
         <span className='text-faint'>None</span>
     )
@@ -265,7 +267,9 @@ const UsersIndex = () => {
                                         column label, so a phone row leaves
                                         it out. */}
                                     {user.adminRole && (
-                                        <span>{user.adminRole.name}</span>
+                                        <span>
+                                            <bdi>{user.adminRole.name}</bdi>
+                                        </span>
                                     )}
                                     <span className='tabular-nums'>
                                         {countOf(

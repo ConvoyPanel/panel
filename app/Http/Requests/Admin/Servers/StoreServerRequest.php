@@ -16,6 +16,7 @@ use App\Rules\HasSufficientMemory;
 use App\Rules\ImageFitsStorage;
 use App\Rules\ImageIsAvailable;
 use App\Rules\NetworkInterfaceBelongsToNode;
+use App\Rules\NoBidiControls;
 use App\Rules\NodeAcceptsServers;
 use App\Rules\OwnerIsNotAGuest;
 use App\Rules\OwnerIsNotSuspended;
@@ -54,7 +55,7 @@ class StoreServerRequest extends BaseApiRequest
 
         return [
             // Basic server information
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'external_id' => $rules['external_id'],
 
             // A preset fills in whatever the request leaves out. See applyPreset().
@@ -83,7 +84,7 @@ class StoreServerRequest extends BaseApiRequest
             ],
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
             'vmid' => ['nullable', 'numeric', 'min:100', 'max:999999999', new VMIDIsAvailable($this->input('node_id'))],
-            'hostname' => $rules['hostname'],
+            'hostname' => [...$rules['hostname'], new NoBidiControls],
 
             // Resource limits
             'limits' => 'required|array',

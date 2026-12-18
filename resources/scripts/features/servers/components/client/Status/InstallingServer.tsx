@@ -14,6 +14,7 @@ import {
 } from '@/features/servers/types'
 import { Server } from '@/types/server'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { IconAlertTriangle, IconChevronRight } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import byteSize from 'byte-size'
@@ -167,7 +168,10 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         group.definitions?.some(image => image.uuid === deployment?.image?.uuid)
     )?.name
     const imageLabel = imageName
-        ? [imageFamily, imageName].filter(Boolean).join(' ')
+        ? [imageFamily, imageName]
+              .filter((part): part is string => Boolean(part))
+              .map(isolate)
+              .join(' ')
         : null
 
     const title = () => {

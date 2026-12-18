@@ -3,6 +3,7 @@ import {
     type ServerDisk,
     useMoveServerDisk,
 } from '@/features/servers/disks/api.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
@@ -62,7 +63,7 @@ const MoveServerDiskModal = ({
             onOpenChange(false)
             toast.add({
                 title: moved.movingToStorageName
-                    ? `Moving to ${moved.movingToStorageName}`
+                    ? `Moving to ${isolate(moved.movingToStorageName)}`
                     : 'Disk moved',
                 description: moved.movingToStorageName
                     ? 'The disk stays usable while it copies.'

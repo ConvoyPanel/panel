@@ -229,7 +229,8 @@ const SerialDeviceNotice = ({
             {serial.restartRequired ? (
                 <p>
                     The serial device is added but only appears once the server
-                    boots. Restart {server.name} to finish enabling it.
+                    boots. Restart <bdi>{server.name}</bdi> to finish enabling
+                    it.
                 </p>
             ) : (
                 <>
@@ -296,7 +297,8 @@ const DisplayOutputNotice = ({
             {display.restartRequired ? (
                 <p>
                     The display is set but only takes effect once the server
-                    boots. Restart {server.name} to finish enabling it.
+                    boots. Restart <bdi>{server.name}</bdi> to finish enabling
+                    it.
                 </p>
             ) : (
                 <>

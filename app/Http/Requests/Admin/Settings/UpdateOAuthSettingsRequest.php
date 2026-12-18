@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin\Settings;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Rules\NoBidiControls;
 use App\Settings\OAuthSettings;
 use Illuminate\Validation\Validator;
 
@@ -14,7 +15,7 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
             'registration' => 'required|boolean',
             'link_by_verified_email' => 'required|boolean',
             'providers' => 'required|array',
-            'oidc_label' => 'nullable|string|max:40',
+            'oidc_label' => ['nullable', 'string', 'max:40', new NoBidiControls],
             'oidc_base_url' => 'nullable|url|max:255',
             'oidc_scopes' => 'nullable|string|max:255',
             'oidc_auth_url' => 'nullable|url|max:255',

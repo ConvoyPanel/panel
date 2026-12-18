@@ -14,6 +14,7 @@ import { storageCapacity } from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import { deleteServer } from '@/features/servers/admin/api.ts'
 import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -256,7 +257,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
 
     const deleteBackupRow = async (row: StorageConsumer) => {
         const ok = await confirm({
-            title: `Delete ${row.name}?`,
+            title: `Delete ${isolate(row.name)}?`,
             description:
                 'Deleting this backup removes it from Proxmox. Its server can no longer be restored from it.',
             confirmText: 'Delete backup',

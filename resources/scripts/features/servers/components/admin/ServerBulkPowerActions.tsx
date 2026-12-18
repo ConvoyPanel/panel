@@ -4,6 +4,7 @@ import {
     serverStateQueries,
 } from '@/features/servers/state/api'
 import { Server } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import { IconChevronDown } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -205,7 +206,7 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
             toast.add({
                 title:
                     failed.length === 1
-                        ? `Couldn't ${verb} ${failed[0].name}`
+                        ? `Couldn't ${verb} ${isolate(failed[0].name)}`
                         : `Couldn't ${verb} ${failed.length} of ${targets.length} servers`,
                 type: 'error',
             })

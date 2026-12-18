@@ -91,6 +91,9 @@ interface Props {
 /**
  * One event: who, what they did and to what, then when, where and from which
  * address, on one row (Audit board). Goes in a `CardContent variant='rows'`.
+ *
+ * Every name in it is isolated (`<bdi>`, or `isolate()` in the detail), so a
+ * name with a direction override can't reverse the words beside it.
  */
 const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
     const { verb, detail } = useMemo(
@@ -121,7 +124,7 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
             <div className='flex min-w-0 flex-1 flex-col'>
                 <p className='flex min-w-0 flex-wrap items-center gap-x-1.5'>
                     <span className='text-foreground font-medium'>
-                        {entry.actor.label}
+                        <bdi>{entry.actor.label}</bdi>
                     </span>
                     <span>{verb}</span>
                     {detail && (
@@ -155,7 +158,7 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                         </TooltipProvider>,
                         subject && (
                             <span key='subject' className='truncate'>
-                                {subject}
+                                <bdi>{subject}</bdi>
                             </span>
                         ),
                         // Every application token acts as System, so the token
@@ -170,7 +173,7 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                                                 aria-hidden
                                             />
                                             <span className='truncate'>
-                                                {entry.token.name}
+                                                <bdi>{entry.token.name}</bdi>
                                             </span>
                                         </span>
                                     </TooltipTrigger>

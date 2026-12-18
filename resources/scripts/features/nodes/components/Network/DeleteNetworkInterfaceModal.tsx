@@ -72,7 +72,7 @@ const DeleteNetworkInterfaceModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {networkInterface?.name}?
+                        Delete <bdi>{networkInterface?.name}</bdi>?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {networkInterface?.isManagedNat

@@ -1,3 +1,4 @@
+import { isolate } from '@/utils/bidi.ts'
 import {
     IconPlayerStop,
     IconPower,
@@ -17,22 +18,22 @@ export const powerConfirmation = (
 ): ConfirmOptions => {
     switch (action) {
         case 'start':
-            return { title: `Start ${name}?`, confirmText: 'Start' }
+            return { title: `Start ${isolate(name)}?`, confirmText: 'Start' }
         case 'restart':
             return {
-                title: `Restart ${name}?`,
+                title: `Restart ${isolate(name)}?`,
                 description: "Anything on it that isn't saved is lost.",
                 confirmText: 'Restart',
             }
         case 'shutdown':
             return {
-                title: `Shut down ${name}?`,
+                title: `Shut down ${isolate(name)}?`,
                 description: "Anything on it that isn't saved is lost.",
                 confirmText: 'Shut down',
             }
         case 'kill':
             return {
-                title: `Kill ${name}?`,
+                title: `Kill ${isolate(name)}?`,
                 description:
                     "Kill cuts the power without shutting down. Anything on it that isn't saved is lost.",
                 confirmText: 'Kill',

@@ -6,6 +6,7 @@ import {
 } from '@/features/account/oauth/api.ts'
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { isolate } from '@/utils/bidi.ts'
 import {
     type Icon,
     IconBrandGithub,
@@ -54,7 +55,7 @@ const OAuthConnectionsCard = () => {
         onSuccess: (_, connection) => {
             mutate(list => list?.filter(c => c.id !== connection.id))
             toast.add({
-                title: `Disconnected ${connection.label}`,
+                title: `Disconnected ${isolate(connection.label)}`,
                 type: 'success',
             })
         },
@@ -75,7 +76,7 @@ const OAuthConnectionsCard = () => {
 
     const handleDisconnect = async (connection: OAuthConnection) => {
         const confirmed = await confirm({
-            title: `Disconnect ${connection.label}?`,
+            title: `Disconnect ${isolate(connection.label)}?`,
             description: 'Check that you can sign in another way first.',
             confirmText: 'Disconnect',
             confirmButton: { variant: 'destructive' },

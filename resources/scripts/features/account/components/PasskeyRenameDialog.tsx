@@ -67,7 +67,7 @@ const PasskeyRenameDialog = () => {
             <ResponsiveDialogContent className={'max-h-[50vh]'}>
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
-                        Rename {passkey?.name}
+                        Rename <bdi>{passkey?.name}</bdi>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 

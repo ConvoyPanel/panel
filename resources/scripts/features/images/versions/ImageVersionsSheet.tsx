@@ -170,10 +170,10 @@ const ImageVersionsSheet = ({
             >
                 <SheetHeader>
                     <SheetTitle className={'truncate'}>
-                        {image.name} versions
+                        <bdi>{image.name}</bdi> versions
                     </SheetTitle>
                     <SheetDescription className={'sr-only'}>
-                        Versions of {image.name}
+                        Versions of <bdi>{image.name}</bdi>
                     </SheetDescription>
                 </SheetHeader>
                 <Form {...form}>

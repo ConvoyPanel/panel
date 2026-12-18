@@ -6,6 +6,7 @@ use App\Enums\Node\Storage\StorageContentType;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ServerPreset;
 use App\Rules\NetworkInterfaceBelongsToNode;
+use App\Rules\NoBidiControls;
 use App\Rules\StorageAllows;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Support\NodeTags;
@@ -21,7 +22,7 @@ class ServerPresetRequest extends BaseApiRequest
             : ServerPreset::getRules();
 
         return [
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'description' => $rules['description'],
             'settings' => $rules['settings'],
 

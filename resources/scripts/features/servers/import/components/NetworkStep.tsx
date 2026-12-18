@@ -10,6 +10,7 @@ import {
     updateNetworkInterface,
 } from '@/features/nodes/network-interfaces/api.ts'
 import { serverQueries } from '@/features/servers/admin/api.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { IconSelector } from '@tabler/icons-react'
 import { ReactNode, useState } from 'react'
@@ -202,7 +203,7 @@ const NetworkStep = ({
                 await attachNode(address.pool!.id, preview.networkInterfaceId!)
                 await changedIpam()
             },
-            `Couldn't attach ${address.pool?.name ?? 'the pool'}`
+            `Couldn't attach ${isolate(address.pool?.name ?? 'the pool')}`
         )
 
     const setRemoved = (ip: string, removed: boolean) =>
@@ -293,7 +294,7 @@ const NetworkStep = ({
                     isBridgeSettled(preview) &&
                     address.pool &&
                     action(
-                        `Attach ${address.pool.name}`,
+                        `Attach ${isolate(address.pool.name)}`,
                         () => attach(address),
                         address.ip
                     )
@@ -303,7 +304,7 @@ const NetworkStep = ({
                     canManageIpam &&
                     address.addressId !== null &&
                     action(
-                        `Release from ${address.holder?.name ?? 'its server'}`,
+                        `Release from ${isolate(address.holder?.name ?? 'its server')}`,
                         () => release(address),
                         address.ip
                     )
@@ -361,7 +362,7 @@ const NetworkStep = ({
                 settled={isAddressSettled(address, decisions)}
                 detail={
                     picked
-                        ? `In ${picked.name}`
+                        ? `In ${isolate(picked.name)}`
                         : describeOpenAddress(address, preview.bridge)
                 }
                 actions={
@@ -401,7 +402,7 @@ const NetworkStep = ({
                             isBridgeSettled(preview)
                                 ? undefined
                                 : preview.bridge
-                                  ? `Not added to ${preview.nodeName}`
+                                  ? `Not added to ${isolate(preview.nodeName)}`
                                   : 'The guest has no net0'
                         }
                         actions={

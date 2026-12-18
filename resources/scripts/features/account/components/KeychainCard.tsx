@@ -9,6 +9,7 @@ import {
 import { SSHKey } from '@/features/account/types.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconKey } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
@@ -171,7 +172,7 @@ const KeychainCard = () => {
             <ConfirmWithAuthDialog
                 subject={keyToRemove}
                 onClose={() => setKeyToRemove(null)}
-                title={`Remove ${removing.current?.name ?? 'SSH key'}?`}
+                title={`Remove ${isolate(removing.current?.name ?? 'SSH key')}?`}
                 description={() =>
                     'Removing this key takes it off this list. Servers it was already added to keep it.'
                 }

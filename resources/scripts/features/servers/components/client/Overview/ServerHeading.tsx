@@ -115,7 +115,7 @@ const ServerHeading = ({
         ),
         hostname && (
             <span key={'hostname'} className={'min-w-0 truncate'}>
-                {hostname}
+                <bdi>{hostname}</bdi>
             </span>
         ),
     ].filter(Boolean)
@@ -124,7 +124,7 @@ const ServerHeading = ({
         <div className={'flex min-w-0 flex-col gap-1.5'}>
             {name ? (
                 <Heading size={'resource'} className={'truncate'}>
-                    {name}
+                    <bdi>{name}</bdi>
                 </Heading>
             ) : (
                 <Skeleton className={'my-1 h-8 w-56'} />

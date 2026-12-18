@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\AddressBlocks\Concerns\ValidatesBlockGeometry;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Rules\NoBidiControls;
 use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
@@ -51,6 +52,7 @@ class StoreAddressBlockRequest extends BaseApiRequest
     public function rules(): array
     {
         $rules = Arr::except(AddressBlock::getRules(), ['address_block_group_id']);
+        $rules['name'][] = new NoBidiControls;
 
         // The block's version is derived from base_ip and never stored, but it stays a required
         // input: it is what the caller *meant* to create, and the rules below reject a base IP or

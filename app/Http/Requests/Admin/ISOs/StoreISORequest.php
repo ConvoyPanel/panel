@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\ISOs;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ISO;
+use App\Rules\NoBidiControls;
 use Illuminate\Validation\Validator;
 
 class StoreISORequest extends BaseApiRequest
@@ -13,8 +14,8 @@ class StoreISORequest extends BaseApiRequest
         $rules = ISO::getRules();
 
         return [
-            'name' => $rules['name'],
-            'file_name' => $rules['file_name'],
+            'name' => [...$rules['name'], new NoBidiControls],
+            'file_name' => [...$rules['file_name'], new NoBidiControls],
             'is_admin_only' => $rules['is_admin_only'],
 
             // A link the operator hosts, or a file they uploaded. Exactly one:

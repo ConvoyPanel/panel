@@ -56,7 +56,7 @@ const ServerName = ({ server }: { server: Server }) => (
             to='/admin/servers/$serverId'
             params={{ serverId: String(server.id) }}
         >
-            {server.name}
+            <bdi>{server.name}</bdi>
         </Link>
     </span>
 )
@@ -78,7 +78,7 @@ const columns: ColumnDef<Server>[] = [
         meta: { skeletonWidth: '6rem' },
         cell: ({ row }) => (
             <span className='text-muted-foreground'>
-                {row.original.hostname}
+                <bdi>{row.original.hostname}</bdi>
             </span>
         ),
     },
@@ -173,7 +173,7 @@ const UserServers = () => {
                             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                                 <ServerName server={server} />
                                 <span className='text-hint text-muted-foreground truncate'>
-                                    {server.hostname}
+                                    <bdi>{server.hostname}</bdi>
                                 </span>
                                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                     <PowerStateBadge

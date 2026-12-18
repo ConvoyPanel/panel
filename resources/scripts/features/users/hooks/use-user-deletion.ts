@@ -1,6 +1,7 @@
 import { useUser as useCurrentUser } from '@/features/auth/api.ts'
 import { deleteUser, userQueries } from '@/features/users/api.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -51,8 +52,8 @@ const useUserDeletion = ({ onDeleted }: Options = {}) => {
             title: isSelf
                 ? 'You are signed in as this account'
                 : owns
-                  ? `${user.name} still owns servers`
-                  : `Delete ${user.name}?`,
+                  ? `${isolate(user.name)} still owns servers`
+                  : `Delete ${isolate(user.name)}?`,
             description: isSelf
                 ? 'An account cannot delete itself. Another administrator can remove it for you.'
                 : owns

@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { IconClock, IconLock } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -132,7 +133,7 @@ const ScheduleTray = ({ serverUuid }: Props) => {
 
     const remove = async (row: ScheduleRow) => {
         const confirmed = await confirm({
-            title: `Delete ${row.name}?`,
+            title: `Delete ${isolate(row.name)}?`,
             description:
                 'Backups it already made stay until you delete them, and still count toward the backup limit.',
             confirmText: 'Delete schedule',

@@ -5,6 +5,7 @@ import {
 } from '@/features/servers/backups/api.ts'
 import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -46,7 +47,7 @@ const useBackupActions = () => {
         mutationFn: (backup: Backup) => restoreBackup(serverUuid, backup.uuid),
         onSuccess: async (_, backup) => {
             toast.add({
-                title: `Restoring from ${backup.name}`,
+                title: `Restoring from ${isolate(backup.name)}`,
                 type: 'success',
             })
             // The server is now restoring, which the layout shows in place of
@@ -94,13 +95,13 @@ const useBackupActions = () => {
         const confirmed = await confirm(
             stopped
                 ? {
-                      title: `Restore ${server.name} from ${backup.name}?`,
+                      title: `Restore ${isolate(server.name)} from ${isolate(backup.name)}?`,
                       description: `Restoring replaces everything on the server's disks with this backup from ${format(backup.createdAt, 'PPp')}. Anything saved since then is lost.`,
                       confirmText: 'Restore',
                       confirmButton: { variant: 'destructive' },
                   }
                 : {
-                      title: `Shut down ${server.name} first`,
+                      title: `Shut down ${isolate(server.name)} first`,
                       description:
                           'A backup can only be restored while the server is stopped.',
                       confirmText: 'Restore',
@@ -119,7 +120,7 @@ const useBackupActions = () => {
         const confirmed = await confirm(
             locked
                 ? {
-                      title: `${backup.name} is locked`,
+                      title: `${isolate(backup.name)} is locked`,
                       description: "A locked backup can't be deleted.",
                       confirmText: 'Delete',
                       cancelText: 'Close',
@@ -127,7 +128,7 @@ const useBackupActions = () => {
                       placement: 'center',
                   }
                 : {
-                      title: `Delete ${backup.name}?`,
+                      title: `Delete ${isolate(backup.name)}?`,
                       description:
                           "Deleting this backup removes its file from the backup storage. This can't be undone.",
                       confirmText: 'Delete',

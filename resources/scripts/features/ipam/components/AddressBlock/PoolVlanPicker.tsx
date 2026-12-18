@@ -1,4 +1,5 @@
 import { NetworkInterface } from '@/types/network-interface.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { useFormContext } from 'react-hook-form'
 
 import {
@@ -38,7 +39,7 @@ const PoolVlanPicker = ({
         ...vlans.map(vlan => ({
             value: String(vlan.tag),
             label: vlan.name
-                ? `VLAN ${vlan.tag} · ${vlan.name}`
+                ? `VLAN ${vlan.tag} · ${isolate(vlan.name)}`
                 : `VLAN ${vlan.tag}`,
         })),
     ]

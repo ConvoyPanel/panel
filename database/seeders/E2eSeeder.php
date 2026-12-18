@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
 use App\Models\AdminRole;
+use App\Models\AuditLog;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ImageUpload;
@@ -44,6 +46,16 @@ class E2eSeeder extends Seeder
     /** Owned by the plain user. Its node isn't a real Proxmox host. */
     public const LIMITS_SERVER = 'E2E Limits';
 
+    /**
+     * Passkey renames the superadmin made, old name to new, for the audit feed spec: one from an
+     * Arabic name, and one from a name with an unclosed right-to-left override in it, which the
+     * panel no longer accepts but an older row can still hold.
+     */
+    public const BIDI_RENAMES = [
+        'مفتاحي' => 'E2E work key',
+        "E2E \u{202E}yek" => 'E2E key 2',
+    ];
+
     public function run(): void
     {
         if (app()->isProduction()) {
@@ -57,6 +69,7 @@ class E2eSeeder extends Seeder
         $this->resetRoles();
         $this->resetImages();
         $this->resetLimitsServer();
+        $this->resetBidiRenames();
 
         $this->command->info('Seeded the e2e accounts and fixtures.');
     }
@@ -166,5 +179,28 @@ class E2eSeeder extends Seeder
 
         // The catalogue is cached by URL; drop it so an edited fixture is read fresh.
         Cache::forget('images.registry.'.sha1((string) config('convoy.registry.url')));
+    }
+
+    private function resetBidiRenames(): void
+    {
+        $admin = User::query()->where('email', self::SUPERADMIN_EMAIL)->firstOrFail();
+
+        AuditLog::query()
+            ->where('event', AuditEvent::ACCOUNT_PASSKEY_RENAMED)
+            ->where('actor_type', $admin->getMorphClass())
+            ->where('actor_id', $admin->id)
+            ->delete();
+
+        // Written directly rather than through Audit::record(), so no webhook hears about them.
+        foreach (self::BIDI_RENAMES as $from => $to) {
+            $entry = new AuditLog([
+                'event' => AuditEvent::ACCOUNT_PASSKEY_RENAMED,
+                'properties' => ['from' => $from, 'to' => $to],
+                'actor_label' => $admin->name,
+            ]);
+            $entry->actor()->associate($admin);
+            $entry->subject()->associate($admin);
+            $entry->save();
+        }
     }
 }

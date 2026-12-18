@@ -4,6 +4,7 @@ import {
 } from '@/features/backup-schedules/cadence.ts'
 import ScheduleMark from '@/features/backup-schedules/components/ScheduleMark.tsx'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { IconChevronRight, IconHexagon, IconLock } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -156,7 +157,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
 
     const remove = async (policy: BackupPolicy) => {
         const confirmed = await confirm({
-            title: `Delete ${policy.name}?`,
+            title: `Delete ${isolate(policy.name)}?`,
             description: `It stops backing up ${servers(policy.serverCount)}. Backups it already made stay until they are deleted.`,
             confirmText: 'Delete policy',
             confirmButton: { variant: 'destructive' },

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin\Webhooks;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Rules\NoBidiControls;
 use App\Support\Webhooks\WebhookEvents;
 use Closure;
 
@@ -15,7 +16,8 @@ class WebhookRequest extends BaseApiRequest
 
         return [
             'url' => [$presence, 'string', 'max:2048', 'url:http,https'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:191'],
+            // Shown as the webhook's name.
+            'description' => ['sometimes', 'nullable', 'string', 'max:191', new NoBidiControls],
             'events' => [$presence, 'array', 'min:1', 'max:200'],
             'events.*' => [
                 'required',

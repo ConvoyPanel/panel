@@ -7,6 +7,7 @@ import ProvisionerFormDialog, {
     type ProvisionerDialogTarget,
 } from '@/features/provisioners/components/ProvisionerFormDialog.tsx'
 import type { Provisioner } from '@/features/provisioners/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -48,7 +49,7 @@ const Provisioners = () => {
 
     const confirmAndDelete = async (provisioner: Provisioner) => {
         const confirmed = await confirm({
-            title: `Delete ${provisioner.name}?`,
+            title: `Delete ${isolate(provisioner.name)}?`,
             description:
                 provisioner.imageCount > 0
                     ? `Deleting this provisioner removes it from ${countOf(provisioner.imageCount, 'image')}. Servers already being built still run it. This can’t be undone.`
@@ -89,7 +90,7 @@ const Provisioners = () => {
                     }
                     onClick={() => edit(provisioner)}
                 >
-                    {provisioner.name}
+                    <bdi>{provisioner.name}</bdi>
                 </button>
             ),
         },

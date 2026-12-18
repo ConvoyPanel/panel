@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Users;
 use App\Http\Requests\BaseApiRequest;
 use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Models\User;
+use App\Rules\NoBidiControls;
 use App\Rules\PasswordPolicy;
 
 class UpdateUserRequest extends BaseApiRequest
@@ -46,7 +47,7 @@ class UpdateUserRequest extends BaseApiRequest
         $rules = User::getRulesForUpdate($user);
 
         return [
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'email' => $rules['email'],
             'external_id' => $rules['external_id'],
             'password' => ['nullable', ...PasswordPolicy::rules()],
