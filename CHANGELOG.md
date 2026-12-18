@@ -7,6 +7,26 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.5
+
+Fixes what the alpha.4 test pass found. An admin with `users.manage` can no longer make or take over a Superadmin,
+the panel checks the Proxmox firewall and turns it on once an admin approves, and migrations work for guests on LVM,
+between members of a cluster and on Proxmox VE 9.3. The panel now has an identity key that Anchor pins, so an install
+on an IP address can manage nodes and later move to a domain without enrolling them again. It's still an alpha: keep
+production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash
+```
+
+To move an earlier alpha install to this release, set `CONVOY_VERSION=6` in `/opt/convoy/.env` and run
+`convoy upgrade`. The `6` tag now follows the newest 6.x alpha or beta, so later ones arrive the same way. Enrolling a
+node now needs Anchor v0.1.0-alpha.4 on it. Nodes already enrolled keep working, and once updated they pin the panel
+key by themselves when a certificate authority issued the panel's certificate. On an install with a self-signed
+certificate, run the `anchor pin-panel-key` command that `convoy panel-key` prints on each node. The upgrade turns off
+"Trust this provider's email addresses" for every single sign-on provider. The panel now needs 4 GB of memory. The
+bundled relay moves to Anchor v0.1.0-alpha.4.
+
 ### Security
 
 - **An admin with `users.manage`, such as the built-in Billing role, could make a Superadmin or take one over.** It
