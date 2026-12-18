@@ -23,6 +23,19 @@ const names = (installations: PanelKeyInstallation[]) => {
     return more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ')
 }
 
+/** How many, and under it which. */
+const Installations = ({ items }: { items: PanelKeyInstallation[] }) =>
+    items.length === 0 ? (
+        'None'
+    ) : (
+        <span className={'flex flex-col items-end'}>
+            <span>{items.length}</span>
+            <span className={'text-hint text-muted-foreground font-normal'}>
+                {names(items)}
+            </span>
+        </span>
+    )
+
 /**
  * The key enrollment commands pin, and which nodes and relays have pinned it.
  * The key is changed with `convoy panel-key` on the panel's host, so there is
@@ -82,33 +95,24 @@ const PanelKeyCard = () => {
                     {onKey.length} of {all.length}
                 </CardDetail>
                 {waiting.length > 0 && (
-                    <CardDetail
-                        label={'Still on the old key'}
-                        valueClassName={'font-normal'}
-                    >
-                        {names(waiting)}
+                    <CardDetail label={'Still on the old key'}>
+                        <Installations items={waiting} />
                     </CardDetail>
                 )}
-                <CardDetail
-                    label={'No key pinned'}
-                    valueClassName={'font-normal'}
-                >
-                    {unpinned.length > 0 ? names(unpinned) : 'None'}
+                <CardDetail label={'No key pinned'}>
+                    <Installations items={unpinned} />
                 </CardDetail>
                 {retired.length > 0 && (
                     <CardDetail
                         label={'On a retired key'}
-                        valueClassName={'text-danger-text font-normal'}
+                        valueClassName={'text-danger-text'}
                     >
-                        {names(retired)}
+                        <Installations items={retired} />
                     </CardDetail>
                 )}
                 {notVerified.length > 0 && (
-                    <CardDetail
-                        label={'Certificate not CA-verified'}
-                        valueClassName={'font-normal'}
-                    >
-                        {names(notVerified)}
+                    <CardDetail label={'Certificate not CA-verified'}>
+                        <Installations items={notVerified} />
                     </CardDetail>
                 )}
             </CardContent>
