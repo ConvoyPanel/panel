@@ -43,20 +43,62 @@ action. Certificates are stored in a volume, so they survive upgrades.
 If you give it an IP address, the panel serves a self-signed certificate and
 browsers will warn on first visit — certificate authorities do not issue for
 bare IPs. The certificate names the address and is kept in the storage volume,
-so it stays the same across upgrades. The enrollment commands for nodes and
-relays carry its SHA-256 fingerprint (`--panel-tls-sha256`), and Anchor trusts
-that one certificate, so an IP install can manage nodes. To check the
-fingerprint on the panel host, run `convoy shell web openssl x509 -noout
--fingerprint -sha256 -in storage/tls/panel.crt`. To move to a domain later, point it at the host, set `APP_DOMAIN` and
-`APP_URL` to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run
-`convoy up`. Nodes enrolled while the panel was on its IP address still trust
-only the old certificate, so run the enrollment command again on each of them
-(the node's Settings → Anchor → Enrollment command).
+so it stays the same across upgrades. Anchor accepts it because the
+[panel key](#the-panel-key) vouches for it, so an IP install can manage nodes.
+Each node shows "Panel certificate not CA-verified" on its page, and Needs
+attention has one entry for all of them.
+
+To move to a domain later, point it at the host, set `APP_DOMAIN` and `APP_URL`
+to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run `convoy up`.
+Nodes don't need to enroll again. While they still call the IP address, the key
+vouches for the domain's certificate. The panel hands them the new address in
+a signed heartbeat reply, they move to it within a few minutes, and the notice
+clears.
 
 To terminate TLS somewhere else instead, set `CONVOY_AUTO_HTTPS=off` and put your
 proxy in front, then set `TRUSTED_PROXIES` to its address (see
 [configuration.md](configuration.md#trusted-proxies)) — otherwise every client
-appears to Convoy as the proxy.
+appears to Convoy as the proxy. If no certificate authority issued the proxy's
+certificate, list its SHA-256 in `ANCHOR_VOUCHED_CERTIFICATES` (see
+[configuration.md](configuration.md#anchor)) so Anchor accepts it.
+
+### The panel key
+
+The panel has an Ed25519 identity key, created on first start in
+`storage/anchor/identity.key`. Every enrollment command pins it
+(`--panel-key sha256:…`), and Anchor checks every reply from the panel against
+it. A reply the key didn't sign, or that was signed for another request or
+more than five minutes ago, counts as no reply. The panel also signs the list
+of certificates it serves, and that list is what Anchor accepts a certificate
+from when no certificate authority issued it for the panel URL.
+
+The installer prints the key's fingerprint at the end, and `convoy panel-key`
+prints it again. On an install whose certificate no CA issued, the page that
+shows an enrollment command came through a certificate warning, so it says to
+compare the command's `--panel-key` with `convoy panel-key` over SSH. Or take
+the command from the panel's host: `convoy enrollment-command <node>` prints a
+node's, `convoy enrollment-command --relay <relay>` a relay's, and
+`convoy enrollment-command --new <name>` a single-use command for a new node,
+good for 15 minutes.
+
+Nodes enrolled before the panel had a key keep working. Anchor 0.1.0-alpha.4
+and later pins the key from a heartbeat reply by itself when its connection to
+the panel is verified. Otherwise the node's page shows the command that pins
+it, `anchor pin-panel-key sha256:…`, to run as root on the node.
+
+#### Rotating the key
+
+`convoy panel-key rotate` creates a new key. New enrollment commands carry it,
+and each node and relay moves to it on its next heartbeat, once it has checked
+that the old key signed the new one over. `convoy panel-key` and Settings →
+Anchor list the ones still on the old key. When there are none,
+`convoy panel-key retire` deletes the old key. With `--force` it retires the
+key anyway and lists the nodes and relays that then have to enroll again.
+
+Rotating doesn't help if the key leaked, because whoever holds it can sign a
+rotation too. Run `convoy panel-key replace --force` instead. It creates a new
+key the old one doesn't vouch for, and every node and relay has to enroll again
+or pin the new key with the command `convoy panel-key` prints.
 
 ## Day-to-day
 
@@ -66,8 +108,10 @@ appears to Convoy as the proxy.
 convoy ps                 status of every container
 convoy logs web           follow the panel's logs
 convoy upgrade            back up, pull new images, restart, verify
-convoy backup             dump the database to /opt/convoy/backups
+convoy backup             dump the database and the panel key to /opt/convoy/backups
 convoy artisan <cmd>      run an Artisan command
+convoy panel-key          show the panel key, or rotate, retire or replace it
+convoy enrollment-command print the command that enrolls a node or relay
 convoy shell [svc] [cmd]  open a shell, or run a command, in a container (default: web)
 convoy horizon            queue worker status
 convoy support            send logs and diagnostics to the Convoy team
@@ -152,7 +196,11 @@ configure.
 It reaches the panel on `http://web:8081`, a listener inside the Compose network
 that is never published on the host. The public site can't serve that role: on
 an IP install its certificate is self-signed, and behind your own proxy it may
-not be reachable from inside the stack at all.
+not be reachable from inside the stack at all. That link never leaves the host,
+so the relay pins the [panel key](#the-panel-key) the first time it sees it, and
+checks every reply against it from then on. A bundled relay enrolled before the
+panel had a key pins it the next time it starts. It needs Anchor 0.1.0-alpha.4,
+which `compose.yml` names.
 
 `convoy upgrade` adds a token to an install that doesn't have one yet. To turn
 the relay off, set `CONVOY_RELAY_TOKEN=` (empty), run `convoy up`, and pick
@@ -182,8 +230,8 @@ and under Needs attention. It doesn't turn the firewall on by itself: Review
 on that notice lists the changes, and Turn on makes them for every node in the
 cluster.
 
-Nodes send the panel a heartbeat every minute, and the reply carries their
-settings. Change a node's addresses or relay from the Connectivity card on its
+Nodes send the panel a heartbeat every minute, and the reply, signed with the
+[panel key](#the-panel-key), carries their settings. Change a node's addresses or relay from the Connectivity card on its
 page; the agent picks the change up on its next heartbeat.
 
 Convoy is a control plane: almost every request spends its time waiting on the
@@ -218,13 +266,28 @@ one, back it up with your provider's tooling.
 
 ## Backups
 
-`convoy backup` writes a gzipped `pg_dump` to `/opt/convoy/backups`. It is
-run automatically before every upgrade. It is *not* run on a schedule — put it
-in cron if you want that:
+`convoy backup` writes a gzipped `pg_dump` to `/opt/convoy/backups`, and next
+to it the [panel key](#the-panel-key) as `convoy-<time>.identity.key` (and
+`convoy-<time>.identity.next.key` during a rotation). It is run automatically
+before every upgrade. It is *not* run on a schedule — put it in cron if you
+want that:
 
 ```
 0 3 * * * /usr/local/bin/convoy backup >/dev/null
 ```
+
+Keep the key files with the dump, and as private: they are readable by root
+alone. A panel restored without its key creates a new one, and every node and
+relay then has to enroll again. To put the key back, run this in
+`/opt/convoy/backups` once the panel is up, with the backup's time in place of
+`<time>`:
+
+```
+convoy shell web sh -c 'umask 077; cat > storage/anchor/identity.key' < convoy-<time>.identity.key
+```
+
+For a backup taken during a rotation, do the same with
+`convoy-<time>.identity.next.key` and `storage/anchor/identity.next.key`.
 
 Volumes hold the database, Redis data, issued certificates and the contents of
 `storage/`. `docker compose down` leaves all of them in place; `down -v` destroys
