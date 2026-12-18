@@ -18,7 +18,6 @@ import {
     updateUserSchema,
 } from '@/features/users/types.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
-import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -49,11 +48,17 @@ interface RoleGrant {
 }
 
 const describeRole = (role: AdminRole) =>
-    role.isSuperadmin
-        ? 'Superadmin includes every admin permission.'
-        : `${isolate(role.name)} includes: ${role.permissions
-              .map(permission => adminPermissionLabels[permission])
-              .join(', ')}.`
+    role.isSuperadmin ? (
+        'Superadmin includes every admin permission.'
+    ) : (
+        <>
+            <bdi>{role.name}</bdi> includes:{' '}
+            {role.permissions
+                .map(permission => adminPermissionLabels[permission])
+                .join(', ')}
+            .
+        </>
+    )
 
 interface Props {
     /** The account being edited, `'new'` for the create flow, `null` when closed. */
