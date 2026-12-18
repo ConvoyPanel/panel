@@ -12,7 +12,7 @@ class AnchorAuthenticate
 
     public function handle(Request $request, \Closure $next): mixed
     {
-        $installation = $this->identity->resolve($request->bearerToken());
+        $installation = $this->identity->resolve($request->bearerToken(), $request->getContent());
 
         if ($installation === null) {
             throw new HttpException(401, 'Invalid Anchor credentials.', null, [

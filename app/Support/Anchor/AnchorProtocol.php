@@ -45,4 +45,10 @@ final class AnchorProtocol
 
     /** Carries Proxmox's reason phrase on a response that came from Proxmox. */
     public const PVE_REASON_HEADER = 'Proxmox-Reason';
+
+    /**
+     * The audience of the token an installation signs each heartbeat with, so
+     * the token is good for nothing else.
+     */
+    public const HEARTBEAT_AUDIENCE = 'anchor.heartbeat';
 }

@@ -7,6 +7,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Changed
+
+- **Anchor heartbeats can be signed instead of carrying the secret.** The panel accepts a heartbeat token signed with
+  the installation's secret, for the `anchor.heartbeat` audience and the request's body, as current Anchor builds send.
+  The `<uuid>.<secret>` bearer older builds send is still accepted.
+
+### Fixed
+
+- **A malformed Anchor bearer got a 500.** A heartbeat whose bearer named something other than a UUID failed with a
+  database error instead of a 401.
+
 ## v6.0.0-alpha.4
 
 Adds single sign-on setup in the panel, user suspension, presets that place servers by node tag, storage and vCPU
