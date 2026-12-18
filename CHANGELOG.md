@@ -189,6 +189,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Add setting in an image's hardware added nothing.** It now adds the setting's row, which stays until you remove
   it, and offers a numbered setting at its next free number, such as `serial1`.
 
+### Security
+
+- **Laravel 13.48, Guzzle 7.19.1 and Symfony 8.2.2.** They close the 42 advisories `composer audit` reported for
+  alpha.3: 6 in Laravel, 2 in Guzzle and 34 in seven Symfony components, from Symfony's 16 December security release.
+  The high-rated Guzzle one only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.
+
 ## v6.0.0-alpha.3
 
 Fixes for what alpha.2 users reported and what testing turned up after it: servers built from an image get a network
