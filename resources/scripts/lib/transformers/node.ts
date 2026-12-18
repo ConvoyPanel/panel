@@ -21,6 +21,8 @@ export const mapConnectionErrorType = (
             return ConnectionErrorType.DnsError
         case 'token_invalid':
             return ConnectionErrorType.TokenInvalid
+        case 'anchor_token_rejected':
+            return ConnectionErrorType.AnchorTokenRejected
         case 'token_missing_permissions':
             return ConnectionErrorType.TokenMissingPermissions
         case 'agent_unavailable':

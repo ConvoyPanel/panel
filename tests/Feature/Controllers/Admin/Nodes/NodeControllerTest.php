@@ -134,6 +134,8 @@ it('reports why live node status could not be read', function () {
 });
 
 it('classifies a rejected token separately from an unreachable host', function () {
+    // No Proxmox-Reason header, so this didn't come from Proxmox through Anchor
+    // and the message decides.
     Http::fake([
         '*/api2/json/nodes/*/status' => Http::response(
             ['data' => null, 'errors' => ['authentication failure: no such token']],
@@ -148,7 +150,7 @@ it('classifies a rejected token separately from an unreachable host', function (
     $response->assertStatus(503)->assertJsonPath('code', 'token_invalid');
 });
 
-it('classifies any 401 Proxmox sends through Anchor as a rejected token', function () {
+it('classifies any 401 Proxmox sends through Anchor as Anchor\'s token rejected', function () {
     Http::fake([
         '*/api2/json/nodes/*/status' => Http::response(
             ['data' => null],
@@ -160,7 +162,7 @@ it('classifies any 401 Proxmox sends through Anchor as a rejected token', functi
     $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/status")
         ->assertStatus(503)
-        ->assertJsonPath('code', 'token_invalid');
+        ->assertJsonPath('code', 'anchor_token_rejected');
 
     // The connection test on the settings page says the same.
     $this->actingAs($this->user)
@@ -170,7 +172,7 @@ it('classifies any 401 Proxmox sends through Anchor as a rejected token', functi
             'should_verify_tls' => false,
         ])
         ->assertJsonPath('data.success', false)
-        ->assertJsonPath('data.errorCode', 'token_invalid');
+        ->assertJsonPath('data.errorCode', 'anchor_token_rejected');
 });
 
 it('tests an edited address on an unsaved copy of the node, through its agent', function () {

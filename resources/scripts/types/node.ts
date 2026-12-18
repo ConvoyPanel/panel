@@ -84,6 +84,7 @@ export enum ConnectionErrorType {
     Timeout = 'TIMEOUT',
     DnsError = 'DNS_ERROR',
     TokenInvalid = 'INVALID_TOKEN',
+    AnchorTokenRejected = 'ANCHOR_TOKEN_REJECTED',
     TokenMissingPermissions = 'TOKEN_MISSING_PERMISSIONS',
     AgentUnavailable = 'AGENT_UNAVAILABLE',
     ProxmoxUnreachable = 'PROXMOX_UNREACHABLE',

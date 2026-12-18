@@ -14,10 +14,20 @@ enum ConnectionErrorCode: string
     case TIMEOUT = 'timeout';
     case DNS_ERROR = 'dns_error';
     /**
-     * Proxmox refused the API token Anchor holds. Joining a cluster does
-     * this: the cluster's `token.cfg` replaces the node's own.
+     * The error message has Proxmox's words for an API token it doesn't know
+     * ("no such token", "invalid token value"). Proxmox gives them with a
+     * 401, which through Anchor is {@see self::ANCHOR_TOKEN_REJECTED} before
+     * the message is read, so this only matches a message that arrived
+     * without Anchor's reason header.
      */
     case TOKEN_INVALID = 'token_invalid';
+    /**
+     * Proxmox answered a call Anchor forwarded with a 401: it no longer
+     * accepts the API token Anchor uses. Joining a cluster does this, since
+     * the cluster's `token.cfg` replaces the node's own. Running the
+     * enrollment command again gives Anchor a new token.
+     */
+    case ANCHOR_TOKEN_REJECTED = 'anchor_token_rejected';
     case TOKEN_MISSING_PERMISSIONS = 'token_missing_permissions';
     /** The node has no agent the panel can reach its API through, or one that cannot carry the calls. */
     case AGENT_UNAVAILABLE = 'agent_unavailable';
@@ -58,7 +68,7 @@ enum ConnectionErrorCode: string
 
     /**
      * Classify a failed call. A 401 that Proxmox itself sent, which Anchor
-     * marks with the reason header, always means the token: its wording
+     * marks with the reason header, always means Anchor's token: its wording
      * changes between Proxmox releases, and after a node joins a cluster it
      * matched none of the needles below.
      */
@@ -67,7 +77,7 @@ enum ConnectionErrorCode: string
         if ($exception instanceof RequestException
             && $exception->response->status() === 401
             && $exception->response->header(AnchorProtocol::PVE_REASON_HEADER) !== '') {
-            return self::TOKEN_INVALID;
+            return self::ANCHOR_TOKEN_REJECTED;
         }
 
         return self::classify($exception->getMessage());

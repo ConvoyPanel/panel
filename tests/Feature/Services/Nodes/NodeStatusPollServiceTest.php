@@ -187,7 +187,7 @@ it('records why an unreachable node failed', function () {
         ->and($this->node->status_message)->toContain('SSL certificate problem');
 });
 
-it('files a 401 from Proxmox through Anchor under the token, whatever it says', function () {
+it('files a 401 from Proxmox through Anchor under Anchor\'s token, whatever it says', function (string $reason) {
     // After a node joins a cluster, the cluster's token.cfg replaces its own and
     // Proxmox answers every call Anchor forwards with a 401. The wording didn't
     // match anything the panel knew, so the node page said it didn't recognise
@@ -195,13 +195,17 @@ it('files a 401 from Proxmox through Anchor under the token, whatever it says', 
     Http::fake(['*/api2/json/cluster/resources' => Http::response(
         ['data' => null],
         401,
-        ['Proxmox-Reason' => 'authentication failure'],
+        ['Proxmox-Reason' => $reason],
     )]);
 
     expect($this->service->handle($this->node))->toBe(NodeStatus::UNREACHABLE);
 
-    expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::TOKEN_INVALID);
-});
+    expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::ANCHOR_TOKEN_REJECTED);
+})->with([
+    'authentication failure',
+    // The words the message is classified by still mean Anchor's token here.
+    "no such token 'convoy' for user 'convoy@pve'",
+]);
 
 it('leaves a 401 from Anchor itself under the agent', function () {
     // Anchor refusing the panel's own token is an enrollment problem with the
