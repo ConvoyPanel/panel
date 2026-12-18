@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin\Servers;
 
+use App\Enums\Server\MigrationTransport;
 use App\Http\Requests\BaseApiRequest;
+use Illuminate\Validation\Rule;
 
 class MigrateServerRequest extends BaseApiRequest
 {
@@ -17,6 +19,11 @@ class MigrateServerRequest extends BaseApiRequest
              * disposition, so this is an acknowledgement rather than a choice.
              */
             'acknowledge_address_change' => 'sometimes|boolean',
+            /*
+             * `cluster` (`qm migrate`) or `anchor`. Left out, a member of the
+             * server's cluster gets `qm migrate` and any other node Anchor.
+             */
+            'transport' => ['sometimes', 'nullable', Rule::enum(MigrationTransport::class)],
         ];
     }
 }

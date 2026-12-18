@@ -5,10 +5,10 @@ namespace App\Enums\Server;
 /**
  * How a guest actually gets from one node to the other.
  *
- * Derived from where the two nodes sit, never chosen by the operator: the
- * panel knows whether the destination is a member of the source's cluster, and
- * that fact settles the question. Surfacing it is still worth doing, because
- * the two transports cost very different things.
+ * Where the two nodes sit decides what is possible: `qm migrate` only reaches
+ * members of the source's cluster, and Anchor reaches any node that runs a
+ * capable one. Between members both are offered and the operator picks,
+ * because the two cost very different things.
  */
 enum MigrationTransport: string
 {
@@ -23,7 +23,9 @@ enum MigrationTransport: string
      * on the destination, driven over Anchor. Offline for the whole transfer:
      * there is no supported live migration between separate clusters, and the
      * two candidates are refused for the reasons recorded in
-     * docs/migration-anchor-contract.md.
+     * docs/migration-anchor-contract.md. Between members of one cluster it is
+     * the way around a `qm migrate` that Proxmox refuses, and the copy gets a
+     * new VMID because the source still holds the old one.
      */
     case Anchor = 'anchor';
 }

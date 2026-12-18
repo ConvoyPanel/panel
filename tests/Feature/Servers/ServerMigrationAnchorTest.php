@@ -35,6 +35,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -267,15 +268,177 @@ it('picks the Anchor transport for a node outside the cluster, and says what it 
         ->and($candidate->estimatedTransferBytes)->toBe(34359738368);
 });
 
-it('keeps using qm migrate for a node inside the cluster', function () {
+/**
+ * Put pve2 in pve1's cluster, the way the panel records one: a single storage
+ * row per name for the whole cluster, linked to both members.
+ */
+function joinSourceCluster(object $test): void
+{
+    $test->target->forceFill(['cluster_id' => $test->sourceCluster->id])->save();
+    $test->target->storages()->detach($test->destinationStorage);
+    $test->target->storages()->attach($test->sourceStorage);
+}
+
+it('offers a member qm migrate first and the Anchor transport as well', function () {
     fakeAnchorMigration();
-    $this->target->forceFill(['cluster_id' => $this->sourceCluster->id])->save();
+    joinSourceCluster($this);
+
+    $plan = $this->service->plan($this->server->fresh());
+
+    expect($plan->candidates)->toHaveCount(2)
+        ->and($plan->candidates[0]->nodeId)->toBe($this->target->id)
+        ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Cluster)
+        ->and($plan->candidates[0]->estimatedTransferBytes)->toBeNull()
+        ->and($plan->candidates[1]->nodeId)->toBe($this->target->id)
+        ->and($plan->candidates[1]->transport)->toBe(MigrationTransport::Anchor)
+        ->and($plan->candidates[1]->disposition)->toBe(MigrationDisposition::Preserve)
+        ->and($plan->candidates[1]->estimatedTransferBytes)->toBe(34359738368);
+});
+
+it('offers a member only qm migrate when Anchor cannot copy the guest', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+    $this->target->forceFill(['agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     $plan = $this->service->plan($this->server->fresh());
 
     expect($plan->candidates)->toHaveCount(1)
-        ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Cluster)
-        ->and($plan->candidates[0]->estimatedTransferBytes)->toBeNull();
+        ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Cluster);
+});
+
+it('keeps using qm migrate for a member by default', function () {
+    // Only the chain's shape is in question here, not `qm migrate` itself.
+    Bus::fake();
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+
+    $deployment = $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
+
+    expect($deployment->steps()->orderBy('sequence')->pluck('name')->all())->toBe(['migrate-vm', 'rebind-network'])
+        ->and(ServerMigrationTransfer::count())->toBe(0);
+});
+
+it('copies the guest between members with Anchor when the operator picks it', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, MigrationTransport::Anchor);
+
+    // The same order as between clusters.
+    expect(anchorCallSequence())->toBe([
+        'export',
+        'export-status',
+        'install',
+        'install-status',
+        'verify-destination',
+        'read-source-config',
+        'discard',
+        'destroy-source',
+    ]);
+
+    // /etc/pve is shared, but each node has its own Anchor: the export goes to
+    // the one holding the guest and the install to the destination's.
+    $export = collect(Http::recorded())->first(fn (array $pair) => str_contains($pair[0]->url(), '/templates/exports'))[0];
+    $install = installRequest();
+
+    expect($export->url())->toStartWith($this->source->agent_public_url)
+        ->and(tokenClaims($export->header('Authorization')[0])['aud'])->toBe($this->source->agent_uuid)
+        ->and($install->url())->toStartWith($this->target->agent_public_url)
+        ->and(tokenClaims($install->header('Authorization')[0])['aud'])->toBe($this->target->agent_uuid);
+
+    // VMIDs are cluster-wide and the source still holds 150 while the copy is
+    // made, so the copy gets the next free one. Asking Proxmox whether 150 is
+    // free would only say no.
+    expect(tokenClaims($install->header('Authorization')[0])['template'])
+        ->vmid->toBe(900)
+        ->storage->toBe('local-lvm');
+
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'cluster/nextid') && str_contains($request->url(), 'vmid=150'));
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        // One storage row per name in a cluster: the server stays on it.
+        ->storage_id->toBe($this->sourceStorage->id)
+        ->network_interface_id->toBe($this->targetBridge->id)
+        ->lifecycle->toBe(ServerLifecycle::READY);
+});
+
+it('gives the copy a VMID no server in the cluster holds', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+
+    // Another server on the destination already has the VMID Proxmox would
+    // hand out next.
+    Server::factory()->create(['node_id' => $this->target->id, 'vmid' => 900, 'storage_id' => $this->sourceStorage->id]);
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, MigrationTransport::Anchor);
+
+    expect(ServerMigrationTransfer::firstOrFail())
+        ->source_vmid->toBe(150)
+        ->destination_vmid->toBe(901)
+        ->and($this->server->fresh()->vmid)->toBe(901);
+});
+
+it('copies the guest with Anchor when Proxmox refuses to migrate it to the member', function () {
+    fakeAnchorMigration(['*/qemu/*/migrate*' => Http::response(migratePreconditions([
+        'allowed_nodes' => [],
+        'not_allowed_nodes' => ['pve2' => ['unavailable_storages' => ['local-lvm']]],
+    ]), 200)]);
+    joinSourceCluster($this);
+
+    $plan = $this->service->plan($this->server->fresh());
+
+    expect($plan->candidates[0])
+        ->transport->toBe(MigrationTransport::Cluster)
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->and($plan->candidates[1])
+        ->transport->toBe(MigrationTransport::Anchor)
+        ->disposition->toBe(MigrationDisposition::Preserve);
+
+    // Named or not at all: without it a member gets `qm migrate`, and an
+    // offline copy under a new VMID isn't something to fall into unasked.
+    expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
+        ->toThrow(MigrationRefusedException::class, 'local-lvm');
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, MigrationTransport::Anchor);
+
+    expect(anchorCallSequence())->toContain('destroy-source')
+        ->and($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900);
+});
+
+it('refuses qm migrate to a node outside the cluster', function () {
+    fakeAnchorMigration();
+
+    expect(fn () => $this->action->execute($this->server, $this->target, false, MigrationTransport::Cluster))
+        ->toThrow(MigrationRefusedException::class, "pve2 isn't in this server's cluster");
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+        ->and(anchorCallSequence())->toBe([]);
+});
+
+it('takes the transport over the admin API', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->getJson("/api/admin/servers/{$this->server->uuid}/migration/{$this->target->id}?transport=anchor")
+        ->assertOk()
+        ->assertJsonPath('data.candidate.transport', 'anchor');
+
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id, 'transport' => 'teleport'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('transport');
+
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id, 'transport' => 'anchor'])
+        ->assertCreated();
+
+    expect($this->server->fresh())->node_id->toBe($this->target->id)->vmid->toBe(900);
 });
 
 it('runs export, install, verify and only then destroys the source', function () {
@@ -575,7 +738,7 @@ it('refuses before touching anything when the target has no Anchor', function ()
     $candidate = $this->service->plan($this->server->fresh())->candidates[0];
 
     expect($candidate->disposition)->toBe(MigrationDisposition::Blocked)
-        ->and($candidate->blockedReason)->toContain('Anchor is not installed');
+        ->and($candidate->blockedReason)->toContain("Anchor isn't installed on pve2.");
 
     expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
         ->toThrow(MigrationRefusedException::class);

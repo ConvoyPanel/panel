@@ -9,6 +9,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Migrate a server to another member of its cluster with Anchor.** When Anchor on both nodes can do it, the Migrate
+  dialog lists a member twice: Proxmox migration and Anchor copy. The Anchor copy stops the server for the whole copy
+  and gives it a new VMID, and it works when Proxmox refuses to migrate the guest. Proxmox migration stays the
+  default. Also `transport` (`cluster` or `anchor`) on `POST /servers/{server}/migration`.
 - **Edit an ISO.** ISOs has Edit for the name, the file name and, for a linked ISO, its URL and SHA-256. Nodes keep
   the copy they have under the file name, so a new checksum needs a new file name and is refused without one.
 - **Order image groups and images.** Each has a sort order; lower comes first and ties sort by name, so existing

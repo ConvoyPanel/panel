@@ -252,7 +252,7 @@ Route::prefix('/servers')->group(function () {
             });
 
             /*
-             * Moving a server to another member of its cluster. The two reads
+             * Moving a server to another node. The two reads
              * draw and resolve the choice; the POST commits it. See
              * App\Http\Controllers\Admin\ServerMigrationController.
              */

@@ -21,7 +21,7 @@ class MigrationPlanData extends Data
          * @var array<int, string>
          */
         public readonly array $localResources,
-        /** @var array<int, MigrationCandidateData> */
+        /** @var array<int, MigrationCandidateData> one per node and transport */
         public readonly array $candidates,
         /**
          * Why there are no candidates at all, when there are none. A standalone

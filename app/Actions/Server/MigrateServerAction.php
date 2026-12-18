@@ -60,7 +60,8 @@ use function now;
  * it back the way it was found.
  *
  * A destination outside the source's cluster takes the Anchor transport
- * instead, which is a longer chain around the same rule. Its ordering is fixed
+ * instead, and so does a member when the operator picks it, which is a longer
+ * chain around the same rule. Its ordering is fixed
  * by docs/migration-anchor-contract.md and the invariant is one sentence: the
  * source guest is not destroyed until the destination guest is verified. Every
  * step before that is undone by restarting a guest nobody touched, which is
@@ -80,11 +81,13 @@ class MigrateServerAction
     ) {}
 
     /**
+     * @param  ?MigrationTransport  $transport  the operator's pick; null takes the default for that node
+     *
      * @throws MigrationRefusedException
      */
-    public function execute(Server $server, Node $target, bool $acknowledged): Deployment
+    public function execute(Server $server, Node $target, bool $acknowledged, ?MigrationTransport $transport = null): Deployment
     {
-        [$candidate, $interface, $wasRunning] = $this->migration->resolve($server, $target);
+        [$candidate, $interface, $wasRunning] = $this->migration->resolve($server, $target, $transport);
 
         if ($candidate->disposition === MigrationDisposition::Blocked) {
             throw new MigrationRefusedException(
@@ -225,6 +228,10 @@ class MigrateServerAction
      * written down somewhere keeps it, and a renumbering nobody asked for is a
      * small betrayal of that.
      *
+     * Inside one cluster the VMID can never be kept. VMIDs are cluster-wide,
+     * and the source still holds the guest's own until the copy is verified,
+     * so the copy gets the next free VMID in the cluster's scope.
+     *
      * @return array{int, Storage}
      *
      * @throws MigrationRefusedException
@@ -242,7 +249,8 @@ class MigrateServerAction
         }
 
         try {
-            $keepsVmid = Server::isUniqueVmId($target, $server->vmid)
+            $keepsVmid = ! $this->migration->sharesCluster($server->node, $target)
+                && Server::isUniqueVmId($target, $server->vmid)
                 && $this->allocation->setNode($target)->isVMIDAvailable($server->vmid);
 
             $vmid = $keepsVmid ? $server->vmid : $this->creation->generateUniqueVmId($target);

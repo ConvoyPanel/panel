@@ -7,6 +7,7 @@ use App\Data\Server\Deployments\DeploymentData;
 use App\Data\Server\Migration\MigrationPlanData;
 use App\Data\Server\Migration\MigrationPreviewData;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\MigrationTransport;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Facades\Audit;
@@ -14,10 +15,12 @@ use App\Http\Requests\Admin\Servers\MigrateServerRequest;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Servers\ServerMigrationService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
- * Moving a server to another member of its cluster.
+ * Moving a server to another node.
  *
  * Read before write, deliberately: `index` draws the picker, `show` resolves
  * one destination down to the addresses the operator will actually see, and
@@ -32,7 +35,7 @@ class ServerMigrationController
         private MigrateServerAction $action,
     ) {}
 
-    /** Every member of the cluster, with the verdict for sending this server to it. */
+    /** Every other node, with the verdict for sending this server to it, per transport. */
     public function index(Server $server): MigrationPlanData
     {
         $this->refuseWhileBusy($server);
@@ -40,12 +43,23 @@ class ServerMigrationController
         return $this->migration->plan($server);
     }
 
-    /** One destination, down to the addresses it keeps, loses and gains. */
-    public function show(Server $server, int $destination): MigrationPreviewData
+    /**
+     * One destination, down to the addresses it keeps, loses and gains.
+     * `?transport=` picks the row of a member that has two.
+     */
+    public function show(Request $request, Server $server, int $destination): MigrationPreviewData
     {
         $this->refuseWhileBusy($server);
 
-        return $this->migration->preview($server, Node::findOrFail($destination));
+        $validated = $request->validate([
+            'transport' => ['sometimes', 'nullable', Rule::enum(MigrationTransport::class)],
+        ]);
+
+        return $this->migration->preview(
+            $server,
+            Node::findOrFail($destination),
+            MigrationTransport::tryFrom((string) ($validated['transport'] ?? '')),
+        );
     }
 
     /**
@@ -61,6 +75,7 @@ class ServerMigrationController
             $server,
             $target,
             (bool) $request->validated('acknowledge_address_change', false),
+            MigrationTransport::tryFrom((string) $request->validated('transport', '')),
         );
 
         Audit::record(

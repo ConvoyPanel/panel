@@ -55,10 +55,15 @@ const getMigrationPlan = async (uuid: string): Promise<MigrationPlan> =>
 
 const getMigrationPreview = async (
     uuid: string,
-    nodeId: number
+    nodeId: number,
+    transport: MigrationTransport
 ): Promise<MigrationPreview> =>
     toPreview(
-        (await apiFetch<DataResponse<any>>(previewRoute([uuid, nodeId]))).data
+        (
+            await apiFetch<DataResponse<any>>(
+                previewRoute([uuid, nodeId], { query: { transport } })
+            )
+        ).data
     )
 
 export const migrationQueries = {
@@ -73,16 +78,21 @@ export const migrationQueries = {
             // dialog telling somebody something that is no longer true.
             staleTime: 0,
         }),
-    preview: (uuid: string | null | undefined, nodeId: number | null) =>
+    preview: (
+        uuid: string | null | undefined,
+        nodeId: number | null,
+        transport: MigrationTransport | null
+    ) =>
         queryOptions({
             queryKey: [
                 ...migrationQueries.all(),
                 'preview',
                 uuid,
                 nodeId,
+                transport,
             ] as const,
-            queryFn: () => getMigrationPreview(uuid!, nodeId!),
-            enabled: !!uuid && nodeId != null,
+            queryFn: () => getMigrationPreview(uuid!, nodeId!, transport!),
+            enabled: !!uuid && nodeId != null && transport != null,
             staleTime: 0,
         }),
 }
@@ -92,17 +102,26 @@ export const useMigrationPlan = (uuid: string | null | undefined) =>
 
 export const useMigrationPreview = (
     uuid: string | null | undefined,
-    nodeId: number | null
-) => useQuery(migrationQueries.preview(uuid, nodeId))
+    nodeId: number | null,
+    transport: MigrationTransport | null
+) => useQuery(migrationQueries.preview(uuid, nodeId, transport))
+
+/**
+ * A member of the server's cluster can be listed twice, once per transport, so
+ * a row is picked by node and transport together.
+ */
+export const candidateKey = (candidate: MigrationCandidate): string =>
+    `${candidate.nodeId}:${candidate.transport}`
 
 export const migrateServer = async (
     uuid: string,
-    nodeId: number,
+    candidate: MigrationCandidate,
     acknowledgeAddressChange: boolean
 ): Promise<void> => {
     await apiFetch(migrateRoute(uuid), {
         body: {
-            node_id: nodeId,
+            node_id: candidate.nodeId,
+            transport: candidate.transport,
             acknowledge_address_change: acknowledgeAddressChange,
         },
     })
