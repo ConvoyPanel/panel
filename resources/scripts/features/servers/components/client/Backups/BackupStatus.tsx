@@ -48,7 +48,7 @@ const BackupStatus = ({ backup }: { backup: Backup }) => {
                         <LinearProgressBar
                             value={backup.progress}
                             aria-label='Backup progress'
-                            className='w-24 shrink-0'
+                            className='w-24 min-w-8 shrink'
                         />
                         <span className='text-muted-foreground tabular-nums'>
                             {backup.progress}%

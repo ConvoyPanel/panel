@@ -7,7 +7,7 @@ import { format, isThisYear, isToday, isYesterday } from 'date-fns'
 import { type ReactNode, createContext, useContext } from 'react'
 
 import { DataTable } from '@/components/ui/DataTable'
-import { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 
 const formatBytes = (bytes: number) => {
     const { value, unit } = byteSize(bytes, { units: 'iec', precision: 1 })
@@ -26,6 +26,31 @@ const formatCreated = (date: Date) => {
     return format(date, 'MMM d, yyyy')
 }
 
+const BackupName = ({ backup }: { backup: Backup }) => (
+    <span className='flex min-w-0 items-center gap-2'>
+        <span className='text-foreground truncate font-medium'>
+            {backup.name}
+        </span>
+        {backup.isLocked && (
+            <span title='Locked' className='text-faint flex shrink-0'>
+                <IconLock className='size-3.5' aria-hidden />
+                <span className='sr-only'>Locked</span>
+            </span>
+        )}
+    </span>
+)
+
+// A deleted schedule's backups keep their place but lose its name.
+const scheduleLabel = (backup: Backup) =>
+    backup.trigger === 'manual'
+        ? 'Manual'
+        : (backup.scheduleName ??
+          (backup.trigger === 'policy' ? 'Removed policy' : 'Removed schedule'))
+
+// A failed or unfinished backup has no file to measure.
+const hasFile = (backup: Backup) =>
+    backup.errorCode === null && backup.completedAt !== null
+
 // The board's columns plus each cell's 16px of padding, summing to the tray's
 // 1120px so they land where the board puts them (Server backups board). With a
 // row menu, Created gives up the menu's 40px.
@@ -35,19 +60,7 @@ const columns: ColumnDef<Backup>[] = [
         header: 'Name',
         size: 300,
         meta: { skeletonWidth: '8rem' },
-        cell: ({ row }) => (
-            <span className='flex min-w-0 items-center gap-2'>
-                <span className='text-foreground truncate font-medium'>
-                    {row.original.name}
-                </span>
-                {row.original.isLocked && (
-                    <span title='Locked' className='text-faint flex shrink-0'>
-                        <IconLock className='size-3.5' aria-hidden />
-                        <span className='sr-only'>Locked</span>
-                    </span>
-                )}
-            </span>
-        ),
+        cell: ({ row }) => <BackupName backup={row.original} />,
     },
     {
         id: 'status',
@@ -61,16 +74,12 @@ const columns: ColumnDef<Backup>[] = [
         header: 'Schedule',
         size: 155,
         meta: { skeletonWidth: '4rem' },
-        // A deleted schedule's backups keep their place but lose its name.
         cell: ({ row }) =>
             row.original.trigger === 'manual' ? (
                 <span className='text-faint whitespace-nowrap'>Manual</span>
             ) : (
                 <span className='text-muted-foreground block truncate whitespace-nowrap'>
-                    {row.original.scheduleName ??
-                        (row.original.trigger === 'policy'
-                            ? 'Removed policy'
-                            : 'Removed schedule')}
+                    {scheduleLabel(row.original)}
                 </span>
             ),
     },
@@ -79,9 +88,8 @@ const columns: ColumnDef<Backup>[] = [
         header: 'Size',
         size: 116,
         meta: { skeletonWidth: '3rem' },
-        // A failed or unfinished backup has no file to measure.
         cell: ({ row }) =>
-            row.original.errorCode === null && row.original.completedAt ? (
+            hasFile(row.original) ? (
                 <span className='text-muted-foreground whitespace-nowrap tabular-nums'>
                     {formatBytes(row.original.size)}
                 </span>
@@ -134,6 +142,35 @@ const columnsWithActions: ColumnDef<Backup>[] = [
     actionsColumn<Backup>(({ row }) => <RowActions backup={row.original} />),
 ]
 
+/** One backup on a phone: name, status, then schedule, size and date. */
+const MobileRow = ({ backup }: { backup: Backup }) => {
+    const actions = useContext(RowActionsContext)?.(backup)
+
+    return (
+        <div role='listitem' className='flex items-center gap-3 py-3 pr-2 pl-4'>
+            <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                <BackupName backup={backup} />
+                <BackupStatus backup={backup} />
+                <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <span>{scheduleLabel(backup)}</span>
+                    {hasFile(backup) && (
+                        <span className='tabular-nums'>
+                            {formatBytes(backup.size)}
+                        </span>
+                    )}
+                    <time
+                        dateTime={backup.createdAt.toISOString()}
+                        className='tabular-nums'
+                    >
+                        {formatCreated(backup.createdAt)}
+                    </time>
+                </span>
+            </div>
+            {actions && <Actions>{actions}</Actions>}
+        </div>
+    )
+}
+
 /**
  * The server's backups as a tray: labels, rows, paging in the footer
  * (Backups board).
@@ -161,6 +198,7 @@ const BackupTable = ({
             isError={isError}
             onRetry={onRetry}
             emptyState={emptyState}
+            mobileRow={row => <MobileRow backup={row.original} />}
         />
     </RowActionsContext.Provider>
 )
