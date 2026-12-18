@@ -9,6 +9,9 @@ use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\CommitServerMigrationJob;
+use App\Jobs\Server\MigrateVmJob;
+use App\Jobs\Server\SendPowerCommandJob;
+use App\Jobs\Server\StopVmJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -19,6 +22,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Servers\ServerNetworkService;
+use Illuminate\Queue\CallQueuedClosure;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 
@@ -135,6 +139,16 @@ it('stops and restarts a running guest whose addresses cannot follow', function 
 
     expect($deployment->steps()->pluck('name')->all())
         ->toBe(['stop-vm', 'migrate-vm', 'rebind-network', 'start-vm']);
+
+    // Shut down rather than killed: the guest's disks are what moves.
+    Bus::assertChained([
+        CallQueuedClosure::class,
+        fn (StopVmJob $job) => $job->graceful,
+        MigrateVmJob::class,
+        CommitServerMigrationJob::class,
+        SendPowerCommandJob::class,
+        CallQueuedClosure::class,
+    ]);
 });
 
 it('commits the rebind only once the guest has landed', function () {

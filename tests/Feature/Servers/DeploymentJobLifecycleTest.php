@@ -1,8 +1,10 @@
 <?php
 
+use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\DeleteVmJob;
@@ -12,12 +14,14 @@ use App\Models\Deployment;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Services\Images\ImageResidencyService;
+use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\ServerBuildService;
 use App\Services\Servers\VmidAllocator;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Contracts\Queue\Job;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -110,13 +114,24 @@ it('starts the import once, then resumes polling the same task to completion', f
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('kills the guest once, then completes when it reports stopped', function () {
-    [$step] = makeStepFor('stop-vm');
+/** The stop task, still running unless an exit status is given. */
+function stopTask(?string $exitStatus = null): ProxmoxActivityClient
+{
+    $activity = Mockery::mock(ProxmoxActivityClient::class);
+    $activity->shouldReceive('setServer')->andReturnSelf();
+    $activity->shouldReceive('getStatus')->andReturn(TaskData::fromRaw(taskStatusFixture([
+        'type' => 'qmshutdown',
+        'status' => $exitStatus === null ? 'running' : 'stopped',
+        'endtime' => $exitStatus === null ? null : 1700000001,
+        'exitstatus' => $exitStatus,
+    ])['data']));
 
-    $power = Mockery::mock(ProxmoxPowerClient::class);
-    $power->shouldReceive('setServer')->andReturnSelf();
-    $power->shouldReceive('send')->once()->andReturn('UPID:stop'); // exactly one KILL
+    return $activity;
+}
 
+/** The guest running for the first read and stopped after. */
+function stoppingGuest(): ProxmoxServerClient
+{
     $client = Mockery::mock(ProxmoxServerClient::class);
     $client->shouldReceive('setServer')->andReturnSelf();
     $client->shouldReceive('getState')->andReturn(
@@ -124,14 +139,90 @@ it('kills the guest once, then completes when it reports stopped', function () {
         new ServerStateData(PowerState::STOPPED, 0.0, 0, 0, 0),
     );
 
+    return $client;
+}
+
+it('kills the guest once, then completes when it reports stopped', function () {
+    [$step] = makeStepFor('stop-vm');
+
+    $power = Mockery::mock(ProxmoxPowerClient::class);
+    $power->shouldReceive('setServer')->andReturnSelf();
+    $power->shouldReceive('send')->once()->with(PowerCommand::KILL)->andReturn('UPID:stop'); // exactly one KILL
+    $power->shouldNotReceive('shutDownOrKill');
+
+    $client = stoppingGuest();
+    $activity = stopTask();
+
     $job = (new StopVmJob($step))->setJob(fakeQueueJob());
 
-    $job->handle($power, $client); // kill + still running → released
+    $job->handle($power, $client, $activity); // kill + still running → released
     expect($step->fresh()->task_upid)->toBe('UPID:stop')
         ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($power, $client); // stopped → completed
+    $job->handle($power, $client, $activity); // stopped → completed
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+});
+
+it('shuts a graceful stop\'s guest down once, with Proxmox killing it only after the timeout', function () {
+    [$step] = makeStepFor('stop-vm');
+
+    $power = Mockery::mock(ProxmoxPowerClient::class);
+    $power->shouldReceive('setServer')->andReturnSelf();
+    $power->shouldReceive('shutDownOrKill')->once()->with(StopVmJob::SHUTDOWN_TIMEOUT)->andReturn('UPID:shutdown');
+    $power->shouldNotReceive('send');
+
+    $client = stoppingGuest();
+    $activity = stopTask();
+
+    $job = (new StopVmJob($step, graceful: true))->setJob(fakeQueueJob());
+
+    $job->handle($power, $client, $activity); // shutting down → released
+    expect($step->fresh()->task_upid)->toBe('UPID:shutdown')
+        ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
+
+    $job->handle($power, $client, $activity); // stopped → completed
+    expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+});
+
+it('asks Proxmox for a shutdown that ends in a kill', function () {
+    fakeProxmox();
+    [, , $server] = createServerModel();
+
+    app(ProxmoxPowerClient::class)->setServer($server)->shutDownOrKill(StopVmJob::SHUTDOWN_TIMEOUT);
+
+    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+        && str_ends_with($request->url(), "/qemu/{$server->vmid}/status/shutdown")
+        && $request->data() === ['timeout' => 120, 'forceStop' => true]);
+});
+
+it('waits past the shutdown timeout before giving up on a graceful stop', function () {
+    [$step] = makeStepFor('stop-vm');
+
+    $kill = (new StopVmJob($step))->retryUntil();
+    $shutdown = (new StopVmJob($step, graceful: true))->retryUntil();
+
+    expect($kill->diffInSeconds($shutdown))->toBeGreaterThanOrEqual(StopVmJob::SHUTDOWN_TIMEOUT - 1);
+});
+
+it('fails the step with Proxmox\'s reason when the stop task fails', function () {
+    [$step] = makeStepFor('stop-vm');
+
+    $power = Mockery::mock(ProxmoxPowerClient::class);
+    $power->shouldReceive('setServer')->andReturnSelf();
+    $power->shouldReceive('shutDownOrKill')->once()->andReturn('UPID:shutdown');
+
+    $client = Mockery::mock(ProxmoxServerClient::class);
+    $client->shouldReceive('setServer')->andReturnSelf();
+    $client->shouldReceive('getState')->andReturn(new ServerStateData(PowerState::RUNNING, 0.0, 0, 0, 0));
+
+    $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
+    $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
+        fn (Throwable $e) => $e->getMessage() === 'Proxmox could not stop this guest: VM is locked (backup)',
+    ));
+    $queueJob->shouldNotReceive('release');
+
+    (new StopVmJob($step, graceful: true))->setJob($queueJob)
+        ->handle($power, $client, stopTask('VM is locked (backup)'));
 });
 
 it('treats an already-gone guest as already stopped', function () {
@@ -142,7 +233,7 @@ it('treats an already-gone guest as already stopped', function () {
     $power->shouldReceive('send')->andThrow(nonexistentVmError());
 
     $job = (new StopVmJob($step))->setJob(fakeQueueJob());
-    $job->handle($power, Mockery::mock(ProxmoxServerClient::class));
+    $job->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class));
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });

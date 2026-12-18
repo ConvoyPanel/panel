@@ -58,6 +58,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   machine, and Proxmox deletes its firewall rules and policies with it. The dialog and the Rebuild page now say
   they're removed. The rebuilt server gets the Accept policies a new server gets, which is what its Firewall page
   shows.
+- **Migrating a running server cut its power.** The stop before the move was a hard stop, so the guest lost what it
+  hadn't written to disk yet and its filesystems weren't unmounted. In testing, a 50 MiB file came out truncated. A
+  migration now shuts the server down through ACPI or the guest agent, and Proxmox kills it only if it hasn't stopped
+  after 2 minutes. A stop that Proxmox refuses, such as for a locked server, now fails the step with Proxmox's reason
+  at once. Deleting and rebuilding a server still stop it hard, since its disks are deleted next.
 - **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
   delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
   too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete
