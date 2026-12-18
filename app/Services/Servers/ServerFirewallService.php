@@ -211,7 +211,7 @@ class ServerFirewallService
 
         // Whether anything on this page applies at all: Proxmox enforces guest
         // firewalls only while the datacenter firewall is on.
-        $options->isEnforced = $server->node?->cluster?->firewall_enforced;
+        $options->isEnforced = $server->node->cluster?->firewall_enforced;
 
         return $options;
     }
