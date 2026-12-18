@@ -48,6 +48,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **The panel needs 4 GB of memory.** At the 2 GB the docs gave as the minimum, the host ran out of memory when the
   worker started its processes and stopped responding. The installer stops on a machine with less than 4 GB, unless
   `CONVOY_ALLOW_LOW_MEMORY=1` is set.
+- **Anchor heartbeats can be signed instead of carrying the secret.** The panel accepts a heartbeat token signed with
+  the installation's secret, for the `anchor.heartbeat` audience and the request's body, as current Anchor builds send.
+  The `<uuid>.<secret>` bearer older builds send is still accepted.
 
 ### Fixed
 
@@ -73,6 +76,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
   with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already
   upgraded it sets it and restarts the panel.
+- **A malformed Anchor bearer got a 500.** A heartbeat whose bearer named something other than a UUID failed with a
+  database error instead of a 401.
 
 ## v6.0.0-alpha.4
 

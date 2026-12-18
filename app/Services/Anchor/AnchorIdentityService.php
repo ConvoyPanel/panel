@@ -2,8 +2,22 @@
 
 namespace App\Services\Anchor;
 
+use App\Extensions\Lcobucci\JWT\Validation\Clock;
 use App\Models\Node;
 use App\Models\Relay;
+use App\Support\Anchor\AnchorProtocol;
+use DateInterval;
+use Illuminate\Support\Str;
+use Lcobucci\JWT\Configuration;
+use Lcobucci\JWT\Encoding\JoseEncoder;
+use Lcobucci\JWT\Signer\Hmac\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\Token\Parser;
+use Lcobucci\JWT\UnencryptedToken;
+use Lcobucci\JWT\Validation\Constraint\PermittedFor;
+use Lcobucci\JWT\Validation\Constraint\SignedWith;
+use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
+use Throwable;
 
 /**
  * Finds whichever record owns a bearer credential.
@@ -12,20 +26,31 @@ use App\Models\Relay;
  * both. The uuid is unique within each table and is generated per
  * installation, so a collision across them is not a case worth handling; the
  * first hit is the answer.
+ *
+ * Current Anchors sign each heartbeat with the installation secret, as a JWT
+ * naming the installation in `sub` and pinning the body's SHA-256, so the
+ * secret itself never crosses the wire. Older ones send `<uuid>.<secret>`,
+ * which is still accepted.
  */
 class AnchorIdentityService
 {
+    /** How far the agent's clock may be from the panel's. */
+    private const CLOCK_LEEWAY = 'PT60S';
+
     /** @return Node|Relay|null */
-    public function resolve(?string $bearer): mixed
+    public function resolve(?string $bearer, string $body = ''): mixed
     {
+        if ($bearer !== null && substr_count($bearer, '.') === 2) {
+            return $this->resolveToken($bearer, $body);
+        }
+
         [$uuid, $secret] = array_pad(explode('.', $bearer ?? '', 2), 2, null);
 
         if ($uuid === null || $secret === null) {
             return null;
         }
 
-        $installation = Node::query()->where('agent_uuid', $uuid)->first()
-            ?? Relay::query()->where('uuid', $uuid)->first();
+        $installation = $this->find($uuid);
 
         if ($installation === null) {
             return null;
@@ -36,5 +61,72 @@ class AnchorIdentityService
         // hash_equals over a plain comparison for the usual reason, and a null
         // guard because a node row can exist with no agent at all.
         return $known !== null && hash_equals($known, $secret) ? $installation : null;
+    }
+
+    /**
+     * A heartbeat token: signed with the secret of the installation its `sub`
+     * names, for the heartbeat audience, current, and for exactly this body.
+     *
+     * @return Node|Relay|null
+     */
+    private function resolveToken(string $token, string $body): mixed
+    {
+        // Parsed before it is verified, only to learn whose secret verifies it.
+        try {
+            $parsed = (new Parser(new JoseEncoder))->parse($token);
+        } catch (Throwable) {
+            return null;
+        }
+
+        if (! $parsed instanceof UnencryptedToken) {
+            return null;
+        }
+
+        $uuid = $parsed->claims()->get('sub');
+        if (! is_string($uuid) || $uuid === '') {
+            return null;
+        }
+
+        $installation = $this->find($uuid);
+        $secret = $installation?->anchorSecret();
+        if ($installation === null || $secret === null || $secret === '') {
+            return null;
+        }
+
+        $config = Configuration::forSymmetricSigner(new Sha256, InMemory::plainText($secret));
+
+        try {
+            $valid = $config->validator()->validate(
+                $parsed,
+                new SignedWith($config->signer(), $config->signingKey()),
+                new StrictValidAt(new Clock, new DateInterval(self::CLOCK_LEEWAY)),
+                new PermittedFor(AnchorProtocol::HEARTBEAT_AUDIENCE),
+            );
+        } catch (Throwable) {
+            return null;
+        }
+
+        $digest = $parsed->claims()->get('sha256');
+
+        return $valid && is_string($digest) && hash_equals(hash('sha256', $body), strtolower($digest))
+            ? $installation
+            : null;
+    }
+
+    /**
+     * The installation with this uuid. Anything that is not a uuid names none,
+     * and is not handed to a uuid column, which would fail the request with a
+     * database error instead of a 401.
+     *
+     * @return Node|Relay|null
+     */
+    private function find(string $uuid): mixed
+    {
+        if (! Str::isUuid($uuid)) {
+            return null;
+        }
+
+        return Node::query()->where('agent_uuid', $uuid)->first()
+            ?? Relay::query()->where('uuid', $uuid)->first();
     }
 }
