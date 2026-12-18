@@ -14,6 +14,7 @@ const titles: Record<DeploymentType, string> = {
     [DeploymentType.Import]: 'Install failed',
     [DeploymentType.Migrate]: 'Migration failed',
     [DeploymentType.Delete]: 'Deletion failed',
+    [DeploymentType.Restore]: 'Restore failed',
 }
 
 /**

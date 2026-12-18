@@ -1,0 +1,270 @@
+<?php
+
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\MonitorBackupRestorationJob;
+use App\Models\AuditLog;
+use App\Models\Backup;
+use App\Models\Deployment;
+use App\Models\Server;
+use App\Models\SystemActor;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+
+/*
+ * Restoring a backup: Proxmox VE 9.3 refuses a backup taken before a rebuild
+ * unless it is told the identity mismatch is fine, and a restore that fails
+ * has to be reported as one, since it can fail after the disks are replaced.
+ */
+
+/** The qmrestore log QA saw for a truncated archive, which had already replaced the disks. */
+const TRUNCATED_RESTORE_LOG = [
+    'restore vma archive: zstd -q -d -c -- /var/lib/vz/dump/vzdump-qemu-102-2026_12_18-10_15_25.vma.zst | vma extract -v -r /var/tmp/vzdumptmp52520.fifo - /var/tmp/vzdumptmp52520',
+    "new volume ID is 'local:102/vm-102-disk-0.qcow2'",
+    "map 'drive-scsi0' to '/var/lib/vz/images/102/vm-102-disk-0.qcow2' (write zeros = 0)",
+    '/var/lib/vz/dump/vzdump-qemu-102-2026_12_18-10_15_25.vma.zst : Read error (39) : premature end',
+    'vma: restore failed - short vma extent (2030592 < 3392000)',
+    'error before or during data restore, some or all disks were not completely restored. VM 102 state is NOT cleaned up.',
+    "TASK ERROR: command 'set -o pipefail && zstd -q -d -c -- /var/lib/vz/dump/vzdump-qemu-102-2026_12_18-10_15_25.vma.zst | vma extract -v -r /var/tmp/vzdumptmp52520.fifo - /var/tmp/vzdumptmp52520' failed: exit code 133",
+];
+
+const IDENTITY_MISMATCH = "backup belongs to another guest: its uid '5sxpizssat3rjtu6uc3p' differs from uid 'yv3qeg7n7j53ug27bknr' of the existing VM 103 - use 'allow-identity-mismatch' to overwrite the VM anyway";
+
+/** A stopped server and a finished backup of it, restored through the client API. */
+function restoreRequest(): array
+{
+    [$user, , $server] = createServerModel();
+    $backup = Backup::factory()->for($server)->create([
+        'storage_id' => $server->storage_id,
+        'name' => 'locked-one',
+        'file_name' => 'vzdump-qemu-102-2026_12_18-10_15_25.vma.zst',
+        'is_locked' => false,
+    ]);
+
+    return [$user, $server, $backup];
+}
+
+function fakeRestoreNode(array $overrides = []): void
+{
+    Http::fake($overrides + [
+        '*/status/current' => Http::response(
+            file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')),
+            200,
+        ),
+        '*/api2/json/nodes/*/qemu' => Http::response(['data' => 'UPID:node:restore'], 200),
+        '*' => Http::response(['data' => 'dummy-upid'], 200),
+    ]);
+}
+
+/** The restore task, ended with $exitStatus, and its log. */
+function fakeRestoreTask(string $exitStatus, array $log = []): void
+{
+    fakeProxmox([
+        '*/tasks/*/status' => Http::response(taskStatusFixture(['type' => 'qmrestore', 'exitstatus' => $exitStatus]), 200),
+        '*/tasks/*/log*' => Http::response(['data' => collect($log)
+            ->map(fn (string $line, int $i) => ['n' => $i + 1, 't' => $line])
+            ->all(),
+        ], 200),
+    ]);
+}
+
+/** A restore deployment the way the restore request leaves it, with the job that watches it. */
+function restoringServer(): array
+{
+    [, $server, $backup] = restoreRequest();
+    $server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+
+    $deployment = Deployment::create([
+        'server_id' => $server->id,
+        'type' => DeploymentType::RESTORE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+        'started_at' => now(),
+    ]);
+    $deployment->steps()->create([
+        'name' => 'restore-backup',
+        'status' => DeploymentStatus::RUNNING,
+        'task_upid' => 'UPID:node:restore',
+    ]);
+
+    return [$server, $deployment, new MonitorBackupRestorationJob($server, 'UPID:node:restore', $backup->id)];
+}
+
+describe('asking for a restore', function () {
+    it('tells Proxmox to restore over a guest whose identity changed', function () {
+        fakeRestoreNode();
+        Queue::fake();
+        [$user, $server, $backup] = restoreRequest();
+
+        $this->actingAs($user)
+            ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+            ->assertNoContent();
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/qemu')
+            && $request->data() === [
+                'vmid' => $server->vmid,
+                'force' => true,
+                'archive' => "{$backup->storage->name}:backup/{$backup->file_name}",
+                'allow-identity-mismatch' => true,
+            ]);
+    });
+
+    it('restores without the override on a Proxmox VE that does not know it', function () {
+        $restores = [];
+        fakeRestoreNode(['*/api2/json/nodes/*/qemu' => function (Request $request) use (&$restores) {
+            $restores[] = $request->data();
+
+            return array_key_exists('allow-identity-mismatch', $request->data())
+                ? Http::response(['errors' => ['allow-identity-mismatch' => 'property is not defined in schema and the schema does not allow additional properties'], 'data' => null], 400)
+                : Http::response(['data' => 'UPID:node:restore'], 200);
+        }]);
+        Queue::fake();
+        [$user, $server, $backup] = restoreRequest();
+
+        $this->actingAs($user)
+            ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+            ->assertNoContent();
+
+        expect($restores)->toHaveCount(2)
+            ->and($restores[1])->not->toHaveKey('allow-identity-mismatch');
+    });
+
+    it('tracks the restore as a deployment the progress screen can show', function () {
+        fakeRestoreNode();
+        Queue::fake();
+        [$user, $server, $backup] = restoreRequest();
+
+        $this->actingAs($user)
+            ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+            ->assertNoContent();
+
+        $deployment = $server->deployments()->sole();
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+            ->and($deployment->type)->toBe(DeploymentType::RESTORE)
+            ->and($deployment->status)->toBe(DeploymentStatus::RUNNING)
+            ->and($deployment->steps()->sole())
+            ->name->toBe('restore-backup')
+            ->status->toBe(DeploymentStatus::RUNNING)
+            ->task_upid->toBe('UPID:node:restore');
+
+        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore'
+            && $job->backupId === $backup->id);
+
+        // Recorded as asked for, which the activity feed words as started.
+        expect(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORED)->sole()->properties)
+            ->toMatchArray(['backup' => 'locked-one']);
+    });
+});
+
+describe('when the restore task ends', function () {
+    it('finishes the restore when Proxmox did', function () {
+        fakeRestoreTask('OK');
+        [$server, $deployment, $job] = restoringServer();
+
+        app()->call([$job, 'handle']);
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and($deployment->steps()->sole()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->exists())->toBeFalse();
+    });
+
+    it('fails the restore with the reason from the log, and says the disks may have changed', function () {
+        fakeRestoreTask("command 'set -o pipefail && zstd -q -d -c -- /var/lib/vz/dump/vzdump-qemu-102-2026_12_18-10_15_25.vma.zst | vma extract' failed: exit code 133", TRUNCATED_RESTORE_LOG);
+        [$server, $deployment, $job] = restoringServer();
+
+        app()->call([$job, 'handle']);
+
+        $step = $deployment->steps()->sole();
+
+        // Ready, so it can be restored again or rebuilt, but not reported as restored.
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($deployment->fresh()->status)->toBe(DeploymentStatus::FAILED)
+            ->and($step->status)->toBe(DeploymentStatus::FAILED)
+            ->and($step->error_message)->toBe('Proxmox could not restore the backup: vma: restore failed - short vma extent (2030592 < 3392000)');
+
+        $this->actingAs($server->user)
+            ->getJson("/api/client/servers/{$server->uuid}/deployment")
+            ->assertOk()
+            ->assertJsonPath('data.type', 'restore')
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.steps.data.0.errorReason', "The node reported an error. The server's disks may have been changed.")
+            ->assertJsonPath('data.steps.data.0.errorMessage', null);
+
+        $this->actingAs(admin())
+            ->getJson("/api/admin/servers/{$server->uuid}/deployment")
+            ->assertOk()
+            ->assertJsonPath('data.steps.data.0.errorMessage', 'Proxmox could not restore the backup: vma: restore failed - short vma extent (2030592 < 3392000)');
+    });
+
+    it('records the failure in the server\'s activity', function () {
+        fakeRestoreTask('command failed: exit code 133', TRUNCATED_RESTORE_LOG);
+        [$server, , $job] = restoringServer();
+
+        app()->call([$job, 'handle']);
+
+        $entry = AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->sole();
+
+        expect($entry->subject_id)->toBe($server->id)
+            ->and($entry->actor_type)->toBe(SystemActor::class)
+            ->and($entry->properties->all())->toBe([
+                'backup' => 'locked-one',
+                'backup_uuid' => Backup::query()->sole()->uuid,
+                'error_code' => 'other',
+            ]);
+    });
+
+    it('leaves out the warning about the disks when Proxmox refused before touching them', function () {
+        fakeRestoreTask(IDENTITY_MISMATCH, ['TASK ERROR: '.IDENTITY_MISMATCH]);
+        [$server, , $job] = restoringServer();
+
+        app()->call([$job, 'handle']);
+
+        $this->actingAs($server->user)
+            ->getJson("/api/client/servers/{$server->uuid}/deployment")
+            ->assertJsonPath('data.steps.data.0.errorCode', 'identity_mismatch')
+            ->assertJsonPath('data.steps.data.0.errorReason', 'The backup was taken from a different virtual machine.');
+    });
+
+    it('still ends a restore queued before restores were deployments', function () {
+        fakeRestoreTask('VM is locked (backup)');
+        [, $server] = restoreRequest();
+        $server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+
+        app()->call([new MonitorBackupRestorationJob($server, 'UPID:node:restore'), 'handle']);
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->sole()->properties->all())
+            ->toBe([]);
+    });
+
+    it('gives up on a restore that never reported back', function () {
+        [$server, $deployment] = restoringServer();
+        $deployment->update(['started_at' => now()->subDays(2)]);
+
+        $this->artisan('maintenance:prune-deployments', ['--stuck-age' => 1440, '--retention-period' => 0])
+            ->assertSuccessful();
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($deployment->fresh()->status)->toBe(DeploymentStatus::FAILED)
+            ->and($deployment->steps()->sole())
+            ->status->toBe(DeploymentStatus::FAILED)
+            ->error_code->toBe('timeout');
+    });
+
+    it('waits while the task runs', function () {
+        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null, 'endtime' => null]), 200)]);
+        [$server, $deployment, $job] = restoringServer();
+
+        app()->call([$job, 'handle']);
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+            ->and($deployment->fresh()->status)->toBe(DeploymentStatus::RUNNING);
+    });
+});

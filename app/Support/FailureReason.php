@@ -64,6 +64,20 @@ final class FailureReason
         return (string) preg_replace(array_keys($patterns), array_values($patterns), $message);
     }
 
+    /**
+     * The cause as a step's failure reads to anyone. A restore that may have
+     * got as far as the disks says so, since the server may not be what it
+     * was before or what the backup holds.
+     */
+    public static function sentence(FailureCause $cause, string $step): string
+    {
+        if ($step === 'restore-backup' && ! $cause->stopsRestoreBeforeDisks()) {
+            return $cause->summary()." The server's disks may have been changed.";
+        }
+
+        return $cause->summary();
+    }
+
     /** The cause, for messages stored before the cause was. */
     public static function cause(?string $code, ?string $message): FailureCause
     {

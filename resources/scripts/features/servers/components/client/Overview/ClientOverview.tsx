@@ -1,4 +1,5 @@
 import { useBackupQuota } from '@/features/servers/backups/api.ts'
+import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
@@ -105,6 +106,7 @@ const ClientOverview = () => {
         <>
             <Heading />
             <Toolbar />
+            <RestoreFailureNotice />
             <Usage server={server} />
             <div
                 className={

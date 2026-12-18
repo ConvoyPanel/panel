@@ -65,6 +65,15 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **A failed restore was reported as done, and a backup taken before a rebuild couldn't be restored.** The panel set
+  the server back to Ready without reading how the Proxmox task ended, so a restore that failed, even after it had
+  replaced the disks, looked like one that worked, and the activity log said "restored a backup" from the moment it
+  was asked for. A restore is now tracked like an install: the progress screen shows the restore, and one that fails
+  says so with the reason on the server's Overview and Backups pages and on the admin server page, including that the
+  server's disks may have been changed when Proxmox got that far. The activity log says the restore started, and a
+  failed one gets its own entry, `server.backup.restore-failed`, which webhooks can subscribe to. Proxmox VE 9.3
+  refused every backup taken before a rebuild, since the rebuild gives the guest a new identity; restores now pass
+  `allow-identity-mismatch`, and leave it out on a Proxmox VE that doesn't know it.
 - **A failed install, rebuild, deletion or migration didn't say why.** The customer's screen said "The node did not
   say why" while the reason was stored, admins saw it as raw JSON and only on the customer's page, and the admin
   server page showed nothing. A failed step now gives a plain reason for the causes seen in practice: the virtual

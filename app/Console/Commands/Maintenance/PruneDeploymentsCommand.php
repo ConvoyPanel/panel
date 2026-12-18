@@ -76,6 +76,15 @@ class PruneDeploymentsCommand extends Command
                     ->update([
                         'lifecycle' => ServerLifecycle::INSTALL_FAILED,
                     ]);
+
+                // A restore that never reported back has failed like any
+                // other, and the server is ready to be restored again.
+                Server::query()
+                    ->whereIn('id', $serverIds)
+                    ->where('lifecycle', ServerLifecycle::RESTORING_BACKUP)
+                    ->update([
+                        'lifecycle' => ServerLifecycle::READY,
+                    ]);
             });
         } else {
             $this->info('No stuck deployments found.');

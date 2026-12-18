@@ -60,7 +60,7 @@ class DeploymentStepData extends Data
                 ? CarbonImmutable::parse($step->completed_at)
                 : null,
             errorCode: $cause,
-            errorReason: $cause?->summary(),
+            errorReason: $cause === null ? null : FailureReason::sentence($cause, $step->name),
             errorMessage: self::viewerIsStaff() ? $message : null,
         );
     }

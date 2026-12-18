@@ -120,6 +120,7 @@ return [
     'App\\Jobs\\Server\\MonitorBackupRestorationJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'upid', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'backupId', 'type' => '?int', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\PrepareProvisionersJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],

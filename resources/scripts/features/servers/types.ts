@@ -14,6 +14,7 @@ export enum DeploymentType {
     Delete = 'delete',
     Import = 'import',
     Migrate = 'migrate',
+    Restore = 'restore',
 }
 
 export enum ProgressMode {

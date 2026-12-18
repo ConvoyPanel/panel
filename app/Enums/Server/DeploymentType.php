@@ -22,4 +22,10 @@ enum DeploymentType: string
      */
     case MIGRATE = 'migrate';
     case DELETE = 'delete';
+
+    /**
+     * Restoring a backup over the server: one step, the Proxmox restore task,
+     * so a restore that fails says so the way any other deployment does.
+     */
+    case RESTORE = 'restore';
 }

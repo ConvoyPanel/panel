@@ -53,6 +53,15 @@ enum FailureCause: string
         return self::Other;
     }
 
+    /**
+     * Whether Proxmox refuses a restore for this cause before it touches the
+     * server's disks. Any other failure may have come after they were replaced.
+     */
+    public function stopsRestoreBeforeDisks(): bool
+    {
+        return in_array($this, [self::IdentityMismatch, self::GuestLocked, self::VolumeMissing, self::GuestMissing], true);
+    }
+
     /** What happened, for anyone, the server's owner included. */
     public function summary(): string
     {
