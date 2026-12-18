@@ -5,7 +5,15 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
-## Unreleased
+## v5.0.2
+
+### Updating
+
+An install that follows `5`, as the installer sets it up, gets this release from:
+
+```bash
+convoy upgrade
+```
 
 ### Security
 
