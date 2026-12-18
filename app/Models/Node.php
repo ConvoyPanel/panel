@@ -22,7 +22,7 @@ use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
 /**
- * @property ?list<string> $nameservers For servers built here whose pool sets none.
+ * @property ?array<array-key, string> $nameservers For servers built here whose pool sets none.
  * @property int $id
  * @property list<string> $tags
  * @property string $display_name

@@ -193,7 +193,7 @@ class BuildServerAction
 
             // Not a step: it doesn't hold up the build, and cloudbase-init applies the same
             // settings anyway if the agent never answers.
-            if (OsProfiles::isWindows($deployment->imageDefinition?->ostype ?? '')) {
+            if (OsProfiles::isWindows($deployment->imageDefinition->ostype ?? '')) {
                 $jobs[] = new PrepareWindowsGuestJob($deployment->server, filled($accountPassword) ? $accountPassword : null);
             }
         }

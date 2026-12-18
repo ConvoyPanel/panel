@@ -7,12 +7,88 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Security
+
+- **An admin with `users.manage`, such as the built-in Billing role, could make a Superadmin or take one over.** It
+  could create a Superadmin, give an account a role wider than its own, and change a Superadmin's password, email or
+  second factor, then sign in as it. An admin without the Superadmin role now changes, suspends, deletes, invites or
+  signs in as an account only when it holds every permission the account's role has, and assigns only such roles. The
+  same goes for revoking an account's credentials and sessions. Superadmins and application tokens aren't limited.
+  The admin user pages hide the actions the API would refuse.
+- **An invite signed in without the account's second factor.** For an account with an authenticator app or a
+  passkey, accepting an invite now sets the password and then asks for the second factor, the way a password sign-in
+  does. Adding a passkey through the invite is refused for such an account. A suspended account's invite is now
+  refused before it sets the password or is used up.
+- **`DELETE /users/{user}/passkeys/{passkey}` deleted a passkey belonging to another account.** It now answers 404
+  unless the passkey belongs to `{user}`.
+- **Server firewalls did nothing on a default Proxmox install, and the panel didn't say so.** Proxmox enforces no
+  guest firewall rule, policy or address filter while the datacenter firewall is off, as it is after install. The
+  panel now checks every 15 minutes, and a node whose firewall is off gets a notice on its page and an entry in Needs
+  attention. Turning it on is the admin's decision: Review lists what changes, and Turn on gives servers without a
+  firewall policy the Accept policy their page shows, sets host firewalls nobody has configured off so SSH, the web
+  interface and Anchor stay reachable, and then turns the datacenter firewall on. A customer's Firewall page says when
+  its rules aren't enforced.
+- **A server without a firewall policy was shown as accepting inbound traffic.** Proxmox's default inbound policy for
+  a guest is DROP, so turning the datacenter firewall on cut off every server whose owner had never saved a policy,
+  while its page said Accepted. New servers get an explicit Accept policy in both directions, and a missing policy is
+  shown as Proxmox applies it.
+
 ### Added
 
 - **Migrate a server to another member of its cluster with Anchor.** When Anchor on both nodes can do it, the Migrate
   dialog lists a member twice: Proxmox migration and Anchor copy. The Anchor copy stops the server for the whole copy
   and gives it a new VMID, and it works when Proxmox refuses to migrate the guest. Proxmox migration stays the
   default. Also `transport` (`cluster` or `anchor`) on `POST /servers/{server}/migration`.
+
+### Changed
+
+- **The panel needs 4 GB of memory.** At the 2 GB the docs gave as the minimum, the host ran out of memory when the
+  worker started its processes and stopped responding. The installer stops on a machine with less than 4 GB, unless
+  `CONVOY_ALLOW_LOW_MEMORY=1` is set.
+
+### Fixed
+
+- **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
+  delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
+  too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete
+  within 10 minutes, the server moves to the destination anyway and is flagged with the node and VMID of the old copy
+  for an admin to check. The flag clears once that node no longer has the VMID, and it doesn't hold up network changes
+  or another migration.
+- **A node that joined a cluster said the connection failed "for a reason Convoy does not recognise".** Joining
+  replaces the node's API tokens with the cluster's, so Proxmox answers every call Anchor passes on with a 401. Any
+  401 from Proxmox now reads as Proxmox rejecting Anchor's token, with the fix: run the enrollment command on the node
+  again.
+- **Proxmox VE 9.3 refused every cluster member as a migration destination.** Its migration check lists each member
+  it accepts under `not_allowed_nodes` too, with an empty entry. The panel read that as a refusal. A node is now
+  refused only when its entry gives a reason and Proxmox doesn't also list it as allowed.
+- **An install on an IP address couldn't manage any node.** Its self-signed certificate was marked as a CA, named only
+  `localhost` and changed with every new container, and Anchor refused it, so `anchor enroll` failed with
+  `CaUsedAsEndEntity`. The panel now keeps a certificate for its address in the storage volume, and the enrollment
+  commands for nodes and relays add `--panel-tls-sha256` with its fingerprint, which Anchor trusts. Needs the next
+  Anchor release.
+- **Upgrading from 5.x left every request failing.** A 5.x `.env` names its cache `CACHE_DRIVER`, which Laravel 11
+  stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
+  with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already
+  upgraded it sets it and restarts the panel.
+
+## v6.0.0-alpha.4
+
+Adds single sign-on setup in the panel, user suspension, presets that place servers by node tag, storage and vCPU
+overallocation, and moving a server's disk, bridge or VLAN, along with fixes for NAT networks, Windows servers and
+phone layouts. It also takes December's Laravel, Guzzle and Symfony security releases. It's still an alpha: keep
+production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- --version 6.0.0-alpha.4
+```
+
+To move an earlier alpha install to this release, set `CONVOY_VERSION=6.0.0-alpha.4` in `/opt/convoy/.env` and run
+`convoy upgrade`. The upgrade copies the `OAUTH_*` settings into Settings → Single sign-on once; change them there
+after that. Enrolling a node now needs Anchor v0.1.0-alpha.3 or later on it. Nodes already enrolled keep working on
+v0.1.0-alpha.2. The bundled relay moves to Anchor v0.1.0-alpha.3.
+
+### Added
+
 - **Edit an ISO.** ISOs has Edit for the name, the file name and, for a linked ISO, its URL and SHA-256. Nodes keep
   the copy they have under the file name, so a new checksum needs a new file name and is refused without one.
 - **Order image groups and images.** Each has a sort order; lower comes first and ties sort by name, so existing
@@ -98,10 +174,6 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Changed
 
-- **The panel needs 4 GB of memory.** At the 2 GB the docs gave as the minimum, the host ran out of memory when the
-  worker started its processes and stopped responding. The installer stops on a machine with less than 4 GB, unless
-  `CONVOY_ALLOW_LOW_MEMORY=1` is set.
-
 - **New servers start when their node boots.** Images left start on boot off, so after a node rebooted its servers
   stayed off. It's on by default now, and an image can still turn it off.
 - **A NAT network's address pool belongs to it.** The pool can't be attached anywhere else, detached or deleted, and
@@ -129,31 +201,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   address it already has and leaves it as it is.
 - **Enrollment needs an Anchor that answers the address check.** An older Anchor is refused, without using up the key
   or replacing the node's credentials, with a message to update Anchor and run the command again.
+- **The image is built on serversideup/php v5.2.9** instead of v4.5.1, since v4 has no build with PHP's December
+  fixes. It brings FrankenPHP 1.14.2 and Caddy 2.11.9, which have security fixes of their own. Requests with more
+  than 16 KiB of headers now get a `431` error.
 
 ### Fixed
 
-- **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
-  delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
-  too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete
-  within 10 minutes, the server moves to the destination anyway and is flagged with the node and VMID of the old copy
-  for an admin to check. The flag clears once that node no longer has the VMID, and it doesn't hold up network changes
-  or another migration.
-- **A node that joined a cluster said the connection failed "for a reason Convoy does not recognise".** Joining
-  replaces the node's API tokens with the cluster's, so Proxmox answers every call Anchor passes on with a 401. Any
-  401 from Proxmox now reads as Proxmox rejecting Anchor's token, with the fix: run the enrollment command on the node
-  again.
-- **Proxmox VE 9.3 refused every cluster member as a migration destination.** Its migration check lists each member
-  it accepts under `not_allowed_nodes` too, with an empty entry. The panel read that as a refusal. A node is now
-  refused only when its entry gives a reason and Proxmox doesn't also list it as allowed.
-- **An install on an IP address couldn't manage any node.** Its self-signed certificate was marked as a CA, named only
-  `localhost` and changed with every new container, and Anchor refused it, so `anchor enroll` failed with
-  `CaUsedAsEndEntity`. The panel now keeps a certificate for its address in the storage volume, and the enrollment
-  commands for nodes and relays add `--panel-tls-sha256` with its fingerprint, which Anchor trusts. Needs the next
-  Anchor release.
-- **Upgrading from 5.x left every request failing.** A 5.x `.env` names its cache `CACHE_DRIVER`, which Laravel 11
-  stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
-  with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already
-  upgraded it sets it and restarts the panel.
+- **Profile pictures went out with a public `Cache-Control` header as well as the panel's private one,** so a proxy
+  or CDN in front of the panel could cache them. The image's web server marks any address ending in `.webp` as
+  public. Picture addresses no longer end in `.webp`.
+- **Uploading a profile picture failed with a server error.** The container image didn't have PHP's GD extension,
+  which crops and re-encodes the picture. It has GD now, and EXIF, so a portrait photo from a phone is stored upright.
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on
   DHCP. They now take the pool's prefix, and existing ones are corrected.
@@ -224,32 +282,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Security
 
-- **An admin with `users.manage`, such as the built-in Billing role, could make a Superadmin or take one over.** It
-  could create a Superadmin, give an account a role wider than its own, and change a Superadmin's password, email or
-  second factor, then sign in as it. An admin without the Superadmin role now changes, suspends, deletes, invites or
-  signs in as an account only when it holds every permission the account's role has, and assigns only such roles. The
-  same goes for revoking an account's credentials and sessions. Superadmins and application tokens aren't limited.
-  The admin user pages hide the actions the API would refuse.
-- **An invite signed in without the account's second factor.** For an account with an authenticator app or a
-  passkey, accepting an invite now sets the password and then asks for the second factor, the way a password sign-in
-  does. Adding a passkey through the invite is refused for such an account. A suspended account's invite is now
-  refused before it sets the password or is used up.
-- **`DELETE /users/{user}/passkeys/{passkey}` deleted a passkey belonging to another account.** It now answers 404
-  unless the passkey belongs to `{user}`.
-- **Server firewalls did nothing on a default Proxmox install, and the panel didn't say so.** Proxmox enforces no
-  guest firewall rule, policy or address filter while the datacenter firewall is off, as it is after install. The
-  panel now checks every 15 minutes, and a node whose firewall is off gets a notice on its page and an entry in Needs
-  attention. Turning it on is the admin's decision: Review lists what changes, and Turn on gives servers without a
-  firewall policy the Accept policy their page shows, sets host firewalls nobody has configured off so SSH, the web
-  interface and Anchor stay reachable, and then turns the datacenter firewall on. A customer's Firewall page says when
-  its rules aren't enforced.
-- **A server without a firewall policy was shown as accepting inbound traffic.** Proxmox's default inbound policy for
-  a guest is DROP, so turning the datacenter firewall on cut off every server whose owner had never saved a policy,
-  while its page said Accepted. New servers get an explicit Accept policy in both directions, and a missing policy is
-  shown as Proxmox applies it.
 - **Laravel 13.48, Guzzle 7.19.1 and Symfony 8.2.2.** They close the 42 advisories `composer audit` reported for
   alpha.3: 6 in Laravel, 2 in Guzzle and 34 in seven Symfony components, from Symfony's 16 December security release.
   The high-rated Guzzle one only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.
+- **PHP 8.4.29**, the 17 December security release ([PHP's changelog](https://www.php.net/ChangeLog-8.php#8.4.29)).
+  The 6.0 alphas ran PHP 8.4.23, so they also missed the PHP2Shell fix in 8.4.27 (CVE-2026-109618, CVE-2026-109619)
+  and the 19 November security release in 8.4.28, which fixed three bugs that can let someone run their own code on
+  the panel's server.
 
 ## v6.0.0-alpha.3
 

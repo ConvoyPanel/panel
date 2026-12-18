@@ -123,6 +123,10 @@ it('serves a stored picture to a signed-in browser and nobody else', function ()
     // an accessor that prefixed the path twice still passed a test that did.
     $url = parse_url($response->json('data.avatarUrl'), PHP_URL_PATH);
 
+    // With an extension, the image's Caddyfile adds a public cache header next
+    // to the private one this route sends. See User::avatarUrl().
+    expect($url)->not->toMatch('/\.[a-z0-9]+$/i');
+
     $this->actingAs($user)
         ->get($url)
         ->assertOk()

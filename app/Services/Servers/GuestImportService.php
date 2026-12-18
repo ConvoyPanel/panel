@@ -129,7 +129,7 @@ class GuestImportService
 
         // A tagged guest needs a VLAN-aware bridge, and the fix for one that
         // isn't is made in Proxmox, so read it again on every preview.
-        $isVlanAwareSetInProxmox = $interface !== null && $net0?->vlanTag !== null
+        $isVlanAwareSetInProxmox = $interface !== null && $net0->vlanTag !== null
             && $this->bridges->refresh($interface) !== null;
 
         $disks = $this->disks($node, $config);

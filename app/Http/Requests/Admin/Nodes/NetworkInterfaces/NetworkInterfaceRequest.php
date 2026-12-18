@@ -53,7 +53,7 @@ class NetworkInterfaceRequest extends BaseApiRequest
                 }
 
                 if ($this->filled('vlan_tag') && ! $validator->errors()->has('is_vlan_aware')) {
-                    $isVlanAware = $bridge?->isVlanAware ?? $this->requestedVlanAware();
+                    $isVlanAware = $bridge->isVlanAware ?? $this->requestedVlanAware();
                     $allowed = $bridge?->allowedVlanTags;
 
                     if (! $isVlanAware) {
@@ -143,12 +143,12 @@ class NetworkInterfaceRequest extends BaseApiRequest
     {
         return $this->has('is_vlan_aware')
             ? $this->boolean('is_vlan_aware')
-            : ($this->existing()?->is_vlan_aware ?? false);
+            : ($this->existing()->is_vlan_aware ?? false);
     }
 
     private function bridgeName(): string
     {
-        return (string) ($this->input('name') ?? $this->existing()?->name ?? '');
+        return (string) ($this->input('name') ?? $this->existing()->name ?? '');
     }
 
     private function existing(): ?NetworkInterface

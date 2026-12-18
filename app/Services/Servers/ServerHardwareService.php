@@ -69,11 +69,11 @@ class ServerHardwareService
         // keeps them.
         $server->update(['hardware_overrides' => array_merge($server->hardware_overrides ?? [], $payload)]);
 
-        return array_values(array_map(fn (string $key) => match ($key) {
+        return array_map(fn (string $key) => match ($key) {
             'cpu' => 'cpu_type',
             'onboot' => 'start_on_boot',
             'agent' => 'qemu_agent',
-        }, array_keys($payload)));
+        }, array_keys($payload));
     }
 
     /**

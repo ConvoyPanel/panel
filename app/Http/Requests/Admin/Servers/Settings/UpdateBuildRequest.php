@@ -139,7 +139,7 @@ class UpdateBuildRequest extends BaseApiRequest
                 $disk = intval($this->input('disk'));
                 if ($disk < $server->disk) {
                     $validator->errors()->add('disk', 'A disk can\'t be shrunk.');
-                } elseif ($disk > $server->disk && $server->storage !== null) {
+                } elseif ($disk > $server->disk) {
                     $error = app(StorageCapacityService::class)->rejects($node, $server->storage, $disk - $server->disk);
 
                     if ($error !== null) {

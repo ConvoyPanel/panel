@@ -104,7 +104,10 @@ export const serverBuildSchema = refineOveragePenalty(
             .int()
             .min(1, 'Pick a day from 1 to 31.')
             .max(31, 'Pick a day from 1 to 31.'),
-        networkInterfaceId: z.string().min(1, 'Pick a network interface.'),
+        // Blank when the server has no bridge on record, as after its bridge
+        // was removed from the node. It's only sent when changed, so the rest
+        // of the form still saves.
+        networkInterfaceId: z.string(),
         // Blank is the bridge's own tag.
         vlanTag: z.string(),
         speedLimit: speedLimitSchema,

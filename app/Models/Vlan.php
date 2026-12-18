@@ -43,6 +43,9 @@ class Vlan extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<NetworkInterface, $this>
+     */
     public function networkInterface(): BelongsTo
     {
         return $this->belongsTo(NetworkInterface::class);

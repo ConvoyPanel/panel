@@ -5,7 +5,11 @@ import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
 
-/** Opens Build & limits for the seeded server, whose limits all start off. */
+/**
+ * Opens Build & limits for the seeded server, whose limits all start off. It
+ * has no bridge on record, like a server whose bridge was removed, and saves
+ * anyway.
+ */
 const openLimits = async (page: Page) => {
     const url = `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     const response = await api(page).get(url)
