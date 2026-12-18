@@ -127,6 +127,23 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # metadata-action's {{major}} pattern skips prereleases, so until a major
+      # has a stable release its moving tag wouldn't exist and CONVOY_VERSION=6
+      # would pull nothing. A prerelease moves the major tag only while that
+      # major has no stable release, so a beta never reaches stable installs.
+      - name: Decide whether this prerelease moves the major tag
+        id: major
+        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
+        shell: bash
+        run: |
+          major="${GITHUB_REF_NAME#v}"
+          major="${major%%.*}"
+          stable="$(git ls-remote --tags --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/v$major.*" \
+            | awk '{ sub("refs/tags/", "", $2); print $2 }' | grep -v -- '-' || true)"
+          if [[ -z "$stable" ]]; then
+            echo "tag=$major" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: docker/metadata-action@v5
         id: meta
         with:
@@ -137,7 +154,9 @@ jobs:
           flavor: latest=false
           # Installs run the moving major tag (`6`), so `convoy upgrade` takes
           # fixes but never a new major; the minor and full semver tags are
-          # there to pin against. The installer never writes `latest`.
+          # there to pin against. The installer never writes `latest`. Before
+          # the major's first stable release, `6` follows its prereleases (the
+          # step above); `latest` never does.
           #
           # `latest` goes to a stable release of the major the project
           # currently leads with (the CONVOY_LATEST_MAJOR repository variable),
@@ -155,6 +174,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
+            type=raw,value=${{ steps.major.outputs.tag }},enable=${{ steps.major.outputs.tag != '' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v6.') && !contains(github.ref_name, '-') && vars.CONVOY_LATEST_MAJOR == '6' }}
             type=ref,event=branch
 

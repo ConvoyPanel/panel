@@ -96,7 +96,7 @@ moves to:
 
 | `CONVOY_VERSION` | `convoy upgrade` moves to |
 | --- | --- |
-| `6` (what the installer writes) | the newest 6.x release, never 7.0 |
+| `6` (what the installer writes) | the newest 6.x release, never 7.0. Until 6.0.0 is out, the newest 6.x alpha or beta |
 | `6.1` | the newest 6.1.x release |
 | `6.0.1` | nothing: that release only |
 

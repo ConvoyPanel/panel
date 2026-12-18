@@ -76,6 +76,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
   with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already
   upgraded it sets it and restarts the panel.
+- **`CONVOY_VERSION=6`, as the 5.x upgrade steps say, pulled nothing.** The `6` image tag was published only for
+  stable releases, and 6 has none yet, so `convoy upgrade` stopped with Docker's "not found". Until 6.0.0 is out, `6`
+  now follows the newest 6.x alpha or beta, and the installer's default installs it. `latest` still goes only to a
+  stable release.
 - **A malformed Anchor bearer got a 500.** A heartbeat whose bearer named something other than a UUID failed with a
   database error instead of a 401.
 

@@ -126,11 +126,17 @@ case "$version" in
     *)
         die "$CONVOY_VERSION isn't a Convoy 6 version. Use --version 6 for the newest release, or an exact one such as --version 6.0.1." ;;
 esac
-# Until 6 has a stable release, the default finds nothing. Name the newest
-# alpha or beta rather than leave the operator guessing at a version.
+# Until 6 has a stable release, the `6` image tag follows its alphas and betas,
+# so the default installs the newest of those. A minor such as `6.1` has no
+# moving tag before its first stable release, so it names the version to pass.
 if [[ -z "$ref" && -n "$prefix" ]]; then
     prerelease="$(newest_release "$prefix" prereleases)"
-    [[ -z "$prerelease" ]] || die "Convoy $version has no stable release yet. To install the newest test release, pass --version ${prerelease#v}."
+    if [[ -n "$prerelease" && "$image_tag" == 6 ]]; then
+        ref="$prerelease"
+        warn "Convoy 6 has no stable release yet, so this installs the test release ${prerelease#v}. convoy upgrade moves it to each newer 6.x release."
+    else
+        [[ -z "$prerelease" ]] || die "Convoy $version has no stable release yet. To install the newest test release, pass --version ${prerelease#v}."
+    fi
 fi
 [[ -n "$ref" ]] || die "couldn't find a published Convoy $version release. Pass --version with an exact release (for example --version 6.0.1)."
 curl -fsSL -o /dev/null "$CONVOY_REPO/$ref/compose.yml" 2>/dev/null \
