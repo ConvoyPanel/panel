@@ -124,6 +124,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Proxmox VE 9.3 refused every cluster member as a migration destination.** Its migration check lists each member
+  it accepts under `not_allowed_nodes` too, with an empty entry. The panel read that as a refusal. A node is now
+  refused only when its entry gives a reason and Proxmox doesn't also list it as allowed.
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on
   DHCP. They now take the pool's prefix, and existing ones are corrected.

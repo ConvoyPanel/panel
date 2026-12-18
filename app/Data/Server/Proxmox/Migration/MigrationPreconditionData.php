@@ -20,7 +20,7 @@ class MigrationPreconditionData extends Data
     public function __construct(
         /** @var array<int, string> node names PVE would accept */
         public readonly array $allowedNodes,
-        /** @var array<string, NodeMigrationBlockerData> keyed by node name */
+        /** @var array<string, NodeMigrationBlockerData> keyed by node name, refusals only */
         public readonly array $notAllowedNodes,
         /** @var array<int, string> passed-through devices that pin the guest in place */
         public readonly array $localResources,
@@ -31,12 +31,19 @@ class MigrationPreconditionData extends Data
 
     public static function fromRaw(array $raw): self
     {
-        $notAllowed = Arr::get($raw, 'not_allowed_nodes') ?: [];
+        $allowed = array_values(Arr::get($raw, 'allowed_nodes') ?: []);
 
         return new self(
-            allowedNodes: array_values(Arr::get($raw, 'allowed_nodes') ?: []),
-            notAllowedNodes: collect($notAllowed)
-                ->map(fn (array $reason) => NodeMigrationBlockerData::fromRaw($reason))
+            allowedNodes: $allowed,
+            notAllowedNodes: collect(Arr::get($raw, 'not_allowed_nodes') ?: [])
+                // PVE 9.3 creates an entry for every member while it checks
+                // it, so a node it accepts still shows up here as `{}`, next
+                // to its name in `allowed_nodes`. Only an entry that says why
+                // is a refusal, and a node PVE lists as allowed isn't refused
+                // whatever its entry holds.
+                ->filter(fn (mixed $reason, string|int $node) => self::givesReason($reason)
+                    && ! in_array((string) $node, $allowed, true))
+                ->map(fn (mixed $reason) => NodeMigrationBlockerData::fromRaw(is_array($reason) ? $reason : []))
                 ->all(),
             localResources: array_values(Arr::get($raw, 'local_resources') ?: []),
             localDisks: collect(Arr::get($raw, 'local_disks') ?: [])
@@ -47,9 +54,23 @@ class MigrationPreconditionData extends Data
     }
 
     /**
-     * Nodes PVE refuses outright, keyed by name. `allowed_nodes` is optional in
-     * the API and absent on a single-member cluster, so membership of
-     * `not_allowed_nodes` is the reliable half of the pair.
+     * Whether a `not_allowed_nodes` entry holds anything. A key PVE adds in a
+     * later release still counts: the refusal has no summary then, but the
+     * node stays refused.
+     */
+    private static function givesReason(mixed $reason): bool
+    {
+        if (! is_array($reason)) {
+            return filled($reason);
+        }
+
+        return collect($reason)->contains(fn (mixed $value) => filled($value));
+    }
+
+    /**
+     * Why PVE refuses this node, or null when it doesn't. `allowed_nodes` is
+     * optional in the API and absent on a single-member cluster, so a node is
+     * refused only when its entry here gives a reason.
      */
     public function blockerFor(string $node): ?NodeMigrationBlockerData
     {
