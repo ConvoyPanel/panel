@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Server\ServerFlagReason;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $export_attempts
  * @property bool $was_running
  * @property ?CarbonImmutable $verified_at
+ * @property ?CarbonImmutable $source_destroy_requested_at
  * @property ?CarbonImmutable $source_destroyed_at
  * @property ?CarbonImmutable $rolled_back_at
  * @property Deployment $deployment
@@ -56,6 +58,7 @@ class ServerMigrationTransfer extends Model
         'export_attempts' => 'sometimes|integer|min:0',
         'was_running' => 'sometimes|boolean',
         'verified_at' => 'nullable|date',
+        'source_destroy_requested_at' => 'nullable|date',
         'source_destroyed_at' => 'nullable|date',
         'rolled_back_at' => 'nullable|date',
     ];
@@ -69,6 +72,7 @@ class ServerMigrationTransfer extends Model
             'export_attempts' => 'integer',
             'was_running' => 'boolean',
             'verified_at' => 'datetime',
+            'source_destroy_requested_at' => 'datetime',
             'source_destroyed_at' => 'datetime',
             'rolled_back_at' => 'datetime',
         ];
@@ -87,13 +91,38 @@ class ServerMigrationTransfer extends Model
     }
 
     /**
-     * The point of no return. Past it there is no source guest to restart and
-     * no earlier state to go back to, so a rollback would be a second failure
-     * rather than a recovery.
+     * Whether the source guest is known to be gone. Not the point of no
+     * return; {@see isPastPointOfNoReturn()} is.
      */
     public function isCommitted(): bool
     {
         return $this->source_destroyed_at !== null;
+    }
+
+    /**
+     * The point of no return: the panel has asked the source node to delete
+     * its copy. The request may have arrived even when no answer came back,
+     * so from here the source copy may be gone and the verified copy on the
+     * destination may be the only one. A rollback would delete it. Past this
+     * point a migration only goes forward.
+     */
+    public function isPastPointOfNoReturn(): bool
+    {
+        return $this->source_destroy_requested_at !== null || $this->isCommitted();
+    }
+
+    /**
+     * Flag the server for an admin: the panel couldn't confirm that the
+     * source node deleted its copy. The flag clears itself once the source
+     * node answers a poll without that VMID.
+     */
+    public function flagSourceForReview(): void
+    {
+        $this->server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
+            'node' => $this->sourceNode->name,
+            'node_id' => $this->source_node_id,
+            'vmid' => $this->source_vmid,
+        ]);
     }
 
     /**

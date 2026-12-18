@@ -48,7 +48,7 @@ const CONNECTION_ERROR_COPY: Record<ConnectionErrorType, ConnectionErrorCopy> =
         [ConnectionErrorType.TokenInvalid]: {
             title: 'Proxmox rejected Anchor’s API token',
             description:
-                'Anchor reached the Proxmox API, but Proxmox does not recognise its token. Run the enrollment command from this page on the node again. It creates a new token.',
+                'Anchor reached the Proxmox API, but Proxmox doesn’t accept its token. Joining a cluster does this, because the cluster’s tokens replace the node’s own. Run the enrollment command from this page on the node again. It creates a new token.',
         },
         [ConnectionErrorType.TokenMissingPermissions]: {
             title: 'Anchor’s API token lacks permissions',

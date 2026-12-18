@@ -5,6 +5,7 @@ use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerFlagReason;
 use App\Models\Cluster;
 use App\Models\Node;
 use App\Models\Server;
@@ -184,6 +185,35 @@ it('records why an unreachable node failed', function () {
     expect($this->node->status)->toBe(NodeStatus::UNREACHABLE)
         ->and($this->node->status_code)->toBe(ConnectionErrorCode::TLS_ERROR)
         ->and($this->node->status_message)->toContain('SSL certificate problem');
+});
+
+it('files a 401 from Proxmox through Anchor under the token, whatever it says', function () {
+    // After a node joins a cluster, the cluster's token.cfg replaces its own and
+    // Proxmox answers every call Anchor forwards with a 401. The wording didn't
+    // match anything the panel knew, so the node page said it didn't recognise
+    // the failure.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(
+        ['data' => null],
+        401,
+        ['Proxmox-Reason' => 'authentication failure'],
+    )]);
+
+    expect($this->service->handle($this->node))->toBe(NodeStatus::UNREACHABLE);
+
+    expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::TOKEN_INVALID);
+});
+
+it('leaves a 401 from Anchor itself under the agent', function () {
+    // Anchor refusing the panel's own token is an enrollment problem with the
+    // agent, not Proxmox refusing Anchor. It carries no Proxmox reason header.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(
+        ['error' => 'session is not valid for this Anchor installation'],
+        401,
+    )]);
+
+    $this->service->handle($this->node);
+
+    expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 });
 
 it('counts consecutive failures and resets them on recovery', function () {
@@ -1054,4 +1084,52 @@ it('leaves links alone when unconfirmed or when the member is not vouched for', 
 
     expect($storage->refresh()->nodes()->pluck('name')->sort()->values()->all())
         ->toBe(['pve-2', 'pve-3']);
+});
+
+/** A server a migration moved away from `$source` without seeing VMID 107 go. */
+function serverWithUnconfirmedSource(Node $source): Server
+{
+    $server = Server::factory()->create(['node_id' => Node::factory()->create()->id, 'vmid' => 900]);
+    $server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
+        'node' => $source->name,
+        'node_id' => $source->id,
+        'vmid' => 107,
+    ]);
+
+    return $server;
+}
+
+it('clears the flag once the node a migration left answers without the old VMID', function () {
+    $server = serverWithUnconfirmedSource($this->node);
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
+        guests: [guestRow(108, 'running', 'pve')],
+    )], 200)]);
+
+    $this->service->handle($this->node);
+
+    expect($server->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull();
+});
+
+it('keeps the flag while the node still has the old VMID', function () {
+    $server = serverWithUnconfirmedSource($this->node);
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
+        guests: [guestRow(107, 'stopped', 'pve')],
+    )], 200)]);
+
+    $this->service->handle($this->node);
+
+    expect($server->fresh())
+        ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED)
+        ->flag_properties->toBe(['node' => $this->node->name, 'node_id' => $this->node->id, 'vmid' => 107]);
+});
+
+it('leaves the flag to the poll of the node the copy was left on', function () {
+    $server = serverWithUnconfirmedSource(Node::factory()->create(['name' => 'elsewhere']));
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
+
+    $this->service->handle($this->node);
+
+    // A node that is still out of reach isn't polled at all, so nothing here
+    // may clear the flag for it.
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
 });

@@ -27,7 +27,7 @@ class NodeStatusController
             // wrong. Classify it the way the connection test already does and the
             // UI can name the cause and the fix.
             throw new NodeUnreachableException(
-                ConnectionErrorCode::classify($e->getMessage()),
+                ConnectionErrorCode::fromException($e),
                 previous: $e,
             );
         }

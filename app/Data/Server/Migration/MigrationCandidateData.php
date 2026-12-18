@@ -7,7 +7,8 @@ use App\Enums\Server\MigrationTransport;
 use Spatie\LaravelData\Data;
 
 /**
- * One destination node, with the verdict on sending this server to it.
+ * One way to send this server to one node, with the verdict on it. A member of
+ * the server's cluster can have two, one per transport.
  */
 class MigrationCandidateData extends Data
 {
@@ -18,9 +19,8 @@ class MigrationCandidateData extends Data
         public readonly array $nodeTags,
         public readonly MigrationDisposition $disposition,
         /**
-         * How the guest would get there. Settled by where the node sits, not
-         * by the operator, but shown because the two cost very different
-         * things: one can move a running guest, the other cannot.
+         * How the guest would get there. Shown because the two cost very
+         * different things: one can move a running guest, the other cannot.
          */
         public readonly MigrationTransport $transport,
         /**

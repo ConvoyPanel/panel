@@ -49,11 +49,13 @@ use Illuminate\Support\Collection;
  *    server holds: the networks really are different, so the addresses go back
  *    to their pool and the server gets new ones. The guest's IP changes.
  *
- * Two transports, chosen by where the destination sits rather than by the
- * operator. A member of the source's own cluster is `qm migrate`, which can
- * move a running guest. Anything else is the Anchor transport: `vzdump` on the
- * source, a direct node-to-node download, `qmrestore` on the destination, and
- * the guest down for all of it. `qm remote-migrate` is not a third option;
+ * Two transports. `qm migrate` reaches only members of the source's own
+ * cluster, and can move a running guest. The Anchor transport reaches any node
+ * with a capable Anchor: `vzdump` on the source, a direct node-to-node
+ * download, `qmrestore` on the destination, and the guest down for all of it.
+ * A member is offered both when Anchor on the two nodes can do it, so the
+ * operator can still move a guest that Proxmox refuses to migrate. `qm
+ * migrate` stays the default there. `qm remote-migrate` is not a third option;
  * docs/migration-anchor-contract.md records why.
  *
  * QEMU only. LXC has its own endpoint and none of this is wired to it.
@@ -70,11 +72,13 @@ class ServerMigrationService
     /**
      * Every node this server could be sent to, with a verdict each.
      *
-     * Two groups, one list. The operator picks a destination; which transport
-     * carries it there is the panel's answer, shown on the row rather than
-     * offered as a choice. A node outside the cluster is listed even when it
+     * One row per way to get there. A member of the cluster gets a `qm
+     * migrate` row, and an Anchor row as well when Anchor on both nodes can
+     * carry the guest. A node outside the cluster is listed even when it
      * cannot take the guest, because "pve7 has no Anchor" is something the
-     * operator can act on and a missing row is not.
+     * operator can act on and a missing row is not. A member's Anchor row is
+     * left out when Anchor can't do it: its `qm migrate` row is already there
+     * to say what is in the way.
      */
     public function plan(Server $server): MigrationPlanData
     {
@@ -97,7 +101,12 @@ class ServerMigrationService
         $preconditions = $this->client->setServer($server)->getPreconditions();
 
         $candidates = $clusterTargets
-            ->map(fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Cluster))
+            ->flatMap(fn (Node $target) => array_filter([
+                $this->verdict($server, $target, $preconditions, MigrationTransport::Cluster),
+                $this->anchorRefusal($server, $target) === null
+                    ? $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)
+                    : null,
+            ]))
             ->concat($anchorTargets->map(
                 fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor),
             ));
@@ -113,17 +122,44 @@ class ServerMigrationService
     }
 
     /**
-     * Which transport reaches this node. The whole of the decision.
+     * Whether `qm migrate` can reach this node: it has to be a member of the
+     * source's own cluster.
      */
-    public function transportFor(Node $source, Node $target): MigrationTransport
+    public function sharesCluster(Node $source, Node $target): bool
     {
         $cluster = $source->cluster;
 
         return $cluster !== null
             && ! $cluster->isStandalone()
-            && $target->cluster_id === $cluster->id
-                ? MigrationTransport::Cluster
-                : MigrationTransport::Anchor;
+            && $target->cluster_id === $cluster->id;
+    }
+
+    /**
+     * The verdict for one destination over the transport the operator picked,
+     * or over the default one when they didn't: `qm migrate` for a member,
+     * the Anchor transport for any other node.
+     *
+     * A member Proxmox refuses doesn't fall back to Anchor on its own. The
+     * Anchor copy stops the guest for the whole transfer and gives it a new
+     * VMID, which a caller has to ask for rather than find out about.
+     */
+    private function candidate(
+        Server $server,
+        Node $target,
+        MigrationPreconditionData $preconditions,
+        ?MigrationTransport $transport,
+    ): MigrationCandidateData {
+        $member = $this->sharesCluster($server->node, $target);
+        $transport ??= $member ? MigrationTransport::Cluster : MigrationTransport::Anchor;
+
+        if ($transport === MigrationTransport::Cluster && ! $member) {
+            return $this->blocked($server, $target, $transport, sprintf(
+                '%s isn\'t in this server\'s cluster, so Proxmox can\'t migrate the guest there.',
+                $target->name,
+            ));
+        }
+
+        return $this->verdict($server, $target, $preconditions, $transport);
     }
 
     /**
@@ -168,13 +204,13 @@ class ServerMigrationService
     /**
      * The verdict for one destination, resolved down to the actual addresses.
      */
-    public function preview(Server $server, Node $target): MigrationPreviewData
+    public function preview(Server $server, Node $target, ?MigrationTransport $transport = null): MigrationPreviewData
     {
-        $candidate = $this->verdict(
+        $candidate = $this->candidate(
             $server,
             $target,
             $this->client->setServer($server)->getPreconditions(),
-            $this->transportFor($server->node, $target),
+            $transport,
         );
 
         $held = $server->addresses()->with('addressBlock.addressBlockGroup')->get();
@@ -214,15 +250,10 @@ class ServerMigrationService
      *
      * @return array{MigrationCandidateData, ?NetworkInterface, bool} verdict, destination bridge, whether the guest is running
      */
-    public function resolve(Server $server, Node $target): array
+    public function resolve(Server $server, Node $target, ?MigrationTransport $transport = null): array
     {
         $preconditions = $this->client->setServer($server)->getPreconditions();
-        $candidate = $this->verdict(
-            $server,
-            $target,
-            $preconditions,
-            $this->transportFor($server->node, $target),
-        );
+        $candidate = $this->candidate($server, $target, $preconditions, $transport);
 
         if ($candidate->disposition === MigrationDisposition::Blocked) {
             return [$candidate, null, $preconditions->isRunning];
@@ -261,17 +292,7 @@ class ServerMigrationService
         $bridge = $this->sameNamedBridge($server, $target);
         $anchor = $transport === MigrationTransport::Anchor;
 
-        $blocked = fn (string $reason) => new MigrationCandidateData(
-            nodeId: $target->id,
-            nodeName: $target->name,
-            nodeTags: $target->tags ?? [],
-            disposition: MigrationDisposition::Blocked,
-            transport: $transport,
-            estimatedTransferBytes: $anchor ? $server->disk : null,
-            blockedReason: $reason,
-            bridgeName: $bridge?->name,
-            canMigrateOnline: false,
-        );
+        $blocked = fn (string $reason) => $this->blocked($server, $target, $transport, $reason);
 
         // PVE first: there is no point telling an operator their addresses
         // would follow to a node that will not take the guest at all. A passed
@@ -297,10 +318,11 @@ class ServerMigrationService
                 return $blocked($refusal);
             }
         } else {
-            // `allowed_nodes` and `not_allowed_nodes` are the source cluster's
-            // opinion of its own members. A node outside it is absent from
-            // both lists, so asking these questions of an Anchor destination
-            // would block every one of them.
+            // `allowed_nodes` and `not_allowed_nodes` are `qm migrate`'s
+            // verdict on the source cluster's own members. A node outside it
+            // is absent from both lists, and the Anchor transport doesn't go
+            // through `qm migrate` even between members, so these questions
+            // are only asked of this transport.
             $blocker = $preconditions->blockerFor($target->name);
 
             if ($blocker !== null) {
@@ -375,6 +397,21 @@ class ServerMigrationService
         );
     }
 
+    private function blocked(Server $server, Node $target, MigrationTransport $transport, string $reason): MigrationCandidateData
+    {
+        return new MigrationCandidateData(
+            nodeId: $target->id,
+            nodeName: $target->name,
+            nodeTags: $target->tags ?? [],
+            disposition: MigrationDisposition::Blocked,
+            transport: $transport,
+            estimatedTransferBytes: $transport === MigrationTransport::Anchor ? $server->disk : null,
+            blockedReason: $reason,
+            bridgeName: $this->sameNamedBridge($server, $target)?->name,
+            canMigrateOnline: false,
+        );
+    }
+
     private function preserve(
         Server $server,
         Node $target,
@@ -415,7 +452,7 @@ class ServerMigrationService
 
         foreach ([$source, $target] as $node) {
             if (! $node->hasAnchor()) {
-                return sprintf('Anchor is not installed on %s. Both nodes need it to migrate between clusters.', $node->name);
+                return sprintf("Anchor isn't installed on %s. Both nodes need it to copy the guest across.", $node->name);
             }
         }
 

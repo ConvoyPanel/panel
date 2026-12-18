@@ -23,6 +23,10 @@ use Throwable;
  * docs/migration-anchor-contract.md, and it is why this service can be run
  * from any step before the destroy without knowing which one failed.
  *
+ * From the moment the source is asked to delete its copy it does nothing at
+ * all. The migration only goes forward from there; see
+ * {@see ServerMigrationTransfer::isPastPointOfNoReturn()}.
+ *
  * Every remote call here is best-effort and independently guarded. A rollback
  * that aborts on its first unreachable node would leave the reservation held
  * and the guest down, which is strictly worse than a rollback that logs what
@@ -43,12 +47,15 @@ class AnchorMigrationRollbackService
      */
     public function rollback(ServerMigrationTransfer $transfer, array $reservedAddressIds = []): void
     {
-        // Once the source guest is destroyed there is nothing to go back to,
-        // and "rolling back" would mean deleting the only remaining copy.
-        // Note this is the destroy and not the verification: a failure in
-        // between -- the artifact would not delete, say -- is still recovered
-        // by going back, because the source is still there to go back to.
-        if ($transfer->isCommitted() || $transfer->rolled_back_at !== null) {
+        // Once the source has been asked to delete its copy, it may be gone,
+        // and "rolling back" would mean deleting the only remaining copy. That
+        // holds when the delete was never confirmed, too: the source node
+        // going quiet just after accepting it is exactly how a migration lost
+        // the guest on both nodes. Note this is the delete and not the
+        // verification: a failure in between -- the artifact would not
+        // delete, say -- is still recovered by going back, because the source
+        // is still there to go back to.
+        if ($transfer->isPastPointOfNoReturn() || $transfer->rolled_back_at !== null) {
             return;
         }
 

@@ -2,15 +2,18 @@
 
 use App\Actions\Server\MigrateServerAction;
 use App\Enums\Network\AddressState;
+use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
+use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -24,11 +27,15 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
+use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -261,15 +268,177 @@ it('picks the Anchor transport for a node outside the cluster, and says what it 
         ->and($candidate->estimatedTransferBytes)->toBe(34359738368);
 });
 
-it('keeps using qm migrate for a node inside the cluster', function () {
+/**
+ * Put pve2 in pve1's cluster, the way the panel records one: a single storage
+ * row per name for the whole cluster, linked to both members.
+ */
+function joinSourceCluster(object $test): void
+{
+    $test->target->forceFill(['cluster_id' => $test->sourceCluster->id])->save();
+    $test->target->storages()->detach($test->destinationStorage);
+    $test->target->storages()->attach($test->sourceStorage);
+}
+
+it('offers a member qm migrate first and the Anchor transport as well', function () {
     fakeAnchorMigration();
-    $this->target->forceFill(['cluster_id' => $this->sourceCluster->id])->save();
+    joinSourceCluster($this);
+
+    $plan = $this->service->plan($this->server->fresh());
+
+    expect($plan->candidates)->toHaveCount(2)
+        ->and($plan->candidates[0]->nodeId)->toBe($this->target->id)
+        ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Cluster)
+        ->and($plan->candidates[0]->estimatedTransferBytes)->toBeNull()
+        ->and($plan->candidates[1]->nodeId)->toBe($this->target->id)
+        ->and($plan->candidates[1]->transport)->toBe(MigrationTransport::Anchor)
+        ->and($plan->candidates[1]->disposition)->toBe(MigrationDisposition::Preserve)
+        ->and($plan->candidates[1]->estimatedTransferBytes)->toBe(34359738368);
+});
+
+it('offers a member only qm migrate when Anchor cannot copy the guest', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+    $this->target->forceFill(['agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     $plan = $this->service->plan($this->server->fresh());
 
     expect($plan->candidates)->toHaveCount(1)
-        ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Cluster)
-        ->and($plan->candidates[0]->estimatedTransferBytes)->toBeNull();
+        ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Cluster);
+});
+
+it('keeps using qm migrate for a member by default', function () {
+    // Only the chain's shape is in question here, not `qm migrate` itself.
+    Bus::fake();
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+
+    $deployment = $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
+
+    expect($deployment->steps()->orderBy('sequence')->pluck('name')->all())->toBe(['migrate-vm', 'rebind-network'])
+        ->and(ServerMigrationTransfer::count())->toBe(0);
+});
+
+it('copies the guest between members with Anchor when the operator picks it', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, MigrationTransport::Anchor);
+
+    // The same order as between clusters.
+    expect(anchorCallSequence())->toBe([
+        'export',
+        'export-status',
+        'install',
+        'install-status',
+        'verify-destination',
+        'read-source-config',
+        'discard',
+        'destroy-source',
+    ]);
+
+    // /etc/pve is shared, but each node has its own Anchor: the export goes to
+    // the one holding the guest and the install to the destination's.
+    $export = collect(Http::recorded())->first(fn (array $pair) => str_contains($pair[0]->url(), '/templates/exports'))[0];
+    $install = installRequest();
+
+    expect($export->url())->toStartWith($this->source->agent_public_url)
+        ->and(tokenClaims($export->header('Authorization')[0])['aud'])->toBe($this->source->agent_uuid)
+        ->and($install->url())->toStartWith($this->target->agent_public_url)
+        ->and(tokenClaims($install->header('Authorization')[0])['aud'])->toBe($this->target->agent_uuid);
+
+    // VMIDs are cluster-wide and the source still holds 150 while the copy is
+    // made, so the copy gets the next free one. Asking Proxmox whether 150 is
+    // free would only say no.
+    expect(tokenClaims($install->header('Authorization')[0])['template'])
+        ->vmid->toBe(900)
+        ->storage->toBe('local-lvm');
+
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'cluster/nextid') && str_contains($request->url(), 'vmid=150'));
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        // One storage row per name in a cluster: the server stays on it.
+        ->storage_id->toBe($this->sourceStorage->id)
+        ->network_interface_id->toBe($this->targetBridge->id)
+        ->lifecycle->toBe(ServerLifecycle::READY);
+});
+
+it('gives the copy a VMID no server in the cluster holds', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+
+    // Another server on the destination already has the VMID Proxmox would
+    // hand out next.
+    Server::factory()->create(['node_id' => $this->target->id, 'vmid' => 900, 'storage_id' => $this->sourceStorage->id]);
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, MigrationTransport::Anchor);
+
+    expect(ServerMigrationTransfer::firstOrFail())
+        ->source_vmid->toBe(150)
+        ->destination_vmid->toBe(901)
+        ->and($this->server->fresh()->vmid)->toBe(901);
+});
+
+it('copies the guest with Anchor when Proxmox refuses to migrate it to the member', function () {
+    fakeAnchorMigration(['*/qemu/*/migrate*' => Http::response(migratePreconditions([
+        'allowed_nodes' => [],
+        'not_allowed_nodes' => ['pve2' => ['unavailable_storages' => ['local-lvm']]],
+    ]), 200)]);
+    joinSourceCluster($this);
+
+    $plan = $this->service->plan($this->server->fresh());
+
+    expect($plan->candidates[0])
+        ->transport->toBe(MigrationTransport::Cluster)
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->and($plan->candidates[1])
+        ->transport->toBe(MigrationTransport::Anchor)
+        ->disposition->toBe(MigrationDisposition::Preserve);
+
+    // Named or not at all: without it a member gets `qm migrate`, and an
+    // offline copy under a new VMID isn't something to fall into unasked.
+    expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
+        ->toThrow(MigrationRefusedException::class, 'local-lvm');
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, MigrationTransport::Anchor);
+
+    expect(anchorCallSequence())->toContain('destroy-source')
+        ->and($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900);
+});
+
+it('refuses qm migrate to a node outside the cluster', function () {
+    fakeAnchorMigration();
+
+    expect(fn () => $this->action->execute($this->server, $this->target, false, MigrationTransport::Cluster))
+        ->toThrow(MigrationRefusedException::class, "pve2 isn't in this server's cluster");
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+        ->and(anchorCallSequence())->toBe([]);
+});
+
+it('takes the transport over the admin API', function () {
+    fakeAnchorMigration();
+    joinSourceCluster($this);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)
+        ->getJson("/api/admin/servers/{$this->server->uuid}/migration/{$this->target->id}?transport=anchor")
+        ->assertOk()
+        ->assertJsonPath('data.candidate.transport', 'anchor');
+
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id, 'transport' => 'teleport'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('transport');
+
+    $this->actingAs($admin)
+        ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id, 'transport' => 'anchor'])
+        ->assertCreated();
+
+    expect($this->server->fresh())->node_id->toBe($this->target->id)->vmid->toBe(900);
 });
 
 it('runs export, install, verify and only then destroys the source', function () {
@@ -569,7 +738,7 @@ it('refuses before touching anything when the target has no Anchor', function ()
     $candidate = $this->service->plan($this->server->fresh())->candidates[0];
 
     expect($candidate->disposition)->toBe(MigrationDisposition::Blocked)
-        ->and($candidate->blockedReason)->toContain('Anchor is not installed');
+        ->and($candidate->blockedReason)->toContain("Anchor isn't installed on pve2.");
 
     expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
         ->toThrow(MigrationRefusedException::class);
@@ -913,4 +1082,189 @@ it('purges a destroyed guest through the query string, never a body', function (
 
         return true;
     });
+});
+
+/*
+ * Past the point of no return.
+ *
+ * Once the panel has asked the source to delete its copy, that copy may be gone
+ * whether or not an answer came back. A QA run lost the source node for half an
+ * hour right after it accepted the delete: the step timed out, the rollback
+ * deleted the verified copy on the destination, and the guest was on neither
+ * node. From the delete on, a migration only goes forward.
+ */
+
+/** Advance past the confirmation window, then fail the way a node out of reach does. */
+function sourceGoesQuiet(): Closure
+{
+    return function () {
+        Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::CONFIRM_MINUTES + 1));
+
+        throw new ConnectionException('cURL error 28: Connection timed out after 5000 milliseconds');
+    };
+}
+
+dataset('a source that goes quiet after the delete is sent', [
+    'it accepts the delete, then stops answering' => [fn () => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/cluster/resources*' => sourceGoesQuiet(),
+    ]],
+    'the delete times out on its way there' => [fn () => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150?*' => sourceGoesQuiet(),
+    ]],
+    'Proxmox keeps refusing the delete' => [fn () => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150?*' => function () {
+            Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::CONFIRM_MINUTES + 1));
+
+            return Http::response(['data' => null], 500, ['Proxmox-Reason' => 'VM is locked (backup)']);
+        },
+    ]],
+]);
+
+it('keeps the verified copy and finishes on the destination when', function (Closure $overrides) {
+    fakeAnchorMigration([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        ...$overrides(),
+    ]);
+
+    $deployment = $this->action->execute($this->server, $this->target, false);
+
+    $sequence = anchorCallSequence();
+
+    // The one assertion this exists for.
+    expect($sequence)->not->toContain('destroy-destination')
+        // The guest was running, so it is started again, on the destination.
+        ->and(array_search('start', $sequence, true))->toBeGreaterThan(array_search('destroy-source', $sequence, true));
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED)
+        ->flag_properties->toBe(['node' => 'pve1', 'node_id' => $this->source->id, 'vmid' => 150]);
+
+    $steps = $deployment->steps()->get()->keyBy('name');
+
+    expect($steps['destroy-source'])
+        ->status->toBe(DeploymentStatus::FAILED)
+        ->error_message->toBe("Couldn't confirm that pve1 deleted VMID 150. If it's still on pve1, delete it there.")
+        ->and($steps['rebind-network']->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($steps['start-vm']->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+
+    expect(ServerMigrationTransfer::firstOrFail())
+        ->source_destroy_requested_at->not->toBeNull()
+        ->source_destroyed_at->toBeNull()
+        ->rolled_back_at->toBeNull();
+
+    // A preserving migration: the address went with it.
+    expect($this->held->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
+})->with('a source that goes quiet after the delete is sent');
+
+it('finishes the move from the catch when the queue gives up on the delete', function () {
+    fakeAnchorMigration(['*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200)]);
+
+    // The worker dies right after the request is recorded: the job fails the
+    // way the queue fails it once its time is up, and the chain's catch runs.
+    $died = false;
+    ServerMigrationTransfer::updated(function (ServerMigrationTransfer $transfer) use (&$died) {
+        if (! $died && $transfer->wasChanged('source_destroy_requested_at')) {
+            $died = true;
+
+            throw new RuntimeException('The worker was killed.');
+        }
+    });
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('The worker was killed.');
+    }
+
+    expect(anchorCallSequence())->not->toContain('destroy-destination')
+        ->and(anchorCallSequence())->toContain('start');
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+
+    expect(ServerMigrationTransfer::firstOrFail()->rolled_back_at)->toBeNull();
+});
+
+it('undoes nothing once the source has been asked to delete its copy', function () {
+    Http::fake();
+
+    // A reservation, so there is something a rollback would hand back.
+    $reserved = Address::factory()->for($this->block)->create([
+        'ip' => '192.0.2.20',
+        'state' => AddressState::Reserved,
+        'state_reason' => AddressStateReason::Migration,
+    ]);
+
+    $deployment = $this->server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+
+    $transfer = ServerMigrationTransfer::create([
+        'deployment_id' => $deployment->id,
+        'server_id' => $this->server->id,
+        'source_node_id' => $this->source->id,
+        'destination_node_id' => $this->target->id,
+        'source_vmid' => 150,
+        'destination_vmid' => 900,
+        'destination_storage' => 'local-lvm',
+        'install_job_id' => 'job-install',
+        'was_running' => true,
+        'verified_at' => now(),
+        'source_destroy_requested_at' => now(),
+    ]);
+
+    app(AnchorMigrationRollbackService::class)->rollback($transfer, [$reserved->id]);
+
+    // No cancel, no destroy, no start: nothing at all went to either node.
+    Http::assertNothingSent();
+
+    expect($transfer->fresh()->rolled_back_at)->toBeNull()
+        ->and($reserved->fresh()->state)->toBe(AddressState::Reserved);
+});
+
+it('still rolls back when the chain fails before the delete is asked for', function () {
+    // Verified, then the step that destroys the source never got to send
+    // anything: the source is untouched, so going back is still right.
+    fakeAnchorMigration();
+
+    ServerMigrationTransfer::updated(function (ServerMigrationTransfer $transfer) {
+        if ($transfer->wasChanged('verified_at')) {
+            throw new RuntimeException('The worker was killed.');
+        }
+    });
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (RuntimeException) {
+    }
+
+    expect(anchorCallSequence())->toContain('destroy-destination')
+        ->and(anchorCallSequence())->not->toContain('destroy-source');
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->source->id)
+        ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)
+        ->flag_reason->toBeNull();
+});
+
+it('keeps network changes going for a server flagged only for a copy left behind', function () {
+    $this->server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
+        'node' => 'pve0', 'node_id' => $this->source->id, 'vmid' => 140,
+    ]);
+
+    expect($this->server->fresh()->placementInDoubt())->toBeFalse();
+
+    $this->server->raiseFlag(ServerFlagReason::MISSING_BRIDGE, ['node' => 'pve1', 'bridge' => 'vmbr0']);
+
+    expect($this->server->fresh()->placementInDoubt())->toBeTrue();
 });

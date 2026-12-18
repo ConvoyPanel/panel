@@ -8,8 +8,8 @@ namespace App\Enums\Server;
  * lives on the frontend, so it can be reworded or translated without a
  * migration. Same split as the audit log.
  *
- * Every placement reason is re-checked on each poll and cleared once it no
- * longer holds (see ServerPlacementService).
+ * Every reason is re-checked on each poll and cleared once it no longer holds
+ * (see ServerPlacementService).
  */
 enum ServerFlagReason: string
 {
@@ -27,4 +27,20 @@ enum ServerFlagReason: string
 
     /** Re-homed onto a bridge that does not carry the server's pools. Properties: `node`, `bridge`, `pools`. */
     case UNREACHABLE_ADDRESSES = 'unreachable_addresses';
+
+    /**
+     * Migrated, but the panel couldn't confirm the source node deleted its
+     * copy of the guest. Properties: `node`, `node_id`, `vmid` (the source's).
+     */
+    case MIGRATION_SOURCE_UNCONFIRMED = 'migration_source_unconfirmed';
+
+    /**
+     * Whether the flag puts the server's recorded node or bridge in doubt.
+     * Network changes and migrations wait for those, because they act on
+     * that record. A leftover copy elsewhere doesn't make the record wrong.
+     */
+    public function doubtsPlacement(): bool
+    {
+        return $this !== self::MIGRATION_SOURCE_UNCONFIRMED;
+    }
 }

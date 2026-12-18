@@ -148,6 +148,31 @@ it('classifies a rejected token separately from an unreachable host', function (
     $response->assertStatus(503)->assertJsonPath('code', 'token_invalid');
 });
 
+it('classifies any 401 Proxmox sends through Anchor as a rejected token', function () {
+    Http::fake([
+        '*/api2/json/nodes/*/status' => Http::response(
+            ['data' => null],
+            401,
+            ['Proxmox-Reason' => 'permission denied - invalid PVE ticket'],
+        ),
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/status")
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'token_invalid');
+
+    // The connection test on the settings page says the same.
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/nodes/{$this->node->id}/test-connection", [
+            'name' => $this->node->name,
+            'fqdn' => $this->node->fqdn,
+            'should_verify_tls' => false,
+        ])
+        ->assertJsonPath('data.success', false)
+        ->assertJsonPath('data.errorCode', 'token_invalid');
+});
+
 it('tests an edited address on an unsaved copy of the node, through its agent', function () {
     $this->node->update([
         'name' => 'stored-node',

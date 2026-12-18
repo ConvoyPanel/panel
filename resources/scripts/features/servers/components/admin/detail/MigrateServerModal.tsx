@@ -2,6 +2,8 @@ import { serverQueries } from '@/features/servers/admin/api.ts'
 import {
     type MigrationAddress,
     type MigrationCandidate,
+    type MigrationTransport,
+    candidateKey,
     migrateServer,
     migrationQueries,
     useMigrationPlan,
@@ -100,16 +102,31 @@ const cost = (candidate: MigrationCandidate): string => {
         : 'Stops and restarts'
 }
 
-const NodeChoice = ({ candidate }: { candidate: MigrationCandidate }) => {
+/** Named only on a node listed once per transport, where the rows need telling apart. */
+const transportLabels: Record<MigrationTransport, string> = {
+    cluster: 'Proxmox migration',
+    anchor: 'Anchor copy',
+}
+
+const NodeChoice = ({
+    candidate,
+    showTransport,
+}: {
+    candidate: MigrationCandidate
+    showTransport: boolean
+}) => {
     const id = useId()
     const blocked = candidate.disposition === 'blocked'
+    const transport = showTransport
+        ? transportLabels[candidate.transport]
+        : null
 
     return (
         <FieldLabel htmlFor={id} data-disabled={blocked}>
             <Field orientation={'horizontal'}>
                 <RadioGroupItem
                     id={id}
-                    value={String(candidate.nodeId)}
+                    value={candidateKey(candidate)}
                     disabled={blocked}
                 />
                 <FieldContent>
@@ -118,14 +135,17 @@ const NodeChoice = ({ candidate }: { candidate: MigrationCandidate }) => {
                         <VerdictBadge candidate={candidate} />
                     </FieldTitle>
                     <FieldDescription>
-                        {candidate.blockedReason ??
-                            [
-                                candidate.nodeTags.join(', '),
-                                candidate.bridgeName,
-                                cost(candidate),
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                        {(candidate.blockedReason
+                            ? [transport, candidate.blockedReason]
+                            : [
+                                  transport,
+                                  candidate.nodeTags.join(', '),
+                                  candidate.bridgeName,
+                                  cost(candidate),
+                              ]
+                        )
+                            .filter(Boolean)
+                            .join(' · ')}
                     </FieldDescription>
                 </FieldContent>
             </Field>
@@ -144,7 +164,7 @@ const NodeChoice = ({ candidate }: { candidate: MigrationCandidate }) => {
  */
 const MigrateServerModal = ({ server }: Props) => {
     const [open, setOpen] = useState(false)
-    const [nodeId, setNodeId] = useState<number | null>(null)
+    const [picked, setPicked] = useState<string | null>(null)
     // An install, a restore or another migration owns the guest's config while
     // it runs; the API refuses anyway, and a button that always errors is worse
     // than one that is plainly unavailable.
@@ -162,20 +182,27 @@ const MigrateServerModal = ({ server }: Props) => {
         isError,
     } = useMigrationPlan(open ? server.uuid : null)
 
-    const candidate = plan?.candidates.find(row => row.nodeId === nodeId)
+    const candidate = plan?.candidates.find(row => candidateKey(row) === picked)
     const reallocates = candidate?.disposition === 'reallocate'
+    // A member of the cluster can be listed twice, once per transport.
+    const listedTwice = new Set(
+        (plan?.candidates ?? [])
+            .map(row => row.nodeId)
+            .filter((id, index, ids) => ids.indexOf(id) !== index)
+    )
 
     // Only a reallocation has addresses to resolve, and resolving them costs a
     // second preflight call to the node. A preserving pick already knows
     // everything it needs from the plan.
     const { data: preview, isFetching: previewing } = useMigrationPreview(
         open && reallocates ? server.uuid : null,
-        reallocates ? nodeId : null
+        reallocates ? candidate.nodeId : null,
+        reallocates ? candidate.transport : null
     )
 
     // Every pick is a different set of addresses, so the acknowledgement it
     // covers is gone the moment the destination changes.
-    useEffect(() => setAcknowledged(false), [nodeId])
+    useEffect(() => setAcknowledged(false), [picked])
 
     const short = reallocates && preview?.isShortOnAddresses === true
     const ready =
@@ -185,10 +212,10 @@ const MigrateServerModal = ({ server }: Props) => {
         (!reallocates || (acknowledged && !previewing))
 
     const [state, submit] = useAsyncFunction(async () => {
-        if (nodeId === null) return
+        if (candidate === undefined) return
 
         try {
-            await migrateServer(server.uuid, nodeId, acknowledged)
+            await migrateServer(server.uuid, candidate, acknowledged)
 
             await queryClient.invalidateQueries({
                 queryKey: serverQueries.all(),
@@ -199,7 +226,7 @@ const MigrateServerModal = ({ server }: Props) => {
 
             toast.add({ title: 'Migration started', type: 'success' })
             setOpen(false)
-            setNodeId(null)
+            setPicked(null)
         } catch (e) {
             toast.add({
                 title: 'Could not start the migration',
@@ -218,7 +245,7 @@ const MigrateServerModal = ({ server }: Props) => {
             open={open}
             onOpenChange={next => {
                 setOpen(next)
-                if (!next) setNodeId(null)
+                if (!next) setPicked(null)
             }}
         >
             <ResponsiveDialogTrigger
@@ -277,11 +304,15 @@ const MigrateServerModal = ({ server }: Props) => {
                     {plan && plan.candidates.length > 0 && (
                         <RadioGroup
                             className={'gap-2'}
-                            value={nodeId === null ? '' : String(nodeId)}
-                            onValueChange={value => setNodeId(Number(value))}
+                            value={picked ?? ''}
+                            onValueChange={value => setPicked(String(value))}
                         >
                             {plan.candidates.map(row => (
-                                <NodeChoice key={row.nodeId} candidate={row} />
+                                <NodeChoice
+                                    key={candidateKey(row)}
+                                    candidate={row}
+                                    showTransport={listedTwice.has(row.nodeId)}
+                                />
                             ))}
                         </RadioGroup>
                     )}

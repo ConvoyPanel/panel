@@ -64,11 +64,12 @@ class CommitServerMigrationJob implements ShouldQueue
         /**
          * The guest's VMID on the destination, when it changed.
          *
-         * Null for a cluster migration, where VMIDs are cluster-global and the
-         * guest keeps its own. The Anchor transport moves between clusters
-         * that each have their own numbering, so the destination picks a free
-         * one and the row has to follow it or every URL the panel builds
-         * afterwards points at somebody else's guest.
+         * Null for `qm migrate`, which keeps the guest's VMID. The Anchor
+         * transport restores a copy under a VMID picked for the destination:
+         * between clusters because each numbers its own guests, inside one
+         * because the source still holds the old VMID while the copy is made.
+         * The row has to follow it or every URL the panel builds afterwards
+         * points at somebody else's guest.
          */
         public ?int $destinationVmid = null,
         /** The destination's storage row, for the same reason. */
@@ -110,6 +111,17 @@ class CommitServerMigrationJob implements ShouldQueue
                     ]);
             }
 
+            // A poll landing between the PVE task finishing and this job
+            // running sees the guest on the destination and re-homes it
+            // itself -- and, for a reallocation, flags it, because the
+            // destination bridge legitimately does not carry the pool the
+            // server still holds. This job knows where the guest is and what
+            // its bindings should be, so a placement flag is stale by the
+            // time it is written and would otherwise block the sync below. A
+            // flag about a copy left on the source stays: this doesn't
+            // resolve it.
+            $clearsFlag = $server->placementInDoubt();
+
             $server->forceFill([
                 'node_id' => $target->id,
                 'network_interface_id' => $this->targetInterfaceId,
@@ -120,16 +132,7 @@ class CommitServerMigrationJob implements ShouldQueue
                 // let ServerNetworkService pick a primary from what is left.
                 'primary_ipv4_address_id' => $this->stillHeld($server->primary_ipv4_address_id),
                 'primary_ipv6_address_id' => $this->stillHeld($server->primary_ipv6_address_id),
-                // A poll landing between the PVE task finishing and this job
-                // running sees the guest on the destination and re-homes it
-                // itself -- and, for a reallocation, flags it, because the
-                // destination bridge legitimately does not carry the pool the
-                // server still holds. This job knows where the guest is and
-                // what its bindings should be, so that flag is stale by the
-                // time it is written and would otherwise block the sync below.
-                'flagged_at' => null,
-                'flag_reason' => null,
-                'flag_properties' => null,
+                ...($clearsFlag ? ['flagged_at' => null, 'flag_reason' => null, 'flag_properties' => null] : []),
             ])->save();
 
             // The operator's own request was audited when they made it; this

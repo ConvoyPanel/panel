@@ -9,6 +9,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Migrate a server to another member of its cluster with Anchor.** When Anchor on both nodes can do it, the Migrate
+  dialog lists a member twice: Proxmox migration and Anchor copy. The Anchor copy stops the server for the whole copy
+  and gives it a new VMID, and it works when Proxmox refuses to migrate the guest. Proxmox migration stays the
+  default. Also `transport` (`cluster` or `anchor`) on `POST /servers/{server}/migration`.
 - **Edit an ISO.** ISOs has Edit for the name, the file name and, for a linked ISO, its URL and SHA-256. Nodes keep
   the copy they have under the file name, so a new checksum needs a new file name and is refused without one.
 - **Order image groups and images.** Each has a sort order; lower comes first and ties sort by name, so existing
@@ -128,17 +132,28 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
+  delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
+  too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete
+  within 10 minutes, the server moves to the destination anyway and is flagged with the node and VMID of the old copy
+  for an admin to check. The flag clears once that node no longer has the VMID, and it doesn't hold up network changes
+  or another migration.
+- **A node that joined a cluster said the connection failed "for a reason Convoy does not recognise".** Joining
+  replaces the node's API tokens with the cluster's, so Proxmox answers every call Anchor passes on with a 401. Any
+  401 from Proxmox now reads as Proxmox rejecting Anchor's token, with the fix: run the enrollment command on the node
+  again.
+- **Proxmox VE 9.3 refused every cluster member as a migration destination.** Its migration check lists each member
+  it accepts under `not_allowed_nodes` too, with an empty entry. The panel read that as a refusal. A node is now
+  refused only when its entry gives a reason and Proxmox doesn't also list it as allowed.
 - **An install on an IP address couldn't manage any node.** Its self-signed certificate was marked as a CA, named only
   `localhost` and changed with every new container, and Anchor refused it, so `anchor enroll` failed with
   `CaUsedAsEndEntity`. The panel now keeps a certificate for its address in the storage volume, and the enrollment
   commands for nodes and relays add `--panel-tls-sha256` with its fingerprint, which Anchor trusts. Needs the next
   Anchor release.
-
 - **Upgrading from 5.x left every request failing.** A 5.x `.env` names its cache `CACHE_DRIVER`, which Laravel 11
   stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
   with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already
   upgraded it sets it and restarts the panel.
-
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on
   DHCP. They now take the pool's prefix, and existing ones are corrected.

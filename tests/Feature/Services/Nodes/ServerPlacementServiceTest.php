@@ -467,3 +467,23 @@ it('clears an unreachable addresses flag once the pool is attached to the bridge
 
     expect($server->fresh())->flagged_at->toBeNull();
 });
+
+it('keeps the flag about a copy left on a migration source through a clean re-home', function () {
+    $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
+    $server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
+        'node' => 'pve0', 'node_id' => Node::factory()->create(['name' => 'pve0'])->id, 'vmid' => 140,
+    ]);
+
+    // HA moves the guest; the re-home is clean, but it says nothing about the
+    // copy on pve0.
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($server->fresh())
+        ->node_id->toBe($this->nodeB->id)
+        ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+
+    // Nor does the guest being where the row says on the next poll.
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+});

@@ -163,6 +163,16 @@ class Server extends Model
         ])->save();
     }
 
+    /**
+     * Whether a flag puts the node or bridge this row names in doubt. Every
+     * Proxmox call is built from them, so network changes and migrations
+     * wait until it clears.
+     */
+    public function placementInDoubt(): bool
+    {
+        return $this->flagged_at !== null && ($this->flag_reason?->doubtsPlacement() ?? true);
+    }
+
     public function clearFlag(): void
     {
         if ($this->flagged_at === null && $this->flag_reason === null) {

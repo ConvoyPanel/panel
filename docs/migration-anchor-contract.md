@@ -123,6 +123,31 @@ Any failure before step 7 rolls back by restarting the source guest and freeing
 the destination reservation. The source is untouched the entire time, so rollback
 is always available and never involves restoring anything.
 
+The point of no return is the panel *asking* the source to destroy its guest in
+step 7, not the destroy finishing. A request that timed out may still have
+arrived, so from then on the migration only goes forward and the destination
+guest is never removed. When the source doesn't confirm the destroy within ten
+minutes, the panel moves the server onto the destination guest anyway and flags
+it for an admin, with the source node and VMID. The flag clears once that node
+answers a poll without the VMID. The panel doesn't delete the leftover copy
+later on its own: someone may have started it while the node was out of reach.
+
+## Between members of one cluster
+
+The panel offers this transport between members of one PVE cluster too, next to
+`qm migrate`, so a guest Proxmox refuses to migrate can still be moved. `qm
+migrate` stays the default. Three things differ from a move between clusters:
+
+- VMIDs are cluster-wide, and the source holds the guest's VMID until it is
+  destroyed, so the copy always gets a new VMID from the cluster's scope. The
+  destination Anchor checks it against the same cluster-wide `.vmlist`.
+- `/etc/pve` is shared, but each member runs its own Anchor with its own
+  address and key. The export goes to the member holding the guest, since its
+  Anchor refuses a VMID outside its own `qemu-server` directory, and the
+  install goes to the destination's.
+- Storage definitions are cluster-wide, so the panel has one storage row per
+  name for the whole cluster and the server stays on it.
+
 ## What this does not do
 
 - No live migration. The guest is down for the transfer.

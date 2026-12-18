@@ -179,6 +179,33 @@ it('passes on what Proxmox itself refuses rather than re-deriving it', function 
         ->and($plan->candidates[0]->blockedReason)->toContain('local-lvm');
 });
 
+it('offers a member that Proxmox 9.3 accepts, although it also lists it under not_allowed_nodes', function () {
+    // PVE 9.3 adds an empty entry for every member it checks. An empty one
+    // means nothing is in the way.
+    fakeMigrationPreflight([
+        'allowed_nodes' => ['pve2'],
+        'not_allowed_nodes' => json_decode('{"pve2": {}}', true),
+    ]);
+
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+
+    $candidate = $this->service->plan($this->server)->candidates[0];
+
+    expect($candidate->transport)->toBe(MigrationTransport::Cluster)
+        ->and($candidate->disposition)->toBe(MigrationDisposition::Preserve)
+        ->and($candidate->blockedReason)->toBeNull();
+});
+
+it('offers a member of a cluster whose preflight sends no allowed_nodes', function () {
+    fakeMigrationPreflight(['allowed_nodes' => null, 'not_allowed_nodes' => null]);
+
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+
+    expect($this->service->plan($this->server)->candidates[0]->disposition)->toBe(MigrationDisposition::Preserve);
+});
+
 it('blocks every destination while a device is passed through to the guest', function () {
     fakeMigrationPreflight(['local_resources' => ['hostpci0']]);
 
