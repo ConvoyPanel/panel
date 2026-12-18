@@ -5,6 +5,15 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Security
+
+- The php, workers and workspace images run PHP 8.5.14, the 17 December security release
+  ([PHP's changelog](https://www.php.net/ChangeLog-8.php#8.5.14)). Among its fixes, PHP-FPM no longer leaves uploaded
+  files on disk when a request fails before the panel's code runs (CVE-2024-8928), and OPcache no longer crashes PHP
+  workers that read a script while another request caches it (CVE-2026-150690).
+
 ## v4.7.2
 
 ### Security
