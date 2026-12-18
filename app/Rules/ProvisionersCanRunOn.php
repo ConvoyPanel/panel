@@ -29,11 +29,6 @@ class ProvisionersCanRunOn implements DataAwareRule, ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        // An import keeps the disk it finds and installs nothing.
-        if (array_key_exists('should_create_vm', $this->data) && ! $this->data['should_create_vm']) {
-            return;
-        }
-
         $definition = ImageDefinition::where('uuid', $value)->first();
 
         if (! $definition || ! $definition->provisioners()->exists()) {

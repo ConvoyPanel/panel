@@ -241,7 +241,6 @@ it('refuses a reserved address when a server is created', function () {
                 'addresses' => [$addresses['203.0.113.10']->id],
             ],
             'deferred_os_selection' => true,
-            'should_create_vm' => false,
             'should_start_on_completion' => false,
         ])
         ->assertUnprocessable()
@@ -272,7 +271,6 @@ it('creates a server with the addresses picked for it', function () {
                 'addresses' => [$addresses['203.0.113.12']->id, $addresses['203.0.113.10']->id],
             ],
             'deferred_os_selection' => true,
-            'should_create_vm' => false,
             'should_start_on_completion' => false,
         ])
         ->assertCreated()

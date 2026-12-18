@@ -52,12 +52,6 @@ it('emails the owner when a new server finishes installing', function () {
     Notification::assertSentTo($this->owner, ServerReady::class);
 });
 
-it('emails the owner when an existing guest is imported', function () {
-    completeDeployment(deploymentOf(DeploymentType::IMPORT));
-
-    Notification::assertSentTo($this->owner, ServerReady::class);
-});
-
 it('stays quiet for a reinstall or a migration', function (DeploymentType $type) {
     // Both are things that happen to a server the owner already has.
     completeDeployment(deploymentOf($type));

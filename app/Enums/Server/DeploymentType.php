@@ -6,6 +6,12 @@ enum DeploymentType: string
 {
     case INSTALL = 'install';
     case REINSTALL = 'reinstall';
+
+    /**
+     * Retired: a server created without its virtual machine, configured in
+     * place of one that was never there. Nothing creates it any more, and the
+     * case stays so the deployments recorded under it still load.
+     */
     case IMPORT = 'import';
 
     /**

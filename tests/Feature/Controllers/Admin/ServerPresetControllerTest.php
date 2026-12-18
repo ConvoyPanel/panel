@@ -54,6 +54,18 @@ it('drops settings left blank rather than storing them as null', function () {
         ->toBe(['cpu' => 4]);
 });
 
+it('ignores the retired create-the-VM-now setting', function () {
+    $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
+        'name' => 'Old client',
+        'settings' => ['cpu' => 2, 'should_create_vm' => false],
+    ])
+        ->assertCreated()
+        ->assertJsonMissingPath('data.settings.shouldCreateVm');
+
+    expect(ServerPreset::query()->where('name', 'Old client')->sole()->settings)
+        ->toBe(['cpu' => 2]);
+});
+
 it('saves an unmetered, uncapped preset with the -1 sentinel', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'No ceilings',

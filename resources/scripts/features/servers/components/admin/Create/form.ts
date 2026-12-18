@@ -46,7 +46,6 @@ export const serverFormDefaults: ServerFormInput = {
     addressMode: 'auto',
     addresses: [],
     deferredOsSelection: false,
-    shouldCreateVm: true,
     accountPassword: '',
     imageGroupId: '',
     imageUuid: '',
@@ -70,9 +69,7 @@ export const limitToBytes = (gib: number) => (gib === -1 ? -1 : gibToBytes(gib))
  */
 export const toCreateValues = (data: ServerFormValues): ServerFormValues => ({
     ...data,
-    ...(data.deferredOsSelection || !data.shouldCreateVm
-        ? { imageUuid: '', accountPassword: '' }
-        : {}),
+    ...(data.deferredOsSelection ? { imageUuid: '', accountPassword: '' } : {}),
     memory: gibToBytes(data.memory),
     disk: gibToBytes(data.disk),
     bandwidth: limitToBytes(data.bandwidth),
@@ -229,7 +226,7 @@ export const checkImageFits = (
     values: ServerFormInput,
     setError: UseFormSetError<ServerFormInput>
 ) => {
-    if (values.deferredOsSelection || !values.shouldCreateVm) return true
+    if (values.deferredOsSelection) return true
 
     const image = cachedImage(values.imageGroupId, values.imageUuid)
     const needs = image ? imageNeeds(image, values) : null
@@ -335,7 +332,6 @@ export const steps: Step[] = [
         label: 'Operating system',
         fields: [
             'deferredOsSelection',
-            'shouldCreateVm',
             'shouldStartOnCompletion',
             'imageUuid',
             'accountPassword',

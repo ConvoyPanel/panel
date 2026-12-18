@@ -56,7 +56,6 @@ class Deployment extends Model
         return [
             'type' => DeploymentType::class,
             'status' => DeploymentStatus::class,
-            'should_create_vm' => 'boolean',
             'should_start_on_completion' => 'boolean',
             'requested_at' => 'datetime',
             'started_at' => 'datetime',

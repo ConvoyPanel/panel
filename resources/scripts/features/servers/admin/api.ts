@@ -249,7 +249,6 @@ export const serverSchema = z
 
         // Server creation options
         deferredOsSelection: z.boolean(),
-        shouldCreateVm: z.boolean(),
         accountPassword: optionalAccountPasswordSchema,
         imageUuid: z.string().optional(),
         /** By field key, for the image's provisioners. */
@@ -274,7 +273,7 @@ export const serverSchema = z
                 message: 'Choose at least one address',
             })
         }
-        if (data.shouldCreateVm && !data.deferredOsSelection) {
+        if (!data.deferredOsSelection) {
             if (!data.accountPassword) {
                 ctx.addIssue({
                     code: 'custom',
@@ -465,7 +464,6 @@ export const createServer = async ({
     addressMode,
     addresses,
     deferredOsSelection,
-    shouldCreateVm,
     accountPassword,
     imageUuid,
     provisionerFields,
@@ -521,15 +519,13 @@ export const createServer = async ({
                               }),
                     },
                     deferred_os_selection: deferredOsSelection,
-                    should_create_vm: shouldCreateVm,
                     account_password: accountPassword,
                     image_uuid: imageUuid,
                     // Only a build from an image runs provisioners; anything
                     // else would send fields the panel has nothing to match.
-                    provisioner_fields:
-                        shouldCreateVm && !deferredOsSelection
-                            ? provisionerFields
-                            : undefined,
+                    provisioner_fields: deferredOsSelection
+                        ? undefined
+                        : provisionerFields,
                     should_start_on_completion: shouldStartOnCompletion,
                 },
             })

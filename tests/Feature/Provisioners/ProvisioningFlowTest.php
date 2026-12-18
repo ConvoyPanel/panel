@@ -250,14 +250,6 @@ it('adds no step to an image without provisioners', function () {
     expect($this->deployment->steps()->pluck('name')->all())->not->toContain('prepare-provisioners');
 });
 
-it('adds no step to an import, which has no first boot', function () {
-    $this->deployment->update(['type' => DeploymentType::IMPORT]);
-
-    app(BuildServerAction::class)->getJobs($this->deployment, null);
-
-    expect($this->deployment->steps()->pluck('name')->all())->not->toContain('prepare-provisioners');
-});
-
 function pendingRun(array $attributes = []): array
 {
     $token = Str::random(64);
@@ -559,7 +551,6 @@ it('asks for the fields when an admin creates a server from the image', function
         ->postJson('/api/admin/servers', [
             'node_id' => $this->node->id,
             'image_uuid' => $this->image->uuid,
-            'should_create_vm' => true,
             'deferred_os_selection' => false,
         ])
         ->assertUnprocessable()
@@ -571,7 +562,6 @@ it('asks for no fields when the server waits for its owner to pick an OS', funct
         ->postJson('/api/admin/servers', [
             'node_id' => $this->node->id,
             'image_uuid' => $this->image->uuid,
-            'should_create_vm' => true,
             'deferred_os_selection' => true,
         ]);
 

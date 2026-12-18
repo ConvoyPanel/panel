@@ -52,6 +52,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   the installation's secret, for the `anchor.heartbeat` audience and the request's body, as current Anchor builds send.
   The `<uuid>.<secret>` bearer older builds send is still accepted.
 
+### Removed
+
+- **Create the virtual machine now.** The New server page and server presets no longer offer it. Turned off without
+  letting the owner choose the OS, it made a server whose virtual machine was never built, and the install always
+  failed. A new server is now either built from an image or left for its owner to choose an OS. To add a guest that
+  already exists on a node, import it. `POST /servers` and preset settings ignore `should_create_vm`.
+
 ### Fixed
 
 - **The Rebuild confirm dialog said the server's firewall rules were kept.** A rebuild deletes the server's virtual

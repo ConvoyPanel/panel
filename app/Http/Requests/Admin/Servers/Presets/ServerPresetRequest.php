@@ -101,7 +101,6 @@ class ServerPresetRequest extends BaseApiRequest
             'settings.addresses_ipv6_count' => 'nullable|integer|min:0|max:100',
 
             'settings.deferred_os_selection' => 'nullable|boolean',
-            'settings.should_create_vm' => 'nullable|boolean',
             // No `ImageFitsStorage` / `ImageIsAvailable` here: both judge an
             // image against the storage and node a server is being built on,
             // and a preset is saved long before that build exists.
