@@ -466,9 +466,9 @@ class Node extends Model
                 'agent_config_revision' => $payload['config_revision'],
                 'agent_config_error' => $payload['config_error'] ?? null,
             ] : []),
-            ...(array_key_exists('panel_key', $payload) ? [
-                'agent_panel_key' => $payload['panel_key'],
-                'agent_panel_tls_mode' => $payload['panel_tls_mode'] ?? null,
+            ...(array_key_exists('panel_key', $payload) ? ['agent_panel_key' => $payload['panel_key']] : []),
+            ...(array_key_exists('panel_tls_mode', $payload) ? [
+                'agent_panel_tls_mode' => $payload['panel_tls_mode'],
                 'agent_panel_certificate_sha256' => $payload['panel_certificate_sha256'] ?? null,
             ] : []),
         ]);

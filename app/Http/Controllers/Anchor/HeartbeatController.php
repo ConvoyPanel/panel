@@ -38,10 +38,14 @@ class HeartbeatController
                     'message' => (string) $request->input('config.error.message'),
                 ] : null,
             ] : []),
-            // An Anchor that doesn't send these has no key pinned.
+            // An Anchor that doesn't send a key has none pinned. One that
+            // couldn't check the panel's connection this time leaves out
+            // panel_tls, and the last report stands.
             'panel_key' => $request->input('panel_key'),
-            'panel_tls_mode' => $request->enum('panel_tls.mode', PanelTlsMode::class),
-            'panel_certificate_sha256' => $request->input('panel_tls.certificate_sha256'),
+            ...($request->filled('panel_tls') ? [
+                'panel_tls_mode' => $request->enum('panel_tls.mode', PanelTlsMode::class),
+                'panel_certificate_sha256' => $request->input('panel_tls.certificate_sha256'),
+            ] : []),
         ]);
 
         // An agent that doesn't report a fingerprint is taken to have the CA

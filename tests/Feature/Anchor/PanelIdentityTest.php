@@ -148,14 +148,27 @@ describe('signed responses', function () {
         assertSignedBy($response, app(PanelIdentity::class)->current());
     });
 
-    it('signs a throttled request', function () {
-        foreach (range(1, 30) as $ignored) {
+    it('signs a throttled request for the identity document', function () {
+        foreach (range(1, 120) as $ignored) {
             getIdentity()->assertOk();
         }
 
         $response = getIdentity()->assertTooManyRequests();
 
         assertSignedBy($response, app(PanelIdentity::class)->current());
+    });
+
+    it('signs a throttled enrollment', function () {
+        foreach (range(1, 10) as $ignored) {
+            $this->postJson('/api/anchor/enroll', ['token' => 'anc_key_nothing'])->assertUnprocessable();
+        }
+
+        $nonce = bin2hex(random_bytes(16));
+        $response = $this->postJson('/api/anchor/enroll', ['token' => 'anc_key_nothing'], [
+            AnchorProtocol::NONCE_HEADER => $nonce,
+        ])->assertTooManyRequests();
+
+        assertSignedBy($response, app(PanelIdentity::class)->current(), $nonce);
     });
 });
 

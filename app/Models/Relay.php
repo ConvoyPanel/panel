@@ -184,9 +184,9 @@ class Relay extends Model
                 'config_revision' => $payload['config_revision'],
                 'config_error' => $payload['config_error'] ?? null,
             ] : []),
-            ...(array_key_exists('panel_key', $payload) ? [
-                'panel_key' => $payload['panel_key'],
-                'panel_tls_mode' => $payload['panel_tls_mode'] ?? null,
+            ...(array_key_exists('panel_key', $payload) ? ['panel_key' => $payload['panel_key']] : []),
+            ...(array_key_exists('panel_tls_mode', $payload) ? [
+                'panel_tls_mode' => $payload['panel_tls_mode'],
                 'panel_certificate_sha256' => $payload['panel_certificate_sha256'] ?? null,
             ] : []),
         ]);

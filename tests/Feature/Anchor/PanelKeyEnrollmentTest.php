@@ -238,16 +238,28 @@ describe('replies', function () {
             ->and($relay->panel_certificate_sha256)->toBeNull();
     });
 
-    it('takes an Anchor that sends neither to have no key pinned', function () {
+    it('takes an Anchor that sends no key to have none pinned, and keeps the last connection report', function (array $body) {
         $node = enrolledNode();
-        $node->update(['agent_panel_key' => '0123456789abcdef', 'agent_panel_tls_mode' => PanelTlsMode::CA]);
+        $certificate = str_repeat('ab', 32);
+        $node->update([
+            'agent_panel_key' => '0123456789abcdef',
+            'agent_panel_tls_mode' => PanelTlsMode::CA,
+            'agent_panel_certificate_sha256' => $certificate,
+        ]);
 
-        keyedHeartbeat($node)->assertOk();
+        keyedHeartbeat($node, $body)->assertOk();
 
+        // Anchor leaves out panel_tls when it couldn't check the connection
+        // before this heartbeat.
         $node->refresh();
         expect($node->agent_panel_key)->toBeNull()
-            ->and($node->agent_panel_tls_mode)->toBeNull();
-    });
+            ->and($node->agent_panel_tls_mode)->toBe(PanelTlsMode::CA)
+            ->and($node->agent_panel_certificate_sha256)->toBe($certificate);
+    })->with([
+        'an older Anchor, which sends neither' => [[]],
+        'no key and no connection report' => [['panel_key' => null]],
+        'a null connection report' => [['panel_key' => null, 'panel_tls' => null]],
+    ]);
 
     it('keeps them through a liveness probe', function () {
         $node = enrolledNode();
@@ -258,8 +270,13 @@ describe('replies', function () {
         expect($node->refresh()->agent_panel_key)->toBe('0123456789abcdef');
     });
 
-    it('refuses a report it cannot read', function (array $body) {
-        keyedHeartbeat(enrolledNode(), $body)->assertUnprocessable();
+    it('refuses a report it cannot read, signed', function (array $body) {
+        $nonce = bin2hex(random_bytes(16));
+
+        $response = keyedHeartbeat(enrolledNode(), $body, [AnchorProtocol::NONCE_HEADER => $nonce])
+            ->assertUnprocessable();
+
+        assertSignedBy($response, app(PanelIdentity::class)->current(), $nonce);
     })->with([
         'a key id that is not one' => [['panel_key' => 'not-a-key-id']],
         'an unknown mode' => [['panel_tls' => ['mode' => 'trusting']]],
