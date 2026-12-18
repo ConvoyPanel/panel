@@ -14,8 +14,8 @@
 # Both stages that only produce architecture-independent output (PHP sources and
 # compiled JS) are pinned to BUILDPLATFORM: running them once natively instead of
 # under emulation is the difference between a 4-minute and a 40-minute arm64 build.
-ARG PHP_CLI_IMAGE=serversideup/php:8.6-cli-alpine-v5.2.5@sha256:00f8ca5650e911943bae6ce891cbd0f3f5ff78b0f43f458a9ef652a9076898f3
-ARG PHP_RUNTIME_IMAGE=serversideup/php:8.6-frankenphp-alpine-v5.2.5@sha256:cb718ed35e348fb4384b94bf1094f18c72aeb00a7f270082bf5bf813ac48f0a9
+ARG PHP_CLI_IMAGE=serversideup/php:8.6-cli-alpine-v5.2.9@sha256:80f8c611bd4b0ead6075f6780c6bb077d57ca1d2c0706b60fcec9d3809b0c783
+ARG PHP_RUNTIME_IMAGE=serversideup/php:8.6-frankenphp-alpine-v5.2.9@sha256:e75b4afbb474aef5411efe252a71a9645454ca9758a13d0e920dac5ae37d34b1
 
 # The frontend is built on Node 22 in CI and ddev, and the build that ships
 # should be the one that is tested.
