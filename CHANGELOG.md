@@ -5,6 +5,15 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Security
+
+- The image runs PHP 8.6.1, the 17 December security release, on serversideup/php v5.2.9 instead of v5.2.5
+  ([PHP's changelog](https://www.php.net/ChangeLog-8.php#8.6.1)). Among its fixes, OPcache no longer crashes PHP
+  workers that read a script while another request caches it (CVE-2026-150690). The new base image also moves to
+  FrankenPHP 1.14.2, a security release.
+
 ## v5.0.1
 
 ### Updating
