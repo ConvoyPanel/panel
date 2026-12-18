@@ -7,6 +7,22 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.4
+
+Adds single sign-on setup in the panel, user suspension, presets that place servers by node tag, storage and vCPU
+overallocation, and moving a server's disk, bridge or VLAN, along with fixes for NAT networks, Windows servers and
+phone layouts. It also takes December's Laravel, Guzzle and Symfony security releases. It's still an alpha: keep
+production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- --version 6.0.0-alpha.4
+```
+
+To move an earlier alpha install to this release, set `CONVOY_VERSION=6.0.0-alpha.4` in `/opt/convoy/.env` and run
+`convoy upgrade`. The upgrade copies the `OAUTH_*` settings into Settings → Single sign-on once; change them there
+after that. Enrolling a node now needs Anchor v0.1.0-alpha.3 or later on it. Nodes already enrolled keep working on
+v0.1.0-alpha.2. The bundled relay moves to Anchor v0.1.0-alpha.3.
+
 ### Added
 
 - **Edit an ISO.** ISOs has Edit for the name, the file name and, for a linked ISO, its URL and SHA-256. Nodes keep
