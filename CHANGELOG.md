@@ -128,6 +128,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **An install on an IP address couldn't manage any node.** Its self-signed certificate was marked as a CA, named only
+  `localhost` and changed with every new container, and Anchor refused it, so `anchor enroll` failed with
+  `CaUsedAsEndEntity`. The panel now keeps a certificate for its address in the storage volume, and the enrollment
+  commands for nodes and relays add `--panel-tls-sha256` with its fingerprint, which Anchor trusts. Needs the next
+  Anchor release.
+
 - **Upgrading from 5.x left every request failing.** A 5.x `.env` names its cache `CACHE_DRIVER`, which Laravel 11
   stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
   with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already

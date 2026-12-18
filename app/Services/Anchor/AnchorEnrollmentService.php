@@ -5,6 +5,7 @@ namespace App\Services\Anchor;
 use App\Data\Anchor\AnchorEnrollmentData;
 use App\Models\Node;
 use App\Models\Relay;
+use App\Support\Anchor\PanelCertificate;
 use Illuminate\Support\Str;
 
 /**
@@ -36,9 +37,10 @@ class AnchorEnrollmentService
         // config, so the command shown here cannot disagree with what the
         // agent ends up using.
         $command = sprintf(
-            "anchor enroll --panel-url %s --token '%s'",
+            "anchor enroll --panel-url %s --token '%s'%s",
             $installation->anchorPanelUrl(),
             $token,
+            PanelCertificate::enrollmentArgument(),
         );
 
         return new AnchorEnrollmentData(

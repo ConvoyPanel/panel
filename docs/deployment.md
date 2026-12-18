@@ -42,7 +42,12 @@ action. Certificates are stored in a volume, so they survive upgrades.
 
 If you give it an IP address, the panel serves a self-signed certificate and
 browsers will warn on first visit — certificate authorities do not issue for
-bare IPs. To move to a domain later, point it at the host, set `APP_DOMAIN` and
+bare IPs. The certificate names the address and is kept in the storage volume,
+so it stays the same across upgrades. The enrollment commands for nodes and
+relays carry its SHA-256 fingerprint (`--panel-tls-sha256`), and Anchor trusts
+that one certificate, so an IP install can manage nodes. To check the
+fingerprint on the panel host, run `convoy shell web openssl x509 -noout
+-fingerprint -sha256 -in storage/tls/panel.crt`. To move to a domain later, point it at the host, set `APP_DOMAIN` and
 `APP_URL` to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run
 `convoy up`.
 

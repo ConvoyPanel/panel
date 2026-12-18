@@ -141,4 +141,15 @@ return [
         'panel_url' => env('CONVOY_RELAY_PANEL_URL', 'http://web:8081'),
         'path' => '/relay',
     ],
+
+    /*
+    | The certificate the panel serves itself when automatic HTTPS is off, as on
+    | an install on an IP address. No public CA vouches for it, so the Anchor
+    | enrollment commands carry its fingerprint (--panel-tls-sha256). Unset, or
+    | with automatic HTTPS on, they don't.
+    */
+    'panel_tls' => [
+        'self_served' => env('CONVOY_AUTO_HTTPS', 'on') === 'off',
+        'certificate' => env('SSL_CERTIFICATE_FILE', storage_path('tls/panel.crt')),
+    ],
 ];

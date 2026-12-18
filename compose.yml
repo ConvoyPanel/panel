@@ -35,6 +35,11 @@ services:
       # for bare IPs, so the installer sets this to "off" (self-signed) when you
       # give it an IP address.
       CADDY_AUTO_HTTPS: ${CONVOY_AUTO_HTTPS:-on}
+      # With automatic HTTPS off, the certificate the panel serves. It is kept in
+      # the storage volume, so it survives upgrades, and the enrollment command
+      # pins it for Anchor (docker/entrypoint.d/4-convoy-tls.sh).
+      SSL_CERTIFICATE_FILE: /var/www/html/storage/tls/panel.crt
+      SSL_PRIVATE_KEY_FILE: /var/www/html/storage/tls/panel.key
       # Browsers send no SNI when the URL is an IP, and behind Docker's port
       # mapping Caddy can't fall back to the address it was reached on, so an IP
       # install failed the TLS handshake instead of showing its self-signed
