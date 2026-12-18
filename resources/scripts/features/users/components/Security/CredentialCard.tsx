@@ -53,9 +53,12 @@ interface Props<T> {
      * and folded under the name on a phone.
      */
     details: ((item: T) => ReactNode)[]
-    /** The one destructive action, last in the row's menu. */
+    /**
+     * The one destructive action, last in the row's menu. Left out when the
+     * admin can't change this account, and the menu goes with it.
+     */
     revokeLabel: string
-    onRevoke: (item: T) => void
+    onRevoke?: (item: T) => void
     /** One action on the whole list, in the title row. */
     action?: ReactNode
 }
@@ -122,19 +125,23 @@ const CredentialCard = <T,>({
                 cell: detail,
             })
         ),
-        {
-            key: 'actions',
-            cell: item => (
-                <Actions>
-                    <DropdownMenuItem
-                        variant={'destructive'}
-                        onClick={() => onRevoke(item)}
-                    >
-                        {revokeLabel}
-                    </DropdownMenuItem>
-                </Actions>
-            ),
-        },
+        ...(onRevoke
+            ? [
+                  {
+                      key: 'actions',
+                      cell: (item: T) => (
+                          <Actions>
+                              <DropdownMenuItem
+                                  variant={'destructive'}
+                                  onClick={() => onRevoke(item)}
+                              >
+                                  {revokeLabel}
+                              </DropdownMenuItem>
+                          </Actions>
+                      ),
+                  },
+              ]
+            : []),
     ]
 
     return (

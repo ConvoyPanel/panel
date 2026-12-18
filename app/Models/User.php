@@ -165,7 +165,9 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
                     ? self::superadminRoleId()
                     : null,
             ],
-        )->shouldCache();
+            // Not cached: Eloquent writes a cached attribute back through its setter on save, so
+            // reading this before an update would put `admin_role_id` back to what it read.
+        );
     }
 
     /**

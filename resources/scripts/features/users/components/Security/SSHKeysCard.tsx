@@ -6,6 +6,7 @@ import {
     useUserSSHKeys,
     userCredentialQueries,
 } from '@/features/users/credentials/api.ts'
+import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import { IconKey } from '@tabler/icons-react'
 import { format } from 'date-fns'
@@ -16,6 +17,8 @@ interface Props {
 
 const SSHKeysCard = ({ userId }: Props) => {
     const { data: keys, isLoading, isError, refetch } = useUserSSHKeys(userId)
+
+    const canManage = useCanManageUser(userId)
 
     const revoke = useCredentialRevocation<SSHKey>({
         queryKey: userCredentialQueries.sshKeys(userId).queryKey,
@@ -44,7 +47,7 @@ const SSHKeysCard = ({ userId }: Props) => {
                 key => `Added ${format(key.createdAt, 'MMM d, yyyy')}`,
             ]}
             revokeLabel={'Revoke'}
-            onRevoke={revoke}
+            onRevoke={canManage ? revoke : undefined}
         />
     )
 }

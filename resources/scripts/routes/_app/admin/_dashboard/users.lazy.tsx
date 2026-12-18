@@ -2,6 +2,7 @@ import { useUser as useCurrentUser } from '@/features/auth/api.ts'
 import { useUsers, userQueries } from '@/features/users/api.ts'
 import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
+import { canManageUser } from '@/features/users/reach.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
 import type { DataTableFilterField } from '@/types/data-table.ts'
@@ -97,16 +98,22 @@ const UsersIndex = () => {
                     Open
                 </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setEditing(user)}>
-                Edit
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-                variant={'destructive'}
-                onClick={() => confirmAndDelete(user)}
-            >
-                Delete
-            </DropdownMenuItem>
+            {/* An account whose role reaches further than the admin's own can
+                be opened, not changed (App\Policies\UserPolicy). */}
+            {canManageUser(currentUser, user) && (
+                <>
+                    <DropdownMenuItem onClick={() => setEditing(user)}>
+                        Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant={'destructive'}
+                        onClick={() => confirmAndDelete(user)}
+                    >
+                        Delete
+                    </DropdownMenuItem>
+                </>
+            )}
         </>
     )
 

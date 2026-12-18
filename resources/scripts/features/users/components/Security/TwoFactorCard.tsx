@@ -1,6 +1,7 @@
-import { userQueries, useUser } from '@/features/users/api.ts'
+import { useUser, userQueries } from '@/features/users/api.ts'
 import { CredentialGlyph } from '@/features/users/components/Security/CredentialCard.tsx'
 import { disableUserTwoFactor } from '@/features/users/credentials/api.ts'
+import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import { IconShieldLock } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 
@@ -33,6 +34,7 @@ interface Props {
 const TwoFactorCard = ({ userId }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
     const { data: user } = useUser(userId)
+    const canManage = useCanManageUser(userId)
 
     const { mutate: disable, isPending } = useMutation({
         mutationFn: () => disableUserTwoFactor(userId),
@@ -77,14 +79,16 @@ const TwoFactorCard = ({ userId }: Props) => {
                     ) : user.twoFactorEnabled ? (
                         <span className={'flex items-center gap-3'}>
                             <span className={'text-muted-foreground'}>On</span>
-                            <Button
-                                size={'sm'}
-                                variant={'destructiveOutline'}
-                                loading={isPending}
-                                onClick={handleDisable}
-                            >
-                                Turn off
-                            </Button>
+                            {canManage && (
+                                <Button
+                                    size={'sm'}
+                                    variant={'destructiveOutline'}
+                                    loading={isPending}
+                                    onClick={handleDisable}
+                                >
+                                    Turn off
+                                </Button>
+                            )}
                         </span>
                     ) : (
                         <span className={'text-faint'}>Off</span>

@@ -104,7 +104,7 @@ class UserController
         $invited = $password === null || $password === '';
         $roleId = $request->resolvedAdminRoleId();
 
-        $request->ensureIdentityConfirmedToGrant($roleId);
+        $request->authorizeRoleGrant($roleId);
 
         $user = User::create([
             'name' => $request->name,
@@ -218,7 +218,7 @@ class UserController
             }
         }
 
-        $request->ensureIdentityConfirmedToGrant($roleId, $user);
+        $request->authorizeRoleGrant($roleId, $user);
 
         DB::transaction(function () use ($request, $user, $roleId, $type) {
             $previousRole = $user->adminRole?->name;

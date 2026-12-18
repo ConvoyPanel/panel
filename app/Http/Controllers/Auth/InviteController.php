@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Auth\AccountSuspension;
 use App\Actions\Auth\GeneratePasskeyRegisterOptionsAction;
 use App\Actions\Auth\StorePasskeyAction;
+use App\Auth\AccountSuspension;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Facades\Audit;
@@ -15,7 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Fortify;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class InviteController
@@ -49,23 +51,24 @@ class InviteController
     }
 
     /**
-     * Set the password and sign them in.
+     * Set the password, then sign them in or send them to the second-factor challenge.
      *
      * Signing in immediately is the point of arriving here: the alternative is bouncing someone
      * who has just proved they hold the invite to a login form to retype what they typed a
-     * second ago.
+     * second ago. An invite stands in for the password, though, never for a second factor. An
+     * account that already has one (an invite re-issued to an older account) gets the challenge
+     * a password sign-in would, answered as `{"two_factor": true}` the way the login is.
      */
     public function store(AcceptInviteRequest $request, string $token)
     {
         $invite = $this->resolveOrFail($token);
 
+        // Before anything is spent: refused, a suspended account keeps its invite and password.
+        AccountSuspension::ensure($invite->user, 'password');
+
         $user = $this->invites->accept($invite, $request->string('password')->toString());
 
-        AccountSuspension::ensure($user, 'password');
-
-        Auth::login($user);
-
-        $request->session()->regenerate();
+        $this->startFreshSession($request);
 
         // Recorded against the account itself: this is the moment it becomes usable, and the
         // actor is the account's own owner rather than the admin who created it.
@@ -73,7 +76,21 @@ class InviteController
             AuditEvent::AUTH_INVITE_ACCEPTED,
             subject: $user,
             properties: ['ip' => $request->ip(), 'method' => 'password'],
+            actor: $user,
         );
+
+        if ($user->hasEnabledSecondFactor()) {
+            // What RedirectIfSecondFactorAuthenticatable leaves for the challenge to pick up.
+            $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => false]);
+
+            TwoFactorAuthenticationChallenged::dispatch($user);
+
+            return response()->json(['two_factor' => true]);
+        }
+
+        Auth::login($user);
+
+        $request->session()->regenerate();
 
         return response()->noContent();
     }
@@ -90,6 +107,8 @@ class InviteController
         string $token,
     ) {
         $invite = $this->resolveOrFail($token);
+
+        $this->ensurePasskeyCanBeAdded($invite);
 
         $options = $generateOptions->execute($invite->user);
 
@@ -116,6 +135,8 @@ class InviteController
         string $token,
     ) {
         $invite = $this->resolveOrFail($token);
+
+        $this->ensurePasskeyCanBeAdded($invite);
 
         // pull, not get: a registration challenge is single use, like the sign-in one.
         $pending = $request->session()->pull(self::PASSKEY_SESSION_KEY);
@@ -153,7 +174,7 @@ class InviteController
             return [$user, $recoveryCodesCreated];
         });
 
-        AccountSuspension::ensure($user, 'password');
+        $this->startFreshSession($request);
 
         Auth::login($user);
 
@@ -172,6 +193,37 @@ class InviteController
                 ), true)
                 : null,
         ]);
+    }
+
+    /**
+     * Refuse a passkey for a suspended account, or for one that already has a second factor.
+     *
+     * A passkey signs in on its own, so registering one here would add a way into the account
+     * that skips the factor it already has. That account sets a password instead, and then
+     * passes the challenge.
+     */
+    private function ensurePasskeyCanBeAdded(UserInvite $invite): void
+    {
+        AccountSuspension::ensure($invite->user, 'password');
+
+        if ($invite->user->hasEnabledSecondFactor()) {
+            throw new AccessDeniedHttpException(
+                'This account already has two-factor authentication. Set a password instead.',
+            );
+        }
+    }
+
+    /**
+     * Sign out whoever is signed in on this browser, so nothing of their session carries over
+     * into the invited account's. An SSO link does the same.
+     */
+    private function startFreshSession(Request $request): void
+    {
+        if (Auth::check()) {
+            Auth::logout();
+        }
+
+        $request->session()->invalidate();
     }
 
     private function resolveOrFail(string $token): UserInvite

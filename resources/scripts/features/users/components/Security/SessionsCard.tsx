@@ -6,6 +6,7 @@ import {
     useUserSessions,
     userCredentialQueries,
 } from '@/features/users/credentials/api.ts'
+import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { IconDeviceDesktop } from '@tabler/icons-react'
@@ -30,6 +31,8 @@ const SessionsCard = ({ userId }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
     const queryKey = userCredentialQueries.sessions(userId).queryKey
     const mutate = useQueryMutator<Session[]>(queryKey)
+
+    const canManage = useCanManageUser(userId)
 
     const revoke = useCredentialRevocation<Session>({
         queryKey,
@@ -81,9 +84,9 @@ const SessionsCard = ({ userId }: Props) => {
                     `Active ${formatDistanceToNow(session.lastActiveAt, { addSuffix: true })}`,
             ]}
             revokeLabel={'Sign out'}
-            onRevoke={revoke}
+            onRevoke={canManage ? revoke : undefined}
             action={
-                sessions && sessions.length > 0 ? (
+                canManage && sessions && sessions.length > 0 ? (
                     <Button
                         type={'button'}
                         variant={'outline'}

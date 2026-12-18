@@ -12,6 +12,7 @@ import UserResourceCards from '@/features/users/components/Overview/UserResource
 import UserServersCard from '@/features/users/components/Overview/UserServersCard.tsx'
 import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
+import { canManageUser } from '@/features/users/reach.ts'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -39,15 +40,19 @@ const UserOverview = () => {
     const confirm = useConfirmationStore(store => store.confirm)
     const { data: me } = useCurrentUser()
 
+    // Mirrors App\Policies\UserPolicy: an account whose role reaches further
+    // than the admin's own can be looked at, not changed.
+    const canManage = !!user && canManageUser(me, user)
+
     // A guest isn't a customer, so the API won't sign in as one.
     const canSignInAs =
-        !!user &&
+        canManage &&
         user.type !== 'guest' &&
         !user.suspendedAt &&
         user.id !== currentUserId &&
         (me?.adminPermissions?.includes('users.impersonate') ?? false)
 
-    const canSuspend = !!user && user.id !== currentUserId
+    const canSuspend = canManage && user.id !== currentUserId
 
     const toggleSuspension = async () => {
         if (!user) return
@@ -166,13 +171,14 @@ const UserOverview = () => {
             <PageToolbar
                 actions={
                     <>
-                        <Button
-                            variant={'destructiveOutline'}
-                            disabled={!user}
-                            onClick={() => user && confirmAndDelete(user)}
-                        >
-                            Delete
-                        </Button>
+                        {canManage && (
+                            <Button
+                                variant={'destructiveOutline'}
+                                onClick={() => confirmAndDelete(user)}
+                            >
+                                Delete
+                            </Button>
+                        )}
                         {canSuspend && (
                             <Button
                                 variant={
@@ -190,12 +196,11 @@ const UserOverview = () => {
                                 Sign in as
                             </Button>
                         )}
-                        <Button
-                            disabled={!user}
-                            onClick={() => setEditing(true)}
-                        >
-                            Edit user
-                        </Button>
+                        {canManage && (
+                            <Button onClick={() => setEditing(true)}>
+                                Edit user
+                            </Button>
+                        )}
                     </>
                 }
             />

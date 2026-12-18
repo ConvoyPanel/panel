@@ -5,6 +5,8 @@ namespace App\Http\Requests\Admin\Users;
 use App\Auth\IdentityConfirmation;
 use App\Models\AdminRole;
 use App\Models\User;
+use App\Policies\UserPolicy;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
@@ -33,17 +35,26 @@ trait ResolvesAdminRole
     }
 
     /**
-     * Refuse to grant an admin role on a live cookie alone.
+     * Refuse to hand out a role the caller couldn't hold itself, then refuse to hand out any role
+     * on a live cookie alone.
      *
-     * Every role opens the admin area, so giving one out, or swapping one for another, gets the
-     * same gate as minting a token or rebuilding a server. Taking a role away only narrows an
-     * account and stays ungated. An API token clears it; see IdentityConfirmation::satisfiedBy().
+     * The first is {@see UserPolicy::assignRole()}: a narrower admin assigns only a role whose
+     * permissions it holds, and never the Superadmin role.
+     *
+     * The second is because every role opens the admin area, so giving one out, or swapping one
+     * for another, gets the same gate as minting a token or rebuilding a server. Taking a role
+     * away only narrows an account and stays ungated. An API token clears it; see
+     * IdentityConfirmation::satisfiedBy().
      */
-    public function ensureIdentityConfirmedToGrant(?int $roleId, ?User $existing = null): void
+    public function authorizeRoleGrant(?int $roleId, ?User $existing = null): void
     {
         if ($roleId === null || $roleId === $existing?->admin_role_id) {
             return;
         }
+
+        $role = AdminRole::query()->findOrFail($roleId);
+
+        Gate::forUser($this->user())->authorize('assignRole', [User::class, $role]);
 
         if (! IdentityConfirmation::satisfiedBy($this)) {
             throw new AccessDeniedHttpException('Your identity must be confirmed to assign an admin role.');
