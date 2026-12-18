@@ -124,6 +124,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Uploading a profile picture failed with a server error.** The container image didn't have PHP's GD extension,
+  which crops and re-encodes the picture. It has GD now, and EXIF, so a portrait photo from a phone is stored upright.
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on
   DHCP. They now take the pool's prefix, and existing ones are corrected.
