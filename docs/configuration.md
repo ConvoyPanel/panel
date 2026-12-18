@@ -183,6 +183,17 @@ up in **Settings → Single sign-on**, which shows the redirect URI to register
 with each provider. A provider appears on the login screen once it's turned on
 there with a client ID and secret.
 
+An identity signs in to the account it's linked to, without that account's
+password or second factor. A user links one from Account → Security, which
+asks for their password or a passkey first. When an
+identity isn't linked to any account but its verified email matches one, the
+login page asks for that account's password and second factor, or a passkey,
+and links the identity once that sign-in succeeds. The identity waits 10
+minutes for it. Turn on **Trust this provider's email addresses** for a
+provider to skip that step: its verified email then signs in to the matching
+account, admins included, without the account's password or second factor.
+It's off for every provider until an admin turns it on.
+
 The `OAUTH_*` variables below are read once, when an upgrade creates those
 settings, so a panel that configured sign-in in `.env` keeps it. After that
 they're ignored; change sign-in on the settings page.
@@ -190,7 +201,7 @@ they're ignored; change sign-in on the settings page.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `OAUTH_REGISTRATION` | `false` | Auto-create a non-admin user for an identity matching no existing account. |
-| `OAUTH_LINK_BY_VERIFIED_EMAIL` | `true` | Link a provider identity to an existing account by verified email. |
+| `OAUTH_LINK_BY_VERIFIED_EMAIL` | | No longer read. Each provider's **Trust this provider's email addresses** switch replaces it, and the upgrade turns it off. |
 
 Per provider — `GOOGLE`, `GITHUB`, `GITLAB`, `OIDC`:
 

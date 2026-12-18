@@ -5,6 +5,10 @@ export const searchSchema = z.object({
     redirect: z.string().optional(),
     // Set by the OAuth callback when a federated sign-in fails, so the login page can surface why.
     oauth_error: z.string().optional(),
+    // Set by the OAuth callback when the identity's email belongs to an account it isn't linked
+    // to: the provider, and the account's email to sign in with. The sign-in links it.
+    oauth_link: z.string().optional(),
+    email: z.string().optional(),
 })
 
 export const Route = createFileRoute('/auth/(login)/login')({

@@ -30,11 +30,11 @@ const formFrom = (settings: OAuthSettings): OAuthSettingsForm => {
         enabled: data.enabled,
         clientId: data.clientId,
         clientSecret: '',
+        trustEmail: data.trustEmail,
     })
 
     return {
         registration: settings.registration,
-        linkByVerifiedEmail: settings.linkByVerifiedEmail,
         google: provider(settings.google),
         github: provider(settings.github),
         gitlab: provider(settings.gitlab),
@@ -70,6 +70,15 @@ const ProviderCard = ({
                     label={'Show on the sign-in page'}
                     description={`Users can sign in with ${provider === 'oidc' ? 'your identity provider' : data.label}.`}
                 />
+                {enabled && (
+                    <SwitchRow
+                        name={`${provider}.trustEmail`}
+                        label={"Trust this provider's email addresses"}
+                        description={
+                            "An identity with a verified email signs in to the account with that email, without its password or second factor. Off, the account's owner signs in once to link it."
+                        }
+                    />
+                )}
             </CardContent>
             {enabled && (
                 <CardContent className={'border-t'}>
@@ -195,7 +204,6 @@ const SignInSettingsPage = () => {
             })
         } catch (e) {
             const mapping: Record<string, string> = {
-                link_by_verified_email: 'linkByVerifiedEmail',
                 oidc_label: 'oidcLabel',
                 oidc_base_url: 'oidcBaseUrl',
                 oidc_scopes: 'oidcScopes',
@@ -208,6 +216,8 @@ const SignInSettingsPage = () => {
                     `${provider}.clientId`
                 mapping[`providers.${provider}.client_secret`] =
                     `${provider}.clientSecret`
+                mapping[`providers.${provider}.trust_email`] =
+                    `${provider}.trustEmail`
             }
 
             if (!handleFormErrors(e, form.setError, mapping)) {
@@ -235,13 +245,6 @@ const SignInSettingsPage = () => {
                                 <CardTitle>Accounts</CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
-                                <SwitchRow
-                                    name={'linkByVerifiedEmail'}
-                                    label={'Match by email'}
-                                    description={
-                                        'An identity signs in to the user with the same verified email. Off, users connect a provider from their account first.'
-                                    }
-                                />
                                 <SwitchRow
                                     name={'registration'}
                                     label={'Create accounts'}

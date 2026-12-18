@@ -12,7 +12,6 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
     {
         $rules = [
             'registration' => 'required|boolean',
-            'link_by_verified_email' => 'required|boolean',
             'providers' => 'required|array',
             'oidc_label' => 'nullable|string|max:40',
             'oidc_base_url' => 'nullable|url|max:255',
@@ -25,6 +24,7 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
         foreach (OAuthSettings::PROVIDERS as $provider) {
             $rules["providers.{$provider}"] = 'required|array';
             $rules["providers.{$provider}.enabled"] = 'required|boolean';
+            $rules["providers.{$provider}.trust_email"] = 'required|boolean';
             $rules["providers.{$provider}.client_id"] = 'nullable|string|max:255';
             // Left out keeps the stored secret; an empty string clears it.
             $rules["providers.{$provider}.client_secret"] = 'sometimes|nullable|string|max:1024';

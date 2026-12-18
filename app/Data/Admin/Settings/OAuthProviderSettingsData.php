@@ -18,6 +18,8 @@ class OAuthProviderSettingsData extends Data
         public bool $enabled,
         public string $clientId,
         public bool $clientSecretSet,
+        /** Sign in to the account with the same verified email, and link it, without its password or second factor. */
+        public bool $trustEmail,
         /** The redirect URI to register with the provider. */
         public string $callbackUrl,
     ) {}

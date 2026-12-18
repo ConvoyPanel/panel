@@ -19,10 +19,10 @@ class OAuthConfigurator
         $settings = $this->settings;
 
         Config::set('oauth.registration', $settings->registration);
-        Config::set('oauth.link_by_verified_email', $settings->link_by_verified_email);
 
         foreach (OAuthSettings::PROVIDERS as $provider) {
             Config::set("oauth.providers.{$provider}.enabled", $settings->{"{$provider}_enabled"});
+            Config::set("oauth.providers.{$provider}.trust_email", $settings->{"{$provider}_trust_email"});
             Config::set("services.{$provider}.client_id", $settings->{"{$provider}_client_id"} ?: null);
             Config::set("services.{$provider}.client_secret", $settings->{"{$provider}_client_secret"} ?: null);
         }

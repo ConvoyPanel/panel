@@ -24,6 +24,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   refused before it sets the password or is used up.
 - **`DELETE /users/{user}/passkeys/{passkey}` deleted a passkey belonging to another account.** It now answers 404
   unless the passkey belongs to `{user}`.
+- **An identity provider could sign in to any account by asserting its email, admins included, with no password or
+  second factor.** Match by email was on by default and covered every provider. Now an identity whose verified email
+  matches an account it isn't linked to doesn't sign in. The login page says the email already has a Convoy account and
+  asks for that account's password and second factor, or a passkey, and the identity is linked once that sign-in
+  succeeds. It waits 10 minutes, and a sign-in to another account links nothing. Match by email is replaced by Trust
+  this provider's email addresses on each provider in Settings → Single sign-on, which signs in on a verified email as
+  before. **The upgrade turns it off for every provider**, whatever Match by email was set to: turn it on again for the
+  providers you trust. On `PUT /settings/oauth`, `link_by_verified_email` is gone and each provider takes `trust_email`.
+- **Connecting or disconnecting a single sign-on provider needed no identity confirmation.** A signed-in session alone
+  could link an identity that then signs in without the password or second factor. Account → Security now asks for the
+  password or a passkey before it connects or disconnects a provider, as it does for passkeys and API keys.
+  `DELETE /api/client/account/oauth-connections/{id}` answers 403 without a confirmed identity. Connecting a provider
+  is recorded in the audit log as `account.oauth-connection.created`.
 - **Server firewalls did nothing on a default Proxmox install, and the panel didn't say so.** Proxmox enforces no
   guest firewall rule, policy or address filter while the datacenter firewall is off, as it is after install. The
   panel now checks every 15 minutes, and a node whose firewall is off gets a notice on its page and an entry in Needs
@@ -54,6 +67,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **A single sign-on with Create accounts on and Match by email off failed with a 500 when its email belonged to an
+  account.** It now asks for that account's sign-in to link the identity.
 - **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
   delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
   too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete

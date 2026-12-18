@@ -26,12 +26,14 @@ export const oauthErrorMessage = (code: string): string => {
         case 'oauth_identity_already_linked':
             return 'That account is already linked to a different Convoy user.'
         case 'oauth_invalid_state':
-            return 'The single sign-on request expired or was invalid. Please try again.'
+            return 'The single sign-on request expired or was invalid. Try again.'
         case 'oauth_provider_not_enabled':
             return 'That single sign-on provider is not available.'
         case 'account_suspended':
             return 'This account is suspended.'
+        case 'identity_not_confirmed':
+            return "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
         default:
-            return 'Single sign-on failed. Please try again.'
+            return 'Single sign-on failed. Try again.'
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Auth\PendingOAuthLink;
 use App\Services\Auth\OAuthConfigurator;
 use Spatie\LaravelSettings\Settings;
 
@@ -12,14 +13,16 @@ use Spatie\LaravelSettings\Settings;
  * environment isn't consulted for these four providers: {@see OAuthConfigurator} writes these
  * values over `config/oauth.php` and `config/services.php` whenever sign-in is used. A provider
  * an operator added to `config/oauth.php` by hand is left to its config.
+ *
+ * `<provider>_trust_email` trusts that provider's email addresses: an identity whose verified email
+ * matches an account with no link to it signs in to that account, and is linked, without its
+ * password or second factor. Off, the account's owner signs in once to link it
+ * ({@see PendingOAuthLink}).
  */
 class OAuthSettings extends Settings
 {
     /** Create an account for an identity that matches no user. */
     public bool $registration = false;
-
-    /** Link an identity to the user with the same verified email. */
-    public bool $link_by_verified_email = true;
 
     public bool $google_enabled = false;
 
@@ -27,17 +30,23 @@ class OAuthSettings extends Settings
 
     public string $google_client_secret = '';
 
+    public bool $google_trust_email = false;
+
     public bool $github_enabled = false;
 
     public string $github_client_id = '';
 
     public string $github_client_secret = '';
 
+    public bool $github_trust_email = false;
+
     public bool $gitlab_enabled = false;
 
     public string $gitlab_client_id = '';
 
     public string $gitlab_client_secret = '';
+
+    public bool $gitlab_trust_email = false;
 
     public bool $oidc_enabled = false;
 
@@ -47,6 +56,8 @@ class OAuthSettings extends Settings
     public string $oidc_client_id = '';
 
     public string $oidc_client_secret = '';
+
+    public bool $oidc_trust_email = false;
 
     /** The issuer. The endpoints are discovered from it unless set below. */
     public string $oidc_base_url = '';

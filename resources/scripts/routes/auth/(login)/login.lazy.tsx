@@ -15,6 +15,7 @@ import { z } from 'zod'
 
 import {
     CardContent,
+    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -30,7 +31,12 @@ const schema = z.object({
 })
 
 const Login = () => {
-    const { redirect, oauth_error: oauthError } = Route.useSearch()
+    const {
+        redirect,
+        oauth_error: oauthError,
+        oauth_link: oauthLink,
+        email,
+    } = Route.useSearch()
     const navigate = Route.useNavigate()
 
     // Offered from inside the email field, with nothing to press first. The
@@ -38,6 +44,11 @@ const Login = () => {
     usePasskeyAutofill(redirect)
 
     const providers = oauthProviders()
+    // The provider identity this sign-in links, held by the server until the
+    // account's own sign-in (password and second factor, or a passkey).
+    const linkingProvider = oauthLink
+        ? providers.find(provider => provider.id === oauthLink)
+        : undefined
 
     useEffect(() => {
         if (oauthError) {
@@ -54,7 +65,7 @@ const Login = () => {
     const form = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
-            email: '',
+            email: email ?? '',
             password: '',
         },
     })
@@ -91,6 +102,12 @@ const Login = () => {
         <>
             <CardHeader>
                 <CardTitle as={'h1'}>Sign in</CardTitle>
+                {linkingProvider && (
+                    <CardDescription>
+                        This email already has a Convoy account. Sign in to link{' '}
+                        {linkingProvider.label} to it.
+                    </CardDescription>
+                )}
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>

@@ -153,6 +153,9 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
                 ? `${p.count} ${p.count === 1 ? 'session' : 'sessions'}`
                 : null,
     },
+    'account.oauth-connection.created': {
+        verb: 'connected a linked account',
+    },
     'account.oauth-connection.deleted': {
         verb: 'disconnected a linked account',
     },

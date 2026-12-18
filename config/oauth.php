@@ -25,24 +25,33 @@ return [
      | driver name. `label` is the button text ("Continue with <label>"); a
      | provider is only surfaced/usable when its `enabled` flag is true AND the
      | matching `config/services.php` block has a client id + secret.
+     |
+     | `trust_email`: an identity whose verified email matches an existing user
+     | with no link to it signs in to that user and is linked, with no password
+     | or second factor. Off, the user signs in once to link it. Settings →
+     | Single sign-on sets it for the four providers below.
      */
     'providers' => [
         'google' => [
             'enabled' => (bool) env('OAUTH_GOOGLE_ENABLED', false),
+            'trust_email' => false,
             'label' => 'Google',
         ],
         'github' => [
             'enabled' => (bool) env('OAUTH_GITHUB_ENABLED', false),
+            'trust_email' => false,
             'label' => 'GitHub',
         ],
         'gitlab' => [
             'enabled' => (bool) env('OAUTH_GITLAB_ENABLED', false),
+            'trust_email' => false,
             'label' => 'GitLab',
         ],
         // Generic OpenID Connect against any standards-compliant IdP. The button label is
         // operator-set (e.g. "Keycloak", "Okta", "Company SSO") since there's no fixed brand.
         'oidc' => [
             'enabled' => (bool) env('OAUTH_OIDC_ENABLED', false),
+            'trust_email' => false,
             'label' => env('OAUTH_OIDC_LABEL', 'OpenID Connect'),
         ],
     ],
@@ -55,15 +64,5 @@ return [
      | users never receive `is_root_admin`.
      */
     'registration' => (bool) env('OAUTH_REGISTRATION', false),
-
-    /*
-     | When true, a provider identity whose verified email matches an existing
-     | Convoy user is linked to that account on first sign-in (so an operator
-     | can pre-create users and let them "Continue with Google" without an
-     | explicit link step). Only honoured when the provider asserts the email
-     | is verified. Off flips to "explicit link only" (users must connect the
-     | provider from their account security page while logged in).
-     */
-    'link_by_verified_email' => (bool) env('OAUTH_LINK_BY_VERIFIED_EMAIL', true),
 
 ];

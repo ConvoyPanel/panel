@@ -28,10 +28,27 @@ it('unlinks a connection the user owns', function () {
     $connection = $user->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1']);
 
     $this->actingAs($user)
+        ->withSession(confirmedSession())
         ->deleteJson("/api/client/account/oauth-connections/{$connection->id}")
         ->assertNoContent();
 
     $this->assertDatabaseMissing('oauth_connections', ['id' => $connection->id]);
+});
+
+it('refuses to unlink without a confirmed identity', function () {
+    $user = User::factory()->create();
+    $connection = $user->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1']);
+
+    $this->actingAs($user)
+        ->deleteJson("/api/client/account/oauth-connections/{$connection->id}")
+        ->assertForbidden();
+
+    $this->actingAs($user)
+        ->withSession(['auth.identity_confirmed_at' => now()->subSeconds(301)->timestamp])
+        ->deleteJson("/api/client/account/oauth-connections/{$connection->id}")
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('oauth_connections', ['id' => $connection->id]);
 });
 
 it('404s when unlinking someone else connection', function () {
@@ -40,6 +57,7 @@ it('404s when unlinking someone else connection', function () {
     $intruder = User::factory()->create();
 
     $this->actingAs($intruder)
+        ->withSession(confirmedSession())
         ->deleteJson("/api/client/account/oauth-connections/{$connection->id}")
         ->assertNotFound();
 
