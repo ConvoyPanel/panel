@@ -1,4 +1,6 @@
-import BackupStatus from '@/features/servers/components/client/Backups/BackupStatus.tsx'
+import BackupStatus, {
+    failureReason,
+} from '@/features/servers/components/client/Backups/BackupStatus.tsx'
 import type { Backup, PaginatedBackups } from '@/features/servers/types.ts'
 import { IconLock } from '@tabler/icons-react'
 import { ColumnDef } from '@tanstack/react-table'
@@ -6,7 +8,9 @@ import byteSize from 'byte-size'
 import { format, isThisYear, isToday, isYesterday } from 'date-fns'
 import { type ReactNode, createContext, useContext } from 'react'
 
+import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
+import { LinearProgressBar } from '@/components/ui/Progress'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 
 const formatBytes = (bytes: number) => {
@@ -142,17 +146,35 @@ const columnsWithActions: ColumnDef<Backup>[] = [
     actionsColumn<Backup>(({ row }) => <RowActions backup={row.original} />),
 ]
 
-/** One backup on a phone: name, status, then schedule, size and date. */
+/**
+ * One backup on a phone: the name, with a Failed badge beside it when it
+ * failed, then status or failure reason, schedule, size and date on one muted
+ * line, and the progress meter under them while it runs.
+ */
 const MobileRow = ({ backup }: { backup: Backup }) => {
     const actions = useContext(RowActionsContext)?.(backup)
+    const isFailed = backup.errorCode !== null
+    const isRunning = backup.completedAt === null && !isFailed
+    const reason = failureReason(backup)
 
     return (
         <div role='listitem' className='flex items-center gap-3 py-3 pr-2 pl-4'>
             <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                <BackupName backup={backup} />
-                <BackupStatus backup={backup} />
+                <span className='flex min-w-0 items-center gap-2'>
+                    <BackupName backup={backup} />
+                    {isFailed && <Badge variant='danger'>Failed</Badge>}
+                </span>
                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
-                    <span>{scheduleLabel(backup)}</span>
+                    {isFailed ? (
+                        reason && <span className='truncate'>{reason}</span>
+                    ) : (
+                        <BackupStatus backup={backup} bar={false} />
+                    )}
+                    {backup.trigger !== 'manual' && (
+                        <span className='truncate'>
+                            {scheduleLabel(backup)}
+                        </span>
+                    )}
                     {hasFile(backup) && (
                         <span className='tabular-nums'>
                             {formatBytes(backup.size)}
@@ -165,6 +187,13 @@ const MobileRow = ({ backup }: { backup: Backup }) => {
                         {formatCreated(backup.createdAt)}
                     </time>
                 </span>
+                {isRunning && backup.progress !== null && (
+                    <LinearProgressBar
+                        value={backup.progress}
+                        aria-label='Backup progress'
+                        className='mt-1'
+                    />
+                )}
             </div>
             {actions && <Actions>{actions}</Actions>}
         </div>

@@ -12,15 +12,28 @@ const ERROR_LABELS: Record<BackupErrorCode, string | null> = {
     [BackupErrorCode.Other]: null,
 }
 
+/** What went wrong, in words, or null when nothing more than "failed" is known. */
+export const failureReason = (backup: Backup) =>
+    backup.errorCode === null
+        ? null
+        : (ERROR_LABELS[backup.errorCode] ?? backup.errorMessage)
+
 /**
  * Where a backup stands, from its error code and completion time: a failure
  * is a pill with its reason, a backup still being written a blue dot and
  * its percent once vzdump reports one, a finished one a quiet Ready
  * (Backups board).
  */
-const BackupStatus = ({ backup }: { backup: Backup }) => {
+const BackupStatus = ({
+    backup,
+    bar = true,
+}: {
+    backup: Backup
+    /** Draw the progress meter beside the label. A phone row draws its own under the text. */
+    bar?: boolean
+}) => {
     if (backup.errorCode !== null) {
-        const reason = ERROR_LABELS[backup.errorCode] ?? backup.errorMessage
+        const reason = failureReason(backup)
 
         return (
             <span className='flex min-w-0 items-center gap-2'>
@@ -34,6 +47,17 @@ const BackupStatus = ({ backup }: { backup: Backup }) => {
                     </span>
                 )}
             </span>
+        )
+    }
+
+    if (backup.completedAt === null && !bar) {
+        return (
+            <StatusDot tone='info' className='text-muted-foreground'>
+                In progress
+                {backup.progress !== null && (
+                    <span className='tabular-nums'>{backup.progress}%</span>
+                )}
+            </StatusDot>
         )
     }
 
