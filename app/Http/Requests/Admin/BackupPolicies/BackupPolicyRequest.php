@@ -6,6 +6,7 @@ use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
 use App\Http\Requests\BaseApiRequest;
 use App\Http\Requests\Concerns\ValidatesBackupCadence;
+use App\Rules\NoBidiControls;
 use App\Support\NodeTags;
 use Illuminate\Validation\Rules\Enum;
 
@@ -23,7 +24,7 @@ class BackupPolicyRequest extends BaseApiRequest
         $presence = $creating ? 'required' : 'sometimes';
 
         return [
-            'name' => [$presence, 'string', 'min:1', 'max:40'],
+            'name' => [$presence, 'string', 'min:1', 'max:40', new NoBidiControls],
             ...$this->cadenceRules(required: $creating),
             'keep' => [$presence, 'integer', 'min:1', 'max:1000'],
             'mode' => [$presence, new Enum(BackupMode::class)],

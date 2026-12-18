@@ -8,6 +8,7 @@ import {
 } from '@/features/users/credentials/api.ts'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { IconKey } from '@tabler/icons-react'
 import { format } from 'date-fns'
 
@@ -23,7 +24,7 @@ const SSHKeysCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<SSHKey>({
         queryKey: userCredentialQueries.sshKeys(userId).queryKey,
         remove: key => revokeUserSSHKey(userId, key.id),
-        question: key => `Revoke ${key.name}?`,
+        question: key => `Revoke ${isolate(key.name)}?`,
         successTitle: 'SSH key revoked',
         errorTitle: "Couldn't revoke the SSH key",
         nameOf: () => 'This key',

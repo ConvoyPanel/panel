@@ -7,6 +7,7 @@ use App\Enums\Server\BackupMode;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Backup;
 use App\Models\Server;
+use App\Rules\NoBidiControls;
 use Illuminate\Validation\Rules\Enum;
 
 class StoreBackupRequest extends BaseApiRequest
@@ -21,7 +22,7 @@ class StoreBackupRequest extends BaseApiRequest
         $rules = Backup::getRules();
 
         return [
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'is_locked' => $rules['is_locked'],
             'mode' => ['required', new Enum(BackupMode::class)],
             'compression_type' => ['required', new Enum(BackupCompressionType::class)],

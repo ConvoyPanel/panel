@@ -4,7 +4,7 @@ namespace App\Http\Requests\Admin\ISOs;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ISO;
-use Illuminate\Support\Arr;
+use App\Rules\NoBidiControls;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -24,15 +24,18 @@ class UpdateISORequest extends BaseApiRequest
     public function rules(): array
     {
         $iso = $this->parameter('iso', ISO::class);
+        $rules = ISO::getRules();
 
         return [
-            ...Arr::only(ISO::getRules(), ['name', 'is_admin_only']),
+            'name' => [...$rules['name'], new NoBidiControls],
+            'is_admin_only' => $rules['is_admin_only'],
             'file_name' => [
                 'sometimes',
                 'string',
                 'ends_with:.iso',
                 'max:191',
                 Rule::unique('iso_library', 'file_name')->ignore($iso->id),
+                new NoBidiControls,
             ],
             'url' => [$iso->isHosted() ? 'prohibited' : 'sometimes', 'url', 'max:2048'],
             'sha256' => ['sometimes', 'nullable', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],

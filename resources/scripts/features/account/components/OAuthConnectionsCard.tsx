@@ -7,6 +7,7 @@ import {
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { isolate } from '@/utils/bidi.ts'
 import {
     type Icon,
     IconBrandGithub,
@@ -75,7 +76,7 @@ const OAuthConnectionsCard = () => {
         onSuccess: (_, connection) => {
             mutate(list => list?.filter(c => c.id !== connection.id))
             toast.add({
-                title: `Disconnected ${connection.label}`,
+                title: `Disconnected ${isolate(connection.label)}`,
                 type: 'success',
             })
         },
@@ -186,7 +187,7 @@ const OAuthConnectionsCard = () => {
             <ConfirmWithAuthDialog
                 subject={disconnecting}
                 onClose={() => setDisconnecting(null)}
-                title={connection => `Disconnect ${connection.label}?`}
+                title={connection => `Disconnect ${isolate(connection.label)}?`}
                 description={() =>
                     'Check that you can sign in another way first.'
                 }

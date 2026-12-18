@@ -71,10 +71,10 @@ const ImageGroupSidebar = () => {
                         >
                             <ImageGroupMark icon={modalData.icon} />
                             <SheetTitle className={'truncate'}>
-                                {modalData.name}
+                                <bdi>{modalData.name}</bdi>
                             </SheetTitle>
                             <SheetDescription className={'sr-only'}>
-                                Images in {modalData.name}
+                                Images in <bdi>{modalData.name}</bdi>
                             </SheetDescription>
                         </SheetHeader>
                         {Boolean(definitions?.length) && (

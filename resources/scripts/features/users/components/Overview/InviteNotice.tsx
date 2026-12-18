@@ -7,6 +7,7 @@ import {
 import InviteLinkDialog from '@/features/users/components/InviteLinkDialog.tsx'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import type { AdminUserDetail } from '@/types/admin/user.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useState } from 'react'
@@ -67,7 +68,7 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
 
     const confirmRevoke = async () => {
         const confirmed = await confirm({
-            title: `Revoke the invite for ${user.name}?`,
+            title: `Revoke the invite for ${isolate(user.name)}?`,
             description: 'The link stops working.',
             confirmText: 'Revoke',
             confirmButton: { variant: 'destructive' },

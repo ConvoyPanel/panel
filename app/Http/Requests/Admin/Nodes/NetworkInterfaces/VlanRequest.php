@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Nodes\NetworkInterfaces;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\NetworkInterface;
 use App\Models\Vlan;
+use App\Rules\NoBidiControls;
 use App\Services\Nodes\BridgeSyncService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -21,6 +22,8 @@ class VlanRequest extends BaseApiRequest
         $rules['tag'][] = Rule::unique('vlans', 'tag')
             ->where('network_interface_id', $this->networkInterface()->id)
             ->ignore($this->route('vlan'));
+
+        $rules['name'][] = new NoBidiControls;
 
         return $rules;
     }

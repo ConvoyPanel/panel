@@ -414,7 +414,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
             {node ? (
                 <div className={'flex min-w-0 flex-col gap-1.5'}>
                     <Heading className={'break-words'}>
-                        {node.displayName}
+                        <bdi>{node.displayName}</bdi>
                     </Heading>
                     {/* Reachability is the stored status, through the same
                         indicator the Nodes table uses, not whether this

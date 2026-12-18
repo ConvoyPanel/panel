@@ -48,7 +48,7 @@ const ServerName = ({ server }: { server: Server }) => (
             to={'/admin/servers/$serverId'}
             params={{ serverId: String(server.id) }}
         >
-            {server.name}
+            <bdi>{server.name}</bdi>
         </Link>
     </span>
 )
@@ -74,7 +74,7 @@ const columns: ColumnDef<Server>[] = [
         },
         cell: ({ row }) => (
             <span className={'text-muted-foreground'}>
-                {row.original.hostname}
+                <bdi>{row.original.hostname}</bdi>
             </span>
         ),
     },
@@ -166,7 +166,7 @@ const NodeServers = () => {
                                         'text-hint text-muted-foreground truncate'
                                     }
                                 >
-                                    {server.hostname}
+                                    <bdi>{server.hostname}</bdi>
                                 </span>
                                 <span
                                     className={

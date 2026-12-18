@@ -34,6 +34,7 @@ import {
     toImportPayload,
 } from '@/features/servers/import/form.ts'
 import { useUser } from '@/features/users/api.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorCode } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconArrowRight } from '@tabler/icons-react'
@@ -206,7 +207,10 @@ const ImportServerPage = () => {
                 guest.vmid,
                 toImportPayload(values, preview, decisions)
             )
-            toast.add({ title: `Imported ${values.name}`, type: 'success' })
+            toast.add({
+                title: `Imported ${isolate(values.name)}`,
+                type: 'success',
+            })
             await Promise.all([
                 queryClient.invalidateQueries({
                     queryKey: serverQueries.lists(),

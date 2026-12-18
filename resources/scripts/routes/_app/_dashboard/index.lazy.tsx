@@ -63,7 +63,7 @@ const ServerName = ({ server }: { server: Server }) => (
             to='/servers/$serverUuid'
             params={{ serverUuid: server.uuidShort }}
         >
-            {server.name}
+            <bdi>{server.name}</bdi>
         </Link>
     </span>
 )
@@ -81,7 +81,7 @@ const columns: ColumnDef<Server>[] = [
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
             <span className='text-muted-foreground'>
-                {row.original.hostname}
+                <bdi>{row.original.hostname}</bdi>
             </span>
         ),
     },
@@ -161,7 +161,7 @@ const Dashboard = () => {
                         >
                             <ServerName server={server} />
                             <span className='text-hint text-muted-foreground truncate'>
-                                {server.hostname}
+                                <bdi>{server.hostname}</bdi>
                             </span>
                             <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                 <PowerStateBadge state={server.powerState} />

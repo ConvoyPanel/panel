@@ -28,8 +28,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * A rebuild is a new version, never a second definition. The hardware profile
  * and the bytes have different lifecycles, which is the same reason the two
- * are separate tables at all: an operator's plan floors, admin-only flag and
- * name survive every rebuild of the image they describe.
+ * are separate tables at all: an operator's name, description and admin-only
+ * flag survive every rebuild of the image they describe.
  */
 class RegistryImportService
 {
@@ -223,15 +223,13 @@ class RegistryImportService
 
         if ($definition) {
             // The catalogue is authoritative for what it publishes -- the
-            // profile and the floors were captured from the machine that was
-            // actually built. It is not authoritative for what the operator
-            // decided: the name they gave it, its description, and whether
-            // tenants may see it are left exactly as they are.
+            // profile was captured from the machine that was actually built.
+            // It is not authoritative for what the operator decided: the name
+            // they gave it, its description, and whether tenants may see it
+            // are left exactly as they are.
             $definition->update([
                 'ostype' => $template->ostype,
                 'hardware' => $template->hardware,
-                'minimum_cores' => $template->minimumCores,
-                'minimum_memory' => $template->minimumMemory,
             ]);
 
             return $definition->load('versions');
@@ -255,8 +253,6 @@ class RegistryImportService
                 'registry_slug' => $template->slug,
                 'ostype' => $template->ostype,
                 'hardware' => $template->hardware,
-                'minimum_cores' => $template->minimumCores,
-                'minimum_memory' => $template->minimumMemory,
             ]);
 
             return $sameName->load('versions');
@@ -268,8 +264,6 @@ class RegistryImportService
             'description' => $template->description,
             'ostype' => $template->ostype,
             'hardware' => $template->hardware,
-            'minimum_cores' => $template->minimumCores,
-            'minimum_memory' => $template->minimumMemory,
         ]);
 
         return $definition->load('versions');

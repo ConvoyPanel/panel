@@ -1,5 +1,6 @@
 import { deleteNode, nodeQueries } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useMutation } from '@tanstack/react-query'
 
@@ -43,8 +44,8 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
 
         const confirmed = await confirm({
             title: blocked
-                ? `${node.displayName} still has servers`
-                : `Delete ${node.displayName}?`,
+                ? `${isolate(node.displayName)} still has servers`
+                : `Delete ${isolate(node.displayName)}?`,
             description: blocked
                 ? `${servers} ${node.serversCount === 1 ? 'is' : 'are'} still on this node. Migrate or delete ${node.serversCount === 1 ? 'it' : 'them'} first.`
                 : "Deleting this node removes it and its storages, network interfaces and ISOs from Convoy. Nothing on the Proxmox host is changed. This can't be undone.",

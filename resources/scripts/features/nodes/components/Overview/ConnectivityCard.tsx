@@ -11,6 +11,7 @@ import {
     useUpdateNodeConnectivity,
 } from '@/features/nodes/connectivity.ts'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
@@ -676,7 +677,7 @@ const RelayDialog = ({
                                 {
                                     value: 'default',
                                     label: defaultRelayName
-                                        ? `Panel default (${defaultRelayName})`
+                                        ? `Panel default (${isolate(defaultRelayName)})`
                                         : 'Panel default (none set)',
                                 },
                                 ...(relays?.items ?? []).map(relay => ({

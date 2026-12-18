@@ -53,7 +53,7 @@ const DeletePresetModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {preset?.name}?
+                        Delete <bdi>{preset?.name}</bdi>?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         Deleting this preset only removes the saved settings.

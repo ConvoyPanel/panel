@@ -18,6 +18,7 @@ import {
     updateUserSchema,
 } from '@/features/users/types.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -50,7 +51,7 @@ interface RoleGrant {
 const describeRole = (role: AdminRole) =>
     role.isSuperadmin
         ? 'Superadmin includes every admin permission.'
-        : `${role.name} includes: ${role.permissions
+        : `${isolate(role.name)} includes: ${role.permissions
               .map(permission => adminPermissionLabels[permission])
               .join(', ')}.`
 
@@ -197,7 +198,13 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {current ? `Edit ${current.name}` : 'Add user'}
+                        {current ? (
+                            <>
+                                Edit <bdi>{current.name}</bdi>
+                            </>
+                        ) : (
+                            'Add user'
+                        )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -309,9 +316,12 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                 <ConfirmWithAuthDialog
                     subject={grant}
                     onClose={() => setGrant(null)}
-                    title={({ data, role }) =>
-                        `Assign ${role.name} to ${data.name}?`
-                    }
+                    title={({ data, role }) => (
+                        <>
+                            Assign <bdi>{role.name}</bdi> to{' '}
+                            <bdi>{data.name}</bdi>?
+                        </>
+                    )}
                     description={({ role }) => describeRole(role)}
                     confirmText={'Assign role'}
                     onConfirm={({ data }) => persist(data)}

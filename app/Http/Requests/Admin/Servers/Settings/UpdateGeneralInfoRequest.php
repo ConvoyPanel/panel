@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Servers\Settings;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\Hostname;
+use App\Rules\NoBidiControls;
 use App\Rules\OwnerIsNotAGuest;
 use App\Rules\OwnerIsNotSuspended;
 
@@ -16,7 +17,7 @@ class UpdateGeneralInfoRequest extends BaseApiRequest
         $rules = Server::getRulesForUpdate($server);
 
         return $this->requiredToOptional([
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'external_id' => $rules['external_id'],
             'hostname' => [...$rules['hostname'], ...[new Hostname]],
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended($server->user_id)],

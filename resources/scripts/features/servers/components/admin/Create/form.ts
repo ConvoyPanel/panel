@@ -181,32 +181,20 @@ export const pickNode = (
         )[0]?.node ?? null
 
 /**
- * Why an image can't be built with this size, or null when it can. Disk is a
- * hard floor on the panel's side (ImageFitsStorage); memory and cores are the
- * image's stated minimums.
+ * Why an image can't be built with this size, or null when it can. Only the
+ * disk is a floor, the same one the panel holds a build to (ImageFitsStorage).
  */
 export const imageNeeds = (
     image: ImageDefinition,
-    { cpu, memory, disk }: { cpu: unknown; memory: unknown; disk: unknown }
+    { disk }: { disk: unknown }
 ): string | null => {
     if (!image.latestVersion) return 'No versions'
 
-    const needs: string[] = []
-
-    if (image.minimumCores != null && Number(cpu) < image.minimumCores) {
-        needs.push(`${image.minimumCores} vCPU`)
-    }
-    if (
-        image.minimumMemory != null &&
-        Number(memory) * 1024 < image.minimumMemory
-    ) {
-        needs.push(`${formatGib(image.minimumMemory / 1024)} RAM`)
-    }
     if (Number(disk) * GIB < image.latestVersion.minimumDisk) {
-        needs.push(`${formatGib(image.latestVersion.minimumDisk / GIB)} disk`)
+        return `Needs ${formatGib(image.latestVersion.minimumDisk / GIB)} disk`
     }
 
-    return needs.length > 0 ? `Needs ${needs.join(', ')}` : null
+    return null
 }
 
 /** The chosen image, from the picker's cache. */
@@ -221,9 +209,8 @@ export const cachedImage = (
         : undefined
 
 /**
- * Refuse an image the size can't run before the request goes out. The panel
- * only checks the disk, so a 1 GiB server would otherwise be built from an
- * image that says it needs 4.
+ * Refuse an image whose disk doesn't fit before the request goes out, so the
+ * stepped form stops on the image step. The panel refuses it too.
  */
 export const checkImageFits = (
     values: ServerFormInput,

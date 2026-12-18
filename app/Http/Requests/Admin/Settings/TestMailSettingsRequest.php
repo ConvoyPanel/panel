@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Settings;
 
 use App\Enums\Mail\MailEncryption;
 use App\Http\Requests\BaseApiRequest;
+use App\Rules\NoBidiControls;
 use Illuminate\Validation\Rule;
 
 class TestMailSettingsRequest extends BaseApiRequest
@@ -21,7 +22,7 @@ class TestMailSettingsRequest extends BaseApiRequest
             'password' => 'sometimes|nullable|string|max:1024',
             'encryption' => ['required', Rule::enum(MailEncryption::class)],
             'from_address' => 'required|email|max:255',
-            'from_name' => 'required|string|max:255',
+            'from_name' => ['required', 'string', 'max:255', new NoBidiControls],
             // Defaults to the acting admin's own address in the controller.
             'recipient' => 'sometimes|nullable|email|max:255',
         ];

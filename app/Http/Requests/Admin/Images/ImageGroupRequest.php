@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Images;
 
 use App\Enums\ImageIcon;
 use App\Http\Requests\BaseApiRequest;
+use App\Rules\NoBidiControls;
 use Illuminate\Validation\Rules\Enum;
 
 class ImageGroupRequest extends BaseApiRequest
@@ -11,7 +12,7 @@ class ImageGroupRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:40',
+            'name' => ['required', 'string', 'max:40', new NoBidiControls],
             'description' => 'nullable|string|max:500',
             'icon' => ['nullable', new Enum(ImageIcon::class)],
             'is_admin_only' => 'required|boolean',

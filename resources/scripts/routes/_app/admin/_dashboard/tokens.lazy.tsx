@@ -15,6 +15,7 @@ import {
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -61,7 +62,9 @@ const CreatedBy = ({ token }: { token: ApiKey }) =>
                 src={token.createdBy.avatarUrl}
                 className={'size-5 text-[11px]'}
             />
-            <span className={'truncate'}>{token.createdBy.name}</span>
+            <span className={'truncate'}>
+                <bdi>{token.createdBy.name}</bdi>
+            </span>
         </span>
     ) : (
         <span className={'text-faint'}>Unknown</span>
@@ -95,7 +98,7 @@ const TokensIndex = () => {
 
     const handleDelete = async (token: ApiKey) => {
         const confirmed = await confirm({
-            title: `Revoke ${token.name}?`,
+            title: `Revoke ${isolate(token.name)}?`,
             description:
                 "Anything using this token loses access to the API immediately. This can't be undone.",
             confirmText: 'Revoke',
@@ -129,7 +132,7 @@ const TokensIndex = () => {
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
                 <span className={'text-foreground font-medium'}>
-                    {row.original.name}
+                    <bdi>{row.original.name}</bdi>
                 </span>
             ),
         },
@@ -232,13 +235,15 @@ const TokensIndex = () => {
                             role={'listitem'}
                             className={'flex items-center gap-3 py-3 pr-2 pl-4'}
                         >
-                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                            <div
+                                className={'flex min-w-0 flex-1 flex-col gap-1'}
+                            >
                                 <span
                                     className={
                                         'text-foreground truncate font-medium'
                                     }
                                 >
-                                    {token.name}
+                                    <bdi>{token.name}</bdi>
                                 </span>
                                 <span
                                     className={

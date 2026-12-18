@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Users;
 
 use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Models\User;
+use App\Rules\NoBidiControls;
 use App\Rules\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -35,7 +36,7 @@ class StoreUserRequest extends FormRequest
         $rules = User::getRules();
 
         return [
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'email' => $rules['email'],
             'external_id' => $rules['external_id'],
             // Optional now: omitting it invites the account instead, which is the flow that

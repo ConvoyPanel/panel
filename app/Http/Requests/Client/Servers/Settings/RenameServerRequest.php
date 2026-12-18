@@ -5,6 +5,7 @@ namespace App\Http\Requests\Client\Servers\Settings;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\Hostname;
+use App\Rules\NoBidiControls;
 
 class RenameServerRequest extends BaseApiRequest
 {
@@ -16,7 +17,7 @@ class RenameServerRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'name' => Server::getRules()['name'],
+            'name' => [...Server::getRules()['name'], new NoBidiControls],
             'hostname' => [...Server::getRules()['hostname'], ...[new Hostname]],
         ];
     }

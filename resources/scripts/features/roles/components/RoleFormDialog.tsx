@@ -223,7 +223,13 @@ const RoleFormDialog = ({ target, close }: Props) => {
             <ResponsiveDialogContent className={'@container sm:max-w-2xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {editing ? `Edit ${editing.name}` : 'Add role'}
+                        {editing ? (
+                            <>
+                                Edit <bdi>{editing.name}</bdi>
+                            </>
+                        ) : (
+                            'Add role'
+                        )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -274,7 +280,11 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 <ConfirmWithAuthDialog
                     subject={widening}
                     onClose={() => setWidening(null)}
-                    title={({ role }) => `Add permissions to ${role.name}?`}
+                    title={({ role }) => (
+                        <>
+                            Add permissions to <bdi>{role.name}</bdi>?
+                        </>
+                    )}
                     description={describeWidening}
                     confirmText={'Add permissions'}
                     onConfirm={({ data }) => persist(data)}

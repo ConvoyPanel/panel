@@ -13,6 +13,7 @@ import UserServersCard from '@/features/users/components/Overview/UserServersCar
 import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
 import { canManageUser } from '@/features/users/reach.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -68,8 +69,8 @@ const UserOverview = () => {
 
         const confirmed = await confirm({
             title: suspending
-                ? `Suspend ${user.name}?`
-                : `Unsuspend ${user.name}?`,
+                ? `Suspend ${isolate(user.name)}?`
+                : `Unsuspend ${isolate(user.name)}?`,
             description: suspending
                 ? `They're signed out and can't sign in or use their API keys.${theirServers ? ` ${theirServers}` : ''}`
                 : 'They can sign in again. Servers suspended with the account are unsuspended and started.',
@@ -95,7 +96,7 @@ const UserOverview = () => {
                     title: suspending
                         ? 'Suspended, but not every server'
                         : 'Unsuspended, but not every server',
-                    description: `${failedServers.map(server => server.name).join(', ')}: the node didn't answer. Try again, or change ${failedServers.length === 1 ? 'it' : 'them'} from the server page.`,
+                    description: `${failedServers.map(server => isolate(server.name)).join(', ')}: the node didn't answer. Try again, or change ${failedServers.length === 1 ? 'it' : 'them'} from the server page.`,
                     type: 'error',
                 })
 
@@ -120,7 +121,7 @@ const UserOverview = () => {
         if (!user) return
 
         const confirmed = await confirm({
-            title: `Sign in as ${user.name}?`,
+            title: `Sign in as ${isolate(user.name)}?`,
             description: "You'll be signed out of your own account.",
             confirmText: 'Sign in',
         })
@@ -139,7 +140,9 @@ const UserOverview = () => {
                 account's tags (Node board). */}
             {user ? (
                 <div className={'flex min-w-0 flex-col gap-1.5'}>
-                    <Heading className={'break-words'}>{user.name}</Heading>
+                    <Heading className={'break-words'}>
+                        <bdi>{user.name}</bdi>
+                    </Heading>
                     <div
                         className={
                             'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'

@@ -1,4 +1,5 @@
 import type { ProvisionerField } from '@/features/provisioners/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 
 import { FieldGroup } from '@/components/ui/Field'
 import { InputForm } from '@/components/ui/Forms'
@@ -19,7 +20,9 @@ const ProvisionerFieldInputs = ({ fields }: Props) => (
                 key={field.key}
                 name={`provisionerFields.${field.key}`}
                 label={
-                    field.required ? field.label : `${field.label} (optional)`
+                    field.required
+                        ? isolate(field.label)
+                        : `${isolate(field.label)} (optional)`
                 }
                 autoComplete={'off'}
                 maxLength={1000}

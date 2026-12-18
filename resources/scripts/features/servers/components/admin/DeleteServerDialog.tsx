@@ -83,7 +83,7 @@ const DeleteServerDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {server?.name}?
+                        Delete <bdi>{server?.name}</bdi>?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {noPurge
@@ -135,7 +135,7 @@ const DeleteServerDialog = ({
                                 <span>
                                     Type{' '}
                                     <b className={'font-medium'}>
-                                        {server?.name}
+                                        <bdi>{server?.name}</bdi>
                                     </b>{' '}
                                     to confirm
                                 </span>

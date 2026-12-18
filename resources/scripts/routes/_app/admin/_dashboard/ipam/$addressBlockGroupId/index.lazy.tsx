@@ -26,7 +26,9 @@ const GroupBlocks = () => {
     return (
         <>
             <div className={'flex min-w-0 flex-col gap-1.5'}>
-                <Heading className={'break-words'}>{group?.name}</Heading>
+                <Heading className={'break-words'}>
+                    <bdi>{group?.name}</bdi>
+                </Heading>
                 {/* The group's own description, written by whoever made it:
                     the identity line under the heading, not a subtitle. */}
                 <IdentityLine

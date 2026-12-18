@@ -9,6 +9,7 @@ use App\Models\AdminRole;
 use App\Models\PersonalAccessToken;
 use App\Models\SystemActor;
 use App\Policies\UserPolicy;
+use App\Rules\NoBidiControls;
 use Illuminate\Validation\Validator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -75,7 +76,7 @@ class AdminRoleFormRequest extends BaseApiRequest
             : AdminRole::getRules();
 
         return [
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'description' => $rules['description'],
             'permissions' => ['present', 'array'],
             'permissions.*' => ['string', 'in:'.implode(',', AdminPermission::values())],

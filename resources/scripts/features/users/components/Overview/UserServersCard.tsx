@@ -1,6 +1,6 @@
-import type { UserResources } from '@/types/admin/user.ts'
 import { useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import type { UserResources } from '@/types/admin/user.ts'
 import { Server } from '@/types/server.ts'
 import { IconServer } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
@@ -52,7 +52,7 @@ const columns: CardTableColumn<Server>[] = [
                     to={'/admin/servers/$serverId'}
                     params={{ serverId: String(server.id) }}
                 >
-                    {server.name}
+                    <bdi>{server.name}</bdi>
                 </Link>
                 {/* Separate from power state, not a value of it: a
                     suspended server can be running. */}

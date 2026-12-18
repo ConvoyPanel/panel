@@ -8,6 +8,7 @@ use App\Http\Requests\BaseApiRequest;
 use App\Http\Requests\Concerns\ValidatesBackupCadence;
 use App\Models\BackupSchedule;
 use App\Models\Server;
+use App\Rules\NoBidiControls;
 use App\Support\Backups\ServerBackupSchedules;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Enum;
@@ -25,7 +26,7 @@ class StoreBackupScheduleRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'min:1', 'max:40'],
+            'name' => ['required', 'string', 'min:1', 'max:40', new NoBidiControls],
             ...$this->cadenceRules(required: true),
             'keep' => ['required', 'integer', 'min:1', 'max:1000'],
             'mode' => ['required', new Enum(BackupMode::class)],

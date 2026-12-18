@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Servers;
 use App\Enums\Server\AddressImportDecision;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
+use App\Rules\NoBidiControls;
 use App\Rules\OwnerIsNotAGuest;
 use App\Rules\OwnerIsNotSuspended;
 use Illuminate\Validation\Rule;
@@ -24,8 +25,8 @@ class ImportGuestRequest extends BaseApiRequest
 
         return [
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
-            'name' => $rules['name'],
-            'hostname' => $rules['hostname'],
+            'name' => [...$rules['name'], new NoBidiControls],
+            'hostname' => [...$rules['hostname'], new NoBidiControls],
 
             'limits' => 'required|array',
             'limits.bandwidth' => $rules['bandwidth_limit'],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Client;
 
+use App\Rules\NoBidiControls;
 use App\Services\Users\AccountPolicyResolver;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,7 +24,7 @@ class UpdateProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'between:1,191'],
+            'name' => ['required', 'string', 'between:1,191', new NoBidiControls],
         ];
     }
 }

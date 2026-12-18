@@ -183,11 +183,15 @@ const RelayDialog = ({ target, setTarget }: Props) => {
             <ResponsiveDialogContent className={'sm:max-w-xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {target?.mode === 'install'
-                            ? 'Install command'
-                            : editing
-                              ? `Edit ${editing.name}`
-                              : 'Add relay'}
+                        {target?.mode === 'install' ? (
+                            'Install command'
+                        ) : editing ? (
+                            <>
+                                Edit <bdi>{editing.name}</bdi>
+                            </>
+                        ) : (
+                            'Add relay'
+                        )}
                     </ResponsiveDialogTitle>
                     {target?.mode === 'install' && (
                         <ResponsiveDialogDescription>

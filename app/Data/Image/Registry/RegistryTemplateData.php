@@ -62,8 +62,6 @@ class RegistryTemplateData extends Data
         public int $size,
         /** The provisioned size of the system disk: the smallest plan that fits. */
         public int $minimumDisk,
-        public ?int $minimumCores,
-        public ?int $minimumMemory,
         public RegistryImportStatus $status = RegistryImportStatus::NEW,
         /** The build number the panel imported this entry as, if it did. */
         public ?string $importedVersion = null,
@@ -95,8 +93,6 @@ class RegistryTemplateData extends Data
             hardware: self::hardwareFrom(Arr::get($template, 'hardware', []), $system),
             size: (int) $disks->sum(fn (ImageDiskData $disk) => $disk->size),
             minimumDisk: $system->virtualSize ?? 0,
-            minimumCores: Arr::get($template, 'minimum.cores'),
-            minimumMemory: Arr::get($template, 'minimum.memory'),
         );
     }
 

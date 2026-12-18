@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Provisioners;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Provisioner;
+use App\Rules\NoBidiControls;
 
 class ProvisionerRequest extends BaseApiRequest
 {
@@ -14,13 +15,13 @@ class ProvisionerRequest extends BaseApiRequest
             : Provisioner::getRules();
 
         return [
-            'name' => $rules['name'],
+            'name' => [...$rules['name'], new NoBidiControls],
             'description' => $rules['description'],
             'script' => $rules['script'],
             'fields' => [...$rules['fields'], 'max:'.Provisioner::MAX_FIELDS],
             'fields.*' => 'array:key,label,required',
             'fields.*.key' => ['required', 'string', 'distinct', 'regex:'.Provisioner::FIELD_KEY_PATTERN],
-            'fields.*.label' => 'required|string|between:1,40',
+            'fields.*.label' => ['required', 'string', 'between:1,40', new NoBidiControls],
             'fields.*.required' => 'required|boolean',
         ];
     }

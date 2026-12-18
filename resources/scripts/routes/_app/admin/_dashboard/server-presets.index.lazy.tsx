@@ -37,7 +37,7 @@ const PresetName = ({ preset }: { preset: ServerPreset }) => (
         params={{ presetUuid: preset.uuid }}
         className='text-foreground block max-w-full truncate text-left font-medium underline-offset-4 hover:underline'
     >
-        {preset.name}
+        <bdi>{preset.name}</bdi>
     </Link>
 )
 

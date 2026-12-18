@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Support\Bidi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -42,7 +43,7 @@ class UserInvited extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject('Set up your '.config('app.name').' account')
             ->view('mail.user-invited', [
-                'name' => $notifiable->name,
+                'name' => Bidi::isolate($notifiable->name),
                 'link' => $this->link,
                 'expiry' => $days.' '.($days === 1 ? 'day' : 'days'),
             ]);

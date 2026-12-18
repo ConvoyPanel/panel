@@ -8,6 +8,7 @@
  * PHP catalog. Adding a case in PHP without adding wording here is therefore a **type error**, not
  * a row that silently renders as a raw dotted key.
  */
+import { isolate } from '@/utils/bidi.ts'
 
 type AuditEvent = App.Enums.Audit.AuditEvent
 
@@ -23,7 +24,11 @@ export interface AuditEventCopy {
     detail?: (properties: AuditProperties) => string | null
 }
 
-/** First present, non-empty value among `keys`, rendered as a string. */
+/**
+ * First present, non-empty value among `keys`, rendered as a string. Text is
+ * isolated: it is often a name someone typed, and `from → to` would otherwise
+ * let one name reorder the rest of the line.
+ */
 const pick = (
     properties: AuditProperties,
     ...keys: string[]
@@ -31,7 +36,7 @@ const pick = (
     for (const key of keys) {
         const value = properties[key]
 
-        if (typeof value === 'string' && value !== '') return value
+        if (typeof value === 'string' && value !== '') return isolate(value)
         if (typeof value === 'number') return String(value)
     }
 

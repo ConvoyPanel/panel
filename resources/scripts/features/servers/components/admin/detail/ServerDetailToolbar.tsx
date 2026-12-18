@@ -13,6 +13,7 @@ import {
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import {
     IconDots,
     IconLock,
@@ -69,7 +70,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         try {
             await power.mutateAsync(action)
             toast.add({
-                title: `${sent[action]} ${server.name}`,
+                title: `${sent[action]} ${isolate(server.name)}`,
                 type: 'success',
             })
         } catch {
@@ -85,13 +86,13 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         const ok = await confirm(
             suspended
                 ? {
-                      title: `Unsuspend ${server.name}?`,
+                      title: `Unsuspend ${isolate(server.name)}?`,
                       description:
                           'The server starts and its owner can use it again.',
                       confirmText: 'Unsuspend',
                   }
                 : {
-                      title: `Suspend ${server.name}?`,
+                      title: `Suspend ${isolate(server.name)}?`,
                       description:
                           "The server is stopped without shutting down, and its owner can't use it until it's unsuspended. Anything on it that isn't saved is lost.",
                       confirmText: 'Suspend',
@@ -106,7 +107,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                 suspended: !suspended,
             })
             toast.add({
-                title: `${suspended ? 'Unsuspended' : 'Suspended'} ${server.name}`,
+                title: `${suspended ? 'Unsuspended' : 'Suspended'} ${isolate(server.name)}`,
                 type: 'success',
             })
         } catch {

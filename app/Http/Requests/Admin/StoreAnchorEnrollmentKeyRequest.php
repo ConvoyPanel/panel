@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\Anchor\AnchorMode;
 use App\Http\Requests\BaseApiRequest;
+use App\Rules\NoBidiControls;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Support\NodeTags;
 use Illuminate\Validation\Rules\Enum;
@@ -16,7 +17,7 @@ class StoreAnchorEnrollmentKeyRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:191', new NoBidiControls],
             // Absent or null admits either mode.
             'mode' => ['sometimes', 'nullable', new Enum(AnchorMode::class)],
             // Explicit null means unlimited. See maxUses().

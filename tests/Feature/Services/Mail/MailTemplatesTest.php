@@ -47,7 +47,7 @@ it('renders the invitation with a working link', function () {
     $html = (new UserInvited($link, 3))->toMail($user)->render();
 
     expect($html)
-        ->toContain('Hello Ada,')
+        ->toContain("Hello \u{2068}Ada\u{2069},")
         ->toContain($link)
         ->toContain('3 days');
 });
@@ -106,7 +106,7 @@ it('renders the reset link with the address it belongs to', function () {
 
     // Escaped in the href and the fallback text alike, since both go through Blade's {{ }}.
     expect($html)
-        ->toContain('Hello Ada,')
+        ->toContain("Hello \u{2068}Ada\u{2069},")
         ->toContain('/auth/reset-password/deadbeef?email=ada%40example.com')
         ->toContain('60 minutes');
 });
@@ -123,7 +123,7 @@ it('renders the server notice with where to reach it', function () {
     $html = (new ServerReady($server->fresh()))->toMail($owner)->render();
 
     expect($html)
-        ->toContain('web-01 has finished installing')
+        ->toContain("\u{2068}web-01\u{2069} has finished installing")
         ->toContain('IPv4 address')
         ->toContain('203.0.113.10')
         ->not->toContain('IPv6 address')
@@ -140,4 +140,18 @@ it('leaves out the address rows a server does not have', function () {
         ->not->toContain('IPv4 address')
         ->not->toContain('IPv6 address')
         ->toContain('Hostname');
+});
+
+it('isolates the names it prints, so an override in one stays inside it', function () {
+    [$owner, , $server] = createServerModel();
+    $owner->update(['name' => "Ada \u{2067}Lovelace"]);
+    $server->update(['name' => "web-\u{202E}01"]);
+
+    $message = (new ServerReady($server->fresh()))->toMail($owner->fresh());
+
+    expect($message->subject)->toBe("\u{2068}web-\u{202E}01\u{2069} is ready")
+        ->and($message->render())
+        ->toContain("\u{2068}web-\u{202E}01\u{2069} has finished installing")
+        // An isolate already in the name would unbalance the wrapper, so it's dropped.
+        ->toContain("Hello \u{2068}Ada Lovelace\u{2069},");
 });

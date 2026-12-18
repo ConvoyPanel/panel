@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Server;
+use App\Support\Bidi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -35,10 +36,12 @@ class ServerReady extends Notification implements ShouldQueue
         $server = $this->server->loadMissing(['primaryIPv4Address', 'primaryIPv6Address']);
 
         return (new MailMessage)
-            ->subject($server->name.' is ready')
+            // Names are isolated so one with a direction override can't reverse the words
+            // after it.
+            ->subject(Bidi::isolate($server->name).' is ready')
             ->view('mail.server-ready', [
-                'name' => $notifiable->name,
-                'serverName' => $server->name,
+                'name' => Bidi::isolate($notifiable->name),
+                'serverName' => Bidi::isolate($server->name),
                 'hostname' => $server->hostname,
                 'ipv4' => $server->primaryIPv4Address?->ip,
                 'ipv6' => $server->primaryIPv6Address?->ip,

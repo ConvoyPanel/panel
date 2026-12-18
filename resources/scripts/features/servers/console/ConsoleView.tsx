@@ -586,9 +586,15 @@ const ConsoleView = ({
     const displayFix = noDisplay && (
         <div className='flex flex-col items-center gap-3 rounded-md border border-white/10 bg-zinc-900/60 p-3'>
             <p className='text-sm text-zinc-300'>
-                {displayStatus.restartRequired
-                    ? `${server?.name ?? 'This server'} has a display from its next boot onwards. Restart it to use this console.`
-                    : `This server's display is set to ${displayStatus.display}, so there is no screen to show. Giving it one takes a restart, and leaves the serial console as it is.`}
+                {displayStatus.restartRequired ? (
+                    <>
+                        <bdi>{server?.name ?? 'This server'}</bdi> has a display
+                        from its next boot onwards. Restart it to use this
+                        console.
+                    </>
+                ) : (
+                    `This server's display is set to ${displayStatus.display}, so there is no screen to show. Giving it one takes a restart, and leaves the serial console as it is.`
+                )}
             </p>
             {!displayStatus.restartRequired && (
                 <Button

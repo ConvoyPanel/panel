@@ -259,7 +259,7 @@ const MigrateServerModal = ({ server }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Migrate {server.name}
+                        Migrate <bdi>{server.name}</bdi>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'space-y-4'}>

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Images;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ImageDefinition;
 use App\Models\Node;
+use App\Rules\NoBidiControls;
 use App\Rules\ValidHardwareProfile;
 use App\Services\Images\OsProfiles;
 use Illuminate\Support\Arr;
@@ -15,8 +16,9 @@ class ImageDefinitionRequest extends BaseApiRequest
     public function rules(): array
     {
         $rules = Arr::only(ImageDefinition::getRules(), [
-            'name', 'description', 'is_admin_only', 'ostype', 'minimum_cores', 'minimum_memory', 'sort_order',
+            'name', 'description', 'is_admin_only', 'ostype', 'sort_order',
         ]);
+        $rules['name'][] = new NoBidiControls;
 
         // Checked against a node's own schema when the form names one, so an
         // admin editing an image for a specific fleet is judged by what that

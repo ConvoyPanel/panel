@@ -20,7 +20,13 @@ const RebuildServerPage = () => {
             {/* What a rebuild erases is stated beside its button and in the
                 confirmation, not under the heading. */}
             <Heading>
-                {server ? `Rebuild ${server.name}` : 'Rebuild server'}
+                {server ? (
+                    <>
+                        Rebuild <bdi>{server.name}</bdi>
+                    </>
+                ) : (
+                    'Rebuild server'
+                )}
             </Heading>
 
             {server ? (

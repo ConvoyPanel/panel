@@ -6,6 +6,7 @@ import {
 } from '@/features/webhooks/api.ts'
 import { type Webhook, webhookName } from '@/features/webhooks/types.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -79,7 +80,7 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
 
     const confirmRotate = async (webhook: Webhook) => {
         const confirmed = await confirm({
-            title: `Rotate the secret for ${webhookName(webhook)}?`,
+            title: `Rotate the secret for ${isolate(webhookName(webhook))}?`,
             description:
                 'The current secret stops working immediately. Deliveries are signed with the new one from then on.',
             confirmText: 'Rotate secret',
@@ -91,7 +92,7 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
 
     const confirmDelete = async (webhook: Webhook) => {
         const confirmed = await confirm({
-            title: `Delete ${webhookName(webhook)}?`,
+            title: `Delete ${isolate(webhookName(webhook))}?`,
             description:
                 'Deleting this webhook stops all deliveries to it and deletes its delivery history. This can’t be undone.',
             confirmText: 'Delete',

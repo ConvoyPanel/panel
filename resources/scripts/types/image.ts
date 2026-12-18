@@ -60,8 +60,6 @@ export interface ImageDefinition {
     ostype: string
     hardware: Record<string, unknown>
     effectiveHardware: Record<string, unknown>
-    minimumCores: number | null
-    minimumMemory: number | null
     /** Lower first within its group; ties sort by name. */
     sortOrder: number
     /** The provisioners a server built from it runs, in order. */
@@ -144,8 +142,6 @@ export interface RegistryTemplate {
     size: number
     /** The provisioned size of the system disk: the smallest plan that fits. */
     minimumDisk: number
-    minimumCores: number | null
-    minimumMemory: number | null
     status: RegistryImportStatus
     /** The version the panel imported this as, when it has. */
     importedVersion: string | null

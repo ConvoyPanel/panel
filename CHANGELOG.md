@@ -65,6 +65,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   the installation's secret, for the `anchor.heartbeat` audience and the request's body, as current Anchor builds send.
   The `<uuid>.<secret>` bearer older builds send is still accepted.
 
+### Removed
+
+- **An image's minimum vCPUs and memory.** The create form refused a plan below them, but one vCPU on a fast CPU can
+  be enough. The image form no longer has the two fields, a catalogue import no longer copies them, and the image
+  endpoints no longer take `minimum_cores` and `minimum_memory`. The disk is still a minimum: a server's disk can't be
+  smaller than its image's.
+
 ### Fixed
 
 - **A single sign-on with Create accounts on and Match by email off failed with a 500 when its email belonged to an
@@ -97,6 +104,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   stable release.
 - **A malformed Anchor bearer got a 500.** A heartbeat whose bearer named something other than a UUID failed with a
   database error instead of a 401.
+- **A name could reverse the text printed after it.** A name holding U+202E, the right-to-left override, showed
+  reversed in every list, and so did whatever came after it on the same line, such as the rest of an audit entry, a
+  toast or an email. The panel now refuses U+202A to U+202E and U+2066 to U+2069 with a 422 in the names people type:
+  servers and their hostnames, users, images and image groups, nodes and storages, presets, roles, IP pools, ISOs,
+  backups, SSH keys, API tokens and the rest. Names already stored keep these characters. Lists, page titles, the audit
+  and activity feeds, Needs attention, dialogs, toasts and emails now set each name apart from the text around it, so
+  an override stays inside the name and a name in Arabic or Hebrew still reads right to left.
 
 ## v6.0.0-alpha.4
 

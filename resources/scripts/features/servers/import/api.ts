@@ -1,3 +1,4 @@
+import { isolate } from '@/utils/bidi.ts'
 import GuestImportController from '@/wayfinder/actions/App/Http/Controllers/Admin/GuestImportController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
@@ -188,17 +189,17 @@ export const describeOpenAddress = (
     address: ImportAddress,
     bridge: string | null
 ): string => {
-    const block = address.block?.name ?? 'its block'
+    const block = isolate(address.block?.name ?? 'its block')
 
     switch (address.verdict) {
         case 'ambiguous':
-            return `In ${address.candidates.map(candidate => candidate.name).join(' and ')}`
+            return `In ${address.candidates.map(candidate => isolate(candidate.name)).join(' and ')}`
         case 'outside':
             return 'Not in any block'
         case 'unreachable':
-            return `In ${block}, but ${address.pool?.name ?? 'its pool'} isn't attached to ${bridge ?? 'the bridge'}`
+            return `In ${block}, but ${isolate(address.pool?.name ?? 'its pool')} isn't attached to ${bridge ?? 'the bridge'}`
         case 'conflict':
-            return `Assigned to ${address.holder?.name ?? 'another server'}`
+            return `Assigned to ${isolate(address.holder?.name ?? 'another server')}`
         case 'admin_reserved':
             return `Reserved in ${block}`
         case 'system_reserved':

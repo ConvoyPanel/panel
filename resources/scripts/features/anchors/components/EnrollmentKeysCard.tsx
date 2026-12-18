@@ -5,6 +5,7 @@ import {
     useEnrollmentKeys,
 } from '@/features/anchors/api.ts'
 import type { EnrollmentKey } from '@/features/anchors/types.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { useMutation } from '@tanstack/react-query'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -128,7 +129,7 @@ const EnrollmentKeysCard = () => {
 
     const confirmRevoke = async (key: EnrollmentKey) => {
         const confirmed = await confirm({
-            title: `Revoke ${key.name}?`,
+            title: `Revoke ${isolate(key.name)}?`,
             description:
                 "Hosts can't enroll with this key any more. Nodes that already enrolled with it keep working.",
             confirmText: 'Revoke',
@@ -140,7 +141,7 @@ const EnrollmentKeysCard = () => {
 
     const confirmDelete = async (key: EnrollmentKey) => {
         const confirmed = await confirm({
-            title: `Delete ${key.name}?`,
+            title: `Delete ${isolate(key.name)}?`,
             description:
                 'Deleting this key removes it from Convoy. Nodes that enrolled with it keep working.',
             confirmText: 'Delete',

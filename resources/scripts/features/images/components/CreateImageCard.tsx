@@ -42,9 +42,7 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
             // rather than blank.
             ostype: 'l26',
             hardware: {},
-            minimumCores: null,
             sortOrder: 0,
-            minimumMemory: null,
             isAdminOnly: false,
         },
     })

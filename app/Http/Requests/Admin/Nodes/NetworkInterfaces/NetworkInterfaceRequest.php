@@ -6,6 +6,7 @@ use App\Data\Node\Network\NodeBridgeData;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Rules\NoBidiControls;
 use App\Services\Nodes\BridgeSyncService;
 use App\Support\VlanTagSet;
 use Illuminate\Support\Arr;
@@ -19,7 +20,10 @@ class NetworkInterfaceRequest extends BaseApiRequest
 
     public function rules(): array
     {
-        return Arr::except(NetworkInterface::getRules(), ['node_id']);
+        $rules = Arr::except(NetworkInterface::getRules(), ['node_id']);
+        $rules['name'][] = new NoBidiControls;
+
+        return $rules;
     }
 
     public function after(): array

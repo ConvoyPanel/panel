@@ -30,8 +30,6 @@ use Ramsey\Uuid\Uuid;
  * @property bool $is_admin_only
  * @property string $ostype
  * @property array $hardware
- * @property ?int $minimum_cores
- * @property ?int $minimum_memory
  * @property int $sort_order Lower first within its group; ties sort by name.
  * @property ImageGroup $group
  * @property EloquentCollection<int, Provisioner> $provisioners
@@ -45,8 +43,6 @@ class ImageDefinition extends Model
         'is_admin_only' => 'sometimes|boolean',
         'ostype' => 'required|string|max:20',
         'hardware' => 'sometimes|array',
-        'minimum_cores' => 'nullable|integer|min:1',
-        'minimum_memory' => 'nullable|integer|min:1',
         // Lower first within its group; ties sort by name.
         'sort_order' => 'sometimes|integer|min:0|max:65535',
     ];
