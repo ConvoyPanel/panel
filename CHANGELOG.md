@@ -54,6 +54,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **The Rebuild confirm dialog said the server's firewall rules were kept.** A rebuild deletes the server's virtual
+  machine, and Proxmox deletes its firewall rules and policies with it. The dialog and the Rebuild page now say
+  they're removed. The rebuilt server gets the Accept policies a new server gets, which is what its Firewall page
+  shows.
 - **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
   delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
   too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete

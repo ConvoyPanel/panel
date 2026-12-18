@@ -3,6 +3,7 @@
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Jobs\Node\EnableClusterFirewallJob;
+use App\Jobs\Server\ConfigureVmJob;
 use App\Models\AuditLog;
 use App\Models\Cluster;
 use App\Models\Node;
@@ -92,6 +93,36 @@ describe('a guest built from an image', function () {
 
         Http::assertNotSent(fn (Request $request) => $request->method() === 'PUT'
             && isset($request->data()['policy_in']));
+    });
+
+    it('gets them again after a rebuild, which deletes the old ones with the guest', function () {
+        // What Proxmox has once the rebuild recreated the guest: the options
+        // the network sync writes, and no rules or policies.
+        fakeProxmox([
+            '*/firewall/ipset*' => Http::response(['data' => []]),
+            '*/firewall/options' => Http::response(['data' => ['enable' => 1, 'ipfilter' => 1]]),
+        ]);
+        [$user, , $server] = createServerModel();
+
+        $this->actingAs($user)->withSession(confirmedSession())
+            ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [
+                'image_uuid' => installableImage()->uuid,
+                'account_password' => 'Correct-Horse-9',
+                'should_start_on_completion' => false,
+            ])
+            ->assertNoContent();
+
+        $deployment = $server->deployments()->sole();
+        $steps = $deployment->steps()->pluck('name')->all();
+        expect($steps)->toContain('delete-vm', 'configure')
+            ->and(array_search('delete-vm', $steps))->toBeLessThan(array_search('configure', $steps));
+
+        (new ConfigureVmJob($deployment->steps()->where('name', 'configure')->sole()))
+            ->handle(app(VmSyncService::class));
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_ends_with($request->url(), "/qemu/{$server->vmid}/firewall/options")
+            && $request->data() === ['policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']);
     });
 });
 
