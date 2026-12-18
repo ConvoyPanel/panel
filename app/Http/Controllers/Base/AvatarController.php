@@ -33,7 +33,8 @@ class AvatarController
         abort_unless($request->user() !== null, 404);
 
         $disk = Filesystem::disk($this->avatars->diskName());
-        $file = "avatars/{$path}";
+        // The URL leaves the extension off; see User::avatarUrl().
+        $file = "avatars/{$path}.webp";
 
         abort_unless($disk->exists($file), 404);
 

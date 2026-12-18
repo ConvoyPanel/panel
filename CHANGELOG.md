@@ -124,6 +124,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Profile pictures went out with a public `Cache-Control` header as well as the panel's private one,** so a proxy
+  or CDN in front of the panel could cache them. The image's web server marks any address ending in `.webp` as
+  public. Picture addresses no longer end in `.webp`.
 - **Uploading a profile picture failed with a server error.** The container image didn't have PHP's GD extension,
   which crops and re-encodes the picture. It has GD now, and EXIF, so a portrait photo from a phone is stored upright.
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
