@@ -188,6 +188,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   image in the catalogue has. A numbered setting is now checked against its `[n]` entry, with or without a node to ask.
 - **Add setting in an image's hardware added nothing.** It now adds the setting's row, which stays until you remove
   it, and offers a numbered setting at its next free number, such as `serial1`.
+- **A new install sometimes failed to start.** The web, worker and scheduler containers filled the new `storage`
+  volume at once, so one of them sometimes didn't start (`failed to mkdir .../convoy_storage/_data/logs: file exists`)
+  and the installer stopped. The worker and scheduler now start after the web container.
 
 ### Security
 
