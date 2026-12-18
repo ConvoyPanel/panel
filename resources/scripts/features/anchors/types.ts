@@ -10,6 +10,10 @@ export type AnchorEnrollment = App.Data.Anchor.AnchorEnrollmentData
 export type EnrollmentKey = App.Data.Anchor.AnchorEnrollmentKeyData
 export type PaginatedEnrollmentKeys = PaginatedResult<EnrollmentKey>
 
+/** The panel's identity key, and which key each installation has pinned. */
+export type PanelKey = App.Data.Anchor.PanelKeyData
+export type PanelKeyInstallation = App.Data.Anchor.PanelKeyInstallationData
+
 export const relaySchema = z.object({
     name: z.string().min(1).max(191),
     publicUrl: z.url(),

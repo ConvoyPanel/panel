@@ -21,6 +21,8 @@ class OverviewData extends Data
         public ISOSummaryData $isos,
         /** @var DataCollection<int, NodeSummaryData> $nodes */
         public DataCollection $nodes,
+        /** @var DataCollection<int, RelaySummaryData> $relays */
+        public DataCollection $relays,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,
     ) {}

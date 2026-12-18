@@ -1,3 +1,4 @@
+import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
 import {
     useNode,
     useNodeStatus,
@@ -465,6 +466,15 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
             )}
 
             {node && <FirewallNotice node={node} />}
+
+            {node && (
+                <PanelLinkNotices
+                    kind={'node'}
+                    tlsMode={node.agentPanelTlsMode}
+                    keyStatus={node.agentPanelKeyStatus}
+                    pinCommand={node.agentPanelKeyCommand}
+                />
+            )}
 
             <div
                 className={

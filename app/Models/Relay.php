@@ -44,7 +44,10 @@ use Illuminate\Support\Carbon;
  */
 class Relay extends Model
 {
-    use AnchorInstallation, HasFactory;
+    use AnchorInstallation {
+        anchorPanelKeyCommand as traitPanelKeyCommand;
+    }
+    use HasFactory;
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
@@ -197,6 +200,14 @@ class Relay extends Model
     public function anchorPanelTlsMode(): ?PanelTlsMode
     {
         return $this->panel_tls_mode;
+    }
+
+    /** The bundled relay runs in the panel's stack, so its command runs through `convoy` on the panel's host. */
+    public function anchorPanelKeyCommand(): ?string
+    {
+        $command = $this->traitPanelKeyCommand();
+
+        return $command !== null && $this->bundled ? "convoy shell relay {$command}" : $command;
     }
 
     public function getRouteKeyName(): string

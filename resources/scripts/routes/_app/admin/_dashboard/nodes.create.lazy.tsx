@@ -170,9 +170,9 @@ const EnrollNodePage = () => {
                         // The panel wants the command and a countdown; a key
                         // hands back both under the same names.
                         return {
-                            token: key.token as string,
                             command: key.command as string,
                             expiresAt: key.expiresAt as string,
+                            checkPanelKey: key.checkPanelKey === true,
                         }
                     }}
                     refresh={() =>

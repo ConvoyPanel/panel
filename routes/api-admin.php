@@ -588,6 +588,8 @@ Route::prefix('/anchors')->group(function () {
         Route::post('/{enrollment_key}/revoke', [Admin\AnchorEnrollmentKeyController::class, 'revoke']);
         Route::delete('/{enrollment_key}', [Admin\AnchorEnrollmentKeyController::class, 'destroy']);
     });
+
+    Route::get('/panel-key', [Admin\AnchorPanelKeyController::class, 'show']);
 });
 
 /*

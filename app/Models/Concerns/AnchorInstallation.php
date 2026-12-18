@@ -88,6 +88,17 @@ trait AnchorInstallation
         };
     }
 
+    /**
+     * `anchor pin-panel-key` with the primary key, for an installation that
+     * has no key pinned or one the panel no longer holds. Null otherwise.
+     */
+    public function anchorPanelKeyCommand(): ?string
+    {
+        return in_array($this->anchorPanelKeyStatus(), [PanelKeyStatus::NONE, PanelKeyStatus::RETIRED], true)
+            ? app(PanelIdentity::class)->pinCommand()
+            : null;
+    }
+
     public function anchorCompatibility(): AnchorCompatibility
     {
         if ($this->anchorUuid() === null || $this->anchorEnrolledAt() === null) {

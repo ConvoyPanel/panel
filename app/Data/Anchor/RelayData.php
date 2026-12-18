@@ -3,6 +3,8 @@
 namespace App\Data\Anchor;
 
 use App\Enums\Anchor\AnchorCompatibility;
+use App\Enums\Anchor\PanelKeyStatus;
+use App\Enums\Anchor\PanelTlsMode;
 use App\Models\Relay;
 use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorProtocol;
@@ -40,6 +42,12 @@ class RelayData extends Data
         public ?bool $settingsApplied,
         /** @var array{revision: string, message: string}|null */
         public ?array $configError,
+        /** Which of the panel's keys the relay has pinned. Null until it enrolls. */
+        public ?PanelKeyStatus $panelKeyStatus,
+        /** How the relay's last connection to the panel was verified. Null until it reports it. */
+        public ?PanelTlsMode $panelTlsMode,
+        /** What pins the panel's key on the relay's host, when it has none or one the panel no longer holds. */
+        public ?string $panelKeyCommand,
     ) {}
 
     public static function fromModel(Relay $relay): self
@@ -65,6 +73,9 @@ class RelayData extends Data
             isDefault: app(AnchorSettings::class)->default_relay_id === $relay->id,
             settingsApplied: $relay->anchorSettingsApplied(),
             configError: $relay->anchorConfigError(),
+            panelKeyStatus: $relay->anchorPanelKeyStatus(),
+            panelTlsMode: $relay->panel_tls_mode,
+            panelKeyCommand: $relay->anchorPanelKeyCommand(),
         );
     }
 }
