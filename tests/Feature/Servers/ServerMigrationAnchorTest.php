@@ -2,15 +2,18 @@
 
 use App\Actions\Server\MigrateServerAction;
 use App\Enums\Network\AddressState;
+use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
+use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -24,11 +27,14 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
+use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -913,4 +919,189 @@ it('purges a destroyed guest through the query string, never a body', function (
 
         return true;
     });
+});
+
+/*
+ * Past the point of no return.
+ *
+ * Once the panel has asked the source to delete its copy, that copy may be gone
+ * whether or not an answer came back. A QA run lost the source node for half an
+ * hour right after it accepted the delete: the step timed out, the rollback
+ * deleted the verified copy on the destination, and the guest was on neither
+ * node. From the delete on, a migration only goes forward.
+ */
+
+/** Advance past the confirmation window, then fail the way a node out of reach does. */
+function sourceGoesQuiet(): Closure
+{
+    return function () {
+        Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::CONFIRM_MINUTES + 1));
+
+        throw new ConnectionException('cURL error 28: Connection timed out after 5000 milliseconds');
+    };
+}
+
+dataset('a source that goes quiet after the delete is sent', [
+    'it accepts the delete, then stops answering' => [fn () => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/cluster/resources*' => sourceGoesQuiet(),
+    ]],
+    'the delete times out on its way there' => [fn () => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150?*' => sourceGoesQuiet(),
+    ]],
+    'Proxmox keeps refusing the delete' => [fn () => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150?*' => function () {
+            Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::CONFIRM_MINUTES + 1));
+
+            return Http::response(['data' => null], 500, ['Proxmox-Reason' => 'VM is locked (backup)']);
+        },
+    ]],
+]);
+
+it('keeps the verified copy and finishes on the destination when', function (Closure $overrides) {
+    fakeAnchorMigration([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        ...$overrides(),
+    ]);
+
+    $deployment = $this->action->execute($this->server, $this->target, false);
+
+    $sequence = anchorCallSequence();
+
+    // The one assertion this exists for.
+    expect($sequence)->not->toContain('destroy-destination')
+        // The guest was running, so it is started again, on the destination.
+        ->and(array_search('start', $sequence, true))->toBeGreaterThan(array_search('destroy-source', $sequence, true));
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED)
+        ->flag_properties->toBe(['node' => 'pve1', 'node_id' => $this->source->id, 'vmid' => 150]);
+
+    $steps = $deployment->steps()->get()->keyBy('name');
+
+    expect($steps['destroy-source'])
+        ->status->toBe(DeploymentStatus::FAILED)
+        ->error_message->toBe("Couldn't confirm that pve1 deleted VMID 150. If it's still on pve1, delete it there.")
+        ->and($steps['rebind-network']->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($steps['start-vm']->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+
+    expect(ServerMigrationTransfer::firstOrFail())
+        ->source_destroy_requested_at->not->toBeNull()
+        ->source_destroyed_at->toBeNull()
+        ->rolled_back_at->toBeNull();
+
+    // A preserving migration: the address went with it.
+    expect($this->held->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
+})->with('a source that goes quiet after the delete is sent');
+
+it('finishes the move from the catch when the queue gives up on the delete', function () {
+    fakeAnchorMigration(['*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200)]);
+
+    // The worker dies right after the request is recorded: the job fails the
+    // way the queue fails it once its time is up, and the chain's catch runs.
+    $died = false;
+    ServerMigrationTransfer::updated(function (ServerMigrationTransfer $transfer) use (&$died) {
+        if (! $died && $transfer->wasChanged('source_destroy_requested_at')) {
+            $died = true;
+
+            throw new RuntimeException('The worker was killed.');
+        }
+    });
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('The worker was killed.');
+    }
+
+    expect(anchorCallSequence())->not->toContain('destroy-destination')
+        ->and(anchorCallSequence())->toContain('start');
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+
+    expect(ServerMigrationTransfer::firstOrFail()->rolled_back_at)->toBeNull();
+});
+
+it('undoes nothing once the source has been asked to delete its copy', function () {
+    Http::fake();
+
+    // A reservation, so there is something a rollback would hand back.
+    $reserved = Address::factory()->for($this->block)->create([
+        'ip' => '192.0.2.20',
+        'state' => AddressState::Reserved,
+        'state_reason' => AddressStateReason::Migration,
+    ]);
+
+    $deployment = $this->server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+
+    $transfer = ServerMigrationTransfer::create([
+        'deployment_id' => $deployment->id,
+        'server_id' => $this->server->id,
+        'source_node_id' => $this->source->id,
+        'destination_node_id' => $this->target->id,
+        'source_vmid' => 150,
+        'destination_vmid' => 900,
+        'destination_storage' => 'local-lvm',
+        'install_job_id' => 'job-install',
+        'was_running' => true,
+        'verified_at' => now(),
+        'source_destroy_requested_at' => now(),
+    ]);
+
+    app(AnchorMigrationRollbackService::class)->rollback($transfer, [$reserved->id]);
+
+    // No cancel, no destroy, no start: nothing at all went to either node.
+    Http::assertNothingSent();
+
+    expect($transfer->fresh()->rolled_back_at)->toBeNull()
+        ->and($reserved->fresh()->state)->toBe(AddressState::Reserved);
+});
+
+it('still rolls back when the chain fails before the delete is asked for', function () {
+    // Verified, then the step that destroys the source never got to send
+    // anything: the source is untouched, so going back is still right.
+    fakeAnchorMigration();
+
+    ServerMigrationTransfer::updated(function (ServerMigrationTransfer $transfer) {
+        if ($transfer->wasChanged('verified_at')) {
+            throw new RuntimeException('The worker was killed.');
+        }
+    });
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (RuntimeException) {
+    }
+
+    expect(anchorCallSequence())->toContain('destroy-destination')
+        ->and(anchorCallSequence())->not->toContain('destroy-source');
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->source->id)
+        ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)
+        ->flag_reason->toBeNull();
+});
+
+it('keeps network changes going for a server flagged only for a copy left behind', function () {
+    $this->server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
+        'node' => 'pve0', 'node_id' => $this->source->id, 'vmid' => 140,
+    ]);
+
+    expect($this->server->fresh()->placementInDoubt())->toBeFalse();
+
+    $this->server->raiseFlag(ServerFlagReason::MISSING_BRIDGE, ['node' => 'pve1', 'bridge' => 'vmbr0']);
+
+    expect($this->server->fresh()->placementInDoubt())->toBeTrue();
 });

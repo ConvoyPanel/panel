@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\DeploymentStep;
+use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Servers\ServerBuildService;
 use App\Traits\HandlesProxmoxErrors;
@@ -11,13 +12,14 @@ use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 use function now;
 
@@ -31,6 +33,16 @@ use function now;
  * the chain's own ordering is worth having when the thing it prevents is
  * destroying the only remaining copy of somebody's server.
  *
+ * Once the delete has been asked for, this job doesn't fail. A delete the
+ * source accepted, or one that timed out on the way there, may have removed
+ * the source copy without the panel hearing back, and failing here used to
+ * roll the migration back by deleting the verified copy as well: losing the
+ * source node for half an hour at that moment left the guest on neither node.
+ * So when the source doesn't confirm the delete within
+ * {@see self::CONFIRM_MINUTES}, the step is marked failed with the reason, the
+ * server is flagged for an admin, and the chain carries on and moves the
+ * server to the destination.
+ *
  * It works through the `servers` row as it stands, which still names the
  * source node and the source VMID: the rebind is the next step, deliberately,
  * so a failure here leaves a row that describes where the guest actually is.
@@ -39,9 +51,20 @@ class DestroySourceGuestJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, HandlesProxmoxErrors, InteractsWithQueue, Queueable, SerializesModels;
 
+    /**
+     * How long the source has to confirm the delete, counted from the first
+     * time it was asked, before the migration finishes without it. The guest
+     * is down until then.
+     */
+    public const CONFIRM_MINUTES = 10;
+
+    /**
+     * Well past the confirmation window, so this job decides when to stop
+     * waiting rather than the queue failing it.
+     */
     public function retryUntil(): Carbon
     {
-        return now()->addMinutes(30);
+        return now()->addHours(2);
     }
 
     public function middleware(): array
@@ -55,10 +78,6 @@ class DestroySourceGuestJob implements ShouldQueue
         public int $transferId,
     ) {}
 
-    /**
-     * @throws RequestException
-     * @throws ConnectionException
-     */
     public function handle(ServerBuildService $service): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
@@ -69,42 +88,99 @@ class DestroySourceGuestJob implements ShouldQueue
             );
         }
 
+        if ($transfer->isCommitted()) {
+            $this->step->markCompleted();
+
+            return;
+        }
+
+        // Written before the request, never after it: a request that times
+        // out may still have arrived, and from this moment on the rollback
+        // leaves the destination alone.
+        if ($transfer->source_destroy_requested_at === null) {
+            $transfer->forceFill(['source_destroy_requested_at' => now()])->save();
+        }
+
         $server = $this->step->deployment->server;
+        $failure = null;
 
         try {
             // Leftover disks are kept here. Nodes outside one cluster can be
             // handed the same VMID, so on a storage both nodes use, a disk
             // named for the source's VMID may be the copy just restored.
+            //
+            // A delete that threw is sent again on the next attempt: kickOnce
+            // only remembers one that was accepted.
             $this->step->kickOnce(fn () => $service->delete($server));
+
+            if ($service->isVmDeleted($server)) {
+                $this->commit($transfer);
+
+                return;
+            }
         } catch (RequestException $e) {
-            if (! $this->isNonexistentVMError($e)) {
-                throw $e;
+            if ($this->isNonexistentVMError($e)) {
+                $this->logSwallowedNonexistentVM($server, 'destroy-source');
+
+                $this->commit($transfer);
+
+                return;
             }
 
-            $this->logSwallowedNonexistentVM($server, 'destroy-source');
+            $failure = $e;
+        } catch (Throwable $e) {
+            // The agent gone, the connection dropped, anything else: all of
+            // it is waited out the same way, because failing here is what
+            // rolled the migration back.
+            $failure = $e;
+        }
 
-            $this->commit($transfer);
+        if ($transfer->source_destroy_requested_at->lte(now()->subMinutes(self::CONFIRM_MINUTES))) {
+            $this->finishWithoutConfirmation($transfer, $server, $failure);
 
             return;
         }
 
-        if ($service->isVmDeleted($server)) {
-            $this->commit($transfer);
-        } else {
-            $this->release(3);
-        }
+        $this->release($failure === null ? 3 : 15);
     }
 
     /**
-     * Record that the source guest is gone, which is what closes the rollback
-     * window. Written here rather than by whatever comes next, because the
-     * fact it records is this job's own and a later step failing must not make
-     * it look untrue.
+     * Record that the source guest is gone. Written here rather than by
+     * whatever comes next, because the fact it records is this job's own and
+     * a later step failing must not make it look untrue.
      */
     private function commit(ServerMigrationTransfer $transfer): void
     {
         $transfer->forceFill(['source_destroyed_at' => now()])->save();
 
         $this->step->markCompleted();
+    }
+
+    /**
+     * Let the chain move the server to the destination without knowing
+     * whether the source copy is gone. The step says why it didn't finish,
+     * and the flag keeps it in front of an admin until the source node
+     * answers without that VMID.
+     */
+    private function finishWithoutConfirmation(ServerMigrationTransfer $transfer, Server $server, ?Throwable $failure): void
+    {
+        $node = $transfer->sourceNode->name;
+
+        Log::warning('Could not confirm the source guest was deleted; finishing the migration on the destination.', [
+            'transfer' => $transfer->id,
+            'server' => $server->id,
+            'node' => $node,
+            'vmid' => $transfer->source_vmid,
+            'error' => $failure?->getMessage(),
+        ]);
+
+        $this->step->markFailed(new RuntimeException(sprintf(
+            "Couldn't confirm that %s deleted VMID %d. If it's still on %s, delete it there.",
+            $node,
+            $transfer->source_vmid,
+            $node,
+        )));
+
+        $transfer->flagSourceForReview();
     }
 }

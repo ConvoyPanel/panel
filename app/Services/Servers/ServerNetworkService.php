@@ -35,7 +35,7 @@ class ServerNetworkService
         // through may not be where the guest actually is, and a network
         // config written on stale coordinates is how a survived failover
         // becomes an outage. Refuse loudly rather than sync a guess.
-        if ($server->flagged_at !== null) {
+        if ($server->placementInDoubt()) {
             throw new ServerFlaggedException($server);
         }
 

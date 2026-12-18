@@ -81,10 +81,10 @@ class ServerMigrationController
      * it runs. Stacking a migration on top of one is how two chains end up
      * writing the same rows in an order neither of them chose.
      *
-     * A flagged server is refused for a different reason: the flag means its
-     * recorded placement is in doubt, and every Proxmox URL a migration builds
-     * is derived from `node_id`. Moving a guest from a node it may not be on is
-     * not a migration, it is a guess.
+     * A server whose placement is flagged is refused for a different reason:
+     * every Proxmox URL a migration builds is derived from `node_id`. Moving a
+     * guest from a node it may not be on is not a migration, it is a guess. A
+     * flag about a copy left on another node doesn't stop it.
      */
     private function refuseWhileBusy(Server $server): void
     {
@@ -94,7 +94,7 @@ class ServerMigrationController
             );
         }
 
-        if ($server->flagged_at !== null) {
+        if ($server->placementInDoubt()) {
             throw new ServerFlaggedException($server);
         }
 

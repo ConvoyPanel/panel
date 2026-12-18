@@ -79,6 +79,7 @@ class NodeStatusPollService
         // task log reliably records. Reconcile `servers.node_id` against it
         // while the snapshot is in hand.
         $this->serverPlacement->reconcile($cluster, $resources->servers);
+        $this->serverPlacement->settleMigrationSources($node, $resources->servers);
 
         // What PVE says about the storages Convoy has registered, recorded next
         // to what the operator declared so the two can be compared.

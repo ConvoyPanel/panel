@@ -124,6 +124,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
+  delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
+  too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete
+  within 10 minutes, the server moves to the destination anyway and is flagged with the node and VMID of the old copy
+  for an admin to check. The flag clears once that node no longer has the VMID, and it doesn't hold up network changes
+  or another migration.
 - **A node that joined a cluster said the connection failed "for a reason Convoy does not recognise".** Joining
   replaces the node's API tokens with the cluster's, so Proxmox answers every call Anchor passes on with a 401. Any
   401 from Proxmox now reads as Proxmox rejecting Anchor's token, with the fix: run the enrollment command on the node

@@ -57,6 +57,8 @@ const SERVER_FLAG_COPY: Record<
 
         return `Proxmox moved this server to ${text(p, 'node')}, where ${text(p, 'bridge')} doesn't carry ${ipPools(pools)}. Network changes are paused until you attach ${pools.length === 1 ? 'it' : 'them'} to ${text(p, 'bridge')} or move the server back in Proxmox.`
     },
+    migration_source_unconfirmed: p =>
+        `Convoy migrated this server but couldn't confirm that ${text(p, 'node')} deleted its old copy, VMID ${text(p, 'vmid')}. If it's still on ${text(p, 'node')}, delete it there in Proxmox. The flag clears once Convoy sees it's gone.`,
 }
 
 export const describeServerFlag = (

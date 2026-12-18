@@ -99,6 +99,38 @@ class ServerPlacementService
     }
 
     /**
+     * Clear the flag a migration raises when it couldn't confirm the source
+     * deleted its copy, once that node answers without the VMID. Runs for
+     * standalone nodes too, unlike {@see reconcile()}: an Anchor migration
+     * usually leaves one.
+     *
+     * The guest isn't deleted here, even when it is still there. The panel
+     * lost track of it during an outage, and in that time someone may have
+     * started it again. That is for an admin to decide.
+     *
+     * @param  Collection<int, ServerResourceData>  $guests  the snapshot `$node` just answered with
+     */
+    public function settleMigrationSources(Node $node, Collection $guests): void
+    {
+        $servers = Server::query()
+            ->where('flag_reason', ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED)
+            ->get()
+            ->filter(fn (Server $server) => (int) ($server->flag_properties['node_id'] ?? 0) === $node->id);
+
+        foreach ($servers as $server) {
+            $vmid = (int) ($server->flag_properties['vmid'] ?? 0);
+
+            // On a cluster the snapshot lists every member's guests, and a
+            // VMID is unique across them, so the copy counts wherever it is.
+            $remains = $guests->contains(fn (ServerResourceData $guest) => $guest->vmid === $vmid);
+
+            if (! $remains) {
+                $server->clearFlag();
+            }
+        }
+    }
+
+    /**
      * @param  Collection<int, ServerResourceData>  $guests
      */
     private function reconcileScope(Cluster $cluster, Collection $guests): void
@@ -225,6 +257,8 @@ class ServerPlacementService
             ServerFlagReason::IDENTITY_MISMATCH => $server->clearFlag(),
             ServerFlagReason::MISSING_BRIDGE,
             ServerFlagReason::UNREACHABLE_ADDRESSES => $this->recheckNetwork($server),
+            // About the node the guest left, so the poll of that node checks it.
+            ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED,
             null => null,
         };
     }

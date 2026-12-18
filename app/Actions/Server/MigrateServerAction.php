@@ -25,6 +25,7 @@ use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\VerifyMigratedGuestJob;
 use App\Models\Address;
 use App\Models\Deployment;
+use App\Models\DeploymentStep;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -63,7 +64,8 @@ use function now;
  * by docs/migration-anchor-contract.md and the invariant is one sentence: the
  * source guest is not destroyed until the destination guest is verified. Every
  * step before that is undone by restarting a guest nobody touched, which is
- * why {@see AnchorMigrationRollbackService} never has to restore anything.
+ * why {@see AnchorMigrationRollbackService} never has to restore anything, and
+ * nothing after the source is asked to delete its copy is undone at all.
  */
 class MigrateServerAction
 {
@@ -195,7 +197,15 @@ class MigrateServerAction
                 $this->anchorJobsFor($deployment, $transfer, $candidate->disposition, $interface, $reserved, $released, $storage, $wasRunning),
                 $this->onComplete($deployment),
             ]))
-                ->catch($this->onAnchorFail($deployment, $transfer, $reserved))
+                ->catch($this->onAnchorFail(
+                    $deployment,
+                    $transfer,
+                    $candidate->disposition,
+                    $interface?->id,
+                    $reserved,
+                    $released,
+                    $storage->id,
+                ))
                 ->dispatch()];
         });
 
@@ -332,12 +342,13 @@ class MigrateServerAction
     /**
      * The Anchor chain, in the order docs/migration-anchor-contract.md fixes.
      *
-     * Read it as two halves either side of `verify-guest`. Before it, nothing
-     * has happened to the source guest but a stop, so any failure is undone by
-     * starting it again. After it, the destination is known good and the chain
-     * is committing to it. There is no step that is reversible only sometimes,
-     * which is the property that makes the rollback a single service rather
-     * than a per-step unwind.
+     * Read it as two halves either side of the source delete. Before it,
+     * nothing has happened to the source guest but a stop, so any failure is
+     * undone by starting it again. Once the delete is asked for, the
+     * destination is verified and may hold the only copy, so the chain only
+     * goes forward, even when the source never confirms the delete. There is
+     * no step that is reversible only sometimes, which is the property that
+     * makes the rollback a single service rather than a per-step unwind.
      *
      * `discard-artifact` sits on the reversible side although the contract
      * lists it last; {@see DiscardMigrationArtifactJob} explains why.
@@ -402,19 +413,51 @@ class MigrateServerAction
         $jobs[] = new VerifyMigratedGuestJob($steps[$cursor++], $transfer->id);
         $jobs[] = new DiscardMigrationArtifactJob($steps[$cursor++], $transfer->id);
         $jobs[] = new DestroySourceGuestJob($steps[$cursor++], $transfer->id);
-        $jobs[] = new CommitServerMigrationJob(
-            $steps[$cursor++],
-            $transfer->destination_node_id,
+
+        return [...$jobs, ...self::anchorForwardJobs(
+            $transfer,
+            $steps[$cursor],
+            $steps[$cursor + 1] ?? null,
             $interface?->id,
             $disposition,
             $reserved,
             $released,
-            $transfer->destination_vmid,
             $storage->id,
-        );
+        )];
+    }
 
-        if ($wasRunning) {
-            $jobs[] = new SendPowerCommandJob($steps[$cursor], PowerCommand::START);
+    /**
+     * What follows `destroy-source`: move the row onto the destination copy,
+     * then start it if the source was running. Built in one place because a
+     * failure past the point of no return runs these again, from the catch.
+     *
+     * @param  array<int, int>  $reserved
+     * @param  array<int, int>  $released
+     * @return array<int, object>
+     */
+    private static function anchorForwardJobs(
+        ServerMigrationTransfer $transfer,
+        DeploymentStep $rebind,
+        ?DeploymentStep $start,
+        ?int $interfaceId,
+        MigrationDisposition $disposition,
+        array $reserved,
+        array $released,
+        int $storageId,
+    ): array {
+        $jobs = [new CommitServerMigrationJob(
+            $rebind,
+            $transfer->destination_node_id,
+            $interfaceId,
+            $disposition,
+            $reserved,
+            $released,
+            $transfer->destination_vmid,
+            $storageId,
+        )];
+
+        if ($start !== null) {
+            $jobs[] = new SendPowerCommandJob($start, PowerCommand::START);
         }
 
         return $jobs;
@@ -423,22 +466,88 @@ class MigrateServerAction
     /**
      * What a failed Anchor migration does on its way out.
      *
-     * The rollback runs first and the deployment is marked failed second, so
-     * the server is already back up by the time the UI says the migration
-     * stopped. The rollback is written to be safe after the point of no
-     * return -- it refuses to run once the transfer is verified -- because
-     * this callback cannot see which step threw.
+     * Before the point of no return the rollback runs first and the
+     * deployment is marked failed second, so the server is already back up by
+     * the time the UI says the migration stopped.
+     *
+     * Past it -- the source has been asked to delete its copy -- nothing is
+     * undone, because the verified copy on the destination may be the only
+     * one left. {@see DestroySourceGuestJob} doesn't fail once it has sent the
+     * delete, so reaching this from there means the queue gave up on it. If
+     * the chain stopped before the server was moved onto the destination, the
+     * rest of the chain runs from here, and the server is flagged because
+     * nobody saw the source copy go.
      *
      * @param  array<int, int>  $reserved
+     * @param  array<int, int>  $released
      */
-    private function onAnchorFail(Deployment $deployment, ServerMigrationTransfer $transfer, array $reserved): callable
-    {
+    private function onAnchorFail(
+        Deployment $deployment,
+        ServerMigrationTransfer $transfer,
+        MigrationDisposition $disposition,
+        ?int $interfaceId,
+        array $reserved,
+        array $released,
+        int $storageId,
+    ): callable {
         $fail = $this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED);
+        $complete = $this->onComplete($deployment);
 
-        return function (Throwable $exception) use ($fail, $transfer, $reserved) {
-            app(AnchorMigrationRollbackService::class)->rollback($transfer->refresh(), $reserved);
+        return function (Throwable $exception) use (
+            $fail,
+            $complete,
+            $deployment,
+            $transfer,
+            $disposition,
+            $interfaceId,
+            $reserved,
+            $released,
+            $storageId,
+        ) {
+            $transfer->refresh();
 
-            $fail($exception);
+            if (! $transfer->isPastPointOfNoReturn()) {
+                app(AnchorMigrationRollbackService::class)->rollback($transfer, $reserved);
+
+                $fail($exception);
+
+                return;
+            }
+
+            // Already settled: the forward chain below finished it, or an
+            // earlier run of this callback failed it.
+            if ($deployment->refresh()->status->isTerminal()) {
+                return;
+            }
+
+            $steps = $deployment->steps()->get()->keyBy('name');
+            $rebind = $steps->get('rebind-network');
+
+            if ($rebind?->status !== DeploymentStatus::PENDING) {
+                $fail($exception);
+
+                return;
+            }
+
+            if (! $transfer->isCommitted()) {
+                $transfer->flagSourceForReview();
+            }
+
+            Bus::chain([
+                ...self::anchorForwardJobs(
+                    $transfer,
+                    $rebind,
+                    $steps->get('start-vm'),
+                    $interfaceId,
+                    $disposition,
+                    $reserved,
+                    $released,
+                    $storageId,
+                ),
+                $complete,
+            ])
+                ->catch($fail)
+                ->dispatch();
         };
     }
 }
