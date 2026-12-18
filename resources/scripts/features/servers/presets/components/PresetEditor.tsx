@@ -354,21 +354,20 @@ const Network = () => {
 /** The same choices, in the same order, as the New server form's step 4. */
 const Install = () => {
     const { setValue } = useFormContext<PresetEditorValues>()
-    const [deferredOsSelection, shouldCreateVm] = useWatch<
+    const deferredOsSelection = useWatch<
         PresetEditorValues,
-        ['deferredOsSelection', 'shouldCreateVm']
-    >({ name: ['deferredOsSelection', 'shouldCreateVm'] })
+        'deferredOsSelection'
+    >({ name: 'deferredOsSelection' })
     const wasDeferred = useRef(deferredOsSelection)
 
     useEffect(() => {
         if (wasDeferred.current === deferredOsSelection) return
 
         wasDeferred.current = deferredOsSelection
-        setValue('shouldCreateVm', !deferredOsSelection)
         setValue('shouldStartOnCompletion', !deferredOsSelection)
     }, [deferredOsSelection, setValue])
 
-    const builds = !deferredOsSelection && shouldCreateVm
+    const builds = !deferredOsSelection
 
     return (
         <Card>
@@ -381,12 +380,6 @@ const Install = () => {
                         name={'deferredOsSelection'}
                         label={'Let the owner choose the OS'}
                     />
-                    {!deferredOsSelection && (
-                        <CheckboxForm
-                            name={'shouldCreateVm'}
-                            label={'Create the virtual machine now'}
-                        />
-                    )}
                     {builds && (
                         <CheckboxForm
                             name={'shouldStartOnCompletion'}
@@ -421,7 +414,7 @@ const PresetEditor = ({ preset }: Props) => {
     }, [form, preset])
 
     const submit = async (values: PresetEditorValues) => {
-        const builds = !values.deferredOsSelection && values.shouldCreateVm
+        const builds = !values.deferredOsSelection
         const settings = presetSettingsFromForm({
             ...values,
             // An image only means something to a build.

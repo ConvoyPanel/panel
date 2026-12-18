@@ -109,7 +109,8 @@ exist and be configured. This ordering is the whole robustness story:
 1. Panel computes the address disposition (existing `ServerMigrationService`
    logic, unchanged) and refuses or warns before anything is touched.
 2. Panel reserves the destination binding. Existing behaviour.
-3. `qm stop` the source guest. Downtime starts.
+3. Shut the source guest down (`qm shutdown --forceStop 1 --timeout 120`, so
+   Proxmox kills it only if it hasn't stopped by then). Downtime starts.
 4. `Export` on the source. Artifact hashed.
 5. `Install` on the destination, VMID allocated there (Anchor's `vmid::taken`
    already reads the cluster-wide vmlist with a per-node fallback). A collision

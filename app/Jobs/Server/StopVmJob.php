@@ -2,10 +2,12 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\DeploymentStep;
+use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Traits\HandlesProxmoxErrors;
@@ -19,21 +21,37 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 use function now;
 
 /**
- * Owns the `stop-vm` step: it issues a single KILL exactly once and then polls
- * the guest until it reports STOPPED. A VM that is already gone counts as
- * stopped, so a nonexistent-VM error at either point completes the step.
+ * Owns the `stop-vm` step: it sends one stop exactly once and then polls the
+ * guest until it reports STOPPED. A VM that is already gone counts as stopped,
+ * so a nonexistent-VM error at either point completes the step.
+ *
+ * The stop is a KILL unless the job is graceful. A delete or rebuild destroys
+ * the guest next, so there is nothing on its disks to save. A migration copies
+ * those disks, and a kill loses whatever the guest hadn't written yet, so it
+ * shuts the guest down and kills it only if it hasn't stopped in time.
  */
 class StopVmJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, HandlesProxmoxErrors, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** How long a graceful stop gives the guest to shut down before Proxmox kills it. */
+    public const SHUTDOWN_TIMEOUT = 120;
+
+    /**
+     * Not promoted, so a payload queued before this existed reads the default
+     * rather than an uninitialized property (see QueuedJobSignatures).
+     */
+    public bool $graceful = false;
+
     public function retryUntil(): Carbon
     {
-        return now()->addMinutes(2);
+        // The two minutes a KILL has always had, after the shutdown's own wait.
+        return now()->addSeconds(($this->graceful ? self::SHUTDOWN_TIMEOUT : 0) + 120);
     }
 
     public function middleware(): array
@@ -44,18 +62,23 @@ class StopVmJob implements ShouldQueue
     public function __construct(
         #[WithoutRelations]
         public DeploymentStep $step,
-    ) {}
+        bool $graceful = false,
+    ) {
+        $this->graceful = $graceful;
+    }
 
     /**
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxPowerClient $power, ProxmoxServerClient $client): void
+    public function handle(ProxmoxPowerClient $power, ProxmoxServerClient $client, ProxmoxActivityClient $activity): void
     {
         $server = $this->step->deployment->server;
 
         try {
-            $this->step->kickOnce(fn () => $power->setServer($server)->send(PowerCommand::KILL));
+            $this->step->kickOnce(fn () => $this->graceful
+                ? $power->setServer($server)->shutDownOrKill(self::SHUTDOWN_TIMEOUT)
+                : $power->setServer($server)->send(PowerCommand::KILL));
 
             $state = $client->setServer($server)->getState();
         } catch (RequestException $e) {
@@ -73,8 +96,24 @@ class StopVmJob implements ShouldQueue
 
         if ($state->powerState === PowerState::STOPPED) {
             $this->step->markCompleted();
-        } else {
-            $this->release(1);
+
+            return;
         }
+
+        // A stop Proxmox refused, for a locked guest say, never brings the
+        // guest down, and waiting out the poll would only hide why.
+        $upid = $this->step->task_upid;
+        $task = $upid !== null ? $activity->setServer($server)->getStatus($upid) : null;
+
+        if ($task?->endTime !== null && ! $task->exitStatus instanceof TaskExitStatus) {
+            $this->fail(new RuntimeException(sprintf(
+                'Proxmox could not stop this guest: %s',
+                $task->exitStatus ?? 'the task failed without a reason.',
+            )));
+
+            return;
+        }
+
+        $this->release(1);
     }
 }

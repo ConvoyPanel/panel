@@ -24,7 +24,7 @@ class ServerReadyNotifier
 
     public function deploymentCompleted(Deployment $deployment): void
     {
-        if (! in_array($deployment->type, [DeploymentType::INSTALL, DeploymentType::IMPORT], true)) {
+        if ($deployment->type !== DeploymentType::INSTALL) {
             return;
         }
 

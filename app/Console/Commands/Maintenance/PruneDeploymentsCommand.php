@@ -3,6 +3,7 @@
 namespace App\Console\Commands\Maintenance;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
@@ -56,6 +57,7 @@ class PruneDeploymentsCommand extends Command
                     ->update([
                         'status' => DeploymentStatus::FAILED,
                         'completed_at' => now(),
+                        'error_code' => FailureCause::Timeout->value,
                         'error_message' => 'Deployment timed out.',
                     ]);
 
@@ -73,6 +75,15 @@ class PruneDeploymentsCommand extends Command
                     ->where('lifecycle', ServerLifecycle::INSTALLING)
                     ->update([
                         'lifecycle' => ServerLifecycle::INSTALL_FAILED,
+                    ]);
+
+                // A restore that never reported back has failed like any
+                // other, and the server is ready to be restored again.
+                Server::query()
+                    ->whereIn('id', $serverIds)
+                    ->where('lifecycle', ServerLifecycle::RESTORING_BACKUP)
+                    ->update([
+                        'lifecycle' => ServerLifecycle::READY,
                     ]);
             });
         } else {

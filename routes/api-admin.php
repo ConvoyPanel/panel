@@ -292,7 +292,9 @@ Route::prefix('/servers')->group(function () {
              * customer's account. The controllers are the client ones (see
              * Admin\Servers\BackupController for why they are subclasses).
              */
-            Route::get('/deployment', [Admin\Servers\DeploymentController::class, 'getDeployment']);
+            // Readable whatever the lifecycle: a deletion that failed is when its reason is wanted.
+            Route::get('/deployment', [Admin\Servers\DeploymentController::class, 'getDeployment'])
+                ->withoutMiddleware(ValidateServerLifecycleMiddleware::class);
             Route::post('/retry-installation', [Admin\Servers\DeploymentController::class, 'retryInstallation']);
             Route::post('/settings/reinstall', [Admin\Servers\SettingsController::class, 'reinstall']);
 

@@ -152,7 +152,7 @@ class ServerCreationService
                     // later rebuild of that image cannot rewrite this answer.
                     'image_definition_id' => $definition?->id,
                     'image_version_id' => $version?->id,
-                    'type' => $data['should_create_vm'] ? DeploymentType::INSTALL : DeploymentType::IMPORT,
+                    'type' => DeploymentType::INSTALL,
                     'status' => DeploymentStatus::PENDING,
                     'should_start_on_completion' => $data['should_start_on_completion'],
                     'requested_at' => now(),

@@ -326,8 +326,9 @@ class MigrateServerAction
         $jobs = [];
         $cursor = 0;
 
+        // Shut down rather than killed: the guest's disks are what moves.
         if (! $preserve && $wasRunning) {
-            $jobs[] = new StopVmJob($steps[$cursor++]);
+            $jobs[] = new StopVmJob($steps[$cursor++], graceful: true);
         }
 
         $jobs[] = new MigrateVmJob($steps[$cursor++], $target->id, $online);
@@ -412,8 +413,10 @@ class MigrateServerAction
         $jobs = [];
         $cursor = 0;
 
+        // Shut down rather than killed, so the archive has everything the
+        // guest wrote.
         if ($wasRunning) {
-            $jobs[] = new StopVmJob($steps[$cursor++]);
+            $jobs[] = new StopVmJob($steps[$cursor++], graceful: true);
         }
 
         $jobs[] = new ExportGuestJob($steps[$cursor++], $transfer->id);

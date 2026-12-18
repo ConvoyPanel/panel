@@ -74,7 +74,10 @@ enum AuditEvent: string
     case SERVER_CONSOLE_SERIAL_ENABLED = 'server.console.serial-enabled';
     case SERVER_BACKUP_CREATED = 'server.backup.created';
     case SERVER_BACKUP_DELETED = 'server.backup.deleted';
+    // Recorded when the restore is asked for, so it says the restore started; the restore can
+    // still fail. A failure is its own entry, by the system, from the job that watches the task.
     case SERVER_BACKUP_RESTORED = 'server.backup.restored';
+    case SERVER_BACKUP_RESTORE_FAILED = 'server.backup.restore-failed';
     case SERVER_BACKUP_SCHEDULE_CREATED = 'server.backup-schedule.created';
     case SERVER_BACKUP_SCHEDULE_UPDATED = 'server.backup-schedule.updated';
     case SERVER_BACKUP_SCHEDULE_DELETED = 'server.backup-schedule.deleted';

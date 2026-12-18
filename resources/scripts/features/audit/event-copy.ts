@@ -187,7 +187,9 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'server.backup.created': { verb: 'created a backup' },
     'server.backup.deleted': { verb: 'deleted a backup' },
-    'server.backup.restored': { verb: 'restored a backup' },
+    // Recorded when the restore is asked for, and the restore can still fail.
+    'server.backup.restored': { verb: 'started restoring a backup' },
+    'server.backup.restore-failed': { verb: "couldn't restore a backup" },
     'server.backup-schedule.created': {
         verb: 'added a backup schedule',
         detail: p => pick(p, 'schedule'),

@@ -15,6 +15,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
+use App\Jobs\Server\StopVmJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -241,6 +242,7 @@ function anchorCallSequence(): array
                 str_contains($url, 'pve1.example.com') && $method === 'DELETE' => 'destroy-source',
                 str_contains($url, '/status/start') => 'start',
                 str_contains($url, '/status/stop') => 'stop',
+                str_contains($url, '/status/shutdown') => 'shutdown',
                 default => 'other',
             };
         })
@@ -500,8 +502,14 @@ it('stops the guest before exporting it and starts it again on the destination',
     // The archive is taken from a guest that is not writing to its disks, and
     // the downtime ends when the destination guest starts. Both ends of that
     // sentence are assertions.
-    expect(array_search('stop', $sequence, true))->toBeLessThan(array_search('export', $sequence, true))
+    expect(array_search('shutdown', $sequence, true))->toBeLessThan(array_search('export', $sequence, true))
         ->and(array_search('start', $sequence, true))->toBeGreaterThan(array_search('destroy-source', $sequence, true));
+
+    // Shut down, not killed, so the archive has what the guest last wrote.
+    // Proxmox kills it only if it hasn't stopped in time.
+    expect($sequence)->not->toContain('stop');
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/status/shutdown')
+        && $request->data() === ['timeout' => StopVmJob::SHUTDOWN_TIMEOUT, 'forceStop' => true]);
 });
 
 // Nodes outside one cluster can hold the same VMID. On a storage both use, a
@@ -618,6 +626,28 @@ dataset('anchor failures', [
         'cancelled',
     ],
 ]);
+
+it('keeps the artifact token out of the reason it stores for a failed install', function () {
+    $token = 'eyJhbGciOiJIUzI1NiJ9.eyJ0ZW1wbGF0ZSI6eyJhY3Rpb24iOiJmZXRjaCJ9fQ.c2lnbmF0dXJl';
+    fakeAnchorMigration(['*/api/v1/templates/installs/*' => Http::response(anchorJob('job-install', 'failed', [
+        // What Anchor reports when the download can't connect: the URL, token and all.
+        'error' => "error sending request for url (https://anchor-pve1.example.com/api/v1/migrations/artifacts/artifact-1?token={$token})",
+    ]), 200)]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+        $this->fail('The migration should not have finished.');
+    } catch (Throwable $exception) {
+        // The exception is what lands in the failed job and the log.
+        expect($exception->getMessage())->toContain('artifacts/artifact-1')->not->toContain($token);
+    }
+
+    $step = $this->server->deployments()->sole()->steps()->where('name', 'install-guest')->sole();
+
+    expect($step->status)->toBe(DeploymentStatus::FAILED)
+        ->and($step->error_message)
+        ->toBe('Anchor could not install this guest on pve2: error sending request for url (https://anchor-pve1.example.com/api/v1/migrations/artifacts/artifact-1)');
+});
 
 it('leaves the source guest alone and frees the destination when', function (array $override, string $reason) {
     fakeAnchorMigration(array_map(fn (callable $factory) => $factory(), $override));

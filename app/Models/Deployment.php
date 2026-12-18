@@ -43,7 +43,7 @@ class Deployment extends Model
         'server_id' => 'required|exists:servers,id',
         'image_definition_id' => 'nullable|exists:image_definitions,id',
         'image_version_id' => 'nullable|exists:image_versions,id',
-        'type' => 'required|string|in:install,reinstall,delete,import,migrate',
+        'type' => 'required|string|in:install,reinstall,delete,import,migrate,restore',
         'status' => 'required|string|in:pending,running,completed,failed',
         'should_start_on_completion' => 'required|boolean',
         'requested_at' => 'required|date',
@@ -56,7 +56,6 @@ class Deployment extends Model
         return [
             'type' => DeploymentType::class,
             'status' => DeploymentStatus::class,
-            'should_create_vm' => 'boolean',
             'should_start_on_completion' => 'boolean',
             'requested_at' => 'datetime',
             'started_at' => 'datetime',

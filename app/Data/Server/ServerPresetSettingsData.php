@@ -70,7 +70,6 @@ class ServerPresetSettingsData extends Data
         public ?int $addressesIpv4Count = null,
         public ?int $addressesIpv6Count = null,
         public ?bool $deferredOsSelection = null,
-        public ?bool $shouldCreateVm = null,
         /**
          * The image's group, which the form needs to repopulate its image
          * picker — the picker lists by group, so restoring the image alone

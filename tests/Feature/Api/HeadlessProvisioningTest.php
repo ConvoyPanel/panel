@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Server\DeploymentType;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Relay;
@@ -41,7 +42,6 @@ function provisioningPayload(array $overrides = [], array $limits = []): array
         'hostname' => 'web-1',
         'name' => 'Web 1',
         'deferred_os_selection' => true,
-        'should_create_vm' => false,
         'should_start_on_completion' => false,
         'limits' => array_replace([
             'cpu' => 2,
@@ -425,7 +425,6 @@ it('installs ssh keys with the build and lets them stand in for a password', fun
             'node_id' => $node->id,
             'vmid' => 12345,
             'deferred_os_selection' => false,
-            'should_create_vm' => true,
             'image_uuid' => $image->uuid,
             'ssh_keys' => [$key],
         ]))
@@ -437,6 +436,44 @@ it('installs ssh keys with the build and lets them stand in for a password', fun
         ->not->toContain('update-password');
 });
 
+it('builds the virtual machine whatever the retired should_create_vm says', function () {
+    $node = nodeWithParts();
+    $image = installableImage();
+
+    $this->withToken($this->token)
+        ->postJson('/api/application/servers', provisioningPayload([
+            'node_id' => $node->id,
+            'vmid' => 12345,
+            'deferred_os_selection' => false,
+            'should_create_vm' => false,
+            'image_uuid' => $image->uuid,
+            'account_password' => 'correct-horse-battery',
+        ]))
+        ->assertCreated();
+
+    $deployment = Server::query()->latest('id')->first()->deployments()->sole();
+    expect($deployment->type)->toBe(DeploymentType::INSTALL)
+        ->and($deployment->steps()->orderBy('sequence')->pluck('name')->take(3)->all())
+        ->toBe(['fetch-image', 'import', 'configure']);
+});
+
+it('needs an image unless the owner picks the OS', function () {
+    $node = nodeWithParts();
+
+    // `should_create_vm: false` used to make this a server with no VM, which
+    // was never built and ended in Install failed.
+    $this->withToken($this->token)
+        ->postJson('/api/application/servers', provisioningPayload([
+            'node_id' => $node->id,
+            'deferred_os_selection' => false,
+            'should_create_vm' => false,
+            'account_password' => 'correct-horse-battery',
+        ]))
+        ->assertJsonValidationErrorFor('image_uuid');
+
+    expect(Server::query()->count())->toBe(0);
+});
+
 it('keeps the image a server was built from on the server', function () {
     $node = nodeWithParts();
     $image = installableImage();
@@ -446,7 +483,6 @@ it('keeps the image a server was built from on the server', function () {
             'node_id' => $node->id,
             'vmid' => 12345,
             'deferred_os_selection' => false,
-            'should_create_vm' => true,
             'image_uuid' => $image->uuid,
             'account_password' => 'correct-horse-battery',
         ]))

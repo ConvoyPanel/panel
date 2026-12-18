@@ -39,7 +39,6 @@ export interface PresetFormValues {
     addressesIpv4Count?: number | string
     addressesIpv6Count?: number | string
     deferredOsSelection?: boolean
-    shouldCreateVm?: boolean
     imageGroupId?: string
     imageUuid?: string
     shouldStartOnCompletion?: boolean
@@ -133,7 +132,6 @@ export const presetSettingsFromForm = (
         addressesIpv4Count: numberOrNull(values.addressesIpv4Count),
         addressesIpv6Count: numberOrNull(values.addressesIpv6Count),
         deferredOsSelection: values.deferredOsSelection ?? null,
-        shouldCreateVm: values.shouldCreateVm ?? null,
         imageGroupUuid: stringOrNull(values.imageGroupId),
         imageUuid: stringOrNull(values.imageUuid),
         shouldStartOnCompletion: values.shouldStartOnCompletion ?? null,
@@ -205,7 +203,6 @@ export const applyPresetSettings = (
     }
 
     set('deferredOsSelection', settings.deferredOsSelection)
-    set('shouldCreateVm', settings.shouldCreateVm)
     set('imageGroupId', settings.imageGroupUuid)
     set('imageUuid', settings.imageUuid)
     set('shouldStartOnCompletion', settings.shouldStartOnCompletion)
@@ -280,7 +277,6 @@ export const presetFormValues = (
         addressesIpv4Count: text(settings?.addressesIpv4Count),
         addressesIpv6Count: text(settings?.addressesIpv6Count),
         deferredOsSelection: settings?.deferredOsSelection ?? false,
-        shouldCreateVm: settings?.shouldCreateVm ?? true,
         imageGroupId: settings?.imageGroupUuid ?? '',
         imageUuid: settings?.imageUuid ?? '',
         shouldStartOnCompletion: settings?.shouldStartOnCompletion ?? true,

@@ -125,15 +125,14 @@ export const getAddresses = async (uuid: string): Promise<Address[]> => {
     return data.map(rawDataToAddress)
 }
 
-export const getServerDeployment = async (
-    uuid: string
-): Promise<Deployment | null> => {
-    // The endpoint returns 204 (empty body) when there is no active deployment;
-    // apiFetch surfaces that as a falsy body rather than a status code.
-    const raw = await apiFetch<DataResponse<any> | ''>(
-        ServerController.getDeployment(uuid)
-    )
-
+/**
+ * A deployment as the client and admin endpoints both send it. Null for the
+ * 204 (empty body) they answer when there is none, which apiFetch surfaces as
+ * a falsy body rather than a status code.
+ */
+export const rawDataToDeployment = (
+    raw: DataResponse<any> | ''
+): Deployment | null => {
     if (!raw || typeof raw !== 'object') {
         return null
     }
@@ -156,6 +155,7 @@ export const getServerDeployment = async (
             startedAt: step.startedAt ? new Date(step.startedAt) : null,
             completedAt: step.completedAt ? new Date(step.completedAt) : null,
             errorCode: step.errorCode,
+            errorReason: step.errorReason,
             errorMessage: step.errorMessage,
         })
     )
@@ -176,6 +176,15 @@ export const getServerDeployment = async (
         steps,
     }
 }
+
+export const getServerDeployment = async (
+    uuid: string
+): Promise<Deployment | null> =>
+    rawDataToDeployment(
+        await apiFetch<DataResponse<any> | ''>(
+            ServerController.getDeployment(uuid)
+        )
+    )
 
 export const serverQueries = {
     all: (uuid: string) => ['server', uuid] as const,

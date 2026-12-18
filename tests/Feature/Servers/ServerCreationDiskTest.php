@@ -29,7 +29,6 @@ function creationData(int $userId, int $nodeId, int $storageId): array
         'name' => 'Test Server',
         'description' => null,
         'deferred_os_selection' => true,
-        'should_create_vm' => false,
         'should_start_on_completion' => false,
         'account_password' => null,
         'template_uuid' => null,

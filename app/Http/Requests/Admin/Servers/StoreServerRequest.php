@@ -162,18 +162,16 @@ class StoreServerRequest extends BaseApiRequest
             // Either a password or SSH keys gets an installed server a way in.
             'account_password' => [
                 'nullable',
-                Rule::requiredIf(fn () => $this->input('should_create_vm')
-                    && ! $this->input('deferred_os_selection')
+                Rule::requiredIf(fn () => ! $this->input('deferred_os_selection')
                     && empty($this->input('ssh_keys'))),
                 'string',
                 'min:8',
                 'max:191',
                 ...($this->installsWindows() ? [new WindowsPassword] : []),
             ],
-            'should_create_vm' => 'required|boolean',
             'image_uuid' => [
                 'nullable',
-                Rule::requiredIf(fn () => $this->input('should_create_vm') && ! $this->input('deferred_os_selection')),
+                Rule::requiredIf(fn () => ! $this->input('deferred_os_selection')),
                 'string',
                 'exists:image_definitions,uuid',
                 new ImageIsAvailable,
@@ -212,15 +210,13 @@ class StoreServerRequest extends BaseApiRequest
     }
 
     /**
-     * The image the server is built from, when the build installs one. An
-     * import keeps the disk it finds, so there is no first boot to run
-     * provisioner scripts on and no fields to ask for.
+     * The image the server is built from, unless the owner picks the OS later.
      */
     private function imageDefinition(): ?ImageDefinition
     {
         $uuid = $this->input('image_uuid');
 
-        if (! $this->boolean('should_create_vm') || $this->boolean('deferred_os_selection') || ! is_string($uuid) || blank($uuid)) {
+        if ($this->boolean('deferred_os_selection') || ! is_string($uuid) || blank($uuid)) {
             return null;
         }
 
@@ -266,7 +262,6 @@ class StoreServerRequest extends BaseApiRequest
         }
 
         if ($this->boolean('deferred_os_selection')) {
-            $toMerge['should_create_vm'] = false;
             $toMerge['should_start_on_completion'] = false;
             $toMerge['account_password'] = null;
             $toMerge['image_uuid'] = null;
@@ -319,7 +314,6 @@ class StoreServerRequest extends BaseApiRequest
             'limits.addresses_ipv4_count' => $settings['addresses_ipv4_count'] ?? null,
             'limits.addresses_ipv6_count' => $settings['addresses_ipv6_count'] ?? null,
             'deferred_os_selection' => $settings['deferred_os_selection'] ?? null,
-            'should_create_vm' => $settings['should_create_vm'] ?? null,
             'image_uuid' => $settings['image_uuid'] ?? null,
             'should_start_on_completion' => $settings['should_start_on_completion'] ?? null,
         ];

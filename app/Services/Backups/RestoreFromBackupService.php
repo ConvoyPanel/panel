@@ -2,7 +2,10 @@
 
 namespace App\Services\Backups;
 
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Models\Backup;
@@ -49,9 +52,25 @@ class RestoreFromBackupService
                 'host_keys_fetched_at' => null,
             ]);
 
-            $upid = $this->proxmoxClient->setServer($server)->restore($backup);
+            // A deployment, so the restore's progress screen shows the restore
+            // rather than the last install, and a failure keeps its reason.
+            $deployment = $server->deployments()->create([
+                'type' => DeploymentType::RESTORE,
+                'status' => DeploymentStatus::RUNNING,
+                'should_start_on_completion' => false,
+                'requested_at' => now(),
+                'started_at' => now(),
+            ]);
 
-            MonitorBackupRestorationJob::dispatch($server, $upid);
+            $step = $deployment->addSteps([[
+                'name' => 'restore-backup',
+                'status' => DeploymentStatus::PENDING,
+                'progress_mode' => ProgressMode::INDETERMINATE,
+            ]])->first();
+
+            $step->kickOnce(fn () => $this->proxmoxClient->setServer($server)->restore($backup));
+
+            MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id);
         });
     }
 }

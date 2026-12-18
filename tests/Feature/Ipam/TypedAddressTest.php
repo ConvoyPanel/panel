@@ -143,7 +143,6 @@ it('lets a server be created with an address that was typed', function () {
                 'addresses' => [$id],
             ],
             'deferred_os_selection' => true,
-            'should_create_vm' => false,
             'should_start_on_completion' => false,
         ])
         ->assertCreated()

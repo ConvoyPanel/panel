@@ -83,9 +83,7 @@ export const useStepSummary = (): Record<StepId, string | null> => {
         network: join(networkInterface?.name, describeAddressChoice(values)),
         os: values.deferredOsSelection
             ? 'Owner chooses'
-            : !values.shouldCreateVm
-              ? 'Not installed'
-              : (image?.name ?? null),
+            : (image?.name ?? null),
         review: null,
     }
 }

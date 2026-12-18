@@ -43,6 +43,7 @@ import DeploymentStepRow, {
     stepIsBytes,
     stepLabel,
 } from './DeploymentStepRow.tsx'
+import StepFailure from './StepFailure.tsx'
 
 interface InstallingServerProps {
     server?: Server
@@ -310,16 +311,10 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                     : 'The installation failed'}
                             </AlertTitle>
                             <AlertDescription>
-                                {failedStep?.errorCode && (
-                                    <span className={'font-mono font-semibold'}>
-                                        {failedStep.errorCode}
-                                        {failedStep.errorMessage ? ': ' : ''}
-                                    </span>
-                                )}
-                                {failedStep?.errorMessage ??
-                                    (failedStep?.errorCode
-                                        ? null
-                                        : 'The node did not say why. Retry, and contact your provider if it fails again.')}
+                                <StepFailure step={failedStep}>
+                                    Retry, and contact your provider if it fails
+                                    again.
+                                </StepFailure>
                             </AlertDescription>
                         </Alert>
                     )}

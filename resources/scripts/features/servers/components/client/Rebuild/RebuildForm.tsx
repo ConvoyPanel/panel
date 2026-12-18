@@ -264,7 +264,8 @@ const RebuildForm = ({ server }: Props) => {
                         <span>
                             Erases the{' '}
                             {byteSize(server.disk, { units: 'iec' }).toString()}{' '}
-                            disk. Backups, ISOs and network settings are kept.
+                            disk and the firewall's rules and policies. Backups,
+                            ISOs and network settings are kept.
                         </span>
                         <FormButton variant={'destructiveOutline'}>
                             Erase disk and install

@@ -48,6 +48,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   a guest is DROP, so turning the datacenter firewall on cut off every server whose owner had never saved a policy,
   while its page said Accepted. New servers get an explicit Accept policy in both directions, and a missing policy is
   shown as Proxmox applies it.
+- **A failed migration stored the token that downloads the guest's disk.** When the destination couldn't fetch the
+  archive, Anchor's error quoted the archive's URL with its 6-hour token, and the panel kept it as the step's failure
+  reason, where an admin or the failed-job log could read it. Failure messages now lose URL query strings, tokens,
+  secrets and passwords before they're stored, and again before they're shown.
 
 ### Added
 
@@ -71,11 +75,40 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   be enough. The image form no longer has the two fields, a catalogue import no longer copies them, and the image
   endpoints no longer take `minimum_cores` and `minimum_memory`. The disk is still a minimum: a server's disk can't be
   smaller than its image's.
+- **Create the virtual machine now.** The New server page and server presets no longer offer it. Turned off without
+  letting the owner choose the OS, it made a server whose virtual machine was never built, and the install always
+  failed. A new server is now either built from an image or left for its owner to choose an OS. To add a guest that
+  already exists on a node, import it. `POST /servers` and preset settings ignore `should_create_vm`.
 
 ### Fixed
 
 - **A single sign-on with Create accounts on and Match by email off failed with a 500 when its email belonged to an
   account.** It now asks for that account's sign-in to link the identity.
+- **A failed restore was reported as done, and a backup taken before a rebuild couldn't be restored.** The panel set
+  the server back to Ready without reading how the Proxmox task ended, so a restore that failed, even after it had
+  replaced the disks, looked like one that worked, and the activity log said "restored a backup" from the moment it
+  was asked for. A restore is now tracked like an install: the progress screen shows the restore, and one that fails
+  says so with the reason on the server's Overview and Backups pages and on the admin server page, including that the
+  server's disks may have been changed when Proxmox got that far. The activity log says the restore started, and a
+  failed one gets its own entry, `server.backup.restore-failed`, which webhooks can subscribe to. Proxmox VE 9.3
+  refused every backup taken before a rebuild, since the rebuild gives the guest a new identity; restores now pass
+  `allow-identity-mismatch`, and leave it out on a Proxmox VE that doesn't know it.
+- **A failed install, rebuild, deletion or migration didn't say why.** The customer's screen said "The node did not
+  say why" while the reason was stored, admins saw it as raw JSON and only on the customer's page, and the admin
+  server page showed nothing. A failed step now gives a plain reason for the causes seen in practice: the virtual
+  machine or a volume missing on the node, a full storage, a locked server, a backup from another virtual machine, a
+  node Convoy couldn't reach, or a timeout. Admins also see what Proxmox or Anchor said, without the JSON, and the
+  admin server page shows the last deployment that failed, with the step. In the API, a step's `errorCode` is now the
+  cause for every caller, with `errorReason` beside it, and `errorMessage` is still for staff.
+- **The Rebuild confirm dialog said the server's firewall rules were kept.** A rebuild deletes the server's virtual
+  machine, and Proxmox deletes its firewall rules and policies with it. The dialog and the Rebuild page now say
+  they're removed. The rebuilt server gets the Accept policies a new server gets, which is what its Firewall page
+  shows.
+- **Migrating a running server cut its power.** The stop before the move was a hard stop, so the guest lost what it
+  hadn't written to disk yet and its filesystems weren't unmounted. In testing, a 50 MiB file came out truncated. A
+  migration now shuts the server down through ACPI or the guest agent, and Proxmox kills it only if it hasn't stopped
+  after 2 minutes. A stop that Proxmox refuses, such as for a locked server, now fails the step with Proxmox's reason
+  at once. Deleting and rebuilding a server still stop it hard, since its disks are deleted next.
 - **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to
   delete its copy, the step failed half an hour later and the rollback deleted the verified copy on the destination
   too. Once the delete has been asked for, a migration now only goes forward. If the source doesn't confirm the delete

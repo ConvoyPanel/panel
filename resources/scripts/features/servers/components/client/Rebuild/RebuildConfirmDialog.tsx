@@ -93,15 +93,18 @@ const RebuildConfirmDialog = ({
                                 </span>
                             </li>
                             <li className={'flex items-start gap-2'}>
+                                <IconTrash
+                                    className={'text-destructive mt-0.5 size-4'}
+                                />
+                                <span>Firewall rules and policies removed</span>
+                            </li>
+                            <li className={'flex items-start gap-2'}>
                                 <IconCheck className={'mt-0.5 size-4'} />
                                 <span>{imageLabel} installed</span>
                             </li>
                             <li className={'flex items-start gap-2'}>
                                 <IconCheck className={'mt-0.5 size-4'} />
-                                <span>
-                                    Backups, IP addresses and firewall rules
-                                    kept
-                                </span>
+                                <span>Backups and IP addresses kept</span>
                             </li>
                         </ul>
 

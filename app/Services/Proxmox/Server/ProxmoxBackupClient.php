@@ -14,6 +14,8 @@ use Illuminate\Support\Collection;
 
 class ProxmoxBackupClient extends ProxmoxClient
 {
+    private const ALLOW_IDENTITY_MISMATCH = 'allow-identity-mismatch';
+
     /**
      * @return Collection<int, BackupData>
      *
@@ -70,15 +72,29 @@ class ProxmoxBackupClient extends ProxmoxClient
      */
     public function restore(Backup $backup): string
     {
-        $response = $this->getHttpClientWithParams()
-            ->post('/api2/json/nodes/{node}/qemu', [
-                'vmid' => $this->getServer()->vmid,
-                'force' => true,
-                'archive' => "{$backup->storage->name}:backup/{$backup->file_name}",
-            ])
-            ->json();
+        $params = [
+            'vmid' => $this->getServer()->vmid,
+            'force' => true,
+            'archive' => "{$backup->storage->name}:backup/{$backup->file_name}",
+            // A rebuild deletes the guest and creates it again, and Proxmox VE
+            // 9.3 gives the new one a new uid. Without this it refuses every
+            // backup taken before the rebuild as another guest's.
+            self::ALLOW_IDENTITY_MISMATCH => true,
+        ];
 
-        return $this->getData($response);
+        try {
+            return $this->getData($this->getHttpClientWithParams()->post('/api2/json/nodes/{node}/qemu', $params)->json());
+        } catch (RequestException $e) {
+            // A release from before the check doesn't know the parameter, and
+            // has no identity to check either.
+            if (! array_key_exists(self::ALLOW_IDENTITY_MISMATCH, (array) $e->response->json('errors'))) {
+                throw $e;
+            }
+
+            unset($params[self::ALLOW_IDENTITY_MISMATCH]);
+
+            return $this->getData($this->getHttpClientWithParams()->post('/api2/json/nodes/{node}/qemu', $params)->json());
+        }
     }
 
     /**

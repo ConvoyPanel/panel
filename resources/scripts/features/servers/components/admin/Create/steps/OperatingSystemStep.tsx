@@ -8,17 +8,15 @@ import ProvisionerFields from '../ProvisionerFields'
 import ImagePicker from '../pickers/ImagePicker'
 
 /**
- * Step 4: whether anything is installed now, and what.
+ * Step 4: the OS to install, or that the owner picks one later.
  *
- * The choices lead because they decide whether the image and its password
- * are asked for at all; switching one hides what is under it rather than
+ * The choice leads because it decides whether the image and its password
+ * are asked for at all; switching it hides what is under it rather than
  * moving the box that was just clicked.
  */
 const OperatingSystemStep = () => {
     const { setValue } = useFormContext()
-    const [deferredOsSelection, shouldCreateVm] = useWatch({
-        name: ['deferredOsSelection', 'shouldCreateVm'],
-    })
+    const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
     const wasDeferred = useRef(deferredOsSelection)
 
     // Handing the choice to the owner means nothing is built now; taking it
@@ -27,11 +25,10 @@ const OperatingSystemStep = () => {
         if (wasDeferred.current === deferredOsSelection) return
 
         wasDeferred.current = deferredOsSelection
-        setValue('shouldCreateVm', !deferredOsSelection)
         setValue('shouldStartOnCompletion', !deferredOsSelection)
     }, [deferredOsSelection, setValue])
 
-    const builds = !deferredOsSelection && shouldCreateVm
+    const builds = !deferredOsSelection
 
     return (
         <>
@@ -44,12 +41,6 @@ const OperatingSystemStep = () => {
                         name={'deferredOsSelection'}
                         label={'Let the owner choose the OS'}
                     />
-                    {!deferredOsSelection && (
-                        <CheckboxForm
-                            name={'shouldCreateVm'}
-                            label={'Create the virtual machine now'}
-                        />
-                    )}
                     {builds && (
                         <CheckboxForm
                             name={'shouldStartOnCompletion'}

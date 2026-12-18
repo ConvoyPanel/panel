@@ -32,7 +32,6 @@ const rawDataToSettings = (raw: any): ServerPresetSettings => ({
     addressesIpv4Count: raw?.addressesIpv4Count ?? null,
     addressesIpv6Count: raw?.addressesIpv6Count ?? null,
     deferredOsSelection: raw?.deferredOsSelection ?? null,
-    shouldCreateVm: raw?.shouldCreateVm ?? null,
     imageGroupUuid: raw?.imageGroupUuid ?? null,
     imageUuid: raw?.imageUuid ?? null,
     shouldStartOnCompletion: raw?.shouldStartOnCompletion ?? null,

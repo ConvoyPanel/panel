@@ -75,7 +75,7 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
         image,
         imageGroup,
     } = useChosen()
-    const builds = !values.deferredOsSelection && values.shouldCreateVm
+    const builds = !values.deferredOsSelection
     const disks: { storageId: string; size: number }[] = values.disks ?? []
 
     return (
@@ -164,13 +164,9 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
             </ReviewCard>
 
             <ReviewCard step={3} onEdit={onEdit}>
-                {values.deferredOsSelection ? (
+                {values.deferredOsSelection && (
                     <CardDetail label={'Image'}>Owner chooses</CardDetail>
-                ) : !values.shouldCreateVm ? (
-                    <CardDetail label={'Virtual machine'}>
-                        Not created now
-                    </CardDetail>
-                ) : null}
+                )}
                 {builds && (
                     <>
                         <CardDetail label={'Image'}>

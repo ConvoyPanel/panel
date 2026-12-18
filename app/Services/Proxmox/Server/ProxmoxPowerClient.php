@@ -41,4 +41,26 @@ class ProxmoxPowerClient extends ProxmoxClient
 
         return is_string($upid) ? $upid : null;
     }
+
+    /**
+     * Shut the guest down through ACPI or its guest agent, and have Proxmox
+     * kill it if it hasn't stopped after $timeout seconds. One task does both,
+     * so the returned UPID ends once the guest is stopped either way.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function shutDownOrKill(int $timeout): ?string
+    {
+        $response = $this->getHttpClientWithParams()
+            ->post('/api2/json/nodes/{node}/qemu/{server}/status/shutdown', [
+                'timeout' => $timeout,
+                'forceStop' => true,
+            ])
+            ->json();
+
+        $upid = $this->getData($response);
+
+        return is_string($upid) ? $upid : null;
+    }
 }

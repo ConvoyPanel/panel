@@ -3,10 +3,11 @@
 namespace App\Models;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\ProgressMode;
+use App\Support\FailureReason;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -53,7 +54,7 @@ class DeploymentStep extends Model
         'started_at' => 'nullable|date',
         'completed_at' => 'nullable|date',
         'error_code' => 'nullable|string|max:191',
-        'error_message' => 'nullable|string|max:191',
+        'error_message' => 'nullable|string|max:'.FailureReason::MAX_LENGTH,
     ];
 
     public function casts(): array
@@ -109,12 +110,15 @@ class DeploymentStep extends Model
             return;
         }
 
+        // Cleaned before it is stored: a raw message can carry a token, such
+        // as the one in a migration artifact's URL, and runs to any length.
+        $message = FailureReason::clean($exception?->getMessage());
+
         $this->update([
             'status' => DeploymentStatus::FAILED,
             'completed_at' => now(),
-            // error_message is capped at 191 chars in the schema; a raw
-            // provider message can be far longer and would blow up the write.
-            'error_message' => Str::limit($exception?->getMessage() ?? 'Unknown error', 188),
+            'error_code' => FailureCause::classify($message)->value,
+            'error_message' => $message,
         ]);
     }
 

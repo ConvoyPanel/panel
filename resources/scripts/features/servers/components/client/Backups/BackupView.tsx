@@ -7,6 +7,7 @@ import {
 import BackupQuota from '@/features/servers/components/client/Backups/BackupQuota.tsx'
 import BackupTable from '@/features/servers/components/client/Backups/BackupTable.tsx'
 import CreateBackupModal from '@/features/servers/components/client/Backups/CreateBackupModal.tsx'
+import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import useBackupActions from '@/features/servers/components/client/Backups/use-backup-actions.tsx'
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
@@ -79,6 +80,7 @@ const BackupView = () => {
             <PageToolbar actions={quota && !quota.isUnavailable && create}>
                 <BackupQuota />
             </PageToolbar>
+            <RestoreFailureNotice />
             {quota && !quota.isUnavailable && (
                 <ScheduleTray serverUuid={serverUuid} />
             )}

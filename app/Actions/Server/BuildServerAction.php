@@ -3,7 +3,6 @@
 namespace App\Actions\Server;
 
 use App\Enums\Server\DeploymentStatus;
-use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
@@ -66,15 +65,9 @@ class BuildServerAction
         array $provisionerFields = [],
         ?string $sshKeys = null,
     ): array {
-        $installs = $deployment->type === DeploymentType::INSTALL || $deployment->type === DeploymentType::REINSTALL;
+        $jobs = $this->createInstallStepsAndJobs($deployment);
 
-        if ($installs) {
-            $jobs = $this->createInstallStepsAndJobs($deployment);
-        } else {
-            $jobs = $this->createConfigureStepsAndJobs($deployment);
-        }
-
-        return $this->appendOptionalJobs($deployment, $accountPassword, $sshKeys, $jobs, $installs ? $provisionerFields : null);
+        return $this->appendOptionalJobs($deployment, $accountPassword, $sshKeys, $jobs, $provisionerFields);
     }
 
     /**
@@ -117,33 +110,15 @@ class BuildServerAction
         ];
     }
 
-    private function createConfigureStepsAndJobs(Deployment $deployment): array
-    {
-        $step = $deployment->addSteps([
-            [
-                'name' => 'configure',
-                'status' => DeploymentStatus::PENDING,
-                'progress_mode' => ProgressMode::INDETERMINATE,
-            ],
-        ])[0];
-
-        return [
-            new ConfigureVmJob($step),
-        ];
-    }
-
     /**
-     * `$provisionerFields` is null when the deployment installs no OS, so there
-     * is no first boot to run provisioner scripts on.
-     *
-     * @param  array<string, string|null>|null  $provisionerFields  by field key
+     * @param  array<string, string|null>  $provisionerFields  by field key
      */
     private function appendOptionalJobs(
         Deployment $deployment,
         ?string $accountPassword,
         ?string $sshKeys,
         array $jobs,
-        ?array $provisionerFields,
+        array $provisionerFields,
     ): array {
         if (filled($accountPassword)) {
             $step = $deployment->addSteps([
@@ -170,7 +145,7 @@ class BuildServerAction
         // After everything else that writes cloud-init, and before the first
         // boot: the scripts have to be on the node when Proxmox builds the
         // guest's cloud-init drive, which it does as the guest starts.
-        if ($provisionerFields !== null && $deployment->imageDefinition?->provisioners()->exists()) {
+        if ($deployment->imageDefinition?->provisioners()->exists()) {
             $step = $deployment->addSteps([
                 [
                     'name' => 'prepare-provisioners',

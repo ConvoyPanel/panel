@@ -38,7 +38,6 @@ export interface ServerPresetSettings {
     addressesIpv4Count: number | null
     addressesIpv6Count: number | null
     deferredOsSelection: boolean | null
-    shouldCreateVm: boolean | null
     /**
      * The image's group. Saved alongside the image because the picker
      * lists by group — without it the form would show a chosen OS beside an
