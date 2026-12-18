@@ -52,6 +52,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   the installation's secret, for the `anchor.heartbeat` audience and the request's body, as current Anchor builds send.
   The `<uuid>.<secret>` bearer older builds send is still accepted.
 
+### Removed
+
+- **An image's minimum vCPUs and memory.** The create form refused a plan below them, but one vCPU on a fast CPU can
+  be enough. The image form no longer has the two fields, a catalogue import no longer copies them, and the image
+  endpoints no longer take `minimum_cores` and `minimum_memory`. The disk is still a minimum: a server's disk can't be
+  smaller than its image's.
+
 ### Fixed
 
 - **A migration could delete the server from both nodes.** If the panel lost the source node just after asking it to

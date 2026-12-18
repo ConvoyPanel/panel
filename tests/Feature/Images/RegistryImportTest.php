@@ -78,9 +78,7 @@ it('reads the catalogue into the panel’s own terms', function () {
         // `5G` is 5 GiB, the way qemu-img writes it. Reading it as 5 * 10^9
         // would put the plan floor below the disk that actually arrives.
         ->and($debian->minimumDisk)->toBe(5 * 1024 ** 3)
-        ->and($debian->size)->toBe(901424128)
-        ->and($debian->minimumCores)->toBe(1)
-        ->and($debian->minimumMemory)->toBe(2048);
+        ->and($debian->size)->toBe(901424128);
 });
 
 it('keeps the captured profile but drops what Proxmox would refuse', function () {
@@ -150,9 +148,7 @@ it('imports a template as a group, a definition and a version', function () {
         ->and($group->icon)->toBe('windows')
         ->and($definition->image_group_id)->toBe($group->id)
         ->and($definition->name)->toBe('Windows Server 2025 Datacenter')
-        ->and($definition->ostype)->toBe('win11')
-        ->and($definition->minimum_cores)->toBe(2)
-        ->and($definition->minimum_memory)->toBe(4096);
+        ->and($definition->ostype)->toBe('win11');
 
     $version = $definition->latestVersion();
 

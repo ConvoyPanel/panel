@@ -80,8 +80,6 @@ const ImageCard = ({ imageGroup, image }: Props) => {
             description: image.description ?? '',
             ostype: image.ostype,
             hardware: image.hardware ?? {},
-            minimumCores: image.minimumCores ?? '',
-            minimumMemory: image.minimumMemory ?? '',
             sortOrder: image.sortOrder,
             isAdminOnly: image.isAdminOnly,
             provisionerUuids: image.provisionerUuids,
@@ -124,8 +122,6 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                 'description',
                 'ostype',
                 'hardware',
-                'minimum_cores',
-                'minimum_memory',
                 'sort_order',
                 ...(ostype.startsWith('win') ? [] : ['provisioner_uuids']),
             ]
@@ -177,33 +173,13 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         />
                         <HardwareForm ostype={ostype} />
                     </div>
-                    <div className={'grid items-start gap-3 sm:grid-cols-3'}>
-                        <InputForm
-                            name={'minimumCores'}
-                            label={'Minimum vCPUs'}
-                            type={'number'}
-                            min={1}
-                            placeholder={'None'}
-                        />
-                        <InputForm
-                            name={'minimumMemory'}
-                            label={'Minimum memory'}
-                            type={'number'}
-                            min={1}
-                            suffix={'MiB'}
-                            placeholder={'None'}
-                        />
-                        <InputForm
-                            name={'sortOrder'}
-                            label={'Sort order'}
-                            type={'number'}
-                            min={0}
-                        />
-                    </div>
-                    <p className={'text-muted-foreground -mt-2 text-sm'}>
-                        The create form flags a server below the minimums. Lower
-                        sort orders come first; ties sort by name.
-                    </p>
+                    <InputForm
+                        name={'sortOrder'}
+                        label={'Sort order'}
+                        type={'number'}
+                        min={0}
+                        description={'Lower first. Ties sort by name.'}
+                    />
                     {/* The runner is a POSIX shell script that cloud-init
                         starts, so the panel refuses them on Windows. */}
                     {!ostype.startsWith('win') && (

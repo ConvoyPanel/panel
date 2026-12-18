@@ -82,10 +82,10 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
  */
 const ImagePicker = () => {
     const { setValue, clearErrors } = useFormContext()
-    const [imageGroupId, imageUuid, cpu, memory, disk] = useWatch({
-        name: ['imageGroupId', 'imageUuid', 'cpu', 'memory', 'disk'],
+    const [imageGroupId, imageUuid, disk] = useWatch({
+        name: ['imageGroupId', 'imageUuid', 'disk'],
     })
-    const size = { cpu, memory, disk }
+    const size = { disk }
     const { entries, isLoading } = useImageCatalogue()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')

@@ -34,8 +34,6 @@ class ImageDefinitionData extends Data
         public array $hardware,
         /** The overlay resolved over the OS default: what `qm create` receives. */
         public array $effectiveHardware,
-        public ?int $minimumCores,
-        public ?int $minimumMemory,
         /**
          * The provisioners a server built from this image runs, in order.
          *
@@ -74,8 +72,6 @@ class ImageDefinitionData extends Data
             ostype: $definition->ostype,
             hardware: $definition->hardware ?? [],
             effectiveHardware: $definition->effectiveHardware(),
-            minimumCores: $definition->minimum_cores,
-            minimumMemory: $definition->minimum_memory,
             provisionerUuids: $definition->provisioners->map(fn (Provisioner $provisioner) => $provisioner->uuid)->values()->all(),
             // Unwrapped: see StorageConsumersData.
             provisionerFields: ProvisionerFieldData::collect($definition->provisionerFields(), DataCollection::class)
