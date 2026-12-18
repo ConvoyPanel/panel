@@ -5,6 +5,14 @@ This file is a running track of new features and fixes to each version of the pa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org) guidelines.
 
+## Unreleased
+
+### Security
+
+- Guzzle moves to 7.19.1, and seven Symfony components to Symfony's 16 December security release: the serializer to
+  8.1.15 and the others to 7.4.27. This closes the 33 advisories `composer audit` reported for v4.7.3. The Guzzle one
+  only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.
+
 ## v4.7.3
 
 ### Security
