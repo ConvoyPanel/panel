@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Anchor;
 
+use App\Enums\Anchor\PanelTlsMode;
+use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Requests\Anchor\HeartbeatRequest;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\ClusterCaService;
+use App\Services\Anchor\PanelIdentity;
 use Illuminate\Validation\ValidationException;
 
 class HeartbeatController
 {
-    public function __invoke(HeartbeatRequest $request, ClusterCaService $clusterCa)
+    public function __invoke(HeartbeatRequest $request, ClusterCaService $clusterCa, PanelIdentity $identity)
     {
         /** @var Node|Relay $installation */
         $installation = $request->attributes->get('anchor');
@@ -35,6 +38,10 @@ class HeartbeatController
                     'message' => (string) $request->input('config.error.message'),
                 ] : null,
             ] : []),
+            // An Anchor that doesn't send these has no key pinned.
+            'panel_key' => $request->input('panel_key'),
+            'panel_tls_mode' => $request->enum('panel_tls.mode', PanelTlsMode::class),
+            'panel_certificate_sha256' => $request->input('panel_tls.certificate_sha256'),
         ]);
 
         // An agent that doesn't report a fingerprint is taken to have the CA
@@ -53,6 +60,10 @@ class HeartbeatController
         return response()->json([
             'config' => $installation->anchorConfigPayload(),
             ...($sendCa ? ['send_proxmox_ca' => true] : []),
+            // Signed with the rest of the reply. Carries the certificates the
+            // key vouches for and, to an installation on the old key, a
+            // pending rotation.
+            'panel_identity' => $identity->document(SignAnchorResponse::signer($request)),
         ]);
     }
 }

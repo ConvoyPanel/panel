@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Anchor;
 use App\Enums\Anchor\AnchorMode;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
+use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Requests\Anchor\ConsumeEnrollmentRequest;
 use App\Models\Node;
 use App\Models\Relay;
@@ -13,6 +14,7 @@ use App\Services\Anchor\AgentAddressCheckService;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Services\Anchor\AnchorSelfRegistrationService;
 use App\Services\Anchor\BundledRelayService;
+use App\Services\Anchor\PanelIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -23,6 +25,7 @@ class EnrollmentController
         private AnchorSelfRegistrationService $selfRegistration,
         private BundledRelayService $bundledRelay,
         private AgentAddressCheckService $addressCheck,
+        private PanelIdentity $identity,
     ) {}
 
     public function __invoke(ConsumeEnrollmentRequest $request)
@@ -43,7 +46,7 @@ class EnrollmentController
         }
 
         [$installation, $check] = match (true) {
-            $this->bundledRelay->matches($token) => [$this->bundledRelay->enroll($request->report()), null],
+            $this->bundledRelay->matches($token) => [$this->enrollBundledRelay($request), null],
             Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX) => $this->selfRegister($request, $token),
             default => $this->rotate($token, $request->proxmoxCa(), $request->report()),
         };
@@ -53,7 +56,16 @@ class EnrollmentController
             'name' => $installation->anchorName(),
             // `anchor enroll` prints the result from this.
             'reachability' => $check?->toResponse(),
+            // What Anchor writes to anchor.toml beside the key it pinned.
+            'panel_identity' => $this->identity->document(SignAnchorResponse::signer($request)),
         ]);
+    }
+
+    private function enrollBundledRelay(ConsumeEnrollmentRequest $request): Relay
+    {
+        AnchorSelfRegistrationService::ensurePanelIdentity($request->report());
+
+        return $this->bundledRelay->enroll($request->report());
     }
 
     /**
@@ -102,8 +114,9 @@ class EnrollmentController
      * A node takes the cluster CA if it sent one, unless the system trust
      * store verifies its agent. Its agent has to carry the panel's Proxmox
      * calls, the only way the panel reaches the node's API, and answer the
-     * address check; an older build is turned away before anything is
-     * rotated, so the agent already on the host keeps working.
+     * address check. A node's agent and a relay both have to check the
+     * panel's identity key. An older build is turned away before anything is
+     * rotated, so the one already on the host keeps working.
      *
      * A node's address is checked once it is re-keyed, at the address and with
      * the TLS settings it already has, and only reported: an admin chose them.
@@ -135,6 +148,8 @@ class EnrollmentController
 
             if ($node !== null) {
                 AnchorSelfRegistrationService::ensureCurrentAgent($report);
+            } else {
+                AnchorSelfRegistrationService::ensurePanelIdentity($report);
             }
 
             $prefix = $node !== null ? 'agent_' : '';

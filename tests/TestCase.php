@@ -6,5 +6,17 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
-    //
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            // Each test process keeps its panel key outside the checkout. A test
+            // that changes the key gives itself a directory of its own.
+            'convoy.panel_identity.directory' => sys_get_temp_dir().'/convoy-test-identity-'.getmypid(),
+            // Nothing serves TLS where the tests run. The one test of the
+            // handshake starts a server and points this at it.
+            'convoy.panel_identity.self_address' => '',
+        ]);
+    }
 }

@@ -214,7 +214,7 @@ describe('re-enrollment', function () {
         $config = $this->postJson('/api/anchor/enroll', [
             'token' => rotationToken($node),
             'mode' => 'agent',
-            'report' => ['capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY, AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
+            'report' => ['capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY, AnchorProtocol::PANEL_IDENTITY_CAPABILITY, AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]],
         ])->assertOk()->json('config');
 
         expect($config)->toMatchArray([
@@ -231,7 +231,7 @@ describe('re-enrollment', function () {
         $config = $this->postJson('/api/anchor/enroll', [
             'token' => rotationToken($node),
             'mode' => 'agent',
-            'report' => ['capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY]],
+            'report' => ['capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY, AnchorProtocol::PANEL_IDENTITY_CAPABILITY]],
         ])->assertOk()->json('config');
 
         expect($config)->toMatchArray(['listen_addr' => '127.0.0.1:2115', 'tls' => 'off']);
@@ -255,7 +255,7 @@ describe('bundled relay', function () {
             'report' => [
                 'version' => '0.3.0',
                 'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
-                'capabilities' => ['console.relay', AnchorProtocol::RELAY_CA_CAPABILITY],
+                'capabilities' => ['console.relay', AnchorProtocol::RELAY_CA_CAPABILITY, AnchorProtocol::PANEL_IDENTITY_CAPABILITY],
             ],
         ]);
     }

@@ -10,11 +10,13 @@ use App\Http\Middleware\EnforceTokenNetworkRestrictions;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
+use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
 use App\Support\Api\AccountTokenAbilities;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -89,7 +91,10 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->scopeBindings()
                     ->group(base_path('routes/api-admin.php'));
 
-                Route::prefix('/api/anchor')
+                // Signed outside everything else on the group, so a throttled
+                // or refused request gets a signed answer too.
+                Route::middleware([SignAnchorResponse::class])
+                    ->prefix('/api/anchor')
                     ->as('anchor.')
                     ->group(base_path('routes/api-anchor.php'));
 
@@ -115,6 +120,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Outermost in the web group: it has to swap the session driver before StartSession
         // runs, and strip cookies after everything else has added them.
         $middleware->web(prepend: StatelessTokenRequests::class);
+
+        // Ahead of every middleware Laravel sorts by priority, throttling included, which
+        // would otherwise be moved in front of it and answer unsigned.
+        $middleware->prependToPriorityList(HandlePrecognitiveRequests::class, SignAnchorResponse::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Surface a stable, machine-readable `code` for exceptions that opt in

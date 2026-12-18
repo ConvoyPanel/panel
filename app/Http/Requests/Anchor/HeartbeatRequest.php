@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Anchor;
 
+use App\Enums\Anchor\PanelTlsMode;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Enum;
 
 class HeartbeatRequest extends FormRequest
 {
@@ -30,6 +32,12 @@ class HeartbeatRequest extends FormRequest
             // only when the last reply asked for it.
             'proxmox_ca_fingerprint' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}$/'],
             'proxmox_ca' => ['sometimes', 'nullable', 'string', 'max:65536'],
+            // Sent by builds that check the panel's identity key: the id of
+            // the key pinned, and how the connection to the panel was verified.
+            'panel_key' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9a-f]{16}$/'],
+            'panel_tls' => ['sometimes', 'nullable', 'array'],
+            'panel_tls.mode' => ['required_with:panel_tls', new Enum(PanelTlsMode::class)],
+            'panel_tls.certificate_sha256' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9a-f]{64}$/'],
         ];
     }
 }

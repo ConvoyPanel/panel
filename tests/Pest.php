@@ -2,6 +2,7 @@
 
 use App\Enums\Admin\AdminPermission;
 use App\Enums\Server\ServerPermission;
+use App\Http\Middleware\SignAnchorResponse;
 use App\Models\AdminRole;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
@@ -10,9 +11,13 @@ use App\Models\Passkey;
 use App\Models\Server;
 use App\Models\ServerSubuser;
 use App\Models\User;
+use App\Services\Anchor\PanelIdentity;
 use App\Services\Servers\ServerCreationService;
 use App\Settings\OAuthSettings;
+use App\Support\Anchor\AnchorProtocol;
+use App\Support\Anchor\PanelKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -356,4 +361,53 @@ function oauthSettings(array $values): void
     }
 
     $settings->save();
+}
+
+/**
+ * Gives the panel a key directory of its own, holding these seeds (hex) as its
+ * current and next key. With no current seed the panel creates one on first
+ * use. Removed after the test.
+ */
+function panelKeys(?string $currentSeed = null, ?string $nextSeed = null): string
+{
+    $directory = sys_get_temp_dir().'/convoy-test-keys-'.bin2hex(random_bytes(6));
+    mkdir($directory, 0700);
+    config(['convoy.panel_identity.directory' => $directory]);
+    app()->forgetScopedInstances();
+
+    foreach ([PanelIdentity::KEY_FILE => $currentSeed, PanelIdentity::NEXT_KEY_FILE => $nextSeed] as $file => $seed) {
+        if ($seed !== null) {
+            file_put_contents("{$directory}/{$file}", (new PanelKey(hex2bin($seed)))->toFile());
+        }
+    }
+
+    (fn () => $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($directory)))->call(test());
+
+    return $directory;
+}
+
+/**
+ * Checks a response's Convoy-Signature against the key and the nonce the
+ * request sent, and returns the header's key id.
+ */
+function assertSignedBy(TestResponse $response, PanelKey $key, string $nonce = ''): string
+{
+    $header = (string) $response->headers->get(AnchorProtocol::SIGNATURE_HEADER);
+
+    expect($header)->toMatch('/^v1 key=[0-9a-f]{16} ts=\d+ sig=[A-Za-z0-9_-]{86}$/');
+    preg_match('/^v1 key=(\S+) ts=(\d+) sig=(\S+)$/', $header, $parts);
+    [, $keyId, $timestamp, $signature] = $parts;
+
+    $message = SignAnchorResponse::message(
+        $response->getStatusCode(),
+        $nonce,
+        (int) $timestamp,
+        (string) $response->getContent(),
+    );
+
+    expect($keyId)->toBe($key->keyId())
+        ->and(abs(time() - (int) $timestamp))->toBeLessThanOrEqual(5)
+        ->and($key->verify(base64_decode(strtr($signature, '-_', '+/')), $message))->toBeTrue();
+
+    return $keyId;
 }

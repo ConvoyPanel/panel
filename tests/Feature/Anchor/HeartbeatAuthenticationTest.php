@@ -87,6 +87,36 @@ it('accepts a token shaped the way Anchor signs it', function () {
     sendHeartbeat("{$header}.{$claims}.{$signature}", $body)->assertOk();
 });
 
+it('accepts each token once', function () {
+    $node = Node::factory()->withAgent()->create();
+    $body = heartbeatBody($node);
+    $token = heartbeatToken($node, $body);
+
+    sendHeartbeat($token, $body)->assertOk();
+
+    sendHeartbeat($token, $body)
+        ->assertUnauthorized()
+        ->assertJsonPath('message', 'This heartbeat token was already used.');
+});
+
+it('refuses a token with no id', function () {
+    $node = Node::factory()->withAgent()->create();
+    $body = heartbeatBody($node);
+    $config = Configuration::forSymmetricSigner(new Sha256, InMemory::plainText((string) $node->anchorSecret()));
+    $now = CarbonImmutable::now();
+    $token = $config->builder()
+        ->relatedTo((string) $node->anchorUuid())
+        ->permittedFor(AnchorProtocol::HEARTBEAT_AUDIENCE)
+        ->issuedAt($now)
+        ->canOnlyBeUsedAfter($now)
+        ->expiresAt($now->addMinutes(2))
+        ->withClaim('sha256', hash('sha256', $body))
+        ->getToken($config->signer(), $config->signingKey())
+        ->toString();
+
+    sendHeartbeat($token, $body)->assertUnauthorized();
+});
+
 it('still accepts the uuid and secret from an older Anchor', function () {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);

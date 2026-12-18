@@ -143,13 +143,27 @@ return [
     ],
 
     /*
-    | The certificate the panel serves itself when automatic HTTPS is off, as on
-    | an install on an IP address. No public CA vouches for it, so the Anchor
-    | enrollment commands carry its fingerprint (--panel-tls-sha256). Unset, or
-    | with automatic HTTPS on, they don't.
+    | The panel's identity, which Anchor pins at enrollment (--panel-key) and
+    | checks every response from /api/anchor against. `directory` holds the
+    | Ed25519 key, created on first use.
+    |
+    | Anchor accepts the panel's TLS certificate when a CA issued it for the
+    | panel URL, or when it is one of the certificates the key vouches for:
+    |
+    | - `certificate`, which the panel serves itself when automatic HTTPS is
+    |   off (`self_served`), as on an install on an IP address;
+    | - the leaf the web server at `self_address` presents for `domain`
+    |   (APP_DOMAIN), read with a handshake. Empty `self_address` skips it;
+    | - each SHA-256 fingerprint in `vouched` (ANCHOR_VOUCHED_CERTIFICATES,
+    |   comma-separated), for a proxy of your own with a certificate no CA
+    |   issued.
     */
-    'panel_tls' => [
+    'panel_identity' => [
+        'directory' => storage_path('anchor'),
         'self_served' => env('CONVOY_AUTO_HTTPS', 'on') === 'off',
         'certificate' => env('SSL_CERTIFICATE_FILE', storage_path('tls/panel.crt')),
+        'self_address' => env('ANCHOR_SELF_TLS_ADDRESS', '127.0.0.1:8443'),
+        'domain' => env('APP_DOMAIN', ''),
+        'vouched' => env('ANCHOR_VOUCHED_CERTIFICATES', ''),
     ],
 ];

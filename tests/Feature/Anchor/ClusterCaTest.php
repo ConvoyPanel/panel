@@ -222,7 +222,7 @@ describe('re-enrollment', function () {
             'token' => $token,
             'mode' => 'agent',
             'report' => [
-                'capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY],
+                'capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorProtocol::ENROLL_REACHABILITY_CAPABILITY, AnchorProtocol::PANEL_IDENTITY_CAPABILITY],
                 'proxmox_ca' => $ca,
             ],
         ]);

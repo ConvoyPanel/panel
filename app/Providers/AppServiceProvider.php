@@ -9,6 +9,7 @@ use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
 use App\Models\Server;
 use App\Models\SessionRecord;
+use App\Services\Anchor\PanelIdentity;
 use App\Services\Auth\OAuthAuthenticationService;
 use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
@@ -47,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
             BaseQueryBuilderRequest::class,
             fn ($app) => QueryBuilderRequest::fromRequest($app['request']),
         );
+
+        // Reads the key files once per request or job, and again after a
+        // rotation changes them.
+        $this->app->scoped(PanelIdentity::class);
     }
 
     /**

@@ -6,8 +6,10 @@ use App\Data\User\UserData;
 use App\Enums\Anchor\AnchorMode;
 use App\Enums\Anchor\EnrollmentKeyStatus;
 use App\Models\AnchorEnrollmentKey;
+use App\Services\Anchor\AnchorEnrollmentService;
+use App\Services\Anchor\PanelIdentity;
+use App\Services\Anchor\VouchedCertificates;
 use App\Settings\AnchorSettings;
-use App\Support\Anchor\PanelCertificate;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -41,6 +43,8 @@ class AnchorEnrollmentKeyData extends Data
         public Optional|string $token,
         /** The install command, built around the token, and equally single-shot. */
         public Optional|string $command,
+        /** Sent with the command: whether to check its key with `convoy panel-key`. */
+        public Optional|bool $checkPanelKey,
         /** Null once that admin is deleted; the key outlives them. */
         #[LoadRelation]
         public Lazy|UserData|null $createdBy,
@@ -63,14 +67,16 @@ class AnchorEnrollmentKeyData extends Data
             token: $token ?? Optional::create(),
             command: $token === null
                 ? Optional::create()
-                : sprintf(
-                    "anchor enroll --panel-url %s --token '%s'%s",
+                : AnchorEnrollmentService::command(
                     // No installation exists yet to carry an override, so the
                     // command can only name the panel-wide address.
                     app(AnchorSettings::class)->resolvedPanelUrl(),
                     $token,
-                    PanelCertificate::enrollmentArgument(),
+                    app(PanelIdentity::class)->fingerprint(),
                 ),
+            checkPanelKey: $token === null
+                ? Optional::create()
+                : ! app(VouchedCertificates::class)->panelIsCaVerified(),
             createdBy: Lazy::whenLoaded(
                 'createdBy',
                 $key,

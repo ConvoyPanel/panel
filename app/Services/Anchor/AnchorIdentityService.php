@@ -7,6 +7,7 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Support\Anchor\AnchorProtocol;
 use DateInterval;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Encoding\JoseEncoder;
@@ -17,6 +18,7 @@ use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\JWT\Validation\Constraint\PermittedFor;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 /**
@@ -29,8 +31,8 @@ use Throwable;
  *
  * Current Anchors sign each heartbeat with the installation secret, as a JWT
  * naming the installation in `sub` and pinning the body's SHA-256, so the
- * secret itself never crosses the wire. Older ones send `<uuid>.<secret>`,
- * which is still accepted.
+ * secret itself never crosses the wire, and each token is accepted once.
+ * Older ones send `<uuid>.<secret>`, which is still accepted.
  */
 class AnchorIdentityService
 {
@@ -107,10 +109,22 @@ class AnchorIdentityService
         }
 
         $digest = $parsed->claims()->get('sha256');
+        $jti = $parsed->claims()->get('jti');
 
-        return $valid && is_string($digest) && hash_equals(hash('sha256', $body), strtolower($digest))
-            ? $installation
-            : null;
+        if (! $valid || ! is_string($digest) || ! hash_equals(hash('sha256', $body), strtolower($digest))
+            || ! is_string($jti) || $jti === '' || strlen($jti) > 128) {
+            return null;
+        }
+
+        // A token is good for two minutes, so one captured on the way could be
+        // sent again in that time. Each is accepted once.
+        if (! Cache::add('anchor:heartbeat-jti:'.$uuid.':'.$jti, true, AnchorProtocol::HEARTBEAT_JTI_TTL_SECONDS)) {
+            throw new HttpException(401, 'This heartbeat token was already used.', null, [
+                'WWW-Authenticate' => 'Bearer',
+            ]);
+        }
+
+        return $installation;
     }
 
     /**
