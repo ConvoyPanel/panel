@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\EnumCheck;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +27,9 @@ return new class extends Migration
             $table->string('panel_tls_mode', 16)->nullable();
             $table->string('panel_certificate_sha256', 64)->nullable();
         });
+
+        EnumCheck::sync('nodes', 'agent_panel_tls_mode', ['ca', 'pinned', 'off', 'plain']);
+        EnumCheck::sync('relays', 'panel_tls_mode', ['ca', 'pinned', 'off', 'plain']);
     }
 
     public function down(): void
