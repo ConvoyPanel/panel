@@ -624,13 +624,19 @@ cmd_upgrade() {
         local version pin
         # An install upgraded from 5.x before this step existed has the new
         # release, and every request fails until CACHE_STORE is set.
+        local restarted=0
         if ensure_cache_store; then
             info "Restarting the panel with the new setting"
             compose up -d --remove-orphans
+            restarted=1
         fi
         version="$(running_panel_version)"
         pin="$(env_get .env CONVOY_VERSION || true)"
-        info "The panel already runs the newest release${version:+ for this install, Convoy $version}, so nothing was stopped or restarted."
+        if (( restarted )); then
+            info "The panel already runs the newest release${version:+ for this install, Convoy $version}. It was restarted only to set CACHE_STORE."
+        else
+            info "The panel already runs the newest release${version:+ for this install, Convoy $version}, so nothing was stopped or restarted."
+        fi
         # 6 follows the major's newest release; 6.0.0-alpha.2 stays put.
         if [[ "$pin" == *.* ]]; then
             say "The install is pinned to CONVOY_VERSION=$pin in $INSTALL_DIR/.env. To move to another release, change it there, then run 'convoy upgrade' again."

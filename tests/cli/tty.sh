@@ -142,11 +142,19 @@ expect "a command after the service runs instead of the shell" \
 # An upgrade where `compose pull` brought nothing new stops nothing. The first
 # service an upgrade stops is the scheduler.
 stops() { grep -E '^compose (stop|up|restart|down)' || true; }
-printf 'CONVOY_VERSION=6.0.0-alpha.2\n' > "$work/install/.env"
+printf 'CONVOY_VERSION=6.0.0-alpha.2\nCACHE_STORE=redis\n' > "$work/install/.env"
 expect "an upgrade with nothing new stops nothing" \
     "" "$(STUB_PULLED=sha256:same STUB_CURRENT=sha256:same call no-tty 'convoy upgrade' | stops)"
 expect_said "it says nothing changed" "already runs the newest release for this install, Convoy 6.0.0-alpha.2, so nothing was stopped or restarted"
 expect_said "it points at the pin" "pinned to CONVOY_VERSION=6.0.0-alpha.2"
+
+# Upgraded from 5.x before `convoy upgrade` set CACHE_STORE: nothing new to pull,
+# but the panel restarts once with the setting.
+printf 'CONVOY_VERSION=6.0.0-alpha.2\nCACHE_DRIVER=redis\n' > "$work/install/.env"
+expect "an up-to-date upgrade without CACHE_STORE restarts the panel" \
+    "compose up -d --remove-orphans" "$(STUB_PULLED=sha256:same STUB_CURRENT=sha256:same call no-tty 'convoy upgrade' | stops)"
+expect_said "it says why it restarted" "It was restarted only to set CACHE_STORE."
+expect "it writes CACHE_STORE" "CACHE_STORE=redis" "$(grep '^CACHE_STORE=' "$work/install/.env")"
 expect "an upgrade with a new image goes ahead" \
     "compose stop scheduler" "$(STUB_PULLED=sha256:new STUB_CURRENT=sha256:old call no-tty 'convoy upgrade' | stops)"
 expect "a panel that isn't healthy yet means there's something to finish" \
