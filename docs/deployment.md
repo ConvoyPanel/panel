@@ -49,7 +49,9 @@ that one certificate, so an IP install can manage nodes. To check the
 fingerprint on the panel host, run `convoy shell web openssl x509 -noout
 -fingerprint -sha256 -in storage/tls/panel.crt`. To move to a domain later, point it at the host, set `APP_DOMAIN` and
 `APP_URL` to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run
-`convoy up`.
+`convoy up`. Nodes enrolled while the panel was on its IP address still trust
+only the old certificate, so run the enrollment command again on each of them
+(the node's Settings → Anchor → Enrollment command).
 
 To terminate TLS somewhere else instead, set `CONVOY_AUTO_HTTPS=off` and put your
 proxy in front, then set `TRUSTED_PROXIES` to its address (see
