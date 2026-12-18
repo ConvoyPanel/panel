@@ -66,9 +66,10 @@ class ImageGroup extends Model
     }
 
     /**
+     * In the order the lists show them: by sort order, then name.
+     *
      * @return HasMany<ImageDefinition, $this>
      */
-    /** In the order the lists show them: by sort order, then name. */
     public function definitions(): HasMany
     {
         return $this->hasMany(ImageDefinition::class)->orderBy('sort_order')->orderBy('name');

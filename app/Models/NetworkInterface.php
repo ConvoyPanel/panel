@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Collection;
  * @property ?int $servers_count
  * @property Collection<int, AddressBlockGroup> $addressBlockGroups
  * @property Collection<int, Server> $servers
+ * @property-read ?Pivot $pivot Present when reached through AddressBlockGroup::networkInterfaces().
  */
 class NetworkInterface extends Model
 {
@@ -109,6 +111,9 @@ class NetworkInterface extends Model
         return $this->port_forward_start !== null && $this->port_forward_end !== null;
     }
 
+    /**
+     * @return BelongsTo<Node, $this>
+     */
     public function node(): BelongsTo
     {
         return $this->belongsTo(Node::class);

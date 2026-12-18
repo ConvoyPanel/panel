@@ -18,7 +18,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property string $name
  * @property ?string $description
  * @property ?int $nat_network_id
- * @property ?list<string> $nameservers For servers whose first address comes from this pool.
+ * @property ?array<array-key, string> $nameservers For servers whose first address comes from this pool.
  * @property ?NetworkInterface $natNetwork
  * @property Collection<int, AddressBlock> $addressBlocks
  */
