@@ -357,7 +357,9 @@ class ServerPlacementService
             return;
         }
 
-        if ($server->flag_reason !== null) {
+        // A copy left on a migration's source node is another node's
+        // question, so a clean re-home doesn't settle it.
+        if ($server->placementInDoubt()) {
             $server->clearFlag();
         }
     }
