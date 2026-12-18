@@ -25,7 +25,9 @@ class EnableClusterFirewallJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 900;
+    // Inside the queue's retry_after (330 s) with the overlap lock's margin, so a
+    // slow run is never handed to a second worker.
+    public int $timeout = 290;
 
     public function __construct(protected int $clusterId) {}
 

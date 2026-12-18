@@ -53,7 +53,7 @@ class ClusterController extends Controller
             throw new ConflictHttpException('The firewall is already on.');
         }
 
-        if ($cluster->firewall_enabling_at !== null && $cluster->firewall_enabling_at->gt(now()->subMinutes(20))) {
+        if ($cluster->firewall_enabling_at !== null && $cluster->firewall_enabling_at->gt(now()->subMinutes(10))) {
             throw new ConflictHttpException('The firewall is already being turned on.');
         }
 

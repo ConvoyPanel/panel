@@ -75,7 +75,7 @@ Schedule::command(PollNodeStatusesCommand::class)->everyMinute()->withoutOverlap
 
 // Whether each scope's datacenter firewall is on, for the notice that asks an admin to turn it on.
 // It changes only when someone changes it, so a quarter-hour is soon enough.
-Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->withoutOverlapping(10);
+Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
 
 // Anchors normally push heartbeats, so this only picks up the ones that have gone
 // quiet -- an Anchor that cannot reach the panel but is reachable *from* it would
