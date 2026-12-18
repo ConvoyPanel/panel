@@ -5,6 +5,7 @@ import {
     useUserPasskeys,
     userCredentialQueries,
 } from '@/features/users/credentials/api.ts'
+import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import { IconFingerprint } from '@tabler/icons-react'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -20,6 +21,8 @@ const PasskeysCard = ({ userId }: Props) => {
         isError,
         refetch,
     } = useUserPasskeys(userId)
+
+    const canManage = useCanManageUser(userId)
 
     const revoke = useCredentialRevocation<Passkey>({
         queryKey: userCredentialQueries.passkeys(userId).queryKey,
@@ -51,7 +54,7 @@ const PasskeysCard = ({ userId }: Props) => {
                         : 'Never used',
             ]}
             revokeLabel={'Revoke'}
-            onRevoke={revoke}
+            onRevoke={canManage ? revoke : undefined}
         />
     )
 }

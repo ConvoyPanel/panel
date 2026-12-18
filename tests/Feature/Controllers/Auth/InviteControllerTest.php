@@ -11,6 +11,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use PragmaRX\Google2FA\Google2FA;
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
@@ -219,4 +221,102 @@ it('is closed to a non-admin', function () {
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->postJson('/api/admin/users/'.$user->id.'/invite')
         ->assertForbidden();
+});
+
+describe('an account that already has a second factor', function () {
+    it('sets the password but sends them to the challenge', function () {
+        $secret = app(TwoFactorAuthenticationProvider::class)->generateSecretKey();
+        $user = User::factory()->create([
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode(['code-one'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
+        $token = app(UserInviteService::class)->issue($user);
+
+        $this->postJson('/api/auth/invite/'.$token, [
+            'password' => 'correct horse battery staple',
+            'password_confirmation' => 'correct horse battery staple',
+        ])
+            ->assertOk()
+            ->assertExactJson(['two_factor' => true])
+            ->assertSessionHas('login.id', $user->id);
+
+        // The invite is spent and the password set, but the session isn't theirs yet.
+        $this->assertGuest();
+        expect(Hash::check('correct horse battery staple', $user->fresh()->password))->toBeTrue()
+            ->and(UserInvite::query()->count())->toBe(0);
+
+        $this->postJson('/api/auth/authenticator/verify-challenge', [
+            'code' => (new Google2FA)->getCurrentOtp($secret),
+        ])->assertSuccessful();
+
+        $this->assertAuthenticatedAs($user);
+    });
+
+    it('treats a passkey as a second factor too', function () {
+        $user = User::factory()->create();
+        secondFactorPasskey($user);
+        $token = app(UserInviteService::class)->issue($user);
+
+        $this->postJson('/api/auth/invite/'.$token, [
+            'password' => 'correct horse battery staple',
+            'password_confirmation' => 'correct horse battery staple',
+        ])->assertExactJson(['two_factor' => true]);
+
+        $this->assertGuest();
+    });
+
+    it('signs out whoever was signed in on the browser', function () {
+        $user = User::factory()->create();
+        secondFactorPasskey($user);
+        $token = app(UserInviteService::class)->issue($user);
+
+        $this->actingAs($this->admin)
+            ->withSession(confirmedSession())
+            ->postJson('/api/auth/invite/'.$token, [
+                'password' => 'correct horse battery staple',
+                'password_confirmation' => 'correct horse battery staple',
+            ])
+            ->assertExactJson(['two_factor' => true])
+            ->assertSessionMissing('auth.identity_confirmed_at');
+
+        $this->assertGuest();
+    });
+});
+
+it('starts the invited account on a session of its own', function () {
+    $user = User::factory()->create();
+    $token = app(UserInviteService::class)->issue($user);
+
+    // An admin opening a link they minted: nothing of their session, a confirmed identity
+    // included, carries over into the account's.
+    $this->actingAs($this->admin)
+        ->withSession(confirmedSession())
+        ->postJson('/api/auth/invite/'.$token, [
+            'password' => 'correct horse battery staple',
+            'password_confirmation' => 'correct horse battery staple',
+        ])
+        ->assertNoContent()
+        ->assertSessionMissing('auth.identity_confirmed_at');
+
+    $this->assertAuthenticatedAs($user);
+});
+
+it('refuses a suspended account before spending the invite', function () {
+    $user = User::factory()->create(['suspended_at' => now()]);
+    $password = $user->password;
+    $token = app(UserInviteService::class)->issue($user);
+
+    $this->postJson('/api/auth/invite/'.$token, [
+        'password' => 'correct horse battery staple',
+        'password_confirmation' => 'correct horse battery staple',
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.password.0', 'This account is suspended.');
+
+    $this->assertGuest();
+    expect($user->fresh()->password)->toBe($password);
+
+    // Unsuspended, the same link still works.
+    $this->getJson('/api/auth/invite/'.$token)->assertOk();
 });

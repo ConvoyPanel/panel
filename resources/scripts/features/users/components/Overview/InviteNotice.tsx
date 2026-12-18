@@ -5,6 +5,7 @@ import {
     userQueries,
 } from '@/features/users/api.ts'
 import InviteLinkDialog from '@/features/users/components/InviteLinkDialog.tsx'
+import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import type { AdminUserDetail } from '@/types/admin/user.ts'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
@@ -30,6 +31,7 @@ import { toast } from '@/components/ui/Toast'
 const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
     const confirm = useConfirmationStore(store => store.confirm)
     const [sent, setSent] = useState<UserInvite | null>(null)
+    const canManage = useCanManageUser(user.id)
 
     const refresh = () =>
         queryClient.invalidateQueries({
@@ -86,26 +88,28 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
                             ? `The link expired on ${format(expiresAt, 'PP')}.`
                             : `The link expires on ${format(expiresAt, 'PP')}.`}
                     </AlertDescription>
-                    <AlertAction>
-                        {!expired && (
+                    {canManage && (
+                        <AlertAction>
+                            {!expired && (
+                                <Button
+                                    variant={'ghost'}
+                                    size={'sm'}
+                                    loading={revoke.isPending}
+                                    onClick={confirmRevoke}
+                                >
+                                    Revoke
+                                </Button>
+                            )}
                             <Button
-                                variant={'ghost'}
+                                variant={'outline'}
                                 size={'sm'}
-                                loading={revoke.isPending}
-                                onClick={confirmRevoke}
+                                loading={resend.isPending}
+                                onClick={() => resend.mutate()}
                             >
-                                Revoke
+                                Resend invite
                             </Button>
-                        )}
-                        <Button
-                            variant={'outline'}
-                            size={'sm'}
-                            loading={resend.isPending}
-                            onClick={() => resend.mutate()}
-                        >
-                            Resend invite
-                        </Button>
-                    </AlertAction>
+                        </AlertAction>
+                    )}
                 </Alert>
             )}
             <InviteLinkDialog

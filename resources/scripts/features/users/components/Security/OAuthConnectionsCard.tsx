@@ -5,6 +5,7 @@ import {
     useUserOAuthConnections,
     userCredentialQueries,
 } from '@/features/users/credentials/api.ts'
+import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import { IconPlugConnected } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
@@ -20,6 +21,8 @@ const OAuthConnectionsCard = ({ userId }: Props) => {
         isError,
         refetch,
     } = useUserOAuthConnections(userId)
+
+    const canManage = useCanManageUser(userId)
 
     const revoke = useCredentialRevocation<OAuthConnection>({
         queryKey: userCredentialQueries.oauthConnections(userId).queryKey,
@@ -52,7 +55,7 @@ const OAuthConnectionsCard = ({ userId }: Props) => {
                         : 'Never used',
             ]}
             revokeLabel={'Unlink'}
-            onRevoke={revoke}
+            onRevoke={canManage ? revoke : undefined}
         />
     )
 }

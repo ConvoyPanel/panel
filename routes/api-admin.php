@@ -513,51 +513,56 @@ Route::resource('admin-roles', Admin\AdminRoleController::class)
 |
 | Endpoint: /api/admin/users
 |
+| Every write on one account carries `can:administer,user`, so an admin can't change, suspend,
+| delete, invite or sign in as an account whose role reaches further than its own, or take its
+| credentials away. See App\Policies\UserPolicy. Reads stay open to `users.read`.
+| tests/Feature/Admin/UserCeilingTest.php fails for a write route added here without it.
+|
 */
 Route::resource('users', Admin\UserController::class)
-    ->only(['index', 'show', 'store', 'update', 'destroy']);
-Route::post(
-    '/users/{user}/generate-sso-token',
-    [Admin\UserController::class, 'getSSOToken'],
-);
+    ->only(['index', 'show', 'store', 'update', 'destroy'])
+    ->middlewareFor(['update', 'destroy'], 'can:administer,user');
 
-// Re-issuing invalidates whatever link was outstanding, so "resend" and "revoke, then send a
-// new one" are the same operation — which is what makes a forwarded link recoverable.
-Route::post('/users/{user}/invite', [Admin\UserController::class, 'invite']);
-Route::delete('/users/{user}/invite', [Admin\UserController::class, 'revokeInvite']);
+Route::prefix('/users/{user}')->middleware('can:administer,user')->group(function () {
+    Route::post('/generate-sso-token', [Admin\UserController::class, 'getSSOToken']);
 
-// The account and every server it owns. See App\Services\Users\UserSuspensionService.
-Route::post('/users/{user}/suspend', [Admin\UserController::class, 'suspend']);
-Route::post('/users/{user}/unsuspend', [Admin\UserController::class, 'unsuspend']);
+    // Re-issuing invalidates whatever link was outstanding, so "resend" and "revoke, then send a
+    // new one" are the same operation — which is what makes a forwarded link recoverable.
+    Route::post('/invite', [Admin\UserController::class, 'invite']);
+    Route::delete('/invite', [Admin\UserController::class, 'revokeInvite']);
+
+    // The account and every server it owns. See App\Services\Users\UserSuspensionService.
+    Route::post('/suspend', [Admin\UserController::class, 'suspend']);
+    Route::post('/unsuspend', [Admin\UserController::class, 'unsuspend']);
+});
 
 /*
  * One account's credentials, from the admin side: list them, and take them away.
  *
  * Every nested id is scope-bound to `{user}` (the group's `scopeBindings()`), so a key belonging
  * to someone else 404s without the controller checking. `apiKey` scopes through the `apiKeys`
- * relation, which excludes application tokens — see App\Models\User::apiKeys().
+ * relation, which excludes application tokens — see App\Models\User::apiKeys(). `passkey` has an
+ * explicit binder, which scoped binding skips, so its controller checks the owner itself.
  */
 Route::prefix('/users/{user}')->group(function () {
     Route::get('/api-keys', [Admin\UserCredentialController::class, 'apiKeys']);
-    Route::delete('/api-keys/{apiKey}', [Admin\UserCredentialController::class, 'destroyApiKey']);
-
     Route::get('/ssh-keys', [Admin\UserCredentialController::class, 'sshKeys']);
-    Route::delete('/ssh-keys/{sshKey}', [Admin\UserCredentialController::class, 'destroySshKey']);
-
     Route::get('/passkeys', [Admin\UserCredentialController::class, 'passkeys']);
-    Route::delete('/passkeys/{passkey}', [Admin\UserCredentialController::class, 'destroyPasskey']);
-
     Route::get('/sessions', [Admin\UserCredentialController::class, 'sessions']);
-    Route::delete('/sessions', [Admin\UserCredentialController::class, 'destroySessions']);
-    Route::delete('/sessions/{sessionRecord}', [Admin\UserCredentialController::class, 'destroySession']);
-
     Route::get('/oauth-connections', [Admin\UserCredentialController::class, 'oauthConnections']);
-    Route::delete(
-        '/oauth-connections/{oauthConnection}',
-        [Admin\UserCredentialController::class, 'destroyOauthConnection'],
-    );
 
-    Route::delete('/two-factor', [Admin\UserCredentialController::class, 'destroyTwoFactor']);
+    Route::middleware('can:administer,user')->group(function () {
+        Route::delete('/api-keys/{apiKey}', [Admin\UserCredentialController::class, 'destroyApiKey']);
+        Route::delete('/ssh-keys/{sshKey}', [Admin\UserCredentialController::class, 'destroySshKey']);
+        Route::delete('/passkeys/{passkey}', [Admin\UserCredentialController::class, 'destroyPasskey']);
+        Route::delete('/sessions', [Admin\UserCredentialController::class, 'destroySessions']);
+        Route::delete('/sessions/{sessionRecord}', [Admin\UserCredentialController::class, 'destroySession']);
+        Route::delete(
+            '/oauth-connections/{oauthConnection}',
+            [Admin\UserCredentialController::class, 'destroyOauthConnection'],
+        );
+        Route::delete('/two-factor', [Admin\UserCredentialController::class, 'destroyTwoFactor']);
+    });
 });
 
 /*

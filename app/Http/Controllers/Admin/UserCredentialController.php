@@ -6,8 +6,8 @@ use App\Actions\Auth\DisableAuthenticator;
 use App\Data\User\ApiKeyData;
 use App\Data\User\OAuthConnectionData;
 use App\Data\User\PasskeyData;
-use App\Data\User\SSHKeyData;
 use App\Data\User\SessionRecordData;
+use App\Data\User\SSHKeyData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Middleware\RequireIdentityConfirmation;
@@ -15,14 +15,16 @@ use App\Listeners\AuditAuthenticationSubscriber;
 use App\Models\OAuthConnection;
 use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
-use App\Models\SSHKey;
 use App\Models\SessionRecord;
+use App\Models\SSHKey;
 use App\Models\User;
+use App\Policies\UserPolicy;
 use App\Services\Auth\SessionRevocationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Everything that can be used to sign in as one account, from the admin's side.
@@ -33,7 +35,11 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  *
  * The routes are scope-bound to `{user}`, so a key belonging to a different account resolves to a
  * 404 before any of this runs — the same answer probing a stranger's key id gets on the client
- * side, and the reason none of these methods re-check ownership.
+ * side, and the reason these methods don't re-check ownership. A passkey is the exception, see
+ * {@see self::destroyPasskey()}.
+ *
+ * Which accounts an admin may revoke from at all is {@see UserPolicy::administer()}, applied to
+ * the routes.
  *
  * Audited as the existing `account.*` events rather than a parallel `admin.user.*` set. The actor
  * on an audit row is whoever is authenticated and the subject is the account acted on, so an admin
@@ -108,6 +114,12 @@ class UserCredentialController
 
     public function destroyPasskey(Request $request, User $user, Passkey $passkey)
     {
+        // `passkey` has an explicit binder, which scoped binding skips, so a passkey of another
+        // account would resolve here. Checked like the other credentials' 404.
+        if (! $passkey->user()->is($user)) {
+            throw new NotFoundHttpException;
+        }
+
         $this->denySelf($request, $user);
 
         $name = $passkey->name;

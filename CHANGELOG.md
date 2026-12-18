@@ -194,6 +194,18 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Security
 
+- **An admin with `users.manage`, such as the built-in Billing role, could make a Superadmin or take one over.** It
+  could create a Superadmin, give an account a role wider than its own, and change a Superadmin's password, email or
+  second factor, then sign in as it. An admin without the Superadmin role now changes, suspends, deletes, invites or
+  signs in as an account only when it holds every permission the account's role has, and assigns only such roles. The
+  same goes for revoking an account's credentials and sessions. Superadmins and application tokens aren't limited.
+  The admin user pages hide the actions the API would refuse.
+- **An invite signed in without the account's second factor.** For an account with an authenticator app or a
+  passkey, accepting an invite now sets the password and then asks for the second factor, the way a password sign-in
+  does. Adding a passkey through the invite is refused for such an account. A suspended account's invite is now
+  refused before it sets the password or is used up.
+- **`DELETE /users/{user}/passkeys/{passkey}` deleted a passkey belonging to another account.** It now answers 404
+  unless the passkey belongs to `{user}`.
 - **Laravel 13.48, Guzzle 7.19.1 and Symfony 8.2.2.** They close the 42 advisories `composer audit` reported for
   alpha.3: 6 in Laravel, 2 in Guzzle and 34 in seven Symfony components, from Symfony's 16 December security release.
   The high-rated Guzzle one only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.

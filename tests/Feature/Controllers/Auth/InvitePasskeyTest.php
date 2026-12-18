@@ -123,3 +123,42 @@ it('records which way a password invite was accepted', function () {
     expect(AuditLog::query()->where('event', AuditEvent::AUTH_INVITE_ACCEPTED)->sole()->properties['method'])
         ->toBe('password');
 });
+
+it('refuses a passkey for an account that already has a second factor', function () {
+    // A passkey signs in on its own, so adding one here would be a way past the factor it has.
+    $this->user->forceFill([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['code-one'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $this->mock(StorePasskeyAction::class)->shouldNotReceive('execute');
+
+    $this->getJson("/api/auth/invite/{$this->token}/passkey-options")
+        ->assertForbidden()
+        ->assertJsonPath('message', 'This account already has two-factor authentication. Set a password instead.');
+
+    $this->withSession([
+        'invites.passkey-registration' => ['user_id' => $this->user->id, 'options' => '{}'],
+    ])->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])->assertForbidden();
+
+    $this->assertGuest();
+    expect(UserInvite::query()->count())->toBe(1)
+        ->and($this->user->passkeys()->count())->toBe(0);
+});
+
+it('refuses a passkey for a suspended account before spending the invite', function () {
+    $this->user->forceFill(['suspended_at' => now()])->save();
+
+    $this->mock(StorePasskeyAction::class)->shouldNotReceive('execute');
+
+    $this->getJson("/api/auth/invite/{$this->token}/passkey-options")->assertStatus(422);
+
+    $this->withSession([
+        'invites.passkey-registration' => ['user_id' => $this->user->id, 'options' => '{}'],
+    ])->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])->assertStatus(422);
+
+    $this->assertGuest();
+    expect(UserInvite::query()->count())->toBe(1)
+        ->and($this->user->passkeys()->count())->toBe(0);
+});

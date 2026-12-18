@@ -1,3 +1,4 @@
+import { useUser as useCurrentUser } from '@/features/auth/api.ts'
 import { useAdminRoles } from '@/features/roles/api.ts'
 import {
     type AdminRole,
@@ -10,6 +11,7 @@ import {
     updateUser,
 } from '@/features/users/api.ts'
 import InviteLinkDialog from '@/features/users/components/InviteLinkDialog.tsx'
+import { canAssignRole } from '@/features/users/reach.ts'
 import {
     type UserInput,
     createUserSchema,
@@ -69,6 +71,7 @@ interface Props {
 const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
     const current = user === 'new' ? null : user
     const { data: roles } = useAdminRoles()
+    const { data: me } = useCurrentUser()
 
     // Mirrors the server's guard in Admin\UserController::update. Enforced there because it has
     // to be; shown here because a control that will be rejected should not look available.
@@ -90,12 +93,20 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
         },
     })
 
+    // Only the roles the server lets this admin hand out (App\Policies\UserPolicy), plus the
+    // one the account already holds, so the select can still show it.
     const roleItems = [
         { value: '', label: 'No admin access' },
-        ...(roles ?? []).map(role => ({
-            value: String(role.id),
-            label: role.name,
-        })),
+        ...(roles ?? [])
+            .filter(
+                role =>
+                    canAssignRole(me, role) ||
+                    role.id === current?.adminRole?.id
+            )
+            .map(role => ({
+                value: String(role.id),
+                label: role.name,
+            })),
     ]
 
     // Held rather than toasted: the link is the only copy that will ever exist, and a toast

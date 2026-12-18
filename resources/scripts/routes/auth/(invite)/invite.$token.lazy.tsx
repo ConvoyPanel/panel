@@ -95,7 +95,15 @@ const AcceptInvite = () => {
 
     const submit = async (data: z.infer<typeof schema>) => {
         try {
-            await acceptInvite(token, data.password)
+            const { twoFactor } = await acceptInvite(token, data.password)
+
+            // An account with a second factor still has to pass it, the same
+            // challenge a password login gets.
+            if (twoFactor) {
+                await navigate({ to: '/auth/login/authenticator' })
+
+                return
+            }
 
             // Redeeming signs them in, so send them to the panel rather than to a login form
             // asking for the password they typed a second ago.

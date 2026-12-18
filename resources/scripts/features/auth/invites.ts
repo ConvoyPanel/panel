@@ -32,13 +32,21 @@ export const inviteQuery = (token: string) =>
         staleTime: Infinity,
     })
 
+/**
+ * Set the password and sign in. An account that already has a second factor
+ * isn't signed in yet: `twoFactor` is true and the challenge comes next, as
+ * after a password login.
+ */
 export const acceptInvite = async (
     token: string,
     password: string
-): Promise<void> => {
-    await apiFetch(InviteController.store(token), {
-        body: { password, password_confirmation: password },
-    })
+): Promise<{ twoFactor: boolean }> => {
+    const data = await apiFetch<{ two_factor?: boolean }>(
+        InviteController.store(token),
+        { body: { password, password_confirmation: password } }
+    )
+
+    return { twoFactor: Boolean(data?.two_factor) }
 }
 
 /**
