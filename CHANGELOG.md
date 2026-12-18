@@ -121,6 +121,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   address it already has and leaves it as it is.
 - **Enrollment needs an Anchor that answers the address check.** An older Anchor is refused, without using up the key
   or replacing the node's credentials, with a message to update Anchor and run the command again.
+- **The image is built on serversideup/php v5.2.9** instead of v4.5.1, since v4 has no build with PHP's December
+  fixes. It brings FrankenPHP 1.14.2 and Caddy 2.11.9, which have security fixes of their own. Requests with more
+  than 16 KiB of headers now get a `431` error.
 
 ### Fixed
 
@@ -188,6 +191,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   image in the catalogue has. A numbered setting is now checked against its `[n]` entry, with or without a node to ask.
 - **Add setting in an image's hardware added nothing.** It now adds the setting's row, which stays until you remove
   it, and offers a numbered setting at its next free number, such as `serial1`.
+
+### Security
+
+- **PHP 8.4.29**, the 17 December security release ([PHP's changelog](https://www.php.net/ChangeLog-8.php#8.4.29)).
+  The 6.0 alphas ran PHP 8.4.23, so they also missed the PHP2Shell fix in 8.4.27 (CVE-2026-109618, CVE-2026-109619)
+  and the 19 November security release in 8.4.28, which fixed three bugs that can let someone run their own code on
+  the panel's server.
 
 ## v6.0.0-alpha.3
 
