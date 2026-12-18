@@ -2,7 +2,10 @@
 
 namespace App\Enums\Node;
 
+use App\Exceptions\Proxmox\RequestException;
+use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Support\Str;
+use Throwable;
 
 enum ConnectionErrorCode: string
 {
@@ -10,6 +13,10 @@ enum ConnectionErrorCode: string
     case CONNECTION_REFUSED = 'connection_refused';
     case TIMEOUT = 'timeout';
     case DNS_ERROR = 'dns_error';
+    /**
+     * Proxmox refused the API token Anchor holds. Joining a cluster does
+     * this: the cluster's `token.cfg` replaces the node's own.
+     */
     case TOKEN_INVALID = 'token_invalid';
     case TOKEN_MISSING_PERMISSIONS = 'token_missing_permissions';
     /** The node has no agent the panel can reach its API through, or one that cannot carry the calls. */
@@ -48,6 +55,23 @@ enum ConnectionErrorCode: string
         'invalid token value' => self::TOKEN_INVALID,
         'Permission check failed' => self::TOKEN_MISSING_PERMISSIONS,
     ];
+
+    /**
+     * Classify a failed call. A 401 that Proxmox itself sent, which Anchor
+     * marks with the reason header, always means the token: its wording
+     * changes between Proxmox releases, and after a node joins a cluster it
+     * matched none of the needles below.
+     */
+    public static function fromException(Throwable $exception): self
+    {
+        if ($exception instanceof RequestException
+            && $exception->response->status() === 401
+            && $exception->response->header(AnchorProtocol::PVE_REASON_HEADER) !== '') {
+            return self::TOKEN_INVALID;
+        }
+
+        return self::classify($exception->getMessage());
+    }
 
     public static function classify(string $message): self
     {

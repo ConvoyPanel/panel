@@ -124,6 +124,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **A node that joined a cluster said the connection failed "for a reason Convoy does not recognise".** Joining
+  replaces the node's API tokens with the cluster's, so Proxmox answers every call Anchor passes on with a 401. Any
+  401 from Proxmox now reads as Proxmox rejecting Anchor's token, with the fix: run the enrollment command on the node
+  again.
 - **Proxmox VE 9.3 refused every cluster member as a migration destination.** Its migration check lists each member
   it accepts under `not_allowed_nodes` too, with an empty entry. The panel read that as a refusal. A node is now
   refused only when its entry gives a reason and Proxmox doesn't also list it as allowed.

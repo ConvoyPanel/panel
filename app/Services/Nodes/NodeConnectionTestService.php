@@ -24,7 +24,7 @@ class NodeConnectionTestService
                 ->getStatus();
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $exception) {
             $message = $exception->getMessage();
-            $errorType = Error::classify($message);
+            $errorType = Error::fromException($exception);
         }
 
         return new ConnectionResultData(

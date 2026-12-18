@@ -57,7 +57,7 @@ class NodeStatusPollService
             // than being forgotten here. Until it lapses it is still the last
             // thing we actually observed, and a single failed poll is not
             // evidence that anything changed state.
-            return $this->markUnreachable($node, $e->getMessage());
+            return $this->markUnreachable($node, $e->getMessage(), ConnectionErrorCode::fromException($e));
         }
 
         $this->guestStates->put($node, $this->mapGuestStates($node, $resources->servers));

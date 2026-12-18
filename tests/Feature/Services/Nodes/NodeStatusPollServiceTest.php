@@ -186,6 +186,35 @@ it('records why an unreachable node failed', function () {
         ->and($this->node->status_message)->toContain('SSL certificate problem');
 });
 
+it('files a 401 from Proxmox through Anchor under the token, whatever it says', function () {
+    // After a node joins a cluster, the cluster's token.cfg replaces its own and
+    // Proxmox answers every call Anchor forwards with a 401. The wording didn't
+    // match anything the panel knew, so the node page said it didn't recognise
+    // the failure.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(
+        ['data' => null],
+        401,
+        ['Proxmox-Reason' => 'authentication failure'],
+    )]);
+
+    expect($this->service->handle($this->node))->toBe(NodeStatus::UNREACHABLE);
+
+    expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::TOKEN_INVALID);
+});
+
+it('leaves a 401 from Anchor itself under the agent', function () {
+    // Anchor refusing the panel's own token is an enrollment problem with the
+    // agent, not Proxmox refusing Anchor. It carries no Proxmox reason header.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(
+        ['error' => 'session is not valid for this Anchor installation'],
+        401,
+    )]);
+
+    $this->service->handle($this->node);
+
+    expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
+});
+
 it('counts consecutive failures and resets them on recovery', function () {
     // Slice 3 debounces alerting on this counter, so a flap must not reset it
     // and a recovery must. `Http::fake` merges stubs rather than replacing them,
