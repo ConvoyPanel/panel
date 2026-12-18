@@ -92,6 +92,23 @@ expect "the panel's last error is the migration's reason" \
 LOG='   INFO  Nothing to migrate.'
 expect "a log with no error gives nothing" "" "$(last_panel_error 2026-12-11T04:13:00Z)"
 
+# A 5.x .env names the cache CACHE_DRIVER, which Laravel 11 stopped reading.
+env_dir="$(mktemp -d)"
+pushd "$env_dir" >/dev/null || exit 1
+printf 'APP_KEY=base64:x\nCACHE_DRIVER=file\n' > .env
+ensure_cache_store >/dev/null
+expect "a 5.x cache driver is carried over" "file" "$(env_get .env CACHE_STORE)"
+ensure_cache_store >/dev/null
+expect "and only once" "1" "$(grep -c '^CACHE_STORE=' .env)"
+printf 'APP_KEY=base64:x\n' > .env
+ensure_cache_store >/dev/null
+expect "an .env with neither gets redis" "redis" "$(env_get .env CACHE_STORE)"
+printf 'CACHE_STORE=array\nCACHE_DRIVER=redis\n' > .env
+ensure_cache_store >/dev/null
+expect "a set CACHE_STORE is left alone" "array" "$(env_get .env CACHE_STORE)"
+popd >/dev/null || exit 1
+rm -rf "$env_dir"
+
 if (( failures > 0 )); then
     printf '\n%d case(s) failed\n' "$failures" >&2
     exit 1

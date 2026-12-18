@@ -595,6 +595,18 @@ ensure_relay_token() {
         "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env
 }
 
+# Laravel 11 renamed CACHE_DRIVER to CACHE_STORE, and without CACHE_STORE the
+# panel uses the database cache, which has no table, so every request fails. A
+# 5.x .env names only CACHE_DRIVER: carry its value over. Returns 0 when it
+# changed .env.
+ensure_cache_store() {
+    local driver
+    env_get .env CACHE_STORE >/dev/null && return 1
+    driver="$(env_get .env CACHE_DRIVER || true)"
+    info "Setting CACHE_STORE=${driver:-redis} in .env"
+    printf '\n# The cache the panel uses. 5.x called this CACHE_DRIVER.\nCACHE_STORE=%s\n' "${driver:-redis}" >> .env
+}
+
 cmd_upgrade() {
     local old_image
 
@@ -610,6 +622,12 @@ cmd_upgrade() {
 
     if already_up_to_date; then
         local version pin
+        # An install upgraded from 5.x before this step existed has the new
+        # release, and every request fails until CACHE_STORE is set.
+        if ensure_cache_store; then
+            info "Restarting the panel with the new setting"
+            compose up -d --remove-orphans
+        fi
         version="$(running_panel_version)"
         pin="$(env_get .env CONVOY_VERSION || true)"
         info "The panel already runs the newest release${version:+ for this install, Convoy $version}, so nothing was stopped or restarted."
@@ -631,6 +649,7 @@ cmd_upgrade() {
 
     update_compose_file "$old_image"
     ensure_relay_token
+    ensure_cache_store || true
     # A new compose.yml can name new images.
     compose pull --quiet
 

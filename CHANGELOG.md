@@ -94,6 +94,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Changed
 
+- **The panel needs 4 GB of memory.** At the 2 GB the docs gave as the minimum, the host ran out of memory when the
+  worker started its processes and stopped responding. The installer stops on a machine with less than 4 GB, unless
+  `CONVOY_ALLOW_LOW_MEMORY=1` is set.
+
 - **New servers start when their node boots.** Images left start on boot off, so after a node rebooted its servers
   stayed off. It's on by default now, and an image can still turn it off.
 - **A NAT network's address pool belongs to it.** The pool can't be attached anywhere else, detached or deleted, and
@@ -123,6 +127,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   or replacing the node's credentials, with a message to update Anchor and run the command again.
 
 ### Fixed
+
+- **Upgrading from 5.x left every request failing.** A 5.x `.env` names its cache `CACHE_DRIVER`, which Laravel 11
+  stopped reading, so the panel fell back to a database cache with no table and answered every sign-in and API call
+  with a 500. `convoy upgrade` now sets `CACHE_STORE` from `CACHE_DRIVER`, and on an install that is already
+  upgraded it sets it and restarts the panel.
 
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on

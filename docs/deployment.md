@@ -29,7 +29,7 @@ curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- \
 ### Requirements
 
 - Debian 12/13, Ubuntu 22.04/24.04, AlmaLinux 9/10 or Rocky Linux 9/10
-- 2 GB RAM minimum, 4 GB recommended
+- 4 GB RAM minimum. Below that the host runs out of memory when the worker starts, so the installer stops.
 - 20 GB disk
 - Ports 80 and 443 free and reachable
 - `x86_64` or `arm64`

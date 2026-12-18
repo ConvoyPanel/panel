@@ -71,6 +71,15 @@ for port in 80 443; do
     fi
 done
 
+# Horizon starts its workers together, and below about 4 GB that start uses up
+# the machine's memory and it stops responding. A 4 GB machine reports a little
+# less than 4 GiB, so the line is drawn under it.
+MIN_MEMORY_MIB=3500
+memory_mib="$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || true)"
+if [[ -n "$memory_mib" ]] && (( memory_mib < MIN_MEMORY_MIB )) && [[ -z "${CONVOY_ALLOW_LOW_MEMORY:-}" ]]; then
+    die "Convoy needs 4 GB of memory, and this machine has ${memory_mib} MiB. Add memory, or set CONVOY_ALLOW_LOW_MEMORY=1 to install anyway."
+fi
+
 # The newest published release whose tag starts with PREFIX (v6. or v6.1.),
 # skipping drafts, and prereleases unless the second argument is "prereleases".
 newest_release() {
