@@ -121,6 +121,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   address it already has and leaves it as it is.
 - **Enrollment needs an Anchor that answers the address check.** An older Anchor is refused, without using up the key
   or replacing the node's credentials, with a message to update Anchor and run the command again.
+- **The image is built on serversideup/php v5.2.9** instead of v4.5.1, since v4 has no build with PHP's December
+  fixes. It brings FrankenPHP 1.14.2 and Caddy 2.11.9, which have security fixes of their own. Requests with more
+  than 16 KiB of headers now get a `431` error.
 
 ### Fixed
 
@@ -202,6 +205,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **Laravel 13.48, Guzzle 7.19.1 and Symfony 8.2.2.** They close the 42 advisories `composer audit` reported for
   alpha.3: 6 in Laravel, 2 in Guzzle and 34 in seven Symfony components, from Symfony's 16 December security release.
   The high-rated Guzzle one only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.
+- **PHP 8.4.29**, the 17 December security release ([PHP's changelog](https://www.php.net/ChangeLog-8.php#8.4.29)).
+  The 6.0 alphas ran PHP 8.4.23, so they also missed the PHP2Shell fix in 8.4.27 (CVE-2026-109618, CVE-2026-109619)
+  and the 19 November security release in 8.4.28, which fixed three bugs that can let someone run their own code on
+  the panel's server.
 
 ## v6.0.0-alpha.3
 
