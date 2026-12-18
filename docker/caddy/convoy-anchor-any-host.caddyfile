@@ -1,0 +1,13 @@
+# Anchor on a node enrolled while the panel was on its IP address keeps calling
+# that address after the panel moves to a domain, until it has tried the panel
+# URL the panel then sends it. The HTTPS site answers only to APP_DOMAIN, so
+# those requests got an empty reply. This site takes every other name on the
+# HTTPS port: Anchor's routes reach the app, and the rest is sent to APP_DOMAIN.
+https:// {
+	import auto-https-{$CADDY_AUTO_HTTPS:off}
+
+	@elsewhere not path /api/anchor/*
+	redir @elsewhere https://{$APP_DOMAIN}{uri} 308
+
+	import php-app-common
+}

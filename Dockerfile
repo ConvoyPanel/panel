@@ -112,9 +112,9 @@ RUN install-php-extensions ${EXTRA_PHP_EXTENSIONS}
 # `storage:link` and the first log write, and a missing APP_KEY should be a clear
 # error rather than a 500 on the login page.
 COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
-# The internal listener the bundled relay talks to. See the file for why the
-# public site cannot serve it.
-COPY docker/caddy/convoy-internal.caddyfile /etc/frankenphp/caddyfile.d/
+# The internal listener the bundled relay talks to, and the HTTPS site that
+# answers Anchor on names other than APP_DOMAIN. See each file for why.
+COPY docker/caddy/convoy-internal.caddyfile docker/caddy/convoy-anchor-any-host.caddyfile /etc/frankenphp/caddyfile.d/
 USER www-data
 
 ENV APP_ENV=production \
