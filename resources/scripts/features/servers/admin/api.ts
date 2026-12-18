@@ -4,9 +4,10 @@ import {
     overagePenaltyPayload,
     refineOveragePenalty,
 } from '@/features/bandwidth/overage-penalty.ts'
-import type {
-    ConsolidatorFn,
-    TimeRange,
+import {
+    type ConsolidatorFn,
+    type TimeRange,
+    rawDataToDeployment,
 } from '@/features/servers/detail/api.ts'
 import { rawDataToServerResources } from '@/features/servers/transforms'
 import type { Address } from '@/types/address.ts'
@@ -18,6 +19,7 @@ import type {
 } from '@/types/server'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import DeploymentController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/DeploymentController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/ResourceController'
 import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/StatisticController'
 import {
@@ -337,6 +339,22 @@ export const serverQueries = {
             enabled: id != null,
         }),
 }
+
+const deploymentRoute =
+    DeploymentController.getDeployment['/api/admin/servers/{server}/deployment']
+
+/**
+ * The server's latest deployment: the failed one while the server is Install
+ * failed. Keyed on the lifecycle too, so it is read again when that moves.
+ */
+export const serverDeploymentQuery = (uuid: string, lifecycle: string) =>
+    queryOptions({
+        queryKey: [...serverQueries.all(), uuid, 'deployment', lifecycle],
+        queryFn: async () =>
+            rawDataToDeployment(
+                await apiFetch<DataResponse<any> | ''>(deploymentRoute(uuid))
+            ),
+    })
 
 const statisticsRoute =
     StatisticController['/api/admin/servers/{server}/statistics']

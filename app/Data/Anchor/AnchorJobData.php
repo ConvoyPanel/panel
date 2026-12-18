@@ -3,6 +3,7 @@
 namespace App\Data\Anchor;
 
 use App\Enums\Anchor\AnchorJobStatus;
+use App\Support\FailureReason;
 use Spatie\LaravelData\Data;
 
 /**
@@ -46,7 +47,9 @@ class AnchorJobData extends Data
             // panel wants one number.
             transferred: (int) ($raw['downloaded'] ?? $raw['exported'] ?? 0),
             total: isset($raw['total']) ? (int) $raw['total'] : null,
-            error: isset($raw['error']) ? (string) $raw['error'] : null,
+            // An install's error quotes the URL it fetched, and a migration
+            // artifact's URL carries the token that downloads it.
+            error: isset($raw['error']) ? FailureReason::redact((string) $raw['error']) : null,
             artifact: isset($raw['artifact']) ? (string) $raw['artifact'] : null,
             sha256: isset($raw['sha256']) ? (string) $raw['sha256'] : null,
             size: isset($raw['size']) ? (int) $raw['size'] : null,

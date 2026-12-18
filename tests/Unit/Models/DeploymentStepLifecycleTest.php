@@ -4,6 +4,7 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
+use App\Support\FailureReason;
 
 /**
  * Create a persisted step in a given status. The lifecycle guards read the
@@ -64,13 +65,13 @@ it('refuses to fail a step that already completed', function () {
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('truncates an over-long provider error to fit the column', function () {
+it('truncates an over-long provider error', function () {
     $step = makeStep(DeploymentStatus::RUNNING);
 
     $step->markFailed(new RuntimeException(str_repeat('x', 500)));
 
     expect($step->status)->toBe(DeploymentStatus::FAILED)
-        ->and(mb_strlen($step->error_message))->toBeLessThanOrEqual(191);
+        ->and(mb_strlen($step->error_message))->toBeLessThanOrEqual(FailureReason::MAX_LENGTH);
 });
 
 it('completes a step only when the work returns', function () {

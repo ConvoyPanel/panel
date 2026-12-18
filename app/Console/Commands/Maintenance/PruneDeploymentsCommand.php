@@ -3,6 +3,7 @@
 namespace App\Console\Commands\Maintenance;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
@@ -56,6 +57,7 @@ class PruneDeploymentsCommand extends Command
                     ->update([
                         'status' => DeploymentStatus::FAILED,
                         'completed_at' => now(),
+                        'error_code' => FailureCause::Timeout->value,
                         'error_message' => 'Deployment timed out.',
                     ]);
 

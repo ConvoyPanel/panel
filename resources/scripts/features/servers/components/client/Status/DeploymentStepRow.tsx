@@ -35,6 +35,14 @@ const STEP_MAPPINGS: Record<string, { label: string; isBytes?: boolean }> = {
     'stop-vm': { label: 'Stopping VM' },
     'delete-vm': { label: 'Deleting VM' },
     'start-vm': { label: 'Starting VM' },
+    // A migration's, shown to admins.
+    'migrate-vm': { label: 'Migrating VM' },
+    'export-guest': { label: 'Exporting VM', isBytes: true },
+    'install-guest': { label: 'Copying VM to the new node', isBytes: true },
+    'verify-guest': { label: 'Checking the copy' },
+    'discard-artifact': { label: 'Removing the export' },
+    'destroy-source': { label: 'Deleting the old VM' },
+    'rebind-network': { label: 'Moving the network' },
 }
 
 /** The step's display name, for callers that need it outside a row. */

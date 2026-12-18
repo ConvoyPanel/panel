@@ -40,7 +40,6 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\Servers\BackupController@restore' => 'Application API',
     'Admin\Servers\BackupController@destroy' => 'Application API',
     'Admin\Servers\ConsoleController@createConsoleSession' => 'Application API',
-    'Admin\Servers\DeploymentController@getDeployment' => 'Application API',
     'Admin\Servers\DeploymentController@retryInstallation' => 'Application API',
     'Admin\Servers\FirewallController@options' => 'Application API',
     'Admin\Servers\FirewallController@updateOptions' => 'Application API',

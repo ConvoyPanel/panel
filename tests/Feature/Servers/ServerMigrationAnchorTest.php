@@ -627,6 +627,28 @@ dataset('anchor failures', [
     ],
 ]);
 
+it('keeps the artifact token out of the reason it stores for a failed install', function () {
+    $token = 'eyJhbGciOiJIUzI1NiJ9.eyJ0ZW1wbGF0ZSI6eyJhY3Rpb24iOiJmZXRjaCJ9fQ.c2lnbmF0dXJl';
+    fakeAnchorMigration(['*/api/v1/templates/installs/*' => Http::response(anchorJob('job-install', 'failed', [
+        // What Anchor reports when the download can't connect: the URL, token and all.
+        'error' => "error sending request for url (https://anchor-pve1.example.com/api/v1/migrations/artifacts/artifact-1?token={$token})",
+    ]), 200)]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+        $this->fail('The migration should not have finished.');
+    } catch (Throwable $exception) {
+        // The exception is what lands in the failed job and the log.
+        expect($exception->getMessage())->toContain('artifacts/artifact-1')->not->toContain($token);
+    }
+
+    $step = $this->server->deployments()->sole()->steps()->where('name', 'install-guest')->sole();
+
+    expect($step->status)->toBe(DeploymentStatus::FAILED)
+        ->and($step->error_message)
+        ->toBe('Anchor could not install this guest on pve2: error sending request for url (https://anchor-pve1.example.com/api/v1/migrations/artifacts/artifact-1)');
+});
+
 it('leaves the source guest alone and frees the destination when', function (array $override, string $reason) {
     fakeAnchorMigration(array_map(fn (callable $factory) => $factory(), $override));
 

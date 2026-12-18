@@ -35,6 +35,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   a guest is DROP, so turning the datacenter firewall on cut off every server whose owner had never saved a policy,
   while its page said Accepted. New servers get an explicit Accept policy in both directions, and a missing policy is
   shown as Proxmox applies it.
+- **A failed migration stored the token that downloads the guest's disk.** When the destination couldn't fetch the
+  archive, Anchor's error quoted the archive's URL with its 6-hour token, and the panel kept it as the step's failure
+  reason, where an admin or the failed-job log could read it. Failure messages now lose URL query strings, tokens,
+  secrets and passwords before they're stored, and again before they're shown.
 
 ### Added
 
@@ -61,6 +65,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **A failed install, rebuild, deletion or migration didn't say why.** The customer's screen said "The node did not
+  say why" while the reason was stored, admins saw it as raw JSON and only on the customer's page, and the admin
+  server page showed nothing. A failed step now gives a plain reason for the causes seen in practice: the virtual
+  machine or a volume missing on the node, a full storage, a locked server, a backup from another virtual machine, a
+  node Convoy couldn't reach, or a timeout. Admins also see what Proxmox or Anchor said, without the JSON, and the
+  admin server page shows the last deployment that failed, with the step. In the API, a step's `errorCode` is now the
+  cause for every caller, with `errorReason` beside it, and `errorMessage` is still for staff.
 - **The Rebuild confirm dialog said the server's firewall rules were kept.** A rebuild deletes the server's virtual
   machine, and Proxmox deletes its firewall rules and policies with it. The dialog and the Rebuild page now say
   they're removed. The rebuilt server gets the Accept policies a new server gets, which is what its Firewall page

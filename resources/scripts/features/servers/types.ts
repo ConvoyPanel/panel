@@ -13,6 +13,7 @@ export enum DeploymentType {
     Reinstall = 'reinstall',
     Delete = 'delete',
     Import = 'import',
+    Migrate = 'migrate',
 }
 
 export enum ProgressMode {
@@ -30,7 +31,11 @@ export interface DeploymentStep {
     progressTotal: number
     startedAt: Date | null
     completedAt: Date | null
-    errorCode: string | null
+    /** Why it failed; null unless it did. */
+    errorCode: App.Enums.Server.FailureCause | null
+    /** The cause as a sentence that names nothing on the node. */
+    errorReason: string | null
+    /** Proxmox's or Anchor's own words. Only staff get them. */
     errorMessage: string | null
 }
 

@@ -3,9 +3,12 @@
 namespace App\Data\Server\Deployments;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\ProgressMode;
 use App\Models\DeploymentStep;
+use App\Models\SystemActor;
 use App\Models\User;
+use App\Support\FailureReason;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\MapInputName;
@@ -25,13 +28,22 @@ class DeploymentStepData extends Data
         public ?int $progressTotal,
         public ?CarbonImmutable $startedAt,
         public ?CarbonImmutable $completedAt,
-        public ?string $errorCode,
+        /** Why the step failed, for anyone who can see the step. */
+        public ?FailureCause $errorCode,
+        /** The cause as a sentence that names nothing on the node. */
+        public ?string $errorReason,
+        /** Proxmox's or Anchor's own words, cleaned. Staff only. */
         public ?string $errorMessage,
     ) {}
 
     public static function fromModel(DeploymentStep $step): self
     {
-        $isAdmin = Auth::user() instanceof User && Auth::user()->isAdmin();
+        $failed = $step->status === DeploymentStatus::FAILED;
+
+        // Cleaned again on the way out: a step that failed before messages
+        // were cleaned when they were stored may still hold a raw one.
+        $message = $failed ? FailureReason::clean($step->error_message) : null;
+        $cause = $failed ? FailureReason::cause($step->error_code, $message) : null;
 
         return new self(
             id: $step->id,
@@ -47,8 +59,20 @@ class DeploymentStepData extends Data
             completedAt: $step->completed_at
                 ? CarbonImmutable::parse($step->completed_at)
                 : null,
-            errorCode: $isAdmin ? $step->error_code : null,
-            errorMessage: $isAdmin ? $step->error_message : null,
+            errorCode: $cause,
+            errorReason: $cause?->summary(),
+            errorMessage: self::viewerIsStaff() ? $message : null,
         );
+    }
+
+    /** An admin, or an application token, which is the panel's own credential. */
+    private static function viewerIsStaff(): bool
+    {
+        // An application token authenticates as the SystemActor, not the User
+        // that the typed user() implies (see AdminAuthenticate).
+        /** @var User|SystemActor|null $viewer */
+        $viewer = Auth::user();
+
+        return $viewer instanceof SystemActor || ($viewer instanceof User && $viewer->isAdmin());
     }
 }
