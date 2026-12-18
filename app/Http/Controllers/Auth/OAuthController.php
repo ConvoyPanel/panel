@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\IdentityConfirmation;
+use App\Auth\PendingOAuthLink;
 use App\Exceptions\HasErrorCode;
+use App\Exceptions\Http\Auth\OAuthAccountLinkRequiredException;
 use App\Models\User;
 use App\Services\Auth\OAuthAuthenticationService;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +20,11 @@ use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirectResponse
  * federates to *link* the provider to their existing account. Both directions funnel through the
  * same provider redirect → callback pair; the callback branches on the current auth state.
  *
+ * A link is a lasting way into the account that skips its password, so it takes what the other
+ * credentials take. Starting one from the account page needs a confirmed identity. A sign-in whose
+ * email matches an account it isn't linked to links only after the account's own sign-in
+ * ({@see PendingOAuthLink}), unless the provider's email addresses are trusted.
+ *
  * These are browser-redirect endpoints, so failures are surfaced by redirecting back to the SPA
  * with an `oauth_error` code the frontend renders — not as JSON (the exception render hook only
  * fires for `expectsJson()` requests).
@@ -27,17 +35,41 @@ class OAuthController
 
     private const ACCOUNT_SECURITY_PATH = '/account/security';
 
+    /** Where the account page's link start waits for the provider's callback. */
+    private const LINK_SESSION_KEY = 'oauth.link';
+
+    /**
+     * How long a link started with a confirmed identity waits for the callback, in seconds. Longer
+     * than the confirmation window, so a slow sign-in at the provider doesn't lose it.
+     */
+    private const LINK_LIFETIME = 600;
+
     public function __construct(
         private readonly OAuthAuthenticationService $service,
     ) {}
 
     /**
-     * Kick off the provider handshake. Remembers where the SPA wanted to land so the callback can
-     * honour it after a successful login.
+     * Kick off the provider handshake. Signed out, it remembers where the SPA wanted to land so
+     * the callback can honour it after a successful login. Signed in, it starts a link, which
+     * needs a confirmed identity.
      */
     public function redirect(Request $request, string $provider): SymfonyRedirectResponse
     {
         $this->service->ensureEnabled($provider);
+
+        if (Auth::check()) {
+            if (! IdentityConfirmation::isConfirmed($request->session())) {
+                return $this->failLink('identity_not_confirmed');
+            }
+
+            $request->session()->put(self::LINK_SESSION_KEY, [
+                'user_id' => Auth::id(),
+                'provider' => $provider,
+                'expires_at' => now()->addSeconds(self::LINK_LIFETIME)->timestamp,
+            ]);
+
+            return Socialite::driver($provider)->redirect();
+        }
 
         $intended = (string) $request->query('intended', '');
         // Only same-origin relative paths — never an absolute URL an attacker could smuggle in as
@@ -76,6 +108,8 @@ class OAuthController
     {
         try {
             $user = $this->service->resolveForLogin($provider, $socialiteUser);
+        } catch (OAuthAccountLinkRequiredException $e) {
+            return $this->holdForSignIn($request, $provider, $socialiteUser, $e->user);
         } catch (HasErrorCode $e) {
             return $this->failLogin($e->errorCode());
         }
@@ -83,6 +117,9 @@ class OAuthController
         if ($user->isSuspended()) {
             return $this->failLogin('account_suspended');
         }
+
+        // Signing in through another identity doesn't complete a link held for this browser.
+        PendingOAuthLink::forget($request->session());
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
@@ -92,6 +129,27 @@ class OAuthController
         return redirect()->to($intended === '' ? '/' : $intended);
     }
 
+    /**
+     * Send the identity's owner to the login page to sign in to the account its email matched.
+     * The identity waits in the session and is linked by that sign-in.
+     */
+    private function holdForSignIn(Request $request, string $provider, \Laravel\Socialite\Contracts\User $socialiteUser, User $user): RedirectResponse
+    {
+        if ($user->isSuspended()) {
+            return $this->failLogin('account_suspended');
+        }
+
+        PendingOAuthLink::hold($request->session(), $user, $provider, $socialiteUser);
+
+        $intended = (string) $request->session()->pull('oauth.intended', '/');
+
+        return redirect()->to(self::LOGIN_PATH.'?'.http_build_query(array_filter([
+            'oauth_link' => $provider,
+            'email' => $user->email,
+            'redirect' => $intended !== '/' && $intended !== '' ? $intended : null,
+        ])));
+    }
+
     private function handleLink(Request $request, string $provider, \Laravel\Socialite\Contracts\User $socialiteUser): RedirectResponse
     {
         /** @var User $user */
@@ -99,10 +157,21 @@ class OAuthController
 
         $request->session()->forget('oauth.intended');
 
+        // Started by this account, for this provider, with a confirmed identity, and not long ago.
+        // A callback that arrives in a signed-in session any other way links nothing.
+        $link = $request->session()->pull(self::LINK_SESSION_KEY);
+
+        if (! is_array($link)
+            || (int) ($link['user_id'] ?? 0) !== $user->id
+            || ($link['provider'] ?? null) !== $provider
+            || (int) ($link['expires_at'] ?? 0) <= now()->timestamp) {
+            return $this->failLink('identity_not_confirmed');
+        }
+
         try {
             $this->service->linkToUser($user, $provider, $socialiteUser);
         } catch (HasErrorCode $e) {
-            return redirect()->to(self::ACCOUNT_SECURITY_PATH.'?oauth_error='.$e->errorCode());
+            return $this->failLink($e->errorCode());
         }
 
         return redirect()->to(self::ACCOUNT_SECURITY_PATH.'?oauth_linked='.$provider);
@@ -111,5 +180,10 @@ class OAuthController
     private function failLogin(string $code): RedirectResponse
     {
         return redirect()->to(self::LOGIN_PATH.'?oauth_error='.$code);
+    }
+
+    private function failLink(string $code): RedirectResponse
+    {
+        return redirect()->to(self::ACCOUNT_SECURITY_PATH.'?oauth_error='.$code);
     }
 }

@@ -55,6 +55,7 @@ enum AuditEvent: string
     case ACCOUNT_SESSION_REVOKED = 'account.session.revoked';
     case ACCOUNT_OTHER_SESSIONS_REVOKED = 'account.other-sessions.revoked';
     case ACCOUNT_SESSIONS_REVOKED = 'account.sessions.revoked';
+    case ACCOUNT_OAUTH_CONNECTION_CREATED = 'account.oauth-connection.created';
     case ACCOUNT_OAUTH_CONNECTION_DELETED = 'account.oauth-connection.deleted';
 
     // -----------------------------------------------------------------------------------------
@@ -297,6 +298,7 @@ enum AuditEvent: string
             self::ACCOUNT_SESSION_REVOKED,
             self::ACCOUNT_OTHER_SESSIONS_REVOKED,
             self::ACCOUNT_SESSIONS_REVOKED,
+            self::ACCOUNT_OAUTH_CONNECTION_CREATED,
             self::ACCOUNT_OAUTH_CONNECTION_DELETED,
             self::ADMIN_USER_CREATED,
             self::ADMIN_USER_UPDATED,

@@ -4,6 +4,7 @@ import {
     unlinkOAuthConnection,
     useOAuthConnections,
 } from '@/features/account/oauth/api.ts'
+import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import {
@@ -14,8 +15,8 @@ import {
     IconPlugConnected,
 } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 
-import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -24,6 +25,8 @@ import {
     CardRow,
     CardTitle,
 } from '@/components/ui/Card'
+import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
+import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
@@ -34,9 +37,13 @@ const ICONS: Record<string, Icon> = {
     gitlab: IconBrandGitlab,
 }
 
+/** Leaves for the provider. Linking is a full-page redirect flow. */
+const startLink = (providerId: string) => {
+    window.location.href = oauthRedirectUrl(providerId)
+}
+
 const OAuthConnectionsCard = () => {
     const providers = oauthProviders()
-    const confirm = useConfirmationStore(state => state.confirm)
     const mutate = useQueryMutator<OAuthConnection[]>(
         oauthConnectionQueries.all()
     )
@@ -48,7 +55,21 @@ const OAuthConnectionsCard = () => {
         refetch,
     } = useOAuthConnections()
 
-    const { mutate: unlink } = useMutation({
+    // Connecting and disconnecting both need a confirmed identity, like any
+    // other credential. The server refuses to start a link without one.
+    const identityConfirmed = useIdentityConfirmed()
+    const [connecting, setConnecting] = useState<string | null>(null)
+    const [disconnecting, setDisconnecting] = useState<OAuthConnection | null>(
+        null
+    )
+
+    // Leaves as soon as identity is confirmed: at once if it already is, or
+    // once <AuthDialog> below has confirmed it and closed itself.
+    useEffect(() => {
+        if (connecting && identityConfirmed) startLink(connecting)
+    }, [connecting, identityConfirmed])
+
+    const { mutateAsync: unlink } = useMutation({
         mutationFn: (connection: OAuthConnection) =>
             unlinkOAuthConnection(connection.id),
         onSuccess: (_, connection) => {
@@ -72,18 +93,6 @@ const OAuthConnectionsCard = () => {
 
     const connectionFor = (providerId: string): OAuthConnection | undefined =>
         connections?.find(c => c.provider === providerId)
-
-    const handleDisconnect = async (connection: OAuthConnection) => {
-        const confirmed = await confirm({
-            title: `Disconnect ${connection.label}?`,
-            description: 'Check that you can sign in another way first.',
-            confirmText: 'Disconnect',
-            confirmButton: { variant: 'destructive' },
-        })
-        if (!confirmed) return
-
-        unlink(connection)
-    }
 
     return (
         <Card>
@@ -145,7 +154,7 @@ const OAuthConnectionsCard = () => {
                                         variant={'destructiveOutline'}
                                         size={'sm'}
                                         onClick={() =>
-                                            handleDisconnect(connection)
+                                            setDisconnecting(connection)
                                         }
                                     >
                                         Disconnect
@@ -154,10 +163,10 @@ const OAuthConnectionsCard = () => {
                                     <Button
                                         variant={'outline'}
                                         size={'sm'}
-                                        onClick={() => {
-                                            window.location.href =
-                                                oauthRedirectUrl(provider.id)
-                                        }}
+                                        loading={connecting === provider.id}
+                                        onClick={() =>
+                                            setConnecting(provider.id)
+                                        }
                                     >
                                         Connect
                                     </Button>
@@ -167,6 +176,23 @@ const OAuthConnectionsCard = () => {
                     })}
                 </CardContent>
             )}
+
+            {/* Mounted only while a connect is waiting on it: <AuthDialog>
+                opens itself whenever identity is unconfirmed, and stays shut
+                when it already is. */}
+            {connecting !== null && (
+                <AuthDialog onCancel={() => setConnecting(null)} />
+            )}
+            <ConfirmWithAuthDialog
+                subject={disconnecting}
+                onClose={() => setDisconnecting(null)}
+                title={connection => `Disconnect ${connection.label}?`}
+                description={() =>
+                    'Check that you can sign in another way first.'
+                }
+                confirmText={'Disconnect'}
+                onConfirm={unlink}
+            />
         </Card>
     )
 }

@@ -74,11 +74,15 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     });
 
     // Federated (OAuth/OIDC) identities linked to the account. Linking itself is a browser redirect
-    // flow (Auth\OAuthController) — only listing/unlinking are JSON here.
+    // flow (Auth\OAuthController), which checks the same confirmation before it starts — only
+    // listing/unlinking are JSON here. Unlinking is gated like removing any other credential.
     Route::prefix('/oauth-connections')->group(function () {
         Route::get('/', [Client\Account\OAuthConnectionController::class, 'index']);
-        Route::delete('/{oauthConnection}', [Client\Account\OAuthConnectionController::class, 'destroy'])
-            ->withoutScopedBindings();
+
+        Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+            Route::delete('/{oauthConnection}', [Client\Account\OAuthConnectionController::class, 'destroy'])
+                ->withoutScopedBindings();
+        });
     });
 
     Route::prefix('/passkeys')

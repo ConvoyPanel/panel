@@ -1,10 +1,16 @@
 <?php
 
+use App\Auth\PendingOAuthLink;
+use App\Enums\Audit\AuditEvent;
+use App\Models\AuditLog;
 use App\Models\User;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use PragmaRX\Google2FA\Google2FA;
+use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
 
 /** Enable a provider the way an operator would, on Settings → Single sign-on. */
 function enableProvider(string $provider = 'google'): void
@@ -28,10 +34,11 @@ function socialiteUser(string $id = '1001', string $email = 'jane@example.com', 
     return $user;
 }
 
-/** Stub Socialite's driver so `->user()` returns our fake (or throws). */
+/** Stub Socialite's driver so `->user()` returns our fake (or throws), and `->redirect()` goes to the provider. */
 function fakeSocialiteCallback(SocialiteUser|Throwable $result, string $provider = 'google'): void
 {
     $driver = Mockery::mock(AbstractProvider::class);
+    $driver->shouldReceive('redirect')->andReturn(redirect('https://accounts.example.test/authorize'));
 
     if ($result instanceof Throwable) {
         $driver->shouldReceive('user')->andThrow($result);
@@ -40,6 +47,26 @@ function fakeSocialiteCallback(SocialiteUser|Throwable $result, string $provider
     }
 
     Socialite::shouldReceive('driver')->with($provider)->andReturn($driver);
+}
+
+/** An account with a confirmed authenticator app. Returns the account and its TOTP secret. */
+function userWithAuthenticator(array $attributes = []): array
+{
+    $secret = app(TwoFactorAuthenticationProvider::class)->generateSecretKey();
+    $user = User::factory()->create([
+        'two_factor_secret' => encrypt($secret),
+        'two_factor_recovery_codes' => encrypt(json_encode(['code-one'])),
+        'two_factor_confirmed_at' => now(),
+        ...$attributes,
+    ]);
+
+    return [$user, $secret];
+}
+
+/** The redirect the callback gives an identity whose email matches an account it isn't linked to. */
+function linkRequiredRedirect(string $provider, string $email): string
+{
+    return '/auth/login?'.http_build_query(['oauth_link' => $provider, 'email' => $email]);
 }
 
 it('redirects an unknown/disabled provider to a 404', function () {
@@ -86,10 +113,11 @@ it('logs in through an existing connection', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('links to an existing user by verified email on first sign-in', function () {
+it('signs in and links by verified email when the provider\'s email addresses are trusted', function () {
     enableProvider();
-    oauthSettings(['link_by_verified_email' => true]);
-    $user = User::factory()->create(['email' => 'jane@example.com']);
+    oauthSettings(['google_trust_email' => true]);
+    // No exception for admins: trusting a provider's email addresses covers every account.
+    [$user] = userWithAuthenticator(['email' => 'jane@example.com', 'is_root_admin' => true]);
 
     fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: true));
 
@@ -101,11 +129,27 @@ it('links to an existing user by verified email on first sign-in', function () {
         'provider' => 'google',
         'provider_id' => '1001',
     ]);
+
+    $log = AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OAUTH_CONNECTION_CREATED)->sole();
+    expect($log->subject_id)->toBe($user->id)
+        ->and($log->properties)->toMatchArray(['provider' => 'google', 'method' => 'trusted-email']);
+});
+
+it('trusts email addresses only from the providers it is turned on for', function () {
+    enableProvider();
+    oauthSettings(['github_trust_email' => true]);
+    User::factory()->create(['email' => 'jane@example.com']);
+
+    fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+    $this->get('/api/auth/oauth/google/callback')
+        ->assertRedirect(linkRequiredRedirect('google', 'jane@example.com'));
+    $this->assertGuest();
 });
 
 it('does not link by email when the provider email is unverified', function () {
     enableProvider();
-    oauthSettings(['link_by_verified_email' => true, 'registration' => false]);
+    oauthSettings(['google_trust_email' => true, 'registration' => false]);
     User::factory()->create(['email' => 'jane@example.com']);
 
     fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: false));
@@ -117,7 +161,7 @@ it('does not link by email when the provider email is unverified', function () {
 
 it('refuses an unknown identity when registration is disabled', function () {
     enableProvider();
-    oauthSettings(['registration' => false, 'link_by_verified_email' => true]);
+    oauthSettings(['registration' => false]);
 
     fakeSocialiteCallback(socialiteUser(email: 'nobody@example.com'));
 
@@ -170,45 +214,102 @@ it('sends the user back to login on invalid oauth state', function () {
     $this->assertGuest();
 });
 
-it('links a provider to the currently authenticated user', function () {
-    enableProvider();
-    $user = User::factory()->create();
+describe('connecting a provider from the account page', function () {
+    it('needs a confirmed identity to start', function () {
+        enableProvider();
+        $user = User::factory()->create();
+        Socialite::shouldReceive('driver')->never();
 
-    fakeSocialiteCallback(socialiteUser(id: '2002'));
+        $this->actingAs($user)
+            ->get('/api/auth/oauth/google/redirect')
+            ->assertRedirect('/account/security?oauth_error=identity_not_confirmed');
 
-    $this->actingAs($user)
-        ->get('/api/auth/oauth/google/callback')
-        ->assertRedirect('/account/security?oauth_linked=google');
+        expect(session()->has('oauth.link'))->toBeFalse();
+    });
 
-    $this->assertDatabaseHas('oauth_connections', [
-        'user_id' => $user->id,
-        'provider' => 'google',
-        'provider_id' => '2002',
-    ]);
-});
+    it('links a provider to the signed-in user', function () {
+        enableProvider();
+        $user = User::factory()->create();
 
-it('conflicts when linking an identity already owned by another user', function () {
-    enableProvider();
-    $owner = User::factory()->create();
-    $owner->oauthConnections()->create(['provider' => 'google', 'provider_id' => '2002']);
-    $other = User::factory()->create();
+        fakeSocialiteCallback(socialiteUser(id: '2002'));
 
-    fakeSocialiteCallback(socialiteUser(id: '2002'));
+        $this->actingAs($user)
+            ->withSession(confirmedSession())
+            ->get('/api/auth/oauth/google/redirect')
+            ->assertRedirect('https://accounts.example.test/authorize');
 
-    $this->actingAs($other)
-        ->get('/api/auth/oauth/google/callback')
-        ->assertRedirect('/account/security?oauth_error=oauth_identity_already_linked');
+        $this->get('/api/auth/oauth/google/callback')
+            ->assertRedirect('/account/security?oauth_linked=google');
 
-    // Ownership unchanged.
-    $this->assertDatabaseHas('oauth_connections', [
-        'provider_id' => '2002',
-        'user_id' => $owner->id,
-    ]);
+        $this->assertDatabaseHas('oauth_connections', [
+            'user_id' => $user->id,
+            'provider' => 'google',
+            'provider_id' => '2002',
+        ]);
+
+        expect(AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OAUTH_CONNECTION_CREATED)->sole()->properties)
+            ->toMatchArray(['provider' => 'google', 'method' => 'account']);
+    });
+
+    it('links nothing on a callback that no confirmed start asked for', function () {
+        enableProvider();
+        $user = User::factory()->create();
+
+        fakeSocialiteCallback(socialiteUser(id: '2002'));
+
+        // A live session alone, even a confirmed one, doesn't take a callback it didn't start.
+        $this->actingAs($user)
+            ->withSession(confirmedSession())
+            ->get('/api/auth/oauth/google/callback')
+            ->assertRedirect('/account/security?oauth_error=identity_not_confirmed');
+
+        $this->assertDatabaseCount('oauth_connections', 0);
+    });
+
+    it('links nothing once the start has lapsed', function () {
+        enableProvider();
+        $user = User::factory()->create();
+
+        fakeSocialiteCallback(socialiteUser(id: '2002'));
+
+        $this->actingAs($user)
+            ->withSession(confirmedSession())
+            ->get('/api/auth/oauth/google/redirect');
+
+        $this->travel(11)->minutes();
+
+        $this->get('/api/auth/oauth/google/callback')
+            ->assertRedirect('/account/security?oauth_error=identity_not_confirmed');
+
+        $this->assertDatabaseCount('oauth_connections', 0);
+    });
+
+    it('conflicts when linking an identity already owned by another user', function () {
+        enableProvider();
+        $owner = User::factory()->create();
+        $owner->oauthConnections()->create(['provider' => 'google', 'provider_id' => '2002']);
+        $other = User::factory()->create();
+
+        fakeSocialiteCallback(socialiteUser(id: '2002'));
+
+        $this->actingAs($other)
+            ->withSession(confirmedSession())
+            ->get('/api/auth/oauth/google/redirect');
+
+        $this->get('/api/auth/oauth/google/callback')
+            ->assertRedirect('/account/security?oauth_error=oauth_identity_already_linked');
+
+        // Ownership unchanged.
+        $this->assertDatabaseHas('oauth_connections', [
+            'provider_id' => '2002',
+            'user_id' => $owner->id,
+        ]);
+    });
 });
 
 it('links by verified email whatever case the provider sends it in', function () {
     enableProvider();
-    oauthSettings(['link_by_verified_email' => true]);
+    oauthSettings(['google_trust_email' => true]);
     $user = User::factory()->create(['email' => 'jane@example.com']);
 
     fakeSocialiteCallback(socialiteUser(email: 'Jane@Example.com', verified: true));
@@ -216,4 +317,216 @@ it('links by verified email whatever case the provider sends it in', function ()
     $this->get('/api/auth/oauth/google/callback')->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
     $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'email' => 'jane@example.com']);
+});
+
+describe('an identity whose email matches an account it is not linked to', function () {
+    it('gets no session, even asserting a Superadmin\'s verified email', function () {
+        // The QA case: an identity provider the operator turned on asserts root's address.
+        enableProvider('oidc');
+        [$root] = userWithAuthenticator(['email' => 'root@example.com', 'is_root_admin' => true]);
+
+        fakeSocialiteCallback(socialiteUser(id: 'attacker-1', email: 'root@example.com'), 'oidc');
+
+        $this->get('/api/auth/oauth/oidc/callback')
+            ->assertRedirect(linkRequiredRedirect('oidc', 'root@example.com'));
+
+        $this->assertGuest();
+        $this->getJson('/api/admin/tokens')->assertUnauthorized();
+        $this->assertDatabaseCount('oauth_connections', 0);
+
+        expect(session(PendingOAuthLink::SESSION_KEY))->toMatchArray([
+            'user_id' => $root->id,
+            'provider' => 'oidc',
+            'provider_id' => 'attacker-1',
+        ]);
+    });
+
+    it('is linked once the account signs in with its password and authenticator code', function () {
+        enableProvider();
+        [$user, $secret] = userWithAuthenticator(['email' => 'jane@example.com']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/callback')
+            ->assertRedirect(linkRequiredRedirect('google', 'jane@example.com'));
+
+        $this->postJson('/api/auth/login', ['email' => 'jane@example.com', 'password' => 'password'])
+            ->assertExactJson(['two_factor' => true]);
+
+        // The password alone links nothing.
+        $this->assertGuest();
+        $this->assertDatabaseCount('oauth_connections', 0);
+
+        $this->postJson('/api/auth/authenticator/verify-challenge', [
+            'code' => (new Google2FA)->getCurrentOtp($secret),
+        ])->assertSuccessful();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('oauth_connections', [
+            'user_id' => $user->id,
+            'provider' => 'google',
+            'provider_id' => '1001',
+        ]);
+        expect(session()->has(PendingOAuthLink::SESSION_KEY))->toBeFalse()
+            ->and(AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OAUTH_CONNECTION_CREATED)->sole()->properties)
+            ->toMatchArray(['provider' => 'google', 'method' => 'sign-in']);
+
+        // From now on the identity signs in on its own.
+        auth()->logout();
+        $this->get('/api/auth/oauth/google/callback')->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+    });
+
+    it('is linked by a password sign-in on an account with no second factor', function () {
+        enableProvider();
+        $user = User::factory()->create(['email' => 'jane@example.com']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/callback');
+
+        $this->postJson('/api/auth/login', ['email' => 'jane@example.com', 'password' => 'password'])
+            ->assertSuccessful();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'provider_id' => '1001']);
+    });
+
+    it('is linked by a passkey sign-in', function () {
+        enableProvider();
+        $user = User::factory()->create(['email' => 'jane@example.com']);
+        $passkey = secondFactorPasskey($user);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+        $this->mock(FindPasskeyToAuthenticateAction::class)
+            ->shouldReceive('execute')
+            ->andReturn($passkey);
+
+        $this->get('/api/auth/oauth/google/callback');
+
+        $this->withSession(['passkeys.authentication-options' => '{}'])
+            ->postJson('/api/auth/passkeys/verify-authentication', ['id' => 'credential'])
+            ->assertNoContent();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'provider_id' => '1001']);
+    });
+
+    it('is linked by a passkey answering the second-factor challenge', function () {
+        enableProvider();
+        $user = User::factory()->create(['email' => 'jane@example.com']);
+        $passkey = secondFactorPasskey($user);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+        $this->mock(FindPasskeyToAuthenticateAction::class)
+            ->shouldReceive('execute')
+            ->andReturn($passkey);
+
+        $this->get('/api/auth/oauth/google/callback');
+
+        $this->postJson('/api/auth/login', ['email' => 'jane@example.com', 'password' => 'password'])
+            ->assertExactJson(['two_factor' => true]);
+        $this->assertDatabaseCount('oauth_connections', 0);
+
+        $this->withSession(['passkeys.second-factor-options' => '{}'])
+            ->postJson('/api/auth/second-factor/verify-passkey', ['id' => 'credential'])
+            ->assertNoContent();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'provider_id' => '1001']);
+    });
+
+    it('is dropped, not linked, by a sign-in to another account', function () {
+        enableProvider();
+        $jane = User::factory()->create(['email' => 'jane@example.com']);
+        $bob = User::factory()->create(['email' => 'bob@example.com']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/callback');
+
+        $this->postJson('/api/auth/login', ['email' => 'bob@example.com', 'password' => 'password'])
+            ->assertSuccessful();
+
+        $this->assertAuthenticatedAs($bob);
+        $this->assertDatabaseCount('oauth_connections', 0);
+        expect(session()->has(PendingOAuthLink::SESSION_KEY))->toBeFalse();
+
+        // Signing in to the matched account afterwards doesn't pick it back up.
+        auth()->logout();
+        $this->postJson('/api/auth/login', ['email' => 'jane@example.com', 'password' => 'password'])
+            ->assertSuccessful();
+        $this->assertAuthenticatedAs($jane);
+        $this->assertDatabaseCount('oauth_connections', 0);
+    });
+
+    it('waits 10 minutes for the sign-in', function () {
+        enableProvider();
+        $user = User::factory()->create(['email' => 'jane@example.com']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/callback');
+
+        $this->travel(PendingOAuthLink::LIFETIME + 1)->seconds();
+
+        $this->postJson('/api/auth/login', ['email' => 'jane@example.com', 'password' => 'password'])
+            ->assertSuccessful();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseCount('oauth_connections', 0);
+    });
+
+    it('is dropped by a sign-in through an identity that is already linked', function () {
+        enableProvider();
+        enableProvider('github');
+        $user = User::factory()->create(['email' => 'jane@example.com']);
+        $user->oauthConnections()->create(['provider' => 'github', 'provider_id' => '3003']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+        fakeSocialiteCallback(socialiteUser(id: '3003', email: 'jane@example.com'), 'github');
+
+        $this->get('/api/auth/oauth/google/callback');
+        $this->get('/api/auth/oauth/github/callback')->assertRedirect('/');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseMissing('oauth_connections', ['provider' => 'google']);
+        expect(session()->has(PendingOAuthLink::SESSION_KEY))->toBeFalse();
+    });
+
+    it('keeps the path the sign-in started from', function () {
+        enableProvider();
+        User::factory()->create(['email' => 'jane@example.com']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/redirect?intended=/servers');
+
+        $this->get('/api/auth/oauth/google/callback')->assertRedirect(
+            '/auth/login?'.http_build_query(['oauth_link' => 'google', 'email' => 'jane@example.com', 'redirect' => '/servers']),
+        );
+    });
+
+    it('asks for the sign-in rather than failing when registration is on', function () {
+        enableProvider();
+        oauthSettings(['registration' => true]);
+        User::factory()->create(['email' => 'jane@example.com']);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/callback')
+            ->assertRedirect(linkRequiredRedirect('google', 'jane@example.com'));
+        $this->assertDatabaseCount('users', 1);
+    });
+
+    it('turns a suspended account away', function () {
+        enableProvider();
+        User::factory()->create(['email' => 'jane@example.com', 'suspended_at' => now()]);
+
+        fakeSocialiteCallback(socialiteUser(email: 'jane@example.com'));
+
+        $this->get('/api/auth/oauth/google/callback')
+            ->assertRedirect('/auth/login?oauth_error=account_suspended');
+        expect(session()->has(PendingOAuthLink::SESSION_KEY))->toBeFalse();
+    });
 });

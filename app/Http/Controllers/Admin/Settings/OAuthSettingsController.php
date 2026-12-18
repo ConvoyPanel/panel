@@ -25,10 +25,10 @@ class OAuthSettingsController
         $before = $settings->toArray();
 
         $settings->registration = $request->boolean('registration');
-        $settings->link_by_verified_email = $request->boolean('link_by_verified_email');
 
         foreach (OAuthSettings::PROVIDERS as $provider) {
             $settings->{"{$provider}_enabled"} = $request->boolean("providers.{$provider}.enabled");
+            $settings->{"{$provider}_trust_email"} = $request->boolean("providers.{$provider}.trust_email");
             $settings->{"{$provider}_client_id"} = trim((string) $request->input("providers.{$provider}.client_id"));
 
             if ($request->has("providers.{$provider}.client_secret")) {

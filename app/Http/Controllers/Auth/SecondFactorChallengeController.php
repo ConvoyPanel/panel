@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\GeneratePasskeyAuthenticationOptionsAction;
 use App\Auth\AccountSuspension;
+use App\Auth\PendingOAuthLink;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Models\Passkey;
 use App\Models\User;
@@ -68,6 +69,8 @@ class SecondFactorChallengeController
 
         $this->guard->login($user, $remember);
         $request->session()->regenerate();
+
+        PendingOAuthLink::complete($request->session(), $user);
 
         return response()->noContent();
     }

@@ -5,6 +5,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Auth\OAuthAuthenticationService;
 use App\Settings\OAuthSettings;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
@@ -13,11 +14,10 @@ beforeEach(function () {
 /** @param  array<string, array<string, mixed>>  $providers */
 function oauthPayload(array $providers = [], array $extra = []): array
 {
-    $base = ['enabled' => false, 'client_id' => ''];
+    $base = ['enabled' => false, 'client_id' => '', 'trust_email' => false];
 
     return [
         'registration' => false,
-        'link_by_verified_email' => true,
         'providers' => [
             'google' => ($providers['google'] ?? []) + $base,
             'github' => ($providers['github'] ?? []) + $base,
@@ -85,4 +85,48 @@ it('needs an issuer or all three endpoints for OpenID Connect', function () {
 
     expect(app(OAuthAuthenticationService::class)->enabledProviders())->toBe(['oidc' => 'Company SSO'])
         ->and(config('services.oidc.base_url'))->toBe('https://sso.example.com/realms/main');
+});
+
+it('trusts email addresses per provider', function () {
+    $this->actingAs($this->admin)
+        ->putJson('/api/admin/settings/oauth', oauthPayload([
+            'gitlab' => ['enabled' => true, 'client_id' => 'gl-id', 'client_secret' => 'gl-secret', 'trust_email' => true],
+        ]))
+        ->assertOk()
+        ->assertJsonPath('data.gitlab.trustEmail', true)
+        ->assertJsonPath('data.google.trustEmail', false);
+
+    expect(app(OAuthSettings::class)->gitlab_trust_email)->toBeTrue()
+        ->and(app(OAuthSettings::class)->google_trust_email)->toBeFalse()
+        ->and(config('oauth.providers.gitlab.trust_email'))->toBeTrue()
+        ->and(config('oauth.providers.google.trust_email'))->toBeFalse();
+
+    $payload = oauthPayload();
+    unset($payload['providers']['google']['trust_email']);
+
+    $this->actingAs($this->admin)
+        ->putJson('/api/admin/settings/oauth', $payload)
+        ->assertJsonValidationErrors(['providers.google.trust_email']);
+});
+
+it('turns email trust off for every provider on upgrade, whatever the old switch said', function () {
+    $migration = require database_path('settings/2026_12_18_130000_move_oauth_email_trust_to_providers.php');
+
+    // The panel as alpha.4 left it: one switch, on.
+    $migration->down();
+    DB::table('settings')
+        ->where('group', 'oauth')
+        ->where('name', 'link_by_verified_email')
+        ->update(['payload' => json_encode(true)]);
+
+    $migration->up();
+    app()->forgetInstance(OAuthSettings::class);
+
+    $settings = app(OAuthSettings::class);
+
+    foreach (OAuthSettings::PROVIDERS as $provider) {
+        expect($settings->{"{$provider}_trust_email"})->toBeFalse();
+    }
+
+    expect(DB::table('settings')->where('group', 'oauth')->where('name', 'link_by_verified_email')->exists())->toBeFalse();
 });

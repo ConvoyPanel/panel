@@ -306,11 +306,11 @@ const oauthProviderSchema = z.object({
     clientId: z.string().trim(),
     // Never filled from the server. Left alone, the stored secret stays.
     clientSecret: z.string(),
+    trustEmail: z.boolean(),
 })
 
 export const oauthSettingsSchema = z.object({
     registration: z.boolean(),
-    linkByVerifiedEmail: z.boolean(),
     google: oauthProviderSchema,
     github: oauthProviderSchema,
     gitlab: oauthProviderSchema,
@@ -347,13 +347,13 @@ export const updateOAuthSettings = async ({
         await apiFetch<DataResponse<OAuthSettings>>(oauthUpdateRoute(), {
             body: {
                 registration: payload.registration,
-                link_by_verified_email: payload.linkByVerifiedEmail,
                 providers: Object.fromEntries(
                     OAUTH_PROVIDERS.map(provider => [
                         provider,
                         {
                             enabled: payload[provider].enabled,
                             client_id: payload[provider].clientId,
+                            trust_email: payload[provider].trustEmail,
                             ...(secretsTouched.includes(provider)
                                 ? {
                                       client_secret:

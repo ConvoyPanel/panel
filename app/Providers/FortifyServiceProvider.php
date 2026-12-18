@@ -6,10 +6,13 @@ use App\Actions\Auth\DisableAuthenticator;
 use App\Actions\Auth\EnableAuthenticator;
 use App\Actions\Auth\EnsureAccountIsNotSuspended;
 use App\Actions\Auth\EnsureGuestAccessIsEnabled;
+use App\Actions\Auth\LinkPendingOAuthIdentity;
 use App\Actions\Auth\RedirectIfSecondFactorAuthenticatable;
+use App\Auth\PendingOAuthLink;
 use App\Http\Requests\Auth\SecondFactorLoginRequest;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Actions\AttemptToAuthenticate;
@@ -18,6 +21,7 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
@@ -55,7 +59,18 @@ class FortifyServiceProvider extends ServiceProvider
             EnsureGuestAccessIsEnabled::class,
             EnsureAccountIsNotSuspended::class,
             PrepareAuthenticatedSession::class,
+            LinkPendingOAuthIdentity::class,
         ]));
+
+        // The authenticator challenge is Fortify's controller, so its event is the seam. It fires
+        // once a code or recovery code is accepted, right before the challenged user is signed in.
+        Event::listen(ValidTwoFactorAuthenticationCodeProvided::class, function (ValidTwoFactorAuthenticationCodeProvided $event) {
+            $request = request();
+
+            if ($request->hasSession()) {
+                PendingOAuthLink::complete($request->session(), $event->user);
+            }
+        });
 
         RateLimiter::for('login', function (Request $request) {
             $email = mb_strtolower((string) $request->email);

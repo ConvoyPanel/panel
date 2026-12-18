@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Auth\AccountSuspension;
 use App\Actions\Auth\GeneratePasskeyAuthenticationOptionsAction;
+use App\Auth\AccountSuspension;
+use App\Auth\PendingOAuthLink;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Models\Passkey;
 use Illuminate\Http\Request;
@@ -53,6 +54,8 @@ class PasskeyLoginController
         auth()->login($user);
 
         $request->session()->regenerate();
+
+        PendingOAuthLink::complete($request->session(), $user);
 
         return response()->noContent();
     }

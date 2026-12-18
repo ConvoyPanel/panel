@@ -2,10 +2,14 @@
 
 namespace App\Services\Auth;
 
+use App\Auth\PendingOAuthLink;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
+use App\Exceptions\Http\Auth\OAuthAccountLinkRequiredException;
 use App\Exceptions\Http\Auth\OAuthAccountNotProvisionedException;
 use App\Exceptions\Http\Auth\OAuthIdentityAlreadyLinkedException;
 use App\Exceptions\Http\Auth\OAuthProviderNotEnabledException;
+use App\Facades\Audit;
 use App\Models\OAuthConnection;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -62,7 +66,9 @@ class OAuthAuthenticationService
      * Resolve the Convoy user a federated sign-in should authenticate as, applying the
      * configured link/registration policy:
      *   1. an existing connection for this provider identity wins outright;
-     *   2. otherwise, when enabled, link to an existing user by *verified* email;
+     *   2. otherwise, a *verified* email that matches an existing user links to it and signs in
+     *      when the provider's email addresses are trusted, and otherwise asks the user to sign
+     *      in to link it ({@see OAuthAccountLinkRequiredException});
      *   3. otherwise, when registration is enabled, provision a new non-admin user;
      *   4. otherwise refuse (the door is closed).
      */
@@ -79,11 +85,17 @@ class OAuthAuthenticationService
             return $user;
         }
 
-        if (config('oauth.link_by_verified_email') && $this->emailIsVerified($provider, $socialiteUser)) {
+        if ($this->emailIsVerified($provider, $socialiteUser)) {
             $user = User::query()->where('email', '=', mb_strtolower(trim((string) $socialiteUser->getEmail())))->first();
 
             if ($user instanceof User) {
-                $this->createConnection($user, $provider, $socialiteUser);
+                // The email proves the identity holds the address at the provider, not that it is
+                // the account's owner, so only a provider trusted with that question signs in on it.
+                if (! $this->trustsEmail($provider)) {
+                    throw new OAuthAccountLinkRequiredException($user);
+                }
+
+                $this->createConnection($user, $provider, $socialiteUser, 'trusted-email');
 
                 return $user;
             }
@@ -101,7 +113,7 @@ class OAuthAuthenticationService
      * "Connect" flow). Idempotent for the same user; conflicts if the identity is owned
      * by someone else.
      */
-    public function linkToUser(User $user, string $provider, SocialiteUser $socialiteUser): OAuthConnection
+    public function linkToUser(User $user, string $provider, SocialiteUser $socialiteUser, string $method = 'account'): OAuthConnection
     {
         $connection = $this->findConnection($provider, $socialiteUser);
 
@@ -115,7 +127,30 @@ class OAuthAuthenticationService
             return $connection;
         }
 
-        return $this->createConnection($user, $provider, $socialiteUser);
+        return $this->createConnection($user, $provider, $socialiteUser, $method);
+    }
+
+    /**
+     * Link the identity a sign-in was held for ({@see PendingOAuthLink}) once its
+     * account's owner has signed in. Nothing happens if the provider has been turned off since,
+     * or the identity has been linked to another account in the meantime.
+     */
+    public function linkAfterSignIn(User $user, string $provider, SocialiteUser $socialiteUser): void
+    {
+        if (! $this->isEnabled($provider)) {
+            return;
+        }
+
+        try {
+            $this->linkToUser($user, $provider, $socialiteUser, 'sign-in');
+        } catch (OAuthIdentityAlreadyLinkedException) {
+            // Linked elsewhere while this one waited; the sign-in itself stands.
+        }
+    }
+
+    private function trustsEmail(string $provider): bool
+    {
+        return (bool) config("oauth.providers.{$provider}.trust_email", false);
     }
 
     private function findConnection(string $provider, SocialiteUser $socialiteUser): ?OAuthConnection
@@ -126,15 +161,32 @@ class OAuthAuthenticationService
             ->first();
     }
 
-    private function createConnection(User $user, string $provider, SocialiteUser $socialiteUser): OAuthConnection
+    /**
+     * @param  string  $method  How the link came about, for the audit log: `account` (connected from
+     *                          the account page), `sign-in` (linked when the owner signed in),
+     *                          `trusted-email` (a trusted provider's email) or `registration`.
+     */
+    private function createConnection(User $user, string $provider, SocialiteUser $socialiteUser, string $method): OAuthConnection
     {
-        return $user->oauthConnections()->create([
+        $connection = $user->oauthConnections()->create([
             'provider' => $provider,
             'provider_id' => (string) $socialiteUser->getId(),
             'name' => $socialiteUser->getName(),
             'email' => $socialiteUser->getEmail(),
             'last_used_at' => now(),
         ]);
+
+        // A connection is a way into the account that skips its password, so it is recorded like
+        // a passkey or an API key. The actor is the account itself: on a sign-in nobody is
+        // authenticated yet when it's created.
+        Audit::record(
+            AuditEvent::ACCOUNT_OAUTH_CONNECTION_CREATED,
+            subject: $user,
+            properties: ['provider' => $provider, 'method' => $method],
+            actor: $user,
+        );
+
+        return $connection;
     }
 
     private function touchConnection(OAuthConnection $connection, SocialiteUser $socialiteUser): void
@@ -169,7 +221,7 @@ class OAuthAuthenticationService
             'email_verified_at' => now(),
         ])->save();
 
-        $this->createConnection($user, $provider, $socialiteUser);
+        $this->createConnection($user, $provider, $socialiteUser, 'registration');
 
         return $user;
     }

@@ -11,7 +11,6 @@ class OAuthSettingsData extends Data
 {
     public function __construct(
         public bool $registration,
-        public bool $linkByVerifiedEmail,
         // One property per provider rather than a list: a nested list comes back wrapped in
         // its own `data` key.
         public OAuthProviderSettingsData $google,
@@ -35,12 +34,12 @@ class OAuthSettingsData extends Data
             enabled: $settings->{"{$provider}_enabled"},
             clientId: $settings->{"{$provider}_client_id"},
             clientSecretSet: $settings->{"{$provider}_client_secret"} !== '',
+            trustEmail: $settings->{"{$provider}_trust_email"},
             callbackUrl: url((string) config("services.{$provider}.redirect", "/api/auth/oauth/{$provider}/callback")),
         );
 
         return new self(
             registration: $settings->registration,
-            linkByVerifiedEmail: $settings->link_by_verified_email,
             google: $provider('google'),
             github: $provider('github'),
             gitlab: $provider('gitlab'),
