@@ -11,10 +11,13 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 - **An admin with `users.manage`, such as the built-in Billing role, could make a Superadmin or take one over.** It
   could create a Superadmin, give an account a role wider than its own, and change a Superadmin's password, email or
-  second factor, then sign in as it. An admin without the Superadmin role now changes, suspends, deletes, invites or
-  signs in as an account only when it holds every permission the account's role has, and assigns only such roles. The
-  same goes for revoking an account's credentials and sessions. Superadmins and application tokens aren't limited.
-  The admin user pages hide the actions the API would refuse.
+  second factor, then sign in as it. An application token with `users:write` could do the same. An admin without the
+  Superadmin role now changes, suspends, deletes, invites or signs in as an account only when it holds every
+  permission the account's role has, and assigns only such roles. The same goes for revoking an account's credentials
+  and sessions. A token without full access is held to its abilities the same way: it holds a permission when it has
+  the ability for every path the permission covers, `write` for a manage permission. It can't assign the Superadmin
+  role or a role with `tokens.manage`, or act on a Superadmin, and it can't create or edit roles. Superadmins and
+  tokens with full access aren't limited. The admin user pages hide the actions the API would refuse.
 - **An invite signed in without the account's second factor.** For an account with an authenticator app or a
   passkey, accepting an invite now sets the password and then asks for the second factor, the way a password sign-in
   does. Adding a passkey through the invite is refused for such an account. A suspended account's invite is now

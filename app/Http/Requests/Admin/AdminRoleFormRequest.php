@@ -6,7 +6,9 @@ use App\Auth\IdentityConfirmation;
 use App\Enums\Admin\AdminPermission;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AdminRole;
+use App\Models\PersonalAccessToken;
 use App\Models\SystemActor;
+use App\Policies\UserPolicy;
 use Illuminate\Validation\Validator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -20,7 +22,9 @@ class AdminRoleFormRequest extends BaseApiRequest
      * `users.impersonate`) are each a path back to full control, so an operator who could mint a
      * role holding them could promote themselves in one step.
      *
-     * An application token passes for the same reason: minting one already takes `tokens.manage`.
+     * A request made with a token also needs one with full access (`*`). A scoped token with
+     * `admin-roles:write` could otherwise add permissions to a role whose holders it reaches, and
+     * so step past {@see UserPolicy}.
      */
     public function authorize(): bool
     {
@@ -28,6 +32,12 @@ class AdminRoleFormRequest extends BaseApiRequest
 
         if (! $actor instanceof SystemActor && ! $actor->is_root_admin) {
             throw new AccessDeniedHttpException('Only a full administrator can author roles.');
+        }
+
+        $token = $actor->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken && ! in_array('*', $token->abilities ?? [], true)) {
+            throw new AccessDeniedHttpException('Only a token with full access can author roles.');
         }
 
         // Adding a permission to a role people hold widens all of their access at once, so it

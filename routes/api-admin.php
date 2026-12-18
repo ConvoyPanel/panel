@@ -516,7 +516,8 @@ Route::resource('admin-roles', Admin\AdminRoleController::class)
 |
 | Every write on one account carries `can:administer,user`, so an admin can't change, suspend,
 | delete, invite or sign in as an account whose role reaches further than its own, or take its
-| credentials away. See App\Policies\UserPolicy. Reads stay open to `users.read`.
+| credentials away, and a token can't reach past its abilities. See App\Policies\UserPolicy.
+| Reads stay open to `users.read`.
 | tests/Feature/Admin/UserCeilingTest.php fails for a write route added here without it.
 |
 */

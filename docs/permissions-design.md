@@ -307,6 +307,12 @@ itself) and otherwise requires an account with an admin role. `EnforceAdminPermi
 after it and checks the derived permission. A `RouteAdminPermissionCoverageTest` asserts
 every route in `routes/api-admin.php` resolves to a catalog entry rather than to `*`.
 
+`App\Policies\UserPolicy` keeps an admin's reach over other accounts within its own role, and
+a token's within its abilities. `AdminPermissions::grantedByToken()` reads the catalog
+backwards for it: a token holds a permission when it has the ability for every segment the
+permission governs, `write` for anything but a read, so no scoped token holds `tokens.manage`.
+A token with full access counts as a full administrator.
+
 The frontend reads `adminPermissions` off `UserData` and hides admin nav sections the account
 cannot reach, so nothing in the sidebar leads to a 403.
 
@@ -328,9 +334,10 @@ account from costing anything.
 
 A built-in role's name and description are editable; its permissions are not, and it cannot be
 deleted, so an install always has something recognisable to fall back to. Authoring a role at all
-is restricted to a superadmin: `tokens.manage`, `settings.manage` and `users.impersonate` are each
-a path back to full control, so an operator who could mint a role holding one could promote
-themselves in a single step. Assigning an existing role needs only `users.manage`.
+is restricted to a superadmin, or a token with full access: `tokens.manage`, `settings.manage` and
+`users.impersonate` are each a path back to full control, so an operator who could mint a role
+holding one could promote themselves in a single step. Assigning an existing role needs only
+`users.manage`.
 
 A role that accounts still hold cannot be deleted; deleting it would silently strip admin access
 from everyone on it.

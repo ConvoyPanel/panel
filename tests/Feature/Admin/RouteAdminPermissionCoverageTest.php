@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
 use App\Support\Admin\AdminPermissions;
+use App\Support\Api\TokenAbilities;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -63,4 +65,24 @@ it('resolves the same permission under both prefixes', function () {
 it('requires an unrestricted role for a path outside the catalog', function () {
     expect(AdminPermissions::requiredFor(Request::create('/api/admin/something-new', 'GET')))
         ->toBeNull();
+});
+
+it('reads a token as holding a permission when it covers every segment the permission governs', function () {
+    $holds = fn (array $abilities, AdminPermission $permission) => AdminPermissions::grantedByToken($abilities, $permission);
+
+    expect(AdminPermissions::segmentsFor(AdminPermission::NODES_MANAGE))->toEqualCanonicalizing(['nodes', 'storages', 'clusters'])
+        ->and(AdminPermissions::segmentsFor(AdminPermission::OVERVIEW_READ))->toEqualCanonicalizing(['overview', 'version'])
+        ->and(AdminPermissions::segmentsFor(AdminPermission::USERS_IMPERSONATE))->toBe(['users'])
+        ->and($holds(['nodes:write'], AdminPermission::NODES_MANAGE))->toBeFalse()
+        ->and($holds(['nodes:write', 'storages:write', 'clusters:*'], AdminPermission::NODES_MANAGE))->toBeTrue()
+        // `write` covers `read`, as `manage` does.
+        ->and($holds(['nodes:write', 'storages:write', 'clusters:write'], AdminPermission::NODES_READ))->toBeTrue()
+        ->and($holds(['nodes:read', 'storages:read', 'clusters:read'], AdminPermission::NODES_MANAGE))->toBeFalse()
+        // The carve-outs are writes on the segment their route sits under.
+        ->and($holds(['servers:write'], AdminPermission::SERVERS_POWER))->toBeTrue()
+        ->and($holds(['servers:read'], AdminPermission::SERVERS_POWER))->toBeFalse()
+        ->and($holds(['users:write'], AdminPermission::USERS_IMPERSONATE))->toBeTrue()
+        // No token reaches /tokens, so no scoped token holds what governs it.
+        ->and($holds(array_map(fn (string $r) => "{$r}:*", TokenAbilities::RESOURCES), AdminPermission::TOKENS_MANAGE))->toBeFalse()
+        ->and($holds(['*'], AdminPermission::TOKENS_MANAGE))->toBeTrue();
 });

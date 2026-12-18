@@ -7,6 +7,8 @@ use App\Models\OAuthConnection;
 use App\Models\Passkey;
 use App\Models\SessionRecord;
 use App\Models\User;
+use App\Services\Api\CreateApplicationTokenService;
+use App\Support\Api\TokenAbilities;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -15,11 +17,12 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
- * A narrower admin's reach over other accounts stops at its own role (App\Policies\UserPolicy).
+ * A narrower admin's reach over other accounts stops at its own role, and a scoped token's at its
+ * abilities (App\Policies\UserPolicy).
  *
  * The shipped Billing role holds `users.manage`, and before the ceiling that was enough to make a
  * Superadmin, or to take one over through its password, its second factor, an invite or an SSO
- * link.
+ * link. A token with `users:write` could do the same.
  */
 beforeEach(function () {
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
@@ -63,7 +66,7 @@ function fortifiedRoot(): User
  *
  * @return list<array{0: string, 1: string}>
  */
-function writesOn(User $target): array
+function writesOn(User $target, string $prefix = 'api/admin'): array
 {
     $ids = [
         'apiKey' => $target->apiKeys()->value('id'),
@@ -74,7 +77,7 @@ function writesOn(User $target): array
     ];
 
     return collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), 'api/admin/users/{user}'))
+        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), "{$prefix}/users/{user}"))
         ->flatMap(fn (RoutingRoute $route) => collect($route->methods())
             ->reject(fn (string $method) => in_array($method, ['GET', 'HEAD'], true))
             ->map(fn (string $method) => [$method, '/'.preg_replace_callback(
@@ -330,15 +333,6 @@ describe('acting on an account', function () {
             ->and($root->fresh()->isSuspended())->toBeTrue();
     });
 
-    it('leaves an application token free to act on a Superadmin', function () {
-        $root = fortifiedRoot();
-        $token = admin()->createToken('integration', ApiKeyType::APPLICATION)->plainTextToken;
-
-        $this->withToken($token)->postJson("/api/application/users/{$root->id}/suspend")->assertOk();
-
-        expect($root->fresh()->isSuspended())->toBeTrue();
-    });
-
     it('404s a passkey addressed through another account', function () {
         // The URL names an account in reach; the passkey belongs to one that isn't.
         $root = fortifiedRoot();
@@ -384,5 +378,252 @@ describe('an invite issued by an admin in reach', function () {
         $this->actingAs($this->billing)->postJson("/api/admin/users/{$root->id}/invite")->assertForbidden();
 
         expect($root->invite()->exists())->toBeFalse();
+    });
+});
+
+/**
+ * An application token scoped to `$abilities`, owned by the panel the way the Tokens page mints one.
+ *
+ * @param  list<string>  $abilities
+ */
+function ceilingToken(array $abilities): string
+{
+    return app(CreateApplicationTokenService::class)->handle(admin(), 'integration', $abilities)->plainTextToken;
+}
+
+/** Every scoped ability there is. Short of `*`, so a refusal can only come from the ceiling. */
+function everyScopedAbility(): array
+{
+    return array_map(fn (string $resource) => "{$resource}:*", TokenAbilities::RESOURCES);
+}
+
+describe('an API token', function () {
+    it('can\'t make a Superadmin without full access, however it is asked', function (array $payload) {
+        $this->withToken(ceilingToken(['users:write']))
+            ->postJson('/api/application/users', [
+                'name' => 'Escalated',
+                'email' => 'escalated@example.test',
+                'password' => 'meandering copper thistle vault',
+                ...$payload,
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only a token with full access can assign the Superadmin role.');
+
+        $customer = User::factory()->create();
+
+        $this->withToken(ceilingToken(everyScopedAbility()))
+            ->patchJson("/api/application/users/{$customer->id}", [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                ...$payload,
+            ])
+            ->assertForbidden();
+
+        expect(User::query()->where('email', 'escalated@example.test')->exists())->toBeFalse()
+            ->and($customer->fresh()->isAdmin())->toBeFalse();
+    })->with([
+        'is_root_admin' => [['is_root_admin' => true]],
+        'admin_role_id' => [fn () => ['admin_role_id' => AdminRole::superadmin()->id]],
+    ]);
+
+    it('can\'t assign a role holding a permission its abilities don\'t cover', function () {
+        // Billing holds `users.manage`, which also governs /admin-roles, and reads beyond users.
+        $billing = AdminRole::query()->where('name', 'Billing')->sole();
+        $customer = User::factory()->create();
+
+        $this->withToken(ceilingToken(['users:write']))
+            ->patchJson("/api/application/users/{$customer->id}", [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'admin_role_id' => $billing->id,
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', "The {$billing->name} role has permissions this token doesn't, so it can't assign it.");
+
+        expect($customer->fresh()->isAdmin())->toBeFalse();
+    });
+
+    it('can\'t assign tokens.manage with any scoped ability, since no token reaches /tokens', function () {
+        $everythingButTokens = operator(array_values(array_filter(
+            AdminPermission::cases(),
+            fn (AdminPermission $permission) => $permission !== AdminPermission::TOKENS_MANAGE,
+        )))->adminRole;
+        $withTokens = operator([AdminPermission::TOKENS_MANAGE])->adminRole;
+        $token = ceilingToken(everyScopedAbility());
+
+        foreach ([$withTokens->id => 403, $everythingButTokens->id => 200] as $roleId => $status) {
+            $customer = User::factory()->create();
+
+            $this->withToken($token)
+                ->patchJson("/api/application/users/{$customer->id}", [
+                    'name' => $customer->name,
+                    'email' => $customer->email,
+                    'admin_role_id' => $roleId,
+                ])
+                ->assertStatus($status);
+        }
+    });
+
+    it('refuses every write on a Superadmin without full access', function () {
+        $root = fortifiedRoot();
+        $password = $root->password;
+        $token = ceilingToken(everyScopedAbility());
+
+        foreach (writesOn($root, 'api/application') as [$method, $uri]) {
+            $this->withToken($token)
+                ->json($method, $uri, [
+                    'name' => $root->name,
+                    'email' => 'taken-over@example.test',
+                    'password' => 'meandering copper thistle vault',
+                ])
+                ->assertForbidden()
+                ->assertJsonPath('message', 'Only a token with full access can manage this account.');
+        }
+
+        $root = $root->fresh();
+
+        expect($root->password)->toBe($password)
+            ->and($root->email)->not->toBe('taken-over@example.test')
+            ->and($root->isSuspended())->toBeFalse()
+            ->and($root->hasEnabledTwoFactorAuthentication())->toBeTrue()
+            ->and($root->passkeys()->count())->toBe(1)
+            ->and($root->invite()->exists())->toBeFalse();
+    });
+
+    it('assigns a role its abilities cover, and manages the role\'s holders', function () {
+        // `users.read` also governs /admin-roles, and `servers.read` every servers group.
+        $narrow = operator([AdminPermission::USERS_READ, AdminPermission::SERVERS_READ]);
+        $token = ceilingToken([
+            'users:write', 'admin-roles:read',
+            'servers:read', 'server-presets:read', 'backups:read', 'backup-policies:read',
+        ]);
+        $customer = User::factory()->create();
+
+        $this->withToken($token)
+            ->patchJson("/api/application/users/{$customer->id}", [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'admin_role_id' => $narrow->admin_role_id,
+            ])
+            ->assertOk();
+
+        $this->withToken($token)
+            ->postJson('/api/application/users', [
+                'name' => 'Colleague',
+                'email' => 'colleague@example.test',
+                'password' => 'meandering copper thistle vault',
+                'admin_role_id' => $narrow->admin_role_id,
+            ])
+            ->assertSuccessful();
+
+        $this->withToken($token)
+            ->patchJson("/api/application/users/{$narrow->id}", [
+                'name' => $narrow->name,
+                'email' => $narrow->email,
+                'password' => 'meandering copper thistle vault',
+            ])
+            ->assertOk();
+        $this->withToken($token)->postJson("/api/application/users/{$narrow->id}/invite")->assertOk();
+        $this->withToken($token)->postJson("/api/application/users/{$narrow->id}/generate-sso-token")->assertSuccessful();
+        $this->withToken($token)->postJson("/api/application/users/{$narrow->id}/suspend")->assertOk();
+
+        expect($customer->fresh()->admin_role_id)->toBe($narrow->admin_role_id)
+            ->and(User::query()->where('email', 'colleague@example.test')->sole()->admin_role_id)->toBe($narrow->admin_role_id)
+            ->and(Hash::check('meandering copper thistle vault', $narrow->fresh()->password))->toBeTrue()
+            ->and($narrow->fresh()->isSuspended())->toBeTrue();
+    });
+
+    it('refuses an account whose role has a permission its abilities don\'t cover', function () {
+        $network = operator([AdminPermission::USERS_READ, AdminPermission::NODES_READ]);
+        $token = ceilingToken(['users:write', 'admin-roles:read']);
+
+        $this->withToken($token)
+            ->patchJson("/api/application/users/{$network->id}", [
+                'name' => $network->name,
+                'email' => $network->email,
+                'password' => 'meandering copper thistle vault',
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', "This account's role has permissions this token doesn't, so it can't manage it.");
+
+        $this->withToken($token)->postJson("/api/application/users/{$network->id}/generate-sso-token")->assertForbidden();
+        $this->withToken($token)->deleteJson("/api/application/users/{$network->id}")->assertForbidden();
+
+        expect(Hash::check('password', $network->fresh()->password))->toBeTrue();
+    });
+
+    it('can\'t author a role without full access', function () {
+        // Otherwise it could widen a role whose holders it reaches, after taking one of them over.
+        $role = operator([AdminPermission::USERS_READ])->adminRole;
+        $token = ceilingToken(['users:write', 'admin-roles:write']);
+
+        $this->withToken($token)
+            ->postJson('/api/application/admin-roles', [
+                'name' => 'Everything',
+                'description' => null,
+                'permissions' => AdminPermission::values(),
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only a token with full access can author roles.');
+
+        $this->withToken($token)
+            ->putJson("/api/application/admin-roles/{$role->uuid}", [
+                'name' => $role->name,
+                'description' => null,
+                'permissions' => AdminPermission::values(),
+            ])
+            ->assertForbidden();
+
+        expect($role->fresh()->permissions)->toBe([AdminPermission::USERS_READ->value]);
+    });
+
+    it('holds a Superadmin\'s own token to its abilities too', function () {
+        $token = admin()->createToken('integration', ApiKeyType::APPLICATION, ['users:write'])->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson('/api/application/users', [
+                'name' => 'Escalated',
+                'email' => 'escalated@example.test',
+                'is_root_admin' => true,
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only a token with full access can assign the Superadmin role.');
+    });
+
+    it('leaves a token with full access free to make and act on a Superadmin', function () {
+        $root = fortifiedRoot();
+        $customer = User::factory()->create();
+        $token = ceilingToken(['*']);
+
+        $this->withToken($token)
+            ->postJson('/api/application/users', [
+                'name' => 'Another root',
+                'email' => 'another-root@example.test',
+                'is_root_admin' => true,
+            ])
+            ->assertSuccessful();
+        $this->withToken($token)
+            ->patchJson("/api/application/users/{$customer->id}", [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'admin_role_id' => AdminRole::superadmin()->id,
+            ])
+            ->assertOk();
+        $this->withToken($token)
+            ->patchJson("/api/application/users/{$root->id}", [
+                'name' => $root->name,
+                'email' => $root->email,
+                'password' => 'meandering copper thistle vault',
+            ])
+            ->assertOk();
+        $this->withToken($token)->deleteJson("/api/application/users/{$root->id}/two-factor")->assertNoContent();
+        $this->withToken($token)->postJson("/api/application/users/{$root->id}/invite")->assertOk();
+        $this->withToken($token)->postJson("/api/application/users/{$root->id}/generate-sso-token")->assertSuccessful();
+        $this->withToken($token)->postJson("/api/application/users/{$root->id}/suspend")->assertOk();
+
+        expect(User::query()->where('email', 'another-root@example.test')->sole()->is_root_admin)->toBeTrue()
+            ->and($customer->fresh()->is_root_admin)->toBeTrue()
+            ->and($root->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse()
+            ->and($root->fresh()->isSuspended())->toBeTrue();
     });
 });

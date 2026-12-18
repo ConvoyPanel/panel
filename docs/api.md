@@ -65,6 +65,12 @@ A token can be limited to some resources, each with `read` or `write`: `servers:
 or `*` for everything. `write` includes `read`. The resource is the first part of the path after the API's base path,
 so `servers:write` covers `/api/application/servers/{server}/backups`.
 
+An application token without full access can give out an admin role, or change, suspend, delete, invite or sign in
+as an account that holds one, only when its abilities cover everything the role can do. For each permission in the
+role, it needs `write` on every resource the permission covers, or `read` for a read permission: `nodes.manage` takes
+`nodes:write`, `storages:write` and `clusters:write`. Only a token with full access can make a Superadmin, act on a
+Superadmin's account, give out a role with `tokens.manage`, or create and edit roles.
+
 A personal access token's only resource is `servers`. Any personal access token can call `GET /api/client/user`, to
 look up who it belongs to.
 

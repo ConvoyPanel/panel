@@ -39,7 +39,8 @@ trait ResolvesAdminRole
      * on a live cookie alone.
      *
      * The first is {@see UserPolicy::assignRole()}: a narrower admin assigns only a role whose
-     * permissions it holds, and never the Superadmin role.
+     * permissions it holds, and never the Superadmin role. A token without full access is held
+     * to its abilities the same way.
      *
      * The second is because every role opens the admin area, so giving one out, or swapping one
      * for another, gets the same gate as minting a token or rebuilding a server. Taking a role

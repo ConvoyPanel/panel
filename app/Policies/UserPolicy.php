@@ -2,10 +2,14 @@
 
 namespace App\Policies;
 
+use App\Enums\Admin\AdminPermission;
 use App\Http\Requests\Admin\AdminRoleFormRequest;
 use App\Models\AdminRole;
+use App\Models\PersonalAccessToken;
 use App\Models\SystemActor;
 use App\Models\User;
+use App\Support\Admin\AdminPermissions;
+use Closure;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -20,9 +24,13 @@ use Illuminate\Auth\Access\Response;
  * So a narrower admin reaches an account only when every permission the account's role grants is
  * one the admin holds too, and hands out only a role it could reach the same way. The Superadmin
  * role is never within that reach, since it also answers for permissions a later release adds.
+ * A full administrator has no ceiling.
  *
- * A full administrator has no ceiling, and neither does an application token: minting one already
- * takes `tokens.manage`, and integrations create admins through it.
+ * A request made with an API token is also held to the token's abilities. A token holds a
+ * permission when its abilities cover every path segment the permission governs
+ * ({@see AdminPermissions::grantedByToken()}), and it reaches an account or a role the same way a
+ * role does. A token with full access (`*`) is the token's full administrator. An application
+ * token has no role of its own, so its abilities are its only ceiling.
  *
  * Reads aren't covered. Seeing an account isn't a way into it.
  */
@@ -35,16 +43,28 @@ class UserPolicy
      */
     public function administer(User|SystemActor $actor, User $target): Response
     {
-        if ($this->unrestricted($actor)) {
+        if (! $target->isAdmin()) {
             return Response::allow();
         }
 
-        if ($target->is_root_admin) {
-            return Response::deny('Only a full administrator can manage this account.');
+        if (! $this->fullAdministrator($actor)) {
+            if ($target->is_root_admin) {
+                return Response::deny('Only a full administrator can manage this account.');
+            }
+
+            if (! $this->reaches($actor->hasAdminPermission(...), $target->adminRole)) {
+                return Response::deny("This account's role has permissions yours doesn't, so you can't manage it.");
+            }
         }
 
-        if ($target->isAdmin() && ! $this->reaches($actor, $target->adminRole)) {
-            return Response::deny("This account's role has permissions yours doesn't, so you can't manage it.");
+        if (($abilities = $this->scopedAbilities($actor)) !== null) {
+            if ($target->is_root_admin) {
+                return Response::deny('Only a token with full access can manage this account.');
+            }
+
+            if (! $this->reaches($this->heldByToken($abilities), $target->adminRole)) {
+                return Response::deny("This account's role has permissions this token doesn't, so it can't manage it.");
+            }
         }
 
         return Response::allow();
@@ -58,28 +78,75 @@ class UserPolicy
      */
     public function assignRole(User|SystemActor $actor, AdminRole $role): Response
     {
-        if ($this->unrestricted($actor)) {
-            return Response::allow();
+        if (! $this->fullAdministrator($actor)) {
+            if ($role->is_superadmin) {
+                return Response::deny("Only a full administrator can assign the {$role->name} role.");
+            }
+
+            if (! $this->reaches($actor->hasAdminPermission(...), $role)) {
+                return Response::deny("The {$role->name} role has permissions yours doesn't, so you can't assign it.");
+            }
         }
 
-        if ($role->is_superadmin) {
-            return Response::deny("Only a full administrator can assign the {$role->name} role.");
-        }
+        if (($abilities = $this->scopedAbilities($actor)) !== null) {
+            if ($role->is_superadmin) {
+                return Response::deny("Only a token with full access can assign the {$role->name} role.");
+            }
 
-        if (! $this->reaches($actor, $role)) {
-            return Response::deny("The {$role->name} role has permissions yours doesn't, so you can't assign it.");
+            if (! $this->reaches($this->heldByToken($abilities), $role)) {
+                return Response::deny("The {$role->name} role has permissions this token doesn't, so it can't assign it.");
+            }
         }
 
         return Response::allow();
     }
 
-    private function unrestricted(User|SystemActor $actor): bool
+    /**
+     * Whether `$actor`'s role sets no ceiling. The system actor has no role, so an application
+     * token's ceiling is its abilities alone.
+     *
+     * @phpstan-assert-if-false User $actor
+     */
+    private function fullAdministrator(User|SystemActor $actor): bool
     {
         return $actor instanceof SystemActor || $actor->is_root_admin;
     }
 
-    /** Whether `$actor` holds every permission `$role` grants, `manage` covering `read`. */
-    private function reaches(User $actor, ?AdminRole $role): bool
+    /**
+     * The abilities of the token the request came with, or null when it came with none, as a web
+     * session does, or with one that has full access.
+     *
+     * @return list<string>|null
+     */
+    private function scopedAbilities(User|SystemActor $actor): ?array
+    {
+        $token = $actor->currentAccessToken();
+
+        if (! $token instanceof PersonalAccessToken) {
+            return null;
+        }
+
+        $abilities = $token->abilities ?? [];
+
+        return in_array('*', $abilities, true) ? null : $abilities;
+    }
+
+    /**
+     * @param  list<string>  $abilities
+     * @return Closure(AdminPermission): bool
+     */
+    private function heldByToken(array $abilities): Closure
+    {
+        return fn (AdminPermission $permission) => AdminPermissions::grantedByToken($abilities, $permission);
+    }
+
+    /**
+     * Whether `$holds` answers yes for every permission `$role` grants. A role's `manage` covers
+     * `read`, and so does a token's `write`.
+     *
+     * @param  Closure(AdminPermission): bool  $holds
+     */
+    private function reaches(Closure $holds, ?AdminRole $role): bool
     {
         if ($role === null) {
             return true;
@@ -90,7 +157,7 @@ class UserPolicy
         }
 
         foreach ($role->grantedPermissions() as $permission) {
-            if (! $actor->hasAdminPermission($permission)) {
+            if (! $holds($permission)) {
                 return false;
             }
         }

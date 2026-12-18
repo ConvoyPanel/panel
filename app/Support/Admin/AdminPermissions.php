@@ -4,6 +4,7 @@ namespace App\Support\Admin;
 
 use App\Enums\Admin\AdminPermission;
 use App\Support\Api\ScopedTokenAbilities;
+use App\Support\Api\TokenAbilities;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -89,10 +90,65 @@ final class AdminPermissions
             return null;
         }
 
-        $action = in_array($request->method(), ['GET', 'HEAD'], true) ? 'read' : 'manage';
+        return self::resolve($resource, in_array($request->method(), ['GET', 'HEAD'], true) ? 'read' : 'manage');
+    }
 
-        // A resource that has only one of the two actions answers for both: `tokens` has no read,
-        // and `overview` no manage.
+    /**
+     * The first path segments `$permission` governs, the inverse of {@see self::requiredFor()}:
+     * every segment whose reads or writes require it, and the segment of each override that
+     * names it.
+     *
+     * @return list<string>
+     */
+    public static function segmentsFor(AdminPermission $permission): array
+    {
+        $segments = array_keys(array_filter(
+            self::RESOURCES,
+            fn (string $resource) => in_array($permission, [self::resolve($resource, 'read'), self::resolve($resource, 'manage')], true),
+        ));
+
+        foreach (self::OVERRIDES as $pattern => $overridden) {
+            if ($overridden === $permission) {
+                $segments[] = Str::of($pattern)->after(' ')->before('/')->toString();
+            }
+        }
+
+        return array_values(array_unique($segments));
+    }
+
+    /**
+     * Whether a token with `$abilities` reaches everything `$permission` does.
+     *
+     * The token needs the ability for every segment the permission governs: `read` for a `read`
+     * permission and `write` for any other. `write` implying `read` then gives `manage` covering
+     * `read`, as it does for a role. A segment outside {@see TokenAbilities::RESOURCES} takes `*`,
+     * as a request to it does, so no scoped token holds `tokens.manage`.
+     *
+     * @param  list<string>  $abilities
+     */
+    public static function grantedByToken(array $abilities, AdminPermission $permission): bool
+    {
+        $segments = self::segmentsFor($permission);
+        $action = str_ends_with($permission->value, '.read') ? 'read' : 'write';
+
+        foreach ($segments as $segment) {
+            $required = in_array($segment, TokenAbilities::RESOURCES, true) ? "{$segment}:{$action}" : '*';
+
+            if (! TokenAbilities::grants($abilities, $required)) {
+                return false;
+            }
+        }
+
+        // A permission no route requires is checked somewhere this can't see.
+        return $segments !== [];
+    }
+
+    /**
+     * A resource that has only one of the two actions answers for both: `tokens` has no read, and
+     * `overview` no manage.
+     */
+    private static function resolve(string $resource, string $action): ?AdminPermission
+    {
         return AdminPermission::tryFrom("{$resource}.{$action}")
             ?? AdminPermission::tryFrom("{$resource}.manage")
             ?? AdminPermission::tryFrom("{$resource}.read");
