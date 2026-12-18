@@ -1,4 +1,4 @@
-FROM php:8.5.13-bookworm
+FROM php:8.5.14-bookworm
 
 ARG PHP_XDEBUG
 ARG PHP_XDEBUG_MODE='debug'
