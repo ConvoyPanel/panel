@@ -194,6 +194,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Security
 
+- **Server firewalls did nothing on a default Proxmox install, and the panel didn't say so.** Proxmox enforces no
+  guest firewall rule, policy or address filter while the datacenter firewall is off, as it is after install. The
+  panel now checks every 15 minutes, and a node whose firewall is off gets a notice on its page and an entry in Needs
+  attention. Turning it on is the admin's decision: Review lists what changes, and Turn on gives servers without a
+  firewall policy the Accept policy their page shows, sets host firewalls nobody has configured off so SSH, the web
+  interface and Anchor stay reachable, and then turns the datacenter firewall on. A customer's Firewall page says when
+  its rules aren't enforced.
+- **A server without a firewall policy was shown as accepting inbound traffic.** Proxmox's default inbound policy for
+  a guest is DROP, so turning the datacenter firewall on cut off every server whose owner had never saved a policy,
+  while its page said Accepted. New servers get an explicit Accept policy in both directions, and a missing policy is
+  shown as Proxmox applies it.
 - **Laravel 13.48, Guzzle 7.19.1 and Symfony 8.2.2.** They close the 42 advisories `composer audit` reported for
   alpha.3: 6 in Laravel, 2 in Guzzle and 34 in seven Symfony components, from Symfony's 16 December security release.
   The high-rated Guzzle one only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.

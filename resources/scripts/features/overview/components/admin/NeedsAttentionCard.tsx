@@ -8,6 +8,7 @@ import {
     IconDisc,
     IconNetwork,
     IconServer2,
+    IconShieldOff,
     IconUserPlus,
 } from '@tabler/icons-react'
 import { Link, type LinkProps } from '@tanstack/react-router'
@@ -150,6 +151,25 @@ const deriveAttention = (
             action: { label: 'View', link: { to: '/admin/backup-policies' } },
         })
     }
+
+    nodes
+        .filter(node => node.firewallEnforced === false)
+        .forEach(node => {
+            items.push({
+                id: `node-firewall-${node.id}`,
+                tone: 'warning',
+                icon: IconShieldOff,
+                title: `Firewall not enforced on ${node.displayName}`,
+                detail: "Server firewall rules don't apply until you turn it on.",
+                action: {
+                    label: 'Review',
+                    link: {
+                        to: '/admin/nodes/$nodeId',
+                        params: { nodeId: String(node.id) },
+                    } as LinkProps,
+                },
+            })
+        })
 
     nodes
         .filter(node => node.memory.percent >= 90)

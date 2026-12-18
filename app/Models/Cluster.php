@@ -24,6 +24,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?CarbonImmutable $flagged_at
  * @property ?ClusterFlagReason $flag_reason
  * @property ?array<string, mixed> $flag_properties
+ * @property ?bool $firewall_enforced
+ * @property ?CarbonImmutable $firewall_checked_at
+ * @property ?CarbonImmutable $firewall_enabling_at
+ * @property ?string $firewall_error
  */
 class Cluster extends Model
 {
@@ -38,6 +42,9 @@ class Cluster extends Model
             'flagged_at' => 'immutable_datetime',
             'flag_reason' => ClusterFlagReason::class,
             'flag_properties' => 'array',
+            'firewall_enforced' => 'boolean',
+            'firewall_checked_at' => 'immutable_datetime',
+            'firewall_enabling_at' => 'immutable_datetime',
         ];
     }
 

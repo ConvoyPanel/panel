@@ -420,6 +420,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: "confirmed a cluster's members",
         detail: defaultDetail,
     },
+    'admin.cluster.firewall-approved': {
+        verb: 'turned on the Proxmox firewall',
+        detail: defaultDetail,
+    },
     'admin.node.storage-backup-order-updated': {
         verb: 'reordered backup storage',
         detail: () => null,

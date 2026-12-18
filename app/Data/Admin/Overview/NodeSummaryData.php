@@ -17,5 +17,7 @@ class NodeSummaryData extends Data
         public NodeStatus $status,
         public ResourceAllocationData $memory,
         public ?NodeResourceSnapshotData $resources,
+        /** Whether Proxmox enforces guest firewalls on this node. Null until checked. */
+        public ?bool $firewallEnforced = null,
     ) {}
 }

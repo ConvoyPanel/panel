@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Controllers\Controller;
+use App\Jobs\Node\EnableClusterFirewallJob;
 use App\Models\Cluster;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ClusterController extends Controller
 {
@@ -34,6 +36,35 @@ class ClusterController extends Controller
             AuditEvent::ADMIN_CLUSTER_UNFLAGGED,
             subject: $cluster,
             properties: ['name' => $cluster->name],
+        );
+
+        return response()->noContent();
+    }
+
+    /**
+     * Turns on Proxmox's datacenter firewall for this scope, which Convoy
+     * never does by itself: it changes every member's firewall and every
+     * server's policies (see ClusterFirewallService::enable()). Runs as a job,
+     * and the node page shows it running and why it failed, if it does.
+     */
+    public function enableFirewall(Cluster $cluster)
+    {
+        if ($cluster->firewall_enforced === true) {
+            throw new ConflictHttpException('The firewall is already on.');
+        }
+
+        if ($cluster->firewall_enabling_at !== null && $cluster->firewall_enabling_at->gt(now()->subMinutes(20))) {
+            throw new ConflictHttpException('The firewall is already being turned on.');
+        }
+
+        $cluster->forceFill(['firewall_enabling_at' => now(), 'firewall_error' => null])->save();
+
+        EnableClusterFirewallJob::dispatch($cluster->id);
+
+        Audit::record(
+            AuditEvent::ADMIN_CLUSTER_FIREWALL_APPROVED,
+            subject: $cluster,
+            properties: ['name' => $cluster->name, 'nodes' => $cluster->nodes()->pluck('display_name')->all()],
         );
 
         return response()->noContent();

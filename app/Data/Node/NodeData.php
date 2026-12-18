@@ -46,6 +46,15 @@ class NodeData extends Data
         public ?ClusterFlagReason $clusterFlagReason,
         /** @var array<string, mixed>|null */
         public ?array $clusterFlagProperties,
+        /**
+         * Whether Proxmox enforces guest firewalls in this node's cluster (the
+         * datacenter firewall is on). Null until Convoy has checked.
+         */
+        public ?bool $clusterFirewallEnforced,
+        /** Set while an admin's request to turn the firewall on runs. */
+        public ?string $clusterFirewallEnablingAt,
+        /** Why the last request to turn the firewall on failed. */
+        public ?string $clusterFirewallError,
         public bool $shouldVerifyTls,
         /** SHA-256 of the cluster CA the panel trusts for this node, as Proxmox writes it. */
         public ?string $clusterCaFingerprint,
@@ -124,6 +133,9 @@ class NodeData extends Data
             clusterFlaggedAt: $node->cluster?->flagged_at?->toIso8601String(),
             clusterFlagReason: $node->cluster?->flag_reason,
             clusterFlagProperties: $node->cluster?->flag_properties,
+            clusterFirewallEnforced: $node->cluster?->firewall_enforced,
+            clusterFirewallEnablingAt: $node->cluster?->firewall_enabling_at?->toIso8601String(),
+            clusterFirewallError: $node->cluster?->firewall_error,
             shouldVerifyTls: $node->should_verify_tls,
             clusterCaFingerprint: ClusterCaService::fingerprint($node->tls_ca),
             pendingClusterCaFingerprint: ClusterCaService::fingerprint($node->pending_tls_ca),

@@ -59,6 +59,23 @@ class ProxmoxFirewallClient extends ProxmoxClient
     }
 
     /**
+     * The options that are set, by Proxmox's names. Proxmox leaves out what it
+     * has no value for, so a missing key means its default applies.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RequestException
+     */
+    public function getConfiguredOptions(): array
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/qemu/{server}/firewall/options')
+            ->json();
+
+        return $this->getDataList($response);
+    }
+
+    /**
      * Rules in evaluation order. The index is the rule's identity in every
      * other call here, and it renumbers on any insert, delete, or move -- so
      * nothing may be cached against it.

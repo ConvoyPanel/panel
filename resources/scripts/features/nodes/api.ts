@@ -277,6 +277,23 @@ export const useApproveClusterCa = () =>
             queryClient.invalidateQueries({ queryKey: nodeQueries.all() }),
     })
 
+const enableClusterFirewallRoute =
+    ClusterController.enableFirewall[
+        '/api/admin/clusters/{cluster}/firewall/enable'
+    ]
+
+/**
+ * Turns on Proxmox's datacenter firewall for a node's cluster, after the
+ * admin approved what it changes. It runs as a job; the node shows it running.
+ */
+export const useEnableClusterFirewall = () =>
+    useMutation({
+        mutationFn: (clusterId: number) =>
+            apiFetch(enableClusterFirewallRoute(clusterId)),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: nodeQueries.all() }),
+    })
+
 const unflagClusterRoute =
     ClusterController.unflag['/api/admin/clusters/{cluster}/unflag']
 

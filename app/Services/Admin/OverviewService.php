@@ -150,7 +150,8 @@ class OverviewService
     private function loadNodes(): Collection
     {
         return Node::query()
-            ->select(['id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at'])
+            ->select(['id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at', 'cluster_id'])
+            ->with('cluster:id,firewall_enforced')
             ->withCount('servers')
             ->orderBy('display_name')
             ->get();
@@ -321,6 +322,7 @@ class OverviewService
             status: $node->currentStatus(),
             memory: $this->allocation($allocated, (int) $node->memory),
             resources: $this->resourceSnapshots->for($node),
+            firewallEnforced: $node->cluster?->firewall_enforced,
         );
     }
 

@@ -23,6 +23,7 @@ import { getApiErrorMessage } from '@/utils/http.ts'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Card, CardContent } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -281,6 +282,16 @@ const FirewallLedger = ({ uuid }: Props) => {
 
     return (
         <>
+            {options?.isEnforced === false && (
+                <Alert variant={'warning'}>
+                    <AlertTitle>Firewall not enforced</AlertTitle>
+                    <AlertDescription>
+                        These rules and policies don't apply until your provider
+                        turns on the firewall for this server's node.
+                    </AlertDescription>
+                </Alert>
+            )}
+
             {/* divide-y draws the seam between the two chains, so the dialog
                 stays outside the card rather than counting as a third one. */}
             <Card>

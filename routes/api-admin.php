@@ -62,6 +62,7 @@ Route::get('/storages/{storage}/consumers', Admin\StorageConsumerController::cla
 Route::delete('/backups/{backup}', [Admin\StorageBackupController::class, 'destroy']);
 
 Route::post('/clusters/{cluster}/unflag', [Admin\ClusterController::class, 'unflag']);
+Route::post('/clusters/{cluster}/firewall/enable', [Admin\ClusterController::class, 'enableFirewall']);
 
 Route::prefix('/nodes')->group(function () {
     Route::get('/', [Admin\Nodes\NodeController::class, 'index']);

@@ -168,6 +168,8 @@ enum AuditEvent: string
     case ADMIN_NODE_CLUSTER_CA_APPROVED = 'admin.node.cluster-ca-approved';
     // The operator cleared the cluster identity tripwire (see ClusterIdentityService).
     case ADMIN_CLUSTER_UNFLAGGED = 'admin.cluster.unflagged';
+    // The operator approved turning on Proxmox's datacenter firewall (see ClusterFirewallService).
+    case ADMIN_CLUSTER_FIREWALL_APPROVED = 'admin.cluster.firewall-approved';
     // Retired: locations were replaced by node tags. See self::isRetired().
     case ADMIN_LOCATION_CREATED = 'admin.location.created';
     case ADMIN_LOCATION_UPDATED = 'admin.location.updated';
@@ -321,6 +323,8 @@ enum AuditEvent: string
             self::ADMIN_NODE_CLUSTER_CA_UPDATED,
             self::ADMIN_NODE_CLUSTER_CA_HELD,
             self::ADMIN_NODE_CLUSTER_CA_APPROVED,
+            // Whether tenant firewalls are enforced at all.
+            self::ADMIN_CLUSTER_FIREWALL_APPROVED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_CREATED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_REVOKED,
             self::ADMIN_ANCHOR_ENROLLMENT_KEY_DELETED,

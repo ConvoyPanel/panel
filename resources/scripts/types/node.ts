@@ -55,6 +55,15 @@ export interface Node {
     clusterFlaggedAt: string | null
     clusterFlagReason: App.Enums.Cluster.ClusterFlagReason | null
     clusterFlagProperties: Record<string, unknown> | null
+    /**
+     * Whether Proxmox enforces guest firewalls in this node's cluster: the
+     * datacenter firewall is on. Null until the panel has checked.
+     */
+    clusterFirewallEnforced: boolean | null
+    /** Set while an admin's request to turn the firewall on runs. */
+    clusterFirewallEnablingAt: string | null
+    /** Why the last request to turn the firewall on failed. */
+    clusterFirewallError: string | null
     status: App.Enums.Node.NodeStatus
     /** Why it is unreachable. Only sent alongside an `unreachable` status. */
     statusCode: App.Enums.Node.ConnectionErrorCode | null

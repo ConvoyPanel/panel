@@ -50,6 +50,34 @@ class ServerFirewallService
     }
 
     /**
+     * Writes the inbound and outbound policies a server's firewall page shows
+     * when it has none: ACCEPT. Proxmox's own default inbound policy for a
+     * guest is DROP, so a guest left without one loses all inbound traffic the
+     * moment the datacenter firewall is turned on.
+     *
+     * Only missing policies are written, so a policy the user chose stays.
+     *
+     * @throws RequestException
+     */
+    public function seedDefaultPolicies(Server $server): void
+    {
+        $this->firewallClient->setServer($server);
+
+        $options = $this->firewallClient->getConfiguredOptions();
+        $payload = [];
+
+        foreach (['policy_in', 'policy_out'] as $key) {
+            if (blank($options[$key] ?? null)) {
+                $payload[$key] = FirewallPolicy::Accept->value;
+            }
+        }
+
+        if ($payload !== []) {
+            $this->firewallClient->updateOptions($payload);
+        }
+    }
+
+    /**
      * @return Collection<int, FirewallRuleData>
      *
      * @throws RequestException
@@ -179,7 +207,13 @@ class ServerFirewallService
      */
     public function getOptions(Server $server): FirewallOptionsData
     {
-        return $this->firewallClient->setServer($server)->getOptions();
+        $options = $this->firewallClient->setServer($server)->getOptions();
+
+        // Whether anything on this page applies at all: Proxmox enforces guest
+        // firewalls only while the datacenter firewall is on.
+        $options->isEnforced = $server->node?->cluster?->firewall_enforced;
+
+        return $options;
     }
 
     /**

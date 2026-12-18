@@ -7,6 +7,7 @@ import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotice.tsx'
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
+import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.ts'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
@@ -462,6 +463,8 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
             {node?.pendingClusterCaFingerprint && (
                 <ClusterCaNotice node={node} />
             )}
+
+            {node && <FirewallNotice node={node} />}
 
             <div
                 className={

@@ -15,6 +15,7 @@ readonly class VmSyncService
         private CloudinitService $cloudinitService,
         private ServerNetworkService $networkService,
         private ProxmoxConfigClient $configClient,
+        private ServerFirewallService $firewallService,
     ) {}
 
     /**
@@ -48,6 +49,10 @@ readonly class VmSyncService
         $onProgress();
 
         $this->networkService->syncSettings($server);
+
+        if ($freshGuest) {
+            $this->firewallService->seedDefaultPolicies($server);
+        }
         $onProgress();
     }
 

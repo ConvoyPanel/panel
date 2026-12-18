@@ -8,6 +8,7 @@ use App\Console\Commands\Maintenance\PruneDeploymentsCommand;
 use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
+use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
 use App\Console\Commands\Node\SyncPortForwardsCommand;
 use App\Console\Commands\Server\ResetUsagesCommand;
@@ -71,6 +72,10 @@ if (config('audit.prune_days')) {
 // unreachable node burns the whole connect timeout rather than failing fast.
 // `withoutOverlapping` so a fleet that is slow to answer never piles passes up.
 Schedule::command(PollNodeStatusesCommand::class)->everyMinute()->withoutOverlapping(5);
+
+// Whether each scope's datacenter firewall is on, for the notice that asks an admin to turn it on.
+// It changes only when someone changes it, so a quarter-hour is soon enough.
+Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->withoutOverlapping(10);
 
 // Anchors normally push heartbeats, so this only picks up the ones that have gone
 // quiet -- an Anchor that cannot reach the panel but is reachable *from* it would

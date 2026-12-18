@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Cluster;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
@@ -323,11 +324,27 @@ describe('options', function () {
             "/api/client/servers/{$server->uuid}/firewall/options",
         )
             ->assertOk()
-            // Absent means ACCEPT, not null -- the firewall really is accepting.
-            ->assertJsonPath('data.inboundPolicy', 'ACCEPT')
+            // Absent is Proxmox's default for a guest: DROP inbound, ACCEPT outbound.
+            ->assertJsonPath('data.inboundPolicy', 'DROP')
             ->assertJsonPath('data.outboundPolicy', 'ACCEPT')
             ->assertJsonPath('data.inboundLogLevel', 'nolog')
             ->assertJsonPath('data.hasIpFilter', false);
+    });
+
+    it('says whether the node enforces the firewall', function () {
+        fakeFirewallHttp();
+
+        [$user, $_, $server] = createServerModel();
+
+        $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/firewall/options")
+            ->assertOk()
+            ->assertJsonPath('data.isEnforced', null);
+
+        $cluster = Cluster::factory()->standalone()->create(['firewall_enforced' => false]);
+        $server->node->forceFill(['cluster_id' => $cluster->id])->save();
+
+        $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/firewall/options")
+            ->assertJsonPath('data.isEnforced', false);
     });
 
     it('never writes the Convoy-managed options', function () {
