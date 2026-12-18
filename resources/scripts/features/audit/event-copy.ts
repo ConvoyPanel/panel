@@ -481,6 +481,18 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'enrolled a node with an Anchor key',
         detail: p => pick(p, 'hostname', 'name'),
     },
+    'admin.anchor.panel-key-rotated': {
+        verb: 'started a panel key rotation',
+        detail: p => pick(p, 'fingerprint'),
+    },
+    'admin.anchor.panel-key-retired': {
+        verb: 'retired the old panel key',
+        detail: p => pick(p, 'fingerprint'),
+    },
+    'admin.anchor.panel-key-replaced': {
+        verb: 'replaced the panel key',
+        detail: p => pick(p, 'fingerprint'),
+    },
     'admin.anchor.approved': {
         verb: 'approved an Anchor',
         detail: p => pick(p, 'hostname', 'name'),

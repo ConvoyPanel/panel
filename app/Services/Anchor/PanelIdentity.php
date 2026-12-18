@@ -13,7 +13,7 @@ use RuntimeException;
  * The seed is kept in `storage/anchor/identity.key`, which the web, worker and
  * scheduler containers share. Whichever process needs it first creates it, and
  * the docker entrypoint does so at boot. A rotation keeps the new key in
- * `identity.next.key` until it becomes the current one.
+ * `identity.next.key` until `retire` makes it the current one.
  *
  * The primary key is the one new enrollment commands carry: the current key,
  * or the new one once a rotation has started. A response is signed with the
@@ -119,9 +119,112 @@ class PanelIdentity
         return [
             'version' => AnchorProtocol::IDENTITY_VERSION,
             'key' => $signer->describe(),
-            'rotation' => null,
+            'rotation' => $this->rotationFor($signer),
             'certificates' => $this->certificates->all(),
         ];
+    }
+
+    /**
+     * The statement handing the new key to an installation on the current
+     * one, signed by both. Null unless a rotation is pending and `$signer` is
+     * the current key: an installation on the new key has nothing to move to.
+     *
+     * @return array{public_key: string, id: string, fingerprint: string, issued_at: int, old_signature: string, new_signature: string}|null
+     */
+    public function rotationFor(PanelKey $signer): ?array
+    {
+        $next = $this->next();
+
+        if ($next === null || ! $signer->is($this->current())) {
+            return null;
+        }
+
+        $issuedAt = $this->rotationIssuedAt();
+        $statement = self::rotationStatement($signer, $next, $issuedAt);
+
+        return [
+            'public_key' => $next->publicKeyBase64(),
+            'id' => $next->keyId(),
+            'fingerprint' => $next->fingerprint(),
+            'issued_at' => $issuedAt,
+            'old_signature' => $signer->signEncoded($statement),
+            'new_signature' => $next->signEncoded($statement),
+        ];
+    }
+
+    public static function rotationStatement(PanelKey $old, PanelKey $new, int $issuedAt): string
+    {
+        return implode("\n", [
+            AnchorProtocol::ROTATION_CONTEXT,
+            $old->keyId(),
+            $new->publicKeyBase64(),
+            (string) $issuedAt,
+        ]);
+    }
+
+    /**
+     * When the pending rotation started: when its key file was written. Kept
+     * nowhere else, so the statement can't disagree with the key it names.
+     */
+    public function rotationIssuedAt(): int
+    {
+        $path = $this->path(self::NEXT_KEY_FILE);
+        clearstatcache(true, $path);
+
+        return (int) @filemtime($path) ?: time();
+    }
+
+    /** Starts a rotation: creates the new key, which new enrollment commands carry from now on. */
+    public function rotate(): PanelKey
+    {
+        $this->current();
+
+        if ($this->rotating()) {
+            throw new RuntimeException('A rotation is already in progress.');
+        }
+
+        $key = PanelKey::generate();
+
+        if (! $this->createFile(self::NEXT_KEY_FILE, $key)) {
+            throw new RuntimeException('A rotation is already in progress.');
+        }
+
+        $this->forget();
+
+        return $this->primary();
+    }
+
+    /** Finishes a rotation: the new key becomes the current one and the old one is deleted. */
+    public function retire(): PanelKey
+    {
+        if (! $this->rotating()) {
+            throw new RuntimeException('No rotation is in progress.');
+        }
+
+        $this->ensureDirectory();
+
+        if (! @rename($this->path(self::NEXT_KEY_FILE), $this->path(self::KEY_FILE))) {
+            throw new RuntimeException("Couldn't move the new panel key into place.");
+        }
+
+        $this->forget();
+
+        return $this->current();
+    }
+
+    /**
+     * A new key with no statement from the old one, for when the old one may
+     * have leaked: whoever holds it could also sign a rotation. Every
+     * installation has to enroll again or pin the new key itself.
+     */
+    public function replace(): PanelKey
+    {
+        $key = PanelKey::generate();
+        $this->writeFile(self::KEY_FILE, $key);
+        @unlink($this->path(self::NEXT_KEY_FILE));
+        $this->forget();
+
+        return $this->current();
     }
 
     public function path(string $file): string
@@ -191,6 +294,17 @@ class PanelIdentity
             throw new RuntimeException("Couldn't create the panel key in {$path}.");
         } finally {
             @unlink($temporary);
+        }
+    }
+
+    private function writeFile(string $file, PanelKey $key): void
+    {
+        $temporary = $this->temporary($key);
+
+        if (! @rename($temporary, $this->path($file))) {
+            @unlink($temporary);
+
+            throw new RuntimeException("Couldn't write the panel key in {$this->path($file)}.");
         }
     }
 
