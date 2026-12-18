@@ -280,7 +280,7 @@ const SystemRows = ({
             <>
                 <SystemRow label={'Proxmox name'}>{node.name}</SystemRow>
                 <SystemRow label={'Cluster'}>{cluster}</SystemRow>
-                <SystemRow label={'TLS verification'}>{tls}</SystemRow>
+                <SystemRow label={'Node TLS verification'}>{tls}</SystemRow>
             </>
         )
     }
@@ -306,7 +306,7 @@ const SystemRows = ({
                 {status.boot.mode === 'efi' ? 'EFI' : 'Legacy BIOS'}
                 {status.boot.secureBoot ? ' · Secure Boot' : ''}
             </SystemRow>
-            <SystemRow label={'TLS verification'}>{tls}</SystemRow>
+            <SystemRow label={'Node TLS verification'}>{tls}</SystemRow>
         </>
     )
 }
