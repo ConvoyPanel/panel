@@ -268,8 +268,13 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     {
         // `avatar_path` already carries the `avatars/` prefix the serving route
         // matches on, so it is the whole path -- not a segment to prepend to.
+        //
+        // The URL drops the file's `.webp`. The image's Caddyfile marks any path
+        // ending in an image extension `public` for a year before PHP runs, and
+        // FrankenPHP adds PHP's headers next to it rather than replacing it, so
+        // a `.webp` URL went out with `public` and `private` at once.
         return $this->avatar_path
-            ? url("/{$this->avatar_path}")
+            ? url('/'.Str::beforeLast($this->avatar_path, '.webp'))
             : null;
     }
 

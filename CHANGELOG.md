@@ -127,6 +127,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Fixed
 
+- **Profile pictures went out with a public `Cache-Control` header as well as the panel's private one,** so a proxy
+  or CDN in front of the panel could cache them. The image's web server marks any address ending in `.webp` as
+  public. Picture addresses no longer end in `.webp`.
+- **Uploading a profile picture failed with a server error.** The container image didn't have PHP's GD extension,
+  which crops and re-encodes the picture. It has GD now, and EXIF, so a portrait photo from a phone is stored upright.
 - **Windows servers on a NAT network stayed on DHCP.** Addresses generated for a pool were saved as `/32` instead of
   the pool's prefix, and Windows refuses a `/32` whose gateway is off the subnet, so cloudbase-init left the adapter on
   DHCP. They now take the pool's prefix, and existing ones are corrected.
@@ -191,9 +196,15 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   image in the catalogue has. A numbered setting is now checked against its `[n]` entry, with or without a node to ask.
 - **Add setting in an image's hardware added nothing.** It now adds the setting's row, which stays until you remove
   it, and offers a numbered setting at its next free number, such as `serial1`.
+- **A new install sometimes failed to start.** The web, worker and scheduler containers filled the new `storage`
+  volume at once, so one of them sometimes didn't start (`failed to mkdir .../convoy_storage/_data/logs: file exists`)
+  and the installer stopped. The worker and scheduler now start after the web container.
 
 ### Security
 
+- **Laravel 13.48, Guzzle 7.19.1 and Symfony 8.2.2.** They close the 42 advisories `composer audit` reported for
+  alpha.3: 6 in Laravel, 2 in Guzzle and 34 in seven Symfony components, from Symfony's 16 December security release.
+  The high-rated Guzzle one only affects PHP run by RoadRunner or Octane, which Convoy doesn't use.
 - **PHP 8.4.29**, the 17 December security release ([PHP's changelog](https://www.php.net/ChangeLog-8.php#8.4.29)).
   The 6.0 alphas ran PHP 8.4.23, so they also missed the PHP2Shell fix in 8.4.27 (CVE-2026-109618, CVE-2026-109619)
   and the 19 November security release in 8.4.28, which fixed three bugs that can let someone run their own code on

@@ -45,7 +45,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: gmp, pcntl, redis, pdo_pgsql, pgsql, bcmath, intl
+          extensions: gmp, pcntl, redis, pdo_pgsql, pgsql, bcmath, intl, gd, exif
           coverage: none
           tools: composer:v2
 
@@ -123,7 +123,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: gmp, pcntl, redis, pdo_pgsql, pgsql, bcmath, intl
+          extensions: gmp, pcntl, redis, pdo_pgsql, pgsql, bcmath, intl, gd, exif
           # The upload spec sends 16 MiB chunks; PHP's default post_max_size would shrink them.
           ini-values: post_max_size=100M, upload_max_filesize=100M
           coverage: none

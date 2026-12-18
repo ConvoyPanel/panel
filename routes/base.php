@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 // reachable signed out (the login screen is client-side), a stored picture is
 // not.
 Route::get('/avatars/{path}', Base\AvatarController::class)
-    ->where('path', '[0-9a-f-]{36}/[0-9a-f]{64}\.webp')
+    ->where('path', '[0-9a-f-]{36}/[0-9a-f]{64}')
     ->name('avatars.show');
 
 Route::get('/', [Base\IndexController::class, 'index'])->name('index')

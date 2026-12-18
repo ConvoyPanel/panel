@@ -23,9 +23,11 @@ ARG NODE_IMAGE=node:22-alpine
 
 # gmp is load-bearing (Support/Network.php and the address-availability maths run
 # on every relevant request) and is NOT in the serversideup default set, which is
-# opcache/pcntl/pdo_mysql/pdo_pgsql/redis/zip. The rest mirrors the extension list
-# in .github/workflows/tests.yml so the image and CI agree on what PHP looks like.
-ARG EXTRA_PHP_EXTENSIONS="gmp bcmath intl pgsql"
+# opcache/pcntl/pdo_mysql/pdo_pgsql/redis/zip. Nor are gd and exif: AvatarService
+# needs gd to decode, crop and re-encode an upload, and exif to turn a phone photo
+# upright. The rest mirrors the extension list in .github/workflows/tests.yml so
+# the image and CI agree on what PHP looks like.
+ARG EXTRA_PHP_EXTENSIONS="gmp bcmath intl pgsql gd exif"
 
 ##########################################################################
 # Stage 0 -- Node toolchain
