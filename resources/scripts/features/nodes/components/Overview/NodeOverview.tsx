@@ -10,7 +10,7 @@ import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotic
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
-import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.ts'
+import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { getApiErrorCode } from '@/utils/http.ts'
@@ -365,7 +365,7 @@ interface NodeOverviewProps {
 const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
     const { data: node } = useNode(nodeId)
     const navigate = useNavigate()
-    const { confirmAndDelete } = useNodeDeletion({
+    const { confirmAndDelete, dialog: deleteDialog } = useNodeDeletion({
         // This page is about to 404, so leave for the list.
         onDeleted: () => void navigate({ to: '/admin/nodes' }),
     })
@@ -458,6 +458,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                     </Button>
                 }
             />
+            {deleteDialog}
 
             {/* Full width: the fingerprints are long, and every request to
                 the node depends on which CA it is checked against. */}

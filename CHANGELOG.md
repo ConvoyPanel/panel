@@ -7,8 +7,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Added
+
+- **Delete a node that still has servers.** For a node that is gone, such as one whose Proxmox was reinstalled, the
+  delete dialog now offers to delete the node with its servers. Convoy doesn't contact the node: the servers are
+  removed from Convoy as a deletion without a purge removes one, their IP addresses go back to their pools, and each
+  one is audited and sent to webhooks as a server deletion. The dialog lists what can end up out of sync and asks
+  for the node's name. The admin API takes it as `force` on `DELETE /api/admin/nodes/{node}`. It's refused while a
+  server is migrating to or from the node.
+
 ### Fixed
 
+- **A node that a server had migrated away from couldn't be deleted.** The finished migration still named the node,
+  and the database refused to let it go. Deleting a node now drops the migration history that names it.
 - **A server couldn't be removed from Convoy while a backup was unfinished.** Deleting a server with "no purge" was
   refused while any of its backups hadn't finished, even though that option leaves every file on the node anyway. On
   a node that was reinstalled or lost, a backup that was running never finishes, so its server, and so the node,

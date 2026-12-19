@@ -99,9 +99,18 @@ export const getNodes = async (
     return { items: res.items, pagination: res.pagination }
 }
 
-/** Refused while any server is still on the node. */
-export const deleteNode = async (id: number): Promise<void> => {
-    await apiFetch(destroyRoute(id))
+/**
+ * Refused while any server is still on the node, unless `force` is set: then
+ * the node's servers are removed from Convoy with it, and nothing on the node
+ * is touched.
+ */
+export const deleteNode = async (
+    id: number,
+    { force = false }: { force?: boolean } = {}
+): Promise<void> => {
+    await apiFetch(destroyRoute(id), {
+        body: force ? { force: true } : undefined,
+    })
 }
 
 const getNode = async (id: number): Promise<Node> =>

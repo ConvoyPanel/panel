@@ -12,12 +12,12 @@ use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\Node;
 use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
+use App\Services\Nodes\NodeDeletionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class NodeController
 {
@@ -129,21 +129,15 @@ class NodeController
         return response()->json(['data' => $this->show($node)]);
     }
 
-    public function destroy(Node $node)
+    /**
+     * `force` deletes the node's servers with it, from Convoy only. It is for a node that is
+     * gone, and the dialog that sends it lists what can end up out of sync.
+     */
+    public function destroy(Request $request, Node $node, NodeDeletionService $deletion)
     {
-        $node->loadCount('servers');
+        $request->validate(['force' => ['sometimes', 'boolean']]);
 
-        if ($node->servers_count > 0) {
-            throw new AccessDeniedHttpException(
-                'This node cannot be deleted with servers still associated.',
-            );
-        }
-
-        $properties = ['name' => $node->name, 'fqdn' => $node->fqdn];
-
-        $node->delete();
-
-        Audit::record(AuditEvent::ADMIN_NODE_DELETED, subject: $node, properties: $properties);
+        $deletion->handle($node, $request->boolean('force'));
 
         return response()->noContent();
     }

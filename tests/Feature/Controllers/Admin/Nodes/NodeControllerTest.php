@@ -1,13 +1,23 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Network\AddressState;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\OveragePenaltyAction;
+use App\Enums\Server\ServerLifecycle;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
+use App\Models\Backup;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->user = User::factory()->create([
@@ -354,6 +364,92 @@ it("can't delete a node with servers", function () {
     $response = $this->actingAs($this->user)->deleteJson("/api/admin/nodes/{$this->node->id}");
 
     $response->assertForbidden();
+});
+
+function nodeMigrationDeployment(Server $server)
+{
+    return $server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => DeploymentStatus::COMPLETED,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+}
+
+describe('forcing a node deletion', function () {
+    it('removes the node and its servers from Convoy without contacting it', function () {
+        Http::preventStrayRequests();
+        $server = Server::factory()->for($this->node)->for($this->user)->create();
+        $block = AddressBlock::factory()->for(AddressBlockGroup::factory(), 'addressBlockGroup')->create();
+        $address = Address::factory()->for($block)->create([
+            'server_id' => $server->id,
+            'state' => AddressState::Assigned,
+        ]);
+        Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
+
+        $this->actingAs($this->user)
+            ->deleteJson("/api/admin/nodes/{$this->node->id}", ['force' => true])
+            ->assertNoContent();
+
+        expect(Node::find($this->node->id))->toBeNull()
+            ->and(Server::find($server->id))->toBeNull()
+            ->and($address->fresh())
+            ->server_id->toBeNull()
+            ->state->toBe(AddressState::Available);
+
+        $serverLog = AuditLog::where('event', AuditEvent::ADMIN_SERVER_DELETED->value)->sole();
+        expect($serverLog->properties)->toMatchArray(['uuid' => $server->uuid, 'no_purge' => true, 'node_deleted' => true]);
+
+        $nodeLog = AuditLog::where('event', AuditEvent::ADMIN_NODE_DELETED->value)->sole();
+        expect($nodeLog->properties)->toMatchArray(['forced' => true, 'servers_deleted' => 1]);
+    });
+
+    it('drops finished migrations of servers that moved off the node', function () {
+        $other = Node::factory()->create();
+        $moved = Server::factory()->for($other)->for($this->user)->create();
+        ServerMigrationTransfer::create([
+            'deployment_id' => nodeMigrationDeployment($moved)->id,
+            'server_id' => $moved->id,
+            'source_node_id' => $this->node->id,
+            'destination_node_id' => $other->id,
+            'source_vmid' => 150,
+            'destination_vmid' => 900,
+            'destination_storage' => 'local-lvm',
+        ]);
+
+        $this->actingAs($this->user)
+            ->deleteJson("/api/admin/nodes/{$this->node->id}")
+            ->assertNoContent();
+
+        expect(Node::find($this->node->id))->toBeNull()
+            ->and(Server::find($moved->id))->not->toBeNull()
+            ->and(ServerMigrationTransfer::where('server_id', $moved->id)->exists())->toBeFalse();
+    });
+
+    it('refuses while a server is migrating to or from the node', function () {
+        $other = Node::factory()->create();
+        $moving = Server::factory()->for($other)->for($this->user)->create([
+            'lifecycle' => ServerLifecycle::MIGRATING,
+        ]);
+        ServerMigrationTransfer::create([
+            'deployment_id' => nodeMigrationDeployment($moving)->id,
+            'server_id' => $moving->id,
+            'source_node_id' => $other->id,
+            'destination_node_id' => $this->node->id,
+            'source_vmid' => 150,
+            'destination_vmid' => 900,
+            'destination_storage' => 'local-lvm',
+        ]);
+        $onNode = Server::factory()->for($this->node)->for($this->user)->create();
+
+        $this->actingAs($this->user)
+            ->deleteJson("/api/admin/nodes/{$this->node->id}", ['force' => true])
+            ->assertConflict();
+
+        expect(Node::find($this->node->id))->not->toBeNull()
+            ->and(Server::find($onNode->id))->not->toBeNull()
+            ->and(AuditLog::count())->toBe(0);
+    });
 });
 
 it('records only the fields a node update changed', function () {

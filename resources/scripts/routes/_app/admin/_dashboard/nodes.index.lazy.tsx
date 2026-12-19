@@ -2,7 +2,7 @@ import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
 import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
-import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.ts'
+import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
@@ -116,7 +116,7 @@ const NodesIndex = () => {
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
     const { data: tags } = useNodeTags()
     // Shared with the node's overview, so the two refuse the same way.
-    const { confirmAndDelete } = useNodeDeletion()
+    const { confirmAndDelete, dialog: deleteDialog } = useNodeDeletion()
 
     const tagFilter: DataTableFilterField<Node> = {
         id: 'tags',
@@ -268,6 +268,7 @@ const NodesIndex = () => {
                 rightActions={addNode}
                 {...tableProps}
             />
+            {deleteDialog}
         </>
     )
 }
