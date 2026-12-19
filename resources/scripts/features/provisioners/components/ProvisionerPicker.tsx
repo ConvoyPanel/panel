@@ -27,17 +27,25 @@ import {
 interface Props {
     name: string
     disabled?: boolean
+    /**
+     * Why this image can't run provisioners. The field stays on the form,
+     * disabled, with this as its explanation, rather than vanishing.
+     */
+    unavailableReason?: string
 }
 
 /**
  * Which provisioners an image runs, in order. At most ten, so a list with
  * up and down buttons does what dragging would, without the drag.
  */
-const ProvisionerPicker = ({ name, disabled }: Props) => {
+const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
     const { setValue } = useFormContext()
     const selected: string[] = useWatch({ name }) ?? []
     const { data: provisioners = [] } = useProvisioners()
     const [adding, setAdding] = useState<string | null>(null)
+
+    const unavailable = Boolean(unavailableReason)
+    const locked = disabled || unavailable
 
     const byUuid = new Map(provisioners.map(p => [p.uuid, p]))
     const available = provisioners.filter(p => !selected.includes(p.uuid))
@@ -58,7 +66,7 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
             render={() => (
                 <FormItem>
                     <FormLabel>Provisioners</FormLabel>
-                    {selected.length > 0 && (
+                    {!unavailable && selected.length > 0 && (
                         <ol
                             className={
                                 'rounded-control divide-hairline divide-y border'
@@ -134,7 +142,8 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                             })}
                         </ol>
                     )}
-                    {available.length > 0 && selected.length < 10 && (
+                    {(unavailable ||
+                        (available.length > 0 && selected.length < 10)) && (
                         <div className={'flex gap-2'}>
                             <Select
                                 items={available.map(p => ({
@@ -146,7 +155,7 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                                 onValueChange={value =>
                                     setAdding(value as string | null)
                                 }
-                                disabled={disabled}
+                                disabled={locked}
                             >
                                 <SelectTrigger className={'w-full'}>
                                     <SelectValue
@@ -164,7 +173,7 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                             <Button
                                 type={'button'}
                                 variant={'outline'}
-                                disabled={disabled || !adding}
+                                disabled={locked || !adding}
                                 onClick={() => {
                                     if (!adding) return
                                     set([...selected, adding])
@@ -175,7 +184,14 @@ const ProvisionerPicker = ({ name, disabled }: Props) => {
                             </Button>
                         </div>
                     )}
-                    {provisioners.length === 0 && (
+                    {unavailable && (
+                        <FormDescription>
+                            {unavailableReason}
+                            {selected.length > 0 &&
+                                ` Saving removes the ${selected.length === 1 ? 'one' : selected.length} attached.`}
+                        </FormDescription>
+                    )}
+                    {!unavailable && provisioners.length === 0 && (
                         <FormDescription>
                             None. Add one under Provisioners.
                         </FormDescription>

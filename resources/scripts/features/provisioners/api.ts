@@ -1,5 +1,9 @@
-import type { Provisioner } from '@/features/provisioners/types.ts'
+import type {
+    Provisioner,
+    ProvisionerImage,
+} from '@/features/provisioners/types.ts'
 import ProvisionerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ProvisionerController'
+import ProvisionerImageController from '@/wayfinder/actions/App/Http/Controllers/Admin/ProvisionerImageController'
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -13,6 +17,14 @@ const updateRoute =
     ProvisionerController.update['/api/admin/provisioners/{provisioner}']
 const destroyRoute =
     ProvisionerController.destroy['/api/admin/provisioners/{provisioner}']
+const imagesRoute =
+    ProvisionerImageController.index[
+        '/api/admin/provisioners/{provisioner}/images'
+    ]
+const updateImagesRoute =
+    ProvisionerImageController.update[
+        '/api/admin/provisioners/{provisioner}/images'
+    ]
 
 /** Mirrors Provisioner::FIELD_KEY_PATTERN: the key becomes an env var name. */
 export const FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{0,31}$/
@@ -104,12 +116,40 @@ export const deleteProvisioner = async (uuid: string): Promise<void> => {
     await apiFetch(destroyRoute(uuid))
 }
 
+/** Every image, and whether it runs this provisioner. */
+export const getProvisionerImages = async (
+    uuid: string
+): Promise<ProvisionerImage[]> => {
+    const { data } = await apiFetch<
+        DataResponse<App.Data.Provisioner.ProvisionerImageData[]>
+    >(imagesRoute(uuid))
+
+    return data
+}
+
+/** Run it on exactly these images. One it gains runs it after its others. */
+export const setProvisionerImages = async (
+    uuid: string,
+    imageUuids: string[]
+): Promise<ProvisionerImage[]> => {
+    const { data } = await apiFetch<
+        DataResponse<App.Data.Provisioner.ProvisionerImageData[]>
+    >(updateImagesRoute(uuid), { body: { image_uuids: imageUuids } })
+
+    return data
+}
+
 export const provisionerQueries = {
     all: () => ['admin', 'provisioners'] as const,
     list: () =>
         queryOptions({
             queryKey: [...provisionerQueries.all(), 'list'] as const,
             queryFn: getProvisioners,
+        }),
+    images: (uuid: string) =>
+        queryOptions({
+            queryKey: [...provisionerQueries.all(), uuid, 'images'] as const,
+            queryFn: () => getProvisionerImages(uuid),
         }),
 }
 
