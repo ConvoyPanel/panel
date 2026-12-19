@@ -7,6 +7,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.6
+
+Fixes enrolling nodes on a panel upgraded from 5.x. It's still an alpha: keep production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash
+```
+
+To move an earlier alpha install to this release, run `convoy upgrade`. If `/opt/convoy/.env` sets `CONVOY_VERSION` to
+a single release, such as `6.0.0-alpha.5`, set it to `6` first. On a node from 5.x where enrollment failed, copy a new
+command from the node's Settings page and run it again. The bundled relay moves to Anchor v0.1.0-alpha.5, whose
+`anchor enroll` names the field it can't read in a reply from the panel. Nodes can stay on Anchor v0.1.0-alpha.4.
+
 ### Fixed
 
 - **Nodes from 5.x couldn't enroll with Anchor.** The enrollment command on a node's Settings page gave a node with no
