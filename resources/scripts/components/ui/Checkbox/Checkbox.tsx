@@ -18,7 +18,7 @@ const Checkbox = ({ className, ...props }: CheckboxProps) => (
     <CheckboxPrimitive.Root
         data-slot='checkbox'
         className={cn(
-            'peer bg-background dark:bg-input/30 relative flex size-4 shrink-0 items-center justify-center rounded-[5px] shadow-[inset_0_0_0_1px_rgba(0,6,46,0.28)] outline-none dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]',
+            'peer bg-background dark:bg-input/30 relative flex size-4 shrink-0 items-center justify-center rounded-[5px] shadow-[inset_0_0_0_1px_rgba(0,6,46,0.28)] outline-none dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.4)]',
             'transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none',
             // A 16px box is a small target; the pseudo-element widens it.
             'after:absolute after:-inset-x-3 after:-inset-y-2',

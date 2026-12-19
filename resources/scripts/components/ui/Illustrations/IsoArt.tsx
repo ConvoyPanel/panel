@@ -499,8 +499,8 @@ export const buildIsoScene = (
 const palette = [
     '[--iso-ink:#868e96] [--iso-ghost:#a9afb6] [--iso-top:#ffffff]',
     '[--iso-side-light:#f4f5f7] [--iso-side-dark:#cdd1d6]',
-    'dark:[--iso-ink:#80838d] dark:[--iso-ghost:#5a6169] dark:[--iso-top:#26282b]',
-    'dark:[--iso-side-light:#1e1f22] dark:[--iso-side-dark:#111113]',
+    'dark:[--iso-ink:#a0a4ad] dark:[--iso-ghost:#6e727b] dark:[--iso-top:#383b42]',
+    'dark:[--iso-side-light:#2c2e34] dark:[--iso-side-dark:#1b1c20]',
 ].join(' ')
 
 interface IsoArtProps extends Omit<ComponentProps<'svg'>, 'viewBox'> {

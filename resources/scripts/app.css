@@ -63,6 +63,12 @@
         --focus: #1d6fb8;
         --focus-halo: rgba(29, 111, 184, 0.16);
 
+        /* Switch track and thumb, off and on. */
+        --control-off: color-mix(in srgb, var(--edge) 75%, transparent);
+        --control-thumb-off: #ffffff;
+        --control-on: var(--primary);
+        --control-thumb-on: #ffffff;
+
         /*
          * Data series. Named per metric, not per slot: a hue means the same
          * metric in every chart, legend and tile. Purple is a data colour only,
@@ -186,38 +192,44 @@
     }
 
     /*
-     * Dark is derived from the same structure, not designed yet (handoff
-     * section 10): the white chrome becomes near-black, the panel sits one step
-     * lighter, a tray is recessed (darker than the panel) and a card is raised
-     * (lighter), and every ring becomes a light alpha. Neutrals follow the
-     * Radix slate dark scale the light values come from.
+     * Dark keeps light mode's structure: the panel sits one step above the
+     * page, a tray is recessed below its cards and a card is raised, and every
+     * ring is a light alpha. The steps are wider than the Radix slate scale
+     * they started from (issue #292), so a card, a badge tint and a tray each
+     * read against what they sit on. The switch is blue with a white thumb
+     * when on, and grey with a dimmed thumb when off.
      */
     .dark {
         --ink: #edeef0;
-        --faint: #80838d;
-        --placeholder: #5a6169;
-        --edge: rgba(255, 255, 255, 0.15);
-        --hairline: rgba(255, 255, 255, 0.08);
-        --segment: #0d0e10;
-        --tray: #121315;
-        --hover: #26282b;
-        --panel: #18191b;
-        --panel-edge: rgba(255, 255, 255, 0.07);
-        --field-off: #161719;
+        --faint: #a6aab3;
+        --placeholder: #9a9ea7;
+        --edge: rgba(255, 255, 255, 0.22);
+        --hairline: rgba(255, 255, 255, 0.11);
+        --segment: #212227;
+        --tray: #222429;
+        --hover: #383b42;
+        --panel: #23252a;
+        --panel-edge: rgba(255, 255, 255, 0.1);
+        --field-off: #25272c;
 
         --success: #30a46c;
-        --success-text: #3dd68c;
-        --success-tint: #132d21;
+        --success-text: #6ae8a8;
+        --success-tint: #1f5539;
         --waiting: #e2a336;
-        --warning-text: #ffca16;
-        --warning-tint: #302008;
+        --warning-text: #f7c868;
+        --warning-tint: #573e15;
         --danger: #ec5d5e;
-        --danger-text: #ff9592;
-        --danger-tint: #3b1219;
-        --info-text: #70b8ff;
-        --info-tint: #0d2847;
+        --danger-text: #ffb0ae;
+        --danger-tint: #6e2934;
+        --info-text: #9dceff;
+        --info-tint: #1b487c;
         --focus: #4b98e0;
         --focus-halo: rgba(75, 152, 224, 0.28);
+
+        --control-off: #50535c;
+        --control-thumb-off: #a0a4ad;
+        --control-on: #2f80d9;
+        --control-thumb-on: #ffffff;
 
         --chart-cpu: #4b98e0;
         --chart-memory: #9b7bea;
@@ -233,23 +245,25 @@
         --avatar-pink: #3a1424;
         --avatar-pink-foreground: #f28cb3;
 
-        --background: #111113;
-        --card: #1e1f22;
-        --popover: #1e1f22;
-        --primary-foreground: #111113;
-        --muted: #222326;
-        --muted-foreground: #b0b4ba;
+        --background: #1b1c20;
+        --card: #2c2e34;
+        --popover: #2c2e34;
+        --primary-foreground: #1b1c20;
+        --muted: #31343a;
+        --muted-foreground: #bcc0c7;
         --destructive-foreground: #ffffff;
 
         --elevation-card: 0 0 0 1px var(--edge), 0 1px 2px rgba(0, 0, 0, 0.4);
-        --elevation-tray: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+        --elevation-tray:
+            inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+            inset 0 1px 2px rgba(0, 0, 0, 0.3);
         --elevation-glass:
             0 0 0 1px var(--edge), inset 0 1px 0 rgba(255, 255, 255, 0.06),
             0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
         --elevation-dialog:
             0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.6),
             0 4px 12px rgba(0, 0, 0, 0.3);
-        --glass: rgba(30, 31, 34, 0.72);
+        --glass: rgba(44, 46, 52, 0.72);
 
         --chart-1: oklch(0.809 0.105 251.813);
         --chart-2: oklch(0.623 0.214 259.815);

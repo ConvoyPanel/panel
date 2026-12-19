@@ -75,6 +75,12 @@ const config = {
                 'panel': 'var(--panel)',
                 'field-off': 'var(--field-off)',
                 'focus': 'var(--focus)',
+                'control': {
+                    'off': 'var(--control-off)',
+                    'on': 'var(--control-on)',
+                    'thumb-off': 'var(--control-thumb-off)',
+                    'thumb-on': 'var(--control-thumb-on)',
+                },
 
                 // Status. The base colour is for dots and fills, `-text` for
                 // words on a light surface, `-tint` for the pill behind them.
