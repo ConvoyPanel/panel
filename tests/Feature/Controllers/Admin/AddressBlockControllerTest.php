@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Network\AddressState;
 use App\Jobs\Server\BatchSyncNetworkSettingsJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -253,4 +254,58 @@ it('refuses a base IP that isn\'t an address, rather than failing', function (st
     'created with junk' => ['post', ['base_ip' => 'garbage']],
     'edited with junk' => ['put', ['base_ip' => 'garbage']],
     'edited with none' => ['put', ['base_ip' => null]],
+]);
+
+it('sorts blocks by each sortable column', function (string $sort, array $expected) {
+    $group = AddressBlockGroup::factory()->create();
+    $blocks = [
+        // 8 units, 3 of the 6 usable in use: 50%.
+        'half' => AddressBlock::factory()->for($group)->create([
+            'name' => 'Charlie', 'base_ip' => '10.0.0.0', 'gateway' => '10.0.0.1',
+            'prefix_length_from' => 29, 'prefix_length_to' => 32,
+        ]),
+        // 4 units, both usable ones in use: 100%. Shown by its description.
+        'full' => AddressBlock::factory()->for($group)->create([
+            'name' => null, 'description' => 'Alpha', 'base_ip' => '192.0.2.0', 'gateway' => '192.0.2.1',
+            'prefix_length_from' => 30, 'prefix_length_to' => 32,
+        ]),
+        // On demand: no share to sort by.
+        'sparse' => AddressBlock::factory()->ipv6()->for($group)->create([
+            'name' => 'Bravo', 'base_ip' => '2001:db8::', 'gateway' => null,
+            'prefix_length_from' => 32, 'prefix_length_to' => 64,
+        ]),
+        // 16 units, nothing generated. No label.
+        'empty' => AddressBlock::factory()->for($group)->create([
+            'name' => null, 'description' => null, 'base_ip' => '172.16.0.0', 'gateway' => '172.16.0.1',
+            'prefix_length_from' => 28, 'prefix_length_to' => 32,
+        ]),
+    ];
+
+    Address::factory()->for($blocks['half'], 'addressBlock')->systemReserved()->count(2)->create();
+    Address::factory()->for($blocks['half'], 'addressBlock')->count(3)->create(['state' => AddressState::Assigned]);
+    Address::factory()->for($blocks['half'], 'addressBlock')->count(3)->create();
+    Address::factory()->for($blocks['full'], 'addressBlock')->systemReserved()->count(2)->create();
+    Address::factory()->for($blocks['full'], 'addressBlock')->create(['state' => AddressState::Assigned]);
+    Address::factory()->for($blocks['full'], 'addressBlock')->create(['state' => AddressState::Reserved]);
+    foreach (range(1, 5) as $unit) {
+        Address::factory()->for($blocks['sparse'], 'addressBlock')->create([
+            'ip' => "2001:db8:0:{$unit}::", 'prefix_length' => 64, 'state' => AddressState::Assigned,
+        ]);
+    }
+
+    $ids = $this->actingAs(admin())
+        ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?sort={$sort}")
+        ->assertOk()
+        ->json('items.*.id');
+
+    expect($ids)->toBe(array_map(fn (string $key) => $blocks[$key]->id, $expected));
+})->with([
+    'name' => ['name', ['full', 'sparse', 'half', 'empty']],
+    'name, descending' => ['-name', ['half', 'sparse', 'full', 'empty']],
+    'block' => ['baseIp', ['half', 'empty', 'full', 'sparse']],
+    'block, descending' => ['-baseIp', ['sparse', 'full', 'empty', 'half']],
+    'units' => ['units', ['full', 'half', 'empty', 'sparse']],
+    'units, descending' => ['-units', ['sparse', 'empty', 'half', 'full']],
+    'in use' => ['inUse', ['empty', 'half', 'full', 'sparse']],
+    'in use, descending' => ['-inUse', ['full', 'half', 'empty', 'sparse']],
 ]);

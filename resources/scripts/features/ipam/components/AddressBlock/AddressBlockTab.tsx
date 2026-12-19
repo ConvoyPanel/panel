@@ -21,6 +21,7 @@ import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -92,15 +93,21 @@ const AddressBlockTab = () => {
 
     const columns: ColumnDef<AddressBlock>[] = [
         {
-            header: 'Block',
             accessorKey: 'baseIp',
             enableHiding: false,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={'Block'} />
+            ),
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => <BlockLink block={row.original} />,
         },
         {
-            header: 'Name',
             accessorKey: 'name',
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={'Name'} />
+            ),
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
                 <span
@@ -123,7 +130,13 @@ const AddressBlockTab = () => {
         },
         {
             id: 'units',
-            header: 'Units',
+            // TanStack only sorts a column with an accessor. The order itself
+            // comes from the server.
+            accessorFn: block => addressCapacity(block.capacity).total,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={'Units'} />
+            ),
             size: 112,
             meta: { skeletonWidth: '2rem' },
             cell: ({ row }) => (
@@ -134,7 +147,11 @@ const AddressBlockTab = () => {
         },
         {
             id: 'inUse',
-            header: 'In use',
+            accessorFn: block => addressCapacity(block.capacity).percent,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={'In use'} />
+            ),
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => (
                 <AddressCapacityMeter capacity={row.original.capacity} />
