@@ -13,12 +13,14 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockWildcard;
 use App\Models\Filters\FiltersExactTyped;
+use App\Models\Sorts\SortsAddressBlocks;
 use App\Support\IpAddress;
 use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 use Throwable;
 
@@ -31,6 +33,14 @@ class AddressBlockController
         $blocks = QueryBuilder::for($addressBlockGroup->addressBlocks())
             ->withAddressStateCounts()
             ->defaultSort('-id')
+            // Named after the table's column ids, which is what it sends when a header is clicked.
+            ->allowedSorts(
+                'id',
+                AllowedSort::custom('name', new SortsAddressBlocks),
+                AllowedSort::custom('baseIp', new SortsAddressBlocks),
+                AllowedSort::custom('units', new SortsAddressBlocks),
+                AllowedSort::custom('inUse', new SortsAddressBlocks),
+            )
             ->allowedFilters(
                 AllowedFilter::custom('*', new FiltersAddressBlockWildcard),
                 'name',
