@@ -7,6 +7,15 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Fixed
+
+- **Address blocks from 5.x couldn't be saved.** The upgrade made each 5.x pool hand out its whole subnet as one
+  unit, so a /29 with several assigned addresses counted one unit, and its gateway sat inside that unit. Every save
+  of the block failed, even one that only changed the description. It also put addresses from several subnets under
+  one gateway, such as scattered /32s, in one block that covered only the first. The upgrade now makes one block per
+  subnet that hands out single addresses, and installs already upgraded are repaired the same way. A migrated IPv6
+  block now hands out new addresses from its whole subnet once the ones from 5.x run out.
+
 ## v6.0.0-alpha.6
 
 Fixes enrolling nodes on a panel upgraded from 5.x. It's still an alpha: keep production panels on 5.x.

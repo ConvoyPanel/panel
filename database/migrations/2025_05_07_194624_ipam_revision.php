@@ -98,22 +98,14 @@ return new class extends Migration
             $groupByColumns = ['address_pool_id', 'gateway', 'prefix_length', 'type', 'mac_address'];
 
             // Fetch addresses and group them by a composite key
-            $potentialBlocks = DB::table('addresses')
-                ->select($selectColumns)
-                ->whereNotNull('address_pool_id') // Only migrate addresses that belonged to a pool
-                ->orderBy('id') // Consistent ordering helps grouping
-                ->get()
-                // Group by a generated composite key string instead of an array
-                ->groupBy(function ($item) use ($groupByColumns) {
-                    $keyParts = [];
-                    foreach ($groupByColumns as $col) {
-                        // Use 'NULL_VALUE' or similar for actual nulls to make key distinct
-                        $keyParts[] = $item->{$col} ?? 'NULL_VALUE';
-                    }
-
-                    // Use a separator unlikely to appear in the data itself
-                    return implode('||', $keyParts);
-                });
+            $potentialBlocks = $this->groupIntoBlocks(
+                DB::table('addresses')
+                    ->select($selectColumns)
+                    ->whereNotNull('address_pool_id') // Only migrate addresses that belonged to a pool
+                    ->orderBy('id') // Consistent ordering helps grouping
+                    ->get(),
+                $groupByColumns,
+            );
 
             // Get all address block groups (formerly pools) to map IDs and get descriptions
             $addressBlockGroups = DB::table('address_block_groups')->get()->keyBy('id');
@@ -167,7 +159,8 @@ return new class extends Migration
                     'gateway' => $gateway,
                     'mac_address' => $macAddress,
                     'prefix_length_from' => $prefixLength,
-                    'prefix_length_to' => $prefixLength,
+                    // A pool handed out single addresses on a shared segment.
+                    'prefix_length_to' => $version === 'ipv6' ? 128 : 32,
                 ]);
 
                 // Update all addresses belonging to this specific group
@@ -192,6 +185,32 @@ return new class extends Migration
             $table->foreignId('address_block_id')->nullable(false)->change();
 
             $table->dropColumn('type', 'gateway', 'mac_address', 'created_at', 'updated_at');
+        });
+    }
+
+    /**
+     * Groups 5.x addresses into the blocks they become. A 5.x pool could hold addresses from
+     * several subnets under one gateway, such as single /32s routed to the same upstream, so the
+     * subnet each address sits in is part of the key: a block is one range.
+     *
+     * @param  Collection<int, stdClass>  $addresses
+     * @param  list<string>  $groupByColumns
+     * @return Collection<string, Collection<int, stdClass>>
+     */
+    public function groupIntoBlocks(Collection $addresses, array $groupByColumns): Collection
+    {
+        return $addresses->groupBy(function (stdClass $item) use ($groupByColumns) {
+            $keyParts = [];
+            foreach ($groupByColumns as $col) {
+                // Use 'NULL_VALUE' or similar for actual nulls to make key distinct
+                $keyParts[] = $item->{$col} ?? 'NULL_VALUE';
+            }
+
+            $range = IPFactory::parseRangeString($item->ip.'/'.$item->prefix_length);
+            $keyParts[] = $range?->getStartAddress()->toString() ?? $item->ip;
+
+            // Use a separator unlikely to appear in the data itself
+            return implode('||', $keyParts);
         });
     }
 
