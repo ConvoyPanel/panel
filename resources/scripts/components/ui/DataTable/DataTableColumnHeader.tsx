@@ -18,8 +18,8 @@ interface DataTableColumnHeaderProps<
  *
  * Plain label text that happens to be clickable, not a button box: the label
  * row is 13px text on the tray, and a 34px button in it would make the row
- * taller than its neighbours'. The arrow shows the current direction; an
- * unsorted column shows a faint one on hover.
+ * taller than its neighbours'. The arrow shows the current direction. An
+ * unsorted column shows a faint two-way arrow, which darkens on hover.
  */
 const DataTableColumnHeader = <TData, TValue>({
     column,
@@ -54,7 +54,7 @@ const DataTableColumnHeader = <TData, TValue>({
                 className={cn(
                     'size-3.5',
                     !sorted &&
-                        'text-faint opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100'
+                        'text-faint transition-colors group-hover/sort:text-current group-focus-visible/sort:text-current'
                 )}
             />
         </button>
