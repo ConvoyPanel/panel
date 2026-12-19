@@ -66,6 +66,10 @@
       "type": "string",
       "description": "Selectively enable hotplug features."
     },
+    "ciuser": {
+      "type": "string",
+      "description": "cloud-init: User name to change ssh keys and password for instead of the image's configured default user."
+    },
     "serial[n]": {
       "type": "string",
       "pattern": "(/dev/[^,]+|socket)",

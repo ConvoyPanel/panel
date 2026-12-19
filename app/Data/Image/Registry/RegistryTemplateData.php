@@ -150,7 +150,8 @@ class RegistryTemplateData extends Data
      * it from the machine it actually built and booted rather than writing it
      * by hand: `ostype` has its own column, the keys the panel composes at
      * build time would silently overwrite the disk being imported into, and the
-     * catalogue's own non-Proxmox keys would fail the create call.
+     * catalogue's own non-Proxmox keys would fail the create call. `ciuser`
+     * stays: it names the account the server's password and SSH keys go to.
      *
      * @param  array<string, mixed>  $hardware
      * @return array<string, mixed>

@@ -91,8 +91,9 @@ it('keeps the captured profile but drops what Proxmox would refuse', function ()
         ->not->toHaveKey('ostype')
         // Only the NIC model, which is not a `qm create` parameter.
         ->not->toHaveKey('net_model')
-        // The panel composes cloud-init's user itself.
-        ->not->toHaveKey('ciuser');
+        // The account the password and SSH keys go to. Without it they go to
+        // the distro's default user and `root` keeps no password.
+        ->toHaveKey('ciuser', 'root');
 
     $windows = collect($catalog->groups)->last()->templates->toCollection()->first();
 

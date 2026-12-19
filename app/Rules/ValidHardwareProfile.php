@@ -26,12 +26,17 @@ class ValidHardwareProfile implements ValidationRule
     /**
      * Slots and identity the build owns. Written by the create call from the
      * server's own plan, so an overlay naming them is always a mistake.
+     *
+     * `ciuser` is not one of them. The panel never sets it: it belongs to the
+     * image, which knows which account its password and keys are for. Without
+     * it, cloud-init gives them to the distro's default user (`debian`,
+     * `ubuntu`, ...) and `root` keeps no password.
      */
     public const COMPUTED_PATTERN = '/^(?:scsi|ide|sata|virtio|net|efidisk|tpmstate|unused|ipconfig)\d+$/';
 
     public const COMPUTED_KEYS = [
         'vmid', 'cores', 'memory', 'sockets', 'name', 'ostype',
-        'citype', 'ciuser', 'cipassword', 'cicustom', 'sshkeys',
+        'citype', 'cipassword', 'cicustom', 'sshkeys',
         'nameserver', 'searchdomain', 'archive', 'start',
     ];
 

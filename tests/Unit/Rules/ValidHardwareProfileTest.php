@@ -38,6 +38,10 @@ it('refuses keys the panel writes itself', function () {
     }
 });
 
+it('accepts the cloud-init user an image logs in as', function () {
+    expect(hardwareErrors(['ciuser' => 'root']))->toBeEmpty();
+});
+
 it('accepts the slot keys it owns, and only as slots', function () {
     expect(hardwareErrors(['cloudinit_slot' => 'ide2']))->toBeEmpty()
         ->and(hardwareErrors(['boot_disk_slot' => 'scsi0']))->toBeEmpty()

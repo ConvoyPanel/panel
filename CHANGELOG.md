@@ -25,6 +25,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   a node that was reinstalled or lost, a backup that was running never finishes, so its server, and so the node,
   couldn't be deleted until the panel marked the backup failed hours later. A deletion without a purge now goes ahead;
   one that purges the backups still waits.
+- **Root couldn't log in to a Linux server with its password.** Images from the image catalogue set `ciuser: root`,
+  but the import dropped it. Cloud-init then gave the password and SSH keys to the distro's default user (`debian`,
+  `ubuntu`, ...), and `root` had no password, over SSH or the console. The import now keeps it, and an image's
+  hardware profile can set `ciuser`. Images imported before this keep the old profile: delete them and import them
+  again from the image catalogue, then rebuild any server whose root login fails. Deleting an image also deletes the
+  provisioners on it, so note them first and add them again. ([#297](https://github.com/ConvoyPanel/panel/issues/297))
 
 ## v6.0.0-alpha.7
 
