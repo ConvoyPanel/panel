@@ -10,6 +10,7 @@ use App\Http\Middleware\EnforceTokenNetworkRestrictions;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
+use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
 use App\Support\Api\AccountTokenAbilities;
@@ -116,6 +117,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Track active web sessions (for the account "active sessions" list). Appended to the web
         // group so it runs after the session + auth are resolved; it self-skips token/anon requests.
         $middleware->web(append: RecordSessionActivity::class);
+
+        // After the session starts, so it can read the signed-in person's language. On the api
+        // group it always picks English: every request there carries a token.
+        $middleware->web(append: SetLocale::class);
+        $middleware->api(append: SetLocale::class);
 
         // Outermost in the web group: it has to swap the session driver before StartSession
         // runs, and strip cookies after everything else has added them.

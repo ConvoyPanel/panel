@@ -80,6 +80,9 @@ jobs:
       - name: Type-check frontend
         run: npm run tc
 
+      - name: Extract translation catalogs
+        run: npm run i18n:extract
+
       - name: Assert generated sources are current
         run: git diff --exit-code
 

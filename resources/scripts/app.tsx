@@ -5,12 +5,15 @@ import { ThemeProvider } from '@/providers/theme-provider.tsx'
 import '@fontsource/geist-sans/400.css'
 import '@fontsource/geist-sans/500.css'
 import '@fontsource/geist-sans/600.css'
+import { i18n } from '@lingui/core'
+import { I18nProvider } from '@lingui/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 
+import { activateLocale } from '@/lib/i18n.ts'
 import { queryClient } from '@/lib/query-client.ts'
 import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
@@ -48,15 +51,20 @@ declare module '@tanstack/react-router' {
     }
 }
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-    <React.StrictMode>
-        <QueryClientProvider client={queryClient}>
-            <ThemeProvider storageKey='theme'>
-                <RouterProvider router={router} />
-            </ThemeProvider>
-            {import.meta.env.DEV && (
-                <ReactQueryDevtools buttonPosition='bottom-left' />
-            )}
-        </QueryClientProvider>
-    </React.StrictMode>
+// The server picks the language (App\Http\Middleware\SetLocale) and serves it as <html lang>.
+void activateLocale(document.documentElement.lang).then(() =>
+    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+        <React.StrictMode>
+            <I18nProvider i18n={i18n}>
+                <QueryClientProvider client={queryClient}>
+                    <ThemeProvider storageKey='theme'>
+                        <RouterProvider router={router} />
+                    </ThemeProvider>
+                    {import.meta.env.DEV && (
+                        <ReactQueryDevtools buttonPosition='bottom-left' />
+                    )}
+                </QueryClientProvider>
+            </I18nProvider>
+        </React.StrictMode>
+    )
 )

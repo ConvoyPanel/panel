@@ -73,6 +73,11 @@ class UserData extends Data
          * @var list<AdminPermission>|Optional
          */
         public array|Optional $adminPermissions = new Optional,
+        /**
+         * The language the account picked, as a BCP 47 tag, or null to follow the browser and the
+         * panel default. Filled by {@see self::forSelf()} alone.
+         */
+        public string|Optional|null $locale = new Optional,
     ) {}
 
     public static function fromModel(User $user): self
@@ -113,6 +118,7 @@ class UserData extends Data
 
         $base->accountCapabilities = $capabilities;
         $base->adminPermissions = $user->adminPermissions();
+        $base->locale = $user->locale;
 
         return $base;
     }

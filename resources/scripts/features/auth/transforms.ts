@@ -26,4 +26,5 @@ export const rawDataToAuthenticatedUser = (data: any): AuthenticatedUser => ({
     // shows a control the server would refuse, while a missing permission would open an admin
     // section to somebody who cannot reach it.
     adminPermissions: data.adminPermissions ?? [],
+    locale: data.locale ?? null,
 })

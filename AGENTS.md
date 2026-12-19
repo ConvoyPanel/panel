@@ -79,6 +79,25 @@ The full rules, including capitalization, dialogs, errors and command-line outpu
 - **Prefer no text to filler text.** If you can't say something the user can act on,
   the correct amount of copy is zero.
 
+## Frontend translation
+
+UI text goes through [Lingui](https://lingui.dev). The English stays in the code and is the
+message; `npm run i18n:extract` collects it into `resources/locales/*/messages.po`, and CI fails
+if the committed catalogs are out of date. Most screens predate this and are still plain
+strings: wrap the ones you touch.
+
+- In components and hooks: `<Trans>` and `t` from `useLingui()`, both from `@lingui/react/macro`.
+- At the top of a file (label maps, nav arrays, column defs, route `staticData`): `msg` from
+  `@lingui/core/macro`, translated where it renders with `i18n._(…)`. A `t` there runs once, when
+  the file loads, and stays English.
+- Keep a sentence whole: `` t`${type} fingerprint` ``, never a translated word glued to English.
+- Zod messages in exported schemas: the function form, ``{ error: () => t`…` }``.
+- Text from the server (validation errors, `message`, `detail`) is translated by Laravel, not
+  wrapped here. Admin-entered names aren't translated.
+
+Check a screen in the pseudo-locale (`en-XA`, offered on the profile page in debug mode): text
+that isn't accented skipped translation.
+
 ## Frontend data layer
 
 Don't hand-roll what the wrappers already do. Per `features/<domain>/api.ts`:

@@ -27,4 +27,6 @@ export interface AuthenticatedUser extends BaseUser {
      * admin sidebar reads so it never offers a section that would answer 403.
      */
     adminPermissions: App.Enums.Admin.AdminPermission[]
+    /** The language the account picked, or null to follow the browser and the panel default. */
+    locale: string | null
 }

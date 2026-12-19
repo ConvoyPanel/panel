@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Base;
 use App\Services\Auth\OAuthAuthenticationService;
 use App\Services\Telemetry\TelemetryService;
 use App\Services\Users\PasswordResetService;
+use App\Support\Locales;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Factory as ViewFactory;
 
@@ -40,6 +41,7 @@ class IndexController
                 // Whether the login screen links to "Forgot password?". The endpoints answer 404
                 // when this is false, so the link would only lead to an error.
                 'passwordResets' => $this->passwordResets->isAvailable(),
+                'locales' => Locales::selectable(),
             ],
         ]);
     }

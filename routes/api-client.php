@@ -29,6 +29,7 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     Route::patch('/profile', [Client\Account\ProfileController::class, 'update']);
     Route::post('/avatar', [Client\Account\AvatarController::class, 'store']);
     Route::delete('/avatar', [Client\Account\AvatarController::class, 'destroy']);
+    Route::patch('/locale', [Client\Account\LocaleController::class, 'update']);
 
     Route::middleware(RequireIdentityConfirmation::class)->group(function () {
         Route::patch('/email', [Client\Account\ProfileController::class, 'updateEmail']);

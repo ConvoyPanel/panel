@@ -1,6 +1,7 @@
 import { rawDataToAuthenticatedUser } from '@/features/auth/transforms.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 import AvatarController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/AvatarController'
+import LocaleController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/LocaleController'
 import ProfileController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/ProfileController'
 import axios from 'axios'
 import { z } from 'zod'
@@ -36,6 +37,17 @@ export const updateProfile = async (
         {
             body: payload,
         }
+    )
+
+    return rawDataToAuthenticatedUser(data)
+}
+
+export const updateLocale = async (
+    locale: string | null
+): Promise<AuthenticatedUser> => {
+    const { data } = await apiFetch<DataResponse<any>>(
+        LocaleController.update(),
+        { body: { locale } }
     )
 
     return rawDataToAuthenticatedUser(data)

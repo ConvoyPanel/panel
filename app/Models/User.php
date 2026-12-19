@@ -6,12 +6,14 @@ use App\Enums\Admin\AdminPermission;
 use App\Enums\Api\ApiKeyType;
 use App\Enums\User\UserType;
 use App\Notifications\PasswordResetRequested;
+use App\Support\Locales;
 use Eloquent;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +44,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
  *
  * @mixin Eloquent
  */
-class User extends Model implements AuthenticatableContract, AuthorizableContract, CanResetPasswordContract, HasPasskeys
+class User extends Model implements AuthenticatableContract, AuthorizableContract, CanResetPasswordContract, HasLocalePreference, HasPasskeys
 {
     use Authenticatable, Authorizable, CanResetPassword, HasApiTokens, HasFactory, Notifiable, TwoFactorAuthenticatable;
 
@@ -58,6 +60,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         'type',
         'admin_role_id',
         'external_id',
+        'locale',
         // Not a column. See the is_root_admin attribute below: it reads and writes the Superadmin
         // role, so `create(['is_root_admin' => true])` makes a Superadmin.
         'is_root_admin',
@@ -266,6 +269,15 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
      * A path rather than a stored URL: the file lives on a swappable disk and
      * the panel is what serves it, so the address is derived at read time.
      */
+    /**
+     * The language mail and notifications go out in. Null leaves it to the panel default, which
+     * is what the queue worker sending them runs in.
+     */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale === null ? null : Locales::toLaravel($this->locale);
+    }
+
     public function avatarUrl(): ?string
     {
         // `avatar_path` already carries the `avatars/` prefix the serving route

@@ -6,6 +6,7 @@ import {
     type AvatarCrop,
     profileSchema,
     removeAvatar,
+    updateLocale,
     updateProfile,
     uploadAvatar,
 } from '@/features/account/profile/api.ts'
@@ -15,10 +16,13 @@ import { AuthenticatedUser } from '@/types/user.ts'
 import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+
+import { localeName } from '@/lib/i18n.ts'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardFooter } from '@/components/ui/Card'
@@ -33,6 +37,13 @@ import {
     FormMessage,
 } from '@/components/ui/Form'
 import { Input } from '@/components/ui/Input'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/Select'
 import { toast } from '@/components/ui/Toast'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
@@ -71,6 +82,64 @@ const RowLabel = ({
         )}
     </div>
 )
+
+/**
+ * Saves as soon as a language is picked, then reloads: the server chooses the
+ * language a page is served in, and everything already on screen is in the old
+ * one. Left out while there is only one language to pick.
+ */
+const LanguageRow = () => {
+    const { t, i18n } = useLingui()
+    const { data: user } = useUser()
+    const locales = window.SiteConfiguration?.locales ?? []
+
+    const { mutate: save, isPending } = useMutation({
+        mutationFn: updateLocale,
+        onSuccess: () => window.location.reload(),
+        onError: () =>
+            toast.add({
+                title: t`Couldn't change the language`,
+                type: 'error',
+            }),
+    })
+
+    if (locales.length < 2) return null
+
+    const items = locales.map(locale => ({
+        value: locale,
+        label: localeName(locale),
+    }))
+
+    return (
+        <div data-slot={'setting-row'} className={rowClass}>
+            <RowLabel>
+                <Trans>Language</Trans>
+            </RowLabel>
+            <Select
+                items={items}
+                value={user?.locale ?? i18n.locale}
+                disabled={isPending}
+                onValueChange={value => {
+                    if (typeof value === 'string') save(value)
+                }}
+            >
+                <SelectTrigger
+                    className={'w-full sm:w-64'}
+                    aria-label={t`Language`}
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {items.map(item => (
+                        <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </div>
+    )
+}
 
 const ProfileCard = () => {
     const { data: user } = useUser()
@@ -311,6 +380,8 @@ const ProfileCard = () => {
                                     )}
                                 </div>
                             </div>
+
+                            <LanguageRow />
                         </CardContent>
 
                         {canChangeName && (
