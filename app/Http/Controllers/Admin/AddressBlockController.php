@@ -6,6 +6,7 @@ use App\Data\Ipam\AddressBlockData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\AddressBlocks\MoveAddressBlockRequest;
 use App\Http\Requests\Admin\AddressBlocks\StoreAddressBlockRequest;
 use App\Http\Requests\Admin\AddressBlocks\UpdateAddressBlockRequest;
 use App\Jobs\Server\BatchSyncNetworkSettingsJob;
@@ -114,6 +115,36 @@ class AddressBlockController
         );
 
         return AddressBlockData::from($addressBlock);
+    }
+
+    /**
+     * Moves the block, with its addresses, to another pool. The servers using it are resynced.
+     */
+    public function move(
+        MoveAddressBlockRequest $request,
+        AddressBlockGroup $addressBlockGroup,
+        AddressBlock $addressBlock,
+    ) {
+        $source = $addressBlock->addressBlockGroup;
+        $target = AddressBlockGroup::findOrFail($request->integer('address_block_group_id'));
+
+        $addressBlock->addressBlockGroup()->associate($target)->save();
+
+        dispatch(new BatchSyncNetworkSettingsJob($addressBlock));
+
+        Audit::record(
+            AuditEvent::ADMIN_ADDRESS_BLOCK_MOVED,
+            subject: $addressBlock,
+            properties: [
+                'base_ip' => $addressBlock->base_ip,
+                'from' => $source->name,
+                'to' => $target->name,
+            ],
+        );
+
+        $addressBlock->loadCount(AddressBlock::addressStateCounts());
+
+        return AddressBlockData::from($addressBlock)->toResponse($request)->setStatusCode(200);
     }
 
     public function destroy(AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock): Response

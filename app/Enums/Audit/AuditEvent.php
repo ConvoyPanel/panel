@@ -215,6 +215,7 @@ enum AuditEvent: string
     case ADMIN_ADDRESS_BLOCK_CREATED = 'admin.address-block.created';
     case ADMIN_ADDRESS_BLOCK_UPDATED = 'admin.address-block.updated';
     case ADMIN_ADDRESS_BLOCK_DELETED = 'admin.address-block.deleted';
+    case ADMIN_ADDRESS_BLOCK_MOVED = 'admin.address-block.moved';
     case ADMIN_ADDRESS_GENERATED = 'admin.address.generated';
     case ADMIN_ADDRESS_UPDATED = 'admin.address.updated';
     case ADMIN_ADDRESS_DELETED = 'admin.address.deleted';

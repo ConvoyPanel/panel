@@ -15,6 +15,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   one is audited and sent to webhooks as a server deletion. The dialog lists what can end up out of sync and asks
   for the node's name. The admin API takes it as `force` on `DELETE /api/admin/nodes/{node}`. It's refused while a
   server is migrating to or from the node.
+- **Move an IP block to another pool.** A block's menu in IPAM has "Move to pool". Its addresses move with it and stay
+  assigned, and the servers using them get their network settings synced again. The move is refused when a server
+  using the block is on a network the new pool isn't attached to, and for the block of a NAT network's pool. The admin
+  API takes it as `POST /api/admin/address-block-groups/{group}/address-blocks/{block}/move` with
+  `address_block_group_id`. ([#295](https://github.com/ConvoyPanel/panel/issues/295))
 
 ### Fixed
 

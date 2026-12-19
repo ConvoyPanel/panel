@@ -391,6 +391,7 @@ Route::prefix('/address-block-groups')->group(function () {
             Route::get('/', [Admin\AddressBlockController::class, 'show']);
             Route::put('/', [Admin\AddressBlockController::class, 'update']);
             Route::delete('/', [Admin\AddressBlockController::class, 'destroy']);
+            Route::post('/move', [Admin\AddressBlockController::class, 'move']);
 
             Route::get('/addresses', [Admin\AddressController::class, 'index']);
             Route::post('/addresses/generate', [Admin\AddressController::class, 'generate']);

@@ -7,6 +7,7 @@ import { addressCapacity } from '@/features/ipam/capacity.ts'
 import CreateAddressBlockModal from '@/features/ipam/components/AddressBlock/CreateAddressBlockModal.tsx'
 import DeleteAddressBlockModal from '@/features/ipam/components/AddressBlock/DeleteAddressBlockModal.tsx'
 import EditAddressBlockModal from '@/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx'
+import MoveAddressBlockModal from '@/features/ipam/components/AddressBlock/MoveAddressBlockModal.tsx'
 import blockCidr, {
     blockLabel,
 } from '@/features/ipam/components/AddressBlock/blockCidr.ts'
@@ -68,7 +69,7 @@ const AddressBlockTab = () => {
     )
     const openModal = useOpenModal(useAddressBlockModal)
     // A NAT network's block is its subnet in Proxmox: it can be renamed, but
-    // not deleted, and the pool takes no other block.
+    // not moved or deleted, and the pool takes no other block.
     const { data: group } = useAddressBlockGroup()
     const isLocked = !!group?.natNetwork
 
@@ -79,6 +80,9 @@ const AddressBlockTab = () => {
             </DropdownMenuItem>
             {!isLocked && (
                 <>
+                    <DropdownMenuItem onClick={() => openModal('move', block)}>
+                        Move to pool
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
@@ -216,6 +220,10 @@ const AddressBlockTab = () => {
                 {...tableProps}
             />
             <EditAddressBlockModal
+                addressBlockGroupId={groupId}
+                mutate={mutate}
+            />
+            <MoveAddressBlockModal
                 addressBlockGroupId={groupId}
                 mutate={mutate}
             />

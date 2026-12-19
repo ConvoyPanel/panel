@@ -532,6 +532,15 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         detail: changedFields,
     },
     'admin.address-block.deleted': { verb: 'deleted an address block' },
+    'admin.address-block.moved': {
+        verb: 'moved an address block',
+        detail: p => {
+            const from = pick(p, 'from')
+            const to = pick(p, 'to')
+
+            return from && to ? `${from} to ${to}` : null
+        },
+    },
     'admin.address.generated': { verb: 'generated addresses' },
     'admin.address.updated': { verb: 'updated an address' },
     'admin.address.deleted': { verb: 'deleted an address' },

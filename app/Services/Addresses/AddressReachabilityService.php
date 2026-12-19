@@ -132,6 +132,30 @@ class AddressReachabilityService
     }
 
     /**
+     * Servers holding an address in $block that couldn't use it once the block is in $target.
+     *
+     * A server on a bridge needs $target attached to that bridge for its VLAN. One with no bridge
+     * on record needs $target attached somewhere on its node.
+     *
+     * @return Collection<int, Server>
+     */
+    public function serversStrandedByMove(AddressBlock $block, AddressBlockGroup $target): Collection
+    {
+        $servers = Server::query()
+            ->whereIn('id', $block->addresses()->whereNotNull('server_id')->select('server_id'))
+            ->with(['networkInterface', 'node'])
+            ->orderBy('name')
+            ->get();
+
+        return $servers->reject(fn (Server $server) => $server->networkInterface !== null
+            ? $server->networkInterface->poolsServing($server->vlan_tag)
+                ->where('address_block_groups.id', $target->id)
+                ->exists()
+            : $this->groupIdsReachableFrom($server->node)->contains($target->id))
+            ->values();
+    }
+
+    /**
      * @return Collection<int, int>
      */
     private function groupIdsReachableFrom(Node $node): Collection

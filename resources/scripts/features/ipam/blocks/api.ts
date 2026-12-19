@@ -140,6 +140,10 @@ const destroyRoute =
     AddressBlockController.destroy[
         '/api/admin/address-block-groups/{address_block_group}/address-blocks/{address_block}'
     ]
+const moveRoute =
+    AddressBlockController.move[
+        '/api/admin/address-block-groups/{address_block_group}/address-blocks/{address_block}/move'
+    ]
 
 export const getAddressBlocks = async (
     addressBlockGroupId: number,
@@ -287,3 +291,24 @@ export const deleteAddressBlock = async (
         })
     )
 }
+
+export const moveAddressBlockSchema = z.object({
+    addressBlockGroupId: z.string().min(1, 'Required'),
+})
+
+export const moveAddressBlock = async (
+    addressBlockGroupId: number,
+    addressBlockId: number,
+    { addressBlockGroupId: targetId }: z.infer<typeof moveAddressBlockSchema>
+) =>
+    rawDataToAddressBlock(
+        (
+            await apiFetch<DataResponse<unknown>>(
+                moveRoute({
+                    address_block_group: addressBlockGroupId,
+                    address_block: addressBlockId,
+                }),
+                { body: { address_block_group_id: Number(targetId) } }
+            )
+        ).data
+    )
