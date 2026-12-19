@@ -6,6 +6,7 @@ import {
 import ProvisionerFormDialog, {
     type ProvisionerDialogTarget,
 } from '@/features/provisioners/components/ProvisionerFormDialog.tsx'
+import ProvisionerImagesDialog from '@/features/provisioners/components/ProvisionerImagesDialog.tsx'
 import type { Provisioner } from '@/features/provisioners/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { IconPlus } from '@tabler/icons-react'
@@ -44,6 +45,7 @@ const Provisioners = () => {
         refetch,
     } = useProvisioners()
     const [target, setTarget] = useState<ProvisionerDialogTarget | null>(null)
+    const [imagesOf, setImagesOf] = useState<Provisioner | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
     const { mutate: remove } = useDeleteProvisionerMutation()
 
@@ -124,7 +126,20 @@ const Provisioners = () => {
             header: 'Images',
             align: 'right',
             className: 'tabular-nums',
-            cell: provisioner => provisioner.imageCount,
+            cell: provisioner => (
+                <button
+                    type={'button'}
+                    // Underlined at rest, so the count reads as the way in
+                    // to attaching it, not just a number.
+                    className={
+                        'text-foreground decoration-muted-foreground/50 hover:decoration-foreground underline underline-offset-4'
+                    }
+                    onClick={() => setImagesOf(provisioner)}
+                    aria-label={`Images that run ${provisioner.name}`}
+                >
+                    {provisioner.imageCount}
+                </button>
+            ),
         },
         {
             key: 'actions',
@@ -133,6 +148,9 @@ const Provisioners = () => {
                 <Actions>
                     <DropdownMenuItem onClick={() => edit(provisioner)}>
                         Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setImagesOf(provisioner)}>
+                        Images
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -153,7 +171,16 @@ const Provisioners = () => {
     )
 
     const dialog = (
-        <ProvisionerFormDialog target={target} close={() => setTarget(null)} />
+        <>
+            <ProvisionerFormDialog
+                target={target}
+                close={() => setTarget(null)}
+            />
+            <ProvisionerImagesDialog
+                provisioner={imagesOf}
+                close={() => setImagesOf(null)}
+            />
+        </>
     )
 
     // None at all: the empty state is the page (Empty board).

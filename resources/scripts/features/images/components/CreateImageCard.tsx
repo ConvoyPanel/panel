@@ -4,6 +4,7 @@ import {
     imageDefinitionSchema,
 } from '@/features/images/definitions/api.ts'
 import { OSTYPE_ITEMS } from '@/features/images/ostypes'
+import ProvisionerPicker from '@/features/provisioners/components/ProvisionerPicker.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup } from '@/types/image.ts'
 import { ImageDefinition } from '@/types/image.ts'
@@ -44,12 +45,22 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
             hardware: {},
             sortOrder: 0,
             isAdminOnly: false,
+            provisionerUuids: [],
         },
     })
 
+    const ostype: string = form.watch('ostype') ?? 'l26'
+
     const submit = async (data: z.infer<typeof imageDefinitionSchema>) => {
         try {
-            const image = await createImageDefinition(imageGroup.uuid, data)
+            // Provisioners cannot run on Windows, so picking it drops any
+            // already chosen rather than failing on a disabled field.
+            const image = await createImageDefinition(
+                imageGroup.uuid,
+                data.ostype.startsWith('win')
+                    ? { ...data, provisionerUuids: [] }
+                    : data
+            )
 
             await mutate(definitions => {
                 if (!definitions) return definitions
@@ -83,6 +94,14 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
                     label={'Operating system'}
                     description={'Must match the guest.'}
                     items={OSTYPE_ITEMS}
+                />
+                <ProvisionerPicker
+                    name={'provisionerUuids'}
+                    unavailableReason={
+                        ostype.startsWith('win')
+                            ? 'Provisioners run on Linux images only.'
+                            : undefined
+                    }
                 />
                 <CheckboxForm
                     name={'isAdminOnly'}

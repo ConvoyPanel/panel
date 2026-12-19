@@ -181,10 +181,17 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         description={'Lower first. Ties sort by name.'}
                     />
                     {/* The runner is a POSIX shell script that cloud-init
-                        starts, so the panel refuses them on Windows. */}
-                    {!ostype.startsWith('win') && (
-                        <ProvisionerPicker name={'provisionerUuids'} />
-                    )}
+                        starts, so the panel refuses them on Windows. The
+                        field stays, disabled, so the option doesn't vanish
+                        without a word when the OS changes. */}
+                    <ProvisionerPicker
+                        name={'provisionerUuids'}
+                        unavailableReason={
+                            ostype.startsWith('win')
+                                ? 'Provisioners run on Linux images only.'
+                                : undefined
+                        }
+                    />
                     <CheckboxForm
                         name={'isAdminOnly'}
                         label={'Admin only'}
@@ -272,6 +279,13 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     {!image.latestVersion && (
                         // Nothing to install until a version is published.
                         <Badge variant={'warning'}>No version</Badge>
+                    )}
+                    {image.provisionerUuids.length > 0 && (
+                        <Tag>
+                            {image.provisionerUuids.length === 1
+                                ? '1 provisioner'
+                                : `${image.provisionerUuids.length} provisioners`}
+                        </Tag>
                     )}
                     {image.isAdminOnly && <Tag>Admin only</Tag>}
                 </span>

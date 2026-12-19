@@ -487,11 +487,14 @@ Route::prefix('/image-groups')->group(function () {
 | Endpoint: /api/admin/provisioners
 |
 | Scripts that run inside a server on its first boot. They are attached to
-| images, through the image definition's `provisioner_uuids`.
+| images, through the image definition's `provisioner_uuids`, or from the
+| provisioner's side through `/provisioners/{provisioner}/images`.
 |
 */
 Route::resource('provisioners', Admin\ProvisionerController::class)
     ->only(['index', 'show', 'store', 'update', 'destroy']);
+Route::get('/provisioners/{provisioner}/images', [Admin\ProvisionerImageController::class, 'index']);
+Route::put('/provisioners/{provisioner}/images', [Admin\ProvisionerImageController::class, 'update']);
 
 /*
 |--------------------------------------------------------------------------

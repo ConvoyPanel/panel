@@ -230,3 +230,62 @@ it('records only the fields an image update changed', function () {
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_IMAGE_UPDATED)->sole()->properties['changed'])
         ->toBe(['name', 'provisioners']);
 });
+
+it('lists every image and whether it runs the provisioner', function () {
+    $provisioner = Provisioner::factory()->create();
+    $runs = imageDefinition();
+    $runs->provisioners()->attach($provisioner, ['position' => 0]);
+    $other = imageDefinition('win11');
+
+    $this->actingAs($this->admin)
+        ->getJson("/api/admin/provisioners/{$provisioner->uuid}/images")
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonFragment(['uuid' => $runs->uuid, 'attached' => true, 'provisionerCount' => 1])
+        ->assertJsonFragment(['uuid' => $other->uuid, 'attached' => false, 'ostype' => 'win11']);
+});
+
+it('attaches a provisioner to images from its side, after their own', function () {
+    $provisioner = Provisioner::factory()->create();
+    $first = Provisioner::factory()->create();
+    $image = imageDefinition();
+    $image->provisioners()->attach($first, ['position' => 0]);
+    $dropped = imageDefinition();
+    $dropped->provisioners()->attach($provisioner, ['position' => 0]);
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/provisioners/{$provisioner->uuid}/images", ['image_uuids' => [$image->uuid]])
+        ->assertOk()
+        ->assertJsonFragment(['uuid' => $image->uuid, 'attached' => true, 'provisionerCount' => 2])
+        ->assertJsonFragment(['uuid' => $dropped->uuid, 'attached' => false]);
+
+    expect($image->fresh()->provisioners->pluck('uuid')->all())->toBe([$first->uuid, $provisioner->uuid])
+        ->and($dropped->fresh()->provisioners)->toBeEmpty()
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_IMAGE_UPDATED)->count())->toBe(2);
+});
+
+it('refuses to add a provisioner to a Windows image or a full one', function () {
+    $provisioner = Provisioner::factory()->create();
+    $windows = imageDefinition('win11');
+    $full = imageDefinition();
+    Provisioner::factory()->count(10)->create()->each(
+        fn (Provisioner $p, int $i) => $full->provisioners()->attach($p, ['position' => $i]),
+    );
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/provisioners/{$provisioner->uuid}/images", ['image_uuids' => [$windows->uuid, $full->uuid]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['image_uuids.0', 'image_uuids.1']);
+
+    expect($provisioner->images()->count())->toBe(0);
+});
+
+it('lets only image managers change where a provisioner runs', function () {
+    $provisioner = Provisioner::factory()->create();
+    $reader = operator([AdminPermission::IMAGE_GROUPS_READ]);
+
+    $this->actingAs($reader)->getJson("/api/admin/provisioners/{$provisioner->uuid}/images")->assertOk();
+    $this->actingAs($reader)
+        ->putJson("/api/admin/provisioners/{$provisioner->uuid}/images", ['image_uuids' => []])
+        ->assertForbidden();
+});
