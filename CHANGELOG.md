@@ -7,6 +7,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Fixed
+
+- **Nodes from 5.x couldn't enroll with Anchor.** The enrollment command on a node's Settings page gave a node with no
+  agent yet no installation id, so `anchor enroll` stopped with `invalid type: null, expected a string`. The node gets
+  one when it first enrolls.
+
 ## v6.0.0-alpha.5
 
 Fixes what the alpha.4 test pass found. An admin with `users.manage` can no longer make or take over a Superadmin,

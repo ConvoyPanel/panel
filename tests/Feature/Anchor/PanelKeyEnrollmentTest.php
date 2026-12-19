@@ -9,6 +9,8 @@ use App\Services\Anchor\AnchorSelfRegistrationService;
 use App\Services\Anchor\PanelIdentity;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
@@ -152,6 +154,27 @@ describe('the enrollment gate', function () {
         $node->refresh();
         expect($node->agent_secret)->toBe($secret)
             ->and($node->agent_enrollment_token_hash)->toBe(hash('sha256', $token));
+    });
+
+    it('gives a node upgraded from 5.x an installation id, and keeps it when it enrolls again', function () {
+        Http::fake(['*' => Http::response(['status' => 'ok'])]);
+        [, $node] = createServerModel();
+        $node->update(Node::factory()->withoutAgent()->raw());
+
+        $enroll = function () use ($node) {
+            $token = $this->actingAs(admin())->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")->json('data.token');
+
+            return $this->postJson('/api/anchor/enroll', ['token' => $token, 'mode' => 'agent', 'report' => keyReport()])
+                ->assertOk()
+                ->json('config.installation_id');
+        };
+
+        $id = $enroll();
+
+        expect($id)->toBeString()->and(Str::isUuid($id))->toBeTrue()
+            ->and($node->refresh()->agent_uuid)->toBe($id)
+            ->and($node->hasAnchor())->toBeTrue()
+            ->and($enroll())->toBe($id);
     });
 
     it('refuses to re-key a relay with it', function () {

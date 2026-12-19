@@ -173,6 +173,15 @@ class EnrollmentController
                  */
                 $prefix.'secret' => Str::random(64),
                 /*
+                 * A node from before Anchor, upgraded from 5.x, has a row but
+                 * no agent, so this is its first enrollment and it needs an
+                 * id. Without one the config says `installation_id: null`,
+                 * which `anchor enroll` can't read.
+                 */
+                ...($node !== null && $node->agent_uuid === null
+                    ? ['agent_uuid' => (string) Str::uuid()]
+                    : []),
+                /*
                  * What the binary running `anchor enroll` can do, which is what
                  * the config written below has to suit. The stored list is
                  * whatever the build it replaced last reported.
