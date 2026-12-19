@@ -7,6 +7,19 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.7
+
+Fixes address blocks on a panel upgraded from 5.x. It's still an alpha: keep production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash
+```
+
+To move an earlier alpha install to this release, run `convoy upgrade`. If `/opt/convoy/.env` sets `CONVOY_VERSION` to
+a single release, such as `6.0.0-alpha.6`, set it to `6` first. The upgrade repairs the address blocks the 5.x
+upgrade built, so a block may now show more units, or a pool more blocks, than before. The bundled relay stays on
+Anchor v0.1.0-alpha.5.
+
 ### Fixed
 
 - **Address blocks from 5.x couldn't be saved.** The upgrade made each 5.x pool hand out its whole subnet as one
