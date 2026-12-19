@@ -26,6 +26,12 @@ class MonitorBackupJob implements ShouldQueue
 
     public int $timeout = 60;
 
+    /**
+     * The backup goes with its server, so a server deleted without a purge mid-backup leaves
+     * nothing for this job to record.
+     */
+    public bool $deleteWhenMissingModels = true;
+
     private const LOG_LINES = 5000;
 
     public function retryUntil(): Carbon

@@ -7,6 +7,14 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Fixed
+
+- **A server couldn't be removed from Convoy while a backup was unfinished.** Deleting a server with "no purge" was
+  refused while any of its backups hadn't finished, even though that option leaves every file on the node anyway. On
+  a node that was reinstalled or lost, a backup that was running never finishes, so its server, and so the node,
+  couldn't be deleted until the panel marked the backup failed hours later. A deletion without a purge now goes ahead;
+  one that purges the backups still waits.
+
 ## v6.0.0-alpha.7
 
 Fixes address blocks on a panel upgraded from 5.x. It's still an alpha: keep production panels on 5.x.

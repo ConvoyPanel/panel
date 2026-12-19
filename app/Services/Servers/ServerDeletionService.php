@@ -15,7 +15,10 @@ class ServerDeletionService
 
     public function handle(Server $server, bool $noPurge = false): void
     {
-        $this->validateStatus($server);
+        // A backup still being written only matters when the backups are purged: the purge
+        // would miss it. Without a purge the panel leaves every file on the node anyway, and
+        // a node that was reinstalled or lost leaves a backup row that never finishes.
+        $this->validateStatus($server, verifyStatusOnly: $noPurge);
 
         if ($noPurge) {
             $server->delete();

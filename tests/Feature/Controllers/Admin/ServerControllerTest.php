@@ -7,6 +7,7 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\AuditLog;
+use App\Models\Backup;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
@@ -468,6 +469,36 @@ describe('deleting a server', function () {
             ->assertNoContent();
 
         expect(Server::find($server->id))->toBeNull();
+        Bus::assertNothingDispatched();
+    });
+
+    it('removes a server from Convoy without a purge while a backup is unfinished', function () {
+        Bus::fake();
+        [, , $server] = createServerModel();
+        Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/admin/servers/{$server->uuid}", ['no_purge' => true])
+            ->assertNoContent();
+
+        expect(Server::find($server->id))->toBeNull()
+            ->and(Backup::where('server_id', $server->id)->exists())->toBeFalse();
+        Bus::assertNothingDispatched();
+    });
+
+    it('refuses a purging deletion while a backup is unfinished', function () {
+        Bus::fake();
+        [, , $server] = createServerModel();
+        Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
+        $admin = User::factory()->create(['is_root_admin' => true]);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/admin/servers/{$server->uuid}")
+            ->assertConflict();
+
+        expect($server->fresh()->lifecycle)->not->toBe(ServerLifecycle::DELETING)
+            ->and($server->deployments()->count())->toBe(0);
         Bus::assertNothingDispatched();
     });
 
