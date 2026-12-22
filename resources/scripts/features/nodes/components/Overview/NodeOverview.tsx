@@ -315,7 +315,8 @@ const SystemRows = ({
  * The cluster identity flag, inside the card it is about: System holds the
  * node's cluster. While it stands, storage adoption and placement checks for
  * the whole cluster are on hold, so the way to confirm it sits right on it.
- * Confirming adopts the members Proxmox reports.
+ * Confirming adopts the members Proxmox reports. When Convoy has other nodes
+ * in the same cluster, the reported ones get a cluster of their own.
  */
 const ClusterFlagNotice = ({ node }: { node: Node }) => {
     const unflagCluster = useUnflagCluster()

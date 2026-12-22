@@ -496,7 +496,7 @@ class Node extends Model
             'storage_id',
         )
             ->using(StorageToNode::class)
-            ->withPivot('backup_order', 'discovered_total', 'discovered_used', 'discovered_at');
+            ->withPivot(StorageToNode::PIVOT_COLUMNS);
     }
 
     /**

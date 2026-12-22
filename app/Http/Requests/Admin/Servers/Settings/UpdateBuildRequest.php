@@ -8,6 +8,7 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
 use App\Rules\NetworkInterfaceBelongsToNode;
+use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Nodes\StorageCapacityService;
@@ -30,6 +31,7 @@ class UpdateBuildRequest extends BaseApiRequest
                 'integer',
                 'exists:network_interfaces,id',
                 new NetworkInterfaceBelongsToNode($server->node_id),
+                new NetworkInterfaceExistsOnNode($server->network_interface_id),
             ],
             'vlan_tag' => $rules['vlan_tag'],
             'address_ids' => 'sometimes|nullable|array',

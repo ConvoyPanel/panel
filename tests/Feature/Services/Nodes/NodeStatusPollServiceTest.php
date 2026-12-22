@@ -7,16 +7,21 @@ use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Models\Cluster;
+use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Models\StorageToNode;
+use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Nodes\NodeResourceSnapshotCache;
 use App\Services\Nodes\NodeStatusPollService;
+use App\Services\Nodes\StorageCapacityService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 
 /** A standalone host: `/cluster/status` lists members but carries no `type=cluster` row. */
 const STANDALONE_STATUS = [['type' => 'node', 'name' => 'pve', 'local' => 1, 'online' => 1]];
@@ -998,6 +1003,7 @@ it('flags a cluster whose reported members share nothing with the record', funct
         ->and($cluster->flag_reason)->toBe(ClusterFlagReason::DISJOINT_MEMBERS)
         ->and($cluster->flag_properties)->toBe([
             'reported' => [$this->node->name, 'new-2'],
+            'reported_name' => 'prod',
             'recorded' => ['old-1', 'old-2'],
         ])
         ->and($cluster->member_names)->toBe(['old-1', 'old-2']);
@@ -1136,4 +1142,135 @@ it('leaves the flag to the poll of the node the copy was left on', function () {
     // A node that is still out of reach isn't polled at all, so nothing here
     // may clear the flag for it.
     expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+});
+
+it('files a cluster founded by a separated node apart from the one it left, on the same CA', function (bool $isPolledInBetween) {
+    // `pvecm delnode` without a reinstall, then `pvecm create`: the node keeps
+    // the old cluster's CA.
+    $old = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
+    $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $old->id]);
+    $this->node->forceFill(['cluster_id' => $old->id])->save();
+    $this->caFingerprint = 'FF:AA';
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
+
+    if ($isPolledInBetween) {
+        $this->service->handle($this->node);
+        $this->clusterStatus = clusteredStatus('prod', ['pve-2']);
+        $this->service->handle($peer);
+    }
+
+    $this->clusterStatus = clusteredStatus('second', [$this->node->name]);
+    $this->service->handle($this->node->refresh());
+    $this->clusterStatus = clusteredStatus('prod', ['pve-2']);
+    $this->service->handle($peer->refresh());
+
+    expect($old->refresh())
+        ->name->toBe('prod')
+        ->member_names->toBe(['pve-2'])
+        ->flagged_at->toBeNull()
+        ->and($peer->refresh()->cluster_id)->toBe($old->id)
+        ->and($this->node->refresh()->cluster)
+        ->id->not->toBe($old->id)
+        ->name->toBe('second')
+        ->fingerprint->toBe('FF:AA');
+})->with(['seen on its own first' => true, 'never seen on its own' => false]);
+
+it('keeps the local storages of a node that leaves its cluster', function () {
+    $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
+    $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
+    $this->node->forceFill(['cluster_id' => $cluster->id])->save();
+
+    $local = Storage::factory()->create(['name' => 'local-lvm', 'cluster_id' => $cluster->id, 'is_pve_shared' => false, 'reserved_bytes' => 1]);
+    $ceph = Storage::factory()->create(['name' => 'ceph-vm', 'cluster_id' => $cluster->id, 'is_pve_shared' => true]);
+
+    foreach ([$this->node, $peer] as $node) {
+        $node->storages()->attach($local, ['discovered_total' => 10, 'discovered_used' => 1, 'discovered_at' => now()]);
+        $node->storages()->attach($ceph);
+    }
+
+    $local->setSettingsOn($this->node, ['reserved_bytes' => 5]);
+    $mine = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $local->id]);
+    $theirs = Server::factory()->create(['node_id' => $peer->id, 'storage_id' => $local->id]);
+    $disk = ServerDisk::factory()->create(['server_id' => $mine->id, 'storage_id' => $local->id]);
+
+    // No cluster row any more.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
+    $this->service->handle($this->node);
+
+    $own = $this->node->refresh()->storages()->sole();
+
+    expect($own)
+        ->id->not->toBe($local->id)
+        ->name->toBe('local-lvm')
+        ->cluster_id->toBe($this->node->cluster_id)
+        ->reserved_bytes->toBe(5)
+        ->and($mine->refresh()->storage_id)->toBe($own->id)
+        ->and($disk->refresh()->storage_id)->toBe($own->id)
+        ->and($theirs->refresh()->storage_id)->toBe($local->id)
+        ->and($peer->storages()->count())->toBe(2);
+});
+
+it('keeps a joining node its own limits for a local storage, and counts only its own servers against them', function () {
+    $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => ['pve-2']]);
+    $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
+    $theirs = Storage::factory()->create([
+        'name' => 'local-lvm', 'cluster_id' => $cluster->id, 'is_pve_shared' => false,
+        'size' => 100 * 1024 ** 3, 'overallocate' => 0,
+    ]);
+    $peer->storages()->attach($theirs);
+    ServerDisk::factory()->create([
+        'server_id' => Server::factory()->create(['node_id' => $peer->id])->id,
+        'storage_id' => $theirs->id,
+        'size' => 90 * 1024 ** 3,
+    ]);
+
+    $scope = Cluster::factory()->standalone()->create();
+    $this->node->forceFill(['cluster_id' => $scope->id])->save();
+    $mine = Storage::factory()->create([
+        'name' => 'local-lvm', 'cluster_id' => $scope->id, 'is_pve_shared' => false,
+        'overallocate' => 50, 'is_placement_target' => false,
+    ]);
+    $this->node->storages()->attach($mine);
+
+    $this->clusterStatus = clusteredStatus('prod', [$this->node->name, 'pve-2']);
+    $this->caFingerprint = 'FF:AA';
+    Http::fake([
+        '*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200),
+        '*/storage' => Http::response(['data' => []], 200),
+    ]);
+    $this->service->handle($this->node);
+
+    $storage = $this->node->refresh()->storages()->withUsageSums($this->node)->sole();
+    $capacity = app(StorageCapacityService::class);
+
+    expect($storage->id)->toBe($theirs->id)
+        ->and($storage->settingsOn($this->node))->toBe(['reserved_bytes' => null, 'overallocate' => 50, 'is_placement_target' => false])
+        ->and($storage->settingsOn($peer))->toBe(['reserved_bytes' => null, 'overallocate' => 0, 'is_placement_target' => true])
+        ->and($storage->server_usage)->toBe(0)
+        ->and($capacity->rejects($this->node, $storage, 20 * 1024 ** 3))->toBeNull()
+        ->and($capacity->rejects($peer, $storage, 20 * 1024 ** 3))->toContain('overallocation');
+});
+
+it('stops offering a NAT network that Proxmox no longer has', function () {
+    $nat = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'natnet', 'sdn_zone' => 'natnet']);
+    // Bridges Proxmox leaves out of its list can work, so only Convoy's own count as gone.
+    $bridge = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr9']);
+    $listed = [['iface' => 'natnet', 'type' => 'vnet', 'active' => 1]];
+    Http::fake([
+        '*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200),
+        '*/network?*' => function () use (&$listed) {
+            return Http::response(['data' => $listed], 200);
+        },
+    ]);
+    $refusal = fn () => Validator::make(['id' => $nat->id], ['id' => new NetworkInterfaceExistsOnNode])->errors()->first('id');
+
+    $this->service->handle($this->node);
+    expect($nat->refresh()->is_missing)->toBeFalse()->and($refusal())->toBe('');
+
+    $listed = [['iface' => 'vmbr0', 'type' => 'bridge', 'active' => 1]];
+    $this->service->handle($this->node);
+
+    expect($nat->refresh()->is_missing)->toBeTrue()
+        ->and($bridge->refresh()->is_missing)->toBeFalse()
+        ->and($refusal())->toContain('no longer in Proxmox');
 });

@@ -59,6 +59,6 @@ class LiveStorageService
             return null;
         }
 
-        return max(0, $live->free - (int) ($storage->reserved_bytes ?? 0));
+        return max(0, $live->free - (int) $storage->settingsOn($node)['reserved_bytes']);
     }
 }

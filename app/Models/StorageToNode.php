@@ -30,6 +30,10 @@ use Spatie\EloquentSortable\SortableTrait;
  * @property ?int $discovered_total
  * @property ?int $discovered_used
  * @property ?CarbonImmutable $discovered_at
+ * @property bool $has_own_settings Whether the three below apply here instead of the storage's.
+ * @property ?int $reserved_bytes
+ * @property ?int $overallocate
+ * @property bool $is_placement_target
  */
 class StorageToNode extends Pivot implements Sortable
 {
@@ -52,6 +56,19 @@ class StorageToNode extends Pivot implements Sortable
 
     public $timestamps = false;
 
+    /** What `Storage::nodes()` and `Node::storages()` load beside the two keys. */
+    public const PIVOT_COLUMNS = [
+        'backup_order',
+        'discovered_total',
+        'discovered_used',
+        'discovered_at',
+        'has_own_settings',
+        ...self::SETTINGS,
+    ];
+
+    /** The storage settings a node can have its own of. */
+    public const SETTINGS = ['reserved_bytes', 'overallocate', 'is_placement_target'];
+
     protected $fillable = [
         'storage_id',
         'node_id',
@@ -59,12 +76,18 @@ class StorageToNode extends Pivot implements Sortable
         'discovered_total',
         'discovered_used',
         'discovered_at',
+        'has_own_settings',
+        ...self::SETTINGS,
     ];
 
     protected function casts(): array
     {
         return [
             'discovered_at' => 'immutable_datetime',
+            'has_own_settings' => 'boolean',
+            'reserved_bytes' => 'integer',
+            'overallocate' => 'integer',
+            'is_placement_target' => 'boolean',
         ];
     }
 

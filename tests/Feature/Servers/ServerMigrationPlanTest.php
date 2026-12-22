@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Network\AddressState;
+use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Models\Address;
@@ -13,6 +14,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Servers\ServerMigrationService;
+use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -20,7 +22,11 @@ beforeEach(function () {
     $this->source = Node::factory()
         ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
     $this->target = Node::factory()
-        ->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
+        ->create([
+            'name' => 'pve2',
+            'cluster_id' => $this->cluster->id,
+            'agent_capabilities' => [AnchorSnippetProtocol::CAPABILITY],
+        ]);
 
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')
@@ -288,4 +294,15 @@ it('only moves a server on a VLAN onto another bridge that carries it', function
     expect($candidate())
         ->disposition->toBe(MigrationDisposition::Reallocate)
         ->bridgeName->toBe('vmbr1');
+});
+
+it('does not offer qm migrate inside a cluster whose members are in doubt', function () {
+    fakeMigrationPreflight();
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+    $this->cluster->raiseFlag(ClusterFlagReason::DISJOINT_MEMBERS, ['reported' => ['pve2'], 'recorded' => ['pve1']]);
+
+    expect($this->service->plan($this->server->fresh())->candidates[0])
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain('pve2 may be in another cluster');
 });

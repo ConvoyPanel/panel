@@ -321,6 +321,10 @@ class ServerMigrationService
                 return $blocked($refusal);
             }
         } else {
+            if ($server->node->cluster?->flagged_at !== null) {
+                return $blocked("This cluster's members don't match the ones Convoy recorded, so {$target->name} may be in another cluster. Confirm the members on the node's page first.");
+            }
+
             // `allowed_nodes` and `not_allowed_nodes` are `qm migrate`'s
             // verdict on the source cluster's own members. A node outside it
             // is absent from both lists, and the Anchor transport doesn't go
@@ -571,6 +575,7 @@ class ServerMigrationService
         $name = $server->networkInterface?->name;
 
         return $name === null ? null : NetworkInterface::query()
+            ->where('is_missing', false)
             ->where('node_id', $target->id)
             ->where('name', $name)
             ->first();
@@ -589,6 +594,7 @@ class ServerMigrationService
         [$ipv4, $ipv6] = $this->versionCounts($held);
 
         return NetworkInterface::query()
+            ->where('is_missing', false)
             ->where('node_id', $target->id)
             ->orderBy('id')
             ->get()

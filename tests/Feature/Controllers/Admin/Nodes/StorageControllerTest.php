@@ -418,3 +418,41 @@ it('sets a storage overallocation and keeps it out of automatic placement', func
         ->assertJsonPath('data.overallocate', 50)
         ->assertJsonPath('data.isPlacementTarget', false);
 });
+
+it('sets the limits of a local storage for the node they are edited on', function () {
+    $peer = Node::factory()->create(['cluster_id' => $this->node->cluster_id]);
+    $peer->storages()->attach($this->storage);
+    $this->storage->update(['is_pve_shared' => false]);
+    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 0, avail: 1_000_000_000);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}", [
+            'name' => $this->storage->name,
+            'size' => $this->storage->size,
+            'reserved_bytes' => 5,
+            'overallocate' => 20,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.reservedBytes', 5)
+        ->assertJsonPath('data.overallocate', 20);
+
+    expect($this->storage->refresh())
+        ->reserved_bytes->toBe(100 * 1048576)
+        ->settingsOn($peer)->reserved_bytes->toBe(100 * 1048576)
+        ->and($this->actingAs($this->user)->getJson("/api/admin/nodes/{$this->node->id}/storages")->json('data.0.reservedBytes'))->toBe(5)
+        ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_NODE_STORAGE_UPDATED)->sole()->properties['changed'])
+        ->toContain('reserved_bytes', 'overallocate');
+});
+
+it('keeps the limits given when a second node adds a local storage the first already has', function () {
+    $this->storage->update(['is_pve_shared' => false, 'cluster_id' => $this->node->cluster_id]);
+    $peer = Node::factory()->create(['cluster_id' => $this->node->cluster_id]);
+    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 0, avail: 1_000_000_000);
+
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/nodes/{$peer->id}/storages", ['name' => $this->storage->name, 'size' => 1_000_000_000, 'reserved_bytes' => 7])
+        ->assertSuccessful()
+        ->assertJsonPath('data.reservedBytes', 7);
+
+    expect($this->storage->refresh()->settingsOn($this->node)['reserved_bytes'])->toBe(100 * 1048576);
+});

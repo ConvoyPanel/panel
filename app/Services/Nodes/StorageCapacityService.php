@@ -4,6 +4,7 @@ namespace App\Services\Nodes;
 
 use App\Models\Node;
 use App\Models\Storage;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Whether a storage can take more disk. Every path that hands out disk space asks here, so a
@@ -34,7 +35,7 @@ class StorageCapacityService
 
         $limit = $this->provisioningLimit($node, $storage);
 
-        if ($limit !== null && $this->provisioned($storage) + $bytes > $limit) {
+        if ($limit !== null && $this->provisioned($node, $storage) + $bytes > $limit) {
             return "The storage \"{$storage->name}\" has handed out all the disk its overallocation allows.";
         }
 
@@ -47,7 +48,9 @@ class StorageCapacityService
      */
     public function provisioningLimit(Node $node, Storage $storage): ?int
     {
-        if ($storage->overallocate === null) {
+        $overallocate = $storage->settingsOn($node)['overallocate'];
+
+        if ($overallocate === null) {
             return null;
         }
 
@@ -59,12 +62,18 @@ class StorageCapacityService
             return null;
         }
 
-        return (int) floor($capacity * (1 + $storage->overallocate / 100));
+        return (int) floor($capacity * (1 + $overallocate / 100));
     }
 
-    /** Disk handed out on the storage: its servers' disks and the backups kept on it. */
-    public function provisioned(Storage $storage): int
+    /**
+     * Disk handed out on the storage: its servers' disks and the backups kept on it. On a
+     * local storage only this node's count, since each node has its own.
+     */
+    public function provisioned(Node $node, Storage $storage): int
     {
-        return (int) $storage->serverDisks()->sum('size') + (int) $storage->backups()->sum('size');
+        return collect([$storage->serverDisks(), $storage->backups()])->sum(fn (HasMany $query) => (int) $query
+            ->when($storage->isLocal(), fn ($query) => $query
+                ->whereHas('server', fn ($query) => $query->where('node_id', $node->id)))
+            ->sum('size'));
     }
 }
