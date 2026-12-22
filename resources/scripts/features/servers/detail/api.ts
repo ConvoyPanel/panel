@@ -1,3 +1,4 @@
+import { serverKey } from '@/features/servers/server-key.ts'
 import { rawDataToServerResources } from '@/features/servers/transforms'
 import type { Deployment, DeploymentStep } from '@/features/servers/types'
 import { Address } from '@/types/address.ts'
@@ -187,7 +188,7 @@ export const getServerDeployment = async (
     )
 
 export const serverQueries = {
-    all: (uuid: string) => ['server', uuid] as const,
+    all: (uuid: string) => ['server', serverKey(uuid)] as const,
     detail: (uuid: string) =>
         queryOptions({
             queryKey: serverQueries.all(uuid),
@@ -234,7 +235,7 @@ export const serverQueries = {
         }),
     imageGroups: (uuid: string | undefined) =>
         queryOptions({
-            queryKey: ['server', uuid, 'image-groups'] as const,
+            queryKey: ['server', serverKey(uuid), 'image-groups'] as const,
             queryFn: async (): Promise<ImageGroup[]> => {
                 const { data } = await apiFetch<DataResponse<any[]>>(
                     SettingsController.getImageGroups(uuid!)

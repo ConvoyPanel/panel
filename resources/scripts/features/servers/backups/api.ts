@@ -1,4 +1,5 @@
 import { useServer } from '@/features/servers/detail/api.ts'
+import { serverKey } from '@/features/servers/server-key.ts'
 import { rawDataToBackup } from '@/features/servers/transforms.ts'
 import type { Backup, PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
@@ -24,7 +25,8 @@ type RawBackupsResponse = PaginatedResponse<unknown> & {
 }
 
 export const backupQueries = {
-    all: (serverUuid: string) => ['server', serverUuid, 'backups'] as const,
+    all: (serverUuid: string) =>
+        ['server', serverKey(serverUuid), 'backups'] as const,
 
     list: (serverUuid: string, params: BackupListParams = {}) =>
         queryOptions({

@@ -1,3 +1,4 @@
+import { serverKey } from '@/features/servers/server-key.ts'
 import BackupPolicyOverrideController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/BackupPolicyOverrideController'
 import BackupScheduleController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/BackupScheduleController'
 import { queryOptions } from '@tanstack/react-query'
@@ -35,7 +36,7 @@ const toRow = (raw: RawScheduleRow): ScheduleRow => ({
 
 export const scheduleQueries = {
     all: (serverUuid: string) =>
-        ['server', serverUuid, 'backup-schedules'] as const,
+        ['server', serverKey(serverUuid), 'backup-schedules'] as const,
 
     list: (serverUuid: string) =>
         queryOptions({
