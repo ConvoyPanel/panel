@@ -6,6 +6,7 @@ import {
     byFullness,
 } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import { NodeStorage } from '@/features/nodes/types.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
 import { Card } from '@/components/ui/Card'
@@ -39,32 +40,35 @@ const Nodes = ({ storage }: { storage: NodeStorage }) =>
             ))}
         </span>
     ) : (
-        <span className={'text-faint'}>None</span>
+        <span className={'text-faint'}>
+            <Trans>None</Trans>
+        </span>
     )
 
 const columns: CardTableColumn<NodeStorage>[] = [
     {
         key: 'name',
-        header: 'Name',
+        header: <Trans>Name</Trans>,
         cell: storage => <StorageName storage={storage} />,
     },
     {
         key: 'id',
-        header: 'Proxmox ID',
-        className: 'text-muted-foreground hidden whitespace-nowrap @3xl:table-cell',
+        header: <Trans>Proxmox ID</Trans>,
+        className:
+            'text-muted-foreground hidden whitespace-nowrap @3xl:table-cell',
         headerClassName: 'hidden @3xl:table-cell',
         cell: storage => storage.name,
     },
     {
         key: 'type',
-        header: 'Type',
+        header: <Trans>Type</Trans>,
         className: 'text-muted-foreground hidden @2xl:table-cell',
         headerClassName: 'hidden @2xl:table-cell',
         cell: storage => <StorageType storage={storage} />,
     },
     {
         key: 'nodes',
-        header: 'Nodes',
+        header: <Trans>Nodes</Trans>,
         fill: true,
         className: 'hidden @3xl:table-cell',
         headerClassName: 'hidden @3xl:table-cell',
@@ -72,14 +76,14 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'usage',
-        header: 'Used',
+        header: <Trans>Used</Trans>,
         className: 'hidden @xl:table-cell',
         headerClassName: 'hidden @xl:table-cell',
         cell: storage => <StorageUsage storage={storage} />,
     },
     {
         key: 'free',
-        header: 'Free',
+        header: <Trans>Free</Trans>,
         align: 'right',
         className: 'whitespace-nowrap',
         cell: storage => <StorageFree storage={storage} />,
@@ -91,15 +95,19 @@ const columns: CardTableColumn<NodeStorage>[] = [
  * order a node's own list uses, so moving between the two does not reshuffle
  * what the reader was looking at.
  */
-const StorageInventory = ({ storages }: Props) => (
-    <Card>
-        <CardTable
-            caption={'Storages across all nodes'}
-            rows={[...storages].sort(byFullness)}
-            rowKey={storage => storage.id}
-            columns={columns}
-        />
-    </Card>
-)
+const StorageInventory = ({ storages }: Props) => {
+    const { t } = useLingui()
+
+    return (
+        <Card>
+            <CardTable
+                caption={t`Storages across all nodes`}
+                rows={[...storages].sort(byFullness)}
+                rowKey={storage => storage.id}
+                columns={columns}
+            />
+        </Card>
+    )
+}
 
 export default StorageInventory

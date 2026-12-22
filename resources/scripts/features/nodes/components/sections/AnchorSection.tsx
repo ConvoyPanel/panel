@@ -2,6 +2,8 @@ import { createNodeAgentEnrollment } from '@/features/anchors/api.ts'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
 import { nodeQueries } from '@/features/nodes/api.ts'
 import { Node } from '@/types/node.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -28,17 +30,21 @@ import {
 const PVE_PROXY_CAPABILITY = 'pve.proxy'
 
 const summary = (node: Node): string => {
-    const anchor = node.agentVersion ? `Anchor ${node.agentVersion}` : 'Anchor'
+    const version = node.agentVersion
 
     if (node.agentEnrolledAt === null) {
-        return 'Anchor isn’t installed on this node. The panel reaches Proxmox only through Anchor, so it can’t manage this node until Anchor is installed and enrolled.'
+        return t`Anchor isn’t installed on this node. The panel reaches Proxmox only through Anchor, so it can’t manage this node until Anchor is installed and enrolled.`
     }
 
     if (!node.agentCapabilities.includes(PVE_PROXY_CAPABILITY)) {
-        return `${anchor} on this node can’t carry the panel’s Proxmox API calls. Update Anchor on the node, then run the enrollment command.`
+        return version
+            ? t`Anchor ${version} on this node can’t carry the panel’s Proxmox API calls. Update Anchor on the node, then run the enrollment command.`
+            : t`Anchor on this node can’t carry the panel’s Proxmox API calls. Update Anchor on the node, then run the enrollment command.`
     }
 
-    return `${anchor} carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials.`
+    return version
+        ? t`Anchor ${version} carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials.`
+        : t`Anchor carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials.`
 }
 
 const EnrollmentDialog = ({
@@ -50,6 +56,7 @@ const EnrollmentDialog = ({
 }) => {
     // Issued once per open, when the panel below mounts.
     const [issuedAt] = useState(() => new Date().toISOString())
+    const nodeName = node.name
     const enrolled =
         node.agentEnrolledAt !== null && node.agentEnrolledAt > issuedAt
 
@@ -58,12 +65,15 @@ const EnrollmentDialog = ({
             <ResponsiveDialogContent className={'sm:max-w-xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Enrollment command
+                        <Trans>Enrollment command</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Install or update Anchor on {node.name}, then run this
-                        there as root. It replaces Anchor’s credentials, so open
-                        consoles on this node disconnect.
+                        <Trans>
+                            Install or update Anchor on {nodeName}, then run
+                            this there as root. It replaces Anchor’s
+                            credentials, so open consoles on this node
+                            disconnect.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Card>
@@ -86,7 +96,11 @@ const EnrollmentDialog = ({
                                 variant={enrolled ? 'default' : 'ghost'}
                                 type={'button'}
                             >
-                                {enrolled ? 'Done' : 'Close'}
+                                {enrolled ? (
+                                    <Trans>Done</Trans>
+                                ) : (
+                                    <Trans>Close</Trans>
+                                )}
                             </Button>
                         }
                     />
@@ -120,7 +134,7 @@ const AnchorSection = ({ node }: { node: Node }) => {
                     variant={'outline'}
                     onClick={() => setOpen(true)}
                 >
-                    Enrollment command
+                    <Trans>Enrollment command</Trans>
                 </Button>
             </CardFooter>
 

@@ -1,4 +1,7 @@
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
+import { isolate } from '@/utils/bidi.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconServer2 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 
@@ -30,24 +33,31 @@ const Usage = ({
     label: string
     series: string
     detail?: string
-}) => (
-    <span
-        className={'flex min-w-28 items-center gap-2.5'}
-        title={[`${bytes(usage.used)} of ${bytes(usage.total)}`, detail]
-            .filter(Boolean)
-            .join(', ')}
-    >
-        <LinearProgressBar
-            value={Math.min(usage.percent, 100)}
-            aria-label={`${label}: ${Math.round(usage.percent)}%`}
-            className={'flex-1'}
-            indicatorClassName={meterFill(usage.percent, series)}
-        />
-        <span className={'text-hint w-[34px] shrink-0 text-right tabular-nums'}>
-            {Math.round(usage.percent)}%
+}) => {
+    const used = bytes(usage.used)
+    const total = bytes(usage.total)
+
+    return (
+        <span
+            className={'flex min-w-28 items-center gap-2.5'}
+            title={[t`${used} of ${total}`, detail].filter(Boolean).join(', ')}
+        >
+            <LinearProgressBar
+                value={Math.min(usage.percent, 100)}
+                aria-label={`${label}: ${Math.round(usage.percent)}%`}
+                className={'flex-1'}
+                indicatorClassName={meterFill(usage.percent, series)}
+            />
+            <span
+                className={
+                    'text-hint w-[34px] shrink-0 text-right tabular-nums'
+                }
+            >
+                {Math.round(usage.percent)}%
+            </span>
         </span>
-    </span>
-)
+    )
+}
 
 /**
  * Every datastore on the node as one figure; the per-store breakdown is on
@@ -58,16 +68,23 @@ const storageUsage = (resources: NonNullable<NodeSummary['resources']>) => {
     const { storage, disk, datastoreCount, unreadableDatastores } = resources
 
     if (datastoreCount === 0) {
-        return { usage: disk, detail: 'root filesystem, no datastores' }
+        return { usage: disk, detail: t`root filesystem, no datastores` }
     }
+
+    const unreadable = num(unreadableDatastores)
 
     return {
         usage: storage,
         detail:
-            `${num(datastoreCount)} ${datastoreCount === 1 ? 'datastore' : 'datastores'}` +
-            (unreadableDatastores > 0
-                ? `, ${num(unreadableDatastores)} unreadable`
-                : ''),
+            unreadableDatastores > 0
+                ? plural(datastoreCount, {
+                      one: `# datastore, ${unreadable} unreadable`,
+                      other: `# datastores, ${unreadable} unreadable`,
+                  })
+                : plural(datastoreCount, {
+                      one: '# datastore',
+                      other: '# datastores',
+                  }),
     }
 }
 
@@ -97,7 +114,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
                     been checked yet shows "Metrics unavailable" instead. */}
                 {node.status === 'unreachable' && (
                     <StatusDot tone={'danger'} strong className={'text-hint'}>
-                        Unreachable
+                        <Trans>Unreachable</Trans>
                     </StatusDot>
                 )}
             </span>
@@ -105,45 +122,54 @@ const columns: CardTableColumn<NodeSummary>[] = [
     },
     {
         key: 'servers',
-        header: 'Servers',
+        header: <Trans>Servers</Trans>,
         className: 'w-20 text-muted-foreground tabular-nums',
         headerClassName: 'w-20',
         cell: node => num(node.servers),
     },
     {
         key: 'memory',
-        header: 'Memory',
+        header: <Trans>Memory</Trans>,
         className: 'w-[27.6%]',
         headerClassName: 'w-[27.6%]',
-        cell: node =>
-            node.resources ? (
+        cell: node => {
+            if (!node.resources) {
+                // One note for the row rather than a dash in each cell.
+                return (
+                    <span className={'text-hint text-faint whitespace-nowrap'}>
+                        <Trans>Metrics unavailable</Trans>
+                    </span>
+                )
+            }
+
+            const name = isolate(node.displayName)
+            const allocated = bytes(node.memory.allocated)
+
+            return (
                 <Usage
                     usage={node.resources.memory}
-                    label={`Memory used on ${node.displayName}`}
+                    label={t`Memory used on ${name}`}
                     series={'bg-chart-memory'}
-                    detail={`${bytes(node.memory.allocated)} allocated`}
+                    detail={t`${allocated} allocated`}
                 />
-            ) : (
-                // One note for the row rather than a dash in each cell.
-                <span className={'text-hint text-faint whitespace-nowrap'}>
-                    Metrics unavailable
-                </span>
-            ),
+            )
+        },
     },
     {
         key: 'storage',
-        header: 'Storage',
+        header: <Trans>Storage</Trans>,
         className: 'w-auto',
         headerClassName: 'w-auto',
         cell: node => {
             if (!node.resources) return null
 
+            const name = isolate(node.displayName)
             const { usage, detail } = storageUsage(node.resources)
 
             return (
                 <Usage
                     usage={usage}
-                    label={`Storage used on ${node.displayName}`}
+                    label={t`Storage used on ${name}`}
                     series={'bg-chart-disk'}
                     detail={detail}
                 />
@@ -160,8 +186,8 @@ const columns: CardTableColumn<NodeSummary>[] = [
 const NodesCard = ({ nodes }: { nodes: NodeSummary[] }) => (
     <Card>
         <CardTable
-            title={'Nodes'}
-            caption={'Nodes and their memory and storage use'}
+            title={t`Nodes`}
+            caption={t`Nodes and their memory and storage use`}
             rows={nodes}
             rowKey={node => node.id}
             columns={columns}
@@ -170,12 +196,12 @@ const NodesCard = ({ nodes }: { nodes: NodeSummary[] }) => (
                 <SimpleEmptyState
                     illustration={'none'}
                     icon={IconServer2}
-                    title={'No nodes'}
-                    description={'Enroll a node to start creating servers.'}
+                    title={t`No nodes`}
+                    description={t`Enroll a node to start creating servers.`}
                     action={
                         <Button asChild>
                             <Link to={'/admin/nodes/create'}>
-                                Enroll a node
+                                <Trans>Enroll a node</Trans>
                             </Link>
                         </Button>
                     }

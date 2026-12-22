@@ -1,5 +1,6 @@
 import { useApproveClusterCa } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 
 import {
@@ -41,13 +42,7 @@ const FingerprintLines = ({ value }: { value: string | null }) => {
     )
 }
 
-const Row = ({
-    label,
-    children,
-}: {
-    label: string
-    children: ReactNode
-}) => (
+const Row = ({ label, children }: { label: string; children: ReactNode }) => (
     <div className={'space-y-1.5'}>
         <p className={'text-muted-foreground text-sm'}>{label}</p>
         {children}
@@ -60,15 +55,21 @@ const Row = ({
  * compares the new fingerprint with the node's and approves it.
  */
 const ClusterCaNotice = ({ node }: { node: Node }) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const approve = useApproveClusterCa()
 
     return (
         <>
             <Alert variant={'warning'}>
-                <AlertTitle>Cluster CA changed</AlertTitle>
+                <AlertTitle>
+                    <Trans>Cluster CA changed</Trans>
+                </AlertTitle>
                 <AlertDescription>
-                    Convoy uses the current CA until you approve the new one.
+                    <Trans>
+                        Convoy uses the current CA until you approve the new
+                        one.
+                    </Trans>
                 </AlertDescription>
                 <AlertAction>
                     <Button
@@ -76,7 +77,7 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                         size={'sm'}
                         onClick={() => setOpen(true)}
                     >
-                        Review
+                        <Trans>Review</Trans>
                     </Button>
                 </AlertAction>
             </Alert>
@@ -85,25 +86,27 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                 <ResponsiveDialogContent>
                     <ResponsiveDialogHeader>
                         <ResponsiveDialogTitle>
-                            Approve the new cluster CA?
+                            <Trans>Approve the new cluster CA?</Trans>
                         </ResponsiveDialogTitle>
                         <ResponsiveDialogDescription>
-                            Check that the new fingerprint matches the one on
-                            the node.
+                            <Trans>
+                                Check that the new fingerprint matches the one
+                                on the node.
+                            </Trans>
                         </ResponsiveDialogDescription>
                     </ResponsiveDialogHeader>
                     <ResponsiveDialogBody className={'space-y-4'}>
-                        <Row label={'Current'}>
+                        <Row label={t`Current`}>
                             <FingerprintLines
                                 value={node.clusterCaFingerprint}
                             />
                         </Row>
-                        <Row label={'New'}>
+                        <Row label={t`New`}>
                             <FingerprintLines
                                 value={node.pendingClusterCaFingerprint}
                             />
                         </Row>
-                        <Row label={'On the node'}>
+                        <Row label={t`On the node`}>
                             <div
                                 className={
                                     'rounded-control bg-field-off flex items-start gap-2 p-1 pl-3 shadow-[inset_0_0_0_1px_var(--hairline)]'
@@ -118,7 +121,7 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                                 </code>
                                 <CopyButton
                                     value={CHECK_COMMAND}
-                                    label={'command'}
+                                    label={t`command`}
                                 />
                             </div>
                         </Row>
@@ -127,7 +130,7 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
@@ -138,19 +141,19 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                                     onSuccess: () => {
                                         setOpen(false)
                                         toast.add({
-                                            title: 'New CA approved',
+                                            title: t`New CA approved`,
                                             type: 'success',
                                         })
                                     },
                                     onError: () =>
                                         toast.add({
-                                            title: "Couldn't approve the new CA",
+                                            title: t`Couldn't approve the new CA`,
                                             type: 'error',
                                         }),
                                 })
                             }
                         >
-                            Approve
+                            <Trans>Approve</Trans>
                         </Button>
                     </ResponsiveDialogFooter>
                 </ResponsiveDialogContent>

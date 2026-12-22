@@ -5,6 +5,7 @@ import {
     useStorages,
 } from '@/features/nodes/storages/api.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
+import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
 import {
     DndContext,
@@ -18,6 +19,7 @@ import {
     arrayMove,
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDatabase } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -40,6 +42,8 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const LoadBalancerSidebar = () => {
+    const { t } = useLingui()
+    const dragAccessibility = useDragAccessibility()
     const { nodeId } = StorageRoute.useParams()
     const { data: allStorages, isLoading, isError, refetch } = useStorages()
     const queryClient = useQueryClient()
@@ -118,7 +122,7 @@ const LoadBalancerSidebar = () => {
 
             // --- Manually handle loading toast ---
             const toastId = toast.add({
-                title: 'Saving the backup order',
+                title: t`Saving the backup order`,
                 type: 'loading',
             }) // Show loading toast immediately
 
@@ -132,7 +136,7 @@ const LoadBalancerSidebar = () => {
                 // Update the toast to success
                 toast.add({
                     id: toastId,
-                    title: 'Backup order saved',
+                    title: t`Backup order saved`,
                     type: 'success',
                 })
             } catch (error) {
@@ -142,7 +146,7 @@ const LoadBalancerSidebar = () => {
                 // Update the toast to error
                 toast.add({
                     id: toastId,
-                    title: 'Couldn’t save the backup order.',
+                    title: t`Couldn’t save the backup order.`,
                     type: 'error',
                 })
             }
@@ -158,13 +162,22 @@ const LoadBalancerSidebar = () => {
     return (
         <Sheet>
             <SheetTrigger
-                render={<Button variant={'outline'}>Load balancer</Button>}
+                render={
+                    <Button variant={'outline'}>
+                        <Trans>Load balancer</Trans>
+                    </Button>
+                }
             />
             <SheetContent side={'right'} className='flex flex-col'>
                 <SheetHeader>
-                    <SheetTitle>Load balancer</SheetTitle>
+                    <SheetTitle>
+                        <Trans>Load balancer</Trans>
+                    </SheetTitle>
                     <SheetDescription>
-                        Backups go to the top storage first. Drag to reorder.
+                        <Trans>
+                            Backups go to the top storage first. Drag to
+                            reorder.
+                        </Trans>
                     </SheetDescription>
                 </SheetHeader>
                 {/* The sheet pads its own content; the 4px here, taken back
@@ -190,13 +203,12 @@ const LoadBalancerSidebar = () => {
                         <SimpleEmptyState
                             illustration={'none'}
                             icon={IconDatabase}
-                            title={'No backup storages'}
-                            description={
-                                'Allow backups on a storage in Proxmox to list it here.'
-                            }
+                            title={t`No backup storages`}
+                            description={t`Allow backups on a storage in Proxmox to list it here.`}
                         />
                     ) : (
                         <DndContext
+                            accessibility={dragAccessibility}
                             collisionDetection={closestCenter}
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}

@@ -1,5 +1,8 @@
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import { Node } from '@/types/node.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
@@ -22,10 +25,10 @@ const TONE: Record<Node['status'], StatusTone> = {
     unknown: 'unknown',
 }
 
-const LABEL: Record<Node['status'], string> = {
-    online: 'Online',
-    unreachable: 'Unreachable',
-    unknown: 'Unknown',
+const LABEL: Record<Node['status'], MessageDescriptor> = {
+    online: msg`Online`,
+    unreachable: msg`Unreachable`,
+    unknown: msg`Unknown`,
 }
 
 /**
@@ -38,35 +41,39 @@ const LABEL: Record<Node['status'], string> = {
  */
 const reasonFor = (node: Node): string => {
     if (node.status === 'online') {
-        return 'Convoy reached this node’s API on its last check.'
+        return t`Convoy reached this node’s API on its last check.`
     }
 
     if (node.status === 'unknown') {
-        return 'Convoy has not checked this node recently. Its scheduled status poll may not be running.'
+        return t`Convoy has not checked this node recently. Its scheduled status poll may not be running.`
     }
 
     return connectionErrorCopy(mapConnectionErrorType(node.statusCode ?? ''))
         .title
 }
 
-const NodeStatusIndicator = ({ node }: { node: Node }) => (
+const NodeStatusIndicator = ({ node }: { node: Node }) => {
+    const { i18n } = useLingui()
+
     // Provider lives here rather than at the app root, matching StorageUsageCard:
     // there is no global one to rely on.
-    <TooltipProvider>
-        <Tooltip>
-            <TooltipTrigger className='flex cursor-default items-center'>
-                <StatusDot
-                    tone={TONE[node.status]}
-                    strong={node.status === 'unreachable'}
-                >
-                    {LABEL[node.status]}
-                </StatusDot>
-            </TooltipTrigger>
-            <TooltipContent className='max-w-64'>
-                {reasonFor(node)}
-            </TooltipContent>
-        </Tooltip>
-    </TooltipProvider>
-)
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger className='flex cursor-default items-center'>
+                    <StatusDot
+                        tone={TONE[node.status]}
+                        strong={node.status === 'unreachable'}
+                    >
+                        {i18n._(LABEL[node.status])}
+                    </StatusDot>
+                </TooltipTrigger>
+                <TooltipContent className='max-w-64'>
+                    {reasonFor(node)}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    )
+}
 
 export default NodeStatusIndicator

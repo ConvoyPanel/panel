@@ -10,12 +10,16 @@ import {
     storageConsumersQuery,
     storageInventoryQuery,
 } from '@/features/nodes/storages/api.ts'
-import { storageCapacity } from '@/features/nodes/storages/capacity.ts'
+import {
+    type StorageSegmentId,
+    storageCapacity,
+} from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import { deleteServer } from '@/features/servers/admin/api.ts'
 import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Fragment, ReactNode, useState } from 'react'
@@ -111,57 +115,71 @@ const Tile = ({
  * their segment's colour, so the meter needs no legend of its own.
  */
 const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
+    const { t } = useLingui()
     const view = storageCapacity(storage)
 
     if (!view.known) {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Capacity</CardTitle>
+                    <CardTitle>
+                        <Trans>Capacity</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <span className={'text-muted-foreground'}>
-                        Proxmox hasn’t reported this storage’s capacity.
+                        <Trans>
+                            Proxmox hasn’t reported this storage’s capacity.
+                        </Trans>
                     </span>
                 </CardContent>
             </Card>
         )
     }
 
-    const segment = (label: string) =>
-        view.segments.find(item => item.label === label)
+    const used = formatBytes(view.used)
+    const total = formatBytes(view.total)
 
-    const breakdown: { label: string; value: number; color?: string }[] = [
+    const segmentColor = (id: StorageSegmentId) =>
+        view.segments.find(item => item.id === id)?.color
+
+    const breakdown: {
+        id: StorageSegmentId
+        label: string
+        value: number
+    }[] = [
         {
-            label: 'Server disks',
+            id: 'servers',
+            label: t`Server disks`,
             value: storage.usages.server,
-            color: segment('Server disks')?.color,
         },
         {
-            label: 'Backups',
+            id: 'backups',
+            label: t`Backups`,
             value: storage.usages.backup,
-            color: segment('Backups')?.color,
         },
         ...(view.untracked
             ? [
                   {
-                      label: 'Untracked',
+                      id: 'untracked' as const,
+                      label: t`Untracked`,
                       value: view.untracked,
-                      color: segment('Untracked')?.color,
                   },
               ]
             : []),
         {
-            label: 'Reserved',
+            id: 'reserved',
+            label: t`Reserved`,
             value: view.reserved,
-            color: segment('Reserved (headroom)')?.color,
         },
     ]
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Capacity</CardTitle>
+                <CardTitle>
+                    <Trans>Capacity</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'flush'} className={'flex flex-col'}>
                 <div className={'flex flex-col gap-2.5 px-4 pt-3.5 pb-4'}>
@@ -170,12 +188,16 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
                             'flex flex-wrap items-baseline justify-between gap-x-4'
                         }
                     >
-                        <span className={'text-muted-foreground'}>Used</span>
+                        <span className={'text-muted-foreground'}>
+                            <Trans>Used</Trans>
+                        </span>
                         <span className={'text-muted-foreground tabular-nums'}>
-                            <span className={'text-foreground font-medium'}>
-                                {formatBytes(view.used)}
-                            </span>{' '}
-                            of {formatBytes(view.total)}
+                            <Trans>
+                                <span className={'text-foreground font-medium'}>
+                                    {used}
+                                </span>{' '}
+                                of {total}
+                            </Trans>
                         </span>
                     </div>
                     <SegmentedProgressBar segments={view.segments} />
@@ -185,19 +207,23 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
                         'border-hairline grid grid-cols-2 border-t @2xl:auto-cols-fr @2xl:grid-flow-col @2xl:grid-cols-none [&>*]:shadow-[inset_1px_0_0_var(--hairline)] [&>*:first-child]:shadow-none'
                     }
                 >
-                    <Tile label={'Free to allocate'}>
+                    <Tile label={t`Free to allocate`}>
                         {view.freeForConvoy !== null
                             ? formatBytes(view.freeForConvoy)
-                            : 'Unknown'}
+                            : t`Unknown`}
                     </Tile>
                     {breakdown.map(item => (
                         <Tile
-                            key={item.label}
+                            key={item.id}
                             label={item.label}
                             // On a thin store the breakdown is not drawn, so
                             // its figures have no segment to point at; nor
                             // does a figure of nothing.
-                            color={item.value > 0 ? item.color : undefined}
+                            color={
+                                item.value > 0
+                                    ? segmentColor(item.id)
+                                    : undefined
+                            }
                         >
                             {formatBytes(item.value)}
                         </Tile>
@@ -214,6 +240,7 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
  * overlay is a dialog within a dialog. It is also linkable.
  */
 const StorageDetail = ({ storageId }: { storageId: number }) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
     const [pendingServer, setPendingServer] = useState<StorageConsumer | null>(
@@ -247,7 +274,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
             toast.add({ title: done, type: 'success' })
         } catch (error) {
             toast.add({
-                title: getApiErrorMessage(error, 'Couldn’t delete that.'),
+                title: getApiErrorMessage(error, t`Couldn’t delete that.`),
                 type: 'error',
             })
         } finally {
@@ -256,16 +283,16 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
     }
 
     const deleteBackupRow = async (row: StorageConsumer) => {
+        const name = isolate(row.name)
         const ok = await confirm({
-            title: `Delete ${isolate(row.name)}?`,
-            description:
-                'Deleting this backup removes it from Proxmox. Its server can no longer be restored from it.',
-            confirmText: 'Delete backup',
+            title: t`Delete ${name}?`,
+            description: t`Deleting this backup removes it from Proxmox. Its server can no longer be restored from it.`,
+            confirmText: t`Delete backup`,
             confirmButton: { variant: 'destructive' },
         })
 
         if (ok) {
-            void run(() => deleteBackup(row.routeKey), 'Backup deleted')
+            void run(() => deleteBackup(row.routeKey), t`Backup deleted`)
         }
     }
 
@@ -273,7 +300,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
         <>
             <div className={'flex min-w-0 flex-col gap-1.5'}>
                 <Heading className={'break-words'}>
-                    {storage ? storageTitle(storage) : 'Storage'}
+                    {storage ? storageTitle(storage) : t`Storage`}
                 </Heading>
                 {storage && <IdentityLine storage={storage} />}
             </div>
@@ -289,15 +316,17 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
             ) : (
                 <>
                     <StorageConsumerTable
-                        title={'Servers'}
+                        title={t`Servers`}
+                        caption={t`Servers on this storage`}
                         rows={consumers?.servers ?? []}
-                        ownerLabel={'Owner'}
+                        ownerLabel={t`Owner`}
                         onDelete={setPendingServer}
                     />
                     <StorageConsumerTable
-                        title={'Backups'}
+                        title={t`Backups`}
+                        caption={t`Backups on this storage`}
                         rows={consumers?.backups ?? []}
-                        ownerLabel={'Server'}
+                        ownerLabel={t`Server`}
                         onDelete={deleteBackupRow}
                     />
                 </>
@@ -307,7 +336,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                 server={pendingServer}
                 details={
                     pendingServer && (
-                        <CardDetail label={'Frees on this storage'}>
+                        <CardDetail label={t`Frees on this storage`}>
                             {formatBytes(pendingServer.size)}
                         </CardDetail>
                     )
@@ -322,7 +351,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                     if (server) {
                         void run(
                             () => deleteServer(server.routeKey),
-                            'Server deleted'
+                            t`Server deleted`
                         )
                     }
                 }}

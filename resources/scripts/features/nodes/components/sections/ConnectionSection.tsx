@@ -1,4 +1,5 @@
 import TestConnectionButton from '@/features/nodes/components/TestConnectionButton.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -21,7 +22,7 @@ const HintPopover = ({ children }: { children: ReactNode }) => (
                 type={'button'}
                 className={'text-hint h-auto px-0 py-0'}
             >
-                What’s this?
+                <Trans>What’s this?</Trans>
             </Button>
         </PopoverTrigger>
         <PopoverContent>{children}</PopoverContent>
@@ -41,57 +42,64 @@ const ConnectionSection = ({
     nodeId: number
     /** Set on the Connectivity card, and used instead of the FQDN. */
     agentUrlOverride: string | null
-}) => (
-    <Card className={'@container'}>
-        <CardHeader>
-            <CardTitle>Connection</CardTitle>
-        </CardHeader>
-        <CardContent>
-            <FieldGroup>
-                <div className={'grid grid-cols-1 gap-3 @2xl:grid-cols-2'}>
-                    <InputForm
-                        name={'fqdn'}
-                        label={'FQDN'}
-                        placeholder={'pve.example.com'}
-                        description={
-                            agentUrlOverride
-                                ? `The panel reaches Anchor at ${agentUrlOverride}, set on the node’s Connectivity card.`
-                                : 'Anchor answers here on port 2115.'
-                        }
-                    />
-                    <InputForm
-                        name={'name'}
-                        label={'Node name'}
-                        labelAction={
-                            <HintPopover>
-                                <p className={'text-sm'}>
-                                    The node’s name in Proxmox, listed under
-                                    Datacenter. Usually its hostname.
-                                </p>
-                                <img
-                                    className={'mt-3 rounded-md'}
-                                    alt={
-                                        'Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01).'
-                                    }
-                                    src={ProxmoxNodeName}
-                                />
-                            </HintPopover>
-                        }
-                    />
-                </div>
-            </FieldGroup>
-        </CardContent>
+}) => {
+    const { t } = useLingui()
 
-        <CardContent variant={'flush'}>
-            <SwitchRow
-                name={'shouldVerifyTls'}
-                label={'Verify TLS certificate'}
-                description={'Turn off only on a trusted private network.'}
-            />
-        </CardContent>
+    return (
+        <Card className={'@container'}>
+            <CardHeader>
+                <CardTitle>
+                    <Trans>Connection</Trans>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <FieldGroup>
+                    <div className={'grid grid-cols-1 gap-3 @2xl:grid-cols-2'}>
+                        <InputForm
+                            name={'fqdn'}
+                            label={'FQDN'}
+                            placeholder={'pve.example.com'}
+                            description={
+                                agentUrlOverride
+                                    ? t`The panel reaches Anchor at ${agentUrlOverride}, set on the node’s Connectivity card.`
+                                    : t`Anchor answers here on port 2115.`
+                            }
+                        />
+                        <InputForm
+                            name={'name'}
+                            label={t`Node name`}
+                            labelAction={
+                                <HintPopover>
+                                    <p className={'text-sm'}>
+                                        <Trans>
+                                            The node’s name in Proxmox, listed
+                                            under Datacenter. Usually its
+                                            hostname.
+                                        </Trans>
+                                    </p>
+                                    <img
+                                        className={'mt-3 rounded-md'}
+                                        alt={t`Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01).`}
+                                        src={ProxmoxNodeName}
+                                    />
+                                </HintPopover>
+                            }
+                        />
+                    </div>
+                </FieldGroup>
+            </CardContent>
 
-        <TestConnectionButton nodeId={nodeId} />
-    </Card>
-)
+            <CardContent variant={'flush'}>
+                <SwitchRow
+                    name={'shouldVerifyTls'}
+                    label={t`Verify TLS certificate`}
+                    description={t`Turn off only on a trusted private network.`}
+                />
+            </CardContent>
+
+            <TestConnectionButton nodeId={nodeId} />
+        </Card>
+    )
+}
 
 export default ConnectionSection

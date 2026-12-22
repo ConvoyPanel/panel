@@ -8,6 +8,7 @@ import {
     Vlan,
 } from '@/types/network-interface.ts'
 import { cn } from '@/utils'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCornerDownRight } from '@tabler/icons-react'
 import { Fragment } from 'react'
 
@@ -64,7 +65,11 @@ const Aside = ({
  */
 const IpRanges = ({ ranges }: { ranges: string[] }) => {
     if (ranges.length === 0) {
-        return <span className={'text-faint'}>None</span>
+        return (
+            <span className={'text-faint'}>
+                <Trans>None</Trans>
+            </span>
+        )
     }
 
     const rest = ranges.slice(2)
@@ -95,7 +100,9 @@ const Count = ({ value }: { value: number }) =>
     value > 0 ? (
         <span className={'tabular-nums'}>{value}</span>
     ) : (
-        <span className={'text-faint'}>None</span>
+        <span className={'text-faint'}>
+            <Trans>None</Trans>
+        </span>
     )
 
 /**
@@ -106,20 +113,26 @@ const NotAllowed = ({
     networkInterface,
 }: {
     networkInterface: NetworkInterface
-}) => (
-    <Tooltip>
-        <TooltipTrigger asChild>
-            <Badge variant={'warning'} tabIndex={0}>
-                Not allowed
-            </Badge>
-        </TooltipTrigger>
-        <TooltipContent className={'max-w-64'}>
-            {networkInterface.isVlanAware && networkInterface.allowedVlanTags
-                ? `${networkInterface.name} only allows VLAN tags ${formatVlanTags(networkInterface.allowedVlanTags)} in Proxmox.`
-                : `${networkInterface.name} isn’t VLAN-aware in Proxmox.`}
-        </TooltipContent>
-    </Tooltip>
-)
+}) => {
+    const { t } = useLingui()
+    const { name, isVlanAware, allowedVlanTags } = networkInterface
+    const tags = allowedVlanTags && formatVlanTags(allowedVlanTags)
+
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Badge variant={'warning'} tabIndex={0}>
+                    <Trans>Not allowed</Trans>
+                </Badge>
+            </TooltipTrigger>
+            <TooltipContent className={'max-w-64'}>
+                {isVlanAware && tags
+                    ? t`${name} only allows VLAN tags ${tags} in Proxmox.`
+                    : t`${name} isn’t VLAN-aware in Proxmox.`}
+            </TooltipContent>
+        </Tooltip>
+    )
+}
 
 /**
  * One VLAN under its trunk, indented under the bridge's name. A VLAN that a
@@ -133,11 +146,13 @@ const VlanRow = ({
     vlan: Vlan
     networkInterface: NetworkInterface
 }) => {
+    const { t } = useLingui()
     const openVlanModal = useOpenModal(useVlansModalStore)
+    const { tag } = vlan
     const isDeclared = vlan.id !== null
     const label = [
-        isDeclared ? vlan.name : 'Undeclared',
-        networkInterface.vlanTag === vlan.tag && 'Bridge default',
+        isDeclared ? vlan.name : t`Undeclared`,
+        networkInterface.vlanTag === vlan.tag && t`Bridge default`,
     ]
         .filter(Boolean)
         .join(' · ')
@@ -152,7 +167,7 @@ const VlanRow = ({
                         stroke={1.75}
                     />
                     <span className={'shrink-0 tabular-nums'}>
-                        VLAN {vlan.tag}
+                        <Trans>VLAN {tag}</Trans>
                     </span>
                     {/* Too little room for it beside a badge on a phone. */}
                     {label && (
@@ -182,7 +197,7 @@ const VlanRow = ({
                                         })
                                     }
                                 >
-                                    Edit
+                                    <Trans>Edit</Trans>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                             </>
@@ -196,7 +211,7 @@ const VlanRow = ({
                                 })
                             }
                         >
-                            Delete
+                            <Trans>Delete</Trans>
                         </DropdownMenuItem>
                     </Actions>
                 ) : (
@@ -212,7 +227,7 @@ const VlanRow = ({
                                 })
                             }
                         >
-                            Declare
+                            <Trans>Declare</Trans>
                         </Button>
                     )
                 )}
@@ -230,12 +245,15 @@ const MissingBridge = () => (
     <Tooltip>
         <TooltipTrigger asChild>
             <Badge variant={'warning'} tabIndex={0}>
-                Not listed
+                <Trans>Not listed</Trans>
             </Badge>
         </TooltipTrigger>
         <TooltipContent className={'max-w-64'}>
-            Proxmox doesn’t list this bridge on the node. Unless it’s defined in
-            a file /etc/network/interfaces sources, servers on it won’t start.
+            <Trans>
+                Proxmox doesn’t list this bridge on the node. Unless it’s
+                defined in a file /etc/network/interfaces sources, servers on it
+                won’t start.
+            </Trans>
         </TooltipContent>
     </Tooltip>
 )
@@ -247,6 +265,7 @@ const InterfaceRow = ({
     networkInterface: NetworkInterface
     isMissing: boolean
 }) => {
+    const { t } = useLingui()
     const openModal = useOpenModal(useNetworkInterfacesModalStore)
     const openVlanModal = useOpenModal(useVlansModalStore)
 
@@ -254,7 +273,7 @@ const InterfaceRow = ({
     const kind = networkInterface.isManagedNat
         ? 'NAT'
         : networkInterface.isVlanAware
-          ? 'VLAN-aware'
+          ? t`VLAN-aware`
           : null
 
     return (
@@ -279,7 +298,7 @@ const InterfaceRow = ({
                     <DropdownMenuItem
                         onClick={() => openModal('edit', networkInterface)}
                     >
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     {networkInterface.isVlanAware && (
                         <DropdownMenuItem
@@ -290,7 +309,7 @@ const InterfaceRow = ({
                                 })
                             }
                         >
-                            Declare VLAN
+                            <Trans>Declare VLAN</Trans>
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
@@ -298,7 +317,7 @@ const InterfaceRow = ({
                         variant={'destructive'}
                         onClick={() => openModal('delete', networkInterface)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </Actions>
             </TableCell>
@@ -322,15 +341,23 @@ const NetworkInterfaceTable = ({
     <Card>
         <Table variant={'tray'}>
             <caption className={'sr-only'}>
-                Network interfaces on this node
+                <Trans>Network interfaces on this node</Trans>
             </caption>
             <TableHeader>
                 <TableRow>
-                    <TableHead className={nameColumn}>Name</TableHead>
-                    <TableHead className={rangesColumn}>IP ranges</TableHead>
-                    <TableHead className={'w-px text-right'}>Servers</TableHead>
+                    <TableHead className={nameColumn}>
+                        <Trans>Name</Trans>
+                    </TableHead>
+                    <TableHead className={rangesColumn}>
+                        <Trans>IP ranges</Trans>
+                    </TableHead>
+                    <TableHead className={'w-px text-right'}>
+                        <Trans>Servers</Trans>
+                    </TableHead>
                     <TableHead className={'w-px'}>
-                        <span className={'sr-only'}>Actions</span>
+                        <span className={'sr-only'}>
+                            <Trans>Actions</Trans>
+                        </span>
                     </TableHead>
                 </TableRow>
             </TableHeader>

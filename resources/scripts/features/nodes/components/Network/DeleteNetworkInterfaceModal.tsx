@@ -8,6 +8,7 @@ import useAsyncFunction from '@/hooks/use-async-function.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
 import { NetworkInterface } from '@/types/network-interface.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 
 import { Button } from '@/components/ui/Button'
@@ -23,6 +24,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const DeleteNetworkInterfaceModal = () => {
+    const { t } = useLingui()
     const { nodeId } = Route.useParams()
     const mutate = useQueryMutator<NetworkInterface[]>(
         networkInterfaceQueries.all(Number(nodeId))
@@ -32,6 +34,8 @@ const DeleteNetworkInterfaceModal = () => {
         data: networkInterface,
         close,
     } = useModal(useNetworkInterfacesModalStore, 'delete')
+
+    const name = networkInterface?.name
 
     const [state, submit] = useAsyncFunction(
         async (currentNetworkInterface: NetworkInterface) => {
@@ -49,12 +53,12 @@ const DeleteNetworkInterfaceModal = () => {
                 }, false)
 
                 toast.add({
-                    title: 'Network interface deleted',
+                    title: t`Network interface deleted`,
                     type: 'success',
                 })
                 close()
             } catch (e) {
-                let message = 'Couldn’t delete the network interface.'
+                let message = t`Couldn’t delete the network interface.`
 
                 if (e instanceof AxiosError && e.response?.data.message) {
                     message = e.response.data.message
@@ -72,17 +76,23 @@ const DeleteNetworkInterfaceModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete <bdi>{networkInterface?.name}</bdi>?
+                        <Trans>
+                            Delete <bdi>{name}</bdi>?
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {networkInterface?.isManagedNat
-                            ? 'This also removes its SDN zone from Proxmox and deletes its address pool.'
-                            : 'Deleting this network interface only removes it from Convoy. The bridge stays on the node.'}
+                            ? t`This also removes its SDN zone from Proxmox and deletes its address pool.`
+                            : t`Deleting this network interface only removes it from Convoy. The bridge stays on the node.`}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         autoFocus
@@ -92,7 +102,7 @@ const DeleteNetworkInterfaceModal = () => {
                             networkInterface && submit(networkInterface)
                         }
                     >
-                        Delete network interface
+                        <Trans>Delete network interface</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

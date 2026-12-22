@@ -1,3 +1,4 @@
+import { Plural, Trans } from '@lingui/react/macro'
 import { type FormEvent, useEffect, useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
@@ -51,7 +52,7 @@ const ForceDeleteNodeDialog = ({
     }, [open])
 
     const count = node?.serversCount ?? 0
-    const servers = `${count} server${count === 1 ? '' : 's'}`
+    const name = node?.displayName
     const matches = force && typedName.trim() === node?.displayName
 
     const submit = (event: FormEvent) => {
@@ -68,12 +69,16 @@ const ForceDeleteNodeDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        <bdi>{node?.displayName}</bdi> still has servers
+                        <Trans>
+                            <bdi>{name}</bdi> still has servers
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        {servers} {count === 1 ? 'is' : 'are'} still on this
-                        node. If the node still works, migrate or delete{' '}
-                        {count === 1 ? 'it' : 'them'} first.
+                        <Plural
+                            value={count}
+                            one='# server is still on this node. If the node still works, migrate or delete it first.'
+                            other='# servers are still on this node. If the node still works, migrate or delete them first.'
+                        />
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -87,8 +92,11 @@ const ForceDeleteNodeDialog = ({
                             />
                             <FieldContent>
                                 <FieldLabel htmlFor={'force-delete-node'}>
-                                    Delete the node and its {servers} from
-                                    Convoy anyway
+                                    <Plural
+                                        value={count}
+                                        one='Delete the node and its # server from Convoy anyway'
+                                        other='Delete the node and its # servers from Convoy anyway'
+                                    />
                                 </FieldLabel>
                             </FieldContent>
                         </Field>
@@ -97,15 +105,19 @@ const ForceDeleteNodeDialog = ({
                             <>
                                 <Alert variant={'destructive'}>
                                     <AlertTitle>
-                                        Convoy and the node can end up out of
-                                        sync
+                                        <Trans>
+                                            Convoy and the node can end up out
+                                            of sync
+                                        </Trans>
                                     </AlertTitle>
                                     <AlertDescription>
                                         <p>
-                                            Convoy won't contact the node. Use
-                                            this only if the node is gone, for
-                                            example after Proxmox was
-                                            reinstalled.
+                                            <Trans>
+                                                Convoy won't contact the node.
+                                                Use this only if the node is
+                                                gone, for example after Proxmox
+                                                was reinstalled.
+                                            </Trans>
                                         </p>
                                         <ul
                                             className={
@@ -113,30 +125,37 @@ const ForceDeleteNodeDialog = ({
                                             }
                                         >
                                             <li>
-                                                The servers' IP addresses go
-                                                back to their pools and can be
-                                                assigned to new servers. If any
-                                                of these VMs still run, two
-                                                machines can end up with the
-                                                same address.
+                                                <Trans>
+                                                    The servers' IP addresses go
+                                                    back to their pools and can
+                                                    be assigned to new servers.
+                                                    If any of these VMs still
+                                                    run, two machines can end up
+                                                    with the same address.
+                                                </Trans>
                                             </li>
                                             <li>
-                                                VMs, disks and backups on the
-                                                host stay there. Convoy stops
-                                                tracking them, and adding the
-                                                node again doesn't bring them
-                                                back.
+                                                <Trans>
+                                                    VMs, disks and backups on
+                                                    the host stay there. Convoy
+                                                    stops tracking them, and
+                                                    adding the node again
+                                                    doesn't bring them back.
+                                                </Trans>
                                             </li>
                                             <li>
-                                                Owners and subusers lose access
-                                                to these servers. Webhooks get a
-                                                server deletion event for each
-                                                one, so billing systems may
-                                                cancel them.
+                                                <Trans>
+                                                    Owners and subusers lose
+                                                    access to these servers.
+                                                    Webhooks get a server
+                                                    deletion event for each one,
+                                                    so billing systems may
+                                                    cancel them.
+                                                </Trans>
                                             </li>
                                         </ul>
                                         <p className={'mt-2'}>
-                                            This can't be undone.
+                                            <Trans>This can't be undone.</Trans>
                                         </p>
                                     </AlertDescription>
                                 </Alert>
@@ -145,11 +164,13 @@ const ForceDeleteNodeDialog = ({
                                     <Label htmlFor={'confirm-node-name'}>
                                         {/* One span: the label is a flex row. */}
                                         <span>
-                                            Type{' '}
-                                            <b className={'font-medium'}>
-                                                <bdi>{node?.displayName}</bdi>
-                                            </b>{' '}
-                                            to confirm
+                                            <Trans>
+                                                Type{' '}
+                                                <b className={'font-medium'}>
+                                                    <bdi>{name}</bdi>
+                                                </b>{' '}
+                                                to confirm
+                                            </Trans>
                                         </span>
                                     </Label>
                                     <Input
@@ -169,7 +190,11 @@ const ForceDeleteNodeDialog = ({
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    {force ? 'Cancel' : 'Close'}
+                                    {force ? (
+                                        <Trans>Cancel</Trans>
+                                    ) : (
+                                        <Trans>Close</Trans>
+                                    )}
                                 </Button>
                             }
                         />
@@ -180,7 +205,11 @@ const ForceDeleteNodeDialog = ({
                                 disabled={!matches}
                                 loading={isPending}
                             >
-                                Delete node and {servers}
+                                <Plural
+                                    value={count}
+                                    one='Delete node and # server'
+                                    other='Delete node and # servers'
+                                />
                             </Button>
                         )}
                     </ResponsiveDialogFooter>

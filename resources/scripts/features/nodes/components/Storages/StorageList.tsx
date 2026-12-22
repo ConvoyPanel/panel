@@ -10,6 +10,7 @@ import useStoragesModalStore from '@/features/nodes/hooks/use-storages-modal-sto
 import { storageCapacity } from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -34,23 +35,26 @@ const Committed = ({ storage }: { storage: NodeStorage }) => {
     return committed > 0 ? (
         <span className={'tabular-nums'}>{formatBytes(committed)}</span>
     ) : (
-        <span className={'text-faint'}>None</span>
+        <span className={'text-faint'}>
+            <Trans>None</Trans>
+        </span>
     )
 }
 
 /** A node's storages, fullest first, unreadable last. */
 const StorageList = ({ storages }: Props) => {
+    const { t } = useLingui()
     const openModal = useOpenModal(useStoragesModalStore)
 
     const columns: CardTableColumn<NodeStorage>[] = [
         {
             key: 'name',
-            header: 'Name',
+            header: t`Name`,
             cell: storage => <StorageName storage={storage} />,
         },
         {
             key: 'id',
-            header: 'Proxmox ID',
+            header: t`Proxmox ID`,
             className:
                 'text-muted-foreground hidden whitespace-nowrap @3xl:table-cell',
             headerClassName: 'hidden @3xl:table-cell',
@@ -58,7 +62,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'type',
-            header: 'Type',
+            header: t`Type`,
             fill: true,
             className: 'text-muted-foreground hidden @2xl:table-cell',
             headerClassName: 'hidden @2xl:table-cell',
@@ -66,21 +70,21 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'usage',
-            header: 'Used',
+            header: t`Used`,
             className: 'hidden @xl:table-cell',
             headerClassName: 'hidden @xl:table-cell',
             cell: storage => <StorageUsage storage={storage} />,
         },
         {
             key: 'free',
-            header: 'Free',
+            header: t`Free`,
             align: 'right',
             className: 'whitespace-nowrap',
             cell: storage => <StorageFree storage={storage} />,
         },
         {
             key: 'committed',
-            header: 'Committed',
+            header: t`Committed`,
             align: 'right',
             className: 'hidden whitespace-nowrap @3xl:table-cell',
             headerClassName: 'hidden @3xl:table-cell',
@@ -94,14 +98,14 @@ const StorageList = ({ storages }: Props) => {
                     <DropdownMenuItem
                         onClick={() => openModal('edit', storage)}
                     >
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => openModal('delete', storage)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </Actions>
             ),
@@ -111,7 +115,7 @@ const StorageList = ({ storages }: Props) => {
     return (
         <Card>
             <CardTable
-                caption={'Storages on this node'}
+                caption={t`Storages on this node`}
                 rows={[...storages].sort(byFullness)}
                 rowKey={storage => storage.id}
                 columns={columns}

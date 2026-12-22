@@ -11,6 +11,7 @@ import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network
 import { NetworkInterface } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import { useState } from 'react'
@@ -46,6 +47,7 @@ const emptyValues = {
  * with SNAT, plus an address pool for it.
  */
 const CreateNatNetworkModal = () => {
+    const { t } = useLingui()
     const { nodeId } = NetworkRoute.useParams()
     const id = Number(nodeId)
     const queryClient = useQueryClient()
@@ -80,7 +82,7 @@ const CreateNatNetworkModal = () => {
             })
 
             changeOpen(false)
-            toast.add({ title: 'NAT network created', type: 'success' })
+            toast.add({ title: t`NAT network created`, type: 'success' })
         } catch (e) {
             if (handleFormErrors(e, form.setError)) return
 
@@ -90,7 +92,7 @@ const CreateNatNetworkModal = () => {
                     : null
 
             toast.add({
-                title: 'Couldn’t create the NAT network.',
+                title: t`Couldn’t create the NAT network.`,
                 description: message ?? undefined,
                 type: 'error',
             })
@@ -104,16 +106,22 @@ const CreateNatNetworkModal = () => {
             onOpenChangeComplete={onOpenChangeComplete}
         >
             <ResponsiveDialogTrigger
-                render={<Button variant={'outline'}>Create NAT network</Button>}
+                render={
+                    <Button variant={'outline'}>
+                        <Trans>Create NAT network</Trans>
+                    </Button>
+                }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Create NAT network
+                        <Trans>Create NAT network</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Creates a Proxmox SDN zone on this node. Servers on it
-                        reach the internet through the node’s address.
+                        <Trans>
+                            Creates a Proxmox SDN zone on this node. Servers on
+                            it reach the internet through the node’s address.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -122,25 +130,21 @@ const CreateNatNetworkModal = () => {
                             <FieldGroup>
                                 <InputForm
                                     name={'name'}
-                                    label={'Name'}
+                                    label={t`Name`}
                                     placeholder={'natnet'}
                                     autoComplete={'off'}
-                                    description={
-                                        'Up to 8 lowercase letters and digits. Proxmox uses it for the zone and the bridge.'
-                                    }
+                                    description={t`Up to 8 lowercase letters and digits. Proxmox uses it for the zone and the bridge.`}
                                 />
                                 <InputForm
                                     name={'cidr'}
-                                    label={'Network'}
+                                    label={t`Network`}
                                     placeholder={'10.10.0.0/24'}
                                     autoComplete={'off'}
-                                    description={
-                                        'The first address is the gateway.'
-                                    }
+                                    description={t`The first address is the gateway.`}
                                 />
                                 <TextareaForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                                 <PortForwardingFields />
                             </FieldGroup>
@@ -149,11 +153,13 @@ const CreateNatNetworkModal = () => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Create NAT network</FormButton>
+                            <FormButton>
+                                <Trans>Create NAT network</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

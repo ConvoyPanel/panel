@@ -1,6 +1,8 @@
 import { type UpdateStatus, useUpdateStatus } from '@/features/updates/api.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     IconAlertTriangle,
     IconArchive,
@@ -36,7 +38,7 @@ import {
     SheetTitle,
 } from '@/components/ui/Sheet'
 
-import { bytes, num, plural } from './overview-helpers'
+import { bytes, num } from './overview-helpers'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
 
@@ -110,14 +112,43 @@ const nodeLink = (id: number) =>
         params: { nodeId: String(id) },
     }) as LinkProps
 
-/** "3 nodes and 1 relay", leaving out whichever is none. */
-const installations = (nodes: number, relays: number): string =>
-    [
-        nodes > 0 ? plural(nodes, 'node') : null,
-        relays > 0 ? plural(relays, 'relay') : null,
-    ]
-        .filter(Boolean)
-        .join(' and ')
+/** Names the nodes and the relays, leaving out whichever is none. */
+const retiredKeyTitle = (nodes: number, relays: number): string => {
+    if (relays === 0) {
+        return plural(nodes, {
+            one: '# node on a retired panel key',
+            other: '# nodes on a retired panel key',
+        })
+    }
+
+    if (nodes === 0) {
+        return plural(relays, {
+            one: '# relay on a retired panel key',
+            other: '# relays on a retired panel key',
+        })
+    }
+
+    return t`${plural(nodes, { one: '# node', other: '# nodes' })} and ${plural(relays, { one: '# relay', other: '# relays' })} on a retired panel key`
+}
+
+/** Names the nodes and the relays, leaving out whichever is none. */
+const unverifiedDetail = (nodes: number, relays: number): string => {
+    if (relays === 0) {
+        return plural(nodes, {
+            one: 'Anchor on # node accepts it because the panel key vouches for it.',
+            other: 'Anchor on # nodes accepts it because the panel key vouches for it.',
+        })
+    }
+
+    if (nodes === 0) {
+        return plural(relays, {
+            one: 'Anchor on # relay accepts it because the panel key vouches for it.',
+            other: 'Anchor on # relays accepts it because the panel key vouches for it.',
+        })
+    }
+
+    return t`Anchor on ${plural(nodes, { one: '# node', other: '# nodes' })} and ${plural(relays, { one: '# relay', other: '# relays' })} accepts it because the panel key vouches for it.`
+}
 
 /**
  * How Anchor on each node and relay trusts the panel. A certificate no CA
@@ -134,7 +165,7 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
     const installs = [
         ...data.nodes.map(node => ({
             id: `node-${node.id}`,
-            name: node.displayName,
+            name: isolate(node.displayName),
             node: true,
             tlsMode: node.panelTlsMode,
             keyStatus: node.panelKeyStatus,
@@ -142,7 +173,7 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
         })),
         ...relays.map(relay => ({
             id: `relay-${relay.id}`,
-            name: relay.name,
+            name: isolate(relay.name),
             node: false,
             tlsMode: relay.panelTlsMode,
             keyStatus: relay.panelKeyStatus,
@@ -150,11 +181,10 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
         })),
     ]
 
-    const count = (list: typeof installs) =>
-        installations(
-            list.filter(item => item.node).length,
-            list.filter(item => !item.node).length
-        )
+    const count = (list: typeof installs): [nodes: number, relays: number] => [
+        list.filter(item => item.node).length,
+        list.filter(item => !item.node).length,
+    ]
 
     const retired = installs.filter(item => item.keyStatus === 'retired')
     if (retired.length > 0) {
@@ -162,10 +192,10 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
             id: 'panel-key-retired',
             tone: 'danger',
             icon: IconKey,
-            title: `${count(retired)} on a retired panel key`,
-            detail: 'Anchor refuses the panel’s replies until the new key is pinned.',
+            title: retiredKeyTitle(...count(retired)),
+            detail: t`Anchor refuses the panel’s replies until the new key is pinned.`,
             action: {
-                label: 'Review',
+                label: t`Review`,
                 link: { to: '/admin/settings/anchor' },
             },
         })
@@ -174,16 +204,18 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
     installs
         .filter(item => item.tlsMode === 'off' || item.tlsMode === 'plain')
         .forEach(item => {
+            const { name } = item
+
             items.push({
                 id: `panel-tls-${item.id}`,
                 tone: 'danger',
                 icon: IconLockOpen,
                 title:
                     item.tlsMode === 'off'
-                        ? `Anchor on ${item.name} doesn’t verify the panel’s certificate`
-                        : `Anchor on ${item.name} connects to the panel over HTTP`,
-                detail: 'Its enrollment token and secret can be read on the network.',
-                action: { label: 'Review', link: item.link },
+                        ? t`Anchor on ${name} doesn’t verify the panel’s certificate`
+                        : t`Anchor on ${name} connects to the panel over HTTP`,
+                detail: t`Its enrollment token and secret can be read on the network.`,
+                action: { label: t`Review`, link: item.link },
             })
         })
 
@@ -193,10 +225,10 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
             id: 'panel-tls-pinned',
             tone: 'warning',
             icon: IconShieldOff,
-            title: 'Panel certificate not CA-verified',
-            detail: `Anchor on ${count(pinned)} accepts it because the panel key vouches for it.`,
+            title: t`Panel certificate not CA-verified`,
+            detail: unverifiedDetail(...count(pinned)),
             action: {
-                label: 'Review',
+                label: t`Review`,
                 link: { to: '/admin/settings/anchor' },
             },
         })
@@ -211,49 +243,64 @@ const deriveAttention = (
     update: UpdateStatus | undefined
 ): AttentionItem[] => {
     const { summary, servers, backups, nodes } = data
+    const { failedServers, flaggedClusters } = summary
+    const flaggedServers = servers.flagged
+    const failedBackups = backups.failed
     const items: AttentionItem[] = []
 
-    if (summary.failedServers > 0) {
+    if (failedServers > 0) {
         items.push({
             id: 'failed-servers',
             tone: 'danger',
             icon: IconAlertTriangle,
-            title: `${plural(summary.failedServers, 'server')} failed to install`,
-            detail: 'Review provisioning logs on the affected nodes.',
-            action: { label: 'Review', link: serversWith('failed') },
+            title: plural(failedServers, {
+                one: '# server failed to install',
+                other: '# servers failed to install',
+            }),
+            detail: t`Review provisioning logs on the affected nodes.`,
+            action: { label: t`Review`, link: serversWith('failed') },
         })
     }
 
-    if (summary.flaggedClusters > 0) {
+    if (flaggedClusters > 0) {
         items.push({
             id: 'flagged-clusters',
             tone: 'danger',
             icon: IconNetwork,
-            title: `${plural(summary.flaggedClusters, 'cluster identity', 'cluster identities')} flagged`,
-            detail: "Members don't match the ones Convoy recorded.",
-            action: { label: 'Review', link: { to: '/admin/nodes' } },
+            title: plural(flaggedClusters, {
+                one: '# cluster identity flagged',
+                other: '# cluster identities flagged',
+            }),
+            detail: t`Members don't match the ones Convoy recorded.`,
+            action: { label: t`Review`, link: { to: '/admin/nodes' } },
         })
     }
 
-    if (servers.flagged > 0) {
+    if (flaggedServers > 0) {
         items.push({
             id: 'flagged-servers',
             tone: 'danger',
             icon: IconAlertTriangle,
-            title: `${plural(servers.flagged, 'server')} flagged`,
-            detail: "Placement couldn't be reconciled automatically.",
-            action: { label: 'Review', link: serversWith('flagged') },
+            title: plural(flaggedServers, {
+                one: '# server flagged',
+                other: '# servers flagged',
+            }),
+            detail: t`Placement couldn't be reconciled automatically.`,
+            action: { label: t`Review`, link: serversWith('flagged') },
         })
     }
 
-    if (backups.failed > 0) {
+    if (failedBackups > 0) {
         items.push({
             id: 'failed-backups',
             tone: 'danger',
             icon: IconArchive,
-            title: `${plural(backups.failed, 'backup')} failed`,
-            detail: "Backups that didn't complete.",
-            action: { label: 'View', link: { to: '/admin/policies/backups' } },
+            title: plural(failedBackups, {
+                one: '# backup failed',
+                other: '# backups failed',
+            }),
+            detail: t`Backups that didn't complete.`,
+            action: { label: t`View`, link: { to: '/admin/policies/backups' } },
         })
     }
 
@@ -262,14 +309,16 @@ const deriveAttention = (
     nodes
         .filter(node => node.firewallEnforced === false)
         .forEach(node => {
+            const name = isolate(node.displayName)
+
             items.push({
                 id: `node-firewall-${node.id}`,
                 tone: 'warning',
                 icon: IconShieldOff,
-                title: `Firewall not enforced on ${isolate(node.displayName)}`,
-                detail: "Server firewall rules don't apply until you turn it on.",
+                title: t`Firewall not enforced on ${name}`,
+                detail: t`Server firewall rules don't apply until you turn it on.`,
                 action: {
-                    label: 'Review',
+                    label: t`Review`,
                     link: {
                         to: '/admin/nodes/$nodeId',
                         params: { nodeId: String(node.id) },
@@ -281,14 +330,18 @@ const deriveAttention = (
     nodes
         .filter(node => node.memory.percent >= 90)
         .forEach(node => {
+            const name = isolate(node.displayName)
+            const percent = Math.round(node.memory.percent)
+            const total = bytes(node.memory.total)
+
             items.push({
                 id: `node-capacity-${node.id}`,
                 tone: 'warning',
                 icon: IconServer2,
-                title: `${isolate(node.displayName)} near memory capacity`,
-                detail: `Allocated ${Math.round(node.memory.percent)}% of ${bytes(node.memory.total)}.`,
+                title: t`${name} near memory capacity`,
+                detail: t`Allocated ${percent}% of ${total}.`,
                 action: {
-                    label: 'View',
+                    label: t`View`,
                     link: {
                         to: '/admin/nodes/$nodeId',
                         params: { nodeId: String(node.id) },
@@ -308,59 +361,71 @@ const deriveAttention = (
     return items
 }
 
-const updateItem = (update: UpdateStatus): AttentionItem => ({
-    id: 'update-available',
-    tone: 'info',
-    icon: IconArrowUp,
-    title: `Convoy ${update.latestVersion} is available`,
-    detail: `This panel is running ${update.currentVersion}.`,
-    action: { label: 'View', link: { to: '/admin/settings/updates' } },
-})
+const updateItem = (update: UpdateStatus): AttentionItem => {
+    const latestVersion = update.latestVersion ?? ''
+    const { currentVersion } = update
+
+    return {
+        id: 'update-available',
+        tone: 'info',
+        icon: IconArrowUp,
+        title: t`Convoy ${latestVersion} is available`,
+        detail: t`This panel is running ${currentVersion}.`,
+        action: { label: t`View`, link: { to: '/admin/settings/updates' } },
+    }
+}
 
 /** What a fresh install (no servers yet) still has to set up. */
 const deriveSetup = (
     data: OverviewData,
     update: UpdateStatus | undefined
-): AttentionItem[] => [
-    {
-        id: 'setup-node',
-        tone: 'info',
-        icon: IconServer2,
-        title: data.summary.nodes > 0 ? 'Add another node' : 'Add a node',
-        detail: `${plural(data.summary.nodes, 'node')} enrolled.`,
-        action: { label: 'Add node', link: { to: '/admin/nodes/create' } },
-    },
-    ...(data.addresses.pools === 0
-        ? [
-              {
-                  id: 'setup-ip',
-                  tone: 'info',
-                  icon: IconNetwork,
-                  title: 'Create an IP pool',
-                  action: { label: 'View', link: { to: '/admin/ipam' } },
-              } satisfies AttentionItem,
-          ]
-        : []),
-    ...(data.isos.total === 0
-        ? [
-              {
-                  id: 'setup-iso',
-                  tone: 'info',
-                  icon: IconDisc,
-                  title: 'Upload an ISO',
-                  action: { label: 'View', link: { to: '/admin/isos' } },
-              } satisfies AttentionItem,
-          ]
-        : []),
-    {
-        id: 'setup-team',
-        tone: 'info',
-        icon: IconUserPlus,
-        title: 'Invite your team',
-        action: { label: 'View', link: { to: '/admin/users' } },
-    },
-    ...(update?.updateAvailable ? [updateItem(update)] : []),
-]
+): AttentionItem[] => {
+    const { nodes } = data.summary
+
+    return [
+        {
+            id: 'setup-node',
+            tone: 'info',
+            icon: IconServer2,
+            title: nodes > 0 ? t`Add another node` : t`Add a node`,
+            detail: plural(nodes, {
+                one: '# node enrolled.',
+                other: '# nodes enrolled.',
+            }),
+            action: { label: t`Add node`, link: { to: '/admin/nodes/create' } },
+        },
+        ...(data.addresses.pools === 0
+            ? [
+                  {
+                      id: 'setup-ip',
+                      tone: 'info',
+                      icon: IconNetwork,
+                      title: t`Create an IP pool`,
+                      action: { label: t`View`, link: { to: '/admin/ipam' } },
+                  } satisfies AttentionItem,
+              ]
+            : []),
+        ...(data.isos.total === 0
+            ? [
+                  {
+                      id: 'setup-iso',
+                      tone: 'info',
+                      icon: IconDisc,
+                      title: t`Upload an ISO`,
+                      action: { label: t`View`, link: { to: '/admin/isos' } },
+                  } satisfies AttentionItem,
+              ]
+            : []),
+        {
+            id: 'setup-team',
+            tone: 'info',
+            icon: IconUserPlus,
+            title: t`Invite your team`,
+            action: { label: t`View`, link: { to: '/admin/users' } },
+        },
+        ...(update?.updateAvailable ? [updateItem(update)] : []),
+    ]
+}
 
 interface Props {
     data: OverviewData
@@ -375,8 +440,10 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
     const items = isFresh
         ? deriveSetup(data, update)
         : deriveAttention(data, update)
-    const title = isFresh ? 'Finish setup' : 'Needs attention'
+    const title = isFresh ? t`Finish setup` : t`Needs attention`
     const visible = items.slice(0, MAX_VISIBLE)
+    const shown = num(MAX_VISIBLE)
+    const total = num(items.length)
 
     return (
         <Card>
@@ -391,7 +458,7 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
                     <SimpleEmptyState
                         illustration={'none'}
                         icon={IconCheck}
-                        title={'All clear'}
+                        title={t`All clear`}
                     />
                 </CardContent>
             ) : (
@@ -404,13 +471,15 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
             {items.length > MAX_VISIBLE && (
                 <CardFooter>
                     <span>
-                        {num(MAX_VISIBLE)} of {num(items.length)}
+                        <Trans>
+                            {shown} of {total}
+                        </Trans>
                     </span>
                     <Button
                         variant={'outline'}
                         onClick={() => setShowAll(true)}
                     >
-                        Show all
+                        <Trans>Show all</Trans>
                     </Button>
                 </CardFooter>
             )}

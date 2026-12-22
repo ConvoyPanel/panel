@@ -5,6 +5,7 @@ import {
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { ConnectionResult } from '@/types/node.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconChevronRight, IconPlugConnected } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -25,6 +26,7 @@ import { StatusDot } from '@/components/ui/Status'
 import { toast } from '@/components/ui/Toast'
 
 const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
+    const { t } = useLingui()
     const form = useFormContext<ConnectionTestForm>()
     const [result, setResult] = useState<ConnectionResult | null>(null)
     const [open, setOpen] = useState(false)
@@ -60,7 +62,7 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
             }
         } catch (e) {
             toast.add({
-                title: 'Couldn’t test the connection.',
+                title: t`Couldn’t test the connection.`,
                 type: 'error',
             })
             console.error(e)
@@ -82,10 +84,12 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
             <CardFooter>
                 {result &&
                     (result.success ? (
-                        <StatusDot tone={'success'}>Connected</StatusDot>
+                        <StatusDot tone={'success'}>
+                            <Trans>Connected</Trans>
+                        </StatusDot>
                     ) : (
                         <StatusDot tone={'danger'} strong>
-                            Couldn’t connect
+                            <Trans>Couldn’t connect</Trans>
                         </StatusDot>
                     ))}
                 {/* The icon keeps the icon slot occupied so swapping in the
@@ -97,7 +101,7 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
                     icon={<IconPlugConnected className={'size-4'} />}
                     loading={state.loading}
                 >
-                    Test connection
+                    <Trans>Test connection</Trans>
                 </Button>
             </CardFooter>
 
@@ -123,7 +127,7 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
                                         'size-3.5 transition-transform group-open/details:rotate-90'
                                     }
                                 />
-                                Technical details
+                                <Trans>Technical details</Trans>
                             </summary>
                             <p
                                 className={
@@ -136,9 +140,15 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
                     </ResponsiveDialogBody>
                     <ResponsiveDialogFooter>
                         <ResponsiveDialogClose
-                            render={<Button variant={'ghost'}>Close</Button>}
+                            render={
+                                <Button variant={'ghost'}>
+                                    <Trans>Close</Trans>
+                                </Button>
+                            }
                         />
-                        <Button onClick={askChatGPT}>Ask ChatGPT</Button>
+                        <Button onClick={askChatGPT}>
+                            <Trans>Ask ChatGPT</Trans>
+                        </Button>
                     </ResponsiveDialogFooter>
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

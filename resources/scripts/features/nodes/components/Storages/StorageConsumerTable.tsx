@@ -1,5 +1,6 @@
 import { formatBytes } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import type { StorageConsumer } from '@/features/nodes/storages/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -9,6 +10,8 @@ import Actions from '@/components/ui/Table/Actions.tsx'
 interface Props {
     /** The tray's title, in the first column's place: Servers, Backups. */
     title: string
+    /** The table's accessible name. */
+    caption: string
     rows: StorageConsumer[]
     /** What the second column holds: an owner, a server. */
     ownerLabel?: string
@@ -21,7 +24,15 @@ interface Props {
  * and whether it can be removed. Rows arrive largest first from the API, so
  * the order does not depend on which screen asked.
  */
-const StorageConsumerTable = ({ title, rows, ownerLabel, onDelete }: Props) => {
+const StorageConsumerTable = ({
+    title,
+    caption,
+    rows,
+    ownerLabel,
+    onDelete,
+}: Props) => {
+    const { t } = useLingui()
+
     const columns: CardTableColumn<StorageConsumer>[] = [
         {
             key: 'name',
@@ -34,7 +45,7 @@ const StorageConsumerTable = ({ title, rows, ownerLabel, onDelete }: Props) => {
         },
         {
             key: 'detail',
-            header: 'Detail',
+            header: t`Detail`,
             className:
                 'text-muted-foreground hidden whitespace-nowrap @xl:table-cell',
             headerClassName: 'hidden @xl:table-cell',
@@ -47,8 +58,7 @@ const StorageConsumerTable = ({ title, rows, ownerLabel, onDelete }: Props) => {
                       key: 'owner',
                       header: ownerLabel,
                       fill: true,
-                      className:
-                          'text-muted-foreground hidden @2xl:table-cell',
+                      className: 'text-muted-foreground hidden @2xl:table-cell',
                       headerClassName: 'hidden @2xl:table-cell',
                       cell: (row: StorageConsumer) => row.owner,
                   },
@@ -56,7 +66,7 @@ const StorageConsumerTable = ({ title, rows, ownerLabel, onDelete }: Props) => {
             : []),
         {
             key: 'size',
-            header: 'Size',
+            header: t`Size`,
             align: 'right',
             className: 'whitespace-nowrap tabular-nums',
             cell: row => formatBytes(row.size),
@@ -71,14 +81,14 @@ const StorageConsumerTable = ({ title, rows, ownerLabel, onDelete }: Props) => {
                           // nothing.
                           <Actions
                               disabledReason={
-                                  row.deletable ? undefined : 'Locked'
+                                  row.deletable ? undefined : t`Locked`
                               }
                           >
                               <DropdownMenuItem
                                   variant={'destructive'}
                                   onClick={() => onDelete(row)}
                               >
-                                  Delete
+                                  <Trans>Delete</Trans>
                               </DropdownMenuItem>
                           </Actions>
                       ),
@@ -91,11 +101,15 @@ const StorageConsumerTable = ({ title, rows, ownerLabel, onDelete }: Props) => {
         <Card>
             <CardTable
                 title={title}
-                caption={`${title} on this storage`}
+                caption={caption}
                 rows={rows}
                 rowKey={row => row.id}
                 columns={columns}
-                empty={<span className={'text-muted-foreground'}>None</span>}
+                empty={
+                    <span className={'text-muted-foreground'}>
+                        <Trans>None</Trans>
+                    </span>
+                }
             />
         </Card>
     )

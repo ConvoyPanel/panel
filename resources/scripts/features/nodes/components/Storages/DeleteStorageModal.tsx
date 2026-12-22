@@ -6,6 +6,7 @@ import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -20,6 +21,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const DeleteStorageModal = () => {
+    const { t } = useLingui()
     const { nodeId } = StorageRoute.useParams()
     const mutate = useQueryMutator<NodeStorage[]>(
         storageQueries.all(Number(nodeId))
@@ -29,6 +31,8 @@ const DeleteStorageModal = () => {
         data: storage,
         close,
     } = useModal(useStoragesModalStore, 'delete')
+
+    const name = storage?.displayName ?? storage?.name
 
     const [state, submit] = useAsyncFunction(
         async (currentStorage: NodeStorage) => {
@@ -41,10 +45,13 @@ const DeleteStorageModal = () => {
                     return data.filter(item => item.id !== currentStorage.id)
                 }, false)
 
-                toast.add({ title: 'Storage deleted', type: 'success' })
+                toast.add({ title: t`Storage deleted`, type: 'success' })
                 close()
             } catch (e) {
-                toast.add({ title: 'Couldn’t delete the storage.', type: 'error' })
+                toast.add({
+                    title: t`Couldn’t delete the storage.`,
+                    type: 'error',
+                })
                 throw e
             }
         }
@@ -55,16 +62,24 @@ const DeleteStorageModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {storage?.displayName ?? storage?.name}?
+                        <Trans>
+                            Delete <bdi>{name}</bdi>?
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Deleting this storage only removes it from Convoy. The
-                        data on it stays on the node.
+                        <Trans>
+                            Deleting this storage only removes it from Convoy.
+                            The data on it stays on the node.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         autoFocus
@@ -72,7 +87,7 @@ const DeleteStorageModal = () => {
                         variant={'destructive'}
                         onClick={() => storage && submit(storage)}
                     >
-                        Delete storage
+                        <Trans>Delete storage</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

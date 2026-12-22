@@ -3,6 +3,7 @@ import ForceDeleteNodeDialog from '@/features/nodes/components/Delete/ForceDelet
 import type { Node } from '@/types/node.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -26,6 +27,7 @@ interface Options {
  * opens it unmounts with its menu.
  */
 const useNodeDeletion = ({ onDeleted }: Options = {}) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const [blocked, setBlocked] = useState<Node | null>(null)
 
@@ -34,7 +36,7 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
             deleteNode(node.id, { force }),
         onSuccess: async () => {
             setBlocked(null)
-            toast.add({ title: 'Node deleted', type: 'success' })
+            toast.add({ title: t`Node deleted`, type: 'success' })
             await queryClient.invalidateQueries({
                 queryKey: nodeQueries.all(),
             })
@@ -42,7 +44,7 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't delete the node"),
+                title: getApiErrorMessage(e, t`Couldn't delete the node`),
                 type: 'error',
             }),
     })
@@ -54,12 +56,12 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
             return
         }
 
+        const name = isolate(node.displayName)
         const confirmed = await confirm({
-            title: `Delete ${isolate(node.displayName)}?`,
-            description:
-                "Deleting this node removes it and its storages, network interfaces and ISOs from Convoy. Nothing on the Proxmox host is changed. This can't be undone.",
-            confirmText: 'Delete',
-            cancelText: 'Cancel',
+            title: t`Delete ${name}?`,
+            description: t`Deleting this node removes it and its storages, network interfaces and ISOs from Convoy. Nothing on the Proxmox host is changed. This can't be undone.`,
+            confirmText: t`Delete`,
+            cancelText: t`Cancel`,
             confirmButton: { variant: 'destructive' },
         })
 

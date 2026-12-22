@@ -1,4 +1,5 @@
 import { useNodeTags } from '@/features/nodes/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { InputForm, TagsForm } from '@/components/ui/Forms'
@@ -12,19 +13,22 @@ import { InputForm, TagsForm } from '@/components/ui/Forms'
  * shared section should not have to know which one it is in.
  */
 const GeneralSection = () => {
+    const { t } = useLingui()
     const { data: tags } = useNodeTags()
 
     return (
         <Card className={'@container'}>
             <CardHeader>
-                <CardTitle>General</CardTitle>
+                <CardTitle>
+                    <Trans>General</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'grid grid-cols-1 gap-3 @2xl:grid-cols-3'}>
-                <InputForm name={'displayName'} label={'Display name'} />
+                <InputForm name={'displayName'} label={t`Display name`} />
                 <div className={'@2xl:col-span-2'}>
                     <TagsForm
                         name={'tags'}
-                        label={'Tags'}
+                        label={t`Tags`}
                         placeholder={'fra, nvme'}
                         suggestions={tags}
                     />

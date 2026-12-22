@@ -1,4 +1,5 @@
 import CommandBlock from '@/features/anchors/components/CommandBlock.tsx'
+import { Trans } from '@lingui/react/macro'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 
@@ -18,8 +19,6 @@ interface Props {
     bundled?: boolean
 }
 
-const on = (name: string | undefined) => (name ? ` on ${name}` : '')
-
 /**
  * What is wrong with how Anchor on a node or relay trusts the panel: a
  * certificate no CA vouches for, verification turned off, plain HTTP, or a
@@ -32,93 +31,173 @@ const PanelLinkNotices = ({
     keyStatus,
     pinCommand,
     bundled = false,
-}: Props) => {
-    const host = bundled
-        ? 'the panel’s host'
-        : kind === 'node'
-          ? 'the node'
-          : 'the relay’s host'
-    const config =
-        kind === 'node' ? 'this node’s anchor.toml' : 'this relay’s anchor.toml'
-
-    return (
-        <>
-            {tlsMode === 'pinned' && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>
-                        Panel certificate not CA-verified{on(name)}
-                    </AlertTitle>
-                    <AlertDescription>
+}: Props) => (
+    <>
+        {tlsMode === 'pinned' && (
+            <Alert variant={'warning'}>
+                <AlertTitle>
+                    {name ? (
+                        <Trans>
+                            Panel certificate not CA-verified on{' '}
+                            <bdi>{name}</bdi>
+                        </Trans>
+                    ) : (
+                        <Trans>Panel certificate not CA-verified</Trans>
+                    )}
+                </AlertTitle>
+                <AlertDescription>
+                    <Trans>
                         No certificate authority issued the panel’s certificate
                         for the address Anchor uses. Anchor accepts it because
                         the panel key vouches for it. To clear this, move the
                         panel to a domain name.
-                    </AlertDescription>
-                </Alert>
-            )}
+                    </Trans>
+                </AlertDescription>
+            </Alert>
+        )}
 
-            {tlsMode === 'off' && (
-                <Alert variant={'destructive'}>
-                    <AlertTitle>
-                        Anchor{on(name)} doesn’t verify the panel’s certificate
-                    </AlertTitle>
-                    <AlertDescription>
-                        Verification is off in {config}, so anyone on the
-                        network between{' '}
-                        {kind === 'node' ? 'the node' : 'the relay'} and the
-                        panel can read the enrollment token and the secret the
-                        panel sends back. Set tls_verify = true in
-                        /etc/anchor/anchor.toml, then restart Anchor.
-                    </AlertDescription>
-                </Alert>
-            )}
+        {tlsMode === 'off' && (
+            <Alert variant={'destructive'}>
+                <AlertTitle>
+                    {name ? (
+                        <Trans>
+                            Anchor on <bdi>{name}</bdi> doesn’t verify the
+                            panel’s certificate
+                        </Trans>
+                    ) : (
+                        <Trans>
+                            Anchor doesn’t verify the panel’s certificate
+                        </Trans>
+                    )}
+                </AlertTitle>
+                <AlertDescription>
+                    {kind === 'node' ? (
+                        <Trans>
+                            Verification is off in this node’s anchor.toml, so
+                            anyone on the network between the node and the panel
+                            can read the enrollment token and the secret the
+                            panel sends back. Set tls_verify = true in
+                            /etc/anchor/anchor.toml, then restart Anchor.
+                        </Trans>
+                    ) : (
+                        <Trans>
+                            Verification is off in this relay’s anchor.toml, so
+                            anyone on the network between the relay and the
+                            panel can read the enrollment token and the secret
+                            the panel sends back. Set tls_verify = true in
+                            /etc/anchor/anchor.toml, then restart Anchor.
+                        </Trans>
+                    )}
+                </AlertDescription>
+            </Alert>
+        )}
 
-            {tlsMode === 'plain' && !bundled && (
-                <Alert variant={'destructive'}>
-                    <AlertTitle>
-                        Anchor{on(name)} connects to the panel over HTTP
-                    </AlertTitle>
-                    <AlertDescription>
-                        The enrollment token and Anchor’s secret cross the
-                        network unencrypted. Set an https:// panel URL in
-                        Settings → Anchor
-                        {kind === 'node'
-                            ? ' or on the Connectivity card.'
-                            : ' or on the relay.'}
-                    </AlertDescription>
-                </Alert>
-            )}
+        {tlsMode === 'plain' && !bundled && (
+            <Alert variant={'destructive'}>
+                <AlertTitle>
+                    {name ? (
+                        <Trans>
+                            Anchor on <bdi>{name}</bdi> connects to the panel
+                            over HTTP
+                        </Trans>
+                    ) : (
+                        <Trans>Anchor connects to the panel over HTTP</Trans>
+                    )}
+                </AlertTitle>
+                <AlertDescription>
+                    {kind === 'node' ? (
+                        <Trans>
+                            The enrollment token and Anchor’s secret cross the
+                            network unencrypted. Set an https:// panel URL in
+                            Settings → Anchor or on the Connectivity card.
+                        </Trans>
+                    ) : (
+                        <Trans>
+                            The enrollment token and Anchor’s secret cross the
+                            network unencrypted. Set an https:// panel URL in
+                            Settings → Anchor or on the relay.
+                        </Trans>
+                    )}
+                </AlertDescription>
+            </Alert>
+        )}
 
-            {keyStatus === 'none' && pinCommand && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>Panel key not pinned{on(name)}</AlertTitle>
-                    <AlertDescription className={'space-y-2'}>
-                        <p>
-                            Anchor doesn’t check that replies come from this
-                            panel. Update Anchor to 0.1.0-alpha.4 or later, then
-                            run this on {host} as root:
-                        </p>
-                        <CommandBlock command={pinCommand} />
-                    </AlertDescription>
-                </Alert>
-            )}
+        {keyStatus === 'none' && pinCommand && (
+            <Alert variant={'warning'}>
+                <AlertTitle>
+                    {name ? (
+                        <Trans>
+                            Panel key not pinned on <bdi>{name}</bdi>
+                        </Trans>
+                    ) : (
+                        <Trans>Panel key not pinned</Trans>
+                    )}
+                </AlertTitle>
+                <AlertDescription className={'space-y-2'}>
+                    <p>
+                        {bundled ? (
+                            <Trans>
+                                Anchor doesn’t check that replies come from this
+                                panel. Update Anchor to 0.1.0-alpha.4 or later,
+                                then run this on the panel’s host as root:
+                            </Trans>
+                        ) : kind === 'node' ? (
+                            <Trans>
+                                Anchor doesn’t check that replies come from this
+                                panel. Update Anchor to 0.1.0-alpha.4 or later,
+                                then run this on the node as root:
+                            </Trans>
+                        ) : (
+                            <Trans>
+                                Anchor doesn’t check that replies come from this
+                                panel. Update Anchor to 0.1.0-alpha.4 or later,
+                                then run this on the relay’s host as root:
+                            </Trans>
+                        )}
+                    </p>
+                    <CommandBlock command={pinCommand} />
+                </AlertDescription>
+            </Alert>
+        )}
 
-            {keyStatus === 'retired' && pinCommand && (
-                <Alert variant={'destructive'}>
-                    <AlertTitle>
-                        Anchor{on(name)} pinned a retired panel key
-                    </AlertTitle>
-                    <AlertDescription className={'space-y-2'}>
-                        <p>
-                            It refuses the panel’s replies, so it gets no new
-                            settings. Run this on {host} as root:
-                        </p>
-                        <CommandBlock command={pinCommand} />
-                    </AlertDescription>
-                </Alert>
-            )}
-        </>
-    )
-}
+        {keyStatus === 'retired' && pinCommand && (
+            <Alert variant={'destructive'}>
+                <AlertTitle>
+                    {name ? (
+                        <Trans>
+                            Anchor on <bdi>{name}</bdi> pinned a retired panel
+                            key
+                        </Trans>
+                    ) : (
+                        <Trans>Anchor pinned a retired panel key</Trans>
+                    )}
+                </AlertTitle>
+                <AlertDescription className={'space-y-2'}>
+                    <p>
+                        {bundled ? (
+                            <Trans>
+                                It refuses the panel’s replies, so it gets no
+                                new settings. Run this on the panel’s host as
+                                root:
+                            </Trans>
+                        ) : kind === 'node' ? (
+                            <Trans>
+                                It refuses the panel’s replies, so it gets no
+                                new settings. Run this on the node as root:
+                            </Trans>
+                        ) : (
+                            <Trans>
+                                It refuses the panel’s replies, so it gets no
+                                new settings. Run this on the relay’s host as
+                                root:
+                            </Trans>
+                        )}
+                    </p>
+                    <CommandBlock command={pinCommand} />
+                </AlertDescription>
+            </Alert>
+        )}
+    </>
+)
 
 export default PanelLinkNotices

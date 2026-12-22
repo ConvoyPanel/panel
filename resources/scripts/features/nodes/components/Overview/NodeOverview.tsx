@@ -14,6 +14,8 @@ import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { getApiErrorCode } from '@/utils/http.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { ReactNode, useState } from 'react'
@@ -62,7 +64,7 @@ const formatDuration = (seconds: number) => {
     const hours = Math.floor((seconds % 86_400) / 3_600)
     const minutes = Math.floor((seconds % 3_600) / 60)
 
-    return [days > 0 && `${days}d`, hours > 0 && `${hours}h`, `${minutes}m`]
+    return [days > 0 && t`${days}d`, hours > 0 && t`${hours}h`, t`${minutes}m`]
         .filter(Boolean)
         .join(' ')
 }
@@ -71,9 +73,6 @@ const usagePercent = (used: number, total: number) =>
     total > 0 ? Math.min((used / total) * 100, 100) : 0
 
 const formatPveVersion = (version: string) => version.split('/')[1] ?? version
-
-const count = (n: number, one: string, many = `${one}s`) =>
-    `${n} ${n === 1 ? one : many}`
 
 /*
  * Hairlines between the cells of a two-column grid of figures: left of the
@@ -149,13 +148,13 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
                 meter={
                     <LinearProgressBar
                         value={status.cpuUsage * 100}
-                        aria-label={'CPU usage'}
+                        aria-label={t`CPU usage`}
                         indicatorClassName={'bg-chart-cpu'}
                     />
                 }
             />
             <Figure
-                label={'Memory'}
+                label={t`Memory`}
                 value={used.value}
                 unit={used.unit}
                 of={`/ ${formatBytes(status.memory.total)}`}
@@ -165,13 +164,13 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
                             status.memory.used,
                             status.memory.total
                         )}
-                        aria-label={'Memory usage'}
+                        aria-label={t`Memory usage`}
                         indicatorClassName={'bg-chart-memory'}
                     />
                 }
             />
             <Figure
-                label={'Load average'}
+                label={t`Load average`}
                 value={
                     // One line at any width: in a phone's half-width tile the
                     // three numbers step down a size instead of wrapping.
@@ -187,7 +186,7 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
                 }
             />
             <Figure
-                label={'Uptime'}
+                label={t`Uptime`}
                 value={formatDuration(status.uptimeSeconds)}
             />
         </CardContent>
@@ -202,7 +201,7 @@ const Allocation = ({ node }: { node: Node }) => {
             <div className={'flex flex-col gap-2 px-4 pt-3 pb-3.5'}>
                 <div className={'flex items-baseline justify-between gap-3'}>
                     <span className={'text-muted-foreground'}>
-                        Memory committed
+                        <Trans>Memory committed</Trans>
                     </span>
                     <span className={'text-right tabular-nums'}>
                         <span className={'text-foreground font-medium'}>
@@ -215,7 +214,7 @@ const Allocation = ({ node }: { node: Node }) => {
                 </div>
                 <LinearProgressBar
                     value={usagePercent(node.memoryAllocated, limit)}
-                    aria-label={'Committed memory'}
+                    aria-label={t`Committed memory`}
                     indicatorClassName={'bg-chart-memory'}
                 />
             </div>
@@ -225,12 +224,24 @@ const Allocation = ({ node }: { node: Node }) => {
                 }
             >
                 {[
-                    ['Physical memory', formatBytes(node.memory)],
-                    ['Overallocation', `${node.memoryOverallocate}%`],
-                    ['Servers', node.serversCount],
-                ].map(([label, value]) => (
+                    {
+                        id: 'memory',
+                        label: t`Physical memory`,
+                        value: formatBytes(node.memory),
+                    },
+                    {
+                        id: 'overallocation',
+                        label: t`Overallocation`,
+                        value: `${node.memoryOverallocate}%`,
+                    },
+                    {
+                        id: 'servers',
+                        label: t`Servers`,
+                        value: node.serversCount,
+                    },
+                ].map(({ id, label, value }) => (
                     <div
-                        key={label}
+                        key={id}
                         className={'flex min-w-0 flex-col gap-0.5 px-4 py-3'}
                     >
                         <dt className={'text-hint text-muted-foreground'}>
@@ -270,43 +281,60 @@ const SystemRows = ({
     node: Node
     status: NodeStatus | undefined
 }) => {
-    const tls = node.shouldVerifyTls ? 'Enabled' : 'Disabled'
+    const tls = node.shouldVerifyTls ? t`Enabled` : t`Disabled`
     // Standalone is an answer, not a blank. It also explains an empty
     // "Attach existing" list: a host in no cluster shares no storage.
-    const cluster = node.clusterName ?? 'Standalone'
+    const cluster = node.clusterName ?? t`Standalone`
 
     if (!status) {
         return (
             <>
-                <SystemRow label={'Proxmox name'}>{node.name}</SystemRow>
-                <SystemRow label={'Cluster'}>{cluster}</SystemRow>
-                <SystemRow label={'Node TLS verification'}>{tls}</SystemRow>
+                <SystemRow label={t`Proxmox name`}>{node.name}</SystemRow>
+                <SystemRow label={t`Cluster`}>{cluster}</SystemRow>
+                <SystemRow label={t`Node TLS verification`}>{tls}</SystemRow>
             </>
         )
     }
 
+    const { socketCount, coreCount, cpuCount } = status.cpu
+
     return (
         <>
-            <SystemRow label={'Processor'}>{status.cpu.model}</SystemRow>
-            <SystemRow label={'Topology'}>
-                {count(status.cpu.socketCount, 'socket')} /{' '}
-                {count(status.cpu.coreCount, 'core')} /{' '}
-                {count(status.cpu.cpuCount, 'thread')}
+            <SystemRow label={t`Processor`}>{status.cpu.model}</SystemRow>
+            <SystemRow label={t`Topology`}>
+                {plural(socketCount, {
+                    one: '# socket',
+                    other: '# sockets',
+                })}{' '}
+                /{' '}
+                {plural(coreCount, {
+                    one: '# core',
+                    other: '# cores',
+                })}{' '}
+                /{' '}
+                {plural(cpuCount, {
+                    one: '# thread',
+                    other: '# threads',
+                })}
             </SystemRow>
-            <SystemRow label={'Root filesystem'}>
+            <SystemRow label={t`Root filesystem`}>
                 {formatBytes(status.rootFilesystem.used)} /{' '}
                 {formatBytes(status.rootFilesystem.total)}
             </SystemRow>
-            <SystemRow label={'Cluster'}>{cluster}</SystemRow>
+            <SystemRow label={t`Cluster`}>{cluster}</SystemRow>
             <SystemRow label={'Proxmox VE'}>
                 {formatPveVersion(status.pveVersion)}
             </SystemRow>
-            <SystemRow label={'Kernel'}>{status.kernel.release}</SystemRow>
-            <SystemRow label={'Boot mode'}>
-                {status.boot.mode === 'efi' ? 'EFI' : 'Legacy BIOS'}
-                {status.boot.secureBoot ? ' · Secure Boot' : ''}
+            <SystemRow label={t`Kernel`}>{status.kernel.release}</SystemRow>
+            <SystemRow label={t`Boot mode`}>
+                {[
+                    status.boot.mode === 'efi' ? 'EFI' : t`Legacy BIOS`,
+                    status.boot.secureBoot && t`Secure Boot`,
+                ]
+                    .filter(Boolean)
+                    .join(' · ')}
             </SystemRow>
-            <SystemRow label={'Node TLS verification'}>{tls}</SystemRow>
+            <SystemRow label={t`Node TLS verification`}>{tls}</SystemRow>
         </>
     )
 }
@@ -322,7 +350,9 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
 
     return (
         <Alert variant={'destructive'}>
-            <AlertTitle>Cluster identity flagged</AlertTitle>
+            <AlertTitle>
+                <Trans>Cluster identity flagged</Trans>
+            </AlertTitle>
             <AlertDescription>
                 {node.clusterFlagReason &&
                     describeClusterFlag(
@@ -340,18 +370,18 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
                         unflagCluster.mutate(node.clusterId, {
                             onSuccess: () =>
                                 toast.add({
-                                    title: 'Members confirmed',
+                                    title: t`Members confirmed`,
                                     type: 'success',
                                 }),
                             onError: () =>
                                 toast.add({
-                                    title: "Couldn't confirm the members",
+                                    title: t`Couldn't confirm the members`,
                                     type: 'error',
                                 }),
                         })
                     }
                 >
-                    Confirm members
+                    <Trans>Confirm members</Trans>
                 </Button>
             </AlertAction>
         </Alert>
@@ -454,7 +484,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                         disabled={!node}
                         onClick={() => node && confirmAndDelete(node)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </Button>
                 }
             />
@@ -485,7 +515,9 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                 <div className={'flex min-w-0 flex-col gap-5'}>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Live resources</CardTitle>
+                            <CardTitle>
+                                <Trans>Live resources</Trans>
+                            </CardTitle>
                         </CardHeader>
                         {liveStatus ? (
                             <LiveFigures status={liveStatus} />
@@ -514,9 +546,11 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                                 says what it does. "Retry"
                                                 would imply something had been
                                                 tried here and failed. */}
-                                            {shouldCheck
-                                                ? 'Retry'
-                                                : 'Check anyway'}
+                                            {shouldCheck ? (
+                                                <Trans>Retry</Trans>
+                                            ) : (
+                                                <Trans>Check anyway</Trans>
+                                            )}
                                         </Button>
                                     </AlertAction>
                                 </Alert>
@@ -530,7 +564,9 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
 
                     <Card>
                         <CardHeader>
-                            <CardTitle>Allocation</CardTitle>
+                            <CardTitle>
+                                <Trans>Allocation</Trans>
+                            </CardTitle>
                         </CardHeader>
                         {node ? (
                             <Allocation node={node} />
@@ -545,7 +581,9 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                 <div className={'flex min-w-0 flex-col gap-5'}>
                     <Card>
                         <CardHeader>
-                            <CardTitle>System</CardTitle>
+                            <CardTitle>
+                                <Trans>System</Trans>
+                            </CardTitle>
                         </CardHeader>
                         {node && (liveStatus || failure) ? (
                             <CardContent

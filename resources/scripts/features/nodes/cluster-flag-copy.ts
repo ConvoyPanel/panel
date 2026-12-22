@@ -1,4 +1,5 @@
 import { type FlagProperties, joinNames } from '@/features/servers/flag-copy.ts'
+import { t } from '@lingui/core/macro'
 
 /**
  * The wording for every cluster flag. The backend stores the reason key and a
@@ -21,8 +22,12 @@ const CLUSTER_FLAG_COPY: Record<
     ClusterFlagReason,
     (properties: FlagProperties) => string
 > = {
-    disjoint_members: p =>
-        `Proxmox reports ${names(p, 'reported')} in this cluster, but Convoy has ${names(p, 'recorded')} on record. Storage and server placement sync are paused. If this is the same cluster, confirm its members.`,
+    disjoint_members: p => {
+        const reported = names(p, 'reported')
+        const recorded = names(p, 'recorded')
+
+        return t`Proxmox reports ${reported} in this cluster, but Convoy has ${recorded} on record. Storage and server placement sync are paused. If this is the same cluster, confirm its members.`
+    },
 }
 
 export const describeClusterFlag = (
