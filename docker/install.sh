@@ -41,12 +41,14 @@ Convoy installer
 EOF
 }
 
+need_value() { [[ -n "${2:-}" ]] || die "$1 needs a value."; }
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --domain)  DOMAIN="${2:?--domain needs a value}"; shift 2 ;;
-        --email)   ADMIN_EMAIL="${2:?--email needs a value}"; shift 2 ;;
-        --version) CONVOY_VERSION="${2:?--version needs a value}"; shift 2 ;;
-        --dir)     CONVOY_DIR="${2:?--dir needs a value}"; shift 2 ;;
+        --domain)  need_value "$@"; DOMAIN="$2"; shift 2 ;;
+        --email)   need_value "$@"; ADMIN_EMAIL="$2"; shift 2 ;;
+        --version) need_value "$@"; CONVOY_VERSION="$2"; shift 2 ;;
+        --dir)     need_value "$@"; CONVOY_DIR="$2"; shift 2 ;;
         --yes|-y)  ASSUME_YES=1; shift ;;
         --help|-h) usage; exit 0 ;;
         *)         usage; die "unknown option: $1" ;;
@@ -58,16 +60,83 @@ done
 ##########################################################################
 [[ "$(id -u)" -eq 0 ]] || die "run this as root (prefix the command with sudo)."
 
-[[ -e "$CONVOY_DIR/.env" ]] && die "a Convoy install already exists at $CONVOY_DIR. Use 'convoy upgrade' to update it, or pass --dir to install elsewhere."
+[[ -e "$CONVOY_DIR/.env" ]] && die "a Convoy install already exists at $CONVOY_DIR. Use 'convoy upgrade' to update it."
 
 command -v curl >/dev/null 2>&1 || die "curl is required but not installed."
 command -v openssl >/dev/null 2>&1 || die "openssl is required but not installed."
+
+# Podman's docker command passes for Docker until its Compose fails halfway
+# through the install.
+refuse_podman() {
+    if docker --version 2>/dev/null | grep -i podman >/dev/null; then
+        die "the docker command on this machine is Podman, which Convoy doesn't run on. Remove the podman-docker package, then run the installer again to install Docker."
+    fi
+}
+
+# Docker's own repository calls the Compose plugin docker-compose-plugin, Ubuntu
+# docker-compose-v2 and Debian 13 docker-compose. Debian 12's docker-compose is
+# the old Python one, which doesn't provide 'docker compose'.
+compose_package() {
+    local name candidate
+    if ! command -v apt-cache >/dev/null 2>&1; then
+        echo docker-compose-plugin
+        return 0
+    fi
+    for name in docker-compose-plugin docker-compose-v2 docker-compose; do
+        candidate="$(apt-cache policy "$name" 2>/dev/null | awk '$1 == "Candidate:" { print $2 }')"
+        case "$name $candidate" in
+            *" (none)"|*" "|"docker-compose 1."*) ;;
+            *) echo "$name"; return 0 ;;
+        esac
+    done
+}
+
+require_compose() {
+    local package
+    docker compose version >/dev/null 2>&1 && return 0
+    package="$(compose_package)"
+    [[ -z "$package" ]] || die "Docker is installed without its Compose plugin. Install the $package package, then run the installer again."
+    die "Docker is installed without its Compose plugin, and this system's repositories don't have it. Install it as https://docs.docker.com/compose/install/linux/ describes, then run the installer again."
+}
+
+# What an install whose directory was deleted leaves behind. Its database only
+# opens with the password from the deleted .env, so a new install on top of it
+# never came up. Compose names the project "convoy" whatever the directory.
+refuse_leftovers() {
+    local project="label=com.docker.compose.project=convoy" dir containers volumes
+    while read -r dir; do
+        [[ -n "$dir" && -e "$dir/.env" ]] || continue
+        die "Convoy is already installed in $dir, and a machine can run only one install. Update it with 'convoy upgrade'. A v4 install moves to 5.x first."
+    done < <(docker ps -a --filter "$project" --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null || true)
+    containers="$(docker ps -aq --filter "$project" 2>/dev/null || true)"
+    volumes="$(docker volume ls -q --filter "$project" 2>/dev/null || true)"
+    [[ -n "$containers$volumes" ]] || return 0
+    warn "this machine still has the containers or data of an earlier Convoy install, and $CONVOY_DIR has no .env for it."
+    cat >&2 <<EOF
+
+To keep that panel, put its .env and compose.yml back in the directory it was
+installed in and run 'docker compose up -d' there.
+
+To erase it, with its database, run:
+
+  docker ps -aq --filter $project | xargs -r docker rm -f
+  docker volume ls -q --filter $project | xargs -r docker volume rm
+
+EOF
+    die "Convoy can't be installed over an earlier install's data. Keep it or erase it as above, then run the installer again."
+}
+
+if command -v docker >/dev/null 2>&1; then
+    refuse_podman
+    require_compose
+    refuse_leftovers
+fi
 
 # Caddy binds the host's 80 and 443. Finding out from a crash loop three minutes
 # from now is a worse experience than finding out here.
 for port in 80 443; do
     if command -v ss >/dev/null 2>&1 && ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; then
-        die "port $port is already in use. Convoy needs both 80 and 443. Stop the service using it (often an existing nginx or apache) and run this again."
+        die "port $port is already in use. Convoy needs both 80 and 443. Stop the service using it (often an existing nginx or apache), then run the installer again."
     fi
 done
 
@@ -142,26 +211,92 @@ fi
 curl -fsSL -o /dev/null "$CONVOY_REPO/$ref/compose.yml" 2>/dev/null \
     || die "there's no Convoy release $version. See https://github.com/$CONVOY_GITHUB_REPO/releases for the versions there are."
 
+is_ipv6() {
+    local colons="${1//[^:]/}"
+    [[ "$1" =~ ^[0-9a-f:]+$ && ! "$1" =~ [0-9a-f]{5} && "$1" != *:::* ]] || return 1
+    if [[ "$1" == *::* ]]; then
+        [[ "${1#*::}" != *::* ]] && (( ${#colons} <= 7 ))
+    else
+        [[ "$1" != :* && "$1" != *: ]] && (( ${#colons} == 7 ))
+    fi
+}
+
+# Each prints what's wrong with a value, or nothing.
+domain_problem() {
+    local host="$1" label='[a-z0-9]([a-z0-9-]*[a-z0-9])?' octet
+    case "$host" in
+        *://*|*/*) echo "enter the hostname alone, such as panel.example.com, without https:// or a path."; return ;;
+        *:*:*)     is_ipv6 "$host" || echo "$host isn't an IPv6 address."; return ;;
+        *:*)       echo "enter the hostname without a port."; return ;;
+    esac
+    if [[ "$host" =~ ^[0-9.]+$ ]]; then
+        if [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            for octet in ${host//./ }; do
+                (( 10#$octet <= 255 )) || break
+            done
+            (( 10#$octet > 255 )) || return 0
+        fi
+        echo "$host isn't an IPv4 address."
+    elif (( ${#host} > 253 )) || [[ ! "$host" =~ ^$label(\.$label)*$ ]]; then
+        echo "'$host' isn't a hostname. Enter one such as panel.example.com, or an IPv4 address."
+    fi
+}
+
+email_problem() {
+    local atom='[A-Za-z0-9!#$%&'\''*+/=?^_`{|}~-]+' label='[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
+    [[ "$1" =~ ^$atom(\.$atom)*@$label(\.$label)+$ ]] \
+        || echo "'$1' isn't an email address. Enter one such as you@example.com."
+}
+
+# Without the spaces around it, and a hostname in lowercase without the dot
+# that can end a DNS name.
+clean_value() {
+    local value="$2"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [[ "$1" == DOMAIN ]]; then
+        value="${value,,}"
+        value="${value%.}"
+        # An IPv6 address is in brackets only inside a URL.
+        [[ "$value" =~ ^\[([0-9a-f:]+)\]$ ]] && value="${BASH_REMATCH[1]}"
+    fi
+    printf '%s' "$value"
+}
+
 # Under `curl | bash` stdin is the script itself, so the question goes to the
-# terminal. /dev/tty only opens when there is one, which cron and CI lack.
+# terminal. /dev/tty only opens when there is one, which cron and CI lack. An
+# answer that can't work is asked for again; a flag that can't work stops the
+# install before anything is written.
 prompt_for() {
-    local var="$1" flag="$2" message="$3" value=""
-    [[ -n "${!var}" ]] && return 0
-    (( ASSUME_YES )) && die "$message (pass $flag when using --yes)."
-    { exec 3</dev/tty; } 2>/dev/null || die "$message (no terminal available; pass $flag instead)."
-    read -rp "$message: " value <&3
+    local var="$1" flag="$2" message="$3" check="$4" value problem
+    if [[ -n "${!var}" ]]; then
+        value="$(clean_value "$var" "${!var}")"
+        problem="$("$check" "$value")"
+        [[ -z "$problem" ]] || die "$flag: $problem"
+        printf -v "$var" '%s' "$value"
+        return 0
+    fi
+    (( ASSUME_YES )) && die "$flag is required with --yes ($message)."
+    { exec 3</dev/tty; } 2>/dev/null || die "there's no terminal to ask in, so pass $flag ($message)."
+    while :; do
+        read -rp "$message: " value <&3 || die "$flag is required ($message)."
+        value="$(clean_value "$var" "$value")"
+        [[ -n "$value" ]] || continue
+        problem="$("$check" "$value")"
+        [[ -n "$problem" ]] || break
+        warn "$problem"
+    done
     exec 3<&-
-    [[ -n "$value" ]] || die "a value is required."
     printf -v "$var" '%s' "$value"
 }
 
-prompt_for DOMAIN --domain "Hostname or IP customers will reach this panel on"
-prompt_for ADMIN_EMAIL --email "Email address for the administrator account"
+prompt_for DOMAIN --domain "Hostname or IP customers will reach this panel on" domain_problem
+prompt_for ADMIN_EMAIL --email "Email address for the administrator account" email_problem
 
 # Let's Encrypt cannot issue for a bare IP, so an IP silently means self-signed.
 # Say so now rather than letting the operator wonder why the browser complains.
 AUTO_HTTPS=on
-if [[ "$DOMAIN" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || "$DOMAIN" == *:*:* ]]; then
+if [[ "$DOMAIN" =~ ^[0-9.]+$ || "$DOMAIN" == *:* ]]; then
     AUTO_HTTPS=off
     warn "$DOMAIN is an IP address. Certificate authorities do not issue for bare IPs, so Convoy will serve a self-signed certificate and browsers will show a warning. To move to a domain later, see https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#tls"
 fi
@@ -169,13 +304,64 @@ fi
 ##########################################################################
 # Docker
 ##########################################################################
-if ! command -v docker >/dev/null 2>&1; then
-    info "installing Docker"
-    curl -fsSL https://get.docker.com | sh || die "Docker installation failed. Install it manually and re-run."
-fi
+# True while another process holds one of apt's locks, as cloud-init does while
+# it upgrades packages on a new server's first boot. Read from the kernel's list
+# of locks, because a minimal image has no fuser.
+apt_locked() {
+    local file inode
+    for file in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock; do
+        inode="$(stat -c %i "$file" 2>/dev/null)" || continue
+        if awk -v inode=":$inode$" '$6 ~ inode { found = 1 } END { exit !found }' /proc/locks 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
 
-docker compose version >/dev/null 2>&1 || die "the Docker Compose plugin is missing. Install docker-compose-plugin and re-run."
+# Waits until SECONDS reaches DEADLINE for apt's locks to be released.
+wait_for_apt() {
+    local deadline="$1"
+    apt_locked || return 0
+    info "waiting for another package manager to finish (up to $(( (deadline - SECONDS + 59) / 60 )) minutes)"
+    while apt_locked; do
+        (( SECONDS < deadline )) || return 1
+        sleep 3
+    done
+}
+
+install_docker() {
+    local script log deadline=$(( SECONDS + ${CONVOY_APT_TIMEOUT:-600} ))
+    script="$(mktemp)"
+    log="$(mktemp)"
+    curl -fsSL https://get.docker.com -o "$script" \
+        || die "couldn't download Docker's install script. Check that this machine can reach get.docker.com, then run the installer again."
+    # A package manager between two steps holds no lock for a moment, so Docker's
+    # script can still run into one. It can be run again when it does.
+    while :; do
+        wait_for_apt "$deadline" || break
+        info "installing Docker"
+        if sh "$script" >"$log" 2>&1 </dev/null; then
+            rm -f "$script" "$log"
+            return 0
+        fi
+        grep -E 'Could not get lock|Unable to lock|is another process using it' "$log" >/dev/null || {
+            tail -n 20 "$log" >&2
+            die "Docker's install script failed. The end of its output is above, and all of it is in $log. Fix that, or install Docker yourself (https://docs.docker.com/engine/install/), then run the installer again."
+        }
+        (( SECONDS < deadline )) || break
+        sleep 3
+    done
+    die "another package manager is still running, so Docker couldn't be installed. A new server often upgrades its packages on first boot. Wait for that to finish, then run the installer again."
+}
+
+if ! command -v docker >/dev/null 2>&1; then
+    install_docker
+    require_compose
+fi
 systemctl enable --now docker >/dev/null 2>&1 || true
+docker info >/dev/null 2>&1 || die "Docker is installed but isn't running. Start it with 'systemctl start docker', then run the installer again."
+# Docker may only just be running, and its data may be older than this install.
+refuse_leftovers
 
 ##########################################################################
 # Files
@@ -205,7 +391,8 @@ db_password="$(openssl rand -hex 24)"
 admin_password="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
 relay_token="$(openssl rand -hex 32)"
 
-scheme=https
+url="https://$DOMAIN"
+[[ "$DOMAIN" != *:* ]] || url="https://[$DOMAIN]"
 # Replaces the first KEY= line, or appends one. awk because minimal Debian
 # installs have no python3. Key and value go through the environment: `awk -v`
 # would expand backslashes in them, and sed would trip on slashes.
@@ -226,12 +413,11 @@ set_env() {
 
 set_env APP_KEY "$app_key"
 set_env APP_DOMAIN "$DOMAIN"
-set_env APP_URL "$scheme://$DOMAIN"
+set_env APP_URL "$url"
 set_env CONVOY_AUTO_HTTPS "$AUTO_HTTPS"
 set_env CONVOY_VERSION "$image_tag"
 set_env DB_PASSWORD "$db_password"
 set_env CONVOY_RELAY_TOKEN "$relay_token"
-set_env MAIL_FROM_ADDRESS "convoy@$DOMAIN"
 
 # A released command comes from the release assets, where it carries its
 # version; a branch build from the tree.
@@ -243,6 +429,11 @@ else
     curl -fsSL "$CONVOY_REPO/$ref/docker/convoy" -o "$cli_tmp" || die "could not download the convoy command for $ref."
 fi
 install -m 755 "$cli_tmp" /usr/local/bin/convoy
+# On AlmaLinux and Rocky Linux neither sudo nor root's login shell looks in
+# /usr/local/bin. A link, so there is one file for `convoy upgrade` to replace.
+if [[ -L /usr/bin/convoy || ! -e /usr/bin/convoy ]]; then
+    ln -sfn /usr/local/bin/convoy /usr/bin/convoy || warn "couldn't create /usr/bin/convoy. If 'sudo convoy' isn't found, use 'sudo /usr/local/bin/convoy'."
+fi
 rm -f "$cli_tmp"
 
 ##########################################################################
@@ -275,22 +466,49 @@ trap - EXIT
 # forwards stdin, so without /dev/null it swallowed everything below and the
 # install ended without printing the URL or the password.
 info "creating the administrator account"
-docker compose exec -T web php artisan users:create \
+if ! admin_output="$(docker compose exec -T web php artisan users:create \
     --email "$ADMIN_EMAIL" \
     --name "Administrator" \
     --password "$admin_password" \
-    --admin true </dev/null >/dev/null || die "could not create the administrator. The panel is running; create one with: convoy artisan users:create"
+    --admin true </dev/null 2>&1)"; then
+    printf '%s\n' "$admin_output" | tail -n 20 >&2
+    die "couldn't create the administrator, for the reason above. The panel is running, so create one with 'sudo convoy artisan users:create'."
+fi
 
 # What every enrollment command pins. Printed here, over SSH, so it can be
 # compared with the commands the browser shows, which on an IP address come
 # through a certificate warning.
 panel_key="$(docker compose exec -T web php artisan anchor:panel-key --fingerprint </dev/null 2>/dev/null || true)"
 
+# The container is healthy whether or not anyone can open the URL: until a
+# certificate authority issues the domain's certificate, every browser gets a
+# TLS error. Caddy asks for one as it starts, which takes a few seconds.
+certificate_ready() {
+    curl -fsS -o /dev/null --noproxy '*' --connect-timeout 5 --max-time 10 \
+        --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/up" 2>/dev/null
+}
+
+headline="${GREEN}${BOLD}Convoy is installed.${RESET}"
+has_certificate=1
+if [[ "$AUTO_HTTPS" == "on" ]]; then
+    info "waiting for the certificate for $DOMAIN"
+    waited=0
+    until certificate_ready; do
+        if (( waited >= 60 )); then
+            has_certificate=0
+            headline="${YELLOW}${BOLD}Convoy is running, but $url doesn't open yet.${RESET}"
+            break
+        fi
+        sleep 5
+        waited=$(( waited + 5 ))
+    done
+fi
+
 cat <<EOF
 
-${GREEN}${BOLD}Convoy is installed.${RESET}
+$headline
 
-  URL        ${BOLD}$scheme://$DOMAIN${RESET}
+  URL        ${BOLD}$url${RESET}
   Email      $ADMIN_EMAIL
   Password   ${BOLD}$admin_password${RESET}
   Panel key  ${panel_key:-run 'convoy panel-key' to see it}
@@ -310,4 +528,12 @@ EOF
 
 if [[ "$AUTO_HTTPS" == "off" ]]; then
     printf '\n%s\n' "${YELLOW}The certificate is self-signed. Your browser will warn on first visit. Before you run an enrollment command on a node, check that its --panel-key matches the panel key above.${RESET}"
+fi
+
+if (( ! has_certificate )); then
+    addresses="$(getent ahosts "$DOMAIN" 2>/dev/null | awk '!seen[$1]++ { printf "%s%s", sep, $1; sep = ", " }' || true)"
+    resolves="doesn't resolve to an address"
+    [[ -z "$addresses" ]] || resolves="resolves to $addresses"
+    printf '\n' >&2
+    warn "no certificate has been issued for $DOMAIN, so browsers can't open the panel. $DOMAIN $resolves. Point it at this machine and open ports 80 and 443 to the internet. The panel keeps asking for the certificate, and 'sudo convoy logs web' shows why it was refused."
 fi
