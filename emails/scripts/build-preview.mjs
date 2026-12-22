@@ -13,13 +13,38 @@
  * carry `!important` (they have to beat juice's inline styles), so they land
  * exactly as they would in a dark client.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const views = resolve(here, '../../resources/views/mail')
 const OUT = resolve(here, '../preview/index.html')
+
+/** The generated email palette, so the page always wears the one it reviews. */
+const tokens = Object.fromEntries(
+    [
+        ...readFileSync(resolve(here, '../css/tokens.css'), 'utf8').matchAll(
+            /--color-([\w-]+): (#[0-9a-f]{6});/g
+        ),
+    ].map(([, name, value]) => [name, value])
+)
+
+/** The review page's own variables for one palette ('' or '-dark'). */
+const pagePalette = (suffix) =>
+    Object.entries({
+        'bg': 'background',
+        'card': 'card',
+        'fg': 'foreground',
+        'muted': 'muted',
+        'muted-fg': 'muted-foreground',
+        'border': 'border',
+        'ring': 'card-ring',
+        'primary': 'primary',
+        'canvas': 'canvas',
+    })
+        .map(([name, token]) => `--${name}: ${tokens[token + suffix]};`)
+        .join('\n    ')
 
 const EMAILS = [
     {
@@ -182,20 +207,20 @@ const section = (preview, index) => `
 const TRANSLATIONS = [
     [
         'Card edge',
-        'ring-1 ring-foreground/10',
-        '1px solid #e7e7e6',
+        'ring (box-shadow)',
+        `1px solid ${tokens['card-ring']}`,
         'box-shadow does nothing in Outlook, so the ring is redrawn as a border in the composited colour',
     ],
     [
         'Card fill',
         'bg-card',
-        '#ffffff',
-        'straight port; oklch(1 0 0) resolved to hex',
+        tokens.card,
+        'straight port',
     ],
     [
         'Footer tint',
         'bg-muted/50',
-        '#f9f9f8',
+        tokens['card-footer'],
         'Outlook renders rgba() fully opaque, so the 50% is composited over the card at build time',
     ],
     [
@@ -244,20 +269,11 @@ const page = `<title>Nova in the Inbox</title>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /*
-   * The review page wears the same palette it is reviewing — these are the
-   * panel's own tokens from resources/scripts/app.css, resolved to hex the same
-   * way the email build resolves them.
+   * The review page wears the same palette it is reviewing, read from
+   * css/tokens.css.
    */
   :root {
-    --bg: #ffffff;
-    --card: #ffffff;
-    --fg: #0c0c09;
-    --muted: #f4f4f0;
-    --muted-fg: #70705c;
-    --border: #e8e8e3;
-    --ring: #e7e7e6;
-    --primary: #0069a8;
-    --canvas: #f5f5f5;
+    ${pagePalette('')}
     --radius: 12px;
     --sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -265,28 +281,12 @@ const page = `<title>Nova in the Inbox</title>
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0c0c09;
-      --card: #1d1d16;
-      --fg: #fbfbf9;
-      --muted: #2b2b22;
-      --muted-fg: #abab9c;
-      --border: #242422;
-      --ring: #33332d;
-      --primary: #4aa8dd;
-      --canvas: #161613;
+      ${pagePalette('-dark')}
     }
   }
 
   :root[data-theme="dark"] {
-    --bg: #0c0c09;
-    --card: #1d1d16;
-    --fg: #fbfbf9;
-    --muted: #2b2b22;
-    --muted-fg: #abab9c;
-    --border: #242422;
-    --ring: #33332d;
-    --primary: #4aa8dd;
-    --canvas: #161613;
+    ${pagePalette('-dark')}
   }
 
   * { box-sizing: border-box; }
@@ -486,7 +486,7 @@ const page = `<title>Nova in the Inbox</title>
     <div class="header__bar">
       <div class="pipeline">
         <span>app.css</span><i>&rarr;</i>
-        <span>oklch to hex</span><i>&rarr;</i>
+        <span>var() to hex</span><i>&rarr;</i>
         <span>alpha composited</span><i>&rarr;</i>
         <span>@theme</span><i>&rarr;</i>
         <span>Maizzle</span><i>&rarr;</i>
@@ -592,6 +592,8 @@ ${CLIENTS.map(
 </script>
 `
 
+// The folder is gitignored, so a clean checkout does not have it.
+mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, page)
 
 console.log(
