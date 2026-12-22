@@ -11,3 +11,9 @@ https:// {
 
 	import php-app-common
 }
+
+# The same for plain HTTP, whose site also answers only to APP_DOMAIN: with
+# automatic HTTPS off, any other name got an empty page.
+http:// {
+	redir https://{host}{uri} 308
+}

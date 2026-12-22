@@ -34,8 +34,9 @@ case "$domain" in
 esac
 san="$san_type:$domain"
 
+# The subject too, because OpenSSL prints an IPv6 address in the SAN written out.
 if [ -f "$cert" ] && [ -f "$key" ] \
-    && openssl x509 -in "$cert" -noout -ext subjectAltName 2>/dev/null | grep -qF "$domain"; then
+    && openssl x509 -in "$cert" -noout -subject -ext subjectAltName 2>/dev/null | grep -qF "$domain"; then
     exit 0
 fi
 
