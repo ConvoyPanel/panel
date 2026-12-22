@@ -54,6 +54,10 @@ msgstr "{MAX_VISIBLE} of {total}"
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} selected"
 
+#: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
+msgid "<0>{name}</0> isn't tagged {tags}"
+msgstr "<0>{name}</0> isn't tagged {tags}"
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "1 node has these tags"
 msgstr "1 node has these tags"
@@ -70,9 +74,17 @@ msgstr "30 days"
 msgid "90 days"
 msgstr "90 days"
 
+#: resources/scripts/features/tokens/api.ts
+msgid "A /0 range allows every address. Leave the list empty to do that."
+msgstr "A /0 range allows every address. Leave the list empty to do that."
+
 #: resources/scripts/features/account/profile/api.ts
 msgid "A display name is required"
 msgstr "A display name is required"
+
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
+msgid "A new hostname applies inside the server the next time it restarts."
+msgstr "A new hostname applies inside the server the next time it restarts."
 
 #: resources/scripts/routes/auth/(invite)/invite.$token.tsx
 msgid "Accept invitation"
@@ -128,6 +140,14 @@ msgstr "Add firewall rules to every server on this node that clients can’t rem
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
 msgid "Add firewall rules to servers that clients can’t remove."
 msgstr "Add firewall rules to servers that clients can’t remove."
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "Add from keychain"
+msgstr "Add from keychain"
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "Add nameserver"
+msgstr "Add nameserver"
 
 #: resources/scripts/features/account/components/PasskeysMainDialog.tsx
 msgid "Add passkey"
@@ -207,6 +227,7 @@ msgid "Any source"
 msgstr "Any source"
 
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
 msgid "Anything using this token loses access to the API immediately. This can't be undone."
 msgstr "Anything using this token loses access to the API immediately. This can't be undone."
 
@@ -221,6 +242,18 @@ msgstr "API keys"
 #: resources/scripts/routes/_app/admin/_dashboard/tokens.tsx
 msgid "API tokens"
 msgstr "API tokens"
+
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Applied now if the guest agent is running, otherwise on the next boot"
+msgstr "Applied now if the guest agent is running, otherwise on the next boot"
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "Applied on the next boot via cloud-init"
+msgstr "Applied on the next boot via cloud-init"
+
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Applied on the next boot, which also gives the server new host keys"
+msgstr "Applied on the next boot, which also gives the server new host keys"
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
@@ -292,6 +325,10 @@ msgstr "Block"
 msgid "Block group"
 msgstr "Block group"
 
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgid "Blocked"
+msgstr "Blocked"
+
 #: resources/scripts/components/ui/Breadcrumb/Breadcrumb.tsx
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
@@ -304,6 +341,10 @@ msgstr "Browser"
 #: resources/scripts/routes/_app/admin/servers.$serverId/settings.tsx
 msgid "Build & limits"
 msgstr "Build & limits"
+
+#: resources/scripts/features/servers/storage/components/StorageUsageCard.tsx
+msgid "Can't be read until the server's node is back."
+msgstr "Can't be read until the server's node is back."
 
 #: resources/scripts/components/ui/AlertDialog/ConfirmDialog.tsx
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
@@ -319,6 +360,7 @@ msgstr "Build & limits"
 #: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -330,6 +372,10 @@ msgstr "Change"
 #: resources/scripts/features/account/components/EmailChangeDialog.tsx
 msgid "Change email"
 msgstr "Change email"
+
+#: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
+msgid "Change node"
+msgstr "Change node"
 
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
 msgid "Change password"
@@ -398,6 +444,14 @@ msgstr "Close"
 msgid "Close toast"
 msgstr "Close toast"
 
+#: resources/scripts/features/servers/addresses/components/AddServerAddressesModal.tsx
+msgid "Cloud-init only sets up the primary address of each version. Add any other in the server’s operating system."
+msgstr "Cloud-init only sets up the primary address of each version. Add any other in the server’s operating system."
+
+#: resources/scripts/features/servers/networking/components/AddressesCard.tsx
+msgid "Cloud-init sets up the primary address of each version. Add the others in the server’s operating system."
+msgstr "Cloud-init sets up the primary address of each version. Add the others in the server’s operating system."
+
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Code from your authenticator app"
 msgstr "Code from your authenticator app"
@@ -426,6 +480,10 @@ msgstr "Confirm"
 msgid "Confirm new password"
 msgstr "Confirm new password"
 
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Confirm password"
+msgstr "Confirm password"
+
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Confirm with your passkey"
 msgstr "Confirm with your passkey"
@@ -453,6 +511,10 @@ msgstr "Continue"
 #: resources/scripts/features/auth/components/OAuthProviderButtons.tsx
 msgid "Continue with {name}"
 msgstr "Continue with {name}"
+
+#: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
+msgid "Convoy can't tell whether the server is running. Power actions, the console, usage and firewall changes don't work until the node is back."
+msgstr "Convoy can't tell whether the server is running. Power actions, the console, usage and firewall changes don't work until the node is back."
 
 #: resources/scripts/components/ui/CopyValue.tsx
 msgid "Copied"
@@ -487,6 +549,10 @@ msgstr "Copy public key"
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
 msgid "Copy the token now. It isn't shown again."
 msgstr "Copy the token now. It isn't shown again."
+
+#: resources/scripts/features/servers/components/admin/detail/AddServerDiskModal.tsx
+msgid "Couldn’t add the disk"
+msgstr "Couldn’t add the disk"
 
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 msgid "Couldn't add the key"
@@ -537,9 +603,17 @@ msgstr "Couldn’t delete the policy."
 msgid "Couldn't disconnect the account"
 msgstr "Couldn't disconnect the account"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "Couldn't dismiss the failure"
+msgstr "Couldn't dismiss the failure"
+
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
 msgid "Couldn’t load this content"
 msgstr "Couldn’t load this content"
+
+#: resources/scripts/features/servers/components/admin/detail/MoveServerDiskModal.tsx
+msgid "Couldn’t move the disk"
+msgstr "Couldn’t move the disk"
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t pause the policy."
@@ -553,9 +627,17 @@ msgstr "Couldn't remove the key"
 msgid "Couldn't remove the picture"
 msgstr "Couldn't remove the picture"
 
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
+msgid "Couldn’t rename the server"
+msgstr "Couldn’t rename the server"
+
 #: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
 msgid "Couldn't reset the recovery codes"
 msgstr "Couldn't reset the recovery codes"
+
+#: resources/scripts/features/servers/components/admin/detail/ResizeServerDiskModal.tsx
+msgid "Couldn’t resize the disk"
+msgstr "Couldn’t resize the disk"
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t resume the policy."
@@ -585,6 +667,10 @@ msgstr "Couldn't save the profile"
 msgid "Couldn't send a reset link. Try again in a minute."
 msgstr "Couldn't send a reset link. Try again in a minute."
 
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Couldn't sign in"
+msgstr "Couldn't sign in"
+
 #: resources/scripts/hooks/use-passkey-confirmation.ts
 msgid "Couldn't start the passkey check"
 msgstr "Couldn't start the passkey check"
@@ -593,9 +679,29 @@ msgstr "Couldn't start the passkey check"
 msgid "Couldn't start the setup"
 msgstr "Couldn't start the setup"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Couldn’t suspend the server"
+msgstr "Couldn’t suspend the server"
+
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
 msgid "Couldn't turn off the authenticator app"
 msgstr "Couldn't turn off the authenticator app"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Couldn’t unsuspend the server"
+msgstr "Couldn’t unsuspend the server"
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "Couldn’t update the nameservers"
+msgstr "Couldn’t update the nameservers"
+
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Couldn’t update the password"
+msgstr "Couldn’t update the password"
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "Couldn’t update the SSH keys"
+msgstr "Couldn’t update the SSH keys"
 
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Couldn't upload the picture"
@@ -629,6 +735,10 @@ msgstr "Create server"
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
 msgid "Create token"
 msgstr "Create token"
+
+#: resources/scripts/features/nodes/components/Network/CreateNatNetworkModal.tsx
+msgid "Creates a Proxmox SDN zone on this node. Servers on it reach the internet through the node’s address. It’s IPv4 only. For IPv6, use a bridge with an IPv6 pool."
+msgstr "Creates a Proxmox SDN zone on this node. Servers on it reach the internet through the node’s address. It’s IPv4 only. For IPv6, use a bridge with an IPv6 pool."
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 msgid "Crop picture"
@@ -723,9 +833,17 @@ msgstr "Disconnected {name}"
 msgid "Disks"
 msgstr "Disks"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "Dismiss"
+msgstr "Dismiss"
+
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Display name"
 msgstr "Display name"
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "DNS nameservers"
+msgstr "DNS nameservers"
 
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
 msgid "Done"
@@ -767,6 +885,15 @@ msgstr "Email updated"
 msgid "Enroll"
 msgstr "Enroll"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "Enroll a node"
+msgstr "Enroll a node"
+
+#: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "Enroll the node"
+msgstr "Enroll the node"
+
 #: resources/scripts/features/account/profile/api.ts
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
@@ -780,6 +907,10 @@ msgstr "Enter the 6-digit code from your app"
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
 msgid "Enter your credentials to continue."
 msgstr "Enter your credentials to continue."
+
+#: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
+msgid "Erases the {diskSize} disk and the firewall’s rules and policies. Backups, ISOs, network settings and the SSH keys set in the panel are kept."
+msgstr "Erases the {diskSize} disk and the firewall’s rules and policies. Backups, ISOs, network settings and the SSH keys set in the panel are kept."
 
 #: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
 msgid "Error"
@@ -805,6 +936,10 @@ msgstr "Expires"
 msgid "Expires {when}"
 msgstr "Expires {when}"
 
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
+msgid "Finishing up"
+msgstr "Finishing up"
+
 #: resources/scripts/features/policies/components/PolicyTabs.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/policies/firewall.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/policies/firewall.tsx
@@ -826,6 +961,18 @@ msgstr "Firewall off in {0} clusters"
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Firewall policies"
 msgstr "Firewall policies"
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/settings.lazy.tsx
+msgid "For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers, which only work if servers can reach them. A private resolver, such as Tailscale’s, won’t."
+msgstr "For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers, which only work if servers can reach them. A private resolver, such as Tailscale’s, won’t."
+
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "For the image’s default user, such as debian or ubuntu."
+msgstr "For the image’s default user, such as debian or ubuntu."
+
+#: resources/scripts/features/images/components/AccountPasswordField.tsx
+msgid "For the image’s default user, such as debian or ubuntu. The image doesn’t set another account."
+msgstr "For the image’s default user, such as debian or ubuntu. The image doesn’t set another account."
 
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.tsx
 msgid "Forgot password"
@@ -850,6 +997,10 @@ msgid "Go back"
 msgstr "Go back"
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Go to servers"
+msgstr "Go to servers"
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
 #: resources/scripts/routes/_app/servers.$serverUuid/graphs.tsx
 msgid "Graphs"
 msgstr "Graphs"
@@ -867,6 +1018,7 @@ msgstr "History"
 msgid "Home"
 msgstr "Home"
 
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 msgid "Hostname"
 msgstr "Hostname"
@@ -899,9 +1051,25 @@ msgstr "Inbound"
 msgid "Infrastructure"
 msgstr "Infrastructure"
 
+#: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
+msgid "Install and enroll Anchor"
+msgstr "Install and enroll Anchor"
+
+#: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
+msgid "install commands"
+msgstr "install commands"
+
 #: resources/scripts/features/servers/lifecycle.ts
 msgid "Install failed"
 msgstr "Install failed"
+
+#: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
+msgid "Install or update Anchor"
+msgstr "Install or update Anchor"
+
+#: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
+msgid "Installation docs"
+msgstr "Installation docs"
 
 #: resources/scripts/features/servers/lifecycle.ts
 msgid "Installing"
@@ -910,10 +1078,6 @@ msgstr "Installing"
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Invalid code"
 msgstr "Invalid code"
-
-#: resources/scripts/routes/auth/(login)/login.lazy.tsx
-msgid "Invalid email or password"
-msgstr "Invalid email or password"
 
 #: resources/scripts/utils/validation.ts
 msgid "Invalid hostname"
@@ -954,9 +1118,45 @@ msgstr "ISO library"
 msgid "ISOs"
 msgstr "ISOs"
 
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "It takes effect the next time the server restarts."
+msgstr "It takes effect the next time the server restarts."
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "It was deleted, or you no longer have access to it."
+msgstr "It was deleted, or you no longer have access to it."
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Its owner can use it again. It starts if it was running when it was suspended."
+msgstr "Its owner can use it again. It starts if it was running when it was suspended."
+
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Language"
 msgstr "Language"
+
+#: resources/scripts/hooks/use-unsaved-changes.ts
+msgid "Leave"
+msgstr "Leave"
+
+#: resources/scripts/features/users/components/UserFormDialog.tsx
+msgid "Leave blank to keep the current password."
+msgstr "Leave blank to keep the current password."
+
+#: resources/scripts/features/users/components/UserFormDialog.tsx
+msgid "Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys."
+msgstr "Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys."
+
+#: resources/scripts/features/users/components/UserFormDialog.tsx
+msgid "Leave blank to send an invite instead."
+msgstr "Leave blank to send an invite instead."
+
+#: resources/scripts/hooks/use-unsaved-changes.ts
+msgid "Leave without saving?"
+msgstr "Leave without saving?"
+
+#: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
+msgid "Let the owner choose the OS"
+msgstr "Let the owner choose the OS"
 
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 msgid "Light"
@@ -989,9 +1189,14 @@ msgstr "Manage in admin"
 msgid "Managed by an administrator."
 msgstr "Managed by an administrator."
 
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 #: resources/scripts/features/servers/lifecycle.ts
 msgid "Migrating"
 msgstr "Migrating"
+
+#: resources/scripts/features/servers/components/admin/detail/MigrationProgressCard.tsx
+msgid "Migration"
+msgstr "Migration"
 
 #: resources/scripts/features/servers/lifecycle.ts
 msgid "Migration failed"
@@ -1000,6 +1205,10 @@ msgstr "Migration failed"
 #: resources/scripts/components/ui/Breadcrumb/BreadcrumbEllipsis.tsx
 msgid "More"
 msgstr "More"
+
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
+msgid "Moving server to another node"
+msgstr "Moving server to another node"
 
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
@@ -1022,9 +1231,14 @@ msgstr "My servers"
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 msgid "Name"
 msgstr "Name"
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "Nameservers updated"
+msgstr "Nameservers updated"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 msgid "Navigation"
@@ -1052,7 +1266,12 @@ msgstr "Never expires"
 msgid "Never used"
 msgstr "Never used"
 
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "New keys are added on the next boot, which also gives the server new host keys"
+msgstr "New keys are added on the next boot, which also gives the server new host keys"
+
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
 msgid "New password"
 msgstr "New password"
@@ -1094,6 +1313,10 @@ msgstr "No matching results"
 msgid "No node has these tags"
 msgstr "No node has these tags"
 
+#: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
+msgid "No node tagged {wantedTags} has room"
+msgstr "No node tagged {wantedTags} has room"
+
 #: resources/scripts/features/account/components/PasskeyList.tsx
 msgid "No passkeys"
 msgstr "No passkeys"
@@ -1128,6 +1351,7 @@ msgid "No sessions"
 msgstr "No sessions"
 
 #: resources/scripts/features/account/components/KeychainCard.tsx
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "No SSH keys"
 msgstr "No SSH keys"
 
@@ -1142,9 +1366,26 @@ msgstr "Node"
 msgid "Nodes"
 msgstr "Nodes"
 
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "None are set in the panel. Keys added inside the server aren’t listed here."
+msgstr "None are set in the panel. Keys added inside the server aren’t listed here."
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "None are set, so the server uses its node’s."
+msgstr "None are set, so the server uses its node’s."
+
 #: resources/scripts/features/account/components/AuthenticatorStatus.tsx
 msgid "Not set up"
 msgstr "Not set up"
+
+#. placeholder {0}: forward.refusedReason
+#: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
+msgid "Not working: {0}"
+msgstr "Not working: {0}"
+
+#: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
+msgid "Not working. The node can’t use this port, so choose another."
+msgstr "Not working. The node can’t use this port, so choose another."
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Note for clients"
@@ -1162,6 +1403,10 @@ msgstr "Notifications"
 msgid "Numbers and symbols aren't required. Passwords that have appeared in a data leak aren't allowed."
 msgstr "Numbers and symbols aren't required. Passwords that have appeared in a data leak aren't allowed."
 
+#: resources/scripts/features/servers/components/client/Overview/usage.ts
+msgid "of {memorySize} incl. cache"
+msgstr "of {memorySize} incl. cache"
+
 #: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
 msgid "Off"
 msgstr "Off"
@@ -1170,6 +1415,14 @@ msgstr "Off"
 #: resources/scripts/features/account/components/AuthenticatorStatus.tsx
 msgid "On"
 msgstr "On"
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "One-off key"
+msgstr "One-off key"
+
+#: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
+msgid "Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings."
+msgstr "Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings."
 
 #. placeholder {0}: policy.name
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
@@ -1207,6 +1460,10 @@ msgstr "Outbound"
 msgid "Overview"
 msgstr "Overview"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
+msgid "Owner changed"
+msgstr "Owner changed"
+
 #: resources/scripts/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx
 #: resources/scripts/routes/auth.tsx
 msgid "Page not found"
@@ -1238,22 +1495,40 @@ msgstr "Passkeys need HTTPS. Open the panel over HTTPS to add one."
 
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/features/images/components/AccountPasswordField.tsx
+#: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 msgid "Password"
 msgstr "Password"
 
+#: resources/scripts/features/images/components/AccountPasswordField.tsx
+#: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Password for {account}"
+msgstr "Password for {account}"
+
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
 msgid "Password reset"
 msgstr "Password reset"
 
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Password saved"
+msgstr "Password saved"
+
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "Password updated"
 msgstr "Password updated"
 
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
 msgid "Passwords don't match"
 msgstr "Passwords don't match"
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "Paste a key"
+msgstr "Paste a key"
 
 #. placeholder {0}: policy.name
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
@@ -1322,6 +1597,16 @@ msgstr "Ports of rule {0}"
 msgid "Power"
 msgstr "Power"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/Toolbar.tsx
+msgid "Power action failed"
+msgstr "Power action failed"
+
+#: resources/scripts/features/updates/components/UpdateStatusCard.tsx
+msgid "Prerelease"
+msgstr "Prerelease"
+
 #: resources/scripts/components/ui/DataTable/PaginationFooter.tsx
 msgid "Previous"
 msgstr "Previous"
@@ -1353,6 +1638,12 @@ msgstr "Provisioners"
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 msgid "Provisioning"
 msgstr "Provisioning"
+
+#. placeholder {0}: names(p, 'reported')
+#. placeholder {1}: names(p, 'recorded')
+#: resources/scripts/features/nodes/cluster-flag-copy.ts
+msgid "Proxmox reports {0} in this cluster, but Convoy has {1} on record. Storage sync, server placement sync and migrations inside the cluster are paused. If Proxmox is right, confirm its members. Convoy's other nodes here are then kept as a separate cluster."
+msgstr "Proxmox reports {0} in this cluster, but Convoy has {1} on record. Storage sync, server placement sync and migrations inside the cluster are paused. If Proxmox is right, confirm its members. Convoy's other nodes here are then kept as a separate cluster."
 
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 msgid "Public key"
@@ -1408,9 +1699,18 @@ msgid "Remove {tag}"
 msgstr "Remove {tag}"
 
 #. placeholder {0}: index + 1
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "Remove nameserver {0}"
+msgstr "Remove nameserver {0}"
+
+#. placeholder {0}: index + 1
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Remove rule {0}"
 msgstr "Remove rule {0}"
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "Remove SSH key"
+msgstr "Remove SSH key"
 
 #: resources/scripts/features/account/components/KeychainCard.tsx
 msgid "Removing this key takes it off this list. Servers it was already added to keep it."
@@ -1418,12 +1718,17 @@ msgstr "Removing this key takes it off this list. Servers it was already added t
 
 #: resources/scripts/features/account/components/Passkey.tsx
 #: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "Rename"
 msgstr "Rename"
 
 #: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
 msgid "Rename <0>{name}</0>"
 msgstr "Rename <0>{name}</0>"
+
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
+msgid "Rename server"
+msgstr "Rename server"
 
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
 msgid "Request a new link"
@@ -1436,6 +1741,8 @@ msgstr "Required"
 
 #: resources/scripts/components/ui/DataTable/DataTableToolbar.tsx
 #: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "Reset"
 msgstr "Reset"
 
@@ -1456,6 +1763,10 @@ msgstr "Reset password"
 #: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
 msgid "Reset recovery codes?"
 msgstr "Reset recovery codes?"
+
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Resetting it signs you out everywhere and deletes your API keys."
+msgstr "Resetting it signs you out everywhere and deletes your API keys."
 
 #: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
 msgid "Resetting replaces all eight codes with new ones. The codes you saved stop working."
@@ -1488,8 +1799,14 @@ msgstr "Review"
 
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
 #: resources/scripts/features/account/components/SessionListCard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
 msgid "Revoke"
 msgstr "Revoke"
+
+#. placeholder {0}: isolate(token.name)
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgid "Revoke {0}?"
+msgstr "Revoke {0}?"
 
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
 msgid "Revoke {revokingName}?"
@@ -1525,6 +1842,15 @@ msgstr "Rows per page"
 msgid "Rules"
 msgstr "Rules"
 
+#. placeholder {0}: node.name
+#: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
+msgid "Run both as root on <0>{0}</0>. Enrolling replaces Anchor’s credentials, so open consoles on this node disconnect."
+msgstr "Run both as root on <0>{0}</0>. Enrolling replaces Anchor’s credentials, so open consoles on this node disconnect."
+
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "Run both as root on the Proxmox host."
+msgstr "Run both as root on the Proxmox host."
+
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 msgid "Running"
 msgstr "Running"
@@ -1534,6 +1860,8 @@ msgid "Save"
 msgstr "Save"
 
 #: resources/scripts/features/account/components/ProfileCard.tsx
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "Save changes"
 msgstr "Save changes"
 
@@ -1602,10 +1930,22 @@ msgstr "Send reset link"
 msgid "Server"
 msgstr "Server"
 
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Server not found"
+msgstr "Server not found"
+
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/server-presets.tsx
 msgid "Server presets"
 msgstr "Server presets"
+
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
+msgid "Server renamed"
+msgstr "Server renamed"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
+msgid "Server updated"
+msgstr "Server updated"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
@@ -1638,9 +1978,17 @@ msgstr "Session revoked"
 msgid "Sessions"
 msgstr "Sessions"
 
+#: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
+msgid "Set"
+msgstr "Set"
+
 #: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
 msgid "Set by your provider"
 msgstr "Set by your provider"
+
+#: resources/scripts/features/servers/security/components/PasswordCard.tsx
+msgid "Set password"
+msgstr "Set password"
 
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
 msgid "Set password and sign in"
@@ -1679,6 +2027,10 @@ msgstr "Show all"
 #: resources/scripts/components/ui/Item/OverflowItemGroup.tsx
 msgid "Show all {total} →"
 msgstr "Show all {total} →"
+
+#: resources/scripts/features/nodes/components/Network/NetworkInterfaceFields.tsx
+msgid "Shown to customers with their forwards. Set it if the panel reaches the node over a private address, or customers only see the port."
+msgstr "Shown to customers with their forwards. Set it if the panel reaches the node over a private address, or customers only see the port."
 
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 msgid "Shutting down"
@@ -1736,12 +2088,29 @@ msgid "SSH key removed"
 msgstr "SSH key removed"
 
 #: resources/scripts/features/account/components/KeychainCard.tsx
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "SSH keys"
 msgstr "SSH keys"
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "SSH keys saved, but the removed key still works"
+msgstr "SSH keys saved, but the removed key still works"
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "SSH keys updated"
+msgstr "SSH keys updated"
 
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 msgid "ssh-ed25519 AAAA… user@host"
 msgstr "ssh-ed25519 AAAA… user@host"
+
+#: resources/scripts/features/updates/components/UpdateStatusCard.tsx
+msgid "Stable"
+msgstr "Stable"
+
+#: resources/scripts/features/servers/components/admin/detail/MigrationProgressCard.tsx
+msgid "Started {started} ago"
+msgstr "Started {started} ago"
 
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 msgid "Starting"
@@ -1750,6 +2119,10 @@ msgstr "Starting"
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 msgid "Status"
 msgstr "Status"
+
+#: resources/scripts/hooks/use-unsaved-changes.ts
+msgid "Stay"
+msgstr "Stay"
 
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 msgid "Stopped"
@@ -1776,12 +2149,24 @@ msgstr "Storage and network"
 msgid "Storages"
 msgstr "Storages"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Suspend"
+msgstr "Suspend"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Suspend {name}?"
+msgstr "Suspend {name}?"
+
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
 msgid "Suspended"
 msgstr "Suspended"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Suspended {name}"
+msgstr "Suspended {name}"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 msgid "Switch to admin console"
@@ -1808,6 +2193,10 @@ msgstr "Telemetry"
 msgid "That account is already linked to a different Convoy user."
 msgstr "That account is already linked to a different Convoy user."
 
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "That key is already on this server"
+msgstr "That key is already on this server"
+
 #: resources/scripts/features/auth/passkeys.ts
 msgid "That passkey did not work"
 msgstr "That passkey did not work"
@@ -1816,9 +2205,34 @@ msgstr "That passkey did not work"
 msgid "That single sign-on provider is not available."
 msgstr "That single sign-on provider is not available."
 
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgid "The admin who created it is suspended or can no longer manage API tokens."
+msgstr "The admin who created it is suspended or can no longer manage API tokens."
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "The guest agent couldn’t remove it. Delete its line from ~/.ssh/authorized_keys in the server."
+msgstr "The guest agent couldn’t remove it. Delete its line from ~/.ssh/authorized_keys in the server."
+
+#: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
+#: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
+msgid "The hostname changes inside the server the next time it restarts."
+msgstr "The hostname changes inside the server the next time it restarts."
+
+#: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
+msgid "The preset is for nodes tagged {all}."
+msgstr "The preset is for nodes tagged {all}."
+
 #: resources/scripts/features/auth/oauth.ts
 msgid "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
 msgstr "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "The server is stopped without shutting down, and its owner can’t use it until it’s unsuspended. Anything on it that isn’t saved is lost."
+msgstr "The server is stopped without shutting down, and its owner can’t use it until it’s unsuspended. Anything on it that isn’t saved is lost."
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "The server's owner can give you access."
+msgstr "The server's owner can give you access."
 
 #: resources/scripts/features/auth/oauth.ts
 msgid "The single sign-on request expired or was invalid. Try again."
@@ -1828,6 +2242,10 @@ msgstr "The single sign-on request expired or was invalid. Try again."
 #: resources/scripts/components/ui/ThemeToggle.tsx
 msgid "Theme"
 msgstr "Theme"
+
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "They apply the next time the server restarts."
+msgstr "They apply the next time the server restarts."
 
 #: resources/scripts/features/auth/oauth.ts
 msgid "This account is suspended."
@@ -1850,6 +2268,15 @@ msgstr "This email already has a Convoy account. Sign in to link {providerName} 
 msgid "This invitation is no longer valid"
 msgstr "This invitation is no longer valid"
 
+#: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
+msgid "This server's node can't be reached"
+msgstr "This server's node can't be reached"
+
+#. placeholder {0}: forward.privatePort
+#: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
+msgid "To port {0}"
+msgstr "To port {0}"
+
 #: resources/scripts/components/ui/DataTable/DataTableViewOptions.tsx
 msgid "Toggle columns"
 msgstr "Toggle columns"
@@ -1866,6 +2293,10 @@ msgstr "Token created"
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
 msgid "Token revoked"
 msgstr "Token revoked"
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Too many attempts. Try again in a minute."
+msgstr "Too many attempts. Try again in a minute."
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
@@ -1920,6 +2351,18 @@ msgstr "Unknown device"
 #: resources/scripts/components/ui/Forms/LimitField.tsx
 msgid "Unlimited"
 msgstr "Unlimited"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Unsuspend"
+msgstr "Unsuspend"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Unsuspend {name}?"
+msgstr "Unsuspend {name}?"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
+msgid "Unsuspended {name}"
+msgstr "Unsuspended {name}"
 
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.tsx
@@ -2007,6 +2450,10 @@ msgstr "Webhooks"
 msgid "Welcome, <0>{name}</0>"
 msgstr "Welcome, <0>{name}</0>"
 
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "With none, the server gets the ones a new server would"
+msgstr "With none, the server gets the ones a new server would"
+
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 msgid "Work laptop"
 msgstr "Work laptop"
@@ -2016,6 +2463,14 @@ msgstr "Work laptop"
 msgid "Workspace"
 msgstr "Workspace"
 
+#: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+msgid "You don't have access to this"
+msgstr "You don't have access to this"
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "You don't have access to this page"
+msgstr "You don't have access to this page"
+
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
 msgid "you@example.com"
@@ -2024,6 +2479,14 @@ msgstr "you@example.com"
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
 msgid "Your browser will ask for your fingerprint, face, or security key. Select Confirm to try again."
 msgstr "Your browser will ask for your fingerprint, face, or security key. Select Confirm to try again."
+
+#: resources/scripts/hooks/use-unsaved-changes.ts
+msgid "Your changes to this page will be lost."
+msgstr "Your changes to this page will be lost."
+
+#: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
+msgid "Your keychain"
+msgstr "Your keychain"
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 msgid "Zoom"
