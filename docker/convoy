@@ -81,6 +81,29 @@ env_each() {
     done < "$file"
 }
 
+# Compose fills in variables in unquoted and double-quoted values, so a password
+# such as Ext$Pg9-Pass reaches the panel as Ext-Pass, and all Compose says is
+# that "Pg9" isn't set. Names the keys that happens to.
+# shellcheck disable=SC2094 # env_get only reads the file.
+warn_env_dollars() {
+    local file="$1" line key raw rest name
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "${line%$'\r'}" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
+        key="${BASH_REMATCH[2]}" raw="${BASH_REMATCH[3]}"
+        [[ "$raw" == \'* ]] && continue
+        [[ "$raw" == \"* ]] || raw="${raw%%[[:space:]]#*}"
+        # $$ is how a $ is written outside single quotes.
+        rest="${raw//\$\$/}"
+        while [[ "$rest" =~ \$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$ ]]; do
+            name="${BASH_REMATCH[2]}${BASH_REMATCH[3]}" rest="${BASH_REMATCH[4]}"
+            [[ -z "${!name+set}" ]] || continue
+            env_get "$file" "$name" >/dev/null && continue
+            warn "$key in $file has a \$ that Docker Compose reads as the start of a variable, so the panel gets the value without \$$name. Put the value in single quotes ($key='...'), then run 'convoy up'."
+            break
+        done
+    done < "$file"
+}
+
 ##########################################################################
 # Finding the install
 ##########################################################################
@@ -268,6 +291,73 @@ panel_failed_to_start() {
 # Day-two commands
 ##########################################################################
 
+# True when the web container should publish ports and doesn't. That is how a
+# host port taken by another program leaves it: Docker can't start it, and on
+# the next try some versions start it with no ports and no network at all.
+web_unpublished() {
+    local id wanted bound
+    id="$(compose ps -a -q web 2>/dev/null | head -n1 || true)"
+    [[ -n "$id" ]] || return 1
+    read -r wanted bound < <(docker inspect -f '{{len .HostConfig.PortBindings}} {{range .NetworkSettings.Ports}}{{range .}}{{.HostPort}},{{end}}{{end}}' "$id" 2>/dev/null) || return 1
+    [[ "${wanted:-0}" != 0 && -z "$bound" ]]
+}
+
+# The host ports the web service publishes, one per line.
+web_host_ports() {
+    compose config 2>/dev/null | awk '
+        /^services:/ { inside = 1; next }
+        /^[^ ]/ { inside = 0 }
+        inside && /^  [^ ]/ { web = ($1 == "web:") }
+        inside && web && $1 == "published:" { gsub(/"/, "", $2); if (!seen[$2]++) print $2 }
+    '
+}
+
+# "80 (used by apache2)" for each of the web service's host ports something
+# other than Docker listens on.
+taken_web_ports() {
+    local port holder
+    command -v ss >/dev/null 2>&1 || return 0
+    while read -r port; do
+        [[ "$port" =~ ^[0-9]+$ ]] || continue
+        holder="$(ss -Hltnp "sport = :$port" 2>/dev/null || true)"
+        [[ -n "$holder" && "$holder" != *docker-proxy* ]] || continue
+        if [[ "$holder" =~ \(\(\"([^\"]+)\" ]]; then
+            printf '%s (used by %s)\n' "$port" "${BASH_REMATCH[1]}"
+        else
+            printf '%s\n' "$port"
+        fi
+    done < <(web_host_ports)
+}
+
+# Dies when the panel's own ports are the reason it isn't up. AFTER ends the
+# message, for what else the caller left stopped.
+die_if_ports_taken() {
+    local after="${1:-}" taken=()
+    mapfile -t taken < <(taken_web_ports)
+    (( ${#taken[@]} )) || return 0
+    die "the panel can't start because another program is using port $(join_and "${taken[@]}"). Stop that program and keep it from starting at boot, for example with 'systemctl disable --now apache2', then run 'convoy up'.$after"
+}
+
+# Starting such a container again doesn't give it its ports back, so it's
+# removed and Compose creates a new one. Everything it keeps is in volumes.
+drop_unpublished_web() {
+    web_unpublished || return 0
+    compose rm -f -s web >/dev/null 2>&1 || true
+}
+
+cmd_up() {
+    drop_unpublished_web
+    if ! compose up -d --remove-orphans; then
+        die_if_ports_taken
+        die "Docker couldn't start every container. The reason is above."
+    fi
+    if web_unpublished; then
+        die_if_ports_taken
+        die "the panel's container started without its ports, so nothing can reach the panel. Run 'convoy down', then 'convoy up'."
+    fi
+    warn_env_dollars .env
+}
+
 load_db_settings() {
     DB_USERNAME="$(env_get .env DB_USERNAME || true)"
     DB_DATABASE="$(env_get .env DB_DATABASE || true)"
@@ -440,10 +530,51 @@ update_self() {
     info "Updated the convoy command: $CONVOY_CLI_VERSION -> ${version:-unknown}"
 }
 
+# Installs from before this only had /usr/local/bin/convoy, where neither sudo
+# nor root's login shell looks on AlmaLinux and Rocky Linux.
+link_into_usr_bin() {
+    local self link="${1:-/usr/bin/convoy}"
+    self="$(readlink -f "${BASH_SOURCE[0]}")"
+    [[ "$self" == /usr/local/bin/convoy && ! -e "$link" && ! -L "$link" ]] || return 0
+    ln -s "$self" "$link" 2>/dev/null || return 0
+    info "Linked $link to $self, so 'sudo convoy' finds it"
+}
+
+# The relay's image line in compose.yml FILE, with the release's own Anchor
+# version replaced by * when WITHOUT_VERSION is given.
+relay_image_line() {
+    awk '/^  [^ #]/ { relay = ($1 == "relay:") } relay && /^    image:/ { print; exit }' "$1" \
+        | if [[ -n "${2:-}" ]]; then sed -E 's/(CONVOY_ANCHOR_VERSION:-)[^}]*/\1*/'; else cat; fi
+}
+
+# Moves the relay in an edited compose.yml to the Anchor version the new
+# release ships. The version is a default inside compose.yml, so an install that
+# edited the file, as one with its own database has to, stayed on an old relay
+# through every upgrade. A relay image the operator chose is left alone.
+update_relay_version() {
+    local new="$1" ours theirs tmp
+    ours="$(relay_image_line compose.yml)"
+    theirs="$(relay_image_line "$new")"
+    [[ -n "$ours" && -n "$theirs" && "$ours" != "$theirs" ]] || return 0
+    if [[ "$(relay_image_line compose.yml bare)" != "$(relay_image_line "$new" bare)" ]]; then
+        warn "the relay in compose.yml runs an image you chose (${ours#*image: }). This release was made for ${theirs#*image: }."
+        return 0
+    fi
+    tmp="$(mktemp)"
+    OURS="$ours" THEIRS="$theirs" awk '
+        !done && $0 == ENVIRON["OURS"] { print ENVIRON["THEIRS"]; done = 1; next }
+        { print }
+    ' compose.yml > "$tmp"
+    cat "$tmp" > compose.yml
+    rm -f "$tmp"
+    info "Moved the relay in compose.yml to Anchor $(sed -nE 's/.*CONVOY_ANCHOR_VERSION:-([^}]*).*/\1/p' <<<"$theirs")"
+}
+
 # Brings compose.yml up to the new release's, unless it has been edited: then
 # the new one is written next to it as compose.yml.new. "Edited" means it
 # differs from the compose.yml in the image the install runs now; with no
-# container to tell, any difference counts as an edit.
+# container to tell, any difference counts as an edit. Even then the relay's
+# version moves with the release.
 update_compose_file() {
     local old_image="$1" new shipped
     new="$(mktemp)"
@@ -459,8 +590,9 @@ update_compose_file() {
         info "Updated compose.yml to this release's"
     else
         install -m 644 "$new" compose.yml.new
-        warn "compose.yml has local changes, so the upgrade left it alone and saved the new one as compose.yml.new."
+        warn "compose.yml has local changes, so the upgrade kept it and saved the new one as compose.yml.new."
         warn "compare them with 'diff $INSTALL_DIR/compose.yml $INSTALL_DIR/compose.yml.new' and bring over what you need."
+        update_relay_version "$new"
     fi
     rm -f "$new" "$shipped"
 }
@@ -529,12 +661,40 @@ queue_size() {
         | tr -d '\r' | grep -E '^[0-9]+$' | tail -1 || true
 }
 
+# Counts the same queues' jobs by name, "2 MonitorBackupJob" per line, most
+# first. The first 1000 of each kind are enough to say what an upgrade waits for.
+queue_jobs_php() {
+    cat <<'PHP'
+$queues = collect([config('horizon.defaults', []), ...array_values(config('horizon.environments', []))])
+    ->flatMap(fn ($supervisors) => collect($supervisors)->flatMap(fn ($supervisor) => (array) ($supervisor['queue'] ?? [])))
+    ->unique()
+    ->whenEmpty(fn ($queues) => $queues->push('default'));
+$queue = Illuminate\Support\Facades\Queue::connection();
+$redis = $queue->getConnection();
+$queues->map(fn ($name) => $queue->getQueue($name))
+    ->flatMap(fn ($key) => [...$redis->lrange($key, 0, 999), ...$redis->zrange($key.':delayed', 0, 999), ...$redis->zrange($key.':reserved', 0, 999)])
+    ->countBy(fn ($payload) => class_basename(json_decode($payload, true)['displayName'] ?? 'unknown'))
+    ->sortDesc()
+    ->each(function ($count, $name) { echo 'JOB ', $count, ' ', $name, PHP_EOL; });
+PHP
+}
+
+# "2 MonitorBackupJob and 1 BuildServerJob" for what SERVICE's release has
+# queued, or nothing when it can't be read.
+queue_jobs() {
+    local jobs=()
+    mapfile -t jobs < <(compose exec -T "$1" env HOME=/tmp php artisan tinker --execute "$(queue_jobs_php)" < /dev/null 2>/dev/null \
+        | tr -d '\r' | sed -nE 's/^JOB ([0-9]+ .+)$/\1/p')
+    (( ${#jobs[@]} )) || return 0
+    join_and "${jobs[@]}"
+}
+
 # Waits for the queue to empty while the worker runs what's in it, leaving the
 # last count in QUEUE_LEFT. Returns 1 when it doesn't empty in time and 2 when
 # it can't be counted.
 QUEUE_LEFT=""
 wait_for_empty_queue() {
-    local deadline=$(( SECONDS + UPGRADE_QUEUE_TIMEOUT )) unreadable=0
+    local deadline=$(( SECONDS + UPGRADE_QUEUE_TIMEOUT )) unreadable=0 report=$SECONDS jobs
     while :; do
         QUEUE_LEFT="$(queue_size worker)"
         if [[ "$QUEUE_LEFT" == 0 ]]; then
@@ -545,19 +705,29 @@ wait_for_empty_queue() {
             unreadable=0
         fi
         (( SECONDS < deadline )) || return 1
+        if [[ -n "$QUEUE_LEFT" ]] && (( SECONDS >= report )); then
+            jobs="$(queue_jobs worker)"
+            say "    Still queued: ${jobs:-$QUEUE_LEFT} ($(( (deadline - SECONDS + 59) / 60 )) min left)"
+            report=$(( SECONDS + 60 ))
+        fi
         sleep 5
     done
 }
 
 queue_empty_or_die() {
-    local old_name="$1" new_name="$2" status=0 jobs=jobs
+    local old_name="$1" new_name="$2" status=0 jobs=jobs names
     wait_for_empty_queue || status=$?
     case "$status" in
         0) return 0 ;;
         2) die "couldn't count the jobs $old_name has queued, which $new_name can't run, so the upgrade stopped with the panel still on $old_name. Check 'convoy logs worker', then run 'convoy upgrade' again." ;;
     esac
     [[ "$QUEUE_LEFT" == 1 ]] && jobs=job
-    die "$old_name still has $QUEUE_LEFT queued $jobs after $(( UPGRADE_QUEUE_TIMEOUT / 60 )) minutes, which $new_name can't run, so the upgrade stopped with the panel still on $old_name. A running backup or server build keeps its job queued until it's done. Run 'convoy upgrade' again once they've finished."
+    names="$(queue_jobs worker)"
+    err "$old_name still has $QUEUE_LEFT queued $jobs after $(( UPGRADE_QUEUE_TIMEOUT / 60 )) minutes${names:+ ($names)}, which $new_name can't run, so the upgrade stopped with the panel still on $old_name."
+    say "  A running backup or server build keeps its job queued until it's done. Run 'convoy upgrade' again once they've finished."
+    say "  A job for a node that's gone never finishes. To delete everything that's queued, run"
+    say "  'convoy artisan horizon:clear --queue=default --force'. A build or backup it was following then stays unfinished in the panel."
+    exit 1
 }
 
 # A new major can't run the jobs an older one queued: the classes they name are
@@ -632,6 +802,12 @@ ensure_cache_store() {
 cmd_upgrade() {
     local old_image
 
+    # The panel is already down, and an upgrade would stop the rest of it and
+    # then fail to start the new release for the same reason.
+    if web_unpublished; then
+        die_if_ports_taken
+    fi
+
     # Once per upgrade: the updated command carries on from here, with the
     # images already pulled, and must not update itself again.
     if [[ -z "${CONVOY_UPGRADE_UPDATED_SELF:-}" ]]; then
@@ -641,6 +817,9 @@ cmd_upgrade() {
             CONVOY_UPGRADE_UPDATED_SELF=1 exec "$(readlink -f "${BASH_SOURCE[0]}")" upgrade
         fi
     fi
+
+    link_into_usr_bin
+    warn_env_dollars .env
 
     if already_up_to_date; then
         local version pin
@@ -696,7 +875,11 @@ cmd_upgrade() {
     local before since
     before="$(container_restarts web)"
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    compose up -d web
+    drop_unpublished_web
+    if ! compose up -d web; then
+        die_if_ports_taken " That starts the worker and scheduler too."
+        die "Docker couldn't start the panel's container, so the worker and scheduler are still stopped. The reason is above. Fix that, then run 'convoy up'."
+    fi
     info "Waiting for the panel to report healthy"
     wait_healthy web 300 "$before" || panel_failed_to_start "$since"
 
@@ -1437,10 +1620,83 @@ Examples:
   convoy artisan users:create
   convoy enrollment-command pve-07
 
-Run 'convoy support --help', 'convoy panel-key --help' or
-'convoy enrollment-command --help' for their options.
+Run 'convoy support --help', 'convoy upgrade --help', 'convoy panel-key --help'
+or 'convoy enrollment-command --help' for their options.
 
 EOF
+}
+
+# For the commands that take no arguments: --help prints what COMMAND does, and
+# anything else stops it before it runs, since `convoy upgrade --help` used to
+# upgrade the panel.
+only_help() {
+    local cmd="$1" hint=""
+    shift
+    (( $# )) || return 0
+    case "$1" in
+        --help|-h) command_usage "$cmd"; exit 0 ;;
+    esac
+    case "$cmd $1" in
+        "down -v"|"down --volumes") hint=" To delete the volumes, and with them the database, run 'docker compose down -v' in ${CONVOY_DIR:-$DEFAULT_DIR}." ;;
+        "up "[a-z]*) hint=" To restart one service, use 'convoy restart $1'." ;;
+        "upgrade "*) hint=" The release to move to is CONVOY_VERSION in ${CONVOY_DIR:-$DEFAULT_DIR}/.env." ;;
+    esac
+    die "convoy $cmd doesn't take '$1', so nothing was done.$hint"
+}
+
+command_usage() {
+    case "$1" in
+        up) cat <<'EOF'
+convoy up -- start the stack, and apply changes made to .env and compose.yml
+
+EOF
+        ;;
+        down) cat <<'EOF'
+convoy down -- stop and remove the containers
+
+The database and the panel's files are in Docker volumes, which are kept.
+'convoy up' starts the panel again.
+
+EOF
+        ;;
+        upgrade) cat <<'EOF'
+convoy upgrade -- back up the database and move to the newest release
+
+CONVOY_VERSION in the install's .env sets which releases it moves to: 6 for the
+newest 6.x, or an exact one such as 6.0.1. The panel is offline while the new
+release starts.
+
+Settings, as environment variables:
+  CONVOY_UPGRADE_DRAIN_TIMEOUT  seconds the worker gets to finish the jobs it is
+                                running (default 600)
+  CONVOY_UPGRADE_QUEUE_TIMEOUT  seconds to wait for the queue to empty before a
+                                new major (default 600)
+
+Examples:
+  convoy upgrade
+  sudo CONVOY_UPGRADE_QUEUE_TIMEOUT=3600 convoy upgrade
+
+EOF
+        ;;
+        backup) cat <<'EOF'
+convoy backup -- back up the bundled database and the panel key
+
+Writes convoy-<time>.sql.gz and convoy-<time>.identity.key to
+<install>/backups and prints the dump's path. Keep a copy of the install's
+.env with them: its APP_KEY decrypts part of the database.
+
+Examples:
+  convoy backup
+  cp "$(convoy backup)" /mnt/offsite/
+
+EOF
+        ;;
+        horizon) cat <<'EOF'
+convoy horizon -- show whether the queue worker is running
+
+EOF
+        ;;
+    esac
 }
 
 main() {
@@ -1448,10 +1704,14 @@ main() {
     [[ $# -gt 0 ]] && shift
 
     case "$cmd" in
+        up|down|upgrade|backup|horizon) only_help "$cmd" "$@" ;;
+    esac
+
+    case "$cmd" in
         support)          cmd_support "$@" ;;
         version|--version) printf 'convoy %s\n' "$CONVOY_CLI_VERSION" ;;
         help|-h|--help)   usage ;;
-        up)               require_install; compose up -d --remove-orphans ;;
+        up)               require_install; cmd_up ;;
         down)             require_install; compose down ;;
         restart)          require_install; compose restart "$@" ;;
         ps)               require_install; compose ps "$@" ;;

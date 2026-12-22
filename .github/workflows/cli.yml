@@ -38,3 +38,12 @@ jobs:
       # backup` keeps the panel's key with the dump.
       - name: Panel key
         run: tests/cli/panel-key.sh
+
+      # What the installer refuses before it writes anything.
+      - name: Installer checks
+        run: tests/cli/install.sh
+
+      # Arguments, taken ports, `$` in .env, an edited compose.yml and the
+      # queue wait.
+      - name: Operations
+        run: tests/cli/operations.sh
