@@ -176,7 +176,16 @@ const PortForwardsCard = ({ uuid }: Props) => {
             header: 'Description',
             fill: true,
             className: 'text-muted-foreground max-w-0 truncate',
-            cell: forward => forward.description,
+            cell: forward =>
+                forward.isRefused ? (
+                    <span className={'text-danger-text'}>
+                        {forward.refusedReason
+                            ? `Not working: ${forward.refusedReason}`
+                            : 'Not working. The node can’t use this port, so choose another.'}
+                    </span>
+                ) : (
+                    forward.description
+                ),
         },
         ...(canManage
             ? [

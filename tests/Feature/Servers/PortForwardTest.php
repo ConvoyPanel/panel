@@ -6,7 +6,9 @@ use App\Models\Address;
 use App\Models\NetworkInterface;
 use App\Models\PortForward;
 use App\Models\User;
+use App\Services\Anchor\AnchorPortForwardClient;
 use App\Services\Api\CreateApplicationTokenService;
+use App\Services\Nodes\PortForwardSyncService;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -332,4 +334,45 @@ it('manages a server\'s forwards with an application token', function () {
     $this->withToken($token)->deleteJson("{$url}/{$id}")->assertNoContent();
 
     expect(PortForward::query()->count())->toBe(0);
+});
+
+it('sends the bridge\'s public address only to an agent that takes it', function () {
+    $this->interface->update(['public_address' => '203.0.113.7']);
+    PortForward::create(['server_id' => $this->server->id, 'protocol' => 'tcp', 'public_port' => 20001, 'private_port' => 22]);
+    $service = app(PortForwardSyncService::class);
+
+    expect($service->desiredFor($this->node)[0])->not->toHaveKey('address');
+
+    $this->node->update(['agent_capabilities' => [AnchorPortForwardProtocol::CAPABILITY, AnchorPortForwardProtocol::ADDRESS_CAPABILITY]]);
+    expect($service->desiredFor($this->node)[0]['address'])->toBe('203.0.113.7');
+
+    // A host name can't be matched on.
+    $this->interface->update(['public_address' => 'nat.example.com']);
+    expect($service->desiredFor($this->node)[0])->not->toHaveKey('address');
+});
+
+it('shows a forward the node refused, and sends the set again until it is in place', function () {
+    $refused = [['protocol' => 'udp', 'port' => 20001, 'reason' => 'port 20001 is in use on this node']];
+    $client = Mockery::mock(AnchorPortForwardClient::class);
+    $client->shouldReceive('apply')->times(2)->andReturn($refused, []);
+    $this->app->instance(AnchorPortForwardClient::class, $client);
+
+    PortForward::create(['server_id' => $this->server->id, 'protocol' => 'both', 'public_port' => 20001, 'private_port' => 22]);
+    PortForward::create(['server_id' => $this->server->id, 'protocol' => 'tcp', 'public_port' => 20002, 'private_port' => 80]);
+    $service = app(PortForwardSyncService::class);
+    $url = "/api/client/servers/{$this->server->uuid}/port-forwards";
+
+    $service->sync($this->node);
+
+    $this->actingAs($this->owner)->getJson($url)
+        ->assertJsonPath('data.forwards.0.isRefused', true)
+        ->assertJsonPath('data.forwards.0.refusedReason', null)
+        ->assertJsonPath('data.forwards.1.isRefused', false);
+    $this->actingAs(admin())->getJson($url)
+        ->assertJsonPath('data.forwards.0.refusedReason', 'port 20001 is in use on this node');
+
+    $service->sync($this->node);
+    $service->sync($this->node);
+
+    expect(PortForward::query()->whereNotNull('refused_reason')->exists())->toBeFalse();
 });

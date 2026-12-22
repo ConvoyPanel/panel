@@ -1,7 +1,9 @@
 import { createNodeAgentEnrollment } from '@/features/anchors/api.ts'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
+import InstallAnchorCard from '@/features/anchors/components/InstallAnchorCard.tsx'
 import { nodeQueries } from '@/features/nodes/api.ts'
 import { Node } from '@/types/node.ts'
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -58,15 +60,23 @@ const EnrollmentDialog = ({
             <ResponsiveDialogContent className={'sm:max-w-xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Enrollment command
+                        <Trans>Install and enroll Anchor</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Install or update Anchor on {node.name}, then run this
-                        there as root. It replaces Anchor’s credentials, so open
-                        consoles on this node disconnect.
+                        <Trans>
+                            Run both as root on <bdi>{node.name}</bdi>.
+                            Enrolling replaces Anchor’s credentials, so open
+                            consoles on this node disconnect.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
+                <InstallAnchorCard />
                 <Card>
+                    <CardHeader>
+                        <CardTitle>
+                            <Trans>Enroll the node</Trans>
+                        </CardTitle>
+                    </CardHeader>
                     <EnrollmentPanel
                         subject={`${node.id}:${issuedAt}`}
                         done={enrolled}
@@ -120,7 +130,7 @@ const AnchorSection = ({ node }: { node: Node }) => {
                     variant={'outline'}
                     onClick={() => setOpen(true)}
                 >
-                    Enrollment command
+                    <Trans>Install and enroll Anchor</Trans>
                 </Button>
             </CardFooter>
 

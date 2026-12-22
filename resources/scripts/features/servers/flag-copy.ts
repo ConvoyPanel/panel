@@ -59,6 +59,8 @@ const SERVER_FLAG_COPY: Record<
     },
     migration_source_unconfirmed: p =>
         `Convoy migrated this server but couldn't confirm that ${text(p, 'node')} deleted its old copy, VMID ${text(p, 'vmid')}. If it's still on ${text(p, 'node')}, delete it there in Proxmox. The flag clears once Convoy sees it's gone.`,
+    restore_incomplete: () =>
+        "A backup was restored, but Convoy couldn't apply the server's plan, network and firewall settings afterwards. The VM has the backup's, so it can't be started. Apply the settings again once the node is healthy.",
 }
 
 export const describeServerFlag = (

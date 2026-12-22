@@ -12,6 +12,7 @@ use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Api\JWTService;
 use App\Settings\AnchorSettings;
+use App\Support\Anchor\AnchorConsoleProtocol;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -25,8 +26,15 @@ class AnchorSessionService
         private AnchorSettings $settings,
     ) {}
 
-    public function create(Server $server, User|SystemActor $user, ConsoleType $type): ConsoleSessionData
-    {
+    /**
+     * @param  ?string  $sessionId  the web session asking, so signing out can close the console
+     */
+    public function create(
+        Server $server,
+        User|SystemActor $user,
+        ConsoleType $type,
+        ?string $sessionId = null,
+    ): ConsoleSessionData {
         // The node *is* the agent now, so there is no link to be missing --
         // only an agent that was never installed on it, which is the v4 shape
         // and stays a supported one.
@@ -51,6 +59,7 @@ class AnchorSessionService
             user: $user,
             console: $console,
             expiresAt: $expiresAt,
+            session: $sessionId === null ? null : AnchorConsoleProtocol::sessionClaim($sessionId),
         );
 
         $relay = $this->relayFor($agent);
@@ -115,6 +124,7 @@ class AnchorSessionService
         array $console,
         CarbonImmutable $expiresAt,
         ?array $relay = null,
+        ?string $session = null,
     ): string {
         // An application token's console belongs to no person, so it is issued to the panel.
         $subject = $user instanceof User ? $user->uuid : 'system';
@@ -127,6 +137,7 @@ class AnchorSessionService
                 'protocol' => AnchorProtocol::VERSION,
                 'console' => $console,
                 'relay' => $relay,
+                'session' => $session,
             ], fn (mixed $value) => $value !== null),
             expiresAt: $expiresAt,
             subject: $subject,

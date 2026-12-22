@@ -19,6 +19,7 @@ import type {
 } from '@/types/server'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import BackupController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/BackupController'
 import DeploymentController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/DeploymentController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/ResourceController'
 import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/StatisticController'
@@ -452,6 +453,19 @@ export const useSetServerSuspension = () =>
             uuid: string
             suspended: boolean
         }) => apiFetch((suspended ? suspendRoute : unsuspendRoute)(uuid)),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
+
+const applySettingsRoute =
+    BackupController.applySettings[
+        '/api/admin/servers/{server}/backups/apply-settings'
+    ]
+
+/** Retries the settings that couldn't be applied after a restore. */
+export const useApplyRestoredSettings = () =>
+    useMutation({
+        mutationFn: (uuid: string) => apiFetch(applySettingsRoute(uuid)),
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })

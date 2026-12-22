@@ -31,6 +31,11 @@ return [
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\CloseConsolesJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'selector', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'before', 'type' => 'float', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\EnableClusterFirewallJob' => [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
@@ -55,6 +60,9 @@ return [
     ],
     'App\\Jobs\\Provisioner\\CleanUpProvisioningRunJob' => [
         ['name' => 'runId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\ApplyRestoredSettingsJob' => [
+        ['name' => 'deployment', 'type' => 'App\\Models\\Deployment', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\BatchSyncNetworkSettingsJob' => [
         ['name' => 'addressBlock', 'type' => 'App\\Models\\AddressBlock', 'optional' => false, 'promoted' => true, 'variadic' => false],

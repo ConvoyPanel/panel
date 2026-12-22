@@ -3,6 +3,7 @@ import {
     updateEnrollmentKeyTags,
 } from '@/features/anchors/api'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
+import InstallAnchorCard from '@/features/anchors/components/InstallAnchorCard.tsx'
 import { nodeQueries, tagsSchema, useNodeTags } from '@/features/nodes/api.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
@@ -10,6 +11,7 @@ import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import type { Node } from '@/types/node.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
@@ -98,7 +100,7 @@ const EnrolledNode = ({ node }: { node: Node }) => {
 }
 
 /**
- * Adding a node: run one command on the host.
+ * Adding a node: install Anchor on the host, then run one command.
  *
  * The command enrolls the host with a single-use key. The agent reports the
  * hardware and creates the Proxmox API token, and the panel creates the node
@@ -146,11 +148,22 @@ const EnrollNodePage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Enroll a node</Heading>
+            <div className={'flex flex-col gap-1'}>
+                <Heading>
+                    <Trans>Enroll a node</Trans>
+                </Heading>
+                <p className={'text-muted-foreground text-sm'}>
+                    <Trans>Run both as root on the Proxmox host.</Trans>
+                </p>
+            </div>
+
+            <InstallAnchorCard />
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Run as root on the Proxmox host</CardTitle>
+                    <CardTitle>
+                        <Trans>Enroll the node</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <EnrollmentPanel
                     subject={issuedAt}

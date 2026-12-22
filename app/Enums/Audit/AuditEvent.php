@@ -74,6 +74,8 @@ enum AuditEvent: string
     case SERVER_CONSOLE_SERIAL_ENABLED = 'server.console.serial-enabled';
     case SERVER_BACKUP_CREATED = 'server.backup.created';
     case SERVER_BACKUP_DELETED = 'server.backup.deleted';
+    case SERVER_BACKUP_LOCKED = 'server.backup.locked';
+    case SERVER_BACKUP_UNLOCKED = 'server.backup.unlocked';
     // Recorded when the restore is asked for, so it says the restore started; the restore can
     // still fail. A failure is its own entry, by the system, from the job that watches the task.
     case SERVER_BACKUP_RESTORED = 'server.backup.restored';
@@ -130,6 +132,8 @@ enum AuditEvent: string
     // which of them changed, and to what.
     case ADMIN_SERVER_HARDWARE_UPDATED = 'admin.server.hardware-updated';
     case ADMIN_SERVER_DISK_DELETED = 'admin.server.disk-deleted';
+    // An administrator retrying the settings that failed to apply after a restore.
+    case ADMIN_SERVER_RESTORE_SETTINGS_APPLIED = 'admin.server.restore-settings-applied';
     // An operator changed which addresses the server holds after it was created. Properties carry
     // the addresses, by IP.
     case ADMIN_SERVER_ADDRESSES_ADDED = 'admin.server.addresses-added';

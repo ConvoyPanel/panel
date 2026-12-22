@@ -10,6 +10,7 @@ use App\Http\Requests\Client\Servers\Subusers\UpdateSubuserRequest;
 use App\Models\Server;
 use App\Models\ServerSubuser;
 use App\Policies\ServerPolicy;
+use App\Services\Servers\ConsoleCloser;
 use App\Services\Servers\SubuserService;
 use Spatie\LaravelData\DataCollection;
 
@@ -23,7 +24,10 @@ use Spatie\LaravelData\DataCollection;
  */
 class SubuserController
 {
-    public function __construct(private SubuserService $subusers) {}
+    public function __construct(
+        private SubuserService $subusers,
+        private ConsoleCloser $consoles,
+    ) {}
 
     public function index(Server $server)
     {
@@ -64,6 +68,10 @@ class SubuserController
     {
         $subuser->update(['permissions' => array_values(array_unique($request->array('permissions')))]);
 
+        if (! $subuser->user->can('createConsoleSession', $server)) {
+            $this->consoles->forServer($server, $subuser->user);
+        }
+
         Audit::record(
             AuditEvent::SERVER_SUBUSER_UPDATED,
             subject: $server,
@@ -79,9 +87,12 @@ class SubuserController
     public function destroy(Server $server, ServerSubuser $subuser)
     {
         // Read before the delete: afterwards the model's attributes are all that is left of it.
-        $email = $subuser->user->email;
+        $user = $subuser->user;
+        $email = $user->email;
 
         $subuser->delete();
+
+        $this->consoles->forServer($server, $user);
 
         Audit::record(
             AuditEvent::SERVER_SUBUSER_REMOVED,

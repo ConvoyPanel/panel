@@ -2,6 +2,7 @@
 
 namespace App\Actions\Server;
 
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Deployment;
@@ -52,6 +53,11 @@ class RebuildServerAction
             'host_keys' => null,
             'host_keys_fetched_at' => null,
         ]);
+
+        // The guest whose settings weren't applied is about to be deleted.
+        if ($deployment->server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
+            $deployment->server->clearFlag();
+        }
 
         Bus::chain($jobs)
             ->catch($this->onFail($deployment))

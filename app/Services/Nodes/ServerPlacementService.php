@@ -259,6 +259,8 @@ class ServerPlacementService
             ServerFlagReason::UNREACHABLE_ADDRESSES => $this->recheckNetwork($server),
             // About the node the guest left, so the poll of that node checks it.
             ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED,
+            // Not about where the guest is. Applying its settings clears it.
+            ServerFlagReason::RESTORE_INCOMPLETE,
             null => null,
         };
     }

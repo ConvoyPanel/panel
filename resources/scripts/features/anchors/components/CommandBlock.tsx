@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * A command to paste into a shell: read-only, wrapped rather than cut off,
+ * One or more commands to paste into a shell: read-only, wrapped rather than cut off,
  * with a copy button 4px inside its top and right edges.
  */
 const CommandBlock = ({ command, label = 'command', className }: Props) => (
@@ -22,7 +22,7 @@ const CommandBlock = ({ command, label = 'command', className }: Props) => (
     >
         <code
             className={
-                'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all'
+                'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all whitespace-pre-wrap'
             }
         >
             {command}

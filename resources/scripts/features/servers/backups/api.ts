@@ -78,12 +78,11 @@ export interface BackupQuota {
     isCountUnlimited: boolean
     isSizeUnlimited: boolean
     /**
-     * Every slot is in use, so BackupCreationService will refuse the next
-     * backup. Storage is deliberately absent: the service only enforces the
-     * count, and gating on a rule the API does not keep would block a request
-     * that would have succeeded.
+     * Every slot is in use, or the storage allowance is, so
+     * BackupCreationService will refuse the next backup.
      */
     isAtCountLimit: boolean
+    isAtSizeLimit: boolean
     /**
      * The node has no backup-capable storage, so BackupCreationService throws a
      * 409 regardless of the quota. Not the user's doing and not something they
@@ -122,6 +121,7 @@ export const useBackupQuota = (): BackupQuota | undefined => {
         isSizeUnlimited: sizeLimit === UNLIMITED,
         isAtCountLimit:
             countLimit !== UNLIMITED && data.backupCount >= countLimit,
+        isAtSizeLimit: sizeLimit !== UNLIMITED && data.backupSize >= sizeLimit,
         hasNoStorage: !server.backup.hasStorage,
         isUnavailable: countLimit === 0,
     }
@@ -140,9 +140,17 @@ export const quotaBlockedReason = (quota?: BackupQuota): string | undefined => {
         return 'This server’s node has no backup storage. Your administrator can add one.'
     }
 
-    return quota.isAtCountLimit
-        ? `All ${quota.countLimit} backup slots are in use.`
-        : undefined
+    if (quota.isAtCountLimit) {
+        return `All ${quota.countLimit} backup slots are in use.`
+    }
+
+    if (quota.isAtSizeLimit) {
+        return quota.hasSizeLimit
+            ? 'This server’s backup storage is full. Delete a backup to make room.'
+            : 'This server has no backup storage allowance.'
+    }
+
+    return undefined
 }
 
 // Mirrors StoreBackupRequest. `mode` and `compression_type` are BOTH required by
@@ -199,6 +207,18 @@ export const restoreBackup = async (
 ): Promise<void> => {
     await apiFetch(
         BackupController.restore({ server: serverUuid, backup: backupUuid })
+    )
+}
+
+/** A locked backup can't be deleted, by a person or by its schedule. */
+export const setBackupLock = async (
+    serverUuid: string,
+    backupUuid: string,
+    isLocked: boolean
+): Promise<void> => {
+    await apiFetch(
+        BackupController.update({ server: serverUuid, backup: backupUuid }),
+        { body: { is_locked: isLocked } }
     )
 }
 

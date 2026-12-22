@@ -71,6 +71,10 @@ final class FailureReason
      */
     public static function sentence(FailureCause $cause, string $step): string
     {
+        if ($step === 'apply-settings') {
+            return $cause->summary()." The backup was restored, but the server's plan, network and firewall settings weren't applied, so it can't be started yet. An administrator can apply them again.";
+        }
+
         if ($step === 'restore-backup' && ! $cause->stopsRestoreBeforeDisks()) {
             return $cause->summary()." The server's disks may have been changed.";
         }
