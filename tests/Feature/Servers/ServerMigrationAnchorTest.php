@@ -34,6 +34,7 @@ use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
+use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
@@ -138,6 +139,7 @@ function anchorColumns(string $name): array
             AnchorProtocol::PVE_PROXY_CAPABILITY,
             AnchorMigrationProtocol::EXPORT_CAPABILITY,
             AnchorMigrationProtocol::INSTALL_CAPABILITY,
+            AnchorSnippetProtocol::CAPABILITY,
         ],
     ];
 }

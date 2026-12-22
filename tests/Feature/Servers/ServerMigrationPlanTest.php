@@ -296,6 +296,21 @@ it('only moves a server on a VLAN onto another bridge that carries it', function
         ->bridgeName->toBe('vmbr1');
 });
 
+it('refuses new addresses on a node that cannot keep cloud-init from resetting the guest', function () {
+    fakeMigrationPreflight();
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Rack B']);
+    $block = AddressBlock::factory()->for($pool, 'addressBlockGroup')
+        ->create(['base_ip' => '198.51.100.0', 'gateway' => '198.51.100.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
+    Address::factory()->for($block)->create(['ip' => '198.51.100.20', 'server_id' => null]);
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr1']);
+    $bridge->addressBlockGroups()->attach($pool->id);
+    $this->target->storages()->update(['pve_content' => 'images']);
+
+    expect($this->service->plan($this->server)->candidates[0])
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain('pve2 has no storage with the Snippets content type');
+});
+
 it('does not offer qm migrate inside a cluster whose members are in doubt', function () {
     fakeMigrationPreflight();
     $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);

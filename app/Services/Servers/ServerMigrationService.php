@@ -20,7 +20,9 @@ use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Services\Addresses\AddressAllocationService;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Images\OsProfiles;
 use App\Services\Nodes\StorageCapacityService;
+use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
@@ -415,6 +417,16 @@ class ServerMigrationService
                 $target->name,
                 $sourceBridge,
             ));
+        }
+
+        // New addresses make cloud-init set the guest up again unless Convoy
+        // can leave a snippet for it. See ProvisioningService::keepFirstBootSetup().
+        $refusal = OsProfiles::isWindows($server->imageDefinition->ostype ?? '')
+            ? null
+            : ProvisioningService::snippetRefusal($target);
+
+        if ($refusal !== null) {
+            return $blocked($refusal.' Without it, new addresses would reset the server\'s password and SSH host keys.');
         }
 
         return new MigrationCandidateData(

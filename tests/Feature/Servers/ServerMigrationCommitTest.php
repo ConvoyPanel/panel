@@ -20,17 +20,22 @@ use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Provisioners\ProvisioningService;
 use App\Services\Servers\PortForwardService;
 use App\Services\Servers\ServerNetworkService;
+use App\Support\Anchor\AnchorProtocol;
+use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\CallQueuedClosure;
 use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
@@ -88,6 +93,18 @@ function reallocatingDestination(Node $target): array
 
     $bridge = NetworkInterface::create(['node_id' => $target->id, 'name' => 'vmbr1']);
     $bridge->addressBlockGroups()->attach($pool->id);
+
+    // New addresses need a cloud-init snippet there, which Anchor writes.
+    $target->forceFill([
+        'agent_uuid' => (string) Str::uuid(),
+        'agent_secret' => str_repeat('k', 32),
+        'agent_public_url' => 'https://anchor.example.com',
+        'agent_enrolled_at' => now(),
+        'agent_last_seen_at' => now(),
+        'agent_protocol_min' => 1,
+        'agent_protocol_max' => 1,
+        'agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorSnippetProtocol::CAPABILITY],
+    ])->save();
 
     return [$bridge, $free];
 }
@@ -165,7 +182,7 @@ it('commits the rebind only once the guest has landed', function () {
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
@@ -194,7 +211,7 @@ it('swaps the addresses over on a reallocating commit', function () {
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class));
+    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($free->fresh())
         ->server_id->toBe($this->server->id)
@@ -209,6 +226,44 @@ it('swaps the addresses over on a reallocating commit', function () {
     // address it no longer holds.
     expect($this->server->fresh()->primary_ipv4_address_id)->not->toBe($this->held->id);
 });
+
+it('keeps cloud-init from setting the guest up again when its addresses change', function (array $config, bool $isWritten) {
+    fakeProxmox([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/config' => Http::response(serverConfigFixture($config), 200),
+    ]);
+
+    [$bridge, $free] = reallocatingDestination($this->target);
+    $deployment = $this->action->execute($this->server, $this->target, true);
+    $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
+
+    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]))
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+
+    if (! $isWritten) {
+        expect(ProvisioningRun::count())->toBe(0);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/api/v1/snippets/'));
+
+        return;
+    }
+
+    // On the node the guest is on now, and removed with the provisioners' once
+    // the guest has had time to start.
+    $run = ProvisioningRun::sole();
+    expect($run->node_id)->toBe($this->target->id)
+        ->and($run->deadline_at)->not->toBeNull();
+
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), "/api/v1/snippets/{$run->snippet}")
+        && str_contains($request->body(), 'bootcmd:'));
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/nodes/pve2/')
+        && ($request->data()['cicustom'] ?? null) === 'vendor='.$run->volume());
+})->with([
+    'a Linux guest' => [['ostype' => 'l26'], true],
+    // cloudbase-init has no equivalent.
+    'a Windows guest' => [['ostype' => 'win11'], false],
+    'a guest with cloud-init data of its own' => [['cicustom' => 'user=local:snippets/mine.yaml'], false],
+]);
 
 it('frees the reservation when the rebind fails for good', function () {
     Bus::fake();
@@ -284,7 +339,7 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class));
+    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($this->server->fresh())
         ->flagged_at->toBeNull()
@@ -476,7 +531,7 @@ it('gives a moved server a free public port when its own is out of range or take
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($outOfRange->fresh()->public_port)->toBe(30000)
         ->and($taken->fresh()->public_port)->toBe(30003)

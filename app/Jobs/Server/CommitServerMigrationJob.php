@@ -13,6 +13,7 @@ use App\Models\Address;
 use App\Models\DeploymentStep;
 use App\Models\Node;
 use App\Models\SystemActor;
+use App\Services\Provisioners\ProvisioningService;
 use App\Services\Servers\PortForwardService;
 use App\Services\Servers\ServerNetworkService;
 use App\Traits\Jobs\FailsWithStep;
@@ -90,7 +91,7 @@ class CommitServerMigrationJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ServerNetworkService $network, PortForwardService $forwards): void
+    public function handle(ServerNetworkService $network, PortForwardService $forwards, ProvisioningService $provisioning): void
     {
         $this->step->markRunning();
 
@@ -186,6 +187,12 @@ class CommitServerMigrationJob implements ShouldQueue
 
         if ($this->disposition === MigrationDisposition::Reallocate) {
             $network->syncSettings($server);
+
+            $deployment = $this->step->deployment;
+            $provisioning->keepFirstBootSetup(
+                $deployment,
+                isStarting: $deployment->steps()->where('name', 'start-vm')->exists(),
+            );
         }
 
         $this->step->markCompleted();

@@ -4,12 +4,15 @@ namespace App\Services\Provisioners;
 
 use App\Enums\Provisioner\ProvisioningStatus;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Exceptions\Service\Provisioner\ProvisioningException;
 use App\Jobs\Provisioner\CleanUpProvisioningRunJob;
 use App\Models\Deployment;
+use App\Models\Node;
 use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Services\Anchor\AnchorSnippetClient;
+use App\Services\Images\OsProfiles;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use App\Traits\HandlesProxmoxErrors;
@@ -61,12 +64,11 @@ class ProvisioningService
 
         $provisioners = $image->provisioners;
 
-        if (! $node->canWriteSnippets()) {
-            throw new ProvisioningException("Anchor on {$node->name} cannot write provisioner snippets. Update it, then rebuild the server.");
+        if (($refusal = self::snippetRefusal($node)) !== null) {
+            throw new ProvisioningException($refusal);
         }
 
-        $storage = $node->snippetStorage()
-            ?? throw new ProvisioningException("{$node->name} has no storage with the Snippets content type.");
+        $storage = $node->snippetStorage();
 
         $token = Str::random(64);
 
@@ -98,15 +100,90 @@ class ProvisioningService
             throw new ProvisioningException('The provisioner scripts on this image are too large to send to the node together.');
         }
 
-        $this->snippets->write($node, $run->storage, $run->snippet, $contents);
-
-        $this->configClient->setServer($server)->update(['cicustom' => 'vendor='.$run->volume()]);
+        $this->install($run, $contents);
 
         if ($deployment->should_start_on_completion) {
             ProvisioningRun::startClockFor($server);
         }
 
         return $run->refresh();
+    }
+
+    /**
+     * Keep a moved guest from being set up again as if it were new.
+     *
+     * cloud-init treats changed network settings as a new machine, so a server
+     * given new addresses by a migration would get the password it was
+     * installed with and new SSH host keys on its next boot. The snippet
+     * written here stops that; see resources/provisioners/after-move.yaml.
+     * It is removed like a provisioner's, some time after the guest starts.
+     *
+     * @throws ProvisioningException
+     * @throws AnchorRequestException
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function keepFirstBootSetup(Deployment $deployment, bool $isStarting): void
+    {
+        $server = $deployment->server;
+        $config = $this->configClient->setServer($server)->getRawConfig();
+
+        $run = ProvisioningRun::firstOrNew(['deployment_id' => $deployment->id]);
+        $cicustom = (string) ($config['cicustom'] ?? '');
+
+        // Windows guests run cloudbase-init, which has no such script. A
+        // `cicustom` that isn't ours is the admin's own to look after.
+        if (
+            OsProfiles::isWindows((string) ($config['ostype'] ?? ''))
+            || ! collect($config)->contains(fn ($value) => is_string($value) && str_contains($value, 'cloudinit'))
+            || ($cicustom !== '' && ! ($run->exists && str_contains($cicustom, $run->snippet)))
+        ) {
+            return;
+        }
+
+        if (($refusal = self::snippetRefusal($server->node)) !== null) {
+            throw new ProvisioningException($refusal);
+        }
+
+        $run->fill([
+            'server_id' => $server->id,
+            'node_id' => $server->node_id,
+            'storage' => $server->node->snippetStorage()->name,
+            // Nothing in it reports back, so no token matches.
+            'token_hash' => ProvisioningRun::hashToken(Str::random(64)),
+            'status' => ProvisioningStatus::PENDING,
+            'provisioners' => [],
+        ])->save();
+
+        $this->install($run, (string) file_get_contents(resource_path('provisioners/after-move.yaml')));
+
+        if ($isStarting) {
+            ProvisioningRun::startClockFor($server);
+        }
+    }
+
+    /** Why Convoy can't put a cloud-init snippet on the node, or null when it can. */
+    public static function snippetRefusal(Node $node): ?string
+    {
+        return match (true) {
+            ! $node->canWriteSnippets() => "Anchor on {$node->name} can't write cloud-init snippets. Update it first.",
+            $node->snippetStorage() === null => "{$node->name} has no storage with the Snippets content type. Turn it on for a storage there in Proxmox first.",
+            default => null,
+        };
+    }
+
+    /**
+     * Write the run's snippet and point the guest at it.
+     *
+     * @throws AnchorRequestException
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function install(ProvisioningRun $run, string $contents): void
+    {
+        $this->snippets->write($run->node, $run->storage, $run->snippet, $contents);
+
+        $this->configClient->setServer($run->server)->update(['cicustom' => 'vendor='.$run->volume()]);
     }
 
     /**

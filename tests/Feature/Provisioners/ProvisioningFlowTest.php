@@ -209,7 +209,7 @@ it('refuses a node whose Anchor cannot write snippets', function () {
     $this->node->forceFill(['agent_capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     app(ProvisioningService::class)->prepare($this->deployment->fresh(), ['domain' => 'example.com']);
-})->throws(ProvisioningException::class, 'cannot write provisioner snippets');
+})->throws(ProvisioningException::class, "can't write cloud-init snippets");
 
 it('refuses a node with no storage for snippets', function () {
     Http::fake();
