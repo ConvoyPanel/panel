@@ -8,6 +8,7 @@ import { AddressVersion } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -47,6 +48,7 @@ interface Props {
 }
 
 const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
 
     const form = useForm({
@@ -86,10 +88,10 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
 
             afterClose(() => form.reset())
             setOpen(false)
-            toast.add({ title: 'Block added', type: 'success' })
+            toast.add({ title: t`Block added`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't add the block", type: 'error' })
+                toast.add({ title: t`Couldn't add the block`, type: 'error' })
             }
         }
     }
@@ -103,28 +105,33 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add block
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Add block</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Add block</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Add block</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
-                                <InputForm name={'name'} label={'Name'} />
+                                <InputForm name={'name'} label={t`Name`} />
                                 <TextareaForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                                 <FormField
                                     name={'version'}
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Version</FormLabel>
+                                            <FormLabel>
+                                                <Trans>Version</Trans>
+                                            </FormLabel>
                                             <FormControl>
                                                 <SegmentedControl<AddressVersion>
                                                     size={'lg'}
@@ -132,7 +139,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                                     onValueChange={
                                                         field.onChange
                                                     }
-                                                    aria-label={'Version'}
+                                                    aria-label={t`Version`}
                                                 >
                                                     <SegmentedControlItem
                                                         value={
@@ -157,24 +164,24 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 <div className={'grid gap-4 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'baseIp'}
-                                        label={'Base IP'}
+                                        label={t`Base IP`}
                                     />
                                     <InputForm
                                         name={'gateway'}
-                                        label={'Gateway'}
+                                        label={t`Gateway`}
                                     />
                                 </div>
                                 <div className={'grid grid-cols-2 gap-4'}>
                                     <InputForm
                                         name={'prefixLengthFrom'}
-                                        label={'Source prefix length'}
+                                        label={t`Source prefix length`}
                                         type={'number'}
                                         min={0}
                                         max={128}
                                     />
                                     <InputForm
                                         name={'prefixLengthTo'}
-                                        label={'Output prefix length'}
+                                        label={t`Output prefix length`}
                                         type={'number'}
                                         min={0}
                                         max={128}
@@ -182,7 +189,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 </div>
                                 <InputForm
                                     name={'macAddress'}
-                                    label={'MAC address'}
+                                    label={t`MAC address`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -190,11 +197,13 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Add block</FormButton>
+                            <FormButton>
+                                <Trans>Add block</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

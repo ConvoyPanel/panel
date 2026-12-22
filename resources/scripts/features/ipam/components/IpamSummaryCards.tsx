@@ -1,5 +1,9 @@
 import { useIpamSummary } from '@/features/ipam/api.ts'
-import { addressCapacity } from '@/features/ipam/capacity.ts'
+import {
+    addressCapacity,
+    addressCapacityMeterLabel,
+} from '@/features/ipam/capacity.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ReactNode } from 'react'
 
@@ -56,8 +60,13 @@ const Tile = ({
  * one white card split by hairlines into three tiles.
  */
 const IpamSummaryCards = () => {
+    const { t, i18n } = useLingui()
     const { data: summary } = useIpamSummary()
     const view = summary ? addressCapacity(summary.capacity) : null
+    const usable = i18n.number(view?.usable ?? 0)
+    const ungenerated = i18n.number(view?.ungenerated ?? 0)
+    const fullestBlock = summary?.fullestBlock?.label
+    const fullestPercent = summary?.fullestBlock?.percent
 
     return (
         <Card>
@@ -72,33 +81,33 @@ const IpamSummaryCards = () => {
                 ].join(' ')}
             >
                 <Tile
-                    label={'Addresses in use'}
-                    value={view?.inUse.toLocaleString()}
+                    label={t`Addresses in use`}
+                    value={view ? i18n.number(view.inUse) : undefined}
                     aside={
                         view?.usable !== null && view?.usable !== undefined
-                            ? `of ${view.usable.toLocaleString()}`
+                            ? t`of ${usable}`
                             : undefined
                     }
                     meter={
                         view?.known ? (
                             <SegmentedProgressBar
                                 segments={view.segments}
-                                aria-label={`${view.percent!.toFixed(0)}% of usable addresses are in use`}
+                                aria-label={addressCapacityMeterLabel(view)}
                             />
                         ) : undefined
                     }
                 />
                 <Tile
-                    label={'Free addresses'}
-                    value={view?.free.toLocaleString()}
+                    label={t`Free addresses`}
+                    value={view ? i18n.number(view.free) : undefined}
                     aside={
                         view && view.free === 0 && view.ungenerated > 0
-                            ? `${view.ungenerated.toLocaleString()} not generated`
+                            ? t`${ungenerated} not generated`
                             : undefined
                     }
                 />
                 <Tile
-                    label={'Blocks over 90%'}
+                    label={t`Blocks over 90%`}
                     value={summary?.blocksNearlyFull}
                     aside={
                         summary?.fullestBlock && (
@@ -118,8 +127,10 @@ const IpamSummaryCards = () => {
                                     ),
                                 }}
                             >
-                                <bdi>{summary.fullestBlock.label}</bdi> at{' '}
-                                {summary.fullestBlock.percent}%
+                                <Trans>
+                                    <bdi>{fullestBlock}</bdi> at{' '}
+                                    {fullestPercent}%
+                                </Trans>
                             </Link>
                         )
                     }

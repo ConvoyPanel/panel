@@ -1,6 +1,7 @@
 import { UploadedDisk } from '@/features/images/uploads/api'
 import useImageDiskUpload from '@/features/images/uploads/use-image-disk-upload'
 import { formatBytes } from '@/features/servers/storage/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -18,7 +19,10 @@ interface Props {
  * up from where a dropped connection left it rather than from zero.
  */
 const DiskUploadField = ({ onUploaded }: Props) => {
+    const { t } = useLingui()
     const upload = useImageDiskUpload({ onComplete: onUploaded })
+    const sent = formatBytes(upload.sent)
+    const total = formatBytes(upload.total)
 
     return (
         <div className={'flex flex-col gap-2'}>
@@ -42,8 +46,8 @@ const DiskUploadField = ({ onUploaded }: Props) => {
                             }
                         >
                             {upload.status === 'finalizing'
-                                ? 'Checking the file'
-                                : `${formatBytes(upload.sent)} of ${formatBytes(upload.total)}`}
+                                ? t`Checking the file`
+                                : t`${sent} of ${total}`}
                         </p>
                         {upload.status === 'interrupted' && (
                             <Button
@@ -52,7 +56,7 @@ const DiskUploadField = ({ onUploaded }: Props) => {
                                 size={'sm'}
                                 onClick={() => void upload.resume()}
                             >
-                                Resume
+                                <Trans>Resume</Trans>
                             </Button>
                         )}
                         <Button
@@ -61,7 +65,7 @@ const DiskUploadField = ({ onUploaded }: Props) => {
                             size={'sm'}
                             onClick={() => void upload.cancel()}
                         >
-                            Cancel
+                            <Trans>Cancel</Trans>
                         </Button>
                     </div>
                 </>

@@ -9,6 +9,7 @@ import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -34,6 +35,7 @@ interface Props {
 }
 
 const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
+    const { t } = useLingui()
     const {
         open,
         data: addressBlock,
@@ -41,6 +43,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     } = useModal(useAddressBlockModal, 'edit')
     const { data: group } = useAddressBlockGroup()
     const natNetwork = group?.natNetwork ?? null
+    const natName = natNetwork?.name
 
     const form = useForm({
         resolver: zodResolver(addressBlockSchema),
@@ -96,10 +99,10 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             }, false)
 
             close()
-            toast.add({ title: 'Block updated', type: 'success' })
+            toast.add({ title: t`Block updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't save changes", type: 'error' })
+                toast.add({ title: t`Couldn't save changes`, type: 'error' })
             }
         }
     }
@@ -108,33 +111,35 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Edit block</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Edit block</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
-                                <InputForm name={'name'} label={'Name'} />
+                                <InputForm name={'name'} label={t`Name`} />
                                 <TextareaForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                                 <div className={'grid gap-4 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'baseIp'}
-                                        label={'Base IP'}
+                                        label={t`Base IP`}
                                         disabled={!!natNetwork}
                                     />
                                     <InputForm
                                         name={'gateway'}
-                                        label={'Gateway'}
+                                        label={t`Gateway`}
                                         disabled={!!natNetwork}
                                     />
                                 </div>
                                 <div className={'grid grid-cols-2 gap-4'}>
                                     <InputForm
                                         name={'prefixLengthFrom'}
-                                        label={'Source prefix length'}
+                                        label={t`Source prefix length`}
                                         type={'number'}
                                         min={0}
                                         max={128}
@@ -142,7 +147,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                     />
                                     <InputForm
                                         name={'prefixLengthTo'}
-                                        label={'Output prefix length'}
+                                        label={t`Output prefix length`}
                                         type={'number'}
                                         min={0}
                                         max={128}
@@ -151,14 +156,16 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 </div>
                                 {natNetwork && (
                                     <FieldDescription className={'-mt-2'}>
-                                        The range and gateway are{' '}
-                                        {natNetwork.name}’s subnet in Proxmox,
-                                        so they can’t change.
+                                        <Trans>
+                                            The range and gateway are{' '}
+                                            <bdi>{natName}</bdi>’s subnet in
+                                            Proxmox, so they can’t change.
+                                        </Trans>
                                     </FieldDescription>
                                 )}
                                 <InputForm
                                     name={'macAddress'}
-                                    label={'MAC address'}
+                                    label={t`MAC address`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -166,11 +173,13 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save</FormButton>
+                            <FormButton>
+                                <Trans>Save</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

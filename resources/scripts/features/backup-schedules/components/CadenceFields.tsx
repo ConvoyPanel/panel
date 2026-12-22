@@ -1,5 +1,8 @@
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useFormContext, useWatch } from 'react-hook-form'
 
 import {
@@ -20,18 +23,25 @@ import {
     SegmentedControlItem,
 } from '@/components/ui/ToggleGroup'
 
-import { type BackupFrequency, WEEKDAYS, ordinal } from '../cadence.ts'
+import {
+    type BackupFrequency,
+    WEEKDAYS,
+    ordinal,
+    shortWeekday,
+} from '../cadence.ts'
 
-const DAYS_OF_MONTH = Array.from({ length: 28 }, (_, i) => ({
-    value: String(i + 1),
-    label: ordinal(i + 1),
-}))
+const daysOfMonth = () =>
+    Array.from({ length: 28 }, (_, i) => ({
+        value: String(i + 1),
+        label: ordinal(i + 1),
+    }))
 
 /**
  * Repeats, its days, a UTC time and how many to keep (New schedule board).
  * Lives inside a react-hook-form `Form` whose values extend CadenceFormValues.
  */
 export const CadenceFields = () => {
+    const { t, i18n } = useLingui()
     const { control } = useFormContext()
     const frequency = useWatch({
         control,
@@ -41,7 +51,7 @@ export const CadenceFields = () => {
     const time = (
         <InputForm
             name={'time'}
-            label={'Time'}
+            label={t`Time`}
             suffix={'UTC'}
             inputMode={'numeric'}
             autoComplete={'off'}
@@ -52,8 +62,8 @@ export const CadenceFields = () => {
     const keep = (
         <InputForm
             name={'keep'}
-            label={'Keep'}
-            suffix={'backups'}
+            label={t`Keep`}
+            suffix={t`backups`}
             inputMode={'numeric'}
             autoComplete={'off'}
             className={'tabular-nums'}
@@ -66,32 +76,34 @@ export const CadenceFields = () => {
                 name={'frequency'}
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Repeats</FormLabel>
+                        <FormLabel>
+                            <Trans>Repeats</Trans>
+                        </FormLabel>
                         <FormControl>
                             <SegmentedControl
                                 size={'lg'}
                                 value={field.value}
                                 onValueChange={field.onChange}
-                                aria-label={'Repeats'}
+                                aria-label={t`Repeats`}
                                 className={'flex w-full'}
                             >
                                 <SegmentedControlItem
                                     value={'daily'}
                                     className={'flex-1'}
                                 >
-                                    Daily
+                                    <Trans>Daily</Trans>
                                 </SegmentedControlItem>
                                 <SegmentedControlItem
                                     value={'weekly'}
                                     className={'flex-1'}
                                 >
-                                    Weekly
+                                    <Trans>Weekly</Trans>
                                 </SegmentedControlItem>
                                 <SegmentedControlItem
                                     value={'monthly'}
                                     className={'flex-1'}
                                 >
-                                    Monthly
+                                    <Trans>Monthly</Trans>
                                 </SegmentedControlItem>
                             </SegmentedControl>
                         </FormControl>
@@ -107,7 +119,7 @@ export const CadenceFields = () => {
                             <FormControl>
                                 <ToggleGroupPrimitive
                                     multiple
-                                    aria-label={'Days'}
+                                    aria-label={t`Days`}
                                     value={(field.value as number[]).map(
                                         String
                                     )}
@@ -120,12 +132,12 @@ export const CadenceFields = () => {
                                         <TogglePrimitive
                                             key={day.value}
                                             value={String(day.value)}
-                                            aria-label={day.plural}
+                                            aria-label={i18n._(day.plural)}
                                             className={
                                                 'rounded-control bg-card text-hint text-muted-foreground shadow-card hover:bg-hover focus-visible:shadow-focus aria-pressed:bg-primary aria-pressed:text-primary-foreground h-8 font-medium transition-[color,background-color,box-shadow] duration-150 ease-out outline-none select-none aria-pressed:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(0,0,0,0.3)] motion-reduce:transition-none'
                                             }
                                         >
-                                            {day.short}
+                                            {shortWeekday(day.value)}
                                         </TogglePrimitive>
                                     ))}
                                 </ToggleGroupPrimitive>
@@ -140,8 +152,8 @@ export const CadenceFields = () => {
                 <div className={'grid grid-cols-3 items-start gap-4'}>
                     <SelectForm
                         name={'dayOfMonth'}
-                        label={'Day'}
-                        items={DAYS_OF_MONTH}
+                        label={t`Day`}
+                        items={daysOfMonth()}
                     />
                     {time}
                     {keep}
@@ -158,43 +170,51 @@ export const CadenceFields = () => {
 
 // Mode decides what happens to a running server, so the hint says so.
 const modeItems = [
-    { value: 'snapshot', label: 'Snapshot' },
-    { value: 'suspend', label: 'Suspend' },
-    { value: 'kill', label: 'Stop' },
+    { value: 'snapshot', label: msg`Snapshot` },
+    { value: 'suspend', label: msg`Suspend` },
+    { value: 'kill', label: msg`Stop` },
 ]
 
-const modeHints: Record<string, string> = {
-    snapshot: 'The server keeps running',
-    suspend: 'The server pauses while it runs',
-    kill: 'The server stops while it runs',
+const modeHints: Record<string, MessageDescriptor> = {
+    snapshot: msg`The server keeps running`,
+    suspend: msg`The server pauses while it runs`,
+    kill: msg`The server stops while it runs`,
 }
 
 const compressionItems = [
     { value: 'zstd', label: 'ZSTD' },
     { value: 'gzip', label: 'GZIP' },
     { value: 'lzo', label: 'LZO' },
-    { value: 'none', label: 'None' },
 ]
 
 /** Mode and compression, folded away: the defaults suit almost everyone. */
 export const AdvancedFields = () => {
+    const { t, i18n } = useLingui()
     const mode = useWatch({ name: 'mode' }) as string
 
     return (
         <Collapsible>
-            <CollapsibleTrigger>Advanced</CollapsibleTrigger>
+            <CollapsibleTrigger>
+                <Trans>Advanced</Trans>
+            </CollapsibleTrigger>
             <CollapsiblePanel>
                 <div className={'grid grid-cols-2 items-start gap-4 pt-3'}>
                     <SelectForm
                         name={'mode'}
-                        label={'Mode'}
-                        items={modeItems}
-                        description={modeHints[mode]}
+                        label={t`Mode`}
+                        items={modeItems.map(item => ({
+                            ...item,
+                            label: i18n._(item.label),
+                        }))}
+                        description={modeHints[mode] && i18n._(modeHints[mode])}
                     />
                     <SelectForm
                         name={'compressionType'}
-                        label={'Compression'}
-                        items={compressionItems}
+                        label={t`Compression`}
+                        items={[
+                            ...compressionItems,
+                            { value: 'none', label: t`None` },
+                        ]}
                     />
                 </div>
             </CollapsiblePanel>

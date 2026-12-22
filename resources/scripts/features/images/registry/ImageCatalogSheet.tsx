@@ -13,6 +13,8 @@ import {
     RegistryImportStatus,
     RegistryTemplate,
 } from '@/types/image.ts'
+import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck, IconRefresh } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format, isThisYear } from 'date-fns'
@@ -82,6 +84,7 @@ const newestFirst = (templates: RegistryTemplate[]) =>
  * then owns outright.
  */
 const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { data: catalog, isLoading, isError, refetch } = useRegistryCatalog()
     const { mutate: refresh, isPending: refreshing } =
@@ -102,19 +105,24 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
 
             const result = results[0]
 
+            const name = isolate(template.display)
+            const date =
+                template.builtAt &&
+                format(new Date(template.builtAt), 'd MMM yyyy')
+
             // Named by its build date: the catalogue publishes no version,
             // and the panel's own build count means nothing outside it.
             toast.add({
                 title: !result?.created
-                    ? 'This build is already here'
-                    : template.builtAt
-                      ? `Imported the build from ${format(new Date(template.builtAt), 'd MMM yyyy')}`
-                      : `Imported ${template.display}`,
+                    ? t`This build is already here`
+                    : date
+                      ? t`Imported the build from ${date}`
+                      : t`Imported ${name}`,
                 type: 'success',
             })
         },
         onError: () => {
-            toast.add({ title: 'Couldn’t import the image.', type: 'error' })
+            toast.add({ title: t`Couldn’t import the image.`, type: 'error' })
         },
     })
 
@@ -126,7 +134,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
             >
                 <SheetHeader className={'flex-row items-center gap-1.5'}>
                     <SheetTitle className={'min-w-0 grow truncate'}>
-                        {catalog?.name ?? 'Image catalogue'}
+                        {catalog?.name ?? t`Image catalogue`}
                     </SheetTitle>
                     {/* Beside the close button and on its line: 28px on the
                         title's 24px, so it overhangs 2px each way. */}
@@ -134,14 +142,14 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         variant={'ghost'}
                         size={'icon-sm'}
                         className={'text-faint -my-0.5'}
-                        aria-label={'Refresh'}
+                        aria-label={t`Refresh`}
                         icon={<IconRefresh />}
                         loading={refreshing}
                         onClick={() =>
                             refresh(undefined, {
                                 onError: () =>
                                     toast.add({
-                                        title: 'Couldn’t refresh the catalogue.',
+                                        title: t`Couldn’t refresh the catalogue.`,
                                         type: 'error',
                                     }),
                             })
@@ -154,10 +162,8 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         <CardContent>
                             <CollectionErrorState
                                 onRetry={refetch}
-                                title={'Couldn’t read the catalogue'}
-                                description={
-                                    'Check that the panel can reach it, then try again.'
-                                }
+                                title={t`Couldn’t read the catalogue`}
+                                description={t`Check that the panel can reach it, then try again.`}
                             />
                         </CardContent>
                     </Card>
@@ -168,7 +174,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         <CardContent>
                             <SimpleEmptyState
                                 illustration={'disc'}
-                                title={'No images in this catalogue'}
+                                title={t`No images in this catalogue`}
                             />
                         </CardContent>
                     </Card>
@@ -176,29 +182,29 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                     <Card>
                         <Table variant={'tray'}>
                             <caption className={'sr-only'}>
-                                Images in this catalogue
+                                <Trans>Images in this catalogue</Trans>
                             </caption>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className={'w-full'}>
-                                        Image
+                                        <Trans>Image</Trans>
                                     </TableHead>
                                     <TableHead className={'max-sm:hidden'}>
-                                        Built
+                                        <Trans>Built</Trans>
                                     </TableHead>
                                     <TableHead
                                         className={'text-right max-sm:hidden'}
                                     >
-                                        Download
+                                        <Trans>Download</Trans>
                                     </TableHead>
                                     <TableHead
                                         className={'text-right max-sm:hidden'}
                                     >
-                                        Disk
+                                        <Trans>Disk</Trans>
                                     </TableHead>
                                     <TableHead>
                                         <span className={'sr-only'}>
-                                            Status
+                                            <Trans>Status</Trans>
                                         </span>
                                     </TableHead>
                                 </TableRow>
@@ -265,6 +271,7 @@ const CatalogRow = ({
     busy: boolean
     onImport: () => void
 }) => {
+    const { t } = useLingui()
     const updatable = template.status === RegistryImportStatus.UPDATE_AVAILABLE
 
     return (
@@ -308,11 +315,13 @@ const CatalogRow = ({
             <TableCell className={'text-center'}>
                 {template.status === RegistryImportStatus.IMPORTED ? (
                     <span
-                        title={'Imported'}
+                        title={t`Imported`}
                         className={'text-muted-foreground flex justify-center'}
                     >
                         <IconCheck aria-hidden className={'size-4'} />
-                        <span className={'sr-only'}>Imported</span>
+                        <span className={'sr-only'}>
+                            <Trans>Imported</Trans>
+                        </span>
                     </span>
                 ) : (
                     <Button
@@ -322,7 +331,7 @@ const CatalogRow = ({
                         loading={busy}
                         onClick={onImport}
                     >
-                        {updatable ? 'Update' : 'Import'}
+                        {updatable ? t`Update` : t`Import`}
                     </Button>
                 )}
             </TableCell>

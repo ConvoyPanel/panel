@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 import { type SelectFormItem } from '@/components/ui/Forms'
 
 /**
@@ -9,9 +11,9 @@ import { type SelectFormItem } from '@/components/ui/Forms'
  * cloud-init decision branches on it, and Proxmox derives the cloud-init drive
  * type from it, so a wrong choice is a guest that never finishes provisioning.
  */
-export const OSTYPE_ITEMS: SelectFormItem[] = [
-    { value: 'l26', label: 'Linux (kernel 2.6 or newer)' },
-    { value: 'l24', label: 'Linux (kernel 2.4)' },
+export const ostypeItems = (): SelectFormItem[] => [
+    { value: 'l26', label: t`Linux (kernel 2.6 or newer)` },
+    { value: 'l24', label: t`Linux (kernel 2.4)` },
     { value: 'win11', label: 'Windows 11 / Server 2022 & 2025' },
     { value: 'win10', label: 'Windows 10 / Server 2016 & 2019' },
     { value: 'win8', label: 'Windows 8 / Server 2012' },
@@ -21,5 +23,5 @@ export const OSTYPE_ITEMS: SelectFormItem[] = [
     { value: 'wxp', label: 'Windows XP / Server 2003' },
     { value: 'w2k', label: 'Windows 2000' },
     { value: 'solaris', label: 'Solaris' },
-    { value: 'other', label: 'Other' },
+    { value: 'other', label: t`Other` },
 ]

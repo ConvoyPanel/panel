@@ -10,6 +10,7 @@ import MailSettingsController from '@/wayfinder/actions/App/Http/Controllers/Adm
 import OAuthSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/OAuthSettingsController'
 import PermissionSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/PermissionSettingsController'
 import TelemetrySettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/TelemetrySettingsController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -206,7 +207,7 @@ export const mailSettingsSchema = z
             ctx.addIssue({
                 code: 'custom',
                 path: ['fromAddress'],
-                message: 'Enter the address mail should be sent from.',
+                message: t`Enter the address mail should be sent from.`,
             })
         }
 
@@ -214,7 +215,7 @@ export const mailSettingsSchema = z
             ctx.addIssue({
                 code: 'custom',
                 path: ['fromName'],
-                message: 'Enter the name mail should be sent from.',
+                message: t`Enter the name mail should be sent from.`,
             })
         }
     })

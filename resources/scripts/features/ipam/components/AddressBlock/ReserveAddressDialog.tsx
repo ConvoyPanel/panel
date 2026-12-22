@@ -5,6 +5,8 @@ import {
 import { Address, AddressState } from '@/types/address.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -24,7 +26,10 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const noteSchema = z.object({
-    note: z.string().trim().max(191, "A note can't exceed 191 characters"),
+    note: z
+        .string()
+        .trim()
+        .max(191, { error: () => t`A note can't exceed 191 characters` }),
 })
 
 interface Props {
@@ -76,20 +81,22 @@ const ReserveAddressDialog = ({
             await onSaved(saved)
             close()
             toast.add({
-                title: isReserved ? 'Note saved' : 'Address reserved',
+                title: isReserved ? t`Note saved` : t`Address reserved`,
                 type: 'success',
             })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
                     title: isReserved
-                        ? "Couldn't save the note"
-                        : "Couldn't reserve the address",
+                        ? t`Couldn't save the note`
+                        : t`Couldn't reserve the address`,
                     type: 'error',
                 })
             }
         }
     }
+
+    const ip = address?.ip
 
     return (
         <ResponsiveDialog
@@ -99,7 +106,11 @@ const ReserveAddressDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {isReserved ? 'Note for' : 'Reserve'} {address?.ip}
+                        {isReserved ? (
+                            <Trans>Note for {ip}</Trans>
+                        ) : (
+                            <Trans>Reserve {ip}</Trans>
+                        )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -107,11 +118,9 @@ const ReserveAddressDialog = ({
                         <ResponsiveDialogBody>
                             <InputForm
                                 name={'note'}
-                                label={'Note'}
-                                placeholder={'Router, held for a customer'}
-                                description={
-                                    'Optional. Cleared when the address is released.'
-                                }
+                                label={t`Note`}
+                                placeholder={t`Router, held for a customer`}
+                                description={t`Optional. Cleared when the address is released.`}
                                 autoComplete={'off'}
                             />
                         </ResponsiveDialogBody>
@@ -119,12 +128,16 @@ const ReserveAddressDialog = ({
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {isReserved ? 'Save' : 'Reserve'}
+                                {isReserved ? (
+                                    <Trans>Save</Trans>
+                                ) : (
+                                    <Trans>Reserve</Trans>
+                                )}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

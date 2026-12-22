@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { z } from 'zod'
 
 /**
@@ -39,7 +40,7 @@ export const refineOveragePenalty = <T extends z.ZodTypeAny>(schema: T) =>
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['overagePenaltyRate'],
-                message: 'A throttle rate is required',
+                message: t`A throttle rate is required`,
             })
             return
         }
@@ -48,14 +49,16 @@ export const refineOveragePenalty = <T extends z.ZodTypeAny>(schema: T) =>
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['overagePenaltyRate'],
-                message: `Must be at least ${MIN_RATE_MB} MB/s`,
+                message: t`Must be at least ${MIN_RATE_MB} MB/s`,
             })
         }
     })
 
 /** Form defaults for a tier whose stored override may be null (= inherit). */
 export const overagePenaltyDefaults = (penalty: OveragePenalty | null) => ({
-    overagePenaltyMode: (penalty ? 'custom' : 'inherit') as 'inherit' | 'custom',
+    overagePenaltyMode: (penalty ? 'custom' : 'inherit') as
+        | 'inherit'
+        | 'custom',
     overagePenaltyAction: (penalty?.action ?? 'throttle') as
         | 'throttle'
         | 'disconnect',
@@ -86,9 +89,11 @@ export const overagePenaltyPayload = (values: {
 
 /** Human summary of a resolved penalty, e.g. "Throttle to 10 MB/s". */
 export const describePenalty = (penalty: OveragePenalty | null): string => {
-    if (!penalty) return 'Not configured'
-    if (penalty.action === 'disconnect') return 'Disconnect the NIC'
-    if (penalty.rate == null) return 'Throttle'
+    if (!penalty) return t`Not configured`
+    if (penalty.action === 'disconnect') return t`Disconnect the NIC`
+    if (penalty.rate == null) return t`Throttle`
 
-    return `Throttle to ${penalty.rate / BYTES_PER_MB} MB/s`
+    const rate = penalty.rate / BYTES_PER_MB
+
+    return t`Throttle to ${rate} MB/s`
 }

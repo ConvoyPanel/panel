@@ -1,5 +1,6 @@
 import ImageIconDisplay from '@/features/images/components/ImageIconDisplay.tsx'
 import { ImageIcon } from '@/types/image.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconStack2 } from '@tabler/icons-react'
 
 import SelectForm, {
@@ -40,26 +41,33 @@ const IconOption = ({
  * The group's mark. "None" is an item rather than a separate Clear control:
  * the schema reads its empty value as no icon.
  */
-const ImageIconSelect = () => (
-    <SelectForm
-        name={'icon'}
-        label={'Icon'}
-        placeholder={'None'}
-        items={[
-            {
-                value: '',
-                label: <IconOption icon={null} label={'None'} />,
-            },
-            ...Object.values(ImageIcon).map(
-                (icon): SelectFormItem => ({
-                    value: icon,
-                    label: (
-                        <IconOption icon={icon} label={formatIconLabel(icon)} />
-                    ),
-                })
-            ),
-        ]}
-    />
-)
+const ImageIconSelect = () => {
+    const { t } = useLingui()
+
+    return (
+        <SelectForm
+            name={'icon'}
+            label={t`Icon`}
+            placeholder={t`None`}
+            items={[
+                {
+                    value: '',
+                    label: <IconOption icon={null} label={t`None`} />,
+                },
+                ...Object.values(ImageIcon).map(
+                    (icon): SelectFormItem => ({
+                        value: icon,
+                        label: (
+                            <IconOption
+                                icon={icon}
+                                label={formatIconLabel(icon)}
+                            />
+                        ),
+                    })
+                ),
+            ]}
+        />
+    )
+}
 
 export default ImageIconSelect

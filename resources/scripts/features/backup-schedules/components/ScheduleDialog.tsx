@@ -1,6 +1,8 @@
 import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { type Resolver, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
@@ -46,8 +48,8 @@ const scheduleSchema = z
         name: z
             .string()
             .trim()
-            .min(1, 'Required')
-            .max(40, 'Must be at most 40 characters'),
+            .min(1, { error: () => t`Required` })
+            .max(40, { error: () => t`Must be at most 40 characters` }),
         ...cadenceShape,
         mode: z.enum(backupModes),
         compressionType: z.enum(compressionTypes),
@@ -103,7 +105,9 @@ const LimitMeter = ({ schedules, row }: LimitProps) => {
     return (
         <div className='bg-card shadow-card flex flex-col gap-2 rounded-[8px] px-3 pt-2.5 pb-3'>
             <div className='text-hint flex items-baseline justify-between gap-2'>
-                <span className='text-muted-foreground'>Backup limit</span>
+                <span className='text-muted-foreground'>
+                    <Trans>Backup limit</Trans>
+                </span>
                 <span className='tabular-nums'>
                     <span className='text-faint'>+{keep}</span>{' '}
                     <span
@@ -112,14 +116,16 @@ const LimitMeter = ({ schedules, row }: LimitProps) => {
                             isOver && 'text-danger-text'
                         )}
                     >
-                        {total} of {limit}
+                        <Trans>
+                            {total} of {limit}
+                        </Trans>
                     </span>
                 </span>
             </div>
             <LinearProgressBar
                 value={percent(Math.min(held, limit))}
                 projectedValue={percent(total)}
-                aria-label={`Backup limit: ${total} of ${limit}`}
+                aria-label={t`Backup limit: ${total} of ${limit}`}
                 indicatorClassName={isOver ? 'bg-danger' : 'bg-chart-cpu'}
             />
         </div>
@@ -183,7 +189,7 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
             await replaceRow(serverUuid, next)
             close()
             toast.add({
-                title: row ? 'Schedule saved' : 'Schedule created',
+                title: row ? t`Schedule saved` : t`Schedule created`,
                 type: 'success',
             })
         } catch (e) {
@@ -192,8 +198,8 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                     title: errorMessage(
                         e,
                         row
-                            ? 'Couldn’t save the schedule.'
-                            : 'Couldn’t create the schedule.'
+                            ? t`Couldn’t save the schedule.`
+                            : t`Couldn’t create the schedule.`
                     ),
                     type: 'error',
                 })
@@ -201,7 +207,11 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
         }
     }
 
-    const title = !row ? 'New schedule' : isPolicy ? row.name : 'Edit schedule'
+    const title = !row
+        ? t`New schedule`
+        : isPolicy
+          ? row.name
+          : t`Edit schedule`
 
     return (
         <ResponsiveDialog
@@ -219,7 +229,7 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                                 // Password managers read "name" as a person's.
                                 <InputForm
                                     name='name'
-                                    label='Name'
+                                    label={t`Name`}
                                     autoComplete='off'
                                     data-1p-ignore
                                     data-lpignore='true'
@@ -235,12 +245,12 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant='ghost' type='button'>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {row ? 'Save' : 'Create schedule'}
+                                {row ? t`Save` : t`Create schedule`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

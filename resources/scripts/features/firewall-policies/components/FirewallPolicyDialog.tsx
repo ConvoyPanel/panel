@@ -1,6 +1,7 @@
 import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 import { useEffect, useRef } from 'react'
@@ -89,9 +90,10 @@ const TagsField = () => {
             ? undefined
             : count === 0
               ? t`No node has these tags`
-              : count === 1
-                ? t`1 node has these tags`
-                : t`${count} nodes have these tags`
+              : plural(count, {
+                    one: '# node has these tags',
+                    other: '# nodes have these tags',
+                })
 
     return (
         <div className='-mt-2'>

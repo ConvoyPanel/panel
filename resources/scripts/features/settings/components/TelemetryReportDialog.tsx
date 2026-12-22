@@ -1,4 +1,5 @@
 import { useTelemetryReport } from '@/features/settings/api.ts'
+import { Trans } from '@lingui/react/macro'
 
 import {
     ResponsiveDialog,
@@ -22,16 +23,14 @@ const TelemetryReportDialog = ({ open, onOpenChange }: Props) => {
             <ResponsiveDialogContent className={'sm:max-w-2xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Telemetry report
+                        <Trans>Telemetry report</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody>
-                    {isLoading && (
-                        <Skeleton className={'rounded-card h-96'} />
-                    )}
+                    {isLoading && <Skeleton className={'rounded-card h-96'} />}
                     {isError && (
                         <p className={'text-muted-foreground text-sm'}>
-                            Couldn't build the report.
+                            <Trans>Couldn't build the report.</Trans>
                         </p>
                     )}
                     {report && (

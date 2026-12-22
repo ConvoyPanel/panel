@@ -1,5 +1,6 @@
 import { useHardwareSchema } from '@/features/images/hardware/api'
 import { HardwareSchema, PveParameter } from '@/types/image.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -112,7 +113,7 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
     if (isLoading) {
         return (
             <p className={'text-muted-foreground text-sm'}>
-                Loading Proxmox settings…
+                <Trans>Loading Proxmox settings…</Trans>
             </p>
         )
     }
@@ -122,8 +123,10 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
             {schema && schema.nodeId === null && (
                 <Alert variant={'warning'}>
                     <AlertDescription>
-                        No node responded, so these options come from Convoy’s
-                        bundled copy of the Proxmox settings.
+                        <Trans>
+                            No node responded, so these options come from
+                            Convoy’s bundled copy of the Proxmox settings.
+                        </Trans>
                     </AlertDescription>
                 </Alert>
             )}
@@ -176,7 +179,7 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
                     size={'sm'}
                     onClick={() => setShowAdvanced(true)}
                 >
-                    <IconPlus className={'size-4'} /> Add setting
+                    <IconPlus className={'size-4'} /> <Trans>Add setting</Trans>
                 </Button>
             )}
         </div>
@@ -201,13 +204,16 @@ const HardwareField = ({
     onChange,
     onRemove,
 }: FieldProps) => {
+    const { t } = useLingui()
     const isSet = value !== undefined && value !== null && value !== ''
+    const inheritedValue = String(inherited)
+    const proxmoxDefault = String(parameter.default)
     const placeholder =
         inherited !== undefined
-            ? `${String(inherited)} (inherited)`
+            ? t`${inheritedValue} (inherited)`
             : parameter.default !== undefined
-              ? `${String(parameter.default)} (Proxmox default)`
-              : 'Not set'
+              ? t`${proxmoxDefault} (Proxmox default)`
+              : t`Not set`
 
     return (
         <div className={'space-y-1.5'}>
@@ -221,7 +227,7 @@ const HardwareField = ({
                         }
                         onClick={onRemove ?? (() => onChange(''))}
                     >
-                        {onRemove ? 'Remove' : 'Reset'}
+                        {onRemove ? t`Remove` : t`Reset`}
                     </button>
                 )}
             </div>
@@ -276,6 +282,7 @@ const AddSetting = ({
     onAdd: (key: string) => void
     onCancel: () => void
 }) => {
+    const { t } = useLingui()
     // A numbered family is offered as its first free number.
     const nextFree = (family: string) => {
         const base = family.slice(0, -'[n]'.length)
@@ -293,14 +300,16 @@ const AddSetting = ({
     return (
         <div className={'flex items-end gap-2'}>
             <div className={'grow space-y-1.5'}>
-                <Label>Proxmox setting</Label>
+                <Label>
+                    <Trans>Proxmox setting</Trans>
+                </Label>
                 <Select
                     onValueChange={(value: string | null) =>
                         value && onAdd(value)
                     }
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder={'Choose a setting'} />
+                        <SelectValue placeholder={t`Choose a setting`} />
                     </SelectTrigger>
                     <SelectContent>
                         {options.map(key => (
@@ -316,7 +325,7 @@ const AddSetting = ({
                 variant={'ghost'}
                 size={'icon'}
                 onClick={onCancel}
-                aria-label={'Cancel'}
+                aria-label={t`Cancel`}
             >
                 <IconX className={'size-4'} />
             </Button>

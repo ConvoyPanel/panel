@@ -1,5 +1,6 @@
 import { NetworkInterface } from '@/types/network-interface.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useFormContext } from 'react-hook-form'
 
 import {
@@ -30,17 +31,18 @@ const PoolVlanPicker = ({
 }: {
     networkInterface: NetworkInterface
 }) => {
+    const { t } = useLingui()
     const { control } = useFormContext()
     const vlans = networkInterface.vlans.filter(
         vlan => vlan.id !== null && vlan.isAllowed
     )
     const items = [
-        { value: ANY, label: 'Any VLAN' },
-        ...vlans.map(vlan => ({
-            value: String(vlan.tag),
-            label: vlan.name
-                ? `VLAN ${vlan.tag} · ${isolate(vlan.name)}`
-                : `VLAN ${vlan.tag}`,
+        { value: ANY, label: t`Any VLAN` },
+        ...vlans.map(({ name, tag }) => ({
+            value: String(tag),
+            label: [t`VLAN ${tag}`, name && isolate(name)]
+                .filter(Boolean)
+                .join(' · '),
         })),
     ]
 
@@ -72,8 +74,10 @@ const PoolVlanPicker = ({
                         </SelectContent>
                     </Select>
                     <FormDescription>
-                        With a VLAN, only servers on that VLAN get addresses
-                        from this pool.
+                        <Trans>
+                            With a VLAN, only servers on that VLAN get addresses
+                            from this pool.
+                        </Trans>
                     </FormDescription>
                     <FormMessage />
                 </FormItem>

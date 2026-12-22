@@ -4,6 +4,7 @@ import ImageGroupMark from '@/features/images/components/ImageGroupMark.tsx'
 import { useImageDefinitions } from '@/features/images/definitions/api.ts'
 import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-modal-store.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -27,11 +28,13 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
  * one card; editing or adding one opens its form in place, in that card.
  */
 const ImageGroupSidebar = () => {
+    const { t } = useLingui()
     const {
         open: isOpen,
         data: modalData,
         close,
     } = useModal(useImageGroupsModalStore, 'show')
+    const name = modalData?.name
     const [isCreating, setIsCreating] = useState(false)
 
     const {
@@ -44,7 +47,7 @@ const ImageGroupSidebar = () => {
     const addImage = (
         <Button onClick={() => setIsCreating(true)} disabled={isCreating}>
             <IconPlus className={'size-4'} />
-            Add image
+            <Trans>Add image</Trans>
         </Button>
     )
 
@@ -74,7 +77,9 @@ const ImageGroupSidebar = () => {
                                 <bdi>{modalData.name}</bdi>
                             </SheetTitle>
                             <SheetDescription className={'sr-only'}>
-                                Images in <bdi>{modalData.name}</bdi>
+                                <Trans>
+                                    Images in <bdi>{name}</bdi>
+                                </Trans>
                             </SheetDescription>
                         </SheetHeader>
                         {Boolean(definitions?.length) && (
@@ -101,10 +106,8 @@ const ImageGroupSidebar = () => {
                                     <CardContent>
                                         <SimpleEmptyState
                                             illustration={'disc'}
-                                            title={'No images'}
-                                            description={
-                                                'Add an image to this group.'
-                                            }
+                                            title={t`No images`}
+                                            description={t`Add an image to this group.`}
                                             action={addImage}
                                         />
                                     </CardContent>

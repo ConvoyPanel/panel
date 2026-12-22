@@ -8,6 +8,9 @@ import { AddressBlock } from '@/types/address-block.ts'
 import { AddressMap as AddressMapPayload } from '@/types/address-map.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
+import { i18n } from '@lingui/core'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -49,12 +52,15 @@ interface Props {
  */
 export const blockFacts = (block: AddressBlock): string[] => {
     const { total } = addressCapacity(block.capacity)
+    const { gateway, prefixLengthTo } = block
 
     return [
         blockLabel(block),
-        `Hands out /${block.prefixLengthTo}`,
-        total === null ? 'On demand' : `${total.toLocaleString()} units`,
-        block.gateway ? `Gateway ${block.gateway}` : '',
+        t`Hands out /${prefixLengthTo}`,
+        total === null
+            ? t`On demand`
+            : plural(total, { one: '# unit', other: '# units' }),
+        gateway ? t`Gateway ${gateway}` : '',
     ].filter(Boolean)
 }
 
@@ -77,11 +83,15 @@ const AddressBlockCard = ({
 }: Props) => {
     const capacity = block ? addressCapacity(block.capacity) : null
     const canDrawMap = !!map && !map.sparse && !map.tooLarge
+    const ungenerated = i18n.number(capacity?.ungenerated ?? 0)
+    const total = i18n.number(capacity?.total ?? 0)
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Address space</CardTitle>
+                <CardTitle>
+                    <Trans>Address space</Trans>
+                </CardTitle>
                 {/* Only offered when there is a map to show: a sparse or
                     oversized block has no grid, and a switch that leads to an
                     explanation is worse than no switch. */}
@@ -91,13 +101,13 @@ const AddressBlockCard = ({
                             size={'sm'}
                             value={view}
                             onValueChange={onViewChange}
-                            aria-label={'Show addresses as a map or a list'}
+                            aria-label={t`Show addresses as a map or a list`}
                         >
                             <SegmentedControlItem value={'map'}>
-                                Map
+                                <Trans>Map</Trans>
                             </SegmentedControlItem>
                             <SegmentedControlItem value={'list'}>
-                                List
+                                <Trans>List</Trans>
                             </SegmentedControlItem>
                         </SegmentedControl>
                     </CardAction>
@@ -111,31 +121,37 @@ const AddressBlockCard = ({
                             columns={5}
                             tiles={[
                                 {
-                                    label: 'Usable',
+                                    label: t`Usable`,
                                     value:
                                         capacity.usable === null
-                                            ? 'On demand'
-                                            : capacity.usable.toLocaleString(),
+                                            ? t`On demand`
+                                            : i18n.number(capacity.usable),
                                 },
                                 {
-                                    label: 'Assigned',
+                                    label: t`Assigned`,
                                     kind: 'assigned',
-                                    value: block.capacity.assignedCount.toLocaleString(),
+                                    value: i18n.number(
+                                        block.capacity.assignedCount
+                                    ),
                                 },
                                 {
-                                    label: 'Reserved',
+                                    label: t`Reserved`,
                                     kind: 'reserved',
-                                    value: block.capacity.reservedCount.toLocaleString(),
+                                    value: i18n.number(
+                                        block.capacity.reservedCount
+                                    ),
                                 },
                                 {
-                                    label: 'System',
+                                    label: t`System`,
                                     kind: 'system',
-                                    value: block.capacity.systemCount.toLocaleString(),
+                                    value: i18n.number(
+                                        block.capacity.systemCount
+                                    ),
                                 },
                                 {
-                                    label: 'Free',
+                                    label: t`Free`,
                                     kind: 'available',
-                                    value: capacity.free.toLocaleString(),
+                                    value: i18n.number(capacity.free),
                                 },
                             ]}
                         />
@@ -171,10 +187,16 @@ const AddressBlockCard = ({
                     {!capacity
                         ? ''
                         : capacity.isSparse
-                          ? 'Addresses are created as they are assigned'
+                          ? t`Addresses are created as they are assigned`
                           : capacity.ungenerated > 0
-                            ? `${capacity.ungenerated.toLocaleString()} of ${(capacity.total ?? 0).toLocaleString()} not generated`
-                            : `All ${(capacity.total ?? 0).toLocaleString()} addresses generated`}
+                            ? t`${ungenerated} of ${total} not generated`
+                            : plural(
+                                  { count: capacity.total ?? 0 },
+                                  {
+                                      one: '# address generated',
+                                      other: 'All # addresses generated',
+                                  }
+                              )}
                 </span>
                 {selectedIds.length > 0 && view === 'map' ? (
                     <span
@@ -185,14 +207,20 @@ const AddressBlockCard = ({
                                 'text-foreground font-medium tabular-nums'
                             }
                         >
-                            {selectedIds.length.toLocaleString()} selected
+                            {plural(
+                                { count: selectedIds.length },
+                                {
+                                    one: '# selected',
+                                    other: '# selected',
+                                }
+                            )}
                         </span>
                         {bulkActions}
                         <Button
                             variant={'ghost'}
                             onClick={() => onSelectedIdsChange([])}
                         >
-                            Clear
+                            <Trans>Clear</Trans>
                         </Button>
                     </span>
                 ) : (

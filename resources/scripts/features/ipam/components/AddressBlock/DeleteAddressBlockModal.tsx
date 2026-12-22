@@ -5,6 +5,7 @@ import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 
 import { Button } from '@/components/ui/Button'
@@ -25,6 +26,7 @@ interface Props {
 }
 
 const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
+    const { t } = useLingui()
     const {
         open,
         data: addressBlock,
@@ -48,7 +50,7 @@ const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                 }
             }, false)
 
-            toast.add({ title: 'Block deleted', type: 'success' })
+            toast.add({ title: t`Block deleted`, type: 'success' })
             close()
         } catch (e) {
             // A 403 carries the policy's reason, such as addresses still
@@ -58,28 +60,36 @@ const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     ? e.response.data.message
                     : undefined
             toast.add({
-                title: message || "Couldn't delete the block",
+                title: message || t`Couldn't delete the block`,
                 type: 'error',
             })
             throw e
         }
     })
 
+    const cidr = addressBlock && blockCidr(addressBlock)
+
     return (
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {addressBlock && blockCidr(addressBlock)}?
+                        <Trans>Delete {cidr}?</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Deleting this block also deletes its addresses. This
-                        can't be undone.
+                        <Trans>
+                            Deleting this block also deletes its addresses. This
+                            can't be undone.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         autoFocus
@@ -87,7 +97,7 @@ const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                         variant={'destructive'}
                         onClick={submit}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

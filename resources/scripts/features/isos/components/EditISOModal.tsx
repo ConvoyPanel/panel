@@ -1,6 +1,8 @@
 import { type ISO, isoQueries, updateISO } from '@/features/isos/api'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -28,12 +30,14 @@ const schema = z.object({
         .trim()
         .min(1)
         .max(191)
-        .endsWith('.iso', 'The file name must end in .iso'),
+        .endsWith('.iso', { error: () => t`The file name must end in .iso` }),
     url: z.string().trim(),
     sha256: z
         .string()
         .trim()
-        .regex(/^([a-f0-9]{64})?$/i, 'A SHA-256 is 64 hex characters.'),
+        .regex(/^([a-f0-9]{64})?$/i, {
+            error: () => t`A SHA-256 is 64 hex characters.`,
+        }),
 })
 
 type Values = z.infer<typeof schema>
@@ -75,10 +79,10 @@ const EditISOModal = ({ iso, onClose }: Props) => {
             })
             await queryClient.invalidateQueries({ queryKey: isoQueries.all() })
             onClose()
-            toast.add({ title: 'ISO updated', type: 'success' })
+            toast.add({ title: t`ISO updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: 'Couldn’t update the ISO.', type: 'error' })
+                toast.add({ title: t`Couldn’t update the ISO.`, type: 'error' })
             }
         }
     }
@@ -90,20 +94,20 @@ const EditISOModal = ({ iso, onClose }: Props) => {
         >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Edit ISO</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Edit ISO</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
-                                <InputForm name={'name'} label={'Name'} />
+                                <InputForm name={'name'} label={t`Name`} />
                                 <InputForm
                                     name={'fileName'}
-                                    label={'File name'}
+                                    label={t`File name`}
                                     className={'font-mono'}
-                                    description={
-                                        'Nodes keep the copy they have under this name. Change it when the file changes, so they fetch the new one.'
-                                    }
+                                    description={t`Nodes keep the copy they have under this name. Change it when the file changes, so they fetch the new one.`}
                                 />
                                 {!iso?.isHosted && (
                                     <InputForm
@@ -116,7 +120,7 @@ const EditISOModal = ({ iso, onClose }: Props) => {
                                     name={'sha256'}
                                     label={'SHA-256'}
                                     className={'font-mono'}
-                                    placeholder={'Not checked'}
+                                    placeholder={t`Not checked`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -124,12 +128,12 @@ const EditISOModal = ({ iso, onClose }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={!form.formState.isDirty}>
-                                Save
+                                <Trans>Save</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

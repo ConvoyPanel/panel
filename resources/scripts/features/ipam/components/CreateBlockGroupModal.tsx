@@ -7,6 +7,7 @@ import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -33,6 +34,7 @@ interface Props {
 }
 
 const CreateBlockGroupModal = ({ mutate }: Props) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
 
     const form = useForm({
@@ -61,11 +63,11 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
 
             afterClose(() => form.reset())
             setOpen(false)
-            toast.add({ title: 'Block group added', type: 'success' })
+            toast.add({ title: t`Block group added`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: "Couldn't add the block group",
+                    title: t`Couldn't add the block group`,
                     type: 'error',
                 })
             }
@@ -81,33 +83,32 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add block group
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Add block group</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Add block group
+                        <Trans>Add block group</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
-                                <InputForm name={'name'} label={'Name'} />
+                                <InputForm name={'name'} label={t`Name`} />
                                 <TextareaForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                                 <InputForm
                                     name={'nameservers'}
-                                    label={'Nameservers'}
+                                    label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}
-                                    description={
-                                        'For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.'
-                                    }
+                                    description={t`For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -115,11 +116,13 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Add block group</FormButton>
+                            <FormButton>
+                                <Trans>Add block group</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

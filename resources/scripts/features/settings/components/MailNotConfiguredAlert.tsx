@@ -1,6 +1,8 @@
 import { useMailSettings } from '@/features/settings/api.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -26,7 +28,7 @@ export const MailNotSetUpStatus = () => {
 
     return configured === false ? (
         <StatusDot tone={'warning'} strong>
-            Mail not set up
+            <Trans>Mail not set up</Trans>
         </StatusDot>
     ) : null
 }
@@ -40,9 +42,13 @@ export const MailNotSetUpFooter = () => {
 
     return configured === false ? (
         <CardFooter>
-            <span>Nothing is sent until mail is set up</span>
+            <span>
+                <Trans>Nothing is sent until mail is set up</Trans>
+            </span>
             <Button asChild variant={'outline'}>
-                <Link to={'/admin/settings/mail'}>Set up mail</Link>
+                <Link to={'/admin/settings/mail'}>
+                    <Trans>Set up mail</Trans>
+                </Link>
             </Button>
         </CardFooter>
     ) : null
@@ -50,7 +56,7 @@ export const MailNotSetUpFooter = () => {
 
 interface Props {
     /** What this screen loses without mail. One short sentence; the component supplies the rest. */
-    children: string
+    children: ReactNode
 }
 
 /**
@@ -71,14 +77,16 @@ const MailNotConfiguredAlert = ({ children }: Props) => {
     return (
         <Alert icon={<IconAlertTriangle />}>
             <AlertDescription>
-                Mail isn't set up. {children}{' '}
-                <Link
-                    to={'/admin/settings/mail'}
-                    className={'underline underline-offset-4'}
-                >
-                    Set up mail
-                </Link>
-                .
+                <Trans>
+                    Mail isn't set up. {children}{' '}
+                    <Link
+                        to={'/admin/settings/mail'}
+                        className={'underline underline-offset-4'}
+                    >
+                        Set up mail
+                    </Link>
+                    .
+                </Trans>
             </AlertDescription>
         </Alert>
     )

@@ -6,6 +6,7 @@ import {
     toCadencePayload,
 } from '@/features/backup-schedules/schema.ts'
 import BackupPolicyController from '@/wayfinder/actions/App/Http/Controllers/Admin/BackupPolicyController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -74,8 +75,8 @@ export const policySchema = z
         name: z
             .string()
             .trim()
-            .min(1, 'Required')
-            .max(40, 'Must be at most 40 characters'),
+            .min(1, { error: () => t`Required` })
+            .max(40, { error: () => t`Must be at most 40 characters` }),
         appliesToAllNodes: z.boolean(),
         nodeTags: z.array(z.string()),
         ...cadenceShape,
@@ -91,11 +92,11 @@ export const policySchema = z
 
         const message =
             value.nodeTags.length === 0
-                ? 'Add at least one tag'
+                ? t`Add at least one tag`
                 : value.nodeTags.length > 32
-                  ? 'Use at most 32 tags'
+                  ? t`Use at most 32 tags`
                   : !value.nodeTags.every(tag => tagPattern.test(tag))
-                    ? 'Tags can only use lowercase letters, digits and hyphens'
+                    ? t`Tags can only use lowercase letters, digits and hyphens`
                     : null
 
         if (message) {

@@ -6,6 +6,7 @@ import {
     PaginatedNetworkInterfaces,
 } from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -33,6 +34,7 @@ const DetachNodeModal = ({
     open,
     onOpenChange,
 }: Props) => {
+    const { t } = useLingui()
     const { addressBlockGroupId } = Route.useParams()
 
     const [state, submit] = useAsyncFunction(async () => {
@@ -54,38 +56,47 @@ const DetachNodeModal = ({
                     ),
                 }
             }, false)
-            toast.add({ title: 'Bridge detached', type: 'success' })
+            toast.add({ title: t`Bridge detached`, type: 'success' })
             onOpenChange(false)
         } catch (e) {
-            toast.add({ title: "Couldn't detach the bridge", type: 'error' })
+            toast.add({ title: t`Couldn't detach the bridge`, type: 'error' })
             throw e
         }
     })
+
+    const bridge = networkInterface?.name
+    const node = networkInterface?.node?.displayName
 
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Detach {networkInterface?.name ?? 'bridge'}
-                        {networkInterface?.node && (
-                            <>
-                                {' '}
-                                on{' '}
-                                <bdi>{networkInterface.node.displayName}</bdi>
-                            </>
+                        {!bridge ? (
+                            <Trans>Detach bridge?</Trans>
+                        ) : node ? (
+                            <Trans>
+                                Detach {bridge} on <bdi>{node}</bdi>?
+                            </Trans>
+                        ) : (
+                            <Trans>Detach {bridge}?</Trans>
                         )}
-                        ?
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Servers on this bridge stop getting new addresses from
-                        this pool. Addresses already assigned stay assigned. The
-                        node's other bridges keep the pool.
+                        <Trans>
+                            Servers on this bridge stop getting new addresses
+                            from this pool. Addresses already assigned stay
+                            assigned. The node's other bridges keep the pool.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant='ghost'>Cancel</Button>}
+                        render={
+                            <Button variant='ghost'>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         autoFocus
@@ -93,7 +104,7 @@ const DetachNodeModal = ({
                         variant='destructive'
                         onClick={submit}
                     >
-                        Detach
+                        <Trans>Detach</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

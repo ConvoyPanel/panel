@@ -1,5 +1,6 @@
 import {
     addressCapacity,
+    addressCapacityMeterLabel,
     addressCapacityReason,
 } from '@/features/ipam/capacity.ts'
 import {
@@ -8,6 +9,8 @@ import {
 } from '@/features/ipam/components/AddressStateLabel.tsx'
 import { AddressCapacity } from '@/types/address-capacity.ts'
 import { cn } from '@/utils'
+import { i18n } from '@lingui/core'
+import { Trans } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { SegmentedProgressBar } from '@/components/ui/Progress'
@@ -47,20 +50,22 @@ const AddressSpaceSummary = ({ capacity, tiles, columns }: Props) => {
                         'flex items-baseline justify-between gap-3 tabular-nums'
                     }
                 >
-                    <span className={'text-muted-foreground'}>In use</span>
+                    <span className={'text-muted-foreground'}>
+                        <Trans>In use</Trans>
+                    </span>
                     {view.known ? (
                         <span>
                             <span className={'text-foreground font-medium'}>
-                                {view.inUse.toLocaleString()}
+                                {i18n.number(view.inUse)}
                             </span>{' '}
                             <span className={'text-hint text-muted-foreground'}>
-                                / {(view.usable ?? 0).toLocaleString()}
+                                / {i18n.number(view.usable ?? 0)}
                             </span>
                         </span>
                     ) : (
                         <span className={'text-hint text-muted-foreground'}>
                             {view.isSparse
-                                ? `${view.inUse.toLocaleString()} · ${addressCapacityReason(view)}`
+                                ? `${i18n.number(view.inUse)} · ${addressCapacityReason(view)}`
                                 : addressCapacityReason(view)}
                         </span>
                     )}
@@ -68,7 +73,7 @@ const AddressSpaceSummary = ({ capacity, tiles, columns }: Props) => {
                 {view.known ? (
                     <SegmentedProgressBar
                         segments={view.segments}
-                        aria-label={`${view.percent!.toFixed(0)}% of usable addresses are in use`}
+                        aria-label={addressCapacityMeterLabel(view)}
                     />
                 ) : (
                     // No ratio, no fill: an empty track would claim "nothing in use".
@@ -84,12 +89,12 @@ const AddressSpaceSummary = ({ capacity, tiles, columns }: Props) => {
                     wide[columns]
                 )}
             >
-                {tiles.map(tile => (
+                {tiles.map((tile, index) => (
                     // The hairline is drawn outside each tile, up and to the
                     // left, so the grid's clipping drops it on the outer edges
                     // and only the lines between tiles remain.
                     <div
-                        key={tile.label}
+                        key={index}
                         className={
                             'flex min-w-0 flex-col gap-0.5 px-4 py-3 shadow-[-1px_0_0_var(--hairline),0_-1px_0_var(--hairline)]'
                         }

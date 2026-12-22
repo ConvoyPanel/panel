@@ -1,4 +1,5 @@
 import FirewallPolicyController from '@/wayfinder/actions/App/Http/Controllers/Admin/FirewallPolicyController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -79,10 +80,22 @@ const tagPattern = /^[a-z0-9][a-z0-9-]{0,62}$/
 export const policyRuleSchema = z.object({
     direction: z.enum(['in', 'out']),
     action: z.enum(['ACCEPT', 'DROP', 'REJECT']),
-    protocol: z.string().trim().max(32, 'Must be at most 32 characters'),
-    port: z.string().trim().max(512, 'Must be at most 512 characters'),
-    address: z.string().trim().max(512, 'Must be at most 512 characters'),
-    comment: z.string().trim().max(255, 'Must be at most 255 characters'),
+    protocol: z
+        .string()
+        .trim()
+        .max(32, { error: () => t`Must be at most 32 characters` }),
+    port: z
+        .string()
+        .trim()
+        .max(512, { error: () => t`Must be at most 512 characters` }),
+    address: z
+        .string()
+        .trim()
+        .max(512, { error: () => t`Must be at most 512 characters` }),
+    comment: z
+        .string()
+        .trim()
+        .max(255, { error: () => t`Must be at most 255 characters` }),
 })
 
 export type PolicyRuleForm = z.input<typeof policyRuleSchema>
@@ -92,19 +105,19 @@ export const firewallPolicySchema = z
         name: z
             .string()
             .trim()
-            .min(1, 'Required')
-            .max(40, 'Must be at most 40 characters'),
+            .min(1, { error: () => t`Required` })
+            .max(40, { error: () => t`Must be at most 40 characters` }),
         appliesToAllNodes: z.boolean(),
         nodeTags: z.array(z.string()),
         rules: z
             .array(policyRuleSchema)
-            .min(1, 'Add at least one rule')
-            .max(50, 'Use at most 50 rules'),
+            .min(1, { error: () => t`Add at least one rule` })
+            .max(50, { error: () => t`Use at most 50 rules` }),
         clientsCanDisable: z.boolean(),
         clientNote: z
             .string()
             .trim()
-            .max(255, 'Must be at most 255 characters'),
+            .max(255, { error: () => t`Must be at most 255 characters` }),
         exemptServers: z.array(
             z.object({
                 uuid: z.string(),
@@ -118,11 +131,11 @@ export const firewallPolicySchema = z
 
         const message =
             value.nodeTags.length === 0
-                ? 'Add at least one tag'
+                ? t`Add at least one tag`
                 : value.nodeTags.length > 32
-                  ? 'Use at most 32 tags'
+                  ? t`Use at most 32 tags`
                   : !value.nodeTags.every(tag => tagPattern.test(tag))
-                    ? 'Tags can only use lowercase letters, digits and hyphens'
+                    ? t`Tags can only use lowercase letters, digits and hyphens`
                     : null
 
         if (message) {
@@ -214,7 +227,7 @@ export const describePolicyRule = (rule: FirewallPolicyRule): string => {
 
     if (protocol && ports) return `${protocol} ${ports}`
     if (protocol) return protocol
-    if (ports) return `port ${ports}`
+    if (ports) return t`port ${ports}`
 
-    return 'any'
+    return t`any`
 }

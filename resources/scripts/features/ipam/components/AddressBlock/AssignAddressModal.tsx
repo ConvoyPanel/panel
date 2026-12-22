@@ -9,6 +9,8 @@ import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -40,8 +42,8 @@ import { toast } from '@/components/ui/Toast'
 const CHOICES = 50
 
 const schema = z.object({
-    addressId: z.string().min(1, 'Required'),
-    serverId: z.string().min(1, 'Required'),
+    addressId: z.string().min(1, { error: () => t`Required` }),
+    serverId: z.string().min(1, { error: () => t`Required` }),
 })
 
 interface Props {
@@ -116,11 +118,11 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
             ])
 
             setOpen(false)
-            toast.add({ title: 'Address assigned', type: 'success' })
+            toast.add({ title: t`Address assigned`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: "Couldn't assign the address",
+                    title: t`Couldn't assign the address`,
                     type: 'error',
                 })
             }
@@ -139,11 +141,17 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                 !next && form.reset({ addressId: '', serverId: '' })
             }
         >
-            <ResponsiveDialogTrigger render={<Button>Assign address</Button>} />
+            <ResponsiveDialogTrigger
+                render={
+                    <Button>
+                        <Trans>Assign address</Trans>
+                    </Button>
+                }
+            />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Assign address
+                        <Trans>Assign address</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -151,10 +159,14 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                         <ResponsiveDialogBody>
                             {!isLoading && !next ? (
                                 <Alert variant={'warning'}>
-                                    <AlertTitle>No free addresses</AlertTitle>
+                                    <AlertTitle>
+                                        <Trans>No free addresses</Trans>
+                                    </AlertTitle>
                                     <AlertDescription>
-                                        Release a reserved address or generate
-                                        more.
+                                        <Trans>
+                                            Release a reserved address or
+                                            generate more.
+                                        </Trans>
                                     </AlertDescription>
                                 </Alert>
                             ) : (
@@ -166,7 +178,7 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                                     />
                                     <SelectForm
                                         name={'addressId'}
-                                        label={'Address'}
+                                        label={t`Address`}
                                         disabled={isLoading}
                                         items={choices.map(address => ({
                                             value: String(address.id),
@@ -180,12 +192,12 @@ const AssignAddressModal = ({ block, mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={!next}>
-                                Assign address
+                                <Trans>Assign address</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

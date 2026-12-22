@@ -6,6 +6,7 @@ import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -36,6 +37,7 @@ interface Props {
 }
 
 const EditAddressModal = ({ mutate }: Props) => {
+    const { t } = useLingui()
     const { addressBlockGroupId, addressBlockId } = useParams({
         strict: false,
     }) as { addressBlockGroupId: string; addressBlockId: string }
@@ -83,20 +85,22 @@ const EditAddressModal = ({ mutate }: Props) => {
             }, false)
 
             close()
-            toast.add({ title: 'Address updated', type: 'success' })
+            toast.add({ title: t`Address updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't save changes", type: 'error' })
+                toast.add({ title: t`Couldn't save changes`, type: 'error' })
             }
         }
     }
+
+    const ip = address?.ip
 
     return (
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Edit {address?.ip}
+                        <Trans>Edit {ip}</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -121,7 +125,7 @@ const EditAddressModal = ({ mutate }: Props) => {
                                             })
                                         }
                                     >
-                                        Clear server
+                                        <Trans>Clear server</Trans>
                                     </Button>
                                 )
                             }
@@ -129,11 +133,13 @@ const EditAddressModal = ({ mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save</FormButton>
+                            <FormButton>
+                                <Trans>Save</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -5,6 +5,8 @@ import {
 import ScheduleMark from '@/features/backup-schedules/components/ScheduleMark.tsx'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconChevronRight, IconHexagon, IconLock } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -28,8 +30,6 @@ import {
     updatePolicy,
 } from '../api.ts'
 
-const servers = (n: number) => `${n} ${n === 1 ? 'server' : 'servers'}`
-
 /** All nodes, or the first two tags and how many more. */
 const AppliesTo = ({ policy }: { policy: BackupPolicy }) => {
     if (policy.appliesToAllNodes) {
@@ -40,7 +40,7 @@ const AppliesTo = ({ policy }: { policy: BackupPolicy }) => {
                     stroke={1.75}
                     aria-hidden
                 />
-                All nodes
+                <Trans>All nodes</Trans>
             </span>
         )
     }
@@ -69,15 +69,23 @@ const ClientsCan = ({ policy }: { policy: BackupPolicy }) => {
         return (
             <span className='text-faint flex items-center gap-1.5 whitespace-nowrap'>
                 <IconLock className='size-3.5' stroke={2} aria-hidden />
-                Nothing
+                <Trans>Nothing</Trans>
             </span>
         )
     }
 
     return (
         <span className='flex gap-1'>
-            {policy.clientsCanChange && <Tag>Change</Tag>}
-            {policy.clientsCanDisable && <Tag>Turn off</Tag>}
+            {policy.clientsCanChange && (
+                <Tag>
+                    <Trans>Change</Trans>
+                </Tag>
+            )}
+            {policy.clientsCanDisable && (
+                <Tag>
+                    <Trans>Turn off</Trans>
+                </Tag>
+            )}
         </span>
     )
 }
@@ -90,7 +98,11 @@ const LastRun = ({ policy }: { policy: BackupPolicy }) => {
     const run = policy.lastRun
 
     if (!run) {
-        return <span className='text-faint whitespace-nowrap'>Not run yet</span>
+        return (
+            <span className='text-faint whitespace-nowrap'>
+                <Trans>Not run yet</Trans>
+            </span>
+        )
     }
 
     const when = formatRunTime(run.ranAt)
@@ -98,17 +110,22 @@ const LastRun = ({ policy }: { policy: BackupPolicy }) => {
     if (run.total === 0) {
         return (
             <span className='text-faint whitespace-nowrap' title={when}>
-                No servers
+                <Trans>No servers</Trans>
             </span>
         )
     }
 
+    const { failed, total } = run
+    const finished = total - run.running
     const [tone, label]: [StatusTone, string] =
-        run.failed > 0
-            ? ['danger', `${run.failed} of ${run.total} failed`]
+        failed > 0
+            ? ['danger', t`${failed} of ${total} failed`]
             : run.running > 0
-              ? ['info', `${run.total - run.running} of ${run.total} done`]
-              : ['success', servers(run.total)]
+              ? ['info', t`${finished} of ${total} done`]
+              : [
+                    'success',
+                    plural(total, { one: '# server', other: '# servers' }),
+                ]
 
     return (
         <StatusDot
@@ -146,8 +163,8 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         } catch {
             toast.add({
                 title: isEnabled
-                    ? 'Couldn’t resume the policy.'
-                    : 'Couldn’t pause the policy.',
+                    ? t`Couldn’t resume the policy.`
+                    : t`Couldn’t pause the policy.`,
                 type: 'error',
             })
         } finally {
@@ -156,10 +173,17 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     }
 
     const remove = async (policy: BackupPolicy) => {
+        const name = isolate(policy.name)
         const confirmed = await confirm({
-            title: `Delete ${isolate(policy.name)}?`,
-            description: `It stops backing up ${servers(policy.serverCount)}. Backups it already made stay until they are deleted.`,
-            confirmText: 'Delete policy',
+            title: t`Delete ${name}?`,
+            description: plural(
+                { count: policy.serverCount },
+                {
+                    one: 'It stops backing up # server. Backups it already made stay until they are deleted.',
+                    other: 'It stops backing up # servers. Backups it already made stay until they are deleted.',
+                }
+            ),
+            confirmText: t`Delete policy`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -168,16 +192,28 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         try {
             await deletePolicy(policy.uuid)
             await refreshPolicies()
-            toast.add({ title: 'Policy deleted', type: 'success' })
+            toast.add({ title: t`Policy deleted`, type: 'success' })
         } catch {
-            toast.add({ title: 'Couldn’t delete the policy.', type: 'error' })
+            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
         }
+    }
+
+    const switchLabel = (policy: BackupPolicy) => {
+        const name = isolate(policy.name)
+
+        return policy.isEnabled ? t`Pause ${name}` : t`Resume ${name}`
+    }
+
+    const openLabel = (policy: BackupPolicy) => {
+        const name = isolate(policy.name)
+
+        return t`Open ${name} in Policies`
     }
 
     const columns: CardTableColumn<BackupPolicy>[] = [
         {
             key: 'name',
-            header: 'Name',
+            header: t`Name`,
             fill: true,
             className: 'max-w-0 min-w-40',
             cell: policy => (
@@ -201,7 +237,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'runs',
-            header: 'Runs',
+            header: t`Runs`,
             className: 'whitespace-nowrap tabular-nums',
             cell: policy => (
                 <span className={cn(!policy.isEnabled && 'text-faint')}>
@@ -211,24 +247,24 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'keeps',
-            header: 'Keeps',
+            header: t`Keeps`,
             align: 'right',
             className: 'tabular-nums',
             cell: policy => policy.keep,
         },
         {
             key: 'applies',
-            header: 'Applies to',
+            header: t`Applies to`,
             cell: policy => <AppliesTo policy={policy} />,
         },
         {
             key: 'clients',
-            header: 'Clients can',
+            header: t`Clients can`,
             cell: policy => <ClientsCan policy={policy} />,
         },
         {
             key: 'last',
-            header: 'Last run',
+            header: t`Last run`,
             cell: policy => <LastRun policy={policy} />,
         },
         {
@@ -239,7 +275,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                         checked={policy.isEnabled}
                         disabled={pending === policy.uuid}
                         onCheckedChange={checked => toggle(policy, checked)}
-                        aria-label={`${policy.isEnabled ? 'Pause' : 'Resume'} ${policy.name}`}
+                        aria-label={switchLabel(policy)}
                         className='align-middle'
                     />
                 ),
@@ -251,7 +287,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                 readOnly?.(policy) ? (
                     <Link
                         to='/admin/policies/backups'
-                        aria-label={`Open ${policy.name} in Policies`}
+                        aria-label={openLabel(policy)}
                         className='text-faint hover:text-foreground hover:bg-hover -mr-2 ml-auto grid size-7 place-items-center rounded-[7px]'
                     >
                         <IconChevronRight className='size-[15px]' stroke={2} />
@@ -259,14 +295,14 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                 ) : (
                     <Actions>
                         <DropdownMenuItem onClick={() => onEdit(policy)}>
-                            Edit
+                            <Trans>Edit</Trans>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant='destructive'
                             onClick={() => remove(policy)}
                         >
-                            Delete
+                            <Trans>Delete</Trans>
                         </DropdownMenuItem>
                     </Actions>
                 ),
@@ -275,7 +311,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
 
     return (
         <CardTable
-            caption='Backup policies'
+            caption={t`Backup policies`}
             rows={policies}
             rowKey={policy => policy.uuid}
             columns={columns}

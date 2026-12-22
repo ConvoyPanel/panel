@@ -9,6 +9,7 @@ import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { formatNameservers } from '@/utils/nameservers.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -33,6 +34,7 @@ interface Props {
 }
 
 const EditBlockGroupModal = ({ mutate }: Props) => {
+    const { t } = useLingui()
     const {
         open,
         data: blockGroup,
@@ -82,10 +84,10 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
             }, false)
 
             close()
-            toast.add({ title: 'Block group updated', type: 'success' })
+            toast.add({ title: t`Block group updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't save changes", type: 'error' })
+                toast.add({ title: t`Couldn't save changes`, type: 'error' })
             }
         }
     }
@@ -95,26 +97,24 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Edit block group
+                        <Trans>Edit block group</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
-                                <InputForm name={'name'} label={'Name'} />
+                                <InputForm name={'name'} label={t`Name`} />
                                 <TextareaForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                                 <InputForm
                                     name={'nameservers'}
-                                    label={'Nameservers'}
+                                    label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}
-                                    description={
-                                        'For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.'
-                                    }
+                                    description={t`For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -122,11 +122,13 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save</FormButton>
+                            <FormButton>
+                                <Trans>Save</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -8,8 +8,10 @@ import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-mo
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -36,6 +38,7 @@ interface Props {
 }
 
 const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
+    const { t } = useLingui()
     const {
         open,
         data: addressBlock,
@@ -63,7 +66,7 @@ const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             await moveAddressBlock(addressBlockGroupId, addressBlock.id, data)
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't move the block", type: 'error' })
+                toast.add({ title: t`Couldn't move the block`, type: 'error' })
             }
 
             return
@@ -83,23 +86,28 @@ const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         const target = choices.find(
             pool => String(pool.id) === data.addressBlockGroupId
         )
+        const pool = target && isolate(target.name)
         toast.add({
-            title: target ? `Block moved to ${target.name}` : 'Block moved',
+            title: pool ? t`Block moved to ${pool}` : t`Block moved`,
             type: 'success',
         })
         close()
     }
+
+    const cidr = addressBlock && blockCidr(addressBlock)
 
     return (
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Move {addressBlock && blockCidr(addressBlock)}
+                        <Trans>Move {cidr}</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Its addresses move with it and stay assigned to their
-                        servers.
+                        <Trans>
+                            Its addresses move with it and stay assigned to
+                            their servers.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -108,11 +116,11 @@ const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                             <FieldGroup>
                                 <SelectForm
                                     name={'addressBlockGroupId'}
-                                    label={'Pool'}
+                                    label={t`Pool`}
                                     placeholder={
                                         !isLoading && choices.length === 0
-                                            ? 'No other pools'
-                                            : 'Select a pool'
+                                            ? t`No other pools`
+                                            : t`Select a pool`
                                     }
                                     disabled={isLoading || choices.length === 0}
                                     items={choices.map(pool => ({
@@ -126,11 +134,13 @@ const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Move</FormButton>
+                            <FormButton>
+                                <Trans>Move</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

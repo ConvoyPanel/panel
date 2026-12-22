@@ -9,6 +9,8 @@ import {
 import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 import { useEffect, useRef } from 'react'
 import { type Resolver, useForm, useWatch } from 'react-hook-form'
@@ -76,11 +78,21 @@ const toForm = (policy: BackupPolicy): PolicyForm => ({
 
 /** How many nodes carry every tag, from the node list. */
 const describeMatches = (count: number, tags: number) => {
-    const these = tags === 1 ? 'this tag' : 'all of these tags'
+    if (tags === 1) {
+        return count === 0
+            ? t`No node has this tag`
+            : plural(count, {
+                  one: '# node has this tag',
+                  other: '# nodes have this tag',
+              })
+    }
 
-    if (count === 0) return `No node has ${these}`
-
-    return `${count} ${count === 1 ? 'node has' : 'nodes have'} ${these}`
+    return count === 0
+        ? t`No node has all of these tags`
+        : plural(count, {
+              one: '# node has all of these tags',
+              other: '# nodes have all of these tags',
+          })
 }
 
 const TagsField = () => {
@@ -117,7 +129,9 @@ const AppliesTo = () => {
                 name='appliesToAllNodes'
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Applies to</FormLabel>
+                        <FormLabel>
+                            <Trans>Applies to</Trans>
+                        </FormLabel>
                         <FormControl>
                             <SegmentedControl
                                 size='lg'
@@ -125,20 +139,20 @@ const AppliesTo = () => {
                                 onValueChange={value =>
                                     field.onChange(value === 'all')
                                 }
-                                aria-label='Applies to'
+                                aria-label={t`Applies to`}
                                 className='flex w-full'
                             >
                                 <SegmentedControlItem
                                     value='all'
                                     className='flex-1'
                                 >
-                                    All nodes
+                                    <Trans>All nodes</Trans>
                                 </SegmentedControlItem>
                                 <SegmentedControlItem
                                     value='tagged'
                                     className='flex-1'
                                 >
-                                    Tagged nodes
+                                    <Trans>Tagged nodes</Trans>
                                 </SegmentedControlItem>
                             </SegmentedControl>
                         </FormControl>
@@ -189,7 +203,7 @@ const PolicyDialog = ({ target, close }: Props) => {
             await refreshPolicies()
             close()
             toast.add({
-                title: policy ? 'Policy saved' : 'Policy created',
+                title: policy ? t`Policy saved` : t`Policy created`,
                 type: 'success',
             })
         } catch (e) {
@@ -199,8 +213,8 @@ const PolicyDialog = ({ target, close }: Props) => {
                         e instanceof AxiosError && e.response?.data?.message
                             ? e.response.data.message
                             : policy
-                              ? 'Couldn’t save the policy.'
-                              : 'Couldn’t create the policy.',
+                              ? t`Couldn’t save the policy.`
+                              : t`Couldn’t create the policy.`,
                     type: 'error',
                 })
             }
@@ -215,7 +229,7 @@ const PolicyDialog = ({ target, close }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {policy ? 'Edit policy' : 'New policy'}
+                        {policy ? t`Edit policy` : t`New policy`}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -223,7 +237,7 @@ const PolicyDialog = ({ target, close }: Props) => {
                         <ResponsiveDialogBody className='space-y-4'>
                             <InputForm
                                 name='name'
-                                label='Name'
+                                label={t`Name`}
                                 autoComplete='off'
                                 data-1p-ignore
                                 data-lpignore='true'
@@ -234,16 +248,16 @@ const PolicyDialog = ({ target, close }: Props) => {
                             <CadenceFields />
                             <div className='flex flex-col gap-1.5'>
                                 <span className='text-hint text-foreground font-medium'>
-                                    Clients can
+                                    <Trans>Clients can</Trans>
                                 </span>
                                 <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4'>
                                     <CheckboxForm
                                         name='clientsCanChange'
-                                        label='Change the schedule'
+                                        label={t`Change the schedule`}
                                     />
                                     <CheckboxForm
                                         name='clientsCanDisable'
-                                        label='Turn it off'
+                                        label={t`Turn it off`}
                                     />
                                 </div>
                             </div>
@@ -253,12 +267,12 @@ const PolicyDialog = ({ target, close }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant='ghost' type='button'>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {policy ? 'Save' : 'Create policy'}
+                                {policy ? t`Save` : t`Create policy`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

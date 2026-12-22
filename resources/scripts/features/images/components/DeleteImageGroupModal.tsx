@@ -3,6 +3,7 @@ import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-m
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup } from '@/types/image.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/Button'
@@ -18,6 +19,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const DeleteImageGroupModal = () => {
+    const { t } = useLingui()
     const mutate = useQueryMutator<ImageGroup[]>(
         imageGroupQueries.list({}).queryKey
     )
@@ -38,13 +40,13 @@ const DeleteImageGroupModal = () => {
             }, false)
             close()
             toast.add({
-                title: 'Image group deleted',
+                title: t`Image group deleted`,
                 type: 'success',
             })
         },
         onError: () => {
             toast.add({
-                title: 'Couldn’t delete the image group.',
+                title: t`Couldn’t delete the image group.`,
                 type: 'error',
             })
         },
@@ -55,17 +57,23 @@ const DeleteImageGroupModal = () => {
         trigger(modalData.uuid)
     }
 
+    const name = modalData?.name
+
     return (
         <ResponsiveDialog open={isOpen} onOpenChange={() => close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete <bdi>{modalData?.name}</bdi>?
+                        <Trans>
+                            Delete <bdi>{name}</bdi>?
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Deleting this image group also deletes its images and
-                        their versions. Servers already built from them keep
-                        running. This can’t be undone.
+                        <Trans>
+                            Deleting this image group also deletes its images
+                            and their versions. Servers already built from them
+                            keep running. This can’t be undone.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter className={'mt-4'}>
@@ -76,7 +84,7 @@ const DeleteImageGroupModal = () => {
                                 type={'button'}
                                 disabled={isMutating}
                             >
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
@@ -85,7 +93,7 @@ const DeleteImageGroupModal = () => {
                         loading={isMutating}
                         variant={'destructive'}
                     >
-                        Delete image group
+                        <Trans>Delete image group</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>
