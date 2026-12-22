@@ -35,7 +35,7 @@ class StoreApiKeyRequest extends FormRequest
      */
     public function abilities(): array
     {
-        /** @var list<string> $abilities */
+        /** @var array<array-key, string> $abilities */
         $abilities = $this->validated('abilities', ['*']);
 
         return array_values($abilities);

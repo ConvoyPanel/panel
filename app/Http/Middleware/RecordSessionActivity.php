@@ -35,10 +35,17 @@ class RecordSessionActivity
         // skipping those would leave a session that nobody can see or revoke.
         if (
             ! $user instanceof User
-            || $user->currentAccessToken() !== null
             || ! $request->hasSession()
             || $request->attributes->getBoolean(StatelessTokenRequests::ATTRIBUTE)
         ) {
+            return $response;
+        }
+
+        // Sanctum annotates this as never null, which a session request is.
+        /** @var mixed $token */
+        $token = $user->currentAccessToken();
+
+        if ($token !== null) {
             return $response;
         }
 
