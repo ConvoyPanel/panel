@@ -5,11 +5,15 @@ namespace App\Actions\Server;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Deployment;
+use App\Models\Server;
 use App\Services\Provisioners\ProvisioningService;
+use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Log;
+use IPLib\Address\AddressInterface;
 
 class RebuildServerAction
 {
@@ -19,11 +23,12 @@ class RebuildServerAction
         private readonly BuildServerAction $buildServerAction,
         private readonly DeleteServerAction $deleteServerAction,
         private readonly ProvisioningService $provisioning,
+        private readonly ProxmoxConfigClient $configClient,
     ) {}
 
     /**
      * @param  array<string, string|null>  $provisionerFields  by field key
-     * @param  ?string  $sshKeys  Newline-separated public keys.
+     * @param  ?string  $sshKeys  Newline-separated public keys. Null keeps the ones the server has.
      *
      * @throws RequestException
      * @throws ConnectionException
@@ -39,10 +44,20 @@ class RebuildServerAction
         // rather than when the timeout gives up on them.
         $this->provisioning->cancelOpenRuns($deployment->server, except: $deployment);
 
+        // The new guest is made from the image, so what the owner set on this one has to be read
+        // before it goes.
+        $kept = $this->keptSettings($deployment->server);
+
         $jobs = Arr::flatten([
             $this->onStart($deployment),
             $this->deleteServerAction->getJobs($deployment),
-            $this->buildServerAction->getJobs($deployment, $accountPassword, $provisionerFields, $sshKeys),
+            $this->buildServerAction->getJobs(
+                $deployment,
+                $accountPassword,
+                $provisionerFields,
+                $sshKeys ?? $kept['sshKeys'],
+                $kept['nameservers'],
+            ),
             $this->onComplete($deployment),
         ]);
 
@@ -56,5 +71,34 @@ class RebuildServerAction
         Bus::chain($jobs)
             ->catch($this->onFail($deployment))
             ->dispatch();
+    }
+
+    /**
+     * The SSH keys and nameservers in the guest's cloud-init config, which only exist there.
+     *
+     * @return array{sshKeys: ?string, nameservers: list<string>}
+     */
+    private function keptSettings(Server $server): array
+    {
+        if (! $server->isReady()) {
+            return ['sshKeys' => null, 'nameservers' => []];
+        }
+
+        try {
+            $config = $this->configClient->setServer($server)->getConfig();
+        } catch (RequestException|ConnectionException $e) {
+            // The rebuild says what is wrong with the node or the guest better than this would.
+            Log::warning('Could not read the SSH keys and nameservers to keep through a rebuild.', [
+                'server_id' => $server->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return ['sshKeys' => null, 'nameservers' => []];
+        }
+
+        return [
+            'sshKeys' => $config->cloudinit->sshKeys,
+            'nameservers' => $config->nameservers->map(fn (AddressInterface $address) => (string) $address)->all(),
+        ];
     }
 }

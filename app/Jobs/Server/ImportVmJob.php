@@ -2,12 +2,14 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Server\GuestCreationFailedException;
 use App\Models\DeploymentStep;
 use App\Models\ImageVersion;
 use App\Models\Server;
 use App\Services\Images\ImageResidencyService;
-use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Servers\ServerBuildService;
 use App\Services\Servers\VmidAllocator;
 use App\Traits\Jobs\FailsWithStep;
@@ -24,7 +26,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
-use Throwable;
 
 use function now;
 
@@ -44,6 +45,11 @@ class ImportVmJob implements ShouldQueue
 
     /** How many VMIDs one run tries before leaving the rest to the job's retries. */
     private const VMID_ATTEMPTS = 3;
+
+    /** Errors in a row Proxmox gets to answer with before the build fails. */
+    public int $maxExceptions = 5;
+
+    public int $backoff = 10;
 
     public function retryUntil(): Carbon
     {
@@ -70,7 +76,7 @@ class ImportVmJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ServerBuildService $service, ImageResidencyService $residency, VmidAllocator $vmids): void
+    public function handle(ServerBuildService $service, ImageResidencyService $residency, VmidAllocator $vmids, ProxmoxTaskWatcher $tasks): void
     {
         $this->residency = $residency;
 
@@ -80,8 +86,18 @@ class ImportVmJob implements ShouldQueue
 
         $this->step->kickOnce(fn () => $this->create($service, $vmids, $server, $version));
 
+        $upid = $this->step->task_upid;
+        $task = filled($upid) ? $tasks->finished($server->node, $upid) : null;
+        $reason = $task === null ? null : $tasks->failureReason($task);
+
+        if ($reason !== null) {
+            $this->fail(new GuestCreationFailedException($reason));
+
+            return;
+        }
+
         try {
-            [$current, $total] = $service->getImportProgress($server->node, $this->step->task_upid);
+            [$current, $total] = $service->getImportProgress($server->node, $upid);
 
             // Proxmox's reported total is authoritative and stable across polls,
             // so adopt it and clamp current to it — letting the total grow made
@@ -97,20 +113,37 @@ class ImportVmJob implements ShouldQueue
             // failed read just means we poll again rather than fail the step.
         }
 
-        if ($service->isVmCreated($server)) {
-            $this->step->markCompleted();
-        } else {
+        if (! $service->isVmCreated($server)) {
             $this->release(now()->addMilliseconds(250));
+
+            return;
         }
+
+        // While a guest is being created its config holds nothing but the lock, so a create this
+        // job resumed could have been another guest's. The steps after this one rewrite the
+        // guest, so it has to be the server's.
+        if ($service->guestAtVmid($server) === VmidOwner::ANOTHER_GUEST) {
+            $this->step->update(['task_upid' => null]);
+            $this->release(now()->addSecond());
+
+            return;
+        }
+
+        $this->step->markCompleted();
     }
 
     /**
-     * Starts the create, moving the server to a new VMID when its own was
-     * taken in the minutes since it was handed out: by the Proxmox UI or
-     * another panel, which don't know about the panel's pick. Until this call
-     * succeeds nothing on Proxmox refers to the VMID, so it is safe to change.
+     * Starts the create, or finds the one already running.
      *
-     * @return string The create task's UPID.
+     * A create Proxmox accepted can be one the panel never heard back about: the request timed
+     * out, or the worker stopped before it recorded the task. Asking again then fails because
+     * the VMID exists, and the guest that has it is this server's own.
+     *
+     * When another guest has the VMID, the server moves to a new one. It can be taken in the
+     * minutes since it was handed out by the Proxmox UI or another panel, which don't know
+     * about the panel's pick, and until the create succeeds nothing on Proxmox refers to it.
+     *
+     * @return string The create task's UPID, or empty when the running one can't be found.
      *
      * @throws RequestException
      * @throws ConnectionException
@@ -121,7 +154,20 @@ class ImportVmJob implements ShouldQueue
             try {
                 return $service->build($server, $version, $this->residency->volids($server->node, $version));
             } catch (RequestException $exception) {
-                if ($attempt >= self::VMID_ATTEMPTS || ! $this->isTakenByAnotherGuest($exception, $server)) {
+                // Proxmox: "VM 105 already exists on node 'pve'" (or "CT 105 ...").
+                if (! preg_match('/\\b(?:VM|CT) \\d+ already exists\\b/', $exception->getMessage())) {
+                    throw $exception;
+                }
+
+                $owner = $service->guestAtVmid($server);
+
+                if ($owner === VmidOwner::THIS_SERVER) {
+                    Log::info('Resumed a server\'s create that was already running.', ['server' => $server->uuid]);
+
+                    return $service->findCreateTask($server);
+                }
+
+                if ($attempt >= self::VMID_ATTEMPTS || $owner !== VmidOwner::ANOTHER_GUEST) {
                     throw $exception;
                 }
 
@@ -135,33 +181,5 @@ class ImportVmJob implements ShouldQueue
                 ]);
             }
         }
-    }
-
-    /**
-     * Whether the create failed because some other guest has the VMID.
-     *
-     * Not when the guest there could be this server's own: a create Proxmox
-     * accepted but whose task the panel never recorded, because the worker
-     * stopped in between, leaves a guest that is still being created (locked
-     * `create`) or that has this server's name. Moving the server then would
-     * leave that guest behind with nothing to delete it. The job fails and is
-     * retried instead, as it was before the panel moved servers at all.
-     */
-    private function isTakenByAnotherGuest(RequestException $exception, Server $server): bool
-    {
-        // Proxmox: "VM 105 already exists on node 'pve'" (or "CT 105 ...").
-        if (! preg_match('/\\b(?:VM|CT) \\d+ already exists\\b/', $exception->getMessage())) {
-            return false;
-        }
-
-        try {
-            $guest = app(ProxmoxResourceClient::class)->setNode($server->node)->getGuest($server->vmid);
-        } catch (Throwable) {
-            return false;
-        }
-
-        return $guest !== null
-            && ($guest['lock'] ?? null) !== 'create'
-            && ($guest['name'] ?? null) !== $server->hostname;
     }
 }

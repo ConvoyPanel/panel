@@ -3,8 +3,10 @@
 namespace App\Jobs\Server;
 
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Image\ImageDownloadFailedException;
 use App\Models\DeploymentStep;
 use App\Services\Images\ImageResidencyService;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Servers\ServerBuildService;
 use App\Traits\Jobs\FailsWithStep;
 use Exception;
@@ -18,6 +20,7 @@ use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 use function now;
 
@@ -38,6 +41,20 @@ use function now;
 class FetchImageJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
+
+    /**
+     * Errors in a row the node gets to answer with before the build fails. Without a cap, one
+     * that refuses the download outright is asked again until {@see retryUntil()}.
+     */
+    public int $maxExceptions = 5;
+
+    public int $backoff = 10;
+
+    /**
+     * How long after a download succeeds its file may still be missing. The disks of an image
+     * download side by side, and only the system disk's task is watched.
+     */
+    private const SETTLE_SECONDS = 120;
 
     /**
      * A cold Windows image is ~10 GB; a slow link needs room for that without
@@ -62,7 +79,7 @@ class FetchImageJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ImageResidencyService $residency, ServerBuildService $build): void
+    public function handle(ImageResidencyService $residency, ServerBuildService $build, ProxmoxTaskWatcher $tasks): void
     {
         $deployment = $this->step->deployment;
         $node = $deployment->server->node;
@@ -81,6 +98,25 @@ class FetchImageJob implements ShouldQueue
         );
 
         if (filled($this->step->task_upid)) {
+            $task = $tasks->finished($node, $this->step->task_upid);
+
+            // The task is over and the image wasn't there a moment ago. Waiting won't bring it, so
+            // the build fails now, with Proxmox's reason, and can be retried. One that succeeded
+            // gets a few more looks first.
+            if ($task !== null) {
+                $reason = $tasks->failureReason($task);
+
+                if ($reason === null && $this->isSettling()) {
+                    $this->release(now()->addSeconds(2));
+
+                    return;
+                }
+
+                $this->fail(new ImageDownloadFailedException($reason));
+
+                return;
+            }
+
             try {
                 [$current, $total] = $build->getDownloadProgress($node, $this->step->task_upid);
 
@@ -96,5 +132,16 @@ class FetchImageJob implements ShouldQueue
         }
 
         $this->release(now()->addSeconds(2));
+    }
+
+    private function isSettling(): bool
+    {
+        $since = Cache::remember(
+            "deployment-step:{$this->step->id}:image-settling",
+            now()->addHours(3),
+            fn () => now()->getTimestamp(),
+        );
+
+        return now()->getTimestamp() - $since < self::SETTLE_SECONDS;
     }
 }
