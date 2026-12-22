@@ -2,8 +2,9 @@ import { deleteNode, nodeQueries } from '@/features/nodes/api.ts'
 import ForceDeleteNodeDialog from '@/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx'
 import type { Node } from '@/types/node.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
+import { getApiErrorMessage, isConflictError } from '@/utils/http.ts'
 import { useMutation } from '@tanstack/react-query'
+import type { AxiosError } from 'axios'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -43,6 +44,11 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
         onError: e =>
             toast.add({
                 title: getApiErrorMessage(e, "Couldn't delete the node"),
+                // A migration to or from the node, which the page doesn't show.
+                description: isConflictError(e)
+                    ? (e as AxiosError<{ message: string }>).response?.data
+                          .message
+                    : undefined,
                 type: 'error',
             }),
     })
