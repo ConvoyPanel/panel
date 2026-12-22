@@ -7,9 +7,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class NoUniqueVmidException extends BadRequestHttpException implements HasErrorCode
 {
-    public function __construct(string $message = 'There is no available VMID to use.')
+    public function __construct(?string $message = null)
     {
-        parent::__construct($message);
+        parent::__construct($message ?? __('There is no available VMID to use.'));
     }
 
     public function errorCode(): string

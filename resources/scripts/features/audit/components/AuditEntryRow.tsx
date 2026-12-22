@@ -1,5 +1,8 @@
 import type { AuditEntry } from '@/features/audit/api.ts'
 import { describeAuditEvent } from '@/features/audit/event-copy.ts'
+import { subjectTypeLabel } from '@/features/audit/value-labels.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react'
 import {
     IconKey,
     IconRobot,
@@ -55,8 +58,8 @@ const ActorMark = ({ actor }: { actor: AuditEntry['actor'] }) => {
 
 /** "4 minutes ago", "Yesterday", "5 days ago". The exact time is on hover. */
 const relativeTime = (date: Date): string => {
-    if (differenceInSeconds(new Date(), date) < 60) return 'Just now'
-    if (!isToday(date) && isYesterday(date)) return 'Yesterday'
+    if (differenceInSeconds(new Date(), date) < 60) return t`Just now`
+    if (!isToday(date) && isYesterday(date)) return t`Yesterday`
 
     return formatDistanceToNowStrict(date, { addSuffix: true })
 }
@@ -96,7 +99,7 @@ interface Props {
  * name with a direction override can't reverse the words beside it.
  */
 const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
-    const { verb, detail } = useMemo(
+    const { sentence, detail } = useMemo(
         () => describeAuditEvent(entry.event, entry.properties),
         [entry.event, entry.properties]
     )
@@ -112,8 +115,14 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
             entry.subject.label === entry.actor.label
         )
             ? (entry.subject.label ??
-              `${entry.subject.type} #${entry.subject.id}`)
+              `${subjectTypeLabel(entry.subject.type)} #${entry.subject.id}`)
             : null
+
+    const actor = (
+        <span className='text-foreground font-medium'>
+            <bdi>{entry.actor.label}</bdi>
+        </span>
+    )
 
     return (
         <div
@@ -123,10 +132,15 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
             <ActorMark actor={entry.actor} />
             <div className='flex min-w-0 flex-1 flex-col'>
                 <p className='flex min-w-0 flex-wrap items-center gap-x-1.5'>
-                    <span className='text-foreground font-medium'>
-                        <bdi>{entry.actor.label}</bdi>
+                    <span>
+                        {sentence ? (
+                            <Trans {...sentence} values={{ actor }} />
+                        ) : (
+                            <>
+                                {actor} {entry.event}
+                            </>
+                        )}
                     </span>
-                    <span>{verb}</span>
                     {detail && (
                         <Badge
                             variant='subtle'
@@ -179,8 +193,8 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                                     </TooltipTrigger>
                                     <TooltipContent>
                                         {entry.token.id === null
-                                            ? 'Revoked API token'
-                                            : 'API token'}
+                                            ? t`Revoked API token`
+                                            : t`API token`}
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>

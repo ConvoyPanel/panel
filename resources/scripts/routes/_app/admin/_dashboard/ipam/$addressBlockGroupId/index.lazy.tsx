@@ -7,6 +7,7 @@ import IdentityLine from '@/features/ipam/components/IdentityLine.tsx'
 import NatPoolOwner from '@/features/ipam/components/NatPoolOwner.tsx'
 import useBlockGroupModalStore from '@/features/ipam/hooks/use-block-group-modal-store.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Button } from '@/components/ui/Button'
@@ -47,7 +48,7 @@ const GroupBlocks = () => {
                             variant={'outline'}
                             onClick={() => openModal('edit', group)}
                         >
-                            Edit
+                            <Trans>Edit</Trans>
                         </Button>
                     )
                 }
@@ -56,11 +57,11 @@ const GroupBlocks = () => {
             <Tabs defaultValue={'addressBlocks'}>
                 <TabsList>
                     <TabsTrigger value={'addressBlocks'}>
-                        Blocks
+                        <Trans>Blocks</Trans>
                         <TabCount value={group?.addressBlocksCount} />
                     </TabsTrigger>
                     <TabsTrigger value={'attachedNodes'}>
-                        Nodes
+                        <Trans>Nodes</Trans>
                         <TabCount value={group?.nodesCount} />
                     </TabsTrigger>
                 </TabsList>

@@ -10,6 +10,7 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -24,6 +25,7 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const AnchorSettingsPage = () => {
+    const { t } = useLingui()
     const { data: settings, isLoading } = useAnchorSettings()
     const { data: relays } = useRelays({ perPage: 100 })
     const mutateSettings = useQueryMutator(anchorSettingsQuery().queryKey)
@@ -49,7 +51,7 @@ const AnchorSettingsPage = () => {
         mutationFn: updateAnchorSettings,
         onSuccess: async updated => {
             await mutateSettings(() => updated)
-            toast.add({ title: 'Anchor settings updated', type: 'success' })
+            toast.add({ title: t`Anchor settings updated`, type: 'success' })
         },
     })
 
@@ -59,7 +61,7 @@ const AnchorSettingsPage = () => {
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: "Couldn't update Anchor settings",
+                    title: t`Couldn't update Anchor settings`,
                     type: 'error',
                 })
             }
@@ -68,7 +70,9 @@ const AnchorSettingsPage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Anchor</Heading>
+            <Heading>
+                <Trans>Anchor</Trans>
+            </Heading>
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
@@ -79,29 +83,27 @@ const AnchorSettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>Connection</CardTitle>
+                                <CardTitle>
+                                    <Trans>Connection</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <InputForm
                                     name={'panelUrl'}
-                                    label={'Panel URL'}
+                                    label={t`Panel URL`}
                                     placeholder={'https://panel.example.com'}
-                                    description={
-                                        "Leave blank to use the panel's own address."
-                                    }
+                                    description={t`Leave blank to use the panel's own address.`}
                                 />
                             </CardContent>
                             <CardContent>
                                 <SelectForm
                                     name={'defaultRelayId'}
-                                    label={'Default relay'}
-                                    description={
-                                        'Consoles for nodes without a relay of their own go through this one.'
-                                    }
+                                    label={t`Default relay`}
+                                    description={t`Consoles for nodes without a relay of their own go through this one.`}
                                     items={[
                                         {
                                             value: 'none',
-                                            label: 'None (browsers connect to the agent)',
+                                            label: t`None (browsers connect to the agent)`,
                                         },
                                         ...(relays?.items ?? []).map(relay => ({
                                             value: String(relay.id),
@@ -113,7 +115,9 @@ const AnchorSettingsPage = () => {
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </div>
                     </form>
                 </Form>

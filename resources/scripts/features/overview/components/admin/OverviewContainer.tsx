@@ -1,4 +1,5 @@
 import { overviewQueries } from '@/features/overview/api'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
@@ -44,13 +45,16 @@ const Dashboard = ({ data }: { data: OverviewData }) => (
 )
 
 const OverviewContainer = () => {
+    const { t } = useLingui()
     const { data, isPending, isError, refetch } = useQuery(
         overviewQueries.metrics()
     )
 
     return (
         <>
-            <Heading>Dashboard</Heading>
+            <Heading>
+                <Trans>Dashboard</Trans>
+            </Heading>
             {isPending ? (
                 <>
                     <Skeleton className={'rounded-tray h-[90px]'} />
@@ -58,7 +62,7 @@ const OverviewContainer = () => {
                 </>
             ) : isError ? (
                 <CollectionErrorState
-                    title={"Couldn't load the dashboard"}
+                    title={t`Couldn't load the dashboard`}
                     onRetry={() => void refetch()}
                 />
             ) : (

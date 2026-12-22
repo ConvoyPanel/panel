@@ -42,11 +42,11 @@ class ClusterController extends Controller
     public function enableFirewall(Cluster $cluster)
     {
         if ($cluster->firewall_enforced === true) {
-            throw new ConflictHttpException('The firewall is already on.');
+            throw new ConflictHttpException(__('The firewall is already on.'));
         }
 
         if ($cluster->firewall_enabling_at !== null && $cluster->firewall_enabling_at->gt(now()->subMinutes(10))) {
-            throw new ConflictHttpException('The firewall is already being turned on.');
+            throw new ConflictHttpException(__('The firewall is already being turned on.'));
         }
 
         $cluster->forceFill(['firewall_enabling_at' => now(), 'firewall_error' => null])->save();

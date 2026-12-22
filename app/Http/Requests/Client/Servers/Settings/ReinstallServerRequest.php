@@ -42,7 +42,7 @@ class ReinstallServerRequest extends BaseApiRequest
         // DEFERRED_OS_SELECTION has nothing to erase, and gating its first install would
         // stop a brand-new account from reaching a usable server at all.
         if ($server->isReady() && ! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException('Your identity must be confirmed to rebuild a server.');
+            throw new AccessDeniedHttpException(__('Your identity must be confirmed to rebuild a server.'));
         }
 
         return $server->isReady() || $server->lifecycle === ServerLifecycle::DEFERRED_OS_SELECTION;
@@ -87,7 +87,7 @@ class ReinstallServerRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'provisioner_fields.*.regex' => 'The :attribute field cannot contain line breaks.',
+            'provisioner_fields.*.regex' => __('The :attribute field cannot contain line breaks.'),
         ];
     }
 
@@ -146,11 +146,11 @@ class ReinstallServerRequest extends BaseApiRequest
                 // hide what is inside it -- otherwise an admin-only OS is one
                 // guessed uuid away from anyone.
                 if ($image && ($image->is_admin_only || $image->group->is_admin_only) && ! $this->user()->isAdmin()) {
-                    $validator->errors()->add('image_uuid', 'You are not authorized to use this image.');
+                    $validator->errors()->add('image_uuid', __('You are not authorized to use this image.'));
                 }
 
                 if ($image && $this->filled('image_version_uuid') && ! $image->offeredVersion($this->input('image_version_uuid'))) {
-                    $validator->errors()->add('image_version_uuid', 'This build isn’t available. Choose another.');
+                    $validator->errors()->add('image_version_uuid', __('This build isn’t available. Choose another.'));
                 }
             },
         ];

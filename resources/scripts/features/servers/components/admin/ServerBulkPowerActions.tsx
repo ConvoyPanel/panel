@@ -6,6 +6,9 @@ import {
 import { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconChevronDown } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -25,25 +28,26 @@ import { toast } from '@/components/ui/Toast'
 const sendPowerCommandRoute =
     ServerController.sendPowerCommand['/api/admin/servers/{server}/power']
 
-const labels: Record<PowerAction, string> = {
-    start: 'Start',
-    restart: 'Restart',
-    shutdown: 'Shut down',
-    kill: 'Kill',
+const labels: Record<PowerAction, MessageDescriptor> = {
+    start: msg`Start`,
+    restart: msg`Restart`,
+    shutdown: msg`Shut down`,
+    kill: msg`Kill`,
 }
 
-const pastTense: Record<PowerAction, string> = {
-    start: 'started',
-    restart: 'restarted',
-    shutdown: 'shut down',
-    kill: 'killed',
+/** The confirmation's title when none of the selected servers can be sent the action. */
+const noneTitles: Record<PowerAction, MessageDescriptor> = {
+    start: msg`None of these servers can be started`,
+    restart: msg`None of these servers can be restarted`,
+    shutdown: msg`None of these servers can be shut down`,
+    kill: msg`None of these servers can be killed`,
 }
 
 /** What each action loses on a server that's running. */
-const warnings: Partial<Record<PowerAction, string>> = {
-    restart: "Anything on them that isn't saved is lost.",
-    shutdown: "Anything on them that isn't saved is lost.",
-    kill: "Kill cuts the power without shutting down. Anything on them that isn't saved is lost.",
+const warnings: Partial<Record<PowerAction, MessageDescriptor>> = {
+    restart: msg`Anything on them that isn't saved is lost.`,
+    shutdown: msg`Anything on them that isn't saved is lost.`,
+    kill: msg`Kill cuts the power without shutting down. Anything on them that isn't saved is lost.`,
 }
 
 type SkipReason = 'state' | 'busy' | 'unknown'
@@ -65,37 +69,181 @@ const skipReason = (
     return state.powerState === needed ? null : 'state'
 }
 
-/** "db-1", "db-1 and web-2", "db-1, web-2 and web-3", then a count. */
+/** "db-1", "db-1 and web-2", "db-1, web-2 and web-3". */
 const listNames = (servers: Server[]) => {
-    if (servers.length > 3) return `${servers.length} servers`
+    const [first = '', second = '', third = ''] = servers.map(server =>
+        isolate(server.name)
+    )
 
-    const names = servers.map(server => server.name)
-    const last = names.pop()
+    if (!second) return first
 
-    return names.length ? `${names.join(', ')} and ${last}` : `${last}`
+    return third
+        ? t`${first}, ${second} and ${third}`
+        : t`${first} and ${second}`
 }
 
-/** "Skipping db-1 and web-2, which aren't running." */
+/**
+ * "Skipping db-1 and web-2, which aren't running.", with a count in place of
+ * the names past three.
+ */
 const skipSentence = (
     action: PowerAction,
     reason: SkipReason,
     servers: Server[]
 ) => {
-    const one = servers.length === 1
-    const names = listNames(servers)
+    const count = servers.length
+    const names = count > 3 ? null : listNames(servers)
 
     switch (reason) {
         case 'state':
-            return `Skipping ${names}, which ${one ? "isn't" : "aren't"} ${action === 'start' ? 'stopped' : 'running'}.`
+            if (action === 'start') {
+                return names === null
+                    ? plural(count, {
+                          one: "Skipping # server, which isn't stopped.",
+                          other: "Skipping # servers, which aren't stopped.",
+                      })
+                    : plural(count, {
+                          one: `Skipping ${names}, which isn't stopped.`,
+                          other: `Skipping ${names}, which aren't stopped.`,
+                      })
+            }
+
+            return names === null
+                ? plural(count, {
+                      one: "Skipping # server, which isn't running.",
+                      other: "Skipping # servers, which aren't running.",
+                  })
+                : plural(count, {
+                      one: `Skipping ${names}, which isn't running.`,
+                      other: `Skipping ${names}, which aren't running.`,
+                  })
         case 'busy':
-            return `Skipping ${names}, which already ${one ? 'has' : 'have'} a power action in progress.`
+            return names === null
+                ? plural(count, {
+                      one: 'Skipping # server, which already has a power action in progress.',
+                      other: 'Skipping # servers, which already have a power action in progress.',
+                  })
+                : plural(count, {
+                      one: `Skipping ${names}, which already has a power action in progress.`,
+                      other: `Skipping ${names}, which already have a power action in progress.`,
+                  })
         case 'unknown':
-            return `Skipping ${names}, whose state couldn't be read.`
+            return names === null
+                ? plural(count, {
+                      one: "Skipping # server, whose state couldn't be read.",
+                      other: "Skipping # servers, whose state couldn't be read.",
+                  })
+                : t`Skipping ${names}, whose state couldn't be read.`
     }
 }
 
-const serverCount = (servers: Server[]) =>
-    servers.length === 1 ? servers[0].name : `${servers.length} servers`
+const confirmTitle = (action: PowerAction, servers: Server[]) => {
+    const count = servers.length
+    const name = count === 1 ? isolate(servers[0].name) : null
+
+    switch (action) {
+        case 'start':
+            return name === null
+                ? plural(count, {
+                      one: 'Start # server?',
+                      other: 'Start # servers?',
+                  })
+                : t`Start ${name}?`
+        case 'restart':
+            return name === null
+                ? plural(count, {
+                      one: 'Restart # server?',
+                      other: 'Restart # servers?',
+                  })
+                : t`Restart ${name}?`
+        case 'shutdown':
+            return name === null
+                ? plural(count, {
+                      one: 'Shut down # server?',
+                      other: 'Shut down # servers?',
+                  })
+                : t`Shut down ${name}?`
+        case 'kill':
+            return name === null
+                ? plural(count, {
+                      one: 'Kill # server?',
+                      other: 'Kill # servers?',
+                  })
+                : t`Kill ${name}?`
+    }
+}
+
+const queuedTitle = (action: PowerAction, servers: Server[]) => {
+    const count = servers.length
+    const name = count === 1 ? isolate(servers[0].name) : null
+
+    switch (action) {
+        case 'start':
+            return name === null
+                ? plural(count, {
+                      one: 'Start queued for # server',
+                      other: 'Start queued for # servers',
+                  })
+                : t`Start queued for ${name}`
+        case 'restart':
+            return name === null
+                ? plural(count, {
+                      one: 'Restart queued for # server',
+                      other: 'Restart queued for # servers',
+                  })
+                : t`Restart queued for ${name}`
+        case 'shutdown':
+            return name === null
+                ? plural(count, {
+                      one: 'Shut down queued for # server',
+                      other: 'Shut down queued for # servers',
+                  })
+                : t`Shut down queued for ${name}`
+        case 'kill':
+            return name === null
+                ? plural(count, {
+                      one: 'Kill queued for # server',
+                      other: 'Kill queued for # servers',
+                  })
+                : t`Kill queued for ${name}`
+    }
+}
+
+const failedTitle = (action: PowerAction, failed: Server[], total: number) => {
+    const count = failed.length
+    const name = count === 1 ? isolate(failed[0].name) : null
+
+    switch (action) {
+        case 'start':
+            return name === null
+                ? plural(total, {
+                      one: `Couldn't start ${count} of # server`,
+                      other: `Couldn't start ${count} of # servers`,
+                  })
+                : t`Couldn't start ${name}`
+        case 'restart':
+            return name === null
+                ? plural(total, {
+                      one: `Couldn't restart ${count} of # server`,
+                      other: `Couldn't restart ${count} of # servers`,
+                  })
+                : t`Couldn't restart ${name}`
+        case 'shutdown':
+            return name === null
+                ? plural(total, {
+                      one: `Couldn't shut down ${count} of # server`,
+                      other: `Couldn't shut down ${count} of # servers`,
+                  })
+                : t`Couldn't shut down ${name}`
+        case 'kill':
+            return name === null
+                ? plural(total, {
+                      one: `Couldn't kill ${count} of # server`,
+                      other: `Couldn't kill ${count} of # servers`,
+                  })
+                : t`Couldn't kill ${name}`
+    }
+}
 
 interface Props {
     servers: Server[]
@@ -108,6 +256,7 @@ interface Props {
  * to; the confirmation names the ones it skips.
  */
 const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
+    const { i18n } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const queryClient = useQueryClient()
     const [pending, setPending] = useState(false)
@@ -148,30 +297,29 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
                 </p>
             ))
 
+        const warning = warnings[action]
         const confirmed = await confirm(
             targets.length > 0
                 ? {
-                      title: `${labels[action]} ${serverCount(targets)}?`,
+                      title: confirmTitle(action, targets),
                       description:
-                          warnings[action] || skipSentences.length ? (
+                          warning || skipSentences.length ? (
                               <>
-                                  {warnings[action] && (
-                                      <p>{warnings[action]}</p>
-                                  )}
+                                  {warning && <p>{i18n._(warning)}</p>}
                                   {skipSentences}
                               </>
                           ) : undefined,
-                      confirmText: labels[action],
+                      confirmText: i18n._(labels[action]),
                       ...(action === 'kill' && {
                           confirmButton: { variant: 'destructive' },
                       }),
                       placement: 'center',
                   }
                 : {
-                      title: `None of these servers can be ${pastTense[action]}`,
+                      title: i18n._(noneTitles[action]),
                       description: <>{skipSentences}</>,
-                      confirmText: labels[action],
-                      cancelText: 'Close',
+                      confirmText: i18n._(labels[action]),
+                      cancelText: t`Close`,
                       confirmButton: { disabled: true },
                       placement: 'center',
                   }
@@ -200,19 +348,15 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
         const failed = targets.filter(
             (_, i) => results[i].status === 'rejected'
         )
-        const verb = labels[action].toLowerCase()
 
         if (failed.length) {
             toast.add({
-                title:
-                    failed.length === 1
-                        ? `Couldn't ${verb} ${isolate(failed[0].name)}`
-                        : `Couldn't ${verb} ${failed.length} of ${targets.length} servers`,
+                title: failedTitle(action, failed, targets.length),
                 type: 'error',
             })
         } else {
             toast.add({
-                title: `${labels[action]} queued for ${serverCount(targets)}`,
+                title: queuedTitle(action, targets),
                 type: 'success',
             })
         }
@@ -223,14 +367,14 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant='outline' loading={pending}>
-                    Power
+                    <Trans>Power</Trans>
                     <IconChevronDown className='size-4' />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='start'>
                 {(Object.keys(labels) as PowerAction[]).map(action => (
                     <DropdownMenuItem key={action} onClick={() => run(action)}>
-                        {labels[action]}
+                        {i18n._(labels[action])}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>

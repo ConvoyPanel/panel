@@ -1,4 +1,6 @@
 import type { AddressCapacity } from '@/types/address-capacity.ts'
+import { i18n } from '@lingui/core'
+import { t } from '@lingui/core/macro'
 
 import type { Segment } from '@/components/ui/Progress'
 
@@ -82,17 +84,17 @@ export const addressCapacity = (
                       {
                           value: share(assignedCount, totalUnits),
                           color: 'var(--address-assigned)',
-                          label: 'Assigned',
+                          label: t`Assigned`,
                       },
                       {
                           value: share(reservedCount, totalUnits),
                           color: 'var(--address-reserved)',
-                          label: 'Reserved',
+                          label: t`Reserved`,
                       },
                       {
                           value: share(systemCount, totalUnits),
                           color: 'var(--address-system)',
-                          label: 'System',
+                          label: t`System`,
                       },
                   ].filter(segment => segment.value > 0),
     }
@@ -104,4 +106,13 @@ export const addressCapacity = (
  * a bar here and a badge there.
  */
 export const addressCapacityReason = (view: AddressCapacityView): string =>
-    view.isSparse ? 'On demand' : 'Not generated'
+    view.isSparse ? t`On demand` : t`Not generated`
+
+/** What the meter says to a screen reader. Only for a view with a ratio. */
+export const addressCapacityMeterLabel = (
+    view: AddressCapacityView
+): string => {
+    const percent = i18n.number((view.percent ?? 0) / 100, { style: 'percent' })
+
+    return t`${percent} of usable addresses are in use`
+}

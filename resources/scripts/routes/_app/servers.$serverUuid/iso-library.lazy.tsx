@@ -1,4 +1,6 @@
 import ISOLibraryCard from '@/features/servers/media/components/ISOLibraryCard.tsx'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Heading from '@/components/ui/Typography/Heading.tsx'
@@ -8,7 +10,9 @@ const ServerISOLibrary = () => {
 
     return (
         <>
-            <Heading>ISO library</Heading>
+            <Heading>
+                <Trans>ISO library</Trans>
+            </Heading>
             <ISOLibraryCard uuid={serverUuid} />
         </>
     )
@@ -19,5 +23,5 @@ export const Route = createLazyFileRoute(
 )({
     component: ServerISOLibrary,
     // @ts-ignore
-    meta: () => [{ title: 'ISO library' }],
+    meta: () => [{ title: t`ISO library` }],
 })

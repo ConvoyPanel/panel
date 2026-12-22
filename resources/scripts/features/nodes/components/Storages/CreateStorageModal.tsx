@@ -11,6 +11,8 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconDatabase, IconPlugConnectedX, IconPlus } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import byteSize from 'byte-size'
@@ -56,10 +58,10 @@ const contentSummary = (storage: StorageProxmox) =>
     [
         storage.storesKvm && 'KVM',
         storage.storesLxc && 'LXC',
-        storage.storesLxcTemplates && 'LXC templates',
-        storage.storesBackups && 'Backups',
+        storage.storesLxcTemplates && t`LXC templates`,
+        storage.storesBackups && t`Backups`,
         storage.storesIso && 'ISO',
-        storage.storesSnippets && 'Snippets',
+        storage.storesSnippets && t`Snippets`,
     ]
         .filter(Boolean)
         .join(' · ')
@@ -165,7 +167,7 @@ const CreateStorageModal = () => {
                 setPicked(null)
             })
             setOpen(false)
-            toast.add({ title: 'Storage added', type: 'success' })
+            toast.add({ title: t`Storage added`, type: 'success' })
         } catch (e) {
             // The picked storage's name and size aren't fields.
             if (
@@ -176,7 +178,10 @@ const CreateStorageModal = () => {
                     'reserved_bytes',
                 ])
             ) {
-                toast.add({ title: 'Couldn’t add the storage.', type: 'error' })
+                toast.add({
+                    title: t`Couldn’t add the storage.`,
+                    type: 'error',
+                })
             }
         }
     }
@@ -190,13 +195,16 @@ const CreateStorageModal = () => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add storage
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Add storage</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Add storage</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Add storage</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
@@ -213,10 +221,8 @@ const CreateStorageModal = () => {
                                     className={'py-6'}
                                     illustration={'none'}
                                     icon={IconPlugConnectedX}
-                                    title={'Couldn’t reach this node'}
-                                    description={
-                                        'Check that the node is online, then try again.'
-                                    }
+                                    title={t`Couldn’t reach this node`}
+                                    description={t`Check that the node is online, then try again.`}
                                 />
                             ) : isLoading ? (
                                 <div className={'flex flex-col gap-2'}>
@@ -239,17 +245,15 @@ const CreateStorageModal = () => {
                                         className={'py-6'}
                                         illustration={'none'}
                                         icon={IconDatabase}
-                                        title={'Every storage is added'}
+                                        title={t`Every storage is added`}
                                     />
                                 ) : (
                                     <SimpleEmptyState
                                         className={'py-6'}
                                         illustration={'none'}
                                         icon={IconDatabase}
-                                        title={'No storage on this node'}
-                                        description={
-                                            'Create a storage in Proxmox first.'
-                                        }
+                                        title={t`No storage on this node`}
+                                        description={t`Create a storage in Proxmox first.`}
                                     />
                                 )
                             ) : (
@@ -273,19 +277,19 @@ const CreateStorageModal = () => {
                                 <FieldGroup>
                                     <InputForm
                                         name={'displayName'}
-                                        label={'Display name'}
+                                        label={t`Display name`}
                                         placeholder={picked}
                                     />
                                     <InputForm
                                         name={'description'}
-                                        label={'Description'}
+                                        label={t`Description`}
                                     />
                                     <CardContent variant={'flush'}>
                                         <LimitField
                                             name={'reservedBytes'}
-                                            label={'Reserved headroom'}
+                                            label={t`Reserved headroom`}
                                             suffix={'MiB'}
-                                            offLabel={'None'}
+                                            offLabel={t`None`}
                                             offValue={null}
                                             min={0}
                                         />
@@ -297,12 +301,12 @@ const CreateStorageModal = () => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={!picked}>
-                                Add storage
+                                <Trans>Add storage</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

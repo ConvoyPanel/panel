@@ -17,9 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SetLocale
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $locale = null): Response
     {
-        App::setLocale(Locales::toLaravel($this->resolve($request)));
+        App::setLocale(Locales::toLaravel($locale ?? $this->resolve($request)));
 
         return $next($request);
     }

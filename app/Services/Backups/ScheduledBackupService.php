@@ -50,8 +50,8 @@ class ScheduledBackupService
                 $storage->id,
                 BackupErrorCode::LIMIT_REACHED,
                 $this->isFull($server)
-                    ? 'The server has used its backup storage allowance.'
-                    : sprintf('The server already holds its limit of %d backups.', $server->backup_count_limit),
+                    ? __('The server has used its backup storage allowance.')
+                    : __('The server already holds its limit of :backup_count_limit backups.', ['backup_count_limit' => $server->backup_count_limit]),
             );
         }
 

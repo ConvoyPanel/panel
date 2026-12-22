@@ -3,6 +3,7 @@ import { useAddressModal } from '@/features/ipam/hooks/use-address-modal.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 
@@ -23,6 +24,7 @@ interface Props {
 }
 
 const DeleteAddressModal = ({ mutate }: Props) => {
+    const { t } = useLingui()
     const { addressBlockGroupId, addressBlockId } = useParams({
         strict: false,
     }) as { addressBlockGroupId: string; addressBlockId: string }
@@ -51,35 +53,43 @@ const DeleteAddressModal = ({ mutate }: Props) => {
                 }, false)
 
                 close()
-                toast.add({ title: 'Address deleted', type: 'success' })
+                toast.add({ title: t`Address deleted`, type: 'success' })
             },
             onError: () => {
                 toast.add({
-                    title: "Couldn't delete the address",
+                    title: t`Couldn't delete the address`,
                     type: 'error',
                 })
             },
         }
     )
 
+    const ip = address?.ip
+    const serverName = address?.server?.name
+
     return (
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete {address?.ip}?
+                        <Trans>Delete {ip}?</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        {address?.serverId ? (
-                            <>
+                        {!address?.serverId ? (
+                            <Trans>
+                                Deleting this address removes it from the block.
+                            </Trans>
+                        ) : serverName ? (
+                            <Trans>
                                 Deleting this address takes it away from{' '}
-                                <bdi>
-                                    {address.server?.name ?? 'its server'}
-                                </bdi>{' '}
-                                and removes it from the block.
-                            </>
+                                <bdi>{serverName}</bdi> and removes it from the
+                                block.
+                            </Trans>
                         ) : (
-                            'Deleting this address removes it from the block.'
+                            <Trans>
+                                Deleting this address takes it away from its
+                                server and removes it from the block.
+                            </Trans>
                         )}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
@@ -87,7 +97,7 @@ const DeleteAddressModal = ({ mutate }: Props) => {
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
@@ -96,7 +106,7 @@ const DeleteAddressModal = ({ mutate }: Props) => {
                         onClick={() => deleteAddressTrigger()}
                         loading={isMutating}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

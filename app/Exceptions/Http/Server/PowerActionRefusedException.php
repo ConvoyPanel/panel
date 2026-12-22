@@ -16,8 +16,8 @@ class PowerActionRefusedException extends ConflictHttpException implements HasEr
     public function __construct(string $reason)
     {
         parent::__construct(FailureCause::classify($reason) === FailureCause::GuestLocked
-            ? 'The server is busy with another task on its node, such as a backup. Try again when it finishes.'
-            : 'Proxmox refused: '.FailureReason::clean($reason));
+            ? __('The server is busy with another task on its node, such as a backup. Try again when it finishes.')
+            : __('Proxmox refused: :reason', ['reason' => FailureReason::clean($reason)]));
     }
 
     public function errorCode(): string

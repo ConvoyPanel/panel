@@ -84,7 +84,7 @@ class AdminRoleController
     public function destroy(DeleteAdminRoleRequest $request, AdminRole $adminRole)
     {
         if ($adminRole->is_system) {
-            throw new BadRequestHttpException('A built-in role cannot be deleted.');
+            throw new BadRequestHttpException(__('A built-in role cannot be deleted.'));
         }
 
         $adminRole->loadCount('users');
@@ -93,7 +93,7 @@ class AdminRoleController
         // operator reassigns them first, deliberately.
         if ($adminRole->users_count > 0) {
             throw new BadRequestHttpException(
-                'This role cannot be deleted while accounts are assigned to it.',
+                __('This role cannot be deleted while accounts are assigned to it.'),
             );
         }
 

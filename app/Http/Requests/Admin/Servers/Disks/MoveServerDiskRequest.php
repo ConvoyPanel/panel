@@ -38,10 +38,10 @@ class MoveServerDiskRequest extends BaseApiRequest
                 $storage = Storage::findOrFail($this->integer('storage_id'));
 
                 $error = match (true) {
-                    $disk->isMoving() => 'This disk is already being moved.',
-                    $server->lifecycle->isBusy() => 'Wait for the operation in progress to finish before moving a disk.',
-                    $storage->id === $disk->storage_id => 'The disk is already on this storage.',
-                    ! $server->node->storages()->whereKey($storage->id)->exists() => "{$storage->name} isn't on this server's node.",
+                    $disk->isMoving() => __('This disk is already being moved.'),
+                    $server->lifecycle->isBusy() => __('Wait for the operation in progress to finish before moving a disk.'),
+                    $storage->id === $disk->storage_id => __('The disk is already on this storage.'),
+                    ! $server->node->storages()->whereKey($storage->id)->exists() => __(":storage isn't on this server's node.", ['storage' => $storage->name]),
                     default => app(StorageCapacityService::class)->rejects($server->node, $storage, (int) $disk->size),
                 };
 

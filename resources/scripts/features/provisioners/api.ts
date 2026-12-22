@@ -4,6 +4,7 @@ import type {
 } from '@/features/provisioners/types.ts'
 import ProvisionerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ProvisionerController'
 import ProvisionerImageController from '@/wayfinder/actions/App/Http/Controllers/Admin/ProvisionerImageController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -30,12 +31,10 @@ const updateImagesRoute =
 export const FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{0,31}$/
 
 export const provisionerFieldSchema = z.object({
-    key: z
-        .string()
-        .regex(
-            FIELD_KEY_PATTERN,
-            'Lowercase letters, digits and underscores, starting with a letter'
-        ),
+    key: z.string().regex(FIELD_KEY_PATTERN, {
+        error: () =>
+            t`Lowercase letters, digits and underscores, starting with a letter`,
+    }),
     label: z.string().min(1).max(40),
     required: z.boolean(),
 })
@@ -54,7 +53,7 @@ export const provisionerSchema = z
             if (seen.has(field.key)) {
                 ctx.addIssue({
                     code: 'custom',
-                    message: 'Two fields have the same key',
+                    message: t`Two fields have the same key`,
                     path: ['fields', index, 'key'],
                 })
             }

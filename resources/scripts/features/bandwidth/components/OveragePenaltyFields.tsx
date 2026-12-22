@@ -1,10 +1,10 @@
-import { useFormContext, useWatch } from 'react-hook-form'
-
 import PenaltyActionFields from '@/features/bandwidth/components/PenaltyActionFields.tsx'
 import {
     OveragePenalty,
     describePenalty,
 } from '@/features/bandwidth/overage-penalty.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useFormContext, useWatch } from 'react-hook-form'
 
 import {
     FormControl,
@@ -21,8 +21,8 @@ import {
 interface Props {
     /** The tier this field falls back to when left on Inherit. */
     inheritedFrom: OveragePenalty | null
-    /** e.g. "global" or "node" — names the tier in the inherit copy. */
-    inheritedLabel: string
+    /** That tier, named in the inherit copy. */
+    inheritedLabel: 'global' | 'node'
 }
 
 /**
@@ -34,7 +34,9 @@ interface Props {
  * own instead of using this.
  */
 const OveragePenaltyFields = ({ inheritedFrom, inheritedLabel }: Props) => {
+    const { t } = useLingui()
     const { control } = useFormContext()
+    const penalty = describePenalty(inheritedFrom)
     const mode = useWatch({ control, name: 'overagePenaltyMode' })
 
     return (
@@ -43,19 +45,21 @@ const OveragePenaltyFields = ({ inheritedFrom, inheritedLabel }: Props) => {
                 name={'overagePenaltyMode'}
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Overage penalty</FormLabel>
+                        <FormLabel>
+                            <Trans>Overage penalty</Trans>
+                        </FormLabel>
                         <FormControl>
                             <SegmentedControl
                                 size={'lg'}
                                 value={field.value}
                                 onValueChange={field.onChange}
-                                aria-label={'Overage penalty mode'}
+                                aria-label={t`Overage penalty mode`}
                             >
                                 <SegmentedControlItem value={'inherit'}>
-                                    Inherit
+                                    <Trans>Inherit</Trans>
                                 </SegmentedControlItem>
                                 <SegmentedControlItem value={'custom'}>
-                                    Custom
+                                    <Trans>Custom</Trans>
                                 </SegmentedControlItem>
                             </SegmentedControl>
                         </FormControl>
@@ -65,9 +69,12 @@ const OveragePenaltyFields = ({ inheritedFrom, inheritedLabel }: Props) => {
             />
 
             {mode === 'inherit' ? (
-                <p className={'text-sm text-muted-foreground'}>
-                    Effective: {describePenalty(inheritedFrom)} (from{' '}
-                    {inheritedLabel})
+                <p className={'text-muted-foreground text-sm'}>
+                    {inheritedLabel === 'node' ? (
+                        <Trans>Effective: {penalty} (from node)</Trans>
+                    ) : (
+                        <Trans>Effective: {penalty} (from global)</Trans>
+                    )}
                 </p>
             ) : (
                 <PenaltyActionFields />

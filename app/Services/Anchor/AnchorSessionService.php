@@ -41,7 +41,7 @@ class AnchorSessionService
         $agent = $server->node;
 
         if (! $agent->hasAnchor()) {
-            throw new ConflictHttpException('This server\'s node does not have an Anchor agent installed.');
+            throw new ConflictHttpException(__("This server's node does not have an Anchor agent installed."));
         }
 
         $agent->loadMissing('relay');
@@ -74,7 +74,7 @@ class AnchorSessionService
             if ($ca !== null && $agent->anchorCan(AnchorProtocol::TLS_CAPABILITY)
                 && ! $relay->anchorCan(AnchorProtocol::RELAY_CA_CAPABILITY)) {
                 throw new ConflictHttpException(
-                    "Relay {$relay->anchorName()} is too old to reach this node's agent. Update Anchor on the relay.",
+                    __("Relay :anchor_name is too old to reach this node's agent. Update Anchor on the relay.", ['anchor_name' => $relay->anchorName()]),
                 );
             }
 
@@ -153,7 +153,7 @@ class AnchorSessionService
     private function websocketUrl(Node|Relay $anchor): string
     {
         return $anchor->anchorWebsocketUrl() ?? throw new ConflictHttpException(
-            "Anchor {$anchor->anchorName()} has no address for the panel to reach it on.",
+            __('Anchor :anchor_name has no address for the panel to reach it on.', ['anchor_name' => $anchor->anchorName()]),
         );
     }
 
@@ -173,7 +173,7 @@ class AnchorSessionService
 
         if ($compatibility !== AnchorCompatibility::COMPATIBLE) {
             throw new ConflictHttpException(
-                "Anchor {$anchor->anchorName()} is not online with a compatible protocol version.",
+                __('Anchor :anchor_name is not online with a compatible protocol version.', ['anchor_name' => $anchor->anchorName()]),
             );
         }
     }

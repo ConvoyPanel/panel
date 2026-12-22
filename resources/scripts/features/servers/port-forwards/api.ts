@@ -1,4 +1,6 @@
 import PortForwardController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/PortForwardController'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -6,10 +8,10 @@ import { type DataResponse, apiFetch } from '@/lib/api'
 
 export type PortForwardProtocol = 'tcp' | 'udp' | 'both'
 
-export const protocolLabels: Record<PortForwardProtocol, string> = {
-    tcp: 'TCP',
-    udp: 'UDP',
-    both: 'TCP and UDP',
+export const protocolLabels: Record<PortForwardProtocol, MessageDescriptor> = {
+    tcp: msg`TCP`,
+    udp: msg`UDP`,
+    both: msg`TCP and UDP`,
 }
 
 export interface PortForward {
@@ -50,7 +52,7 @@ export const portForwardSchema = z.object({
     /** Left empty, the panel picks the first free port. */
     publicPort: optionalPort,
     privatePort: z.coerce
-        .number({ message: 'Enter a port.' })
+        .number({ error: () => t`Enter a port.` })
         .int()
         .min(1)
         .max(65535),

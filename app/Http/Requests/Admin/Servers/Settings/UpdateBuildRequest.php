@@ -12,6 +12,7 @@ use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Nodes\StorageCapacityService;
+use App\Support\NameList;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Validator;
@@ -84,7 +85,7 @@ class UpdateBuildRequest extends BaseApiRequest
                         if ($address->server_id !== null && $address->server_id !== $server->id) {
                             $validator->errors()->add(
                                 'address_ids',
-                                'One or more of the selected addresses are already in use',
+                                __('One or more of the selected addresses are already in use'),
                             );
                             break;
                         }
@@ -128,10 +129,10 @@ class UpdateBuildRequest extends BaseApiRequest
                     $stranded = app(AddressReachabilityService::class)->unreachableGroupsFor($moved, $interface);
 
                     if ($stranded->isNotEmpty()) {
-                        $validator->errors()->add('vlan_tag', sprintf(
-                            "The server's addresses come from %s, which %s this network interface and VLAN.",
-                            $stranded->pluck('name')->join(', ', ' and '),
-                            $stranded->count() === 1 ? "isn't on" : "aren't on",
+                        $validator->errors()->add('vlan_tag', trans_choice(
+                            "The server's addresses come from :pools, which isn't on this network interface and VLAN.|The server's addresses come from :pools, which aren't on this network interface and VLAN.",
+                            $stranded->count(),
+                            ['pools' => NameList::join($stranded->pluck('name'))],
                         ));
                     }
                 }
@@ -143,23 +144,23 @@ class UpdateBuildRequest extends BaseApiRequest
                 $memory = intval($this->input('memory'));
                 if ($memory > $server->memory
                     && $node->memory_allocated - $server->memory + $memory > $node->memoryCeiling()) {
-                    $validator->errors()->add('memory', 'The node has handed out all the memory its overallocation allows.');
+                    $validator->errors()->add('memory', __('The node has handed out all the memory its overallocation allows.'));
                 }
 
                 $cpu = intval($this->input('cpu'));
                 $cpuCeiling = $node->cpuCeiling();
                 if ($cpuCeiling !== null && $cpu > $server->cpu
                     && $node->cpu_allocated - $server->cpu + $cpu > $cpuCeiling) {
-                    $validator->errors()->add('cpu', 'The node has handed out all the vCPUs its overallocation allows.');
+                    $validator->errors()->add('cpu', __('The node has handed out all the vCPUs its overallocation allows.'));
                 }
 
                 // Disk space is a storage's, not the node's: only the growth needs room, on the
                 // storage the primary disk lives on.
                 $disk = intval($this->input('disk'));
                 if ($disk < $server->disk) {
-                    $validator->errors()->add('disk', 'A disk can\'t be shrunk.');
+                    $validator->errors()->add('disk', __("A disk can't be shrunk."));
                 } elseif ($disk > $server->disk && $server->isMovingDisk()) {
-                    $validator->errors()->add('disk', 'Wait for the disk to finish moving before resizing it.');
+                    $validator->errors()->add('disk', __('Wait for the disk to finish moving before resizing it.'));
                 } elseif ($disk > $server->disk) {
                     $error = app(StorageCapacityService::class)->rejects($node, $server->storage, $disk - $server->disk);
 

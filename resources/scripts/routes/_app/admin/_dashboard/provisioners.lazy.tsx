@@ -9,6 +9,8 @@ import ProvisionerFormDialog, {
 import ProvisionerImagesDialog from '@/features/provisioners/components/ProvisionerImagesDialog.tsx'
 import type { Provisioner } from '@/features/provisioners/types.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -34,10 +36,8 @@ import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-const countOf = (count: number, noun: string) =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`
-
 const Provisioners = () => {
+    const { t } = useLingui()
     const {
         data: provisioners,
         isLoading,
@@ -50,13 +50,18 @@ const Provisioners = () => {
     const { mutate: remove } = useDeleteProvisionerMutation()
 
     const confirmAndDelete = async (provisioner: Provisioner) => {
+        const name = isolate(provisioner.name)
+        const count = provisioner.imageCount
         const confirmed = await confirm({
-            title: `Delete ${isolate(provisioner.name)}?`,
+            title: t`Delete ${name}?`,
             description:
-                provisioner.imageCount > 0
-                    ? `Deleting this provisioner removes it from ${countOf(provisioner.imageCount, 'image')}. Servers already being built still run it. This can’t be undone.`
-                    : 'Deleting this provisioner removes its script and fields. This can’t be undone.',
-            confirmText: 'Delete provisioner',
+                count > 0
+                    ? t`${plural(count, {
+                          one: 'Deleting this provisioner removes it from # image. Servers already being built still run it. This can’t be undone.',
+                          other: 'Deleting this provisioner removes it from # images. Servers already being built still run it. This can’t be undone.',
+                      })}`
+                    : t`Deleting this provisioner removes its script and fields. This can’t be undone.`,
+            confirmText: t`Delete provisioner`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -64,14 +69,14 @@ const Provisioners = () => {
 
         remove(provisioner.uuid, {
             onSuccess: async () => {
-                toast.add({ title: 'Provisioner deleted', type: 'success' })
+                toast.add({ title: t`Provisioner deleted`, type: 'success' })
                 await queryClient.invalidateQueries({
                     queryKey: provisionerQueries.all(),
                 })
             },
             onError: () =>
                 toast.add({
-                    title: 'Couldn’t delete the provisioner.',
+                    title: t`Couldn’t delete the provisioner.`,
                     type: 'error',
                 }),
         })
@@ -83,7 +88,7 @@ const Provisioners = () => {
     const columns: CardTableColumn<Provisioner>[] = [
         {
             key: 'name',
-            header: 'Name',
+            header: t`Name`,
             cell: provisioner => (
                 <button
                     type={'button'}
@@ -98,7 +103,7 @@ const Provisioners = () => {
         },
         {
             key: 'description',
-            header: 'Description',
+            header: t`Description`,
             fill: true,
             className: 'text-muted-foreground',
             cell: provisioner => (
@@ -109,10 +114,12 @@ const Provisioners = () => {
         },
         {
             key: 'fields',
-            header: 'Fields',
+            header: t`Fields`,
             cell: provisioner =>
                 provisioner.fields.length === 0 ? (
-                    <span className={'text-muted-foreground'}>None</span>
+                    <span className={'text-muted-foreground'}>
+                        <Trans>None</Trans>
+                    </span>
                 ) : (
                     <span className={'flex flex-wrap gap-1'}>
                         {provisioner.fields.map(field => (
@@ -123,23 +130,27 @@ const Provisioners = () => {
         },
         {
             key: 'images',
-            header: 'Images',
+            header: t`Images`,
             align: 'right',
             className: 'tabular-nums',
-            cell: provisioner => (
-                <button
-                    type={'button'}
-                    // Underlined at rest, so the count reads as the way in
-                    // to attaching it, not just a number.
-                    className={
-                        'text-foreground decoration-muted-foreground/50 hover:decoration-foreground underline underline-offset-4'
-                    }
-                    onClick={() => setImagesOf(provisioner)}
-                    aria-label={`Images that run ${provisioner.name}`}
-                >
-                    {provisioner.imageCount}
-                </button>
-            ),
+            cell: provisioner => {
+                const name = isolate(provisioner.name)
+
+                return (
+                    <button
+                        type={'button'}
+                        // Underlined at rest, so the count reads as the way in
+                        // to attaching it, not just a number.
+                        className={
+                            'text-foreground decoration-muted-foreground/50 hover:decoration-foreground underline underline-offset-4'
+                        }
+                        onClick={() => setImagesOf(provisioner)}
+                        aria-label={t`Images that run ${name}`}
+                    >
+                        {provisioner.imageCount}
+                    </button>
+                )
+            },
         },
         {
             key: 'actions',
@@ -147,17 +158,17 @@ const Provisioners = () => {
             cell: provisioner => (
                 <Actions>
                     <DropdownMenuItem onClick={() => edit(provisioner)}>
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setImagesOf(provisioner)}>
-                        Images
+                        <Trans>Images</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndDelete(provisioner)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </Actions>
             ),
@@ -166,7 +177,8 @@ const Provisioners = () => {
 
     const addButton = (
         <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className={'size-4'} /> Add provisioner
+            <IconPlus className={'size-4'} />
+            <Trans>Add provisioner</Trans>
         </Button>
     )
 
@@ -190,8 +202,8 @@ const Provisioners = () => {
                 <SimpleEmptyState
                     page
                     illustration={'terminal'}
-                    title={'No provisioners'}
-                    description={'Add a script, then attach it to an image.'}
+                    title={t`No provisioners`}
+                    description={t`Add a script, then attach it to an image.`}
                     action={addButton}
                 />
                 {dialog}
@@ -201,7 +213,9 @@ const Provisioners = () => {
 
     return (
         <>
-            <Heading>Provisioners</Heading>
+            <Heading>
+                <Trans>Provisioners</Trans>
+            </Heading>
             <PageToolbar actions={addButton} />
             {isError && !provisioners ? (
                 <Card>
@@ -214,7 +228,7 @@ const Provisioners = () => {
             ) : (
                 <Card>
                     <CardTable
-                        caption={'Provisioners'}
+                        caption={t`Provisioners`}
                         rows={provisioners}
                         rowKey={provisioner => provisioner.uuid}
                         columns={columns}

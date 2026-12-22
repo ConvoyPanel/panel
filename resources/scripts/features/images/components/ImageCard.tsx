@@ -5,7 +5,7 @@ import {
     useDeleteImageDefinitionMutation,
 } from '@/features/images/definitions/api.ts'
 import HardwareForm from '@/features/images/hardware/HardwareForm'
-import { OSTYPE_ITEMS } from '@/features/images/ostypes'
+import { ostypeItems } from '@/features/images/ostypes'
 import ImageVersionsSheet from '@/features/images/versions/ImageVersionsSheet'
 import ProvisionerPicker from '@/features/provisioners/components/ProvisionerPicker.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
@@ -13,6 +13,8 @@ import { ImageGroup, ImageSource, ImageVersion } from '@/types/image.ts'
 import { ImageDefinition } from '@/types/image.ts'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconCpu } from '@tabler/icons-react'
 import { format } from 'date-fns'
 import { useEffect, useState } from 'react'
@@ -49,12 +51,15 @@ interface Props {
 const versionLabel = (version: ImageVersion) => {
     if (version.source !== ImageSource.REGISTRY) return version.version
 
-    return version.builtAt
-        ? `Built ${format(new Date(version.builtAt), 'd MMM yyyy')}`
-        : null
+    if (!version.builtAt) return null
+
+    const date = format(new Date(version.builtAt), 'd MMM yyyy')
+
+    return t`Built ${date}`
 }
 
 const ImageCard = ({ imageGroup, image }: Props) => {
+    const { name } = image
     const [isEditing, setIsEditing] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const [showingVersions, setShowingVersions] = useState(false)
@@ -105,15 +110,15 @@ const ImageCard = ({ imageGroup, image }: Props) => {
             void mutate(data => {
                 if (!data) return data
 
-                return data.map(t =>
-                    t.uuid === updatedImageDefinition.uuid
+                return data.map(item =>
+                    item.uuid === updatedImageDefinition.uuid
                         ? updatedImageDefinition
-                        : t
+                        : item
                 )
             })
 
             setIsEditing(false)
-            toast.add({ title: 'Image updated', type: 'success' })
+            toast.add({ title: t`Image updated`, type: 'success' })
         } catch (e) {
             // The admin-only checkbox has no error line, so a refusal there
             // needs the toast.
@@ -131,7 +136,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                 hasFieldErrorsOutside(e, shown)
             ) {
                 toast.add({
-                    title: 'Couldn’t save the image.',
+                    title: t`Couldn’t save the image.`,
                     type: 'error',
                 })
             }
@@ -154,31 +159,31 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     className={'flex flex-col gap-4 p-4'}
                     onSubmit={form.handleSubmit(save)}
                 >
-                    <InputForm name={'name'} label={'Name'} />
+                    <InputForm name={'name'} label={t`Name`} />
                     <TextareaForm
                         name={'description'}
-                        label={'Description'}
-                        description={'Customers see this.'}
+                        label={t`Description`}
+                        description={t`Customers see this.`}
                     />
                     <SelectForm
                         name={'ostype'}
-                        label={'Operating system'}
-                        description={'Must match the guest.'}
-                        items={OSTYPE_ITEMS}
+                        label={t`Operating system`}
+                        description={t`Must match the guest.`}
+                        items={ostypeItems()}
                     />
                     <div>
                         <GroupHeader
                             icon={<IconCpu className={'size-4'} />}
-                            title={'Hardware'}
+                            title={t`Hardware`}
                         />
                         <HardwareForm ostype={ostype} />
                     </div>
                     <InputForm
                         name={'sortOrder'}
-                        label={'Sort order'}
+                        label={t`Sort order`}
                         type={'number'}
                         min={0}
-                        description={'Lower first. Ties sort by name.'}
+                        description={t`Lower first. Ties sort by name.`}
                     />
                     {/* The runner is a POSIX shell script that cloud-init
                         starts, so the panel refuses them on Windows. The
@@ -188,14 +193,14 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         name={'provisionerUuids'}
                         unavailableReason={
                             ostype.startsWith('win')
-                                ? 'Provisioners run on Linux images only.'
+                                ? t`Provisioners run on Linux images only.`
                                 : undefined
                         }
                     />
                     <CheckboxForm
                         name={'isAdminOnly'}
-                        label={'Admin only'}
-                        description={'Hidden from customers.'}
+                        label={t`Admin only`}
+                        description={t`Hidden from customers.`}
                     />
 
                     <div className={'flex justify-end gap-2'}>
@@ -207,9 +212,11 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                             }}
                             type={'button'}
                         >
-                            Cancel
+                            <Trans>Cancel</Trans>
                         </Button>
-                        <FormButton>Save changes</FormButton>
+                        <FormButton>
+                            <Trans>Save changes</Trans>
+                        </FormButton>
                     </div>
                 </form>
             </Form>
@@ -226,10 +233,12 @@ const ImageCard = ({ imageGroup, image }: Props) => {
             >
                 <p className={'min-w-0 flex-1'}>
                     <span className={'text-foreground font-medium'}>
-                        Delete <bdi>{image.name}</bdi>?
+                        <Trans>
+                            Delete <bdi>{name}</bdi>?
+                        </Trans>
                     </span>{' '}
                     <span className={'text-muted-foreground'}>
-                        Its versions go with it.
+                        <Trans>Its versions go with it.</Trans>
                     </span>
                 </p>
                 <div className={'flex gap-2'}>
@@ -239,7 +248,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         onClick={() => setIsDeleting(false)}
                         disabled={deleteImageMutation.isMutating}
                     >
-                        Cancel
+                        <Trans>Cancel</Trans>
                     </Button>
                     <Button
                         size={'sm'}
@@ -247,7 +256,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         onClick={del}
                         loading={deleteImageMutation.isMutating}
                     >
-                        Delete image
+                        <Trans>Delete image</Trans>
                     </Button>
                 </div>
             </div>
@@ -278,16 +287,26 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     {version && <Tag className={'tabular-nums'}>{version}</Tag>}
                     {!image.latestVersion && (
                         // Nothing to install until a version is published.
-                        <Badge variant={'warning'}>No version</Badge>
+                        <Badge variant={'warning'}>
+                            <Trans>No version</Trans>
+                        </Badge>
                     )}
                     {image.provisionerUuids.length > 0 && (
                         <Tag>
-                            {image.provisionerUuids.length === 1
-                                ? '1 provisioner'
-                                : `${image.provisionerUuids.length} provisioners`}
+                            {plural(
+                                { count: image.provisionerUuids.length },
+                                {
+                                    one: '# provisioner',
+                                    other: '# provisioners',
+                                }
+                            )}
                         </Tag>
                     )}
-                    {image.isAdminOnly && <Tag>Admin only</Tag>}
+                    {image.isAdminOnly && (
+                        <Tag>
+                            <Trans>Admin only</Trans>
+                        </Tag>
+                    )}
                 </span>
                 {image.description && (
                     <span
@@ -299,17 +318,17 @@ const ImageCard = ({ imageGroup, image }: Props) => {
             </div>
             <Actions>
                 <DropdownMenuItem onClick={() => setShowingVersions(true)}>
-                    Versions
+                    <Trans>Versions</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                    Edit
+                    <Trans>Edit</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                     variant={'destructive'}
                     onClick={() => setIsDeleting(true)}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </DropdownMenuItem>
             </Actions>
         </div>

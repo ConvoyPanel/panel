@@ -67,9 +67,9 @@ class Fqdn implements DataAwareRule, ValidationRule
             return;
         }
 
-        $fail(__(str_ends_with(rtrim((string) $value, '.'), '.ts.net')
-            ? 'validation.fqdn.tailscale'
-            : 'validation.fqdn.unresolvable'));
+        $fail(str_ends_with(rtrim((string) $value, '.'), '.ts.net')
+            ? __('validation.fqdn.tailscale')
+            : __('validation.fqdn.unresolvable'));
     }
 
     /**

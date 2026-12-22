@@ -9,7 +9,7 @@ import updateSummary, {
 } from '@/features/updates/status.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconExternalLink } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 
@@ -45,7 +45,7 @@ const UpdateStatusCard = () => {
             toast.add({
                 title: getApiErrorMessage(
                     error,
-                    "Couldn't reach GitHub to check for updates"
+                    t`Couldn't reach GitHub to check for updates`
                 ),
                 type: 'error',
             })
@@ -57,26 +57,31 @@ const UpdateStatusCard = () => {
     }
 
     const summary = updateSummary(status)
+    const when = lastChecked(status)
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Panel version</CardTitle>
+                <CardTitle>
+                    <Trans>Panel version</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'rows'} as={'dl'}>
-                <CardDetail label={'Installed'}>
+                <CardDetail label={t`Installed`}>
                     <span className={'inline-flex items-center gap-2'}>
                         {summary.mark === 'behind' && (
-                            <Badge variant={'warning'}>Update available</Badge>
+                            <Badge variant={'warning'}>
+                                <Trans>Update available</Trans>
+                            </Badge>
                         )}
                         {summary.mark === 'current' && (
                             <span className={'text-faint font-normal'}>
-                                Up to date
+                                <Trans>Up to date</Trans>
                             </span>
                         )}
                         {summary.mark === null && status.latestVersion && (
                             <span className={'text-faint font-normal'}>
-                                Built from source
+                                <Trans>Built from source</Trans>
                             </span>
                         )}
                         {status.currentVersion}
@@ -85,23 +90,21 @@ const UpdateStatusCard = () => {
                 {/* Redundant when it is the version above. */}
                 {status.latestVersion &&
                     status.latestVersion !== status.currentVersion && (
-                        <CardDetail label={'Latest release'}>
+                        <CardDetail label={t`Latest release`}>
                             {releaseLine(status)}
                         </CardDetail>
                     )}
-                <CardDetail label={'Channel'}>
+                <CardDetail label={t`Channel`}>
                     {/* 6.0.0-alpha.7 */}
                     {status.currentVersion.includes('-')
                         ? t`Prerelease`
                         : t`Stable`}
                 </CardDetail>
-                <CardDetail label={'Source'}>{status.repository}</CardDetail>
+                <CardDetail label={t`Source`}>{status.repository}</CardDetail>
             </CardContent>
             <CardFooter>
                 <span>
-                    {status.checkedAt
-                        ? `Checked ${lastChecked(status)}`
-                        : 'Not checked yet'}
+                    {status.checkedAt ? t`Checked ${when}` : t`Not checked yet`}
                 </span>
                 <span className={'flex items-center gap-2'}>
                     {status.releaseUrl && (
@@ -116,7 +119,7 @@ const UpdateStatusCard = () => {
                                 target={'_blank'}
                                 rel={'noreferrer'}
                             >
-                                Release notes
+                                <Trans>Release notes</Trans>
                                 <IconExternalLink />
                             </a>
                         </Button>
@@ -127,7 +130,7 @@ const UpdateStatusCard = () => {
                         loading={isPending}
                         disabled={isPending}
                     >
-                        Check now
+                        <Trans>Check now</Trans>
                     </Button>
                 </span>
             </CardFooter>

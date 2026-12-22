@@ -137,8 +137,18 @@ const Servers = ({ policy }: { policy: FirewallPolicy }) => {
     const skipped = policy.exemptServers.length + policy.turnedOffCount
     const detail = [
         policy.exemptServers.length > 0 &&
-            t`${policy.exemptServers.length} exempt`,
-        policy.turnedOffCount > 0 && t`${policy.turnedOffCount} off`,
+            plural(
+                { count: policy.exemptServers.length },
+                {
+                    one: '# exempt',
+                    other: '# exempt',
+                }
+            ),
+        policy.turnedOffCount > 0 &&
+            plural(
+                { count: policy.turnedOffCount },
+                { one: '# off', other: '# off' }
+            ),
     ]
         .filter(Boolean)
         .join(' · ')
@@ -186,13 +196,16 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     }
 
     const remove = async (policy: FirewallPolicy) => {
-        const servers = plural(policy.serverCount, {
-            one: '# server',
-            other: '# servers',
-        })
+        const name = isolate(policy.name)
         const confirmed = await confirm({
-            title: t`Delete ${isolate(policy.name)}?`,
-            description: t`Deleting this policy takes its rules off ${servers}.`,
+            title: t`Delete ${name}?`,
+            description: plural(
+                { count: policy.serverCount },
+                {
+                    one: 'Deleting this policy takes its rules off # server.',
+                    other: 'Deleting this policy takes its rules off # servers.',
+                }
+            ),
             confirmText: t`Delete policy`,
             confirmButton: { variant: 'destructive' },
         })
@@ -206,6 +219,18 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         } catch {
             toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
         }
+    }
+
+    const switchLabel = (policy: FirewallPolicy) => {
+        const name = isolate(policy.name)
+
+        return policy.isEnabled ? t`Pause ${name}` : t`Resume ${name}`
+    }
+
+    const openLabel = (policy: FirewallPolicy) => {
+        const name = isolate(policy.name)
+
+        return t`Open ${name} in Policies`
     }
 
     const columns: CardTableColumn<FirewallPolicy>[] = [
@@ -271,11 +296,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                         checked={policy.isEnabled}
                         disabled={pending === policy.uuid}
                         onCheckedChange={checked => toggle(policy, checked)}
-                        aria-label={
-                            policy.isEnabled
-                                ? t`Pause ${policy.name}`
-                                : t`Resume ${policy.name}`
-                        }
+                        aria-label={switchLabel(policy)}
                         className='align-middle'
                     />
                 ),
@@ -287,7 +308,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                 readOnly?.(policy) ? (
                     <Link
                         to='/admin/policies/firewall'
-                        aria-label={t`Open ${policy.name} in Policies`}
+                        aria-label={openLabel(policy)}
                         className='text-faint hover:text-foreground hover:bg-hover -mr-2 ml-auto grid size-7 place-items-center rounded-[7px]'
                     >
                         <IconChevronRight className='size-[15px]' stroke={2} />

@@ -24,25 +24,25 @@ class AddServerAddressesRequest extends BaseApiRequest
                     $address = Address::with('addressBlock')->find($value);
 
                     if ($address === null) {
-                        $fail('That address no longer exists.');
+                        $fail(__('That address no longer exists.'));
 
                         return;
                     }
 
                     if ($address->server_id === $server->id) {
-                        $fail("{$address->ip} is already on this server.");
+                        $fail(__(':ip is already on this server.', ['ip' => $address->ip]));
                     } elseif ($address->server_id !== null) {
-                        $fail("{$address->ip} is in use by another server.");
+                        $fail(__(':ip is in use by another server.', ['ip' => $address->ip]));
                     } elseif ($address->state !== AddressState::Available) {
-                        $fail("{$address->ip} is reserved.");
+                        $fail(__(':ip is reserved.', ['ip' => $address->ip]));
                     } elseif ($server->network_interface_id !== null
                         ? ! $reachability->isReachableVia($address, $server->network_interface_id, $server->vlan_tag)
                         : ! $reachability->isReachable($address, $server->node)) {
                         // The guest's NIC sits on one bridge, so an address
                         // from a pool that isn't on it would never route.
                         $fail($server->network_interface_id !== null
-                            ? "{$address->ip} isn't in a pool on this server's network interface."
-                            : "{$address->ip} isn't in a pool on this server's node.");
+                            ? __(":ip isn't in a pool on this server's network interface.", ['ip' => $address->ip])
+                            : __(":ip isn't in a pool on this server's node.", ['ip' => $address->ip]));
                     }
                 },
             ],

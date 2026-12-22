@@ -150,7 +150,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
                     >
                         <div className={'flex items-center gap-3 px-3 py-2'}>
                             <Checkbox
-                                aria-label={`All ${group.label.toLowerCase()} events`}
+                                aria-label={group.allLabel}
                                 checked={wholeGroup}
                                 indeterminate={!wholeGroup && selected > 0}
                                 disabled={disabled}

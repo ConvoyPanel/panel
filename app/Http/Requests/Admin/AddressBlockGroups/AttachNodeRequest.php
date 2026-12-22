@@ -42,7 +42,7 @@ class AttachNodeRequest extends BaseApiRequest
             function (Validator $validator) {
                 /** @var AddressBlockGroup $pool */
                 $pool = $this->route('address_block_group');
-                $refusal = $pool->natPoolRefusal('It can’t be attached anywhere else.');
+                $refusal = $pool->natPoolRefusal(__('It can’t be attached anywhere else.'));
 
                 if ($refusal !== null) {
                     $validator->errors()->add('network_interface_id', $refusal);
@@ -55,14 +55,14 @@ class AttachNodeRequest extends BaseApiRequest
                 if ($interface?->isManagedNat()) {
                     $validator->errors()->add(
                         'network_interface_id',
-                        "{$interface->name} is a NAT network, which only uses the pool made with it.",
+                        __(':interface is a NAT network, which only uses the pool made with it.', ['interface' => $interface->name]),
                     );
 
                     return;
                 }
 
                 if ($this->filled('vlan_tag') && $interface !== null && ! $interface->is_vlan_aware) {
-                    $validator->errors()->add('vlan_tag', "{$interface->name} isn't VLAN-aware, so a pool on it can't be kept to a VLAN.");
+                    $validator->errors()->add('vlan_tag', __(":interface isn't VLAN-aware, so a pool on it can't be kept to a VLAN.", ['interface' => $interface->name]));
                 }
             },
         ];

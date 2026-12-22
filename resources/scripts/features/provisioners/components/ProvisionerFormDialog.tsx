@@ -10,6 +10,7 @@ import {
 import type { Provisioner } from '@/features/provisioners/types.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import {
     useFieldArray,
@@ -70,14 +71,19 @@ const SERVER_VARIABLES = [
     'CONVOY_IMAGE',
 ]
 
-const ScriptHint = () => (
-    <>
-        Runs as root on the first boot, with {SERVER_VARIABLES.join(', ')} set.
-        Memory and disk are in bytes.
-    </>
-)
+const ScriptHint = () => {
+    const variables = SERVER_VARIABLES.join(', ')
+
+    return (
+        <Trans>
+            Runs as root on the first boot, with {variables} set. Memory and
+            disk are in bytes.
+        </Trans>
+    )
+}
 
 const FieldRows = () => {
+    const { t } = useLingui()
     const { control } = useFormContext<ProvisionerInput>()
     const { fields, append, remove } = useFieldArray({
         control,
@@ -88,7 +94,9 @@ const FieldRows = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Fields</CardTitle>
+                <CardTitle>
+                    <Trans>Fields</Trans>
+                </CardTitle>
                 <CardAction>
                     <Button
                         type={'button'}
@@ -98,14 +106,15 @@ const FieldRows = () => {
                             append({ key: '', label: '', required: false })
                         }
                     >
-                        <IconPlus className={'size-4'} /> Add field
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Add field</Trans>
                     </Button>
                 </CardAction>
             </CardHeader>
 
             {fields.length === 0 ? (
                 <CardContent className={'text-muted-foreground'}>
-                    None
+                    <Trans>None</Trans>
                 </CardContent>
             ) : (
                 <CardContent variant={'rows'}>
@@ -121,7 +130,7 @@ const FieldRows = () => {
                             >
                                 <InputForm
                                     name={`fields.${index}.key`}
-                                    label={'Key'}
+                                    label={t`Key`}
                                     autoComplete={'off'}
                                     spellCheck={false}
                                     description={
@@ -132,7 +141,7 @@ const FieldRows = () => {
                                 />
                                 <InputForm
                                     name={`fields.${index}.label`}
-                                    label={'Label'}
+                                    label={t`Label`}
                                     autoComplete={'off'}
                                 />
                                 <div
@@ -142,7 +151,7 @@ const FieldRows = () => {
                                 >
                                     <CheckboxItemForm
                                         name={`fields.${index}.required`}
-                                        label={'Required'}
+                                        label={t`Required`}
                                     />
                                     <Button
                                         type={'button'}
@@ -150,7 +159,7 @@ const FieldRows = () => {
                                         size={'icon'}
                                         className={'text-danger-text'}
                                         onClick={() => remove(index)}
-                                        aria-label={'Remove field'}
+                                        aria-label={t`Remove field`}
                                     >
                                         <IconTrash className={'size-4'} />
                                     </Button>
@@ -165,7 +174,9 @@ const FieldRows = () => {
 }
 
 const ProvisionerFormDialog = ({ target, close }: Props) => {
+    const { t } = useLingui()
     const editing = target?.mode === 'edit' ? target.provisioner : null
+    const name = editing?.name
 
     const form = useForm<ProvisionerInput>({
         resolver: zodResolver(provisionerSchema),
@@ -193,14 +204,14 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
             })
 
             toast.add({
-                title: editing ? 'Provisioner saved' : 'Provisioner added',
+                title: editing ? t`Provisioner saved` : t`Provisioner added`,
                 type: 'success',
             })
             close()
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t save the provisioner.',
+                    title: t`Couldn’t save the provisioner.`,
                     type: 'error',
                 })
             }
@@ -216,11 +227,11 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {editing ? (
-                            <>
-                                Edit <bdi>{editing.name}</bdi>
-                            </>
+                            <Trans>
+                                Edit <bdi>{name}</bdi>
+                            </Trans>
                         ) : (
-                            'Add provisioner'
+                            <Trans>Add provisioner</Trans>
                         )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
@@ -229,17 +240,17 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
-                                label={'Name'}
+                                label={t`Name`}
                                 autoComplete={'off'}
                             />
                             <InputForm
                                 name={'description'}
-                                label={'Description'}
+                                label={t`Description`}
                                 autoComplete={'off'}
                             />
                             <TextareaForm
                                 name={'script'}
-                                label={'Script'}
+                                label={t`Script`}
                                 // A shell script: indentation is part of it.
                                 className={'min-h-64 font-mono text-xs'}
                                 spellCheck={false}
@@ -251,12 +262,16 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {editing ? 'Save changes' : 'Add provisioner'}
+                                {editing ? (
+                                    <Trans>Save changes</Trans>
+                                ) : (
+                                    <Trans>Add provisioner</Trans>
+                                )}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

@@ -18,6 +18,9 @@ import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/index.lazy.tsx'
 import { AddressBlock, PaginatedAddressBlocks } from '@/types/address-block.ts'
+import { i18n } from '@lingui/core'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
@@ -34,13 +37,15 @@ import { TabsContent } from '@/components/ui/Tabs'
 const units = (block: AddressBlock) => {
     const { total } = addressCapacity(block.capacity)
 
-    return total === null ? 'On demand' : total.toLocaleString()
+    return total === null ? t`On demand` : i18n.number(total)
 }
 
 const unitsLabel = (block: AddressBlock) => {
-    const value = units(block)
+    const { total } = addressCapacity(block.capacity)
 
-    return value === 'On demand' ? value : `${value} units`
+    return total === null
+        ? t`On demand`
+        : plural(total, { one: '# unit', other: '# units' })
 }
 
 const BlockLink = ({ block }: { block: AddressBlock }) => (
@@ -76,19 +81,19 @@ const AddressBlockTab = () => {
     const renderActions = (block: AddressBlock) => (
         <>
             <DropdownMenuItem onClick={() => openModal('edit', block)}>
-                Edit
+                <Trans>Edit</Trans>
             </DropdownMenuItem>
             {!isLocked && (
                 <>
                     <DropdownMenuItem onClick={() => openModal('move', block)}>
-                        Move to pool
+                        <Trans>Move to pool</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => openModal('delete', block)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </>
             )}
@@ -101,7 +106,7 @@ const AddressBlockTab = () => {
             enableHiding: false,
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Block'} />
+                <DataTableColumnHeader column={column} title={t`Block`} />
             ),
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => <BlockLink block={row.original} />,
@@ -110,7 +115,7 @@ const AddressBlockTab = () => {
             accessorKey: 'name',
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Name'} />
+                <DataTableColumnHeader column={column} title={t`Name`} />
             ),
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
@@ -123,7 +128,7 @@ const AddressBlockTab = () => {
         },
         {
             id: 'handsOut',
-            header: 'Hands out',
+            header: () => <Trans>Hands out</Trans>,
             size: 112,
             meta: { skeletonWidth: '2rem' },
             cell: ({ row }) => (
@@ -139,7 +144,7 @@ const AddressBlockTab = () => {
             accessorFn: block => addressCapacity(block.capacity).total,
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Units'} />
+                <DataTableColumnHeader column={column} title={t`Units`} />
             ),
             size: 112,
             meta: { skeletonWidth: '2rem' },
@@ -154,7 +159,7 @@ const AddressBlockTab = () => {
             accessorFn: block => addressCapacity(block.capacity).percent,
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'In use'} />
+                <DataTableColumnHeader column={column} title={t`In use`} />
             ),
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => (
@@ -171,13 +176,14 @@ const AddressBlockTab = () => {
                 columns={columns}
                 paginated
                 searchable
-                searchPlaceholder={'Search blocks'}
+                searchPlaceholder={t`Search blocks`}
                 toolbar
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
                 mobileRow={row => {
                     const block = row.original
+                    const { prefixLengthTo } = block
 
                     return (
                         <div
@@ -195,7 +201,7 @@ const AddressBlockTab = () => {
                                 >
                                     {[
                                         blockLabel(block),
-                                        `Hands out /${block.prefixLengthTo}`,
+                                        t`Hands out /${prefixLengthTo}`,
                                         unitsLabel(block),
                                     ]
                                         .filter(Boolean)

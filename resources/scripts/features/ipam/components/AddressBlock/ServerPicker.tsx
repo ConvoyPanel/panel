@@ -2,6 +2,7 @@ import { getCompatibleServers } from '@/features/ipam/api.ts'
 import { useServer } from '@/features/servers/admin/api.ts'
 import { Server } from '@/types/server.ts'
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconCheck, IconServer } from '@tabler/icons-react'
 import { useController } from 'react-hook-form'
 
@@ -13,6 +14,7 @@ interface Props {
 }
 
 const ServerPicker = ({ addressBlockGroupId }: Props) => {
+    const { t } = useLingui()
     const { field } = useController<{
         serverId: string
     }>({
@@ -67,14 +69,14 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
                     ) : selectedServer ? (
                         selectedServer.name
                     ) : (
-                        'Select a server'
+                        t`Select a server`
                     )}
 
                     <IconServer className={'ml-auto size-4 opacity-50'} />
                 </>
             )}
-            label={'Server'}
-            searchPlaceholder={'Search servers'}
+            label={t`Server`}
+            searchPlaceholder={t`Search servers`}
         />
     )
 }

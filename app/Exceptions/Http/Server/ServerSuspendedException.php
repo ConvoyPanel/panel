@@ -9,7 +9,7 @@ class ServerSuspendedException extends ConflictHttpException implements HasError
 {
     public function __construct()
     {
-        parent::__construct('This server is suspended. Unsuspend it before you start it.');
+        parent::__construct(__('This server is suspended. Unsuspend it before you start it.'));
     }
 
     public function errorCode(): string

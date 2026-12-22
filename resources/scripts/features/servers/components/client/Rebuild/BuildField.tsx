@@ -1,4 +1,6 @@
 import { ImageDefinition, ImageSource, ImageVersion } from '@/types/image.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { format } from 'date-fns'
 
 import {
@@ -18,9 +20,11 @@ export const NEWEST_BUILD = 'newest'
 export const buildLabel = (version: ImageVersion) => {
     if (version.source !== ImageSource.REGISTRY) return version.version
 
-    return version.builtAt
-        ? `Built ${format(new Date(version.builtAt), 'd MMM yyyy')}`
-        : 'Undated build'
+    if (!version.builtAt) return t`Undated build`
+
+    const date = format(new Date(version.builtAt), 'd MMM yyyy')
+
+    return t`Built ${date}`
 }
 
 interface Props {
@@ -36,10 +40,11 @@ const BuildField = ({ image }: Props) => {
 
     if (!image?.latestVersion || versions.length < 2) return null
 
+    const newest = buildLabel(image.latestVersion)
     const items = [
         {
             value: NEWEST_BUILD,
-            label: `Newest (${buildLabel(image.latestVersion)})`,
+            label: t`Newest (${newest})`,
         },
         ...versions
             .filter(version => version.uuid !== image.latestVersion?.uuid)
@@ -51,12 +56,14 @@ const BuildField = ({ image }: Props) => {
 
     return (
         <Collapsible>
-            <CollapsibleTrigger>Advanced</CollapsibleTrigger>
+            <CollapsibleTrigger>
+                <Trans>Advanced</Trans>
+            </CollapsibleTrigger>
             <CollapsiblePanel className={'-m-1 p-1'}>
                 <div className={'pt-3'}>
                     <SelectForm
                         name={'imageVersionUuid'}
-                        label={'Build'}
+                        label={t`Build`}
                         items={items}
                     />
                 </div>

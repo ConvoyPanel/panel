@@ -49,7 +49,7 @@ class ServerAddressController
             // another server took since the request was checked is skipped.
             $taken = $server->addresses()->whereIn('id', $ids)->count();
             if ($taken !== count($ids)) {
-                throw new ConflictHttpException('Another server took one of those addresses. Choose again.');
+                throw new ConflictHttpException(__('Another server took one of those addresses. Choose again.'));
             }
 
             return Address::query()->whereIn('id', $ids)->pluck('ip')->all();
@@ -102,16 +102,16 @@ class ServerAddressController
      */
     private function ensureSettled(Server $server): void
     {
-        $doing = match ($server->lifecycle) {
-            ServerLifecycle::INSTALLING => 'installing',
-            ServerLifecycle::RESTORING_BACKUP => 'restoring a backup',
-            ServerLifecycle::MIGRATING => 'migrating',
-            ServerLifecycle::DELETING => 'being deleted',
+        $refusal = match ($server->lifecycle) {
+            ServerLifecycle::INSTALLING => __("The server is installing. Change its addresses once that's done."),
+            ServerLifecycle::RESTORING_BACKUP => __("The server is restoring a backup. Change its addresses once that's done."),
+            ServerLifecycle::MIGRATING => __("The server is migrating. Change its addresses once that's done."),
+            ServerLifecycle::DELETING => __("The server is being deleted. Change its addresses once that's done."),
             default => null,
         };
 
-        if ($doing !== null) {
-            throw new ConflictHttpException("The server is {$doing}. Change its addresses once that's done.");
+        if ($refusal !== null) {
+            throw new ConflictHttpException($refusal);
         }
     }
 

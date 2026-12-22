@@ -34,7 +34,7 @@ final class Locales
     /** The panel's default: APP_LOCALE when it's a selectable language, else English. */
     public static function default(): string
     {
-        $configured = str_replace('_', '-', (string) config('app.locale'));
+        $configured = str_replace('_', '-', (string) config('app.default_locale'));
 
         return in_array($configured, self::selectable(), true) ? $configured : self::SOURCE;
     }

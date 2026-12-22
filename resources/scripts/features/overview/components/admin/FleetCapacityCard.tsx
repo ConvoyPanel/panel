@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -7,6 +9,16 @@ import { bytes, meterFill, num } from './overview-helpers'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
 
+/** The part of a row's figures that is in use. */
+const Used = ({ children }: { children?: ReactNode }) => (
+    <span className={'text-foreground font-medium'}>{children}</span>
+)
+
+/** What the used part is measured against. */
+const Rest = ({ children }: { children?: ReactNode }) => (
+    <span className={'text-hint text-muted-foreground'}>{children}</span>
+)
+
 /**
  * One resource: the label on the left, the figures on the right, a meter in
  * the series color under them (red once it runs hot), and an optional line
@@ -15,16 +27,14 @@ type OverviewData = App.Data.Admin.Overview.OverviewData
  */
 const CapacityRow = ({
     label,
-    figure,
-    of,
+    figures,
     percent,
     series,
     detail,
 }: {
     label: string
     /** Omitted when there is no total to measure against. */
-    figure?: string
-    of?: string
+    figures?: ReactNode
     percent: number
     series: string
     detail?: ReactNode
@@ -32,20 +42,15 @@ const CapacityRow = ({
     <div className={'flex flex-col justify-center gap-2 px-4 pt-3 pb-3.5'}>
         <div className={'flex items-baseline justify-between gap-3'}>
             <span className={'text-muted-foreground'}>{label}</span>
-            {figure === undefined ? (
-                <span className={'text-muted-foreground'}>None</span>
-            ) : (
-                <span className={'text-right tabular-nums'}>
-                    <span className={'text-foreground font-medium'}>
-                        {figure}
-                    </span>{' '}
-                    <span className={'text-hint text-muted-foreground'}>
-                        {of}
-                    </span>
+            {figures === undefined ? (
+                <span className={'text-muted-foreground'}>
+                    <Trans>None</Trans>
                 </span>
+            ) : (
+                <span className={'text-right tabular-nums'}>{figures}</span>
             )}
         </div>
-        {figure !== undefined && (
+        {figures !== undefined && (
             <LinearProgressBar
                 value={Math.min(percent, 100)}
                 aria-label={`${label}: ${Math.round(percent)}%`}
@@ -59,45 +64,74 @@ const CapacityRow = ({
 )
 
 const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
+    const { t } = useLingui()
     const { memory, storage, addresses } = data
+    const memoryAllocated = bytes(memory.allocated)
+    const memoryTotal = bytes(memory.total)
+    const storageAllocated = bytes(storage.allocated)
+    const storageTotal = bytes(storage.total)
+    const { pools } = addresses
+    const assigned = num(addresses.assigned)
+    const total = num(addresses.total)
+    const available = num(addresses.available)
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Fleet capacity</CardTitle>
+                <CardTitle>
+                    <Trans>Fleet capacity</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'rows'}>
                 <CapacityRow
-                    label={'Memory allocated'}
+                    label={t`Memory allocated`}
                     series={'bg-chart-memory'}
-                    figure={
-                        memory.total > 0 ? bytes(memory.allocated) : undefined
+                    figures={
+                        memory.total > 0 ? (
+                            <Trans>
+                                <Used>{memoryAllocated}</Used>{' '}
+                                <Rest>of {memoryTotal}</Rest>
+                            </Trans>
+                        ) : undefined
                     }
-                    of={`of ${bytes(memory.total)}`}
                     percent={memory.percent}
                 />
                 <CapacityRow
-                    label={'Storage allocated'}
+                    label={t`Storage allocated`}
                     series={'bg-chart-disk'}
-                    figure={
-                        storage.total > 0 ? bytes(storage.allocated) : undefined
+                    figures={
+                        storage.total > 0 ? (
+                            <Trans>
+                                <Used>{storageAllocated}</Used>{' '}
+                                <Rest>of {storageTotal}</Rest>
+                            </Trans>
+                        ) : undefined
                     }
-                    of={`of ${bytes(storage.total)}`}
                     percent={storage.percent}
                 />
                 <CapacityRow
-                    label={'IP addresses'}
+                    label={t`IP addresses`}
                     series={'bg-chart-cpu'}
-                    figure={
-                        addresses.total > 0
-                            ? `${num(addresses.assigned)} / ${num(addresses.total)}`
-                            : undefined
+                    figures={
+                        addresses.total > 0 ? (
+                            <Trans>
+                                <Used>
+                                    {assigned} / {total}
+                                </Used>{' '}
+                                <Rest>assigned</Rest>
+                            </Trans>
+                        ) : undefined
                     }
-                    of={'assigned'}
                     percent={addresses.percent}
                     detail={
                         addresses.total > 0 &&
-                        `${num(addresses.pools)} ${addresses.pools === 1 ? 'pool' : 'pools'} · ${num(addresses.available)} available`
+                        [
+                            plural(pools, {
+                                one: '# pool',
+                                other: '# pools',
+                            }),
+                            t`${available} available`,
+                        ].join(' · ')
                     }
                 />
             </CardContent>

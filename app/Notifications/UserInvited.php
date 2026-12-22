@@ -41,11 +41,11 @@ class UserInvited extends Notification implements ShouldQueue
         // thing in the app that does not use the panel's design tokens. See
         // emails/ for the Maizzle project that compiles this template.
         return (new MailMessage)
-            ->subject('Set up your '.config('app.name').' account')
+            ->subject(__('Set up your :app account', ['app' => config('app.name')]))
             ->view('mail.user-invited', [
                 'name' => Bidi::isolate($notifiable->name),
                 'link' => $this->link,
-                'expiry' => $days.' '.($days === 1 ? 'day' : 'days'),
+                'expiry' => trans_choice(':count day|:count days', $days),
             ]);
     }
 }

@@ -12,7 +12,7 @@ class NodeAcceptsServers implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (Node::query()->whereKey($value)->where('is_accepting_servers', false)->exists()) {
-            $fail("This node isn't taking new servers.");
+            $fail(__("This node isn't taking new servers."));
         }
     }
 }

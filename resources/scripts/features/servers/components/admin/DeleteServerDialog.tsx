@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -53,9 +54,11 @@ const DeleteServerDialog = ({
     details,
     allowKeep = false,
 }: Props) => {
+    const { t } = useLingui()
     const [typedName, setTypedName] = useState('')
     const [noPurge, setNoPurge] = useState(false)
     const open = server !== null
+    const name = server?.name
 
     // Reopening must not inherit the last attempt's confirmation. Keyed on
     // `open`, not `server`: callers build that object inline, so it is new on
@@ -67,7 +70,7 @@ const DeleteServerDialog = ({
         }
     }, [open])
 
-    const matches = typedName.trim() === server?.name
+    const matches = typedName.trim() === name
 
     const submit = (event: FormEvent) => {
         event.preventDefault()
@@ -83,12 +86,14 @@ const DeleteServerDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete <bdi>{server?.name}</bdi>?
+                        <Trans>
+                            Delete <bdi>{name}</bdi>?
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {noPurge
-                            ? 'Deleting this server removes it from Convoy. The VM and its disks stay on the Proxmox node.'
-                            : 'Deleting this server destroys it and everything on its disks. This can’t be undone.'}
+                            ? t`Deleting this server removes it from Convoy. The VM and its disks stay on the Proxmox node.`
+                            : t`Deleting this server destroys it and everything on its disks. This can’t be undone.`}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -101,7 +106,7 @@ const DeleteServerDialog = ({
                                 className={'flex-none'}
                             >
                                 {server?.owner && (
-                                    <CardDetail label={'Owner'}>
+                                    <CardDetail label={t`Owner`}>
                                         {server.owner}
                                     </CardDetail>
                                 )}
@@ -122,7 +127,7 @@ const DeleteServerDialog = ({
                                     <FieldLabel
                                         htmlFor={'delete-server-no-purge'}
                                     >
-                                        Keep the VM on Proxmox
+                                        <Trans>Keep the VM on Proxmox</Trans>
                                     </FieldLabel>
                                 </FieldContent>
                             </Field>
@@ -133,11 +138,13 @@ const DeleteServerDialog = ({
                                 {/* One span: the label is a flex row, and loose
                                     words would each become a flex item. */}
                                 <span>
-                                    Type{' '}
-                                    <b className={'font-medium'}>
-                                        <bdi>{server?.name}</bdi>
-                                    </b>{' '}
-                                    to confirm
+                                    <Trans>
+                                        Type{' '}
+                                        <b className={'font-medium'}>
+                                            <bdi>{name}</bdi>
+                                        </b>{' '}
+                                        to confirm
+                                    </Trans>
                                 </span>
                             </Label>
                             <Input
@@ -155,7 +162,7 @@ const DeleteServerDialog = ({
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
@@ -165,7 +172,7 @@ const DeleteServerDialog = ({
                             disabled={!matches}
                             loading={isPending}
                         >
-                            Delete server
+                            <Trans>Delete server</Trans>
                         </Button>
                     </ResponsiveDialogFooter>
                 </form>

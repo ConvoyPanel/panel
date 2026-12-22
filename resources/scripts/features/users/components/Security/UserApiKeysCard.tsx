@@ -15,6 +15,7 @@ import {
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -26,6 +27,7 @@ const scopeLabel = apiKeyScopeLabel
 
 /** The keys this account issued itself. Panel-wide tokens are under API tokens. */
 const UserApiKeysCard = ({ userId }: Props) => {
+    const { t } = useLingui()
     const { data: keys, isLoading, isError, refetch } = useUserApiKeys(userId)
 
     const canManage = useCanManageUser(userId)
@@ -33,31 +35,40 @@ const UserApiKeysCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<ApiKey>({
         queryKey: userCredentialQueries.apiKeys(userId).queryKey,
         remove: key => revokeUserApiKey(userId, key.id),
-        question: key => `Revoke ${isolate(key.name)}?`,
-        successTitle: 'API key revoked',
-        errorTitle: "Couldn't revoke the API key",
-        nameOf: () => 'This key',
-        consequence: 'Anything using it loses access to the API.',
+        question: key => {
+            const name = isolate(key.name)
+
+            return t`Revoke ${name}?`
+        },
+        successTitle: t`API key revoked`,
+        errorTitle: t`Couldn't revoke the API key`,
+        description: () =>
+            t`This key will stop working immediately. Anything using it loses access to the API.`,
     })
 
     return (
         <CredentialCard
-            title={'API keys'}
-            labels={['Name', 'Access', 'Last used', 'Expires']}
+            title={t`API keys`}
+            labels={[t`Name`, t`Access`, t`Last used`, t`Expires`]}
             icon={IconKey}
             isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
-            emptyTitle={'No API keys'}
+            emptyTitle={t`No API keys`}
             items={keys}
             rowKey={key => key.id}
             name={key => key.name}
             details={[
                 key => scopeLabel(key.abilities),
-                key =>
-                    key.lastUsedAt
-                        ? `Used ${formatDistanceToNow(key.lastUsedAt, { addSuffix: true })}`
-                        : 'Never used',
+                ({ lastUsedAt }) => {
+                    if (!lastUsedAt) return t`Never used`
+
+                    const when = formatDistanceToNow(lastUsedAt, {
+                        addSuffix: true,
+                    })
+
+                    return t`Used ${when}`
+                },
                 key => (
                     <span
                         className={
@@ -70,7 +81,7 @@ const UserApiKeysCard = ({ userId }: Props) => {
                     </span>
                 ),
             ]}
-            revokeLabel={'Revoke'}
+            revokeLabel={t`Revoke`}
             onRevoke={canManage ? revoke : undefined}
         />
     )

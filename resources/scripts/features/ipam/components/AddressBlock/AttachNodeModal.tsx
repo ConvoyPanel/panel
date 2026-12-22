@@ -9,6 +9,8 @@ import { PaginatedNetworkInterfaces } from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -30,8 +32,8 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const schema = z.object({
-    nodeId: z.string().min(1, 'Required'),
-    networkInterfaceId: z.string().min(1, 'Required'),
+    nodeId: z.string().min(1, { error: () => t`Required` }),
+    networkInterfaceId: z.string().min(1, { error: () => t`Required` }),
     // '' is any VLAN.
     vlanTag: z.string(),
 })
@@ -81,10 +83,10 @@ const AttachNodeModal = ({ mutate }: Props) => {
             await mutate()
             afterClose(() => form.reset())
             setOpen(false)
-            toast.add({ title: 'Node attached', type: 'success' })
+            toast.add({ title: t`Node attached`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't attach the node", type: 'error' })
+                toast.add({ title: t`Couldn't attach the node`, type: 'error' })
             }
         }
     }
@@ -98,13 +100,16 @@ const AttachNodeModal = ({ mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className='size-4' /> Attach node
+                        <IconPlus className='size-4' />{' '}
+                        <Trans>Attach node</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Attach node</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Attach node</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
@@ -123,11 +128,13 @@ const AttachNodeModal = ({ mutate }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant='ghost' type='button'>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Attach node</FormButton>
+                            <FormButton>
+                                <Trans>Attach node</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

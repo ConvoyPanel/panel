@@ -1,4 +1,5 @@
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -22,6 +23,7 @@ interface NetworkInterfacePickerProps {
 }
 
 const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
+    const { t } = useLingui()
     const { control, setValue } = useFormContext()
     const value = useWatch({ name: 'networkInterfaceId' })
     const { data, isLoading } = useNetworkInterfaces(nodeId)
@@ -43,7 +45,9 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
             name='networkInterfaceId'
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Network interface</FormLabel>
+                    <FormLabel>
+                        <Trans>Network interface</Trans>
+                    </FormLabel>
                     <Select
                         items={items}
                         onValueChange={field.onChange}
@@ -58,8 +62,8 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
                                 <SelectValue
                                     placeholder={
                                         data?.length === 0
-                                            ? 'No network interfaces'
-                                            : 'Select an interface'
+                                            ? t`No network interfaces`
+                                            : t`Select an interface`
                                     }
                                 />
                             </SelectTrigger>
@@ -78,12 +82,12 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
                                         <span>{item.name}</span>
                                         <span className='text-hint text-muted-foreground'>
                                             {item.isMissing
-                                                ? 'Gone from Proxmox'
+                                                ? t`Gone from Proxmox`
                                                 : item.vlanTag
                                                   ? `VLAN ${item.vlanTag}`
                                                   : item.isVlanAware
-                                                    ? 'Untagged'
-                                                    : 'No VLAN'}
+                                                    ? t`Untagged`
+                                                    : t`No VLAN`}
                                         </span>
                                     </span>
                                 </SelectItem>

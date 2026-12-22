@@ -1,7 +1,8 @@
 import { useAddServerAddresses } from '@/features/servers/addresses/api.ts'
 import AddressChecklist from '@/features/servers/addresses/components/AddressChecklist.tsx'
 import type { Address } from '@/types/address.ts'
-import { useLingui } from '@lingui/react/macro'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 import { useEffect, useState } from 'react'
 
@@ -60,16 +61,23 @@ const AddServerAddressesModal = ({
         }
     }, [open])
 
+    const count = picked.length
+
     const submit = async () => {
         setError(null)
+
+        const ip = picked[0]?.ip
 
         try {
             await add.mutateAsync(picked.map(address => address.id))
             toast.add({
                 title:
-                    picked.length === 1
-                        ? `Added ${picked[0].ip}`
-                        : `Added ${picked.length} addresses`,
+                    count === 1
+                        ? t`Added ${ip}`
+                        : plural(count, {
+                              one: 'Added # address',
+                              other: 'Added # addresses',
+                          }),
                 description: t`Cloud-init only sets up the primary address of each version. Add any other in the server’s operating system.`,
                 type: 'success',
             })
@@ -79,7 +87,7 @@ const AddServerAddressesModal = ({
             if (message) setError(message)
             else
                 toast.add({
-                    title: "Couldn't add the addresses",
+                    title: t`Couldn't add the addresses`,
                     type: 'error',
                 })
         }
@@ -90,12 +98,12 @@ const AddServerAddressesModal = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Add IP addresses
+                        <Trans>Add IP addresses</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {networkInterfaceId
-                            ? 'Free addresses in the pools on this server’s network interface.'
-                            : 'Free addresses in the pools on this server’s node.'}
+                            ? t`Free addresses in the pools on this server’s network interface.`
+                            : t`Free addresses in the pools on this server’s node.`}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'space-y-2'}>
@@ -127,7 +135,7 @@ const AddServerAddressesModal = ({
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
@@ -136,9 +144,12 @@ const AddServerAddressesModal = ({
                         disabled={picked.length === 0}
                         loading={add.isPending}
                     >
-                        {picked.length > 1
-                            ? `Add ${picked.length} addresses`
-                            : 'Add address'}
+                        {count > 1
+                            ? plural(count, {
+                                  one: 'Add # address',
+                                  other: 'Add # addresses',
+                              })
+                            : t`Add address`}
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

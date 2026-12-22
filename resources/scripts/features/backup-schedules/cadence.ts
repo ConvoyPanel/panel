@@ -1,3 +1,6 @@
+import { i18n } from '@lingui/core'
+import { msg, plural, selectOrdinal, t } from '@lingui/core/macro'
+
 /**
  * Saying when a backup schedule or policy runs, in words.
  *
@@ -20,74 +23,84 @@ export interface Cadence {
 
 /** ISO weekday order: index 0 is Monday. */
 export const WEEKDAYS = [
-    { value: 1, short: 'Mon', plural: 'Mondays' },
-    { value: 2, short: 'Tue', plural: 'Tuesdays' },
-    { value: 3, short: 'Wed', plural: 'Wednesdays' },
-    { value: 4, short: 'Thu', plural: 'Thursdays' },
-    { value: 5, short: 'Fri', plural: 'Fridays' },
-    { value: 6, short: 'Sat', plural: 'Saturdays' },
-    { value: 7, short: 'Sun', plural: 'Sundays' },
+    { value: 1, plural: msg`Mondays` },
+    { value: 2, plural: msg`Tuesdays` },
+    { value: 3, plural: msg`Wednesdays` },
+    { value: 4, plural: msg`Thursdays` },
+    { value: 5, plural: msg`Fridays` },
+    { value: 6, plural: msg`Saturdays` },
+    { value: 7, plural: msg`Sundays` },
 ] as const
 
-export const ordinal = (n: number): string => {
-    const tens = n % 100
-    if (tens >= 11 && tens <= 13) return `${n}th`
+/** An ISO weekday's short name, "Mon" for 1. January 1, 2024 was a Monday. */
+export const shortWeekday = (weekday: number): string =>
+    i18n.date(new Date(Date.UTC(2024, 0, weekday)), {
+        weekday: 'short',
+        timeZone: 'UTC',
+    })
 
-    switch (n % 10) {
-        case 1:
-            return `${n}st`
-        case 2:
-            return `${n}nd`
-        case 3:
-            return `${n}rd`
-        default:
-            return `${n}th`
-    }
-}
+export const ordinal = (day: number): string =>
+    selectOrdinal(day, { one: '#st', two: '#nd', few: '#rd', other: '#th' })
 
 const sameDays = (a: number[], b: number[]) =>
     a.length === b.length && a.every(day => b.includes(day))
 
-const describeDays = (weekdays: number[]): string => {
-    const days = [...weekdays].sort((a, b) => a - b)
+const describeSingleDay = (weekday: number, time: string): string => {
+    switch (weekday) {
+        case 1:
+            return t`Mondays at ${time}`
+        case 2:
+            return t`Tuesdays at ${time}`
+        case 3:
+            return t`Wednesdays at ${time}`
+        case 4:
+            return t`Thursdays at ${time}`
+        case 5:
+            return t`Fridays at ${time}`
+        case 6:
+            return t`Saturdays at ${time}`
+        default:
+            return t`Sundays at ${time}`
+    }
+}
 
-    if (days.length === 7) return 'Daily'
-    if (sameDays(days, [1, 2, 3, 4, 5])) return 'Weekdays'
-    if (sameDays(days, [6, 7])) return 'Weekends'
-    if (days.length === 1) return WEEKDAYS[days[0] - 1].plural
+const describeWeekly = (weekdays: number[], time: string): string => {
+    const sorted = [...weekdays].sort((a, b) => a - b)
 
-    return days.map(day => WEEKDAYS[day - 1].short).join(', ')
+    if (sorted.length === 7) return t`Daily at ${time}`
+    if (sameDays(sorted, [1, 2, 3, 4, 5])) return t`Weekdays at ${time}`
+    if (sameDays(sorted, [6, 7])) return t`Weekends at ${time}`
+    if (sorted.length === 1) return describeSingleDay(sorted[0], time)
+
+    const days = sorted.map(shortWeekday).join(', ')
+
+    return t`${days} at ${time}`
 }
 
 /** "Daily at 03:00", "Sundays at 04:30", "1st of the month at 05:00". */
 export const describeCadence = (cadence: Cadence): string => {
+    const { time } = cadence
+
     switch (cadence.frequency) {
         case 'daily':
-            return `Daily at ${cadence.time}`
+            return t`Daily at ${time}`
         case 'weekly':
-            return `${describeDays(cadence.weekdays)} at ${cadence.time}`
+            return describeWeekly(cadence.weekdays, time)
         case 'monthly':
-            return `${ordinal(cadence.dayOfMonth ?? 1)} of the month at ${cadence.time}`
+            return selectOrdinal(
+                { day: cadence.dayOfMonth ?? 1 },
+                {
+                    one: `#st of the month at ${time}`,
+                    two: `#nd of the month at ${time}`,
+                    few: `#rd of the month at ${time}`,
+                    other: `#th of the month at ${time}`,
+                }
+            )
     }
 }
 
 export const describeKeep = (keep: number): string =>
-    keep === 1 ? '1 backup' : `${keep} backups`
-
-const MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-]
+    plural(keep, { one: '# backup', other: '# backups' })
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -109,22 +122,27 @@ const utcDaysFromToday = (date: Date, now: Date): number => {
 
 /**
  * When it runs next, in UTC: "Today, 03:00", "Tomorrow, 03:00",
- * "Sun, Dec 13, 04:30", or with the year once it is not this one.
+ * "Sun, Dec 13, 04:30", or "Sun, Dec 13, 2027, 04:30" once it is not this
+ * year.
  */
 export const formatRunTime = (date: Date, now: Date = new Date()): string => {
     const time = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`
     const days = utcDaysFromToday(date, now)
 
-    if (days === 0) return `Today, ${time}`
-    if (days === 1) return `Tomorrow, ${time}`
-    if (days === -1) return `Yesterday, ${time}`
+    if (days === 0) return t`Today, ${time}`
+    if (days === 1) return t`Tomorrow, ${time}`
+    if (days === -1) return t`Yesterday, ${time}`
 
-    const weekday = WEEKDAYS[(date.getUTCDay() + 6) % 7].short
-    const month = MONTHS[date.getUTCMonth()]
-    const year =
-        date.getUTCFullYear() === now.getUTCFullYear()
-            ? ''
-            : ` ${date.getUTCFullYear()}`
+    const day = i18n.date(date, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year:
+            date.getUTCFullYear() === now.getUTCFullYear()
+                ? undefined
+                : 'numeric',
+        timeZone: 'UTC',
+    })
 
-    return `${weekday}, ${month} ${date.getUTCDate()}${year}, ${time}`
+    return [day, time].join(', ')
 }

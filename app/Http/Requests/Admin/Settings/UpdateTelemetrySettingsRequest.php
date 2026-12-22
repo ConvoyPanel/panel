@@ -21,7 +21,7 @@ class UpdateTelemetrySettingsRequest extends BaseApiRequest
         return [
             function (Validator $validator) use ($telemetry) {
                 if ($this->boolean('enabled') && ! $telemetry->allowedByEnvironment()) {
-                    $validator->errors()->add('enabled', 'Telemetry is turned off in the environment.');
+                    $validator->errors()->add('enabled', __('Telemetry is turned off in the environment.'));
                 }
             },
         ];

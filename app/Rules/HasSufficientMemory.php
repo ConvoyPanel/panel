@@ -33,13 +33,13 @@ class HasSufficientMemory implements DataAwareRule, ValidationRule
         $ceiling = $node->memoryCeiling();
 
         if ($value > $ceiling) {
-            $fail('The node does not have enough memory available.');
+            $fail(__('The node does not have enough memory available.'));
 
             return;
         }
 
         if ($node->servers()->sum('memory') + (int) $value > $ceiling) {
-            $fail('The node has handed out all the memory its overallocation allows.');
+            $fail(__('The node has handed out all the memory its overallocation allows.'));
         }
     }
 }

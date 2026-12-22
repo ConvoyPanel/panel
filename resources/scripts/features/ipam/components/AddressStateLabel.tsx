@@ -1,5 +1,7 @@
 import { Address, AddressState, AddressStateReason } from '@/types/address.ts'
 import { cn } from '@/utils'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 
 export type AddressStateKind =
     | 'assigned'
@@ -28,22 +30,25 @@ export const addressStateKind = (address: Address): AddressStateKind => {
     return address.state === AddressState.Assigned ? 'assigned' : 'available'
 }
 
-const TONES: Record<AddressStateKind, { pip: string; label: string }> = {
-    assigned: { pip: 'bg-address-assigned', label: 'Assigned' },
-    reserved: { pip: 'bg-address-reserved', label: 'Reserved' },
+const TONES: Record<
+    AddressStateKind,
+    { pip: string; label: MessageDescriptor }
+> = {
+    assigned: { pip: 'bg-address-assigned', label: msg`Assigned` },
+    reserved: { pip: 'bg-address-reserved', label: msg`Reserved` },
     /* Held by a migration in flight, not by anybody's decision, and it frees itself. Reads like a
        reservation because that is what it is; the word is what says it is temporary. */
-    migrating: { pip: 'bg-address-reserved', label: 'Migrating' },
+    migrating: { pip: 'bg-address-reserved', label: msg`Migrating` },
     /* Two servers claim it and the panel refuses to pick. Danger, because unlike every other state
        here this one is a problem and needs a person. */
-    conflict: { pip: 'bg-danger', label: 'Conflict' },
+    conflict: { pip: 'bg-danger', label: msg`Conflict` },
     /* Neutral on purpose: network, broadcast and gateway are not anybody's decision, and coloring
        them like a hold invites a click that always fails. */
-    system: { pip: 'bg-address-system', label: 'System' },
+    system: { pip: 'bg-address-system', label: msg`System` },
     /* An outline rather than a fill, because free is the absence of a claim. */
     available: {
         pip: 'bg-background ring-1 ring-muted-foreground/60 ring-inset',
-        label: 'Available',
+        label: msg`Available`,
     },
 }
 
@@ -76,7 +81,7 @@ const AddressStateLabel = ({ kind, children, className }: Props) => (
         )}
     >
         <AddressStatePip kind={kind} />
-        {children ?? TONES[kind].label}
+        {children ?? i18n._(TONES[kind].label)}
     </span>
 )
 

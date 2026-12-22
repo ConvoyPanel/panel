@@ -1,6 +1,5 @@
 import { cn } from '@/utils'
 import { t } from '@lingui/core/macro'
-import { Trans } from '@lingui/react/macro'
 import {
     type CSSProperties,
     type PointerEvent,
@@ -431,9 +430,7 @@ const MetricChart = ({
                                 </span>
                             ))
                         ) : (
-                            <span>
-                                <Trans>&nbsp;</Trans>
-                            </span>
+                            <span>&nbsp;</span>
                         )}
                     </div>
                 </div>

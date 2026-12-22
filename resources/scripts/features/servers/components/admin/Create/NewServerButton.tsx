@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -22,7 +23,7 @@ const NewServerButton = () => {
                 render={
                     <Button>
                         <IconPlus className={'size-4'} />
-                        New server
+                        <Trans>New server</Trans>
                     </Button>
                 }
             />

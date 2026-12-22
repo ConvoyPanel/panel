@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 
 import { CopyButton } from '@/components/ui/CopyValue.tsx'
 
@@ -13,22 +14,26 @@ interface Props {
  * One or more commands to paste into a shell: read-only, wrapped rather than cut off,
  * with a copy button 4px inside its top and right edges.
  */
-const CommandBlock = ({ command, label = 'command', className }: Props) => (
-    <div
-        className={cn(
-            'rounded-control bg-field-off flex items-start gap-2 p-1 pl-3 shadow-[inset_0_0_0_1px_var(--hairline)]',
-            className
-        )}
-    >
-        <code
-            className={
-                'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all whitespace-pre-wrap'
-            }
+const CommandBlock = ({ command, label, className }: Props) => {
+    const { t } = useLingui()
+
+    return (
+        <div
+            className={cn(
+                'rounded-control bg-field-off flex items-start gap-2 p-1 pl-3 shadow-[inset_0_0_0_1px_var(--hairline)]',
+                className
+            )}
         >
-            {command}
-        </code>
-        <CopyButton value={command} label={label} />
-    </div>
-)
+            <code
+                className={
+                    'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all whitespace-pre-wrap'
+                }
+            >
+                {command}
+            </code>
+            <CopyButton value={command} label={label ?? t`command`} />
+        </div>
+    )
+}
 
 export default CommandBlock

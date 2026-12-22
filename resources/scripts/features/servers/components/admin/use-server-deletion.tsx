@@ -3,6 +3,7 @@ import DeleteServerDialog from '@/features/servers/components/admin/DeleteServer
 import type { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { toast } from '@/components/ui/Toast'
@@ -20,6 +21,7 @@ interface Options {
  * opens it unmounts with its menu.
  */
 const useServerDeletion = ({ onDeleted }: Options = {}) => {
+    const { t } = useLingui()
     const [pending, setPending] = useState<Server | null>(null)
     const remove = useDeleteServer()
 
@@ -35,6 +37,8 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
                 const server = pending
                 if (!server) return
 
+                const name = isolate(server.name)
+
                 remove.mutate(
                     { uuid: server.uuid, noPurge },
                     {
@@ -42,8 +46,8 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
                             setPending(null)
                             toast.add({
                                 title: noPurge
-                                    ? `Removed ${isolate(server.name)} from Convoy`
-                                    : `Deleting ${isolate(server.name)}`,
+                                    ? t`Removed ${name} from Convoy`
+                                    : t`Deleting ${name}`,
                                 type: 'success',
                             })
                             onDeleted?.()
@@ -52,7 +56,7 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
                             toast.add({
                                 title: getApiErrorMessage(
                                     e,
-                                    "Couldn't delete the server"
+                                    t`Couldn't delete the server`
                                 ),
                                 type: 'error',
                             }),

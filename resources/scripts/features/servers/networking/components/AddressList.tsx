@@ -3,6 +3,7 @@ import {
     versionLabels,
 } from '@/features/servers/networking/address-labels.ts'
 import { Address } from '@/types/address.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconWifiOff } from '@tabler/icons-react'
 import { useMemo } from 'react'
 
@@ -35,12 +36,15 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 const unique = <T,>(values: T[]): T[] => [...new Set(values)]
 
 /** A value the API can leave unset. */
-const Value = ({ label, value }: { label: string; value: string | null }) =>
-    value ? (
+const Value = ({ label, value }: { label: string; value: string | null }) => {
+    const { t } = useLingui()
+
+    return value ? (
         <CopyValue label={label} value={value} />
     ) : (
-        <span aria-label={'None'}>&mdash;</span>
+        <span aria-label={t`None`}>&mdash;</span>
     )
+}
 
 interface Props {
     /** The whole collection: it decides the columns. */
@@ -49,6 +53,7 @@ interface Props {
 }
 
 const AddressList = ({ addresses, filter = 'all' }: Props) => {
+    const { t } = useLingui()
     const visible = useMemo(
         () =>
             filter === 'all'
@@ -74,11 +79,11 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
     const columns: CardTableColumn<Address>[] = [
         {
             key: 'address',
-            header: 'Address',
+            header: t`Address`,
             className: 'whitespace-nowrap',
             cell: address => (
                 <CopyValue
-                    label={'Address'}
+                    label={t`Address`}
                     value={`${address.ip}/${address.prefixLength}`}
                     className={
                         'text-foreground font-medium tracking-tight tabular-nums'
@@ -95,7 +100,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             ? [
                   {
                       key: 'version',
-                      header: 'Type',
+                      header: t`Type`,
                       cell: (address: Address) => (
                           <Badge variant={'secondary'}>
                               {versionLabels[address.version]}
@@ -108,11 +113,11 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             ? [
                   {
                       key: 'gateway',
-                      header: 'Gateway',
+                      header: t`Gateway`,
                       className:
                           'text-muted-foreground text-xs whitespace-nowrap',
                       cell: (address: Address) => (
-                          <Value label={'Gateway'} value={address.gateway} />
+                          <Value label={t`Gateway`} value={address.gateway} />
                       ),
                   },
               ]
@@ -121,12 +126,12 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             ? [
                   {
                       key: 'mac',
-                      header: 'MAC address',
+                      header: t`MAC address`,
                       className:
                           'text-muted-foreground text-xs whitespace-nowrap',
                       cell: (address: Address) => (
                           <Value
-                              label={'MAC address'}
+                              label={t`MAC address`}
                               value={address.macAddress}
                           />
                       ),
@@ -139,14 +144,14 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
     // every row is still one fact, and saying so once beats a column of dashes.
     const shared = [
         gateways.length === 1 && {
-            label: 'Gateway',
+            label: t`Gateway`,
             value: sharedGateway,
-            missing: 'No gateway reported',
+            missing: t`No gateway reported`,
         },
         macs.length === 1 && {
-            label: 'MAC address',
+            label: t`MAC address`,
             value: sharedMac,
-            missing: 'No MAC address reported',
+            missing: t`No MAC address reported`,
         },
     ].filter(Boolean) as {
         label: string
@@ -156,7 +161,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
 
     return (
         <CardTable
-            caption={'IP addresses allocated to this server'}
+            caption={t`IP addresses allocated to this server`}
             rows={visible}
             rowKey={address => address.id}
             columns={columns}
@@ -165,10 +170,8 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
                 <SimpleEmptyState
                     icon={IconWifiOff}
                     illustration={'network'}
-                    title={'No IP addresses'}
-                    description={
-                        'This server does not have any IP addresses assigned to it.'
-                    }
+                    title={t`No IP addresses`}
+                    description={t`This server does not have any IP addresses assigned to it.`}
                 />
             }
             footer={

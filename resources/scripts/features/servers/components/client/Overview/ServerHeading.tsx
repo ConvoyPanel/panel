@@ -1,4 +1,7 @@
 import type { PendingPowerAction } from '@/types/server'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { formatDistanceStrict, subSeconds } from 'date-fns'
 import { Fragment, ReactNode } from 'react'
 
@@ -27,14 +30,14 @@ interface Props {
     conditions?: ReactNode
 }
 
-const transitions: Record<PendingPowerAction['command'], string> = {
-    start: 'Starting',
-    restart: 'Restarting',
-    shutdown: 'Shutting down',
-    kill: 'Stopping',
-    reset: 'Restarting',
-    resume: 'Starting',
-    suspend: 'Suspending',
+const transitions: Record<PendingPowerAction['command'], MessageDescriptor> = {
+    start: msg`Starting`,
+    restart: msg`Restarting`,
+    shutdown: msg`Shutting down`,
+    kill: msg`Stopping`,
+    reset: msg`Restarting`,
+    resume: msg`Starting`,
+    suspend: msg`Suspending`,
 }
 
 const LiveState = ({
@@ -44,10 +47,12 @@ const LiveState = ({
     state: HeadingState | undefined
     unknown?: boolean
 }) => {
+    const { i18n } = useLingui()
+
     if (unknown) {
         return (
             <StatusDot tone={'unknown'} strong>
-                Unknown
+                <Trans>Unknown</Trans>
             </StatusDot>
         )
     }
@@ -59,18 +64,18 @@ const LiveState = ({
     if (pending) {
         return (
             <StatusDot tone={'warning'} strong>
-                {transitions[pending]}
+                {i18n._(transitions[pending])}
             </StatusDot>
         )
     }
 
     return state.powerState === 'running' ? (
         <StatusDot tone={'success'} strong>
-            Running
+            <Trans>Running</Trans>
         </StatusDot>
     ) : (
         <StatusDot tone={'neutral'} strong>
-            Stopped
+            <Trans>Stopped</Trans>
         </StatusDot>
     )
 }
@@ -95,6 +100,10 @@ const ServerHeading = ({
         !state.pendingPowerAction &&
         state.uptime > 0
 
+    const uptime =
+        isUp &&
+        formatDistanceStrict(subSeconds(new Date(), state.uptime), new Date())
+
     const items = [
         !hideState && (
             <LiveState key={'state'} state={state} unknown={unknown} />
@@ -104,13 +113,9 @@ const ServerHeading = ({
                 {conditions}
             </span>
         ),
-        isUp && (
+        uptime && (
             <span key={'uptime'}>
-                Up{' '}
-                {formatDistanceStrict(
-                    subSeconds(new Date(), state.uptime),
-                    new Date()
-                )}
+                <Trans>Up {uptime}</Trans>
             </span>
         ),
         hostname && (

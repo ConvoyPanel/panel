@@ -1,5 +1,6 @@
 import ISOController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOController'
 import ISOUploadController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOUploadController'
+import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -32,7 +33,9 @@ export const isoSchema = z
             .string()
             .min(1)
             .max(191)
-            .endsWith('.iso', 'The file name must end in .iso'),
+            .endsWith('.iso', {
+                error: () => t`The file name must end in .iso`,
+            }),
         url: z.string().url().nullable(),
         path: z.string().nullable(),
         sha256: z
@@ -43,7 +46,7 @@ export const isoSchema = z
         isAdminOnly: z.boolean(),
     })
     .refine(iso => !!iso.url !== !!iso.path, {
-        message: 'Give the ISO a URL or upload a file, not both.',
+        error: () => t`Give the ISO a URL or upload a file, not both.`,
         path: ['url'],
     })
 

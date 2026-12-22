@@ -31,14 +31,14 @@ class HasSufficientCPU implements DataAwareRule, ValidationRule
         }
 
         if ($value > $node->cpu_count) {
-            $fail('The node does not have enough CPU cores available.');
+            $fail(__('The node does not have enough CPU cores available.'));
 
             return;
         }
 
         $ceiling = $node->cpuCeiling();
         if ($ceiling !== null && $node->servers()->sum('cpu') + (int) $value > $ceiling) {
-            $fail('The node has handed out all the vCPUs its overallocation allows.');
+            $fail(__('The node has handed out all the vCPUs its overallocation allows.'));
         }
     }
 }

@@ -38,14 +38,14 @@ class EnforceAdminPermissions
         if ($required === null) {
             // Nothing in the catalog covers this path. Only an unrestricted role passes.
             if (! $actor?->is_root_admin) {
-                throw new AccessDeniedHttpException('This area is restricted to full administrators.');
+                throw new AccessDeniedHttpException(__('This area is restricted to full administrators.'));
             }
 
             return $next($request);
         }
 
         if (! $actor?->hasAdminPermission($required)) {
-            throw new AccessDeniedHttpException("Your role is missing the required permission: {$required->value}.");
+            throw new AccessDeniedHttpException(__('Your role is missing the required permission: :required.', ['required' => $required->value]));
         }
 
         return $next($request);

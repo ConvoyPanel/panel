@@ -28,6 +28,7 @@ import useHostnameFromName from '@/features/servers/components/admin/Create/use-
 import SavePresetDialog from '@/features/servers/presets/components/SavePresetDialog.tsx'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { FormEvent, useEffect, useRef, useState } from 'react'
@@ -61,6 +62,7 @@ const placementFields: [Field, number][] = [
 
 /** The stepped New server page (NewServerSteps board). */
 const CreateServerPage = () => {
+    const { t } = useLingui()
     const navigate = useNavigate()
     const [step, setStep] = useState(0)
     const [done, setDone] = useState<Set<number>>(() => new Set())
@@ -95,7 +97,7 @@ const CreateServerPage = () => {
             if (only !== undefined && index !== only) continue
             if (form.getValues(field)) continue
 
-            form.setError(field, { type: 'manual', message: 'Required' })
+            form.setError(field, { type: 'manual', message: t`Required` })
             first ??= index
         }
 
@@ -155,7 +157,7 @@ const CreateServerPage = () => {
 
         try {
             await createServer(toCreateValues(data))
-            toast.add({ title: 'Server created', type: 'success' })
+            toast.add({ title: t`Server created`, type: 'success' })
             await queryClient.invalidateQueries({
                 queryKey: serverQueries.lists(),
             })
@@ -168,7 +170,7 @@ const CreateServerPage = () => {
                 // the node's range, still say why.
                 const reason = getApiErrorMessage(e, '')
                 toast.add({
-                    title: "Couldn't create the server",
+                    title: t`Couldn't create the server`,
                     description: reason || undefined,
                     type: 'error',
                 })
@@ -221,7 +223,9 @@ const CreateServerPage = () => {
                         'mx-auto flex w-full max-w-[920px] flex-col gap-5'
                     }
                 >
-                    <Heading>New server</Heading>
+                    <Heading>
+                        <Trans>New server</Trans>
+                    </Heading>
                     <div
                         className={
                             'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
@@ -251,7 +255,7 @@ const CreateServerPage = () => {
                                             variant={'outline'}
                                             onClick={() => goTo(step - 1)}
                                         >
-                                            Back
+                                            <Trans>Back</Trans>
                                         </Button>
                                     )}
                                     {/* On every step: a preset is a partial
@@ -263,7 +267,7 @@ const CreateServerPage = () => {
                                                 type={'button'}
                                                 variant={'ghost'}
                                             >
-                                                Save as preset
+                                                <Trans>Save as preset</Trans>
                                             </Button>
                                         }
                                     />
@@ -275,15 +279,15 @@ const CreateServerPage = () => {
                                             variant: 'ghost',
                                         })}
                                     >
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Link>
                                     {step === REVIEW ? (
-                                        <FormButton pendingLabel={'Creating'}>
-                                            Create server
+                                        <FormButton pendingLabel={t`Creating`}>
+                                            <Trans>Create server</Trans>
                                         </FormButton>
                                     ) : (
                                         <Button type={'submit'}>
-                                            Continue
+                                            <Trans>Continue</Trans>
                                             <IconArrowRight
                                                 className={'size-[15px]'}
                                             />

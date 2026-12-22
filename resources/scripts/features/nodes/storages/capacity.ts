@@ -1,6 +1,16 @@
 import { Storage } from '@/features/nodes/types.ts'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 
 import type { Segment } from '@/components/ui/Progress'
+
+/** What part of the storage a segment of its meter stands for. */
+export type StorageSegmentId =
+    | 'used'
+    | 'servers'
+    | 'backups'
+    | 'untracked'
+    | 'reserved'
 
 /**
  * One reading of a storage's capacity, shared by the list row and the detail
@@ -29,7 +39,7 @@ export interface StorageCapacityView {
      */
     untracked: number | null
     isThin: boolean
-    segments: Segment[]
+    segments: (Segment & { id: StorageSegmentId })[]
 }
 
 const RESERVE_COLOR =
@@ -93,12 +103,14 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
             known: true,
             segments: [
                 {
-                    label: 'Used',
+                    id: 'used',
+                    label: t`Used`,
                     value: pct(used, total),
                     color: solidColor(storage),
                 },
                 {
-                    label: 'Reserved (headroom)',
+                    id: 'reserved',
+                    label: t`Reserved (headroom)`,
                     value: pct(reserved, total),
                     color: RESERVE_COLOR,
                 },
@@ -111,22 +123,26 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
         known: true,
         segments: [
             {
-                label: 'Server disks',
+                id: 'servers',
+                label: t`Server disks`,
                 value: pct(storage.usages.server, total),
                 color: 'var(--storage-servers)',
             },
             {
-                label: 'Backups',
+                id: 'backups',
+                label: t`Backups`,
                 value: pct(storage.usages.backup, total),
                 color: 'var(--storage-backups)',
             },
             {
-                label: 'Untracked',
+                id: 'untracked',
+                label: t`Untracked`,
                 value: pct(storage.untracked ?? 0, total),
                 color: 'var(--storage-untracked)',
             },
             {
-                label: 'Reserved (headroom)',
+                id: 'reserved',
+                label: t`Reserved (headroom)`,
                 value: pct(reserved, total),
                 color: RESERVE_COLOR,
             },
@@ -145,8 +161,8 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
  * Unknown backends fall through to the raw id. An install can carry a plugin
  * Convoy has never heard of, and `foo` is more use than nothing.
  */
-const BACKEND_LABELS: Record<string, string> = {
-    dir: 'Directory',
+const BACKEND_LABELS: Record<string, MessageDescriptor | string> = {
+    dir: msg`Directory`,
     btrfs: 'Btrfs',
     lvm: 'LVM',
     lvmthin: 'LVM-thin',
@@ -156,7 +172,7 @@ const BACKEND_LABELS: Record<string, string> = {
     cifs: 'SMB/CIFS',
     glusterfs: 'GlusterFS',
     iscsi: 'iSCSI',
-    iscsidirect: 'iSCSI (direct)',
+    iscsidirect: msg`iSCSI (direct)`,
     cephfs: 'CephFS',
     rbd: 'Ceph RBD',
     pbs: 'Proxmox Backup Server',
@@ -170,27 +186,34 @@ const BACKEND_LABELS: Record<string, string> = {
  * facts that change what an operator does next are whether the storage is local
  * to this node or shared across the cluster, and what it is allowed to hold.
  */
-const BACKEND_HINTS: Record<string, string> = {
-    dir: 'Local to this node. Stores everything as files, so it can hold any content type.',
-    btrfs: 'Local to this node. File-based, with cheap snapshots.',
-    lvm: 'Local block storage. Disk images only, no ISOs or backups.',
-    lvmthin:
-        'Local block storage. Allocates on write, so guests can be promised more than the pool holds.',
-    zfspool: 'Local to this node. Allocates on write, with cheap snapshots.',
-    zfs: 'Block storage from another machine over iSCSI.',
-    nfs: 'A network share. Every node that mounts it sees the same files.',
-    cifs: 'A network share over SMB. Every node that mounts it sees the same files.',
-    glusterfs: 'A clustered filesystem, shared across nodes.',
-    iscsi: 'Raw LUNs from a SAN. Disk images only.',
-    iscsidirect: 'Raw LUNs from a SAN, used without LVM on top.',
-    cephfs: 'Ceph filesystem, shared across the cluster. Holds ISOs and backups too.',
-    rbd: 'Ceph block storage, shared across the cluster. Disk images only.',
-    pbs: 'A Proxmox Backup Server. Backups only, deduplicated, so it stores far less than the backups add up to.',
-    esxi: 'An ESXi datastore, for importing existing VMs.',
+const BACKEND_HINTS: Record<string, MessageDescriptor> = {
+    dir: msg`Local to this node. Stores everything as files, so it can hold any content type.`,
+    btrfs: msg`Local to this node. File-based, with cheap snapshots.`,
+    lvm: msg`Local block storage. Disk images only, no ISOs or backups.`,
+    lvmthin: msg`Local block storage. Allocates on write, so guests can be promised more than the pool holds.`,
+    zfspool: msg`Local to this node. Allocates on write, with cheap snapshots.`,
+    zfs: msg`Block storage from another machine over iSCSI.`,
+    nfs: msg`A network share. Every node that mounts it sees the same files.`,
+    cifs: msg`A network share over SMB. Every node that mounts it sees the same files.`,
+    glusterfs: msg`A clustered filesystem, shared across nodes.`,
+    iscsi: msg`Raw LUNs from a SAN. Disk images only.`,
+    iscsidirect: msg`Raw LUNs from a SAN, used without LVM on top.`,
+    cephfs: msg`Ceph filesystem, shared across the cluster. Holds ISOs and backups too.`,
+    rbd: msg`Ceph block storage, shared across the cluster. Disk images only.`,
+    pbs: msg`A Proxmox Backup Server. Backups only, deduplicated, so it stores far less than the backups add up to.`,
+    esxi: msg`An ESXi datastore, for importing existing VMs.`,
 }
 
-export const backendHint = (type: string | null): string | null =>
-    type === null ? null : (BACKEND_HINTS[type] ?? null)
+export const backendHint = (type: string | null): string | null => {
+    const hint = type === null ? undefined : BACKEND_HINTS[type]
 
-export const backendLabel = (type: string | null): string | null =>
-    type === null ? null : (BACKEND_LABELS[type] ?? type)
+    return hint ? i18n._(hint) : null
+}
+
+export const backendLabel = (type: string | null): string | null => {
+    if (type === null) return null
+
+    const label = BACKEND_LABELS[type] ?? type
+
+    return typeof label === 'string' ? label : i18n._(label)
+}

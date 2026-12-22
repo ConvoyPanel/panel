@@ -4,6 +4,7 @@ import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 
 import { Button } from '@/components/ui/Button'
@@ -23,6 +24,7 @@ interface Props {
 }
 
 const DeleteBlockGroupModal = ({ mutate }: Props) => {
+    const { t } = useLingui()
     const {
         open,
         data: blockGroup,
@@ -44,7 +46,7 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
                 }
             }, false)
 
-            toast.add({ title: 'Block group deleted', type: 'success' })
+            toast.add({ title: t`Block group deleted`, type: 'success' })
             close()
         } catch (e) {
             // A 403 carries the policy's reason, such as addresses still
@@ -54,7 +56,7 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
                     ? e.response.data.message
                     : undefined
             toast.add({
-                title: message || "Couldn't delete the block group",
+                title: message || t`Couldn't delete the block group`,
                 type: 'error',
             })
 
@@ -62,21 +64,31 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
         }
     })
 
+    const name = blockGroup?.name
+
     return (
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Delete <bdi>{blockGroup?.name}</bdi>?
+                        <Trans>
+                            Delete <bdi>{name}</bdi>?
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Deleting this block group also deletes its blocks and
-                        their addresses. This can't be undone.
+                        <Trans>
+                            Deleting this block group also deletes its blocks
+                            and their addresses. This can't be undone.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         autoFocus
@@ -84,7 +96,7 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
                         variant={'destructive'}
                         onClick={submit}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

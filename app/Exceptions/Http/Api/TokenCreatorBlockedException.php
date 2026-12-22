@@ -9,7 +9,7 @@ class TokenCreatorBlockedException extends AccessDeniedHttpException implements 
 {
     public function __construct()
     {
-        parent::__construct('The admin who created this token is suspended or can no longer manage API tokens. Create a new token from another account.');
+        parent::__construct(__('The admin who created this token is suspended or can no longer manage API tokens. Create a new token from another account.'));
     }
 
     public function errorCode(): string

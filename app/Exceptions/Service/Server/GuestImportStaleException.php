@@ -10,7 +10,7 @@ class GuestImportStaleException extends ConflictHttpException implements HasErro
 {
     public function __construct()
     {
-        parent::__construct('The guest changed since it was read. Review it again.');
+        parent::__construct(__('The guest changed since it was read. Review it again.'));
     }
 
     public function errorCode(): string

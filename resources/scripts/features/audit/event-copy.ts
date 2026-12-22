@@ -8,21 +8,27 @@
  * PHP catalog. Adding a case in PHP without adding wording here is therefore a **type error**, not
  * a row that silently renders as a raw dotted key.
  */
+import { fieldLabel, valueLabel } from '@/features/audit/value-labels.ts'
 import { isolate } from '@/utils/bidi.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
 
 type AuditEvent = App.Enums.Audit.AuditEvent
 
 export type AuditProperties = Record<string, unknown>
 
 export interface AuditEventCopy {
-    /** Reads directly after the actor's name: "Eric started the server". */
-    verb: string
+    /** The whole sentence, actor included: "Eric started the server". */
+    sentence: MessageDescriptor
     /**
      * A short qualifier shown beside the sentence, or null when this entry has
      * nothing worth adding. Falls back to {@link defaultDetail}.
      */
     detail?: (properties: AuditProperties) => string | null
 }
+
+/** Names the placeholder in every sentence. The row fills in who acted. */
+const actor = ''
 
 /**
  * First present, non-empty value among `keys`, rendered as a string. Text is
@@ -68,66 +74,81 @@ const changedFields = (properties: AuditProperties): string | null => {
 
     if (!Array.isArray(changed) || changed.length === 0) return null
 
-    const fields = changed.map(field => String(field).replace(/_/g, ' '))
+    const fields = changed.map(field => fieldLabel(String(field)))
 
     if (fields.length === 1) return fields[0]
 
-    return `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}`
+    const list = fields.slice(0, -1).join(', ')
+    const last = fields[fields.length - 1]
+
+    return t`${list} and ${last}`
 }
 
 const powerDetail = (properties: AuditProperties): string | null =>
-    pick(properties, 'command')
+    valueLabel('command', properties.command)
+
+const sessionCount = ({ count }: AuditProperties): string | null =>
+    typeof count === 'number'
+        ? plural(count, { one: '# session', other: '# sessions' })
+        : null
+
+const onOff = (on: boolean): string => (on ? t`on` : t`off`)
 
 export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     // Authentication
-    'auth.login.succeeded': { verb: 'signed in', detail: () => null },
+    'auth.login.succeeded': {
+        sentence: msg`${actor} signed in`,
+        detail: () => null,
+    },
     'auth.login.failed': {
-        verb: 'failed to sign in',
+        sentence: msg`${actor} failed to sign in`,
         detail: p => pick(p, 'email'),
     },
-    'auth.logout': { verb: 'signed out', detail: () => null },
-    'auth.invite.accepted': { verb: 'accepted their invitation' },
+    'auth.logout': { sentence: msg`${actor} signed out`, detail: () => null },
+    'auth.invite.accepted': {
+        sentence: msg`${actor} accepted their invitation`,
+    },
     'auth.password-reset.requested': {
-        verb: 'asked for a password reset link',
+        sentence: msg`${actor} asked for a password reset link`,
         detail: p => pick(p, 'ip'),
     },
     'auth.password-reset.completed': {
-        verb: 'reset their password',
+        sentence: msg`${actor} reset their password`,
         detail: p => pick(p, 'ip'),
     },
 
     // Account and credentials
     'account.profile.updated': {
-        verb: 'updated their profile',
+        sentence: msg`${actor} updated their profile`,
         detail: changedFields,
     },
     'account.avatar.updated': {
-        verb: 'changed their profile picture',
+        sentence: msg`${actor} changed their profile picture`,
         detail: () => null,
     },
     'account.password.updated': {
-        verb: 'changed their password',
+        sentence: msg`${actor} changed their password`,
         detail: () => null,
     },
     'account.two-factor.enabled': {
-        verb: 'started setting up two-factor authentication',
+        sentence: msg`${actor} started setting up two-factor authentication`,
         detail: () => null,
     },
     'account.two-factor.confirmed': {
-        verb: 'enabled two-factor authentication',
+        sentence: msg`${actor} enabled two-factor authentication`,
         detail: () => null,
     },
     'account.two-factor.disabled': {
-        verb: 'disabled two-factor authentication',
+        sentence: msg`${actor} disabled two-factor authentication`,
         detail: () => null,
     },
     'account.recovery-codes.regenerated': {
-        verb: 'regenerated their recovery codes',
+        sentence: msg`${actor} regenerated their recovery codes`,
         detail: () => null,
     },
-    'account.passkey.created': { verb: 'added a passkey' },
+    'account.passkey.created': { sentence: msg`${actor} added a passkey` },
     'account.passkey.renamed': {
-        verb: 'renamed a passkey',
+        sentence: msg`${actor} renamed a passkey`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
@@ -135,117 +156,122 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return from && to ? `${from} → ${to}` : to
         },
     },
-    'account.passkey.deleted': { verb: 'removed a passkey' },
-    'account.ssh-key.created': { verb: 'added an SSH key' },
-    'account.ssh-key.deleted': { verb: 'removed an SSH key' },
-    'account.api-key.created': { verb: 'created an API key' },
-    'account.api-key.deleted': { verb: 'revoked an API key' },
+    'account.passkey.deleted': { sentence: msg`${actor} removed a passkey` },
+    'account.ssh-key.created': { sentence: msg`${actor} added an SSH key` },
+    'account.ssh-key.deleted': { sentence: msg`${actor} removed an SSH key` },
+    'account.api-key.created': { sentence: msg`${actor} created an API key` },
+    'account.api-key.deleted': { sentence: msg`${actor} revoked an API key` },
     'account.session.revoked': {
-        verb: 'signed out another session',
+        sentence: msg`${actor} signed out another session`,
         detail: p => pick(p, 'ip'),
     },
     'account.sessions.revoked': {
-        verb: 'signed out every session',
-        detail: p =>
-            typeof p.count === 'number'
-                ? `${p.count} ${p.count === 1 ? 'session' : 'sessions'}`
-                : null,
+        sentence: msg`${actor} signed out every session`,
+        detail: sessionCount,
     },
     'account.other-sessions.revoked': {
-        verb: 'signed out all other sessions',
-        detail: p =>
-            typeof p.count === 'number'
-                ? `${p.count} ${p.count === 1 ? 'session' : 'sessions'}`
-                : null,
+        sentence: msg`${actor} signed out all other sessions`,
+        detail: sessionCount,
     },
     'account.oauth-connection.created': {
-        verb: 'connected a linked account',
+        sentence: msg`${actor} connected a linked account`,
     },
     'account.oauth-connection.deleted': {
-        verb: 'disconnected a linked account',
+        sentence: msg`${actor} disconnected a linked account`,
     },
 
     // Server actions
-    'server.power.sent': { verb: 'sent a power command', detail: powerDetail },
-    'server.reinstalled': { verb: 'reinstalled the server' },
+    'server.power.sent': {
+        sentence: msg`${actor} sent a power command`,
+        detail: powerDetail,
+    },
+    'server.reinstalled': { sentence: msg`${actor} reinstalled the server` },
     'server.installation.retried': {
-        verb: 'retried the installation',
+        sentence: msg`${actor} retried the installation`,
         detail: () => null,
     },
-    'server.renamed': { verb: 'renamed the server' },
+    'server.renamed': { sentence: msg`${actor} renamed the server` },
     'server.console.session-created': {
-        verb: 'opened a console session',
+        sentence: msg`${actor} opened a console session`,
         detail: p => pick(p, 'type'),
     },
     'server.console.display-enabled': {
-        verb: 'enabled the display console',
+        sentence: msg`${actor} enabled the display console`,
         detail: () => null,
     },
     'server.console.serial-enabled': {
-        verb: 'enabled the serial console',
+        sentence: msg`${actor} enabled the serial console`,
         detail: () => null,
     },
-    'server.backup.created': { verb: 'created a backup' },
-    'server.backup.deleted': { verb: 'deleted a backup' },
-    'server.backup.locked': { verb: 'locked a backup' },
-    'server.backup.unlocked': { verb: 'unlocked a backup' },
+    'server.backup.created': { sentence: msg`${actor} created a backup` },
+    'server.backup.deleted': { sentence: msg`${actor} deleted a backup` },
+    'server.backup.locked': { sentence: msg`${actor} locked a backup` },
+    'server.backup.unlocked': { sentence: msg`${actor} unlocked a backup` },
     // Recorded when the restore is asked for, and the restore can still fail.
-    'server.backup.restored': { verb: 'started restoring a backup' },
-    'server.backup.restore-failed': { verb: "couldn't restore a backup" },
+    'server.backup.restored': {
+        sentence: msg`${actor} started restoring a backup`,
+    },
+    'server.backup.restore-failed': {
+        sentence: msg`${actor} couldn't restore a backup`,
+    },
     'server.backup-schedule.created': {
-        verb: 'added a backup schedule',
+        sentence: msg`${actor} added a backup schedule`,
         detail: p => pick(p, 'schedule'),
     },
     'server.backup-schedule.updated': {
-        verb: 'changed a backup schedule',
+        sentence: msg`${actor} changed a backup schedule`,
         detail: p => pick(p, 'schedule'),
     },
     'server.backup-schedule.deleted': {
-        verb: 'deleted a backup schedule',
+        sentence: msg`${actor} deleted a backup schedule`,
         detail: p => pick(p, 'schedule'),
     },
     'server.backup-policy.updated': {
-        verb: 'changed a backup policy',
+        sentence: msg`${actor} changed a backup policy`,
         detail: p => pick(p, 'policy'),
     },
     'server.backup-policy.reset': {
-        verb: 'reset a backup policy',
+        sentence: msg`${actor} reset a backup policy`,
         detail: p => pick(p, 'policy'),
     },
     'server.firewall.options-updated': {
-        verb: 'changed the firewall policy',
+        sentence: msg`${actor} changed the firewall policy`,
         detail: p => {
             const inbound = pick(p, 'inbound_policy')
             const outbound = pick(p, 'outbound_policy')
 
-            return inbound && outbound ? `in ${inbound}, out ${outbound}` : null
+            return inbound && outbound
+                ? t`in ${inbound}, out ${outbound}`
+                : null
         },
     },
     'server.firewall.rule-created': {
-        verb: 'added a firewall rule',
+        sentence: msg`${actor} added a firewall rule`,
         detail: p => pick(p, 'macro', 'destination_port', 'protocol'),
     },
     'server.firewall.rule-updated': {
-        verb: 'changed a firewall rule',
+        sentence: msg`${actor} changed a firewall rule`,
         detail: p => pick(p, 'macro', 'destination_port', 'protocol'),
     },
     'server.firewall.policy-updated': {
-        verb: 'changed a provider firewall policy',
+        sentence: msg`${actor} changed a provider firewall policy`,
         detail: p => {
             const name = pick(p, 'policy')
             const on = p.is_enabled
 
             if (typeof on !== 'boolean') return name
 
-            return name ? `${name}: ${on ? 'on' : 'off'}` : on ? 'on' : 'off'
+            if (!name) return onOff(on)
+
+            return on ? t`${name}: on` : t`${name}: off`
         },
     },
     'server.firewall.rule-deleted': {
-        verb: 'deleted a firewall rule',
+        sentence: msg`${actor} deleted a firewall rule`,
         detail: () => null,
     },
     'server.port-forward.created': {
-        verb: 'added a port forward',
+        sentence: msg`${actor} added a port forward`,
         detail: p => {
             const from = pick(p, 'public_port')
             const to = pick(p, 'private_port')
@@ -254,7 +280,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'server.port-forward.updated': {
-        verb: 'changed a port forward',
+        sentence: msg`${actor} changed a port forward`,
         detail: p => {
             const from = pick(p, 'public_port')
             const to = pick(p, 'private_port')
@@ -263,11 +289,11 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'server.port-forward.deleted': {
-        verb: 'deleted a port forward',
+        sentence: msg`${actor} deleted a port forward`,
         detail: p => pick(p, 'public_port'),
     },
     'server.firewall.rule-moved': {
-        verb: 'reordered a firewall rule',
+        sentence: msg`${actor} reordered a firewall rule`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
@@ -276,42 +302,42 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'server.settings.auth-updated': {
-        verb: 'changed the server credentials',
-        detail: p => pick(p, 'type'),
+        sentence: msg`${actor} changed the server credentials`,
+        detail: p => valueLabel('credentials', p.type),
     },
     'server.settings.boot-order-updated': {
-        verb: 'changed the boot order',
+        sentence: msg`${actor} changed the boot order`,
         detail: () => null,
     },
     'server.settings.network-updated': {
-        verb: 'changed the network settings',
+        sentence: msg`${actor} changed the network settings`,
         detail: () => null,
     },
-    'server.media.mounted': { verb: 'mounted an ISO' },
-    'server.media.unmounted': { verb: 'unmounted an ISO' },
+    'server.media.mounted': { sentence: msg`${actor} mounted an ISO` },
+    'server.media.unmounted': { sentence: msg`${actor} unmounted an ISO` },
 
     // Sharing
     'server.subuser.added': {
-        verb: 'shared the server',
+        sentence: msg`${actor} shared the server`,
         detail: p => pick(p, 'email'),
     },
     'server.subuser.updated': {
-        verb: 'changed what someone can do',
+        sentence: msg`${actor} changed what someone can do`,
         detail: p => pick(p, 'email'),
     },
     'server.subuser.removed': {
-        verb: 'removed access',
+        sentence: msg`${actor} removed access`,
         detail: p => pick(p, 'email'),
     },
 
     // Administrative actions on a server
-    'admin.server.created': { verb: 'created the server' },
+    'admin.server.created': { sentence: msg`${actor} created the server` },
     'admin.server.updated': {
-        verb: 'updated the server',
+        sentence: msg`${actor} updated the server`,
         detail: changedFields,
     },
     'admin.server.owner-changed': {
-        verb: 'changed the owner',
+        sentence: msg`${actor} changed the owner`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
@@ -319,42 +345,42 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return from && to ? `${from} → ${to}` : to
         },
     },
-    'admin.server.deleted': { verb: 'deleted the server' },
+    'admin.server.deleted': { sentence: msg`${actor} deleted the server` },
     'admin.server.power-sent': {
-        verb: 'sent a power command',
+        sentence: msg`${actor} sent a power command`,
         detail: powerDetail,
     },
     'admin.server.build-updated': {
-        verb: 'changed the resource limits',
+        sentence: msg`${actor} changed the resource limits`,
         detail: changedFields,
     },
     'admin.server.suspended': {
-        verb: 'suspended the server',
+        sentence: msg`${actor} suspended the server`,
         detail: () => null,
     },
     'admin.server.unsuspended': {
-        verb: 'unsuspended the server',
+        sentence: msg`${actor} unsuspended the server`,
         detail: () => null,
     },
     'admin.server.disk-created': {
-        verb: 'added a disk',
+        sentence: msg`${actor} added a disk`,
         detail: p => pick(p, 'size'),
     },
     'admin.server.hardware-updated': {
-        verb: 'changed the hardware settings',
+        sentence: msg`${actor} changed the hardware settings`,
         detail: changedFields,
     },
     'admin.server.disk-moved': {
-        verb: 'moved a disk',
+        sentence: msg`${actor} moved a disk`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
 
-            return from && to ? `${from} to ${to}` : null
+            return from && to ? t`${from} to ${to}` : null
         },
     },
     'admin.server.disk-updated': {
-        verb: 'resized a disk',
+        sentence: msg`${actor} resized a disk`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
@@ -362,13 +388,16 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return from && to ? `${from} → ${to}` : null
         },
     },
-    'admin.server.disk-deleted': { verb: 'removed a disk', detail: () => null },
+    'admin.server.disk-deleted': {
+        sentence: msg`${actor} removed a disk`,
+        detail: () => null,
+    },
     'admin.server.restore-settings-applied': {
-        verb: 'retried applying settings after a restore',
+        sentence: msg`${actor} retried applying settings after a restore`,
         detail: () => null,
     },
     'admin.server.addresses-added': {
-        verb: 'added IP addresses',
+        sentence: msg`${actor} added IP addresses`,
         detail: p => {
             const addresses = p.addresses
 
@@ -376,15 +405,15 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'admin.server.address-removed': {
-        verb: 'removed an IP address',
+        sentence: msg`${actor} removed an IP address`,
         detail: p => pick(p, 'address'),
     },
     'admin.server.primary-address-changed': {
-        verb: 'changed the primary IP address',
+        sentence: msg`${actor} changed the primary IP address`,
         detail: p => pick(p, 'address'),
     },
     'admin.server.rehomed': {
-        verb: 'moved the server between nodes',
+        sentence: msg`${actor} moved the server between nodes`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
@@ -393,7 +422,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'admin.server.migrated': {
-        verb: 'migrated the server',
+        sentence: msg`${actor} migrated the server`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
@@ -402,7 +431,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'admin.server.imported': {
-        verb: 'imported an existing VM',
+        sentence: msg`${actor} imported an existing VM`,
         detail: p => {
             const node = pick(p, 'node')
             const vmid = pick(p, 'vmid')
@@ -410,77 +439,92 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return node && vmid ? `${node} · VMID ${vmid}` : null
         },
     },
-    'admin.backup.deleted': { verb: 'deleted a backup' },
+    'admin.backup.deleted': { sentence: msg`${actor} deleted a backup` },
 
     // ISO library — panel-wide, so these name no node.
-    'admin.iso.created': { verb: 'added an ISO' },
-    'admin.iso.updated': { verb: 'updated an ISO', detail: changedFields },
-    'admin.iso.deleted': { verb: 'deleted an ISO' },
+    'admin.iso.created': { sentence: msg`${actor} added an ISO` },
+    'admin.iso.updated': {
+        sentence: msg`${actor} updated an ISO`,
+        detail: changedFields,
+    },
+    'admin.iso.deleted': { sentence: msg`${actor} deleted an ISO` },
     'admin.iso.uploaded': {
-        verb: 'uploaded an ISO',
+        sentence: msg`${actor} uploaded an ISO`,
         detail: p => (p.sha256 ? String(p.sha256).slice(0, 12) : null),
     },
 
     // Infrastructure
-    'admin.node.created': { verb: 'created a node' },
-    'admin.node.updated': { verb: 'updated a node', detail: changedFields },
-    'admin.node.deleted': { verb: 'deleted a node' },
-    'admin.node.interface-created': { verb: 'added a network interface' },
-    'admin.node.interface-updated': { verb: 'updated a network interface' },
-    'admin.node.interface-deleted': { verb: 'deleted a network interface' },
+    'admin.node.created': { sentence: msg`${actor} created a node` },
+    'admin.node.updated': {
+        sentence: msg`${actor} updated a node`,
+        detail: changedFields,
+    },
+    'admin.node.deleted': { sentence: msg`${actor} deleted a node` },
+    'admin.node.interface-created': {
+        sentence: msg`${actor} added a network interface`,
+    },
+    'admin.node.interface-updated': {
+        sentence: msg`${actor} updated a network interface`,
+    },
+    'admin.node.interface-deleted': {
+        sentence: msg`${actor} deleted a network interface`,
+    },
     'admin.node.vlan-created': {
-        verb: 'declared a VLAN',
+        sentence: msg`${actor} declared a VLAN`,
         detail: p => pick(p, 'tag'),
     },
     'admin.node.vlan-updated': {
-        verb: 'updated a VLAN',
+        sentence: msg`${actor} updated a VLAN`,
         detail: p => pick(p, 'tag'),
     },
     'admin.node.vlan-deleted': {
-        verb: 'removed a VLAN',
+        sentence: msg`${actor} removed a VLAN`,
         detail: p => pick(p, 'tag'),
     },
-    'admin.node.storage-created': { verb: 'added a storage' },
-    'admin.node.storage-updated': { verb: 'updated a storage' },
-    'admin.node.storage-deleted': { verb: 'removed a storage' },
+    'admin.node.storage-created': { sentence: msg`${actor} added a storage` },
+    'admin.node.storage-updated': { sentence: msg`${actor} updated a storage` },
+    'admin.node.storage-deleted': { sentence: msg`${actor} removed a storage` },
     'admin.cluster.unflagged': {
-        verb: "confirmed a cluster's members",
+        sentence: msg`${actor} confirmed a cluster's members`,
         detail: defaultDetail,
     },
     'admin.cluster.firewall-approved': {
-        verb: 'turned on the Proxmox firewall',
+        sentence: msg`${actor} turned on the Proxmox firewall`,
         detail: defaultDetail,
     },
     'admin.node.storage-backup-order-updated': {
-        verb: 'reordered backup storage',
+        sentence: msg`${actor} reordered backup storage`,
         detail: () => null,
     },
     'admin.node.cluster-ca-updated': {
-        verb: "updated a node's cluster CA",
+        sentence: msg`${actor} updated a node's cluster CA`,
         detail: defaultDetail,
     },
     'admin.node.cluster-ca-held': {
-        verb: "held a node's new cluster CA for approval",
+        sentence: msg`${actor} held a node's new cluster CA for approval`,
         detail: defaultDetail,
     },
     'admin.node.cluster-ca-approved': {
-        verb: "approved a node's new cluster CA",
+        sentence: msg`${actor} approved a node's new cluster CA`,
         detail: defaultDetail,
     },
-    'admin.location.created': { verb: 'created a location' },
+    'admin.location.created': { sentence: msg`${actor} created a location` },
     'admin.location.updated': {
-        verb: 'updated a location',
+        sentence: msg`${actor} updated a location`,
         detail: changedFields,
     },
-    'admin.location.deleted': { verb: 'deleted a location' },
-    'admin.relay.created': { verb: 'created a relay' },
-    'admin.relay.updated': { verb: 'updated a relay', detail: changedFields },
-    'admin.relay.deleted': { verb: 'deleted a relay' },
+    'admin.location.deleted': { sentence: msg`${actor} deleted a location` },
+    'admin.relay.created': { sentence: msg`${actor} created a relay` },
+    'admin.relay.updated': {
+        sentence: msg`${actor} updated a relay`,
+        detail: changedFields,
+    },
+    'admin.relay.deleted': { sentence: msg`${actor} deleted a relay` },
     'admin.anchor.enrollment-rotated': {
-        verb: 'rotated an Anchor enrollment secret',
+        sentence: msg`${actor} rotated an Anchor enrollment secret`,
     },
     'admin.anchor.enrollment-key-created': {
-        verb: 'created an Anchor enrollment key',
+        sentence: msg`${actor} created an Anchor enrollment key`,
         // How many machines the key admits is the part worth reading at a
         // glance; an unlimited key is the one you want to notice in a feed.
         // The key's name is the entry's subject, so it is not repeated here.
@@ -488,214 +532,268 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             const maxUses = p.max_uses
 
             return typeof maxUses === 'number'
-                ? `${maxUses} use${maxUses === 1 ? '' : 's'}`
-                : 'unlimited uses'
+                ? plural(maxUses, { one: '# use', other: '# uses' })
+                : t`unlimited uses`
         },
     },
     'admin.anchor.enrollment-key-revoked': {
-        verb: 'revoked an Anchor enrollment key',
+        sentence: msg`${actor} revoked an Anchor enrollment key`,
     },
     'admin.anchor.enrollment-key-deleted': {
-        verb: 'deleted an Anchor enrollment key',
+        sentence: msg`${actor} deleted an Anchor enrollment key`,
     },
     'admin.anchor.enrollment-key-updated': {
-        verb: 'changed the tags on an Anchor enrollment key',
+        sentence: msg`${actor} changed the tags on an Anchor enrollment key`,
         detail: p => (Array.isArray(p.tags) ? p.tags.join(', ') || null : null),
     },
     // No actor on these rows -- a machine presented a key and the panel acted.
     // The feed renders that as the panel itself, which is what happened.
     'admin.anchor.self-enrolled': {
-        verb: 'enrolled a node with an Anchor key',
+        sentence: msg`${actor} enrolled a node with an Anchor key`,
         detail: p => pick(p, 'hostname', 'name'),
     },
     'admin.anchor.panel-key-rotated': {
-        verb: 'started a panel key rotation',
+        sentence: msg`${actor} started a panel key rotation`,
         detail: p => pick(p, 'fingerprint'),
     },
     'admin.anchor.panel-key-retired': {
-        verb: 'retired the old panel key',
+        sentence: msg`${actor} retired the old panel key`,
         detail: p => pick(p, 'fingerprint'),
     },
     'admin.anchor.panel-key-replaced': {
-        verb: 'replaced the panel key',
+        sentence: msg`${actor} replaced the panel key`,
         detail: p => pick(p, 'fingerprint'),
     },
     'admin.anchor.approved': {
-        verb: 'approved an Anchor',
+        sentence: msg`${actor} approved an Anchor`,
         detail: p => pick(p, 'hostname', 'name'),
     },
     'admin.anchor.rejected': {
-        verb: 'turned away an Anchor',
+        sentence: msg`${actor} turned away an Anchor`,
         detail: p => pick(p, 'hostname', 'source_ip', 'name'),
     },
 
     // IP address management
-    'admin.address-block-group.created': { verb: 'created an address pool' },
+    'admin.address-block-group.created': {
+        sentence: msg`${actor} created an address pool`,
+    },
     'admin.address-block-group.updated': {
-        verb: 'updated an address pool',
+        sentence: msg`${actor} updated an address pool`,
         detail: changedFields,
     },
-    'admin.address-block-group.deleted': { verb: 'deleted an address pool' },
+    'admin.address-block-group.deleted': {
+        sentence: msg`${actor} deleted an address pool`,
+    },
     'admin.address-block-group.node-attached': {
-        verb: 'attached a node to an address pool',
+        sentence: msg`${actor} attached a node to an address pool`,
         detail: () => null,
     },
     'admin.address-block-group.node-detached': {
-        verb: 'detached a node from an address pool',
+        sentence: msg`${actor} detached a node from an address pool`,
     },
-    'admin.address-block.created': { verb: 'created an address block' },
+    'admin.address-block.created': {
+        sentence: msg`${actor} created an address block`,
+    },
     'admin.address-block.updated': {
-        verb: 'updated an address block',
+        sentence: msg`${actor} updated an address block`,
         detail: changedFields,
     },
-    'admin.address-block.deleted': { verb: 'deleted an address block' },
+    'admin.address-block.deleted': {
+        sentence: msg`${actor} deleted an address block`,
+    },
     'admin.address-block.moved': {
-        verb: 'moved an address block',
+        sentence: msg`${actor} moved an address block`,
         detail: p => {
             const from = pick(p, 'from')
             const to = pick(p, 'to')
 
-            return from && to ? `${from} to ${to}` : null
+            return from && to ? t`${from} to ${to}` : null
         },
     },
-    'admin.address.generated': { verb: 'generated addresses' },
-    'admin.address.updated': { verb: 'updated an address' },
-    'admin.address.deleted': { verb: 'deleted an address' },
-    'admin.address.reserved': { verb: 'reserved an address' },
-    'admin.address.unreserved': { verb: 'released a reserved address' },
+    'admin.address.generated': { sentence: msg`${actor} generated addresses` },
+    'admin.address.updated': { sentence: msg`${actor} updated an address` },
+    'admin.address.deleted': { sentence: msg`${actor} deleted an address` },
+    'admin.address.reserved': { sentence: msg`${actor} reserved an address` },
+    'admin.address.unreserved': {
+        sentence: msg`${actor} released a reserved address`,
+    },
 
     // Users, tokens and panel settings
     'admin.user.created': {
-        verb: 'created a user',
+        sentence: msg`${actor} created a user`,
         detail: p => pick(p, 'email'),
     },
-    'admin.user.updated': { verb: 'updated a user', detail: changedFields },
-    'admin.user.deleted': { verb: 'deleted a user' },
+    'admin.user.updated': {
+        sentence: msg`${actor} updated a user`,
+        detail: changedFields,
+    },
+    'admin.user.deleted': { sentence: msg`${actor} deleted a user` },
     'admin.user.sso-token-generated': {
-        verb: 'generated a sign-in link for a user',
+        sentence: msg`${actor} generated a sign-in link for a user`,
         detail: () => null,
     },
-    'admin.user.invited': { verb: 'invited a user', detail: () => null },
+    'admin.user.invited': {
+        sentence: msg`${actor} invited a user`,
+        detail: () => null,
+    },
     'admin.user.invite-revoked': {
-        verb: 'revoked a user invitation',
+        sentence: msg`${actor} revoked a user invitation`,
         detail: () => null,
     },
     'admin.user.role-changed': {
-        verb: 'changed an admin role',
-        detail: p => pick(p, 'to') ?? 'no admin access',
+        sentence: msg`${actor} changed an admin role`,
+        detail: p => pick(p, 'to') ?? t`no admin access`,
     },
     'admin.user.suspended': {
-        verb: 'suspended a user',
-        detail: p =>
-            typeof p.failed_servers === 'number'
-                ? `${p.failed_servers} ${p.failed_servers === 1 ? 'server' : 'servers'} not suspended`
+        sentence: msg`${actor} suspended a user`,
+        detail: ({ failed_servers: count }) =>
+            typeof count === 'number'
+                ? plural(count, {
+                      one: '# server not suspended',
+                      other: '# servers not suspended',
+                  })
                 : null,
     },
     'admin.user.unsuspended': {
-        verb: 'unsuspended a user',
-        detail: p =>
-            typeof p.failed_servers === 'number'
-                ? `${p.failed_servers} ${p.failed_servers === 1 ? 'server' : 'servers'} still suspended`
+        sentence: msg`${actor} unsuspended a user`,
+        detail: ({ failed_servers: count }) =>
+            typeof count === 'number'
+                ? plural(count, {
+                      one: '# server still suspended',
+                      other: '# servers still suspended',
+                  })
                 : null,
     },
     'admin.user.type-changed': {
-        verb: 'changed an account type',
-        detail: p => pick(p, 'to'),
+        sentence: msg`${actor} changed an account type`,
+        detail: p => valueLabel('accountType', p.to),
     },
-    'admin.role.created': { verb: 'created an admin role' },
-    'admin.role.updated': { verb: 'updated an admin role' },
-    'admin.role.deleted': { verb: 'deleted an admin role' },
-    'admin.token.created': { verb: 'created an application token' },
-    'admin.token.updated': { verb: 'updated an application token' },
-    'admin.token.deleted': { verb: 'revoked an application token' },
-    'admin.backup-policy.created': { verb: 'created a backup policy' },
-    'admin.backup-policy.updated': { verb: 'updated a backup policy' },
-    'admin.backup-policy.deleted': { verb: 'deleted a backup policy' },
-    'admin.firewall-policy.created': { verb: 'created a firewall policy' },
-    'admin.firewall-policy.updated': { verb: 'updated a firewall policy' },
-    'admin.firewall-policy.deleted': { verb: 'deleted a firewall policy' },
-    'admin.webhook.created': { verb: 'created a webhook' },
-    'admin.webhook.updated': { verb: 'updated a webhook' },
-    'admin.webhook.deleted': { verb: 'deleted a webhook' },
-    'admin.webhook.tested': { verb: 'sent a test event to a webhook' },
+    'admin.role.created': { sentence: msg`${actor} created an admin role` },
+    'admin.role.updated': { sentence: msg`${actor} updated an admin role` },
+    'admin.role.deleted': { sentence: msg`${actor} deleted an admin role` },
+    'admin.token.created': {
+        sentence: msg`${actor} created an application token`,
+    },
+    'admin.token.updated': {
+        sentence: msg`${actor} updated an application token`,
+    },
+    'admin.token.deleted': {
+        sentence: msg`${actor} revoked an application token`,
+    },
+    'admin.backup-policy.created': {
+        sentence: msg`${actor} created a backup policy`,
+    },
+    'admin.backup-policy.updated': {
+        sentence: msg`${actor} updated a backup policy`,
+    },
+    'admin.backup-policy.deleted': {
+        sentence: msg`${actor} deleted a backup policy`,
+    },
+    'admin.firewall-policy.created': {
+        sentence: msg`${actor} created a firewall policy`,
+    },
+    'admin.firewall-policy.updated': {
+        sentence: msg`${actor} updated a firewall policy`,
+    },
+    'admin.firewall-policy.deleted': {
+        sentence: msg`${actor} deleted a firewall policy`,
+    },
+    'admin.webhook.created': { sentence: msg`${actor} created a webhook` },
+    'admin.webhook.updated': { sentence: msg`${actor} updated a webhook` },
+    'admin.webhook.deleted': { sentence: msg`${actor} deleted a webhook` },
+    'admin.webhook.tested': {
+        sentence: msg`${actor} sent a test event to a webhook`,
+    },
     'admin.settings.account-updated': {
-        verb: 'changed the account settings',
+        sentence: msg`${actor} changed the account settings`,
         detail: () => null,
     },
     'admin.settings.anchor-updated': {
-        verb: 'changed the Anchor settings',
+        sentence: msg`${actor} changed the Anchor settings`,
         detail: () => null,
     },
     'admin.settings.bandwidth-updated': {
-        verb: 'changed the bandwidth settings',
-        detail: p => pick(p, 'overage_action'),
+        sentence: msg`${actor} changed the bandwidth settings`,
+        detail: p => valueLabel('overageAction', p.overage_action),
     },
     'admin.settings.mail-updated': {
-        verb: 'changed the mail settings',
+        sentence: msg`${actor} changed the mail settings`,
         detail: p => pick(p, 'host'),
     },
     'admin.settings.mail-tested': {
-        verb: 'sent a test email',
+        sentence: msg`${actor} sent a test email`,
         detail: p => pick(p, 'host'),
     },
     'admin.settings.oauth-updated': {
-        verb: 'changed the single sign-on settings',
+        sentence: msg`${actor} changed the single sign-on settings`,
         detail: p => changedFields(p),
     },
     'admin.settings.permissions-updated': {
-        verb: 'updated the sharing settings',
+        sentence: msg`${actor} updated the sharing settings`,
         detail: () => null,
     },
     'admin.settings.telemetry-updated': {
-        verb: 'changed the telemetry setting',
-        detail: p => (p.enabled === true ? 'on' : 'off'),
+        sentence: msg`${actor} changed the telemetry setting`,
+        detail: p => onOff(p.enabled === true),
     },
 
     // Presets and images
-    'admin.server-preset.created': { verb: 'created a server preset' },
+    'admin.server-preset.created': {
+        sentence: msg`${actor} created a server preset`,
+    },
     'admin.server-preset.updated': {
-        verb: 'updated a server preset',
+        sentence: msg`${actor} updated a server preset`,
         detail: changedFields,
     },
-    'admin.server-preset.deleted': { verb: 'deleted a server preset' },
-    'admin.image-group.created': { verb: 'created an image group' },
+    'admin.server-preset.deleted': {
+        sentence: msg`${actor} deleted a server preset`,
+    },
+    'admin.image-group.created': {
+        sentence: msg`${actor} created an image group`,
+    },
     'admin.image-group.updated': {
-        verb: 'updated an image group',
+        sentence: msg`${actor} updated an image group`,
         detail: changedFields,
     },
-    'admin.image-group.deleted': { verb: 'deleted an image group' },
-    'admin.image.created': { verb: 'created an image' },
+    'admin.image-group.deleted': {
+        sentence: msg`${actor} deleted an image group`,
+    },
+    'admin.image.created': { sentence: msg`${actor} created an image` },
     'admin.image.updated': {
-        verb: 'updated an image',
+        sentence: msg`${actor} updated an image`,
         detail: changedFields,
     },
-    'admin.image.deleted': { verb: 'deleted an image' },
+    'admin.image.deleted': { sentence: msg`${actor} deleted an image` },
     'admin.image-version.created': {
-        verb: 'published an image version',
+        sentence: msg`${actor} published an image version`,
         detail: p => (p.version ? String(p.version) : null),
     },
     'admin.image-version.updated': {
-        verb: 'changed an image version',
+        sentence: msg`${actor} changed an image version`,
         detail: p => (p.version ? String(p.version) : null),
     },
     'admin.image-version.deleted': {
-        verb: 'deleted an image version',
+        sentence: msg`${actor} deleted an image version`,
         detail: p => (p.version ? String(p.version) : null),
     },
     'admin.image.uploaded': {
-        verb: 'uploaded a disk image',
+        sentence: msg`${actor} uploaded a disk image`,
         detail: p => (p.sha256 ? String(p.sha256).slice(0, 12) : null),
     },
     'admin.image.imported': {
-        verb: 'imported an image from the catalog',
+        sentence: msg`${actor} imported an image from the catalog`,
         detail: p => pick(p, 'slug'),
     },
-    'admin.provisioner.created': { verb: 'created a provisioner' },
+    'admin.provisioner.created': {
+        sentence: msg`${actor} created a provisioner`,
+    },
     'admin.provisioner.updated': {
-        verb: 'updated a provisioner',
+        sentence: msg`${actor} updated a provisioner`,
         detail: changedFields,
     },
-    'admin.provisioner.deleted': { verb: 'deleted a provisioner' },
+    'admin.provisioner.deleted': {
+        sentence: msg`${actor} deleted a provisioner`,
+    },
 }
 
 /**
@@ -706,36 +804,42 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
  */
 const RETIRED_EVENT_COPY: Record<string, AuditEventCopy | undefined> = {
     // ISOs stopped belonging to a node when the library moved into the panel.
-    'admin.node.iso-created': { verb: 'added an ISO' },
-    'admin.node.iso-updated': { verb: 'updated an ISO' },
-    'admin.node.iso-deleted': { verb: 'deleted an ISO' },
+    'admin.node.iso-created': { sentence: msg`${actor} added an ISO` },
+    'admin.node.iso-updated': { sentence: msg`${actor} updated an ISO` },
+    'admin.node.iso-deleted': { sentence: msg`${actor} deleted an ISO` },
     // Templates became images.
-    'admin.template-group.created': { verb: 'created a template group' },
-    'admin.template-group.updated': { verb: 'updated a template group' },
-    'admin.template-group.deleted': { verb: 'deleted a template group' },
-    'admin.template.created': { verb: 'created a template' },
-    'admin.template.updated': { verb: 'updated a template' },
-    'admin.template.deleted': { verb: 'deleted a template' },
+    'admin.template-group.created': {
+        sentence: msg`${actor} created a template group`,
+    },
+    'admin.template-group.updated': {
+        sentence: msg`${actor} updated a template group`,
+    },
+    'admin.template-group.deleted': {
+        sentence: msg`${actor} deleted a template group`,
+    },
+    'admin.template.created': { sentence: msg`${actor} created a template` },
+    'admin.template.updated': { sentence: msg`${actor} updated a template` },
+    'admin.template.deleted': { sentence: msg`${actor} deleted a template` },
 }
 
-/** The sentence for one entry: what was done, and to what where that adds something. */
+/** The sentence for one entry, and to what where that adds something. */
 export const describeAuditEvent = (
     event: AuditEvent,
     properties: AuditProperties
-): { verb: string; detail: string | null } => {
+): { sentence: MessageDescriptor | null; detail: string | null } => {
     // Audit rows keep the event string they were written with, forever, so a
     // name retired in a later release is still in the table and still has to
-    // render. Falling back on the raw string beats throwing on a row nobody can
-    // edit -- and it is why these names are append-only: rename one and every
-    // historical row loses its sentence.
+    // render. The row falls back on the raw string, which beats throwing on a
+    // row nobody can edit -- and it is why these names are append-only: rename
+    // one and every historical row loses its sentence.
     const copy = AUDIT_EVENT_COPY[event] ?? RETIRED_EVENT_COPY[event]
 
     if (!copy) {
-        return { verb: event, detail: defaultDetail(properties) }
+        return { sentence: null, detail: defaultDetail(properties) }
     }
 
     return {
-        verb: copy.verb,
+        sentence: copy.sentence,
         detail: (copy.detail ?? defaultDetail)(properties),
     }
 }

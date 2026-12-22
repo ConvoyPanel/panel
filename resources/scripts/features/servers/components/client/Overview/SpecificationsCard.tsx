@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import {
@@ -11,6 +12,7 @@ import {
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 export interface Specification {
+    id: string
     label: string
     value: ReactNode
 }
@@ -30,7 +32,9 @@ interface Props {
 const SpecificationsCard = ({ rows, notice }: Props) => (
     <Card>
         <CardHeader>
-            <CardTitle>Specifications</CardTitle>
+            <CardTitle>
+                <Trans>Specifications</Trans>
+            </CardTitle>
         </CardHeader>
         {notice}
         <CardContent variant={'rows'} as={'dl'}>
@@ -42,7 +46,7 @@ const SpecificationsCard = ({ rows, notice }: Props) => (
                       </CardRow>
                   ))
                 : rows.map(row => (
-                      <CardDetail key={row.label} label={row.label}>
+                      <CardDetail key={row.id} label={row.label}>
                           {row.value}
                       </CardDetail>
                   ))}

@@ -43,9 +43,9 @@ class ProvisionerImagesRequest extends BaseApiRequest
                     $key = 'image_uuids.'.array_search($image->uuid, $this->imageUuids(), true);
 
                     if (OsProfiles::isWindows($image->ostype)) {
-                        $validator->errors()->add($key, "{$image->name} is a Windows image. Provisioners run on Linux images only.");
+                        $validator->errors()->add($key, __(':image is a Windows image. Provisioners run on Linux images only.', ['image' => $image->name]));
                     } elseif ($image->provisioners_count >= self::MAX_PER_IMAGE) {
-                        $validator->errors()->add($key, "{$image->name} already runs ".self::MAX_PER_IMAGE.' provisioners.');
+                        $validator->errors()->add($key, __(':image already runs :max_per_image provisioners.', ['image' => $image->name, 'max_per_image' => self::MAX_PER_IMAGE]));
                     }
                 }
             },

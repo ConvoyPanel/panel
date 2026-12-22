@@ -33,11 +33,11 @@ class PasswordResetRequested extends Notification implements ShouldQueue
         $minutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
 
         return (new MailMessage)
-            ->subject('Reset your '.config('app.name').' password')
+            ->subject(__('Reset your :app password', ['app' => config('app.name')]))
             ->view('mail.password-reset', [
                 'name' => Bidi::isolate($notifiable->name),
                 'link' => self::url($this->token, $notifiable->getEmailForPasswordReset()),
-                'expiry' => $minutes.' '.($minutes === 1 ? 'minute' : 'minutes'),
+                'expiry' => trans_choice(':count minute|:count minutes', $minutes),
             ]);
     }
 

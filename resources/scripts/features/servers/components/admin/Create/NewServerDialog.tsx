@@ -5,7 +5,8 @@ import {
 } from '@/features/servers/admin/api.ts'
 import PresetPicker from '@/features/servers/presets/components/PresetPicker.tsx'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useLingui } from '@lingui/react/macro'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -48,7 +49,11 @@ import useStartFollowsDeferral from './use-start-follows-deferral'
  * the owner, name, preset, image, password and placement on screen. Anything
  * about capacity, the storage or the bridge is about where the server lands.
  */
-const quickField = (key: string, message: string): [string, string] => {
+const quickField = (
+    key: string,
+    message: string,
+    values: ServerFormInput
+): [string, string] => {
     if (key === 'name' || key === 'hostname') return ['name', message]
     if (key === 'user_id') return ['userId', message]
     if (key === 'image_uuid') return ['imageUuid', message]
@@ -66,15 +71,15 @@ const quickField = (key: string, message: string): [string, string] => {
     ) {
         return ['presetUuid', message]
     }
-    // Storage and bridge are left for the panel to pick; "required" back
-    // means it found neither with room on this node.
+    // Storage and bridge are left for the panel to pick; an error on one that
+    // wasn't sent means it found neither with room on this node.
     if (
-        (key === 'storage_id' || key === 'limits.network_interface_id') &&
-        /required/i.test(message)
+        (key === 'storage_id' && !values.storageId) ||
+        (key === 'limits.network_interface_id' && !values.networkInterfaceId)
     ) {
         return [
             'nodeId',
-            'No storage or bridge on this node has room for this server.',
+            t`No storage or bridge on this node has room for this server.`,
         ]
     }
 
@@ -86,7 +91,6 @@ const quickField = (key: string, message: string): [string, string] => {
  * the box that says so. Unticking it asks for an image after all.
  */
 const OperatingSystemFields = () => {
-    const { t } = useLingui()
     const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
     useStartFollowsDeferral()
 
@@ -130,7 +134,7 @@ const QuickForm = ({ onDone }: Props) => {
 
         try {
             await create.mutateAsync(data)
-            toast.add({ title: 'Server created', type: 'success' })
+            toast.add({ title: t`Server created`, type: 'success' })
             await queryClient.invalidateQueries({
                 queryKey: serverQueries.lists(),
             })
@@ -140,7 +144,7 @@ const QuickForm = ({ onDone }: Props) => {
 
             if (errors.length === 0) {
                 toast.add({
-                    title: "Couldn't create the server",
+                    title: t`Couldn't create the server`,
                     type: 'error',
                 })
                 console.error(e)
@@ -150,7 +154,11 @@ const QuickForm = ({ onDone }: Props) => {
 
             const shown = new Set<string>()
             for (const [key, messages] of errors) {
-                const [field, message] = quickField(key, messages[0] ?? '')
+                const [field, message] = quickField(
+                    key,
+                    messages[0] ?? '',
+                    form.getValues()
+                )
                 if (shown.has(field)) continue
 
                 shown.add(field)
@@ -170,7 +178,7 @@ const QuickForm = ({ onDone }: Props) => {
         if (errors.hostname && !errors.name) {
             form.setError('name', {
                 type: 'manual',
-                message: 'Must contain a letter or digit',
+                message: t`Must contain a letter or digit`,
             })
         }
     }
@@ -189,14 +197,16 @@ const QuickForm = ({ onDone }: Props) => {
                 className={'contents'}
             >
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>New server</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>New server</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                     <div className={'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                         <UserPicker />
                         <InputForm
                             name={'name'}
-                            label={'Server name'}
+                            label={t`Server name`}
                             autoComplete={'off'}
                         />
                     </div>
@@ -215,7 +225,7 @@ const QuickForm = ({ onDone }: Props) => {
                             }
                             onClick={moreOptions}
                         >
-                            More options
+                            <Trans>More options</Trans>
                             <IconArrowRight className={'size-[15px]'} />
                         </Button>
                     }
@@ -223,12 +233,12 @@ const QuickForm = ({ onDone }: Props) => {
                     <ResponsiveDialogClose
                         render={
                             <Button type={'button'} variant={'ghost'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
-                    <FormButton pendingLabel={'Creating'}>
-                        Create server
+                    <FormButton pendingLabel={t`Creating`}>
+                        <Trans>Create server</Trans>
                     </FormButton>
                 </ResponsiveDialogFooter>
             </form>

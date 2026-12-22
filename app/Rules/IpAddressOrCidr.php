@@ -10,7 +10,7 @@ class IpAddressOrCidr implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! $this->isValid($value)) {
-            $fail('The :attribute field must be a valid IPv4 or IPv6 address or CIDR range.');
+            $fail(__('The :attribute field must be a valid IPv4 or IPv6 address or CIDR range.'));
 
             return;
         }
@@ -18,7 +18,7 @@ class IpAddressOrCidr implements ValidationRule
         // Not a restriction, though it would count as one: the token would skip the rate limit
         // and be listed as limited to some addresses.
         if (self::coversEverything($value)) {
-            $fail('A /0 range allows every address. Leave the list empty to do that.');
+            $fail(__('A /0 range allows every address. Leave the list empty to do that.'));
         }
     }
 

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -16,6 +17,7 @@ import useStartFollowsDeferral from '../use-start-follows-deferral'
  * moving the box that was just clicked.
  */
 const OperatingSystemStep = () => {
+    const { t } = useLingui()
     const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
     useStartFollowsDeferral()
 
@@ -25,17 +27,19 @@ const OperatingSystemStep = () => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Install</CardTitle>
+                    <CardTitle>
+                        <Trans>Install</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent className={'flex flex-col gap-2'}>
                     <CheckboxForm
                         name={'deferredOsSelection'}
-                        label={'Let the owner choose the OS'}
+                        label={t`Let the owner choose the OS`}
                     />
                     {builds && (
                         <CheckboxForm
                             name={'shouldStartOnCompletion'}
-                            label={'Start once the install finishes'}
+                            label={t`Start once the install finishes`}
                         />
                     )}
                 </CardContent>
@@ -43,7 +47,9 @@ const OperatingSystemStep = () => {
             {builds && (
                 <Card>
                     <CardHeader>
-                        <CardTitle>Operating system</CardTitle>
+                        <CardTitle>
+                            <Trans>Operating system</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent className={'flex flex-col gap-4'}>
                         <ImagePicker />

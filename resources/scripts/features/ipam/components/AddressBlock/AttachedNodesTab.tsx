@@ -13,6 +13,8 @@ import {
     PaginatedNetworkInterfaces,
 } from '@/types/network-interface.ts'
 import { Node } from '@/types/node.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconServer } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -49,12 +51,8 @@ const NodeName = ({ node }: { node: Node | undefined }) => (
 )
 
 /** The VLAN the pool serves on a bridge; nothing for a bridge without VLANs. */
-const vlanLabel = (networkInterface: NetworkInterface) =>
-    !networkInterface.isVlanAware
-        ? null
-        : networkInterface.poolVlanTag === null
-          ? 'Any'
-          : `VLAN ${networkInterface.poolVlanTag}`
+const vlanLabel = ({ isVlanAware, poolVlanTag }: NetworkInterface) =>
+    !isVlanAware ? null : poolVlanTag === null ? t`Any` : t`VLAN ${poolVlanTag}`
 
 const AttachedNodesTab = () => {
     const { queryParams, tableProps } = useDataTable()
@@ -78,13 +76,13 @@ const AttachedNodesTab = () => {
             variant={'destructive'}
             onClick={() => setSelected(networkInterface)}
         >
-            Detach
+            <Trans>Detach</Trans>
         </DropdownMenuItem>
     )
 
     const columns: ColumnDef<NetworkInterface>[] = [
         {
-            header: 'Node',
+            header: () => <Trans>Node</Trans>,
             accessorKey: 'node.displayName',
             enableHiding: false,
             meta: { skeletonWidth: '6rem' },
@@ -101,7 +99,7 @@ const AttachedNodesTab = () => {
             ),
         },
         {
-            header: 'Interface',
+            header: () => <Trans>Interface</Trans>,
             accessorKey: 'name',
             meta: { skeletonWidth: '3rem' },
             cell: ({ row }) => (
@@ -134,7 +132,7 @@ const AttachedNodesTab = () => {
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder={'Search nodes'}
+                searchPlaceholder={t`Search nodes`}
                 toolbar
                 data={data}
                 columns={columns}

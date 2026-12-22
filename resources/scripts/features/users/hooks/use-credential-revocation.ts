@@ -1,5 +1,6 @@
 import { userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -20,9 +21,8 @@ interface Args<T> {
     question: (item: T) => string
     successTitle: string
     errorTitle: string
-    nameOf: (item: T) => string
-    /** What the account loses, said plainly in the confirmation. */
-    consequence: string
+    /** That it stops working at once, and what the account loses. */
+    description: (item: T) => string
     /** The button says what it does — an OAuth provider is unlinked, not revoked. */
     confirmText?: string
 }
@@ -40,10 +40,10 @@ const useCredentialRevocation = <T extends { id: number }>({
     question,
     successTitle,
     errorTitle,
-    nameOf,
-    consequence,
-    confirmText = 'Revoke',
+    description,
+    confirmText,
 }: Args<T>) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const mutateCache = useQueryMutator<T[]>(queryKey)
 
@@ -61,8 +61,8 @@ const useCredentialRevocation = <T extends { id: number }>({
     return async (item: T) => {
         const confirmed = await confirm({
             title: question(item),
-            description: `${nameOf(item)} will stop working immediately. ${consequence}`,
-            confirmText,
+            description: description(item),
+            confirmText: confirmText ?? t`Revoke`,
             confirmButton: { variant: 'destructive' },
         })
 

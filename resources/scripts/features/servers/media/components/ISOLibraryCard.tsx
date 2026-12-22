@@ -5,6 +5,7 @@ import {
     unmountMedia,
     useMedia,
 } from '@/features/servers/media/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDisc } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import byteSize from 'byte-size'
@@ -33,6 +34,7 @@ interface Props {
 }
 
 const ISOLibraryCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { data: media, isLoading, isError, error, refetch } = useMedia(uuid)
 
@@ -44,15 +46,15 @@ const ISOLibraryCard = ({ uuid }: Props) => {
         onSuccess: (_, iso) => {
             queryClient.invalidateQueries({ queryKey: mediaQueries.all(uuid) })
             toast.add({
-                title: iso.mounted ? 'ISO unmounted' : 'ISO mounted',
+                title: iso.mounted ? t`ISO unmounted` : t`ISO mounted`,
                 type: 'success',
             })
         },
         onError: (_, iso) =>
             toast.add({
                 title: iso.mounted
-                    ? "Couldn't unmount the ISO"
-                    : "Couldn't mount the ISO",
+                    ? t`Couldn't unmount the ISO`
+                    : t`Couldn't mount the ISO`,
                 type: 'error',
             }),
     })
@@ -69,7 +71,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                 ) : media.length > 0 ? (
                     <OverflowItemGroup
                         max={4}
-                        title={'ISO library'}
+                        title={t`ISO library`}
                         rows={media.map(iso => {
                             const size = byteSize(iso.size, {
                                 units: 'iec',
@@ -91,7 +93,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                                             {iso.name}
                                             {iso.mounted && (
                                                 <Badge variant={'secondary'}>
-                                                    Mounted
+                                                    <Trans>Mounted</Trans>
                                                 </Badge>
                                             )}
                                         </ItemTitle>
@@ -109,7 +111,9 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                                             disabled={isPending}
                                             onClick={() => toggle(iso)}
                                         >
-                                            {iso.mounted ? 'Unmount' : 'Mount'}
+                                            {iso.mounted
+                                                ? t`Unmount`
+                                                : t`Mount`}
                                         </Button>
                                     </ItemActions>
                                 </Item>
@@ -120,10 +124,8 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                     <SimpleEmptyState
                         icon={IconDisc}
                         illustration={'disc'}
-                        title={'No media available'}
-                        description={
-                            'This server’s node has no ISO images available.'
-                        }
+                        title={t`No media available`}
+                        description={t`This server’s node has no ISO images available.`}
                     />
                 )}
             </CardContent>

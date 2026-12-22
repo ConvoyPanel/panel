@@ -20,6 +20,8 @@ import {
 } from '@/features/webhooks/types.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconDots, IconSend } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
@@ -61,7 +63,7 @@ import { Heading } from '@/components/ui/Typography'
 const ALL = 'all'
 
 const STATUS_OPTIONS = [
-    { value: ALL, label: 'All' },
+    { value: ALL, label: msg`All` },
     ...(['succeeded', 'pending', 'failed'] as WebhookDeliveryStatus[]).map(
         status => ({ value: status, label: deliveryStatusLabels[status] })
     ),
@@ -106,6 +108,7 @@ const EventButton = ({
 )
 
 const WebhookDetail = () => {
+    const { t, i18n } = useLingui()
     const { webhookUuid } = Route.useParams()
     const navigate = useNavigate()
     const { data: webhook } = useWebhook(webhookUuid)
@@ -151,7 +154,7 @@ const WebhookDetail = () => {
         mutationFn: (delivery: WebhookDelivery) =>
             redeliverWebhookDelivery(webhookUuid, delivery.uuid),
         onSuccess: updated => {
-            toast.add({ title: 'Redelivery queued', type: 'success' })
+            toast.add({ title: t`Redelivery queued`, type: 'success' })
             setViewing(current =>
                 current?.uuid === updated.uuid ? updated : current
             )
@@ -159,7 +162,7 @@ const WebhookDetail = () => {
             void mutateLists()
         },
         onError: () =>
-            toast.add({ title: "Couldn't redeliver", type: 'error' }),
+            toast.add({ title: t`Couldn't redeliver`, type: 'error' }),
     })
 
     // The events this webhook can have received, so the filter offers only
@@ -170,13 +173,13 @@ const WebhookDetail = () => {
         )
 
         return [
-            { value: ALL, label: 'All events' },
+            { value: ALL, label: t`All events` },
             ...[PING_EVENT, ...subscribed].map(name => ({
                 value: name,
                 label: name,
             })),
         ]
-    }, [catalog, webhook?.events])
+    }, [catalog, webhook?.events, t])
 
     if (!webhook) {
         return (
@@ -205,20 +208,20 @@ const WebhookDetail = () => {
     const renderActions = (delivery: WebhookDelivery) => (
         <>
             <DropdownMenuItem onClick={() => setViewing(delivery)}>
-                View
+                <Trans>View</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem
                 disabled={delivery.status === 'pending'}
                 onClick={() => redeliver(delivery)}
             >
-                Redeliver
+                <Trans>Redeliver</Trans>
             </DropdownMenuItem>
         </>
     )
 
     const columns: ColumnDef<WebhookDelivery>[] = [
         {
-            header: 'Event',
+            header: () => <Trans>Event</Trans>,
             accessorKey: 'event',
             enableHiding: false,
             meta: { skeletonWidth: '12rem' },
@@ -227,7 +230,7 @@ const WebhookDetail = () => {
             ),
         },
         {
-            header: 'Status',
+            header: () => <Trans>Status</Trans>,
             accessorKey: 'status',
             size: 126,
             meta: { skeletonWidth: '5rem' },
@@ -236,14 +239,16 @@ const WebhookDetail = () => {
             ),
         },
         {
-            header: 'Response',
+            header: () => <Trans>Response</Trans>,
             accessorKey: 'responseStatus',
             meta: { skeletonWidth: '3rem' },
             cell: ({ cell }) => {
                 const value = cell.getValue<number | null>()
 
                 return value === null ? (
-                    <span className={'text-faint'}>None</span>
+                    <span className={'text-faint'}>
+                        <Trans>None</Trans>
+                    </span>
                 ) : (
                     <span className={'text-muted-foreground tabular-nums'}>
                         {value}
@@ -252,7 +257,7 @@ const WebhookDetail = () => {
             },
         },
         {
-            header: 'Attempts',
+            header: () => <Trans>Attempts</Trans>,
             accessorKey: 'attempts',
             meta: { skeletonWidth: '2rem' },
             cell: ({ cell }) => (
@@ -262,7 +267,7 @@ const WebhookDetail = () => {
             ),
         },
         {
-            header: 'Time',
+            header: () => <Trans>Time</Trans>,
             accessorKey: 'createdAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
@@ -279,7 +284,7 @@ const WebhookDetail = () => {
     const testButton = (
         <Button variant={'outline'} onClick={() => sendTest(webhook)}>
             <IconSend className={'size-4'} />
-            Send test
+            <Trans>Send test</Trans>
         </Button>
     )
 
@@ -297,7 +302,7 @@ const WebhookDetail = () => {
                     }
                 >
                     <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
-                        {webhook.isEnabled ? 'Enabled' : 'Disabled'}
+                        {webhook.isEnabled ? t`Enabled` : t`Disabled`}
                     </StatusDot>
                     {webhook.description && (
                         <>
@@ -320,14 +325,14 @@ const WebhookDetail = () => {
                             variant={'outline'}
                             onClick={() => setEditing(true)}
                         >
-                            Edit
+                            <Trans>Edit</Trans>
                         </Button>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant={'ghost'}
                                     size={'icon'}
-                                    aria-label={'More actions'}
+                                    aria-label={t`More actions`}
                                     className={
                                         'text-faint hover:text-foreground'
                                     }
@@ -339,14 +344,14 @@ const WebhookDetail = () => {
                                 <DropdownMenuItem
                                     onClick={() => confirmRotate(webhook)}
                                 >
-                                    Rotate secret
+                                    <Trans>Rotate secret</Trans>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                     variant={'destructive'}
                                     onClick={() => confirmDelete(webhook)}
                                 >
-                                    Delete
+                                    <Trans>Delete</Trans>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -361,14 +366,14 @@ const WebhookDetail = () => {
                     <SegmentedControl
                         value={status}
                         onValueChange={changeFilter(setStatus)}
-                        aria-label={'Status'}
+                        aria-label={t`Status`}
                     >
                         {STATUS_OPTIONS.map(option => (
                             <SegmentedControlItem
                                 key={option.value}
                                 value={option.value}
                             >
-                                {option.label}
+                                {i18n._(option.label)}
                             </SegmentedControlItem>
                         ))}
                     </SegmentedControl>
@@ -381,11 +386,11 @@ const WebhookDetail = () => {
                 >
                     <SelectTrigger
                         className={'w-full sm:w-64'}
-                        aria-label={'Filter by event'}
+                        aria-label={t`Filter by event`}
                     >
                         <SelectValue>
                             {(value: string) =>
-                                value === ALL ? 'All events' : value
+                                value === ALL ? t`All events` : value
                             }
                         </SelectValue>
                     </SelectTrigger>
@@ -416,10 +421,8 @@ const WebhookDetail = () => {
                             ) : (
                                 <SimpleEmptyState
                                     illustration={'log'}
-                                    title={'No deliveries'}
-                                    description={
-                                        'Send a test to check the URL answers.'
-                                    }
+                                    title={t`No deliveries`}
+                                    description={t`Send a test to check the URL answers.`}
                                 />
                             )}
                         </CardContent>
@@ -427,6 +430,7 @@ const WebhookDetail = () => {
                 }
                 mobileRow={row => {
                     const delivery = row.original
+                    const { attempts } = delivery
 
                     return (
                         <div
@@ -455,7 +459,11 @@ const WebhookDetail = () => {
                                     )}
                                     <DeliveryTime delivery={delivery} />
                                     <span>
-                                        {`${delivery.attempts} ${delivery.attempts === 1 ? 'attempt' : 'attempts'}`}
+                                        <Plural
+                                            value={attempts}
+                                            one='# attempt'
+                                            other='# attempts'
+                                        />
                                     </span>
                                 </span>
                             </div>

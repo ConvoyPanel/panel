@@ -1,5 +1,8 @@
 import type { Address } from '@/types/address.ts'
 import { AddressVersion } from '@/types/address.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import {
     Card,
@@ -11,9 +14,26 @@ import {
 import { CopyButton } from '@/components/ui/CopyValue.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
+type AddressKind = 'primary' | 'ipv4' | 'ipv6' | 'gateway'
+
 interface AddressRow {
     ip: string
-    kind: string
+    kind: AddressKind
+}
+
+const kindLabels: Record<AddressKind, MessageDescriptor> = {
+    primary: msg`Primary`,
+    ipv4: msg`IPv4`,
+    ipv6: msg`IPv6`,
+    gateway: msg`Gateway`,
+}
+
+/** What the copy button says it copies. */
+const copyLabels: Record<AddressKind, MessageDescriptor> = {
+    primary: msg`primary address`,
+    ipv4: msg`IPv4 address`,
+    ipv6: msg`IPv6 address`,
+    gateway: msg`gateway address`,
 }
 
 /**
@@ -29,12 +49,14 @@ export const addressRows = (addresses: Address[]): AddressRow[] => {
     ] as string[]
 
     return [
-        ...ipv4.map(a => ({
-            ip: a.ip,
-            kind: ipv4.length === 1 ? 'Primary' : 'IPv4',
-        })),
-        ...ipv6.map(a => ({ ip: a.ip, kind: 'IPv6' })),
-        ...gateways.map(ip => ({ ip, kind: 'Gateway' })),
+        ...ipv4.map(
+            (a): AddressRow => ({
+                ip: a.ip,
+                kind: ipv4.length === 1 ? 'primary' : 'ipv4',
+            })
+        ),
+        ...ipv6.map((a): AddressRow => ({ ip: a.ip, kind: 'ipv6' })),
+        ...gateways.map((ip): AddressRow => ({ ip, kind: 'gateway' })),
     ]
 }
 
@@ -47,12 +69,15 @@ interface Props {
  * on the right, and a copy button with an equal 8px inset (Main board).
  */
 const AddressesCard = ({ addresses }: Props) => {
+    const { i18n } = useLingui()
     const rows = addresses ? addressRows(addresses) : undefined
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Addresses</CardTitle>
+                <CardTitle>
+                    <Trans>Addresses</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'rows'}>
                 {rows === undefined ? (
@@ -63,7 +88,7 @@ const AddressesCard = ({ addresses }: Props) => {
                     ))
                 ) : rows.length === 0 ? (
                     <CardRow className={'text-muted-foreground'}>
-                        No addresses
+                        <Trans>No addresses</Trans>
                     </CardRow>
                 ) : (
                     rows.map(row => (
@@ -79,11 +104,11 @@ const AddressesCard = ({ addresses }: Props) => {
                                 {row.ip}
                             </span>
                             <span className={'text-muted-foreground'}>
-                                {row.kind}
+                                {i18n._(kindLabels[row.kind])}
                             </span>
                             <CopyButton
                                 value={row.ip}
-                                label={`${row.kind.toLowerCase()} address`}
+                                label={i18n._(copyLabels[row.kind])}
                                 tone={'ghost'}
                             />
                         </CardRow>

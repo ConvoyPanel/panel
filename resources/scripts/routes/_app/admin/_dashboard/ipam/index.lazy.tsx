@@ -16,6 +16,7 @@ import {
     AddressBlockGroup,
     PaginatedAddressBlockGroups,
 } from '@/types/address-block-group.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
@@ -29,6 +30,7 @@ import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 const IpamIndex = () => {
+    const { t } = useLingui()
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } =
         useAddressBlockGroups(queryParams)
@@ -40,7 +42,7 @@ const IpamIndex = () => {
     const renderActions = (group: AddressBlockGroup) => (
         <>
             <DropdownMenuItem onClick={() => openModal('edit', group)}>
-                Edit
+                <Trans>Edit</Trans>
             </DropdownMenuItem>
             {/* A NAT network's pool goes when the network is deleted. */}
             {!group.natNetwork && (
@@ -50,7 +52,7 @@ const IpamIndex = () => {
                         variant={'destructive'}
                         onClick={() => openModal('delete', group)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </>
             )}
@@ -59,14 +61,14 @@ const IpamIndex = () => {
 
     const columns: ColumnDef<AddressBlockGroup>[] = [
         {
-            header: 'Name',
+            header: () => <Trans>Name</Trans>,
             accessorKey: 'name',
             enableHiding: false,
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => <BlockGroupName group={row.original} />,
         },
         {
-            header: 'Description',
+            header: () => <Trans>Description</Trans>,
             accessorKey: 'description',
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
@@ -78,7 +80,7 @@ const IpamIndex = () => {
             ),
         },
         {
-            header: 'Blocks',
+            header: () => <Trans>Blocks</Trans>,
             accessorKey: 'addressBlocksCount',
             size: 96,
             meta: { skeletonWidth: '1.5rem' },
@@ -89,7 +91,7 @@ const IpamIndex = () => {
             ),
         },
         {
-            header: 'Nodes',
+            header: () => <Trans>Nodes</Trans>,
             accessorKey: 'nodesCount',
             size: 96,
             meta: { skeletonWidth: '1.5rem' },
@@ -101,7 +103,7 @@ const IpamIndex = () => {
         },
         {
             id: 'inUse',
-            header: 'In use',
+            header: () => <Trans>In use</Trans>,
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => (
                 <AddressCapacityMeter capacity={row.original.capacity} />
@@ -122,8 +124,8 @@ const IpamIndex = () => {
                 <SimpleEmptyState
                     page
                     illustration={'network'}
-                    title={'No block groups'}
-                    description={'Add a block group to hand out addresses.'}
+                    title={t`No block groups`}
+                    description={t`Add a block group to hand out addresses.`}
                     action={<CreateBlockGroupModal mutate={mutate} />}
                 />
                 <EditBlockGroupModal mutate={mutate} />
@@ -134,12 +136,14 @@ const IpamIndex = () => {
 
     return (
         <>
-            <Heading>IPAM</Heading>
+            <Heading>
+                <Trans>IPAM</Trans>
+            </Heading>
             <IpamSummaryCards />
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder={'Search block groups'}
+                searchPlaceholder={t`Search block groups`}
                 toolbar
                 data={data}
                 columns={columns}

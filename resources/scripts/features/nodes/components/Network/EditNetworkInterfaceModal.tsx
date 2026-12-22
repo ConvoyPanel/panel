@@ -13,6 +13,7 @@ import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network
 import { NetworkInterface } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -31,6 +32,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const EditNetworkInterfaceModal = () => {
+    const { t } = useLingui()
     const { nodeId } = NetworkRoute.useParams()
     const mutate = useQueryMutator<NetworkInterface[]>(
         networkInterfaceQueries.all(Number(nodeId))
@@ -103,11 +105,11 @@ const EditNetworkInterfaceModal = () => {
             }, false)
 
             close()
-            toast.add({ title: 'Network interface saved', type: 'success' })
+            toast.add({ title: t`Network interface saved`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t save the network interface.',
+                    title: t`Couldn’t save the network interface.`,
                     type: 'error',
                 })
             }
@@ -119,7 +121,7 @@ const EditNetworkInterfaceModal = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Edit network interface
+                        <Trans>Edit network interface</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -137,11 +139,13 @@ const EditNetworkInterfaceModal = () => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -1,5 +1,8 @@
 import { useServerState } from '@/features/servers/detail/api.ts'
 import type { PowerActionResult } from '@/types/server.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 
@@ -7,34 +10,34 @@ import { toast } from '@/components/ui/Toast'
 
 type Command = PowerActionResult['command']
 
-const progressLabel: Record<Command, string> = {
-    start: 'Starting server…',
-    restart: 'Restarting server…',
-    reset: 'Resetting server…',
-    resume: 'Resuming server…',
-    suspend: 'Suspending server…',
-    shutdown: 'Shutting down server…',
-    kill: 'Killing server…',
+const progressLabel: Record<Command, MessageDescriptor> = {
+    start: msg`Starting server…`,
+    restart: msg`Restarting server…`,
+    reset: msg`Resetting server…`,
+    resume: msg`Resuming server…`,
+    suspend: msg`Suspending server…`,
+    shutdown: msg`Shutting down server…`,
+    kill: msg`Killing server…`,
 }
 
-const successLabel: Record<Command, string> = {
-    start: 'Server started',
-    restart: 'Server restarted',
-    reset: 'Server reset',
-    resume: 'Server resumed',
-    suspend: 'Server suspended',
-    shutdown: 'Server shut down',
-    kill: 'Server killed',
+const successLabel: Record<Command, MessageDescriptor> = {
+    start: msg`Server started`,
+    restart: msg`Server restarted`,
+    reset: msg`Server reset`,
+    resume: msg`Server resumed`,
+    suspend: msg`Server suspended`,
+    shutdown: msg`Server shut down`,
+    kill: msg`Server killed`,
 }
 
-const failureLabel: Record<Command, string> = {
-    start: "Couldn't start the server",
-    restart: "Couldn't restart the server",
-    reset: "Couldn't reset the server",
-    resume: "Couldn't resume the server",
-    suspend: "Couldn't suspend the server",
-    shutdown: "Couldn't shut down the server",
-    kill: "Couldn't kill the server",
+const failureLabel: Record<Command, MessageDescriptor> = {
+    start: msg`Couldn't start the server`,
+    restart: msg`Couldn't restart the server`,
+    reset: msg`Couldn't reset the server`,
+    resume: msg`Couldn't resume the server`,
+    suspend: msg`Couldn't suspend the server`,
+    shutdown: msg`Couldn't shut down the server`,
+    kill: msg`Couldn't kill the server`,
 }
 
 // Proxmox error strings can be long; keep the toast description readable rather
@@ -55,6 +58,7 @@ const MAX_DETAIL = 200
  * Mount once per server view (e.g. the overview toolbar).
  */
 export const usePowerActionToast = (uuid?: string) => {
+    const { i18n } = useLingui()
     const params = useParams({ strict: false }) as { serverUuid?: string }
     const serverUuid = uuid ?? params.serverUuid
 
@@ -75,7 +79,7 @@ export const usePowerActionToast = (uuid?: string) => {
                 // set are cleared here instead of bleeding into this one.
                 toast.add({
                     id: toastId,
-                    title: progressLabel[pending.command],
+                    title: i18n._(progressLabel[pending.command]),
                     description: undefined,
                     timeout: undefined,
                     type: 'loading',
@@ -95,13 +99,13 @@ export const usePowerActionToast = (uuid?: string) => {
             if (result.ok) {
                 toast.add({
                     id: toastId,
-                    title: successLabel[result.command],
+                    title: i18n._(successLabel[result.command]),
                     type: 'success',
                 })
             } else {
                 toast.add({
                     id: toastId,
-                    title: failureLabel[result.command],
+                    title: i18n._(failureLabel[result.command]),
                     description: result.exitStatus?.slice(0, MAX_DETAIL),
                     timeout: 8000,
                     type: 'error',
@@ -110,7 +114,7 @@ export const usePowerActionToast = (uuid?: string) => {
         } else {
             toast.close(toastId)
         }
-    }, [pending, result, toastId])
+    }, [pending, result, toastId, i18n])
 
     useEffect(() => {
         return () => {

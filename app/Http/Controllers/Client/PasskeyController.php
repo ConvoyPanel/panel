@@ -43,7 +43,7 @@ class PasskeyController extends Controller
         $options = $request->session()->pull('passkeys.registration-options');
 
         if (! is_string($options)) {
-            throw new BadRequestHttpException('This passkey request expired. Start adding the passkey again.');
+            throw new BadRequestHttpException(__('This passkey request expired. Start adding the passkey again.'));
         }
 
         $recoveryCodesCreated = empty($request->user()->two_factor_recovery_codes);

@@ -58,7 +58,7 @@ trait ResolvesAdminRole
         Gate::forUser($this->user())->authorize('assignRole', [User::class, $role]);
 
         if (! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException('Your identity must be confirmed to assign an admin role.');
+            throw new AccessDeniedHttpException(__('Your identity must be confirmed to assign an admin role.'));
         }
     }
 }

@@ -6,6 +6,8 @@ import { canManageUser } from '@/features/users/reach.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
 import type { DataTableFilterField } from '@/types/data-table.ts'
+import { t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -27,23 +29,20 @@ import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
-const countOf = (count: number, noun: string) =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`
-
 /**
  * A guest exists only because a customer shared a server with an address that
  * had no account. It is never somebody the provider provisioned, so it carries
  * a tag beside its name and has its own segment.
  */
-const TYPE_FILTER: DataTableFilterField<AdminUser> = {
+const typeFilter = (): DataTableFilterField<AdminUser> => ({
     id: 'type',
-    label: 'Account',
+    label: t`Account`,
     variant: 'segmented',
     options: [
-        { label: 'Customers', value: 'standard' },
-        { label: 'Guests', value: 'guest' },
+        { label: t`Customers`, value: 'standard' },
+        { label: t`Guests`, value: 'guest' },
     ],
-}
+})
 
 /** The account's picture beside its name, the user's mark (Servers board, Owner). */
 const UserName = ({ user }: { user: AdminUser }) => (
@@ -60,8 +59,16 @@ const UserName = ({ user }: { user: AdminUser }) => (
         >
             <bdi>{user.name}</bdi>
         </Link>
-        {user.type === 'guest' && <Tag>Guest</Tag>}
-        {user.suspendedAt && <Tag>Suspended</Tag>}
+        {user.type === 'guest' && (
+            <Tag>
+                <Trans>Guest</Trans>
+            </Tag>
+        )}
+        {user.suspendedAt && (
+            <Tag>
+                <Trans>Suspended</Trans>
+            </Tag>
+        )}
     </span>
 )
 
@@ -71,7 +78,9 @@ const RoleName = ({ user }: { user: AdminUser }) =>
             <bdi>{user.adminRole.name}</bdi>
         </span>
     ) : (
-        <span className='text-faint'>None</span>
+        <span className='text-faint'>
+            <Trans>None</Trans>
+        </span>
     )
 
 const UsersIndex = () => {
@@ -97,7 +106,7 @@ const UsersIndex = () => {
                     to='/admin/users/$userId'
                     params={{ userId: String(user.id) }}
                 >
-                    Open
+                    <Trans>Open</Trans>
                 </Link>
             </DropdownMenuItem>
             {/* An account whose role reaches further than the admin's own can
@@ -105,14 +114,14 @@ const UsersIndex = () => {
             {canManageUser(currentUser, user) && (
                 <>
                     <DropdownMenuItem onClick={() => setEditing(user)}>
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndDelete(user)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </>
             )}
@@ -125,7 +134,7 @@ const UsersIndex = () => {
             enableHiding: false,
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Name'} />
+                <DataTableColumnHeader column={column} title={t`Name`} />
             ),
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => <UserName user={row.original} />,
@@ -134,7 +143,7 @@ const UsersIndex = () => {
             accessorKey: 'email',
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Email'} />
+                <DataTableColumnHeader column={column} title={t`Email`} />
             ),
             meta: { skeletonWidth: '12rem' },
             cell: ({ row }) => (
@@ -148,7 +157,7 @@ const UsersIndex = () => {
             accessorKey: 'isRootAdmin',
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Role'} />
+                <DataTableColumnHeader column={column} title={t`Role`} />
             ),
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
@@ -162,7 +171,7 @@ const UsersIndex = () => {
             accessorKey: 'serversCount',
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Servers'} />
+                <DataTableColumnHeader column={column} title={t`Servers`} />
             ),
             meta: { skeletonWidth: '2rem' },
             cell: ({ cell }) => (
@@ -176,7 +185,7 @@ const UsersIndex = () => {
             accessorKey: 'createdAt',
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={'Created'} />
+                <DataTableColumnHeader column={column} title={t`Created`} />
             ),
             meta: { skeletonWidth: '6rem' },
             cell: ({ cell }) => {
@@ -202,7 +211,7 @@ const UsersIndex = () => {
     const addButton = (
         <Button onClick={() => setEditing('new')}>
             <IconPlus className={'size-4'} />
-            Add user
+            <Trans>Add user</Trans>
         </Button>
     )
 
@@ -225,8 +234,8 @@ const UsersIndex = () => {
                 <SimpleEmptyState
                     page
                     illustration={'people'}
-                    title='No users'
-                    description='Add a user to give them access to the panel.'
+                    title={t`No users`}
+                    description={t`Add a user to give them access to the panel.`}
                     action={addButton}
                 />
                 {dialog}
@@ -236,21 +245,24 @@ const UsersIndex = () => {
 
     return (
         <>
-            <Heading>Users</Heading>
+            <Heading>
+                <Trans>Users</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder='Search users'
+                searchPlaceholder={t`Search users`}
                 toolbar
                 data={data}
                 columns={columns}
-                filterFields={[TYPE_FILTER]}
+                filterFields={[typeFilter()]}
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
                 rightActions={addButton}
                 mobileRow={row => {
                     const user = row.original
+                    const servers = user.serversCount ?? 0
 
                     return (
                         <div
@@ -272,10 +284,11 @@ const UsersIndex = () => {
                                         </span>
                                     )}
                                     <span className='tabular-nums'>
-                                        {countOf(
-                                            user.serversCount ?? 0,
-                                            'server'
-                                        )}
+                                        <Plural
+                                            value={servers}
+                                            one='# server'
+                                            other='# servers'
+                                        />
                                     </span>
                                 </span>
                             </div>

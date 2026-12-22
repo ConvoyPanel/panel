@@ -1,9 +1,11 @@
 import { BridgeKind, NodeBridge } from '@/types/network-interface.ts'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 
-export const bridgeKindLabel: Record<BridgeKind, string> = {
-    linux: 'Linux bridge',
-    ovs: 'OVS bridge',
-    sdn: 'SDN vnet',
+export const bridgeKindLabel: Record<BridgeKind, MessageDescriptor> = {
+    linux: msg`Linux bridge`,
+    ovs: msg`OVS bridge`,
+    sdn: msg`SDN vnet`,
 }
 
 /** What Proxmox lets through a VLAN-aware bridge that sets no list of its own. */
@@ -22,11 +24,11 @@ export const bridgeSummary = (bridge: NodeBridge) => {
     const restricted = restrictedVlanTags(bridge.allowedVlanTags)
 
     return [
-        bridgeKindLabel[bridge.kind],
+        i18n._(bridgeKindLabel[bridge.kind]),
         bridge.cidr ?? bridge.cidr6,
         bridge.isVlanAware &&
-            (restricted ? `VLAN-aware (${restricted})` : 'VLAN-aware'),
-        !bridge.isActive && 'Inactive',
+            (restricted ? t`VLAN-aware (${restricted})` : t`VLAN-aware`),
+        !bridge.isActive && t`Inactive`,
         bridge.comment,
     ]
         .filter(Boolean)

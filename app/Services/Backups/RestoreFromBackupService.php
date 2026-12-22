@@ -49,7 +49,7 @@ class RestoreFromBackupService
 
         if ($backup->error_code !== null || $backup->completed_at === null) {
             throw new BadRequestHttpException(
-                'This backup cannot be restored at this time: not completed or failed.',
+                __('This backup cannot be restored at this time: not completed or failed.'),
             );
         }
 
@@ -60,7 +60,7 @@ class RestoreFromBackupService
         $stateData = $this->serverClient->setServer($server)->getState();
         if ($stateData->powerState !== PowerState::STOPPED) {
             throw new BadRequestHttpException(
-                'The server needs to be stopped before a backup can be restored.',
+                __('The server needs to be stopped before a backup can be restored.'),
             );
         }
 
@@ -132,7 +132,7 @@ class RestoreFromBackupService
             if ($locked->flag_reason !== ServerFlagReason::RESTORE_INCOMPLETE
                 || ! $locked->lifecycle->isReady()
                 || ! isset($deployment?->context['restore'])) {
-                throw new ConflictHttpException("This server has no restore whose settings weren't applied.");
+                throw new ConflictHttpException(__("This server has no restore whose settings weren't applied."));
             }
 
             $deployment->steps()->where('name', 'apply-settings')->update([
@@ -153,7 +153,7 @@ class RestoreFromBackupService
     {
         if ($server->isSuspended() || ! $server->lifecycle->isReady()) {
             throw new BadRequestHttpException(
-                'This server is not currently in a state that allows for a backup to be restored.',
+                __('This server is not currently in a state that allows for a backup to be restored.'),
             );
         }
     }
@@ -178,7 +178,7 @@ class RestoreFromBackupService
         }
 
         if ($contents->disks === [] || $contents->bootSlot === null) {
-            throw new ConflictHttpException("This backup has no disks to restore. The server wasn't changed.");
+            throw new ConflictHttpException(__("This backup has no disks to restore. The server wasn't changed."));
         }
 
         return $contents;
@@ -187,7 +187,7 @@ class RestoreFromBackupService
     private function backupElsewhere(): ConflictHttpException
     {
         return new ConflictHttpException(
-            "This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup.",
+            __("This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup."),
         );
     }
 

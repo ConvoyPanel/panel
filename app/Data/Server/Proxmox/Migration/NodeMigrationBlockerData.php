@@ -31,11 +31,11 @@ class NodeMigrationBlockerData extends Data
     public function summary(): ?string
     {
         if ($this->unavailableStorages !== []) {
-            return 'Storage '.implode(', ', $this->unavailableStorages).' is not available there.';
+            return __('Storage :storages is not available there.', ['storages' => implode(', ', $this->unavailableStorages)]);
         }
 
         if ($this->blockingHaResources !== []) {
-            return 'Held by HA rules on '.implode(', ', $this->blockingHaResources).'.';
+            return __('Held by HA rules on :resources.', ['resources' => implode(', ', $this->blockingHaResources)]);
         }
 
         return null;

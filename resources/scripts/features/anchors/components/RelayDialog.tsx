@@ -9,6 +9,7 @@ import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
 import { type Relay, relaySchema } from '@/features/anchors/types.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
@@ -57,6 +58,7 @@ const RelayForm = ({
     relay: Relay | null
     onSaved: (relay: Relay) => void
 }) => {
+    const { t } = useLingui()
     const form = useForm<RelayInput>({
         resolver: zodResolver(relaySchema),
         values: {
@@ -76,7 +78,7 @@ const RelayForm = ({
             onSaved(saved)
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't save the relay", type: 'error' })
+                toast.add({ title: t`Couldn't save the relay`, type: 'error' })
             }
         }
     }
@@ -87,19 +89,19 @@ const RelayForm = ({
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                     <InputForm
                         name={'name'}
-                        label={'Name'}
+                        label={t`Name`}
                         autoComplete={'off'}
                     />
                     {/* The bundled relay runs beside the panel, so both of
                         its addresses follow the panel's own. */}
                     <InputForm
                         name={'publicUrl'}
-                        label={'Public URL'}
+                        label={t`Public URL`}
                         placeholder={'https://relay.example.com:2115'}
                         description={
                             relay?.bundled
-                                ? 'Follows the panel’s address.'
-                                : 'Where browsers reach this relay.'
+                                ? t`Follows the panel’s address.`
+                                : t`Where browsers reach this relay.`
                         }
                         autoComplete={'off'}
                         disabled={relay?.bundled}
@@ -107,11 +109,9 @@ const RelayForm = ({
                     {!relay?.bundled && (
                         <InputForm
                             name={'panelUrlOverride'}
-                            label={'Panel URL'}
-                            placeholder={'Same as the panel setting'}
-                            description={
-                                'Only needed when the relay reaches the panel at a different address.'
-                            }
+                            label={t`Panel URL`}
+                            placeholder={t`Same as the panel setting`}
+                            description={t`Only needed when the relay reaches the panel at a different address.`}
                             autoComplete={'off'}
                         />
                     )}
@@ -120,11 +120,11 @@ const RelayForm = ({
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
-                    <FormButton>{relay ? 'Save' : 'Add relay'}</FormButton>
+                    <FormButton>{relay ? t`Save` : t`Add relay`}</FormButton>
                 </ResponsiveDialogFooter>
             </form>
         </Form>
@@ -163,7 +163,11 @@ const RelayInstall = ({ relayId }: { relayId: number }) => {
                             variant={enrolled ? 'default' : 'ghost'}
                             type={'button'}
                         >
-                            {enrolled ? 'Done' : 'Close'}
+                            {enrolled ? (
+                                <Trans>Done</Trans>
+                            ) : (
+                                <Trans>Close</Trans>
+                            )}
                         </Button>
                     }
                 />
@@ -174,6 +178,7 @@ const RelayInstall = ({ relayId }: { relayId: number }) => {
 
 const RelayDialog = ({ target, setTarget }: Props) => {
     const editing = target?.mode === 'edit' ? target.relay : null
+    const name = editing?.name
 
     return (
         <ResponsiveDialog
@@ -184,18 +189,18 @@ const RelayDialog = ({ target, setTarget }: Props) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {target?.mode === 'install' ? (
-                            'Install command'
+                            <Trans>Install command</Trans>
                         ) : editing ? (
-                            <>
-                                Edit <bdi>{editing.name}</bdi>
-                            </>
+                            <Trans>
+                                Edit <bdi>{name}</bdi>
+                            </Trans>
                         ) : (
-                            'Add relay'
+                            <Trans>Add relay</Trans>
                         )}
                     </ResponsiveDialogTitle>
                     {target?.mode === 'install' && (
                         <ResponsiveDialogDescription>
-                            Run as root on the relay host.
+                            <Trans>Run as root on the relay host.</Trans>
                         </ResponsiveDialogDescription>
                     )}
                 </ResponsiveDialogHeader>

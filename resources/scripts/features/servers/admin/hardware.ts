@@ -1,4 +1,5 @@
 import HardwareController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/HardwareController'
+import { msg } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
@@ -19,28 +20,28 @@ export const CPU_TYPES = [
     {
         value: 'host',
         label: 'host',
-        hint: 'The node’s own CPU. Fastest; live migration only between identical CPUs.',
+        hint: msg`The node’s own CPU. Fastest; live migration only between identical CPUs.`,
     },
     {
         value: 'x86-64-v2-AES',
         label: 'x86-64-v2-AES',
-        hint: 'Runs on any recent x86 node, so live migration works between them.',
+        hint: msg`Runs on any recent x86 node, so live migration works between them.`,
     },
     {
         value: 'x86-64-v3',
         label: 'x86-64-v3',
-        hint: 'Needs AVX2 on every node.',
+        hint: msg`Needs AVX2 on every node.`,
     },
     {
         value: 'x86-64-v4',
         label: 'x86-64-v4',
-        hint: 'Needs AVX-512 on every node.',
+        hint: msg`Needs AVX-512 on every node.`,
     },
-    { value: 'kvm64', label: 'kvm64', hint: 'Oldest and most compatible.' },
+    { value: 'kvm64', label: 'kvm64', hint: msg`Oldest and most compatible.` },
     {
         value: 'max',
         label: 'max',
-        hint: 'Every feature QEMU can give the guest on this node.',
+        hint: msg`Every feature QEMU can give the guest on this node.`,
     },
 ] as const
 

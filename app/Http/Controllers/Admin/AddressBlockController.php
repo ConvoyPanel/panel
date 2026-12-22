@@ -152,7 +152,7 @@ class AddressBlockController
     {
         Gate::authorize('delete', $addressBlock);
 
-        $addressBlockGroup->refuseIfNatPool('address_block', AddressBlockGroup::NAT_BLOCKS_FIXED);
+        $addressBlockGroup->refuseIfNatPool('address_block', AddressBlockGroup::natBlocksFixed());
 
         $baseIp = $addressBlock->base_ip;
 

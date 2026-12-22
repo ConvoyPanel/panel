@@ -15,6 +15,9 @@ import {
 import { cn } from '@/utils'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { i18n } from '@lingui/core'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useFormContext } from 'react-hook-form'
@@ -65,9 +68,14 @@ interface Widening {
 const describeWidening = ({ role, added }: Widening) => {
     const held = role.usersCount ?? 0
 
-    return `${held} ${held === 1 ? 'account holds' : 'accounts hold'} this role and will get: ${added
-        .map(permission => adminPermissionLabels[permission])
-        .join(', ')}.`
+    const permissions = added
+        .map(permission => i18n._(adminPermissionLabels[permission]))
+        .join(', ')
+
+    return plural(held, {
+        one: `# account holds this role and will get: ${permissions}.`,
+        other: `# accounts hold this role and will get: ${permissions}.`,
+    })
 }
 
 interface Props {
@@ -76,6 +84,7 @@ interface Props {
 }
 
 const PermissionPicker = () => {
+    const { i18n } = useLingui()
     const form = useFormContext<AdminRoleInput>()
     const selected = form.watch('permissions') ?? []
 
@@ -91,58 +100,66 @@ const PermissionPicker = () => {
     return (
         <div className={'flex flex-col gap-4'}>
             {adminPermissionGroups.map(group => (
-                <fieldset key={group.label} className={'flex flex-col gap-2'}>
+                <fieldset
+                    key={group.label.id}
+                    className={'flex flex-col gap-2'}
+                >
                     <legend
                         className={
                             'text-hint text-muted-foreground mb-2 font-medium'
                         }
                     >
-                        {group.label}
+                        {i18n._(group.label)}
                     </legend>
                     <div className={'grid gap-2 @md:grid-cols-2'}>
-                        {group.permissions.map(permission => (
-                            // The boxed choice card (CheckboxForm's look):
-                            // these are a list of values, not one field each,
-                            // so the card is built here around one array.
-                            <FormItem
-                                key={permission}
-                                className={cn(
-                                    choiceCard,
-                                    'flex-row items-start gap-2.5 px-3 py-[11px]'
-                                )}
-                            >
-                                <Checkbox
-                                    id={`permission-${permission}`}
-                                    className={'mt-0.5'}
-                                    checked={selected.includes(permission)}
-                                    onCheckedChange={checked =>
-                                        toggle(permission, checked === true)
-                                    }
-                                    readOnly={form.formState.isSubmitting}
-                                />
-                                <div
-                                    className={'flex min-w-0 flex-col gap-0.5'}
+                        {group.permissions.map(permission => {
+                            const description =
+                                adminPermissionDescriptions[permission]
+
+                            return (
+                                // The boxed choice card (CheckboxForm's look):
+                                // these are a list of values, not one field each,
+                                // so the card is built here around one array.
+                                <FormItem
+                                    key={permission}
+                                    className={cn(
+                                        choiceCard,
+                                        'flex-row items-start gap-2.5 px-3 py-[11px]'
+                                    )}
                                 >
-                                    <FormLabel
-                                        htmlFor={`permission-${permission}`}
-                                        className={'text-sm'}
+                                    <Checkbox
+                                        id={`permission-${permission}`}
+                                        className={'mt-0.5'}
+                                        checked={selected.includes(permission)}
+                                        onCheckedChange={checked =>
+                                            toggle(permission, checked === true)
+                                        }
+                                        readOnly={form.formState.isSubmitting}
+                                    />
+                                    <div
+                                        className={
+                                            'flex min-w-0 flex-col gap-0.5'
+                                        }
                                     >
-                                        {adminPermissionLabels[permission]}
-                                    </FormLabel>
-                                    {adminPermissionDescriptions[
-                                        permission
-                                    ] && (
-                                        <FormDescription>
-                                            {
-                                                adminPermissionDescriptions[
+                                        <FormLabel
+                                            htmlFor={`permission-${permission}`}
+                                            className={'text-sm'}
+                                        >
+                                            {i18n._(
+                                                adminPermissionLabels[
                                                     permission
                                                 ]
-                                            }
-                                        </FormDescription>
-                                    )}
-                                </div>
-                            </FormItem>
-                        ))}
+                                            )}
+                                        </FormLabel>
+                                        {description && (
+                                            <FormDescription>
+                                                {i18n._(description)}
+                                            </FormDescription>
+                                        )}
+                                    </div>
+                                </FormItem>
+                            )
+                        })}
                     </div>
                 </fieldset>
             ))}
@@ -151,15 +168,17 @@ const PermissionPicker = () => {
 }
 
 const RoleFormDialog = ({ target, close }: Props) => {
+    const { t } = useLingui()
     const role = target && target.mode !== 'new' ? target.role : null
     const editing = target?.mode === 'edit' ? target.role : null
+    const roleName = role?.name
 
     const form = useForm<AdminRoleInput>({
         resolver: zodResolver(adminRoleSchema),
         values: {
             name:
                 target?.mode === 'duplicate'
-                    ? `${role!.name} copy`
+                    ? t`${roleName} copy`
                     : (editing?.name ?? ''),
             description: role?.description ?? null,
             permissions: role?.permissions ?? [],
@@ -200,7 +219,7 @@ const RoleFormDialog = ({ target, close }: Props) => {
             await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
 
             toast.add({
-                title: editing ? 'Role updated' : 'Role created',
+                title: editing ? t`Role updated` : t`Role created`,
                 type: 'success',
             })
             close()
@@ -210,7 +229,7 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 !handleFormErrors(error, form.setError) ||
                 hasFieldErrorsOutside(error, ['name', 'description'])
             ) {
-                toast.add({ title: "Couldn't save the role", type: 'error' })
+                toast.add({ title: t`Couldn't save the role`, type: 'error' })
             }
         }
     }
@@ -224,11 +243,11 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {editing ? (
-                            <>
-                                Edit <bdi>{editing.name}</bdi>
-                            </>
+                            <Trans>
+                                Edit <bdi>{roleName}</bdi>
+                            </Trans>
                         ) : (
-                            'Add role'
+                            <Trans>Add role</Trans>
                         )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
@@ -240,19 +259,21 @@ const RoleFormDialog = ({ target, close }: Props) => {
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
-                                label={'Name'}
+                                label={t`Name`}
                                 autoComplete={'off'}
                             />
                             <InputForm
                                 name={'description'}
-                                label={'Description'}
+                                label={t`Description`}
                                 autoComplete={'off'}
                             />
                             {editing?.isSystem ? (
                                 <Alert>
                                     <AlertDescription>
-                                        A built-in role's permissions are fixed.
-                                        Duplicate it to change them.
+                                        <Trans>
+                                            A built-in role's permissions are
+                                            fixed. Duplicate it to change them.
+                                        </Trans>
                                     </AlertDescription>
                                 </Alert>
                             ) : (
@@ -263,12 +284,12 @@ const RoleFormDialog = ({ target, close }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {editing ? 'Save' : 'Add role'}
+                                {editing ? t`Save` : t`Add role`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
@@ -280,13 +301,13 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 <ConfirmWithAuthDialog
                     subject={widening}
                     onClose={() => setWidening(null)}
-                    title={({ role }) => (
-                        <>
-                            Add permissions to <bdi>{role.name}</bdi>?
-                        </>
+                    title={({ role: { name } }) => (
+                        <Trans>
+                            Add permissions to <bdi>{name}</bdi>?
+                        </Trans>
                     )}
                     description={describeWidening}
-                    confirmText={'Add permissions'}
+                    confirmText={t`Add permissions`}
                     onConfirm={({ data }) => persist(data)}
                 />
             </ResponsiveDialogContent>

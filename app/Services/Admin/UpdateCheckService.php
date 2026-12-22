@@ -99,19 +99,19 @@ class UpdateCheckService
                 ->get($url, ['per_page' => 100]);
         } catch (Throwable $exception) {
             throw new UpdateCheckFailedException(
-                "Could not reach {$url}: {$exception->getMessage()}",
+                __('Could not reach :url: :message', ['url' => $url, 'message' => $exception->getMessage()]),
                 $exception,
             );
         }
 
         if (! $response->successful()) {
-            throw new UpdateCheckFailedException("{$url} responded with HTTP {$response->status()}.");
+            throw new UpdateCheckFailedException(__(':url responded with HTTP :status.', ['url' => $url, 'status' => $response->status()]));
         }
 
         $release = $this->newest((array) $response->json());
 
         if ($release === null) {
-            throw new UpdateCheckFailedException("{$url} lists no release to compare with.");
+            throw new UpdateCheckFailedException(__(':url lists no release to compare with.', ['url' => $url]));
         }
 
         return [

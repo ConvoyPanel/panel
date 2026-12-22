@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { z } from 'zod'
 
 import type { BackupFrequency, Cadence } from './cadence.ts'
@@ -18,12 +19,14 @@ export const cadenceShape = {
     weekdays: z.array(z.number().int().min(1).max(7)),
     // A select's value, so a string; the payload turns it into a number.
     dayOfMonth: z.string(),
-    time: z.string().regex(TIME, 'Use 24-hour time, like 03:00'),
+    time: z
+        .string()
+        .regex(TIME, { error: () => t`Use 24-hour time, like 03:00` }),
     keep: z.coerce
         .number<string | number>()
-        .int('Whole backups only')
-        .min(1, 'Keep at least 1')
-        .max(1000, 'Keep at most 1000'),
+        .int({ error: () => t`Whole backups only` })
+        .min(1, { error: () => t`Keep at least 1` })
+        .max(1000, { error: () => t`Keep at most 1000` }),
 }
 
 /** A weekly schedule with no days would never run. */
@@ -35,7 +38,7 @@ export const refineCadence = (
         ctx.addIssue({
             code: 'custom',
             path: ['weekdays'],
-            message: 'Pick at least one day',
+            message: t`Pick at least one day`,
         })
     }
 }

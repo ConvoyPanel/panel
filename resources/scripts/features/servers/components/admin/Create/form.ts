@@ -3,6 +3,8 @@ import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import { serverSchema } from '@/features/servers/admin/api.ts'
 import type { ImageDefinition } from '@/types/image.ts'
 import type { Node } from '@/types/node.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
 import type { UseFormSetError } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -116,15 +118,19 @@ export const describeBuild = ({
     disk: unknown
     disks?: unknown
 }) => {
+    const memorySize = formatGib(memory)
+    const diskSize = formatGib(disk)
     const parts = [
         `${Number(cpu) || 0} vCPU`,
-        `${formatGib(memory)} RAM`,
-        `${formatGib(disk)} disk`,
+        t`${memorySize} RAM`,
+        t`${diskSize} disk`,
     ]
     const extra = Array.isArray(disks) ? disks.length : 0
 
     if (extra > 0)
-        parts.push(`${extra} extra ${extra === 1 ? 'disk' : 'disks'}`)
+        parts.push(
+            plural(extra, { one: '# extra disk', other: '# extra disks' })
+        )
 
     return parts.join(' · ')
 }
@@ -185,10 +191,12 @@ export const imageNeeds = (
     image: ImageDefinition,
     { disk }: { disk: unknown }
 ): string | null => {
-    if (!image.latestVersion) return 'No versions'
+    if (!image.latestVersion) return t`No versions`
 
     if (Number(disk) * GIB < image.latestVersion.minimumDisk) {
-        return `Needs ${formatGib(image.latestVersion.minimumDisk / GIB)} disk`
+        const size = formatGib(image.latestVersion.minimumDisk / GIB)
+
+        return t`Needs ${size} disk`
     }
 
     return null
@@ -277,7 +285,7 @@ export type StepId = 'owner' | 'size' | 'network' | 'os' | 'review'
 
 export interface Step {
     id: StepId
-    label: string
+    label: MessageDescriptor
     /** The fields Continue validates. */
     fields: string[]
 }
@@ -285,12 +293,12 @@ export interface Step {
 export const steps: Step[] = [
     {
         id: 'owner',
-        label: 'Owner and placement',
+        label: msg`Owner and placement`,
         fields: ['userId', 'name', 'hostname', 'nodeId', 'storageId', 'vmid'],
     },
     {
         id: 'size',
-        label: 'Size and limits',
+        label: msg`Size and limits`,
         fields: [
             'cpu',
             'memory',
@@ -304,7 +312,7 @@ export const steps: Step[] = [
     },
     {
         id: 'network',
-        label: 'Network',
+        label: msg`Network`,
         fields: [
             'networkInterfaceId',
             'vlanTag',
@@ -316,7 +324,7 @@ export const steps: Step[] = [
     },
     {
         id: 'os',
-        label: 'Operating system',
+        label: msg`Operating system`,
         fields: [
             'deferredOsSelection',
             'shouldStartOnCompletion',
@@ -325,7 +333,7 @@ export const steps: Step[] = [
             'provisionerFields',
         ],
     },
-    { id: 'review', label: 'Review', fields: [] },
+    { id: 'review', label: msg`Review`, fields: [] },
 ]
 
 /** The step a form field (`disks.0.size`, `provisionerFields.domain`) is on. */

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { IconCheck, IconTrash } from '@tabler/icons-react'
 import byteSize from 'byte-size'
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
@@ -53,6 +54,7 @@ const RebuildConfirmDialog = ({
         if (open) setTypedName('')
     }, [open])
 
+    const diskSize = byteSize(disk, { units: 'iec' }).toString()
     const matches = typedName.trim() === serverName
 
     const submit = (event: FormEvent) => {
@@ -66,11 +68,13 @@ const RebuildConfirmDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Rebuild {serverName}?
+                        <Trans>Rebuild {serverName}?</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        This cannot be undone. Type the server's name to
-                        confirm.
+                        <Trans>
+                            This cannot be undone. Type the server's name to
+                            confirm.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -86,31 +90,36 @@ const RebuildConfirmDialog = ({
                                     className={'text-destructive mt-0.5 size-4'}
                                 />
                                 <span>
-                                    {byteSize(disk, {
-                                        units: 'iec',
-                                    }).toString()}{' '}
-                                    disk erased
+                                    <Trans>{diskSize} disk erased</Trans>
                                 </span>
                             </li>
                             <li className={'flex items-start gap-2'}>
                                 <IconTrash
                                     className={'text-destructive mt-0.5 size-4'}
                                 />
-                                <span>Firewall rules and policies removed</span>
+                                <span>
+                                    <Trans>
+                                        Firewall rules and policies removed
+                                    </Trans>
+                                </span>
                             </li>
                             <li className={'flex items-start gap-2'}>
                                 <IconCheck className={'mt-0.5 size-4'} />
-                                <span>{imageLabel} installed</span>
+                                <span>
+                                    <Trans>{imageLabel} installed</Trans>
+                                </span>
                             </li>
                             <li className={'flex items-start gap-2'}>
                                 <IconCheck className={'mt-0.5 size-4'} />
-                                <span>Backups and IP addresses kept</span>
+                                <span>
+                                    <Trans>Backups and IP addresses kept</Trans>
+                                </span>
                             </li>
                         </ul>
 
                         <div className={'flex flex-col gap-2'}>
                             <Label htmlFor={'confirm-server-name'}>
-                                Server name
+                                <Trans>Server name</Trans>
                             </Label>
                             <Input
                                 id={'confirm-server-name'}
@@ -130,7 +139,7 @@ const RebuildConfirmDialog = ({
                                     type={'button'}
                                     disabled={isPending}
                                 >
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
@@ -140,7 +149,7 @@ const RebuildConfirmDialog = ({
                             loading={isPending}
                             disabled={!matches}
                         >
-                            Rebuild server
+                            <Trans>Rebuild server</Trans>
                         </Button>
                     </ResponsiveDialogFooter>
                 </form>

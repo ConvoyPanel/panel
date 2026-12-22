@@ -9,6 +9,9 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -30,9 +33,9 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const ENCRYPTION_ITEMS = [
-    { value: 'tls', label: 'STARTTLS (port 587)' },
-    { value: 'ssl', label: 'Implicit TLS (port 465)' },
-    { value: 'none', label: 'None (port 25)' },
+    { value: 'tls', label: msg`STARTTLS (port 587)` },
+    { value: 'ssl', label: msg`Implicit TLS (port 465)` },
+    { value: 'none', label: msg`None (port 25)` },
 ]
 
 const EMPTY_FORM: MailSettingsForm = {
@@ -56,7 +59,7 @@ const transportError = (error: unknown): string => {
         error as { response?: { data?: { message?: string } } } | undefined
     )?.response?.data?.message
 
-    return message || 'The test message could not be sent.'
+    return message || t`The test message could not be sent.`
 }
 
 const MailSettingsPage = () => {
@@ -94,7 +97,7 @@ const MailSettingsPage = () => {
         onSuccess: async updated => {
             await mutateSettings(() => updated)
             form.resetField('password', { defaultValue: '' })
-            toast.add({ title: 'Mail settings updated', type: 'success' })
+            toast.add({ title: t`Mail settings updated`, type: 'success' })
         },
     })
 
@@ -108,7 +111,7 @@ const MailSettingsPage = () => {
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: "Couldn't update mail settings",
+                    title: t`Couldn't update mail settings`,
                     type: 'error',
                 })
             }
@@ -127,14 +130,14 @@ const MailSettingsPage = () => {
             })
 
             toast.add({
-                title: `Test message sent to ${recipient}`,
+                title: t`Test message sent to ${recipient}`,
                 type: 'success',
             })
         } catch (e) {
             if (handleFormErrors(e, form.setError)) return
 
             toast.add({
-                title: "Couldn't send the test message",
+                title: t`Couldn't send the test message`,
                 description: transportError(e),
                 type: 'error',
             })
@@ -149,7 +152,9 @@ const MailSettingsPage = () => {
      */
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Mail</Heading>
+            <Heading>
+                <Trans>Mail</Trans>
+            </Heading>
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-96'} />
             ) : (
@@ -163,13 +168,15 @@ const MailSettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>SMTP server</CardTitle>
+                                <CardTitle>
+                                    <Trans>SMTP server</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <FieldGroup>
                                     <InputForm
                                         name={'host'}
-                                        label={'Host'}
+                                        label={t`Host`}
                                         placeholder={'smtp.example.com'}
                                     />
                                     {/* Encryption picks the usual port, so
@@ -181,12 +188,17 @@ const MailSettingsPage = () => {
                                     >
                                         <SelectForm
                                             name={'encryption'}
-                                            label={'Encryption'}
-                                            items={ENCRYPTION_ITEMS}
+                                            label={t`Encryption`}
+                                            items={ENCRYPTION_ITEMS.map(
+                                                item => ({
+                                                    ...item,
+                                                    label: i18n._(item.label),
+                                                })
+                                            )}
                                         />
                                         <InputForm
                                             name={'port'}
-                                            label={'Port'}
+                                            label={t`Port`}
                                             type={'number'}
                                             inputMode={'numeric'}
                                         />
@@ -198,12 +210,12 @@ const MailSettingsPage = () => {
                                     >
                                         <InputForm
                                             name={'username'}
-                                            label={'Username'}
+                                            label={t`Username`}
                                             autoComplete={'off'}
                                         />
                                         <InputForm
                                             name={'password'}
-                                            label={'Password'}
+                                            label={t`Password`}
                                             type={'password'}
                                             autoComplete={'new-password'}
                                             placeholder={
@@ -213,7 +225,7 @@ const MailSettingsPage = () => {
                                             }
                                             description={
                                                 settings?.passwordSet
-                                                    ? 'Leave blank to keep the current password.'
+                                                    ? t`Leave blank to keep the current password.`
                                                     : undefined
                                             }
                                         />
@@ -224,18 +236,20 @@ const MailSettingsPage = () => {
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Sender</CardTitle>
+                                <CardTitle>
+                                    <Trans>Sender</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <div className={'grid gap-3 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'fromAddress'}
-                                        label={'From address'}
+                                        label={t`From address`}
                                         placeholder={'panel@example.com'}
                                     />
                                     <InputForm
                                         name={'fromName'}
-                                        label={'From name'}
+                                        label={t`From name`}
                                         placeholder={'Convoy'}
                                     />
                                 </div>
@@ -247,13 +261,15 @@ const MailSettingsPage = () => {
                                     loading={isTesting}
                                     onClick={test}
                                 >
-                                    Send test email
+                                    <Trans>Send test email</Trans>
                                 </Button>
                             </CardFooter>
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </div>
                     </form>
                 </Form>

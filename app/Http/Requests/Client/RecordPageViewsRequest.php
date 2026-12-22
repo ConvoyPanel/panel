@@ -40,7 +40,7 @@ class RecordPageViewsRequest extends FormRequest
         return [
             function (Validator $validator) {
                 if (count($this->json()->all()) > self::MAX_PAGES) {
-                    $validator->errors()->add('views', 'A batch may count at most '.self::MAX_PAGES.' pages.');
+                    $validator->errors()->add('views', __('A batch may count at most :max_pages pages.', ['max_pages' => self::MAX_PAGES]));
                 }
             },
         ];

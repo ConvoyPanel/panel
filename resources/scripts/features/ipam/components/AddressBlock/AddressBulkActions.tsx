@@ -6,6 +6,8 @@ import { addressBlockQueries } from '@/features/ipam/blocks/api.ts'
 import { AddressStateKind } from '@/features/ipam/components/AddressStateLabel.tsx'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -33,28 +35,58 @@ interface Props {
     mutate: Mutator<PaginatedAddresses>
 }
 
-const VERBS: Record<
+const OUTCOMES: Record<
     AddressBulkAction,
-    { verb: string; done: string; none: string }
+    {
+        done: (count: number) => string
+        none: () => string
+        skipped: (count: number) => string
+        failed: () => string
+    }
 > = {
     reserve: {
-        verb: 'reserve',
-        done: 'reserved',
-        none: 'None of those could be reserved',
+        done: count =>
+            plural(count, {
+                one: '# address reserved',
+                other: '# addresses reserved',
+            }),
+        none: () => t`None of those could be reserved`,
+        skipped: count =>
+            plural(count, {
+                one: "Skipped # address that can't be reserved.",
+                other: "Skipped # addresses that can't be reserved.",
+            }),
+        failed: () => t`Couldn't reserve the addresses`,
     },
     release: {
-        verb: 'release',
-        done: 'released',
-        none: 'None of those could be released',
+        done: count =>
+            plural(count, {
+                one: '# address released',
+                other: '# addresses released',
+            }),
+        none: () => t`None of those could be released`,
+        skipped: count =>
+            plural(count, {
+                one: "Skipped # address that can't be released.",
+                other: "Skipped # addresses that can't be released.",
+            }),
+        failed: () => t`Couldn't release the addresses`,
     },
     delete: {
-        verb: 'delete',
-        done: 'deleted',
-        none: 'None of those could be deleted',
+        done: count =>
+            plural(count, {
+                one: '# address deleted',
+                other: '# addresses deleted',
+            }),
+        none: () => t`None of those could be deleted`,
+        skipped: count =>
+            plural(count, {
+                one: "Skipped # address that can't be deleted.",
+                other: "Skipped # addresses that can't be deleted.",
+            }),
+        failed: () => t`Couldn't delete the addresses`,
     },
 }
-
-const plural = (count: number) => (count === 1 ? 'address' : 'addresses')
 
 // Bulk delete leaves assigned addresses alone.
 const isDeletable = (entry: AddressSelection) => entry.kind !== 'assigned'
@@ -90,26 +122,26 @@ const AddressBulkActions = ({
                 ).queryKey,
             })
 
-            const verb = VERBS[result.action]
+            const outcome = OUTCOMES[result.action]
 
             toast.add({
                 title:
                     result.affected > 0
-                        ? `${result.affected.toLocaleString()} ${plural(result.affected)} ${verb.done}`
-                        : verb.none,
+                        ? outcome.done(result.affected)
+                        : outcome.none(),
                 // Skipped rows are the normal case, not an error: a selection dragged over a table
                 // will contain system reservations and assigned addresses, and saying nothing about
                 // them leaves the operator counting rows to work out what happened.
                 description:
                     result.skipped > 0
-                        ? `Skipped ${result.skipped.toLocaleString()} ${plural(result.skipped)} that can't be ${verb.done}.`
+                        ? outcome.skipped(result.skipped)
                         : undefined,
                 type: result.affected > 0 ? 'success' : 'info',
             })
         },
         onError: (_, { action }) =>
             toast.add({
-                title: `Couldn't ${VERBS[action].verb} the addresses`,
+                title: OUTCOMES[action].failed(),
                 type: 'error',
             }),
     })
@@ -117,9 +149,12 @@ const AddressBulkActions = ({
     const remove = async () => {
         const count = selection.filter(isDeletable).length
         const confirmed = await confirm({
-            title: `Delete ${count.toLocaleString()} ${plural(count)}?`,
-            description: 'Assigned addresses are skipped.',
-            confirmText: 'Delete',
+            title: plural(count, {
+                one: 'Delete # address?',
+                other: 'Delete # addresses?',
+            }),
+            description: t`Assigned addresses are skipped.`,
+            confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -135,7 +170,7 @@ const AddressBulkActions = ({
     if (!canReserve && !canRelease && !canDelete) {
         return selection.length > 0 ? (
             <span className={'text-hint text-muted-foreground'}>
-                All assigned to servers
+                <Trans>All assigned to servers</Trans>
             </span>
         ) : null
     }
@@ -149,7 +184,7 @@ const AddressBulkActions = ({
                     loading={isPending}
                     onClick={() => run({ action: 'reserve' })}
                 >
-                    Reserve
+                    <Trans>Reserve</Trans>
                 </Button>
             )}
             {canRelease && (
@@ -159,7 +194,7 @@ const AddressBulkActions = ({
                     loading={isPending}
                     onClick={() => run({ action: 'release' })}
                 >
-                    Release
+                    <Trans>Release</Trans>
                 </Button>
             )}
             {canDelete && (
@@ -169,7 +204,7 @@ const AddressBulkActions = ({
                     loading={isPending}
                     onClick={remove}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </Button>
             )}
         </>

@@ -61,29 +61,29 @@ class NodeConnectivityService
         $error = $node->anchorConfigError();
 
         [$state, $detail] = match ($node->anchorCompatibility()) {
-            AnchorCompatibility::UNENROLLED => [ConnectivityState::WARNING, 'The agent hasn’t finished enrolling.'],
+            AnchorCompatibility::UNENROLLED => [ConnectivityState::WARNING, __('The agent hasn’t finished enrolling.')],
             AnchorCompatibility::OFFLINE => [
                 ConnectivityState::FAILED,
                 $node->agent_last_seen_at === null
-                    ? 'The agent hasn’t checked in yet.'
-                    : 'Last seen '.$node->agent_last_seen_at->diffForHumans().'.',
+                    ? __('The agent hasn’t checked in yet.')
+                    : __('Last seen :time.', ['time' => $node->agent_last_seen_at->diffForHumans()]),
             ],
             AnchorCompatibility::INCOMPATIBLE => [
                 ConnectivityState::WARNING,
-                "Anchor {$node->agent_version} does not speak protocol ".AnchorProtocol::VERSION.'. Update Anchor on the node.',
+                __('Anchor :version does not speak protocol :protocol. Update Anchor on the node.', ['version' => $node->agent_version, 'protocol' => AnchorProtocol::VERSION]),
             ],
             default => match (true) {
                 $error !== null && $error['revision'] === $node->anchorSettingsRevision() => [
                     ConnectivityState::FAILED,
-                    "The agent couldn’t apply its settings: {$error['message']}",
+                    __('The agent couldn’t apply its settings: :message', ['message' => $error['message']]),
                 ],
                 $node->anchorSettingsApplied() === false => [
                     ConnectivityState::WARNING,
-                    'The agent hasn’t picked up the latest settings yet.',
+                    __('The agent hasn’t picked up the latest settings yet.'),
                 ],
                 $node->anchorSettingsApplied() === null => [
                     ConnectivityState::OK,
-                    'This Anchor version can’t take settings from the panel. Update Anchor on the node to manage them here.',
+                    __('This Anchor version can’t take settings from the panel. Update Anchor on the node to manage them here.'),
                 ],
                 default => [ConnectivityState::OK, null],
             },
@@ -113,7 +113,7 @@ class NodeConnectivityService
                 state: ConnectivityState::FAILED,
                 address: null,
                 overridden: false,
-                detail: 'The node has no address.',
+                detail: __('The node has no address.'),
             );
         }
 
@@ -122,14 +122,14 @@ class NodeConnectivityService
         // The TLS setting governs this hop now: the agent's own call to
         // Proxmox pins the node's certificate. An override is always verified.
         $unverified = ! $node->should_verify_tls && ! $overridden;
-        $note = $failure === null && $unverified ? 'The certificate isn’t verified.' : null;
+        $note = $failure === null && $unverified ? __('The certificate isn’t verified.') : null;
 
         // Reachable over plain loopback only: an agent that has not yet taken
         // the TLS settings is still on 127.0.0.1, which the panel cannot reach.
         if ($failure !== null && ! $overridden && ! $node->anchorCan(AnchorProtocol::TLS_CAPABILITY)) {
             $failure = $node->anchorCan(AnchorProtocol::REMOTE_CONFIG_CAPABILITY)
-                ? 'The agent hasn’t started serving HTTPS on port '.Node::AGENT_PORT.' yet.'
-                : 'This Anchor version only listens on the node itself. Update Anchor on the node, or set an agent address.';
+                ? __('The agent hasn’t started serving HTTPS on port :port yet.', ['port' => Node::AGENT_PORT])
+                : __('This Anchor version only listens on the node itself. Update Anchor on the node, or set an agent address.');
         }
 
         return new ConnectivityRowData(
@@ -157,8 +157,8 @@ class NodeConnectivityService
                 address: $node->anchorPublicUrl(),
                 overridden: false,
                 detail: $node->agentUrlIsDerived()
-                    ? 'Browsers don’t trust the Proxmox certificate. Choose a relay.'
-                    : 'Browsers connect to the agent directly.',
+                    ? __('Browsers don’t trust the Proxmox certificate. Choose a relay.')
+                    : __('Browsers connect to the agent directly.'),
             );
         }
 
@@ -167,12 +167,12 @@ class NodeConnectivityService
             && ! $relay->anchorCan(AnchorProtocol::RELAY_CA_CAPABILITY);
 
         [$state, $detail] = match (true) {
-            $outdated => [ConnectivityState::FAILED, "{$relay->name} needs a newer Anchor to reach this node."],
+            $outdated => [ConnectivityState::FAILED, __(':relay needs a newer Anchor to reach this node.', ['relay' => $relay->name])],
             default => match ($relay->anchorCompatibility()) {
                 AnchorCompatibility::COMPATIBLE => [ConnectivityState::OK, null],
-                AnchorCompatibility::OFFLINE => [ConnectivityState::FAILED, "{$relay->name} is offline."],
-                AnchorCompatibility::INCOMPATIBLE => [ConnectivityState::FAILED, "{$relay->name} needs a newer Anchor."],
-                AnchorCompatibility::UNENROLLED => [ConnectivityState::WARNING, "{$relay->name} has not enrolled yet."],
+                AnchorCompatibility::OFFLINE => [ConnectivityState::FAILED, __(':relay is offline.', ['relay' => $relay->name])],
+                AnchorCompatibility::INCOMPATIBLE => [ConnectivityState::FAILED, __(':relay needs a newer Anchor.', ['relay' => $relay->name])],
+                AnchorCompatibility::UNENROLLED => [ConnectivityState::WARNING, __(':relay has not enrolled yet.', ['relay' => $relay->name])],
             },
         };
 
@@ -205,11 +205,11 @@ class NodeConnectivityService
         }
 
         if (! $response->successful()) {
-            return "The agent address returned HTTP {$response->status()}.";
+            return __('The agent address returned HTTP :status.', ['status' => $response->status()]);
         }
 
         if ($response->json('mode') !== 'agent') {
-            return 'There’s no Anchor agent at this address.';
+            return __('There’s no Anchor agent at this address.');
         }
 
         return null;

@@ -4,6 +4,7 @@ import EditStorageModal from '@/features/nodes/components/Storages/EditStorageMo
 import LoadBalancerSidebar from '@/features/nodes/components/Storages/LoadBalancerSidebar.tsx'
 import StorageList from '@/features/nodes/components/Storages/StorageList.tsx'
 import { useStorages } from '@/features/nodes/storages/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Card, CardContent } from '@/components/ui/Card'
@@ -16,6 +17,7 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 const NodeStorages = () => {
+    const { t } = useLingui()
     const { data: storages, isLoading, isError, refetch } = useStorages()
 
     const dialogs = (
@@ -32,8 +34,8 @@ const NodeStorages = () => {
                 <SimpleEmptyState
                     page
                     illustration={'storage'}
-                    title={'No storages'}
-                    description={'Add a storage on this node.'}
+                    title={t`No storages`}
+                    description={t`Add a storage on this node.`}
                     action={<CreateStorageModal />}
                 />
                 {dialogs}
@@ -43,7 +45,9 @@ const NodeStorages = () => {
 
     return (
         <>
-            <Heading>Storages</Heading>
+            <Heading>
+                <Trans>Storages</Trans>
+            </Heading>
             <PageToolbar
                 actions={
                     <>

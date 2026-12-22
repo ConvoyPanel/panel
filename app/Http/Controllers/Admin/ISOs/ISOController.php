@@ -104,7 +104,7 @@ class ISOController
                 $storages->stores(StorageContentType::ISO);
             })
             ->first() ?? throw new ConflictHttpException(
-                'No node has ISO storage, so Convoy cannot inspect that link.',
+                __('No node has ISO storage, so Convoy cannot inspect that link.'),
             );
 
         // Spelled out because a Data object answers a POST with 201, and nothing was created.

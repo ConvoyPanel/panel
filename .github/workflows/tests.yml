@@ -81,7 +81,9 @@ jobs:
         run: npm run tc
 
       - name: Extract translation catalogs
-        run: npm run i18n:extract
+        run: |
+          npm run i18n:extract
+          php artisan lang:extract
 
       - name: Assert generated sources are current
         run: git diff --exit-code

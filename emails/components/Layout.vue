@@ -17,12 +17,14 @@ defineProps<{
     title: string
 }>()
 
+/** The language the email is sent in, set by MailLogoComposer. */
+const lang = '{{ $lang }}'
 const logo = '{{ $logo }}'
 const logoDark = '{{ $logoDark }}'
 </script>
 
 <template>
-    <Html>
+    <Html :lang="lang">
         <Head>
             <meta
                 name="format-detection"
@@ -64,7 +66,7 @@ const logoDark = '{{ $logoDark }}'
                     role="article"
                     aria-roledescription="email"
                     :aria-label="title"
-                    lang="en"
+                    :lang="lang"
                     class="bg-canvas font-sans text-sm text-foreground dark:bg-canvas-dark dark:text-foreground-dark"
                 >
                     <Preheader>{{ preheader }}</Preheader>

@@ -24,7 +24,7 @@ class RequireReadyServer
         $server = $request->route()->parameter('server');
 
         if (! $server instanceof Server) {
-            throw new NotFoundHttpException('Server not found');
+            throw new NotFoundHttpException(__('Server not found'));
         }
 
         if (! $server->isReady()) {

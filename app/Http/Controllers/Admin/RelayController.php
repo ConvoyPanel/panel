@@ -84,13 +84,13 @@ class RelayController
     {
         // It would enroll itself again on the next restart of the stack.
         if ($relay->bundled) {
-            throw new BadRequestHttpException('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.');
+            throw new BadRequestHttpException(__('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.'));
         }
 
         $relay->loadCount('nodes');
 
         if ($relay->nodes_count > 0) {
-            throw new BadRequestHttpException('Move these nodes off this relay before deleting it.');
+            throw new BadRequestHttpException(__('Move these nodes off this relay before deleting it.'));
         }
 
         $name = $relay->name;

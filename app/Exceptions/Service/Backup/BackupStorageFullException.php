@@ -11,8 +11,8 @@ class BackupStorageFullException extends BadRequestHttpException implements HasE
     public function __construct(int $sizeLimit)
     {
         parent::__construct($sizeLimit === 0
-            ? 'Cannot create a new backup, this server has no backup storage allowance.'
-            : sprintf('Cannot create a new backup, this server has used its %s of backup storage.', Number::fileSize($sizeLimit)));
+            ? __('Cannot create a new backup, this server has no backup storage allowance.')
+            : __('Cannot create a new backup, this server has used its :size of backup storage.', ['size' => Number::fileSize($sizeLimit)]));
     }
 
     public function errorCode(): string

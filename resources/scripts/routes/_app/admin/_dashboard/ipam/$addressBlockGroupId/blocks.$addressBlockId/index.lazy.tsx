@@ -33,6 +33,8 @@ import {
     PaginatedAddresses,
 } from '@/types/address.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute, useParams } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -56,16 +58,16 @@ import { Heading } from '@/components/ui/Typography'
  * is a reserved row the panel made and nobody can release, so it is its own option rather than
  * something the reader has to notice inside "reserved".
  */
-const STATE_FILTER: DataTableFilterField<Address> = {
+const stateFilterField = (): DataTableFilterField<Address> => ({
     id: 'state',
-    label: 'State',
+    label: t`State`,
     options: [
-        { label: 'Available', value: 'available' },
-        { label: 'Assigned', value: 'assigned' },
-        { label: 'Reserved', value: 'reserved' },
-        { label: 'System', value: 'system' },
+        { label: t`Available`, value: 'available' },
+        { label: t`Assigned`, value: 'assigned' },
+        { label: t`Reserved`, value: 'reserved' },
+        { label: t`System`, value: 'system' },
     ],
-}
+})
 
 /**
  * Why a system-reserved row has no menu. Network, broadcast and gateway exist so nothing else can
@@ -76,14 +78,14 @@ const systemReservedReason = (address: Address) => {
     const kind = addressStateKind(address)
 
     if (kind === 'system') {
-        return "Reserved by Convoy. Network, broadcast and gateway addresses can't be released or reassigned."
+        return t`Reserved by Convoy. Network, broadcast and gateway addresses can't be released or reassigned.`
     }
 
     // The destination binding of a migration still in flight. It frees itself
     // when the task lands, and editing or deleting it under a running task is
     // the one way to strand a guest that was about to get it.
     if (kind === 'migrating') {
-        return "Held for a server that's migrating. It's freed when the migration finishes."
+        return t`Held for a server that's migrating. It's freed when the migration finishes.`
     }
 
     return undefined
@@ -194,11 +196,11 @@ const BlockIndex = () => {
                 await unreserveAddress(groupId, blockId, address.id)
             )
 
-            toast.add({ title: 'Address released', type: 'success' })
+            toast.add({ title: t`Address released`, type: 'success' })
         },
         onError: () =>
             toast.add({
-                title: "Couldn't update the reservation",
+                title: t`Couldn't update the reservation`,
                 type: 'error',
             }),
     })
@@ -209,22 +211,22 @@ const BlockIndex = () => {
         return (
             <>
                 <DropdownMenuItem onClick={() => openModal('edit', address)}>
-                    Edit
+                    <Trans>Edit</Trans>
                 </DropdownMenuItem>
                 {kind === 'available' && (
                     <DropdownMenuItem onClick={() => setReserving(address)}>
-                        Reserve
+                        <Trans>Reserve</Trans>
                     </DropdownMenuItem>
                 )}
                 {kind === 'reserved' &&
                     address.stateReason === AddressStateReason.Admin && (
                         <DropdownMenuItem onClick={() => setReserving(address)}>
-                            {address.note ? 'Edit note' : 'Add note'}
+                            {address.note ? t`Edit note` : t`Add note`}
                         </DropdownMenuItem>
                     )}
                 {kind === 'reserved' && (
                     <DropdownMenuItem onClick={() => release(address)}>
-                        Release
+                        <Trans>Release</Trans>
                     </DropdownMenuItem>
                 )}
                 {/* The destructive item sits below a rule, the way it does in every other menu in
@@ -234,7 +236,7 @@ const BlockIndex = () => {
                     variant={'destructive'}
                     onClick={() => openModal('delete', address)}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </DropdownMenuItem>
             </>
         )
@@ -242,7 +244,7 @@ const BlockIndex = () => {
 
     const columns: ColumnDef<Address>[] = [
         {
-            header: 'Address',
+            header: () => <Trans>Address</Trans>,
             accessorKey: 'ip',
             enableHiding: false,
             meta: { skeletonWidth: '7rem' },
@@ -253,7 +255,7 @@ const BlockIndex = () => {
             ),
         },
         {
-            header: 'State',
+            header: () => <Trans>State</Trans>,
             accessorKey: 'state',
             size: 200,
             meta: { skeletonWidth: '5rem' },
@@ -272,7 +274,7 @@ const BlockIndex = () => {
             ),
         },
         {
-            header: 'Server',
+            header: () => <Trans>Server</Trans>,
             accessorKey: 'server',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) =>
@@ -281,7 +283,7 @@ const BlockIndex = () => {
                 ),
         },
         {
-            header: 'MAC address',
+            header: () => <Trans>MAC address</Trans>,
             accessorKey: 'macAddress',
             meta: { skeletonWidth: '7rem' },
             cell: ({ cell }) => (
@@ -311,7 +313,7 @@ const BlockIndex = () => {
                             variant={'outline'}
                             onClick={() => openBlockModal('edit', block)}
                         >
-                            Edit block
+                            <Trans>Edit block</Trans>
                         </Button>
                     )
                 }
@@ -348,9 +350,9 @@ const BlockIndex = () => {
                     columns={columns}
                     paginated
                     searchable
-                    searchPlaceholder={'Search addresses'}
+                    searchPlaceholder={t`Search addresses`}
                     toolbar
-                    filterFields={[STATE_FILTER]}
+                    filterFields={[stateFilterField()]}
                     enableRowSelection
                     bulkActions={addresses => (
                         <AddressBulkActions

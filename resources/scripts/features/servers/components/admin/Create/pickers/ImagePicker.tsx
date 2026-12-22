@@ -3,6 +3,7 @@ import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
 import type { ImageDefinition, ImageGroup } from '@/types/image.ts'
 import { cn } from '@/utils'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { useQueries } from '@tanstack/react-query'
 import { KeyboardEvent, useMemo, useRef, useState } from 'react'
@@ -81,6 +82,7 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
  * in the form can't run stays listed, grayed, with what it needs.
  */
 const ImagePicker = () => {
+    const { t } = useLingui()
     const { setValue, clearErrors } = useFormContext()
     const [imageGroupId, imageUuid, disk] = useWatch({
         name: ['imageGroupId', 'imageUuid', 'disk'],
@@ -157,7 +159,9 @@ const ImagePicker = () => {
             name={'imageUuid'}
             render={({ field, fieldState }) => (
                 <FormItem>
-                    <FormLabel>Image</FormLabel>
+                    <FormLabel>
+                        <Trans>Image</Trans>
+                    </FormLabel>
                     <Popover
                         open={open}
                         onOpenChange={next => {
@@ -195,7 +199,7 @@ const ImagePicker = () => {
                                             ) : undefined
                                         }
                                         title={selected?.name}
-                                        placeholder={'Select an image'}
+                                        placeholder={t`Select an image`}
                                         // Always the two-line trigger, empty
                                         // or picked, so it keeps its height.
                                         summary={selected?.description ?? ''}
@@ -214,8 +218,8 @@ const ImagePicker = () => {
                                 ref={searchRef}
                                 value={query}
                                 onChange={event => setQuery(event.target.value)}
-                                placeholder={'Search images'}
-                                aria-label={'Search images'}
+                                placeholder={t`Search images`}
+                                aria-label={t`Search images`}
                             />
                             <div
                                 className={
@@ -224,7 +228,7 @@ const ImagePicker = () => {
                             >
                                 <PopoverBody
                                     role={'listbox'}
-                                    aria-label={'Image groups'}
+                                    aria-label={t`Image groups`}
                                     onKeyDown={moveFocus}
                                     className={
                                         'shadow-[inset_-1px_0_0_var(--hairline)]'
@@ -301,13 +305,13 @@ const ImagePicker = () => {
                                                 'text-muted-foreground px-2 py-6 text-center'
                                             }
                                         >
-                                            No images found
+                                            <Trans>No images found</Trans>
                                         </p>
                                     )}
                                 </PopoverBody>
                                 <PopoverBody
                                     role={'listbox'}
-                                    aria-label={active?.group.name ?? 'Images'}
+                                    aria-label={active?.group.name ?? t`Images`}
                                     onKeyDown={event => {
                                         if (event.key === 'ArrowLeft') {
                                             ;(

@@ -1,5 +1,6 @@
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import AddressChecklist from '@/features/servers/addresses/components/AddressChecklist.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -22,6 +23,7 @@ import VlanPicker from '../pickers/VlanPicker'
 
 /** Step 3: the bridge, its VLAN, and the addresses that come with it. */
 const NetworkStep = () => {
+    const { t } = useLingui()
     const { setValue } = useFormContext()
     const [nodeId, networkInterfaceId, vlanTag, addressMode] = useWatch({
         name: ['nodeId', 'networkInterfaceId', 'vlanTag', 'addressMode'],
@@ -70,7 +72,9 @@ const NetworkStep = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Network</CardTitle>
+                <CardTitle>
+                    <Trans>Network</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'flex flex-col gap-4'}>
                 <div
@@ -87,19 +91,21 @@ const NetworkStep = () => {
                     name={'addressMode'}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Addresses</FormLabel>
+                            <FormLabel>
+                                <Trans>Addresses</Trans>
+                            </FormLabel>
                             <FormControl>
                                 <SegmentedControl<string>
                                     value={field.value}
                                     onValueChange={field.onChange}
-                                    aria-label={'How addresses are assigned'}
+                                    aria-label={t`How addresses are assigned`}
                                     className={'w-fit'}
                                 >
                                     <SegmentedControlItem value={'auto'}>
-                                        Automatic
+                                        <Trans>Automatic</Trans>
                                     </SegmentedControlItem>
                                     <SegmentedControlItem value={'manual'}>
-                                        Manual
+                                        <Trans>Manual</Trans>
                                     </SegmentedControlItem>
                                 </SegmentedControl>
                             </FormControl>
@@ -126,7 +132,7 @@ const NetworkStep = () => {
                                         unavailable={
                                             networkInterfaceId
                                                 ? undefined
-                                                : 'Select a network interface to see its free addresses.'
+                                                : t`Select a network interface to see its free addresses.`
                                         }
                                         value={field.value ?? []}
                                         onChange={field.onChange}
@@ -144,12 +150,12 @@ const NetworkStep = () => {
                     >
                         <InputForm
                             name={'addressesIpv4Count'}
-                            label={'IPv4 addresses'}
+                            label={t`IPv4 addresses`}
                             inputMode={'numeric'}
                         />
                         <InputForm
                             name={'addressesIpv6Count'}
-                            label={'IPv6 addresses'}
+                            label={t`IPv6 addresses`}
                             inputMode={'numeric'}
                         />
                     </div>

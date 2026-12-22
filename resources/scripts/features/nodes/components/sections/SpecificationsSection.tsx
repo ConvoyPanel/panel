@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCpu, IconDeviceSdCard } from '@tabler/icons-react'
 import byteSize from 'byte-size'
 import { useState } from 'react'
@@ -26,6 +27,7 @@ type MemoryUnit = 'MiB' | 'GiB'
 /** Memory amount input with a MiB/GiB display toggle. The form value is always
  * stored in MiB; GiB is a convenience conversion for entry. */
 const MemoryAmountField = () => {
+    const { t } = useLingui()
     const [unit, setUnit] = useState<MemoryUnit>('MiB')
 
     const toDisplay = (mib: number | string) => {
@@ -42,7 +44,9 @@ const MemoryAmountField = () => {
             name={'memory'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Amount</FormLabel>
+                    <FormLabel>
+                        <Trans>Amount</Trans>
+                    </FormLabel>
                     <InputGroup>
                         <FormControl>
                             <InputGroupInput
@@ -81,7 +85,7 @@ const MemoryAmountField = () => {
                                     const next = value[0]
                                     if (next) setUnit(next as MemoryUnit)
                                 }}
-                                aria-label={'Memory unit'}
+                                aria-label={t`Memory unit`}
                             >
                                 {(['MiB', 'GiB'] as const).map(u => (
                                     <ToggleGroupItem
@@ -122,6 +126,8 @@ const MemoryResult = () => {
 
     const usable = byteSize(hasMemory ? totalBytes : 0, iec)
     const physical = byteSize(hasMemory ? memBytes : 0, iec)
+    const usableSize = `${usable.value} ${usable.unit}`
+    const physicalSize = `${physical.value} ${physical.unit}`
 
     return (
         <div className={'flex flex-col gap-2.5'}>
@@ -131,19 +137,24 @@ const MemoryResult = () => {
                 }
             >
                 <span className={'text-muted-foreground'}>
-                    Servers can be given
+                    <Trans>Servers can be given</Trans>
                 </span>
                 <span className={'text-muted-foreground tabular-nums'}>
-                    {hasMemory ? (
-                        <>
+                    {hasMemory && overPct > 0 ? (
+                        <Trans>
                             <span className={'text-foreground font-medium'}>
-                                {usable.value} {usable.unit}
-                            </span>
-                            {overPct > 0 &&
-                                ` from ${physical.value} ${physical.unit}`}
-                        </>
+                                {usableSize}
+                            </span>{' '}
+                            from {physicalSize}
+                        </Trans>
+                    ) : hasMemory ? (
+                        <span className={'text-foreground font-medium'}>
+                            {usableSize}
+                        </span>
                     ) : (
-                        <span className={'text-faint'}>None</span>
+                        <span className={'text-faint'}>
+                            <Trans>None</Trans>
+                        </span>
                     )}
                 </span>
             </div>
@@ -186,77 +197,83 @@ const ProcessorTag = () => {
  * The node's declared capacity. Identical on create and edit (a saved node's
  * numbers mean exactly what a new node's do), so this section takes no mode.
  */
-const SpecificationsSection = () => (
-    <Card className={'@container'}>
-        <CardHeader>
-            <CardTitle>Capacity</CardTitle>
-        </CardHeader>
-        <CardContent className={'flex flex-col gap-6'}>
-            <div>
-                <GroupHeader
-                    icon={<IconCpu className={'size-4'} />}
-                    title={'Processor'}
-                    aside={<ProcessorTag />}
-                />
-                {/* Only cpuCount and the overallocation are enforced
+const SpecificationsSection = () => {
+    const { t } = useLingui()
+
+    return (
+        <Card className={'@container'}>
+            <CardHeader>
+                <CardTitle>
+                    <Trans>Capacity</Trans>
+                </CardTitle>
+            </CardHeader>
+            <CardContent className={'flex flex-col gap-6'}>
+                <div>
+                    <GroupHeader
+                        icon={<IconCpu className={'size-4'} />}
+                        title={t`Processor`}
+                        aside={<ProcessorTag />}
+                    />
+                    {/* Only cpuCount and the overallocation are enforced
                     (app/Rules/HasSufficientCPU.php); sockets and cores are
                     recorded for reference. The
                     descriptions say so, since three peer number boxes otherwise
                     imply all three carry equal weight. */}
-                <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-4'}>
-                    <InputForm
-                        name={'socketCount'}
-                        label={'Sockets'}
-                        type={'number'}
-                        description={'For reference.'}
-                    />
-                    <InputForm
-                        name={'coreCount'}
-                        label={'Cores'}
-                        type={'number'}
-                        description={'For reference.'}
-                    />
-                    <InputForm
-                        name={'cpuCount'}
-                        label={'CPUs'}
-                        type={'number'}
-                        description={'Threads. Caps a server’s vCPUs.'}
-                    />
-                    <InputForm
-                        name={'cpuOverallocate'}
-                        label={'Overallocation'}
-                        type={'number'}
-                        suffix={'%'}
-                        placeholder={'No limit'}
-                        description={'Caps all servers’ vCPUs together.'}
-                    />
-                </div>
-            </div>
-
-            <div className={'flex flex-col gap-4'}>
-                <div>
-                    <GroupHeader
-                        icon={<IconDeviceSdCard className={'size-4'} />}
-                        title={'Memory'}
-                    />
-                    <div
-                        className={
-                            'grid grid-cols-1 gap-3 @lg:grid-cols-[1fr_10rem]'
-                        }
-                    >
-                        <MemoryAmountField />
+                    <div className={'grid grid-cols-1 gap-3 @lg:grid-cols-4'}>
                         <InputForm
-                            name={'memoryOverallocate'}
-                            label={'Overallocation'}
+                            name={'socketCount'}
+                            label={t`Sockets`}
+                            type={'number'}
+                            description={t`For reference.`}
+                        />
+                        <InputForm
+                            name={'coreCount'}
+                            label={t`Cores`}
+                            type={'number'}
+                            description={t`For reference.`}
+                        />
+                        <InputForm
+                            name={'cpuCount'}
+                            label={t`CPUs`}
+                            type={'number'}
+                            description={t`Threads. Caps a server’s vCPUs.`}
+                        />
+                        <InputForm
+                            name={'cpuOverallocate'}
+                            label={t`Overallocation`}
                             type={'number'}
                             suffix={'%'}
+                            placeholder={t`No limit`}
+                            description={t`Caps all servers’ vCPUs together.`}
                         />
                     </div>
                 </div>
-                <MemoryResult />
-            </div>
-        </CardContent>
-    </Card>
-)
+
+                <div className={'flex flex-col gap-4'}>
+                    <div>
+                        <GroupHeader
+                            icon={<IconDeviceSdCard className={'size-4'} />}
+                            title={t`Memory`}
+                        />
+                        <div
+                            className={
+                                'grid grid-cols-1 gap-3 @lg:grid-cols-[1fr_10rem]'
+                            }
+                        >
+                            <MemoryAmountField />
+                            <InputForm
+                                name={'memoryOverallocate'}
+                                label={t`Overallocation`}
+                                type={'number'}
+                                suffix={'%'}
+                            />
+                        </div>
+                    </div>
+                    <MemoryResult />
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
 
 export default SpecificationsSection

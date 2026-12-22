@@ -6,6 +6,7 @@ import {
     getImageUpload,
     openImageUpload,
 } from '@/features/images/uploads/api'
+import { t } from '@lingui/core/macro'
 import { useCallback, useRef, useState } from 'react'
 
 export type UploadStatus =
@@ -91,7 +92,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
             } catch (e: any) {
                 if (canceled.current) return
 
-                setError(e?.response?.data?.message ?? 'The upload stopped.')
+                setError(e?.response?.data?.message ?? t`The upload stopped.`)
                 setStatus(uuid.current ? 'interrupted' : 'error')
             }
         },
@@ -119,7 +120,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
         } catch (e: any) {
             if (canceled.current) return
 
-            setError(e?.response?.data?.message ?? 'The upload stopped.')
+            setError(e?.response?.data?.message ?? t`The upload stopped.`)
             setStatus('interrupted')
         }
     }, [send])

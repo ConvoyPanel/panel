@@ -37,6 +37,8 @@ import { useUser } from '@/features/users/api.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorCode } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { FormEvent, useEffect, useRef, useState } from 'react'
@@ -52,7 +54,9 @@ import { Heading } from '@/components/ui/Typography'
 type Field = FieldPath<ImportFormInput>
 
 const addressCount = (count: number) =>
-    count === 0 ? 'no addresses' : `${count} address${count === 1 ? '' : 'es'}`
+    count === 0
+        ? t`no addresses`
+        : plural(count, { one: '# address', other: '# addresses' })
 
 /** The step list, with what each step settled read from inside the form. */
 const ImportStepList = ({
@@ -207,8 +211,9 @@ const ImportServerPage = () => {
                 guest.vmid,
                 toImportPayload(values, preview, decisions)
             )
+            const name = isolate(values.name)
             toast.add({
-                title: `Imported ${isolate(values.name)}`,
+                title: t`Imported ${name}`,
                 type: 'success',
             })
             await Promise.all([
@@ -234,7 +239,7 @@ const ImportServerPage = () => {
 
             if (code === 'import_stale') {
                 toast.add({
-                    title: 'The guest changed since it was read. Check it again.',
+                    title: t`The guest changed since it was read. Check it again.`,
                     type: 'error',
                 })
                 await previewQuery.refetch()
@@ -245,7 +250,7 @@ const ImportServerPage = () => {
 
             if (code === 'import_refused') {
                 toast.add({
-                    title: "This guest can't be imported right now",
+                    title: t`This guest can't be imported right now`,
                     type: 'error',
                 })
                 await previewQuery.refetch()
@@ -259,7 +264,7 @@ const ImportServerPage = () => {
 
             if (keys.length === 0) {
                 toast.add({
-                    title: "Couldn't import the server",
+                    title: t`Couldn't import the server`,
                     type: 'error',
                 })
                 console.error(e)
@@ -339,7 +344,9 @@ const ImportServerPage = () => {
                         'mx-auto flex w-full max-w-[920px] flex-col gap-5'
                     }
                 >
-                    <Heading>Import server</Heading>
+                    <Heading>
+                        <Trans>Import server</Trans>
+                    </Heading>
                     <div
                         className={
                             'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
@@ -403,7 +410,7 @@ const ImportServerPage = () => {
                                             variant={'outline'}
                                             onClick={() => goTo(step - 1)}
                                         >
-                                            Back
+                                            <Trans>Back</Trans>
                                         </Button>
                                     )}
                                 </div>
@@ -414,7 +421,7 @@ const ImportServerPage = () => {
                                             variant: 'ghost',
                                         })}
                                     >
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Link>
                                     {step === REVIEW ? (
                                         <>
@@ -427,9 +434,11 @@ const ImportServerPage = () => {
                                                     isSubmitting &&
                                                     addingAnother
                                                 }
-                                                pendingLabel={'Importing'}
+                                                pendingLabel={t`Importing`}
                                             >
-                                                Import and add another
+                                                <Trans>
+                                                    Import and add another
+                                                </Trans>
                                             </Button>
                                             <Button
                                                 type={'submit'}
@@ -438,9 +447,9 @@ const ImportServerPage = () => {
                                                     isSubmitting &&
                                                     !addingAnother
                                                 }
-                                                pendingLabel={'Importing'}
+                                                pendingLabel={t`Importing`}
                                             >
-                                                Import server
+                                                <Trans>Import server</Trans>
                                             </Button>
                                         </>
                                     ) : (
@@ -453,7 +462,7 @@ const ImportServerPage = () => {
                                                 previewQuery.isFetching
                                             }
                                         >
-                                            Continue
+                                            <Trans>Continue</Trans>
                                             <IconArrowRight
                                                 className={'size-[15px]'}
                                             />

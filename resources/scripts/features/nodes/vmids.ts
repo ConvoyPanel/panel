@@ -1,4 +1,5 @@
 import NodeVmidController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeVmidController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -37,9 +38,9 @@ const bound = z.union([
     z.literal(''),
     z.coerce
         .number()
-        .int('Whole numbers only')
-        .min(MIN, `At least ${MIN}`)
-        .max(MAX, `At most ${MAX}`),
+        .int({ error: () => t`Whole numbers only` })
+        .min(MIN, { error: () => t`At least ${MIN}` })
+        .max(MAX, { error: () => t`At most ${MAX}` }),
 ])
 
 export const vmidRangeSchema = z
@@ -47,7 +48,7 @@ export const vmidRangeSchema = z
     .refine(
         ({ rangeStart, rangeEnd }) =>
             rangeStart === '' || rangeEnd === '' || rangeStart <= rangeEnd,
-        { message: 'Ends before it starts', path: ['rangeEnd'] }
+        { error: () => t`Ends before it starts`, path: ['rangeEnd'] }
     )
 
 export const useUpdateNodeVmids = (nodeId: number) =>

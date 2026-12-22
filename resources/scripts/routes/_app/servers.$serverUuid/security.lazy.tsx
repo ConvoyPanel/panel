@@ -1,6 +1,8 @@
 import HostKeysCard from '@/features/servers/security/components/HostKeysCard.tsx'
 import PasswordCard from '@/features/servers/security/components/PasswordCard.tsx'
 import SSHKeysCard from '@/features/servers/security/components/SSHKeysCard.tsx'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Heading from '@/components/ui/Typography/Heading.tsx'
@@ -10,7 +12,9 @@ const ServerSecurity = () => {
 
     return (
         <>
-            <Heading>Security</Heading>
+            <Heading>
+                <Trans>Security</Trans>
+            </Heading>
             <div className={'grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-4'}>
                 <SSHKeysCard uuid={serverUuid} />
                 <PasswordCard uuid={serverUuid} />
@@ -26,5 +30,5 @@ const ServerSecurity = () => {
 export const Route = createLazyFileRoute('/_app/servers/$serverUuid/security')({
     component: ServerSecurity,
     // @ts-ignore
-    meta: () => [{ title: 'Security' }],
+    meta: () => [{ title: t`Security` }],
 })

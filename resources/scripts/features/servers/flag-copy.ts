@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+
 /**
  * The wording for every server flag.
  *
@@ -17,7 +19,7 @@ const text = (properties: FlagProperties, key: string): string => {
 
     return typeof value === 'string' || typeof value === 'number'
         ? String(value)
-        : 'unknown'
+        : t`unknown`
 }
 
 const strings = (properties: FlagProperties, key: string): string[] => {
@@ -29,38 +31,62 @@ const strings = (properties: FlagProperties, key: string): string[] => {
 }
 
 /** `a`, `a and b`, `a, b and c`. */
-export const joinNames = (names: string[]): string =>
-    names.length <= 1
-        ? (names[0] ?? 'unknown')
-        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+export const joinNames = (names: string[]): string => {
+    if (names.length <= 1) return names[0] ?? t`unknown`
 
-/** `the Public IP pool`, `the Public and Private IP pools`. */
-const ipPools = (names: string[]): string =>
-    names.length === 1
-        ? `the ${names[0]} IP pool`
-        : `the ${joinNames(names)} IP pools`
+    const rest = names.slice(0, -1).join(', ')
+    const last = names[names.length - 1]
+
+    return t`${rest} and ${last}`
+}
 
 const SERVER_FLAG_COPY: Record<
     ServerFlagReason,
     (properties: FlagProperties) => string
 > = {
-    duplicate_vmid: p =>
-        `More than one server has VMID ${text(p, 'vmid')}, so Convoy can't tell which one Proxmox moved to ${text(p, 'node')}. Delete the server that no longer exists.`,
-    unregistered_node: p =>
-        `Proxmox moved this server to ${text(p, 'node')}, which isn't enrolled in Convoy. Enroll ${text(p, 'node')}, or move the server back in Proxmox.`,
-    identity_mismatch: p =>
-        `The VM with VMID ${text(p, 'vmid')} on ${text(p, 'node')} has a different SMBIOS UUID, so Convoy won't treat it as this server. If it's the same VM, restore its SMBIOS UUID in Proxmox.`,
-    missing_bridge: p =>
-        `Proxmox moved this server to ${text(p, 'node')}, which has no ${text(p, 'bridge')} network interface in Convoy. Network changes are paused until you add it.`,
-    unreachable_addresses: p => {
-        const pools = strings(p, 'pools')
+    duplicate_vmid: p => {
+        const vmid = text(p, 'vmid')
+        const node = text(p, 'node')
 
-        return `Proxmox moved this server to ${text(p, 'node')}, where ${text(p, 'bridge')} doesn't carry ${ipPools(pools)}. Network changes are paused until you attach ${pools.length === 1 ? 'it' : 'them'} to ${text(p, 'bridge')} or move the server back in Proxmox.`
+        return t`More than one server has VMID ${vmid}, so Convoy can't tell which one Proxmox moved to ${node}. Delete the server that no longer exists.`
     },
-    migration_source_unconfirmed: p =>
-        `Convoy migrated this server but couldn't confirm that ${text(p, 'node')} deleted its old copy, VMID ${text(p, 'vmid')}. If it's still on ${text(p, 'node')}, delete it there in Proxmox. The flag clears once Convoy sees it's gone.`,
+    unregistered_node: p => {
+        const node = text(p, 'node')
+
+        return t`Proxmox moved this server to ${node}, which isn't enrolled in Convoy. Enroll ${node}, or move the server back in Proxmox.`
+    },
+    identity_mismatch: p => {
+        const vmid = text(p, 'vmid')
+        const node = text(p, 'node')
+
+        return t`The VM with VMID ${vmid} on ${node} has a different SMBIOS UUID, so Convoy won't treat it as this server. If it's the same VM, restore its SMBIOS UUID in Proxmox.`
+    },
+    missing_bridge: p => {
+        const node = text(p, 'node')
+        const bridge = text(p, 'bridge')
+
+        return t`Proxmox moved this server to ${node}, which has no ${bridge} network interface in Convoy. Network changes are paused until you add it.`
+    },
+    unreachable_addresses: p => {
+        const names = strings(p, 'pools')
+        const count = names.length
+        const pools = joinNames(names)
+        const node = text(p, 'node')
+        const bridge = text(p, 'bridge')
+
+        return plural(count, {
+            one: `Proxmox moved this server to ${node}, where ${bridge} doesn't carry the ${pools} IP pool. Network changes are paused until you attach it to ${bridge} or move the server back in Proxmox.`,
+            other: `Proxmox moved this server to ${node}, where ${bridge} doesn't carry the ${pools} IP pools. Network changes are paused until you attach them to ${bridge} or move the server back in Proxmox.`,
+        })
+    },
+    migration_source_unconfirmed: p => {
+        const node = text(p, 'node')
+        const vmid = text(p, 'vmid')
+
+        return t`Convoy migrated this server but couldn't confirm that ${node} deleted its old copy, VMID ${vmid}. If it's still on ${node}, delete it there in Proxmox. The flag clears once Convoy sees it's gone.`
+    },
     restore_incomplete: () =>
-        "A backup was restored, but Convoy couldn't apply the server's plan, network and firewall settings afterwards. The VM has the backup's, so it can't be started. Apply the settings again once the node is healthy.",
+        t`A backup was restored, but Convoy couldn't apply the server's plan, network and firewall settings afterwards. The VM has the backup's, so it can't be started. Apply the settings again once the node is healthy.`,
 }
 
 export const describeServerFlag = (

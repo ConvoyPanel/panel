@@ -15,8 +15,8 @@ class ServerDisksBusyException extends ConflictHttpException implements HasError
     public static function throwIfBusy(Server $server): void
     {
         $reason = match (true) {
-            $server->isMovingDisk() => "Wait for the disk to finish moving before you change this server's disks.",
-            $server->lifecycle->isBusy() => "Wait for the operation in progress to finish before you change this server's disks.",
+            $server->isMovingDisk() => __("Wait for the disk to finish moving before you change this server's disks."),
+            $server->lifecycle->isBusy() => __("Wait for the operation in progress to finish before you change this server's disks."),
             default => null,
         };
 

@@ -62,14 +62,14 @@ class RegistryClient
             $response = Http::timeout(self::TIMEOUT_SECONDS)->get($this->url());
         } catch (ConnectionException $exception) {
             throw new ServiceUnavailableHttpException(
-                message: 'Could not reach the image catalog at '.$this->url().'.',
+                message: __('Could not reach the image catalog at :url.', ['url' => $this->url()]),
                 previous: $exception,
             );
         }
 
         if (! $response->successful()) {
             throw new ServiceUnavailableHttpException(
-                message: 'The image catalog at '.$this->url().' answered '.$response->status().'.',
+                message: __('The image catalog at :url answered :status.', ['url' => $this->url(), 'status' => $response->status()]),
             );
         }
 
@@ -77,7 +77,7 @@ class RegistryClient
 
         if (! is_array($decoded)) {
             throw new UnprocessableEntityHttpException(
-                'The image catalog at '.$this->url().' is not JSON.',
+                __('The image catalog at :url is not JSON.', ['url' => $this->url()]),
             );
         }
 
@@ -93,12 +93,7 @@ class RegistryClient
         // vzdump archives, which have no disks to import and would decode into
         // a catalog of empty entries instead of an error anyone can act on.
         if ((string) ($raw['schema_version'] ?? '') !== self::SCHEMA_VERSION) {
-            throw new UnprocessableEntityHttpException(sprintf(
-                'The catalog at %s is schema %s. This panel reads schema %s.',
-                $this->url(),
-                $raw['schema_version'] ?? 'unknown',
-                self::SCHEMA_VERSION,
-            ));
+            throw new UnprocessableEntityHttpException(__('The catalog at :url is schema :found. This panel reads schema :supported.', ['url' => $this->url(), 'found' => $raw['schema_version'] ?? __('unknown'), 'supported' => self::SCHEMA_VERSION]));
         }
 
         $groups = collect($raw['groups'] ?? [])

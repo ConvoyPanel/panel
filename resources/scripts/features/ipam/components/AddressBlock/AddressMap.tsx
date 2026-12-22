@@ -4,6 +4,9 @@ import {
     AddressMapUnit,
 } from '@/types/address-map.ts'
 import { cn } from '@/utils'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -36,14 +39,14 @@ const CELL_TONES: Record<AddressMapState, string> = {
     ungenerated: 'bg-muted',
 }
 
-const STATE_LABELS: Record<AddressMapState, string> = {
-    assigned: 'Assigned',
-    reserved: 'Reserved',
-    system: 'System',
-    migrating: 'Migrating',
-    conflict: 'Conflict',
-    available: 'Free',
-    ungenerated: 'Not generated',
+const STATE_LABELS: Record<AddressMapState, MessageDescriptor> = {
+    assigned: msg`Assigned`,
+    reserved: msg`Reserved`,
+    system: msg`System`,
+    migrating: msg`Migrating`,
+    conflict: msg`Conflict`,
+    available: msg`Free`,
+    ungenerated: msg`Not generated`,
 }
 
 /** The states the server can filter on — the same four tokens `filter[state]` accepts. */
@@ -54,10 +57,17 @@ const FILTERS: AddressMapState[] = [
     'available',
 ]
 
-const describe = (unit: AddressMapUnit) =>
-    [unit.ip ?? `Unit ${unit.index}`, STATE_LABELS[unit.state], unit.serverName]
+const describe = (unit: AddressMapUnit) => {
+    const { index } = unit
+
+    return [
+        unit.ip ?? t`Unit ${index}`,
+        i18n._(STATE_LABELS[unit.state]),
+        unit.serverName,
+    ]
         .filter(Boolean)
         .join(' · ')
+}
 
 interface Props {
     map: AddressMapPayload
@@ -218,9 +228,9 @@ const AddressMap = ({
                                 CELL_TONES[state]
                             )}
                         />
-                        {STATE_LABELS[state]}
+                        {i18n._(STATE_LABELS[state])}
                         <span className={'text-faint tabular-nums'}>
-                            {(counts[state] ?? 0).toLocaleString()}
+                            {i18n.number(counts[state] ?? 0)}
                         </span>
                     </Toggle>
                 ))}
@@ -230,7 +240,7 @@ const AddressMap = ({
                         size={'sm'}
                         onClick={() => onStateFilterChange([])}
                     >
-                        Reset
+                        <Trans>Reset</Trans>
                     </Button>
                 )}
             </div>

@@ -10,6 +10,7 @@ import { Server } from '@/types/server.ts'
 import { keepEdits, pickDirty } from '@/utils/forms.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
@@ -57,6 +58,7 @@ const valuesOf = (hardware: ServerHardware): Values => ({
  * rebuild keeps what is set here.
  */
 const ServerHardwareCard = ({ server }: { server: Server }) => {
+    const { t, i18n } = useLingui()
     // The routes behind this need a built guest (RequireReadyServer).
     const isBuilt = isUsable(server.lifecycle)
     const { data, isLoading, isError } = useServerHardware(server.uuid, isBuilt)
@@ -82,9 +84,9 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
             )
             form.reset(valuesOf(saved))
             toast.add({
-                title: 'Hardware settings saved',
+                title: t`Hardware settings saved`,
                 description: saved.hasPendingChanges
-                    ? 'The CPU type and guest agent change the next time the server starts from off.'
+                    ? t`The CPU type and guest agent change the next time the server starts from off.`
                     : undefined,
                 type: 'success',
             })
@@ -97,7 +99,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                 })
             ) {
                 toast.add({
-                    title: "Couldn't save the hardware settings",
+                    title: t`Couldn't save the hardware settings`,
                     type: 'error',
                 })
             }
@@ -108,7 +110,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
     const items = [
         ...CPU_TYPES,
         ...(cpuType && !CPU_TYPES.some(type => type.value === cpuType)
-            ? [{ value: cpuType, label: cpuType, hint: '' }]
+            ? [{ value: cpuType, label: cpuType, hint: null }]
             : []),
     ]
     const hint = items.find(item => item.value === cpuType)?.hint
@@ -116,15 +118,19 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Hardware</CardTitle>
+                <CardTitle>
+                    <Trans>Hardware</Trans>
+                </CardTitle>
             </CardHeader>
             {!isBuilt ? (
                 <CardContent className={'text-muted-foreground'}>
-                    Available once the server is built.
+                    <Trans>Available once the server is built.</Trans>
                 </CardContent>
             ) : isError ? (
                 <CardContent className={'text-muted-foreground'}>
-                    Couldn’t read the server’s settings from its node.
+                    <Trans>
+                        Couldn’t read the server’s settings from its node.
+                    </Trans>
                 </CardContent>
             ) : isLoading || !data ? (
                 <CardContent>
@@ -139,7 +145,9 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                                 name={'cpuType'}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>CPU type</FormLabel>
+                                        <FormLabel>
+                                            <Trans>CPU type</Trans>
+                                        </FormLabel>
                                         <Select
                                             items={items}
                                             value={field.value ?? null}
@@ -165,7 +173,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                                         </Select>
                                         {hint && (
                                             <FormDescription>
-                                                {hint}
+                                                {i18n._(hint)}
                                             </FormDescription>
                                         )}
                                         <FormMessage />
@@ -176,17 +184,13 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                         <CardContent variant={'flush'}>
                             <SwitchRow
                                 name={'startOnBoot'}
-                                label={'Start on boot'}
-                                description={
-                                    'Proxmox starts the server when the node boots.'
-                                }
+                                label={t`Start on boot`}
+                                description={t`Proxmox starts the server when the node boots.`}
                             />
                             <SwitchRow
                                 name={'qemuAgent'}
-                                label={'QEMU guest agent'}
-                                description={
-                                    'Lets the panel read the guest’s addresses and shut it down cleanly. The guest has to run the agent.'
-                                }
+                                label={t`QEMU guest agent`}
+                                description={t`Lets the panel read the guest’s addresses and shut it down cleanly. The guest has to run the agent.`}
                             />
                         </CardContent>
                         <CardContent
@@ -196,10 +200,12 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                         >
                             <span>
                                 {data.hasPendingChanges
-                                    ? 'Changes wait for the server to start from off.'
-                                    : 'CPU type and agent changes take effect when the server next starts from off.'}
+                                    ? t`Changes wait for the server to start from off.`
+                                    : t`CPU type and agent changes take effect when the server next starts from off.`}
                             </span>
-                            <FormButton disabled={!isDirty}>Save</FormButton>
+                            <FormButton disabled={!isDirty}>
+                                <Trans>Save</Trans>
+                            </FormButton>
                         </CardContent>
                     </form>
                 </Form>

@@ -38,10 +38,10 @@ class ServerReady extends Notification implements ShouldQueue
         return (new MailMessage)
             // Names are isolated so one with a direction override can't reverse the words
             // after it.
-            ->subject(Bidi::isolate($server->name).' is ready')
+            ->subject(__(':server is ready', ['server' => Bidi::isolate($server->name)]))
             ->view('mail.server-ready', [
                 'name' => Bidi::isolate($notifiable->name),
-                'serverName' => Bidi::isolate($server->name),
+                'server' => Bidi::isolate($server->name),
                 'hostname' => $server->hostname,
                 'ipv4' => $server->primaryIPv4Address?->ip,
                 'ipv6' => $server->primaryIPv6Address?->ip,

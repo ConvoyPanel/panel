@@ -8,6 +8,7 @@ import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -31,6 +32,7 @@ const isFinished = (backup: Backup) =>
  * hiding the item.
  */
 const useBackupActions = () => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     // The route's key, short or full, so the cache keys match the ones the
     // tab and the layout read.
@@ -47,8 +49,9 @@ const useBackupActions = () => {
     const restore = useMutation({
         mutationFn: (backup: Backup) => restoreBackup(serverUuid, backup.uuid),
         onSuccess: async (_, backup) => {
+            const name = isolate(backup.name)
             toast.add({
-                title: `Restoring from ${isolate(backup.name)}`,
+                title: t`Restoring from ${name}`,
                 type: 'success',
             })
             // The server is now restoring, which the layout shows in place of
@@ -60,7 +63,7 @@ const useBackupActions = () => {
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't restore the backup"),
+                title: getApiErrorMessage(e, t`Couldn't restore the backup`),
                 type: 'error',
             }),
     })
@@ -68,12 +71,12 @@ const useBackupActions = () => {
     const remove = useMutation({
         mutationFn: (backup: Backup) => deleteBackup(serverUuid, backup.uuid),
         onSuccess: async () => {
-            toast.add({ title: 'Backup deleted', type: 'success' })
+            toast.add({ title: t`Backup deleted`, type: 'success' })
             await refresh()
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't delete the backup"),
+                title: getApiErrorMessage(e, t`Couldn't delete the backup`),
                 type: 'error',
             }),
     })
@@ -83,7 +86,7 @@ const useBackupActions = () => {
             setBackupLock(serverUuid, backup.uuid, !backup.isLocked),
         onSuccess: async (_, backup) => {
             toast.add({
-                title: backup.isLocked ? 'Backup unlocked' : 'Backup locked',
+                title: backup.isLocked ? t`Backup unlocked` : t`Backup locked`,
                 type: 'success',
             })
             await refresh()
@@ -93,8 +96,8 @@ const useBackupActions = () => {
                 title: getApiErrorMessage(
                     e,
                     backup.isLocked
-                        ? "Couldn't unlock the backup"
-                        : "Couldn't lock the backup"
+                        ? t`Couldn't unlock the backup`
+                        : t`Couldn't lock the backup`
                 ),
                 type: 'error',
             }),
@@ -114,21 +117,23 @@ const useBackupActions = () => {
             .fetchQuery(serverQueries.state(serverUuid))
             .catch(() => undefined)
         const stopped = state?.powerState === 'stopped'
+        const serverName = isolate(server.name)
+        const backupName = isolate(backup.name)
+        const createdAt = format(backup.createdAt, 'PPp')
 
         const confirmed = await confirm(
             stopped
                 ? {
-                      title: `Restore ${isolate(server.name)} from ${isolate(backup.name)}?`,
-                      description: `Restoring replaces everything on the server's disks with this backup from ${format(backup.createdAt, 'PPp')}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
-                      confirmText: 'Restore',
+                      title: t`Restore ${serverName} from ${backupName}?`,
+                      description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
+                      confirmText: t`Restore`,
                       confirmButton: { variant: 'destructive' },
                   }
                 : {
-                      title: `Shut down ${isolate(server.name)} first`,
-                      description:
-                          'A backup can only be restored while the server is stopped.',
-                      confirmText: 'Restore',
-                      cancelText: 'Close',
+                      title: t`Shut down ${serverName} first`,
+                      description: t`A backup can only be restored while the server is stopped.`,
+                      confirmText: t`Restore`,
+                      cancelText: t`Close`,
                       confirmButton: { variant: 'destructive', disabled: true },
                       placement: 'center',
                   }
@@ -139,23 +144,22 @@ const useBackupActions = () => {
 
     const confirmDelete = async (backup: Backup) => {
         const locked = backup.isLocked && isFinished(backup)
+        const name = isolate(backup.name)
 
         const confirmed = await confirm(
             locked
                 ? {
-                      title: `${isolate(backup.name)} is locked`,
-                      description:
-                          "A locked backup can't be deleted. Unlock it first.",
-                      confirmText: 'Delete',
-                      cancelText: 'Close',
+                      title: t`${name} is locked`,
+                      description: t`A locked backup can't be deleted. Unlock it first.`,
+                      confirmText: t`Delete`,
+                      cancelText: t`Close`,
                       confirmButton: { variant: 'destructive', disabled: true },
                       placement: 'center',
                   }
                 : {
-                      title: `Delete ${isolate(backup.name)}?`,
-                      description:
-                          "Deleting this backup removes its file from the backup storage. This can't be undone.",
-                      confirmText: 'Delete',
+                      title: t`Delete ${name}?`,
+                      description: t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
+                      confirmText: t`Delete`,
                       confirmButton: { variant: 'destructive' },
                   }
         )
@@ -172,7 +176,7 @@ const useBackupActions = () => {
                     disabled={!isFinished(backup) || restore.isPending}
                     onClick={() => confirmRestore(backup)}
                 >
-                    Restore
+                    <Trans>Restore</Trans>
                 </DropdownMenuItem>
             )}
             {canDelete && backup.errorCode === null && (
@@ -180,7 +184,11 @@ const useBackupActions = () => {
                     disabled={lock.isPending}
                     onClick={() => lock.mutate(backup)}
                 >
-                    {backup.isLocked ? 'Unlock' : 'Lock'}
+                    {backup.isLocked ? (
+                        <Trans>Unlock</Trans>
+                    ) : (
+                        <Trans>Lock</Trans>
+                    )}
                 </DropdownMenuItem>
             )}
             {canDelete && (
@@ -194,7 +202,7 @@ const useBackupActions = () => {
                     }
                     onClick={() => confirmDelete(backup)}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </DropdownMenuItem>
             )}
         </>

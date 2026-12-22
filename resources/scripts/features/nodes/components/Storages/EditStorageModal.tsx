@@ -10,6 +10,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -39,6 +40,7 @@ import { toast } from '@/components/ui/Toast'
  * Convoy offering a storage for a job PVE would then refuse.
  */
 const EditStorageModal = () => {
+    const { t } = useLingui()
     const { nodeId } = StorageRoute.useParams()
     const mutate = useQueryMutator<NodeStorage[]>(
         storageQueries.all(Number(nodeId))
@@ -116,11 +118,11 @@ const EditStorageModal = () => {
 
             close()
 
-            toast.add({ title: 'Storage updated', type: 'success' })
+            toast.add({ title: t`Storage updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t save the storage.',
+                    title: t`Couldn’t save the storage.`,
                     type: 'error',
                 })
             }
@@ -131,7 +133,9 @@ const EditStorageModal = () => {
         <ResponsiveDialog open={open} onOpenChange={open => !open && close()}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Edit storage</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Edit storage</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as any)}>
@@ -139,22 +143,22 @@ const EditStorageModal = () => {
                             <FieldGroup>
                                 <InputForm
                                     name={'displayName'}
-                                    label={'Display name'}
+                                    label={t`Display name`}
                                     placeholder={storage?.name}
                                 />
                                 <InputForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                                 <div className={'grid grid-cols-2 gap-3'}>
                                     <InputForm
                                         name={'name'}
-                                        label={'Proxmox ID'}
+                                        label={t`Proxmox ID`}
                                         autoComplete={'off'}
                                     />
                                     <InputForm
                                         name={'size'}
-                                        label={'Size'}
+                                        label={t`Size`}
                                         type={'number'}
                                         suffix={'MiB'}
                                     />
@@ -162,29 +166,25 @@ const EditStorageModal = () => {
                                 <CardContent variant={'flush'}>
                                     <LimitField
                                         name={'reservedBytes'}
-                                        label={'Reserved headroom'}
+                                        label={t`Reserved headroom`}
                                         suffix={'MiB'}
-                                        offLabel={'None'}
+                                        offLabel={t`None`}
                                         offValue={null}
                                         min={0}
                                     />
                                     <LimitField
                                         name={'overallocate'}
-                                        label={'Overallocation'}
-                                        description={
-                                            'How far the disk handed out may exceed the storage’s size. For thin storage, where free space doesn’t show what servers were promised.'
-                                        }
+                                        label={t`Overallocation`}
+                                        description={t`How far the disk handed out may exceed the storage’s size. For thin storage, where free space doesn’t show what servers were promised.`}
                                         suffix={'%'}
-                                        offLabel={'No limit'}
+                                        offLabel={t`No limit`}
                                         offValue={null}
                                         min={0}
                                     />
                                     <SwitchRow
                                         name={'isPlacementTarget'}
-                                        label={'Automatic placement'}
-                                        description={
-                                            'Off, the panel doesn’t pick this storage for a new server. It can still be chosen by hand.'
-                                        }
+                                        label={t`Automatic placement`}
+                                        description={t`Off, the panel doesn’t pick this storage for a new server. It can still be chosen by hand.`}
                                     />
                                 </CardContent>
                             </FieldGroup>
@@ -193,11 +193,13 @@ const EditStorageModal = () => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

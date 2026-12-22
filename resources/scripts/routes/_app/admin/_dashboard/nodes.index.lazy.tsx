@@ -7,6 +7,8 @@ import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Node } from '@/types/node.ts'
+import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -55,14 +57,19 @@ const formatMemory = (value: number) => {
  * the figures say by how much.
  */
 const MemoryAllocation = ({ node }: { node: Node }) => {
+    const { t } = useLingui()
     const percent =
         node.memory > 0 ? (node.memoryAllocated / node.memory) * 100 : 0
+    const name = isolate(node.displayName)
+    const rounded = Math.round(percent)
+    const allocated = formatMemory(node.memoryAllocated)
+    const total = formatMemory(node.memory)
 
     return (
         <span className='flex items-center gap-2.5'>
             <LinearProgressBar
                 value={Math.min(percent, 100)}
-                aria-label={`Memory allocated on ${node.displayName}: ${Math.round(percent)}%`}
+                aria-label={t`Memory allocated on ${name}: ${rounded}%`}
                 className='w-16 shrink-0'
                 // Red once it runs hot, at the dashboard meters' 90%.
                 indicatorClassName={
@@ -70,10 +77,10 @@ const MemoryAllocation = ({ node }: { node: Node }) => {
                 }
             />
             <span className='text-hint text-muted-foreground whitespace-nowrap tabular-nums'>
-                <span className='text-foreground'>
-                    {formatMemory(node.memoryAllocated)}
-                </span>{' '}
-                of {formatMemory(node.memory)}
+                <Trans>
+                    <span className='text-foreground'>{allocated}</span> of{' '}
+                    {total}
+                </Trans>
             </span>
         </span>
     )
@@ -96,7 +103,9 @@ const NodeName = ({ node }: { node: Node }) => (
                 <Tooltip>
                     <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
                         <IconAlertTriangle className='size-3.5' />
-                        <span className='sr-only'>Flagged</span>
+                        <span className='sr-only'>
+                            <Trans>Flagged</Trans>
+                        </span>
                     </TooltipTrigger>
                     <TooltipContent className='max-w-72'>
                         {describeClusterFlag(
@@ -111,6 +120,7 @@ const NodeName = ({ node }: { node: Node }) => (
 )
 
 const NodesIndex = () => {
+    const { t } = useLingui()
     const { copy } = useClipboard()
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
@@ -120,7 +130,7 @@ const NodesIndex = () => {
 
     const tagFilter: DataTableFilterField<Node> = {
         id: 'tags',
-        label: 'Tags',
+        label: t`Tags`,
         options: (tags ?? []).map(tag => ({ label: tag, value: tag })),
     }
 
@@ -131,25 +141,25 @@ const NodesIndex = () => {
                     to='/admin/nodes/$nodeId/settings'
                     params={{ nodeId: String(node.id) }}
                 >
-                    Settings
+                    <Trans>Settings</Trans>
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => copy(node.id.toString())}>
-                Copy ID
+                <Trans>Copy ID</Trans>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant={'destructive'}
                 onClick={() => confirmAndDelete(node)}
             >
-                Delete
+                <Trans>Delete</Trans>
             </DropdownMenuItem>
         </>
     )
 
     const columns: ColumnDef<Node>[] = [
         {
-            header: 'Name',
+            header: () => <Trans>Name</Trans>,
             accessorKey: 'displayName',
             enableHiding: false,
             meta: {
@@ -171,7 +181,7 @@ const NodesIndex = () => {
         },
         {
             id: 'tags',
-            header: 'Tags',
+            header: () => <Trans>Tags</Trans>,
             accessorKey: 'tags',
             meta: {
                 skeletonWidth: '4rem',
@@ -179,7 +189,7 @@ const NodesIndex = () => {
             cell: ({ row }) => <NodeTags tags={row.original.tags} />,
         },
         {
-            header: 'Status',
+            header: () => <Trans>Status</Trans>,
             accessorKey: 'status',
             // The board's 130px column plus the cell's 16px of padding.
             size: 146,
@@ -195,7 +205,7 @@ const NodesIndex = () => {
             ),
         },
         {
-            header: 'Memory',
+            header: () => <Trans>Memory</Trans>,
             accessorKey: 'memory',
             meta: {
                 skeletonWidth: '6rem',
@@ -211,7 +221,7 @@ const NodesIndex = () => {
     const addNode = (
         <Link className={buttonVariants()} to='/admin/nodes/create'>
             <IconPlus className={'size-4'} />
-            Add node
+            <Trans>Add node</Trans>
         </Link>
     )
 
@@ -221,8 +231,8 @@ const NodesIndex = () => {
             <SimpleEmptyState
                 page
                 illustration={'node'}
-                title='No nodes'
-                description='Add a Proxmox host to run servers on.'
+                title={t`No nodes`}
+                description={t`Add a Proxmox host to run servers on.`}
                 action={addNode}
             />
         )
@@ -230,11 +240,13 @@ const NodesIndex = () => {
 
     return (
         <>
-            <Heading>Nodes</Heading>
+            <Heading>
+                <Trans>Nodes</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder='Search nodes'
+                searchPlaceholder={t`Search nodes`}
                 toolbar
                 data={data}
                 columns={columns}

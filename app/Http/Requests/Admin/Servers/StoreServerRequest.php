@@ -74,8 +74,8 @@ class StoreServerRequest extends BaseApiRequest
                 function (string $attribute, mixed $value, $fail) {
                     if ($this->placementFailed) {
                         $fail($value === []
-                            ? 'No node has room for this server.'
-                            : 'No node with these tags has room for this server.');
+                            ? __('No node has room for this server.')
+                            : __('No node with these tags has room for this server.'));
                     }
                 },
             ],
@@ -145,24 +145,24 @@ class StoreServerRequest extends BaseApiRequest
                     $address = Address::with('addressBlock')->find($value);
 
                     if (! $address) {
-                        $fail("The address with ID {$value} could not be found.");
+                        $fail(__('The address with ID :value could not be found.', ['value' => $value]));
 
                         return;
                     }
 
                     if ($address->server_id) {
-                        $fail("The address with ID {$value} is already allocated to another server.");
+                        $fail(__('The address with ID :value is already allocated to another server.', ['value' => $value]));
                     } elseif ($address->state !== AddressState::Available) {
                         // Assigning skips anything that isn't free, so the
                         // server would be created without it.
-                        $fail("{$address->ip} is reserved.");
+                        $fail(__(':ip is reserved.', ['ip' => $address->ip]));
                     }
 
                     $networkInterfaceId = (int) $this->input('limits.network_interface_id');
                     $vlanTag = $this->input('limits.vlan_tag');
 
                     if (! $reachability->isReachableVia($address, $networkInterfaceId, $vlanTag === null ? null : (int) $vlanTag)) {
-                        $fail("{$address->ip} isn't in a pool on the selected network interface and VLAN.");
+                        $fail(__(":ip isn't in a pool on the selected network interface and VLAN.", ['ip' => $address->ip]));
                     }
                 },
             ],
@@ -206,7 +206,7 @@ class StoreServerRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'provisioner_fields.*.regex' => 'The :attribute field cannot contain line breaks.',
+            'provisioner_fields.*.regex' => __('The :attribute field cannot contain line breaks.'),
         ];
     }
 

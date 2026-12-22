@@ -7,6 +7,7 @@ import {
 import TelemetryReportDialog from '@/features/settings/components/TelemetryReportDialog.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -28,6 +29,7 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const TelemetrySettingsPage = () => {
+    const { t } = useLingui()
     const { data: settings, isLoading } = useTelemetrySettings()
     const mutateSettings = useQueryMutator(telemetrySettingsQuery().queryKey)
     const [reportOpen, setReportOpen] = useState(false)
@@ -47,7 +49,7 @@ const TelemetrySettingsPage = () => {
         mutationFn: updateTelemetrySettings,
         onSuccess: async updated => {
             await mutateSettings(() => updated)
-            toast.add({ title: 'Telemetry settings updated', type: 'success' })
+            toast.add({ title: t`Telemetry settings updated`, type: 'success' })
         },
     })
 
@@ -57,7 +59,7 @@ const TelemetrySettingsPage = () => {
         } catch {
             // Switches don't show a field error, so this toast is the only message.
             toast.add({
-                title: "Couldn't update telemetry settings",
+                title: t`Couldn't update telemetry settings`,
                 type: 'error',
             })
         }
@@ -67,7 +69,9 @@ const TelemetrySettingsPage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Telemetry</Heading>
+            <Heading>
+                <Trans>Telemetry</Trans>
+            </Heading>
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-40'} />
             ) : (
@@ -78,16 +82,18 @@ const TelemetrySettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>Usage report</CardTitle>
+                                <CardTitle>
+                                    <Trans>Usage report</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'enabled'}
-                                    label={'Send a daily report'}
+                                    label={t`Send a daily report`}
                                     description={
                                         disabledBy
-                                            ? `Turned off by ${disabledBy}.`
-                                            : 'Counts of accounts, nodes, servers and page views, which features are on, and version numbers. No names, addresses or license key. Turning it off deletes the reports already sent.'
+                                            ? t`Turned off by ${disabledBy}.`
+                                            : t`Counts of accounts, nodes, servers and page views, which features are on, and version numbers. No names, addresses or license key. Turning it off deletes the reports already sent.`
                                     }
                                     disabled={disabledBy !== null}
                                 />
@@ -98,14 +104,14 @@ const TelemetrySettingsPage = () => {
                                     variant={'outline'}
                                     onClick={() => setReportOpen(true)}
                                 >
-                                    View report
+                                    <Trans>View report</Trans>
                                 </Button>
                             </CardFooter>
                         </Card>
 
                         <div className={'flex justify-end'}>
                             <FormButton disabled={disabledBy !== null}>
-                                Save changes
+                                <Trans>Save changes</Trans>
                             </FormButton>
                         </div>
                     </form>

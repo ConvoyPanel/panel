@@ -14,6 +14,7 @@ import {
     useServerState,
 } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server'
+import { t } from '@lingui/core/macro'
 import { format } from 'date-fns'
 
 /**
@@ -56,7 +57,7 @@ const Usage = ({ server }: { server: Server | undefined }) => {
 
 /** "3 of 5", or the count alone when there is no cap. */
 export const backupCount = (count: number, limit: number) =>
-    limit === -1 ? String(count) : `${count} of ${limit}`
+    limit === -1 ? String(count) : t`${count} of ${limit}`
 
 /*
  * The allocations, then the image, backups and creation date. When this tray
@@ -67,28 +68,36 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
     const quota = useBackupQuota()
 
     const rows: Specification[] | undefined = server && [
-        { label: 'CPU', value: `${server.cpu} vCPU` },
-        { label: 'Memory', value: formatBytes(server.memory) },
-        { label: 'Disk', value: formatBytes(server.disk) },
+        { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
+        { id: 'memory', label: t`Memory`, value: formatBytes(server.memory) },
+        { id: 'disk', label: t`Disk`, value: formatBytes(server.disk) },
         {
-            label: 'Bandwidth',
+            id: 'bandwidth',
+            label: t`Bandwidth`,
             value:
                 server.bandwidth.limit === -1
-                    ? 'Unmetered'
+                    ? t`Unmetered`
                     : formatBytes(server.bandwidth.limit),
         },
         // Set at creation and on every rebuild, so it is already the new
         // image while a reinstall runs.
-        ...(server.image ? [{ label: 'Image', value: server.image.name }] : []),
+        ...(server.image
+            ? [{ id: 'image', label: t`Image`, value: server.image.name }]
+            : []),
         ...(quota && !quota.isUnavailable
             ? [
                   {
-                      label: 'Backups',
+                      id: 'backups',
+                      label: t`Backups`,
                       value: backupCount(quota.count, quota.countLimit),
                   },
               ]
             : []),
-        { label: 'Created', value: format(server.createdAt, 'MMM d, yyyy') },
+        {
+            id: 'created',
+            label: t`Created`,
+            value: format(server.createdAt, 'PP'),
+        },
     ]
 
     return <SpecificationsCard rows={rows} />

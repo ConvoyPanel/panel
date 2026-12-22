@@ -1,5 +1,6 @@
 import { nodeQueries, useEnableClusterFirewall } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -32,6 +33,7 @@ const POLL_MS = 3000
  * admin approves what that changes.
  */
 const FirewallNotice = ({ node }: { node: Node }) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const enable = useEnableClusterFirewall()
     const enabling = node.clusterFirewallEnablingAt !== null
@@ -56,14 +58,14 @@ const FirewallNotice = ({ node }: { node: Node }) => {
     }
 
     const clusterId = node.clusterId
-    const scope = node.clusterName
-        ? `every node in ${node.clusterName}`
-        : 'this node'
+    const clusterName = node.clusterName
 
     if (enabling) {
         return (
             <Alert variant={'info'}>
-                <AlertTitle>Turning on the firewall</AlertTitle>
+                <AlertTitle>
+                    <Trans>Turning on the firewall</Trans>
+                </AlertTitle>
             </Alert>
         )
     }
@@ -75,12 +77,12 @@ const FirewallNotice = ({ node }: { node: Node }) => {
             >
                 <AlertTitle>
                     {node.clusterFirewallError
-                        ? "Couldn't turn on the firewall"
-                        : 'Firewall not enforced'}
+                        ? t`Couldn't turn on the firewall`
+                        : t`Firewall not enforced`}
                 </AlertTitle>
                 <AlertDescription>
                     {node.clusterFirewallError ??
-                        "Server firewall rules and address filtering don't apply until the Proxmox firewall is on."}
+                        t`Server firewall rules and address filtering don't apply until the Proxmox firewall is on.`}
                 </AlertDescription>
                 <AlertAction>
                     <Button
@@ -88,7 +90,7 @@ const FirewallNotice = ({ node }: { node: Node }) => {
                         size={'sm'}
                         onClick={() => setOpen(true)}
                     >
-                        Review
+                        <Trans>Review</Trans>
                     </Button>
                 </AlertAction>
             </Alert>
@@ -97,10 +99,16 @@ const FirewallNotice = ({ node }: { node: Node }) => {
                 <ResponsiveDialogContent>
                     <ResponsiveDialogHeader>
                         <ResponsiveDialogTitle>
-                            Turn on the Proxmox firewall?
+                            <Trans>Turn on the Proxmox firewall?</Trans>
                         </ResponsiveDialogTitle>
                         <ResponsiveDialogDescription>
-                            This changes {scope}.
+                            {clusterName ? (
+                                <Trans>
+                                    This changes every node in {clusterName}.
+                                </Trans>
+                            ) : (
+                                <Trans>This changes this node.</Trans>
+                            )}
                         </ResponsiveDialogDescription>
                     </ResponsiveDialogHeader>
                     <ResponsiveDialogBody>
@@ -110,19 +118,26 @@ const FirewallNotice = ({ node }: { node: Node }) => {
                             }
                         >
                             <li>
-                                Servers with no firewall policy get Accept, the
-                                policy their firewall page shows. Proxmox would
-                                otherwise drop their inbound traffic.
+                                <Trans>
+                                    Servers with no firewall policy get Accept,
+                                    the policy their firewall page shows.
+                                    Proxmox would otherwise drop their inbound
+                                    traffic.
+                                </Trans>
                             </li>
                             <li>
-                                Host firewalls nobody has configured are set
-                                off, so SSH, the Proxmox web interface and
-                                Anchor stay reachable.
+                                <Trans>
+                                    Host firewalls nobody has configured are set
+                                    off, so SSH, the Proxmox web interface and
+                                    Anchor stay reachable.
+                                </Trans>
                             </li>
                             <li>
-                                The datacenter firewall is turned on. Server
-                                rules, policies and address filtering then
-                                apply.
+                                <Trans>
+                                    The datacenter firewall is turned on. Server
+                                    rules, policies and address filtering then
+                                    apply.
+                                </Trans>
                             </li>
                         </ol>
                     </ResponsiveDialogBody>
@@ -130,7 +145,7 @@ const FirewallNotice = ({ node }: { node: Node }) => {
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
@@ -141,13 +156,13 @@ const FirewallNotice = ({ node }: { node: Node }) => {
                                     onSuccess: () => setOpen(false),
                                     onError: () =>
                                         toast.add({
-                                            title: "Couldn't turn on the firewall",
+                                            title: t`Couldn't turn on the firewall`,
                                             type: 'error',
                                         }),
                                 })
                             }
                         >
-                            Turn on
+                            <Trans>Turn on</Trans>
                         </Button>
                     </ResponsiveDialogFooter>
                 </ResponsiveDialogContent>

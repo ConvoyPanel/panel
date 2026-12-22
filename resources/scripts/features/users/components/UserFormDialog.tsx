@@ -20,7 +20,8 @@ import {
 import type { AdminUser } from '@/types/admin/user.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useLingui } from '@lingui/react/macro'
+import { i18n } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -48,18 +49,20 @@ interface RoleGrant {
     role: AdminRole
 }
 
-const describeRole = (role: AdminRole) =>
-    role.isSuperadmin ? (
-        'Superadmin includes every admin permission.'
-    ) : (
-        <>
-            <bdi>{role.name}</bdi> includes:{' '}
-            {role.permissions
-                .map(permission => adminPermissionLabels[permission])
-                .join(', ')}
-            .
-        </>
+const describeRole = ({ name, isSuperadmin, permissions }: AdminRole) => {
+    if (isSuperadmin)
+        return <Trans>Superadmin includes every admin permission.</Trans>
+
+    const permissionList = permissions
+        .map(permission => i18n._(adminPermissionLabels[permission]))
+        .join(', ')
+
+    return (
+        <Trans>
+            <bdi>{name}</bdi> includes: {permissionList}.
+        </Trans>
     )
+}
 
 interface Props {
     /** The account being edited, `'new'` for the create flow, `null` when closed. */
@@ -78,6 +81,7 @@ interface Props {
 const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
     const { t } = useLingui()
     const current = user === 'new' ? null : user
+    const currentName = current?.name
     const { data: roles } = useAdminRoles()
     const { data: me } = useCurrentUser()
 
@@ -104,7 +108,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
     // Only the roles the server lets this admin hand out (App\Policies\UserPolicy), plus the
     // one the account already holds, so the select can still show it.
     const roleItems = [
-        { value: '', label: 'No admin access' },
+        { value: '', label: t`No admin access` },
         ...(roles ?? [])
             .filter(
                 role =>
@@ -168,13 +172,13 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
             }
 
             toast.add({
-                title: `User ${current ? 'updated' : 'created'}`,
+                title: current ? t`User updated` : t`User created`,
                 type: 'success',
             })
             close()
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
-                toast.add({ title: "Couldn't save the user", type: 'error' })
+                toast.add({ title: t`Couldn't save the user`, type: 'error' })
             }
         }
     }
@@ -191,7 +195,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
         return (
             <InviteLinkDialog
                 invite={invite}
-                title={'Account created'}
+                title={t`Account created`}
                 onClose={dismiss}
             />
         )
@@ -206,11 +210,11 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {current ? (
-                            <>
-                                Edit <bdi>{current.name}</bdi>
-                            </>
+                            <Trans>
+                                Edit <bdi>{currentName}</bdi>
+                            </Trans>
                         ) : (
-                            'Add user'
+                            <Trans>Add user</Trans>
                         )}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
@@ -226,28 +230,28 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                                 every visit to this dialog. */}
                             {current === null && (
                                 <MailNotConfiguredAlert>
-                                    Nothing will be emailed to this account.
+                                    {t`Nothing will be emailed to this account.`}
                                 </MailNotConfiguredAlert>
                             )}
                             <InputForm
                                 name={'name'}
-                                label={'Name'}
+                                label={t`Name`}
                                 autoComplete={'off'}
                             />
                             <InputForm
                                 name={'email'}
-                                label={'Email'}
+                                label={t`Email`}
                                 type={'email'}
                                 autoComplete={'off'}
                             />
                             <InputForm
                                 name={'externalId'}
-                                label={'External ID'}
+                                label={t`External ID`}
                                 autoComplete={'off'}
                             />
                             <InputForm
                                 name={'password'}
-                                label={'Password'}
+                                label={t`Password`}
                                 type={'password'}
                                 autoComplete={'new-password'}
                                 description={
@@ -269,37 +273,37 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                             )}
                             <SelectForm
                                 name={'adminRoleId'}
-                                label={'Admin role'}
+                                label={t`Admin role`}
                                 items={roleItems}
                                 disabled={cannotChangeOwnRole || isGuest}
                                 description={
                                     isGuest
-                                        ? "A guest account can't administer the panel."
+                                        ? t`A guest account can't administer the panel.`
                                         : undefined
                                 }
                             />
                             {current !== null && (
                                 <SelectForm
                                     name={'type'}
-                                    label={'Account'}
+                                    label={t`Account`}
                                     items={[
                                         {
                                             value: 'standard',
-                                            label: 'Customer',
+                                            label: t`Customer`,
                                         },
-                                        { value: 'guest', label: 'Guest' },
+                                        { value: 'guest', label: t`Guest` },
                                     ]}
-                                    description={
-                                        "A guest only reaches servers shared with it and can't own one."
-                                    }
+                                    description={t`A guest only reaches servers shared with it and can't own one.`}
                                 />
                             )}
                             {cannotChangeOwnRole && (
                                 <Alert variant={'warning'}>
                                     <AlertDescription>
-                                        You can't change the role of the account
-                                        you're signed in as. Another
-                                        administrator can do it for you.
+                                        <Trans>
+                                            You can't change the role of the
+                                            account you're signed in as. Another
+                                            administrator can do it for you.
+                                        </Trans>
                                     </AlertDescription>
                                 </Alert>
                             )}
@@ -308,12 +312,12 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {current ? 'Save' : 'Add user'}
+                                {current ? t`Save` : t`Add user`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
@@ -325,14 +329,17 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                 <ConfirmWithAuthDialog
                     subject={grant}
                     onClose={() => setGrant(null)}
-                    title={({ data, role }) => (
-                        <>
-                            Assign <bdi>{role.name}</bdi> to{' '}
-                            <bdi>{data.name}</bdi>?
-                        </>
+                    title={({
+                        data: { name: userName },
+                        role: { name: roleName },
+                    }) => (
+                        <Trans>
+                            Assign <bdi>{roleName}</bdi> to{' '}
+                            <bdi>{userName}</bdi>?
+                        </Trans>
                     )}
                     description={({ role }) => describeRole(role)}
-                    confirmText={'Assign role'}
+                    confirmText={t`Assign role`}
                     onConfirm={({ data }) => persist(data)}
                 />
             </ResponsiveDialogContent>

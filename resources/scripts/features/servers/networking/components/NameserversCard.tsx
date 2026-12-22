@@ -97,38 +97,46 @@ const NameserversCard = ({ uuid }: Props) => {
                     <Skeleton className={'h-24 w-full'} />
                 ) : (
                     <>
-                        {values.map((value, index) => (
-                            <div
-                                key={index}
-                                className={'flex items-center gap-2'}
-                            >
-                                <Input
-                                    value={value}
-                                    placeholder={'1.1.1.1'}
-                                    className={'font-mono'}
-                                    onChange={e =>
-                                        setValues(prev =>
-                                            prev.map((v, i) =>
-                                                i === index ? e.target.value : v
-                                            )
-                                        )
-                                    }
-                                />
-                                <Button
-                                    variant={'ghost'}
-                                    size={'icon'}
-                                    aria-label={t`Remove nameserver ${index + 1}`}
-                                    className={'shrink-0'}
-                                    onClick={() =>
-                                        setValues(prev =>
-                                            prev.filter((_, i) => i !== index)
-                                        )
-                                    }
+                        {values.map((value, index) => {
+                            const number = index + 1
+
+                            return (
+                                <div
+                                    key={index}
+                                    className={'flex items-center gap-2'}
                                 >
-                                    <IconTrash className={'h-4 w-4'} />
-                                </Button>
-                            </div>
-                        ))}
+                                    <Input
+                                        value={value}
+                                        placeholder={'1.1.1.1'}
+                                        className={'font-mono'}
+                                        onChange={e =>
+                                            setValues(prev =>
+                                                prev.map((v, i) =>
+                                                    i === index
+                                                        ? e.target.value
+                                                        : v
+                                                )
+                                            )
+                                        }
+                                    />
+                                    <Button
+                                        variant={'ghost'}
+                                        size={'icon'}
+                                        aria-label={t`Remove nameserver ${number}`}
+                                        className={'shrink-0'}
+                                        onClick={() =>
+                                            setValues(prev =>
+                                                prev.filter(
+                                                    (_, i) => i !== index
+                                                )
+                                            )
+                                        }
+                                    >
+                                        <IconTrash className={'h-4 w-4'} />
+                                    </Button>
+                                </div>
+                            )
+                        })}
                         {values.length === 0 && (
                             <p className={'text-muted-foreground text-sm'}>
                                 <Trans>

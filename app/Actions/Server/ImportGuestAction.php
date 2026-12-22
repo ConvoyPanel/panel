@@ -160,13 +160,15 @@ class ImportGuestAction
 
         if ($interface === null) {
             throw ValidationException::withMessages([
-                'network_interface' => sprintf('Add %s to %s first.', $preview->bridge ?? 'the bridge', $preview->nodeName),
+                'network_interface' => $preview->bridge === null
+                    ? __('Add the bridge to :node first.', ['node' => $preview->nodeName])
+                    : __('Add :bridge to :node first.', ['bridge' => $preview->bridge, 'node' => $preview->nodeName]),
             ]);
         }
 
         if ($preview->vlanTag !== null && ! $preview->isInterfaceVlanAware) {
             throw ValidationException::withMessages([
-                'vlan_tag' => sprintf('Mark %s as VLAN-aware first, or the guest loses tag %d.', $interface->name, $preview->vlanTag),
+                'vlan_tag' => __('Mark :interface as VLAN-aware first, or the guest loses tag :vlan_tag.', ['interface' => $interface->name, 'vlan_tag' => $preview->vlanTag]),
             ]);
         }
 
@@ -190,7 +192,7 @@ class ImportGuestAction
         $errors = [];
 
         foreach ($byIp->keys()->diff($observed) as $ip) {
-            $errors['addresses'][] = sprintf('The guest doesn\'t use %s.', $ip);
+            $errors['addresses'][] = __("The guest doesn't use :ip.", ['ip' => $ip]);
         }
 
         $claims = [];
@@ -199,7 +201,7 @@ class ImportGuestAction
             $decision = $byIp->get($address->ip);
 
             if ($decision === null) {
-                $errors['addresses'][] = sprintf('Choose what happens to %s.', $address->ip);
+                $errors['addresses'][] = __('Choose what happens to :ip.', ['ip' => $address->ip]);
 
                 continue;
             }
@@ -211,7 +213,7 @@ class ImportGuestAction
             $block = $this->claimableBlock($interface, $address, $decision['address_block_id'] ?? null);
 
             if ($block === null) {
-                $errors['addresses'][] = sprintf('%s can\'t be claimed as it stands. Fix it or remove it.', $address->ip);
+                $errors['addresses'][] = __(":ip can't be claimed as it stands. Fix it or remove it.", ['ip' => $address->ip]);
 
                 continue;
             }
@@ -259,8 +261,8 @@ class ImportGuestAction
         if ($missing !== [] || $unknown !== []) {
             throw ValidationException::withMessages([
                 'remove_interfaces' => $missing !== []
-                    ? sprintf('Confirm removing %s.', implode(', ', $missing))
-                    : sprintf('The guest has no %s.', implode(', ', $unknown)),
+                    ? __('Confirm removing :missing.', ['missing' => implode(', ', $missing)])
+                    : __('The guest has no :unknown.', ['unknown' => implode(', ', $unknown)]),
             ]);
         }
     }

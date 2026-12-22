@@ -14,6 +14,7 @@ import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network
 import { NetworkInterface } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -41,6 +42,7 @@ import { toast } from '@/components/ui/Toast'
  * previously only implied, so nothing here treats it as a conflict.
  */
 const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
+    const { t } = useLingui()
     const { nodeId } = NetworkRoute.useParams()
     const mutate = useQueryMutator<NetworkInterface[]>(
         networkInterfaceQueries.all(Number(nodeId))
@@ -49,6 +51,8 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
 
     const networkInterface = data?.networkInterface
     const vlan = data?.vlan ?? null
+    const tag = vlan?.tag
+    const bridge = networkInterface?.name
     const restricted = restrictedVlanTags(
         networkInterface?.allowedVlanTags ?? null
     )
@@ -95,13 +99,13 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
 
             close()
             toast.add({
-                title: mode === 'edit' ? 'VLAN saved' : 'VLAN declared',
+                title: mode === 'edit' ? t`VLAN saved` : t`VLAN declared`,
                 type: 'success',
             })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t save the VLAN.',
+                    title: t`Couldn’t save the VLAN.`,
                     type: 'error',
                 })
             }
@@ -114,12 +118,14 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {mode === 'edit'
-                            ? `Edit VLAN ${vlan?.tag}`
-                            : `Declare a VLAN on ${networkInterface?.name}`}
+                            ? t`Edit VLAN ${tag}`
+                            : t`Declare a VLAN on ${bridge}`}
                     </ResponsiveDialogTitle>
                     {mode === 'edit' && (
                         <ResponsiveDialogDescription>
-                            Renaming a VLAN doesn’t change any server’s tag.
+                            <Trans>
+                                Renaming a VLAN doesn’t change any server’s tag.
+                            </Trans>
                         </ResponsiveDialogDescription>
                     )}
                 </ResponsiveDialogHeader>
@@ -129,25 +135,25 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                             <FieldGroup>
                                 <InputForm
                                     name={'tag'}
-                                    label={'VLAN tag'}
+                                    label={t`VLAN tag`}
                                     type={'number'}
                                     min={1}
                                     max={4094}
                                     autoComplete={'off'}
                                     description={
                                         restricted
-                                            ? `${networkInterface?.name} allows ${restricted} in Proxmox.`
+                                            ? t`${bridge} allows ${restricted} in Proxmox.`
                                             : undefined
                                     }
                                 />
                                 <InputForm
                                     name={'name'}
-                                    label={'Name'}
+                                    label={t`Name`}
                                     autoComplete={'off'}
                                 />
                                 <TextareaForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -155,14 +161,14 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
                                 {mode === 'edit'
-                                    ? 'Save changes'
-                                    : 'Declare VLAN'}
+                                    ? t`Save changes`
+                                    : t`Declare VLAN`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

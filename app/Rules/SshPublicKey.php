@@ -26,7 +26,7 @@ class SshPublicKey implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $invalid = fn () => $fail('The :attribute is not a valid SSH public key.');
+        $invalid = fn () => $fail(__('The :attribute is not a valid SSH public key.'));
 
         if (! is_string($value)) {
             $invalid();
@@ -37,7 +37,7 @@ class SshPublicKey implements ValidationRule
         // The key is written to authorized_keys and cloud-init as one line. A second one would be
         // another key, unchecked and missing from the list the owner sees.
         if (preg_match('/[\r\n\0]/', trim($value)) === 1) {
-            $fail('The :attribute must be a single key on one line.');
+            $fail(__('The :attribute must be a single key on one line.'));
 
             return;
         }

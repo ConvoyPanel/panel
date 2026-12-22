@@ -5,6 +5,7 @@ import {
 } from '@/features/servers/media/api.ts'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDisc } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -38,6 +39,7 @@ interface Props {
  * decides whether the server tries it.
  */
 const AttachedMediaCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { data: media, isLoading, isError, error, refetch } = useMedia(uuid)
 
@@ -50,11 +52,11 @@ const AttachedMediaCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: ['servers', uuid, 'storage'],
             })
-            toast.add({ title: 'ISO ejected', type: 'success' })
+            toast.add({ title: t`ISO ejected`, type: 'success' })
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't eject the ISO"),
+                title: getApiErrorMessage(e, t`Couldn't eject the ISO`),
                 type: 'error',
             }),
     })
@@ -62,7 +64,9 @@ const AttachedMediaCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Attached media</CardTitle>
+                <CardTitle>
+                    <Trans>Attached media</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'flex-1'}>
                 {isError && !media ? (
@@ -89,30 +93,31 @@ const AttachedMediaCard = ({ uuid }: Props) => {
                                     loading={isPending}
                                     onClick={() => eject(mounted.uuid)}
                                 >
-                                    Eject
+                                    <Trans>Eject</Trans>
                                 </Button>
                             </ItemActions>
                         </Item>
                         <p className={'text-muted-foreground text-xs'}>
-                            Switch the drive on above to boot from it. An
-                            attached image the boot order skips is never read.
+                            <Trans>
+                                Switch the drive on above to boot from it. An
+                                attached image the boot order skips is never
+                                read.
+                            </Trans>
                         </p>
                     </div>
                 ) : (
                     <SimpleEmptyState
                         icon={IconDisc}
                         illustration={'disc'}
-                        title={'Drive is empty'}
-                        description={
-                            'Mount an image to install an operating system or boot a rescue environment.'
-                        }
+                        title={t`Drive is empty`}
+                        description={t`Mount an image to install an operating system or boot a rescue environment.`}
                         action={
                             <Button variant={'outline'} asChild>
                                 <Link
                                     to={'/servers/$serverUuid/iso-library'}
                                     params={{ serverUuid: uuid }}
                                 >
-                                    Browse ISO library
+                                    <Trans>Browse ISO library</Trans>
                                 </Link>
                             </Button>
                         }

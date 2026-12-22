@@ -37,7 +37,7 @@ class RequestException extends \Exception
         }
 
         return new JsonResponse([
-            'message' => 'The server is busy with another task on its node, such as a backup. Try again when it finishes.',
+            'message' => __('The server is busy with another task on its node, such as a backup. Try again when it finishes.'),
             'code' => 'server_locked',
         ], JsonResponse::HTTP_CONFLICT);
     }

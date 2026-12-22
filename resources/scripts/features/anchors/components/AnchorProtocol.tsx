@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCircleCheck } from '@tabler/icons-react'
 
 import { Badge } from '@/components/ui/Badge'
@@ -43,6 +44,7 @@ const AnchorProtocol = ({
      */
     quiet?: boolean
 }) => {
+    const { t } = useLingui()
     if (quiet && anchor.compatibility !== 'incompatible') return null
 
     if (anchor.protocolMin === null || anchor.protocolMax === null) {
@@ -50,30 +52,38 @@ const AnchorProtocol = ({
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger className='text-muted-foreground cursor-help text-sm'>
-                        Not reported
+                        <Trans>Not reported</Trans>
                     </TooltipTrigger>
                     <TooltipContent className='max-w-64'>
-                        This anchor hasn&apos;t told the panel which protocol
-                        versions it speaks. It reports that on its first
-                        heartbeat after enrolling.
+                        <Trans>
+                            This anchor hasn&apos;t told the panel which
+                            protocol versions it speaks. It reports that on its
+                            first heartbeat after enrolling.
+                        </Trans>
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
         )
     }
 
+    const protocol = range(anchor)
+    const panelProtocol = anchor.panelProtocolVersion
+
     if (anchor.compatibility === 'incompatible') {
         return (
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger className='cursor-help'>
-                        <Badge variant='destructive'>Incompatible</Badge>
+                        <Badge variant='destructive'>
+                            <Trans>Incompatible</Trans>
+                        </Badge>
                     </TooltipTrigger>
                     <TooltipContent className='max-w-64'>
-                        Speaks protocol {range(anchor)}, and this panel speaks{' '}
-                        {anchor.panelProtocolVersion}. Console sessions will
-                        fail until the two overlap. Upgrade whichever side is
-                        behind.
+                        <Trans>
+                            Speaks protocol {protocol}, and this panel speaks{' '}
+                            {panelProtocol}. Console sessions will fail until
+                            the two overlap. Upgrade whichever side is behind.
+                        </Trans>
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
@@ -85,13 +95,15 @@ const AnchorProtocol = ({
             <Tooltip>
                 <TooltipTrigger
                     className='text-success flex cursor-help items-center gap-1.5 text-sm'
-                    aria-label='Compatible with this panel'
+                    aria-label={t`Compatible with this panel`}
                 >
                     <IconCircleCheck className='size-4' aria-hidden />
-                    Compatible
+                    <Trans>Compatible</Trans>
                 </TooltipTrigger>
                 <TooltipContent className='max-w-64'>
-                    Speaks protocol {range(anchor)}, which this panel supports.
+                    <Trans>
+                        Speaks protocol {protocol}, which this panel supports.
+                    </Trans>
                 </TooltipContent>
             </Tooltip>
         </TooltipProvider>

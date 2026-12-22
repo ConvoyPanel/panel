@@ -4,6 +4,7 @@ import {
     useServer,
     useServerState,
 } from '@/features/servers/detail/api.ts'
+import { Trans } from '@lingui/react/macro'
 
 import { Heading } from '@/components/ui/Typography'
 
@@ -19,7 +20,9 @@ const UsageGraphs = ({ uuid }: { uuid: string }) => {
 
     return (
         <>
-            <Heading>Graphs</Heading>
+            <Heading>
+                <Trans>Graphs</Trans>
+            </Heading>
             <UsageCard
                 uuid={uuid}
                 server={server}

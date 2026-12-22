@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t } from '../lib/blade'
+
 const change = {
   ip: '{{ $ipAddress }}',
   resetLink: '{{ $resetLink }}',
@@ -6,11 +8,11 @@ const change = {
 </script>
 
 <template>
-  <Layout title="Your password was changed" preheader="Every other signed-in device was signed out.">
+  <Layout :title="t('Your password was changed')" :preheader="t('Every other signed-in device was signed out.')">
     <CardContent>
-      <Paragraph>The password on your account was just changed, and every other signed-in device was signed out.</Paragraph>
+      <Paragraph>{{ t('The password on your account was just changed, and every other signed-in device was signed out.') }}</Paragraph>
       <Spacer class="h-2" />
-      <Paragraph>If you made this change, you can ignore this email.</Paragraph>
+      <Paragraph>{{ t('If you made this change, you can ignore this email.') }}</Paragraph>
     </CardContent>
 
     <!--
@@ -20,23 +22,22 @@ const change = {
     -->
     @if ($ipAddress)
     <CardContent variant="rows">
-      <CardDetail label="Requested from" :value="change.ip" last />
+      <CardDetail :label="t('Requested from')" :value="change.ip" last />
     </CardContent>
     @endif
 
     <CardContent>
       <Paragraph>
-        If you didn't, someone else has access to your account. Reset your password now, then
-        review your active sessions and two-factor settings.
+        {{ t("If you didn't, someone else has access to your account. Reset your password now, then review your active sessions and two-factor settings.") }}
       </Paragraph>
       @if ($resetLink)
       <Spacer class="h-4" />
-      <Action :href="change.resetLink" variant="outline">Reset password</Action>
+      <Action :href="change.resetLink" variant="outline">{{ t('Reset password') }}</Action>
       @endif
     </CardContent>
 
     <template #footer>
-      You received this because your Convoy password changed.
+      {{ t('You received this because your Convoy password changed.') }}
     </template>
   </Layout>
 </template>

@@ -6,6 +6,8 @@ import type {
     Provisioner,
     ProvisionerImage,
 } from '@/features/provisioners/types.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
@@ -41,9 +43,9 @@ interface Props {
  */
 const blockedReason = (image: ProvisionerImage): string | null => {
     if (image.attached) return null
-    if (image.ostype.startsWith('win')) return 'Windows image'
+    if (image.ostype.startsWith('win')) return t`Windows image`
     if (image.provisionerCount >= MAX_PER_IMAGE)
-        return `Runs ${MAX_PER_IMAGE} already`
+        return t`Runs ${MAX_PER_IMAGE} already`
 
     return null
 }
@@ -62,6 +64,7 @@ const firstError = (error: unknown): string | undefined => {
 /** Which images run a provisioner, picked from the provisioner's side. */
 const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
     const uuid = provisioner?.uuid ?? ''
+    const name = provisioner?.name
     const {
         data: images,
         isLoading,
@@ -82,7 +85,7 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
     const save = useMutation({
         mutationFn: () => setProvisionerImages(uuid, [...checked]),
         onSuccess: async () => {
-            toast.add({ title: 'Images updated', type: 'success' })
+            toast.add({ title: t`Images updated`, type: 'success' })
             close()
             await Promise.all([
                 queryClient.invalidateQueries({
@@ -95,7 +98,7 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
         },
         onError: error =>
             toast.add({
-                title: firstError(error) ?? 'Couldn’t update the images.',
+                title: firstError(error) ?? t`Couldn’t update the images.`,
                 type: 'error',
             }),
     })
@@ -130,11 +133,16 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
             <ResponsiveDialogContent className={'sm:max-w-lg'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Images that run <bdi>{provisioner?.name}</bdi>
+                        <Trans>
+                            Images that run <bdi>{name}</bdi>
+                        </Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        An image you add runs it after its other provisioners.
-                        Change the order in the image’s settings.
+                        <Trans>
+                            An image you add runs it after its other
+                            provisioners. Change the order in the image’s
+                            settings.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
@@ -144,7 +152,7 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
                         <Skeleton className={'h-32 rounded-[12px]'} />
                     ) : images.length === 0 ? (
                         <p className={'text-muted-foreground'}>
-                            No images yet. Add one under Images.
+                            <Trans>No images yet. Add one under Images.</Trans>
                         </p>
                     ) : (
                         groups.map(group => (
@@ -208,7 +216,7 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
@@ -217,7 +225,7 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
                         loading={save.isPending}
                         disabled={!images}
                     >
-                        Save
+                        <Trans>Save</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

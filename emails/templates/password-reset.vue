@@ -1,31 +1,31 @@
 <script setup lang="ts">
+import { t } from '../lib/blade'
+
 const reset = {
-  name: '{{ $name }}',
   link: '{{ $link }}',
-  expiry: '{{ $expiry }}',
 }
 </script>
 
 <template>
-  <Layout title="Reset your password" preheader="Someone asked to reset the password on your Convoy account.">
+  <Layout :title="t('Reset your password')" :preheader="t('Someone asked to reset the password on your Convoy account.')">
     <CardContent>
-      <Paragraph>Hello {{ reset.name }},</Paragraph>
+      <Paragraph>{{ t('Hello :name,', 'name') }}</Paragraph>
       <Spacer class="h-2" />
-      <Paragraph>Someone asked to reset the password on your Convoy account.</Paragraph>
+      <Paragraph>{{ t('Someone asked to reset the password on your Convoy account.') }}</Paragraph>
       <Spacer class="h-4" />
-      <Action :href="reset.link">Choose a new password</Action>
+      <Action :href="reset.link">{{ t('Choose a new password') }}</Action>
       <Spacer class="h-4" />
-      <Hint>This link works once and expires in {{ reset.expiry }}.</Hint>
+      <Hint>{{ t('This link works once and expires in :expiry.', 'expiry') }}</Hint>
     </CardContent>
 
     <LinkFallback :href="reset.link" />
 
     <CardFooter>
-      If you didn't ask for this, ignore it. Your password stays the same unless the link is used.
+      {{ t("If you didn't ask for this, ignore it. Your password stays the same unless the link is used.") }}
     </CardFooter>
 
     <template #footer>
-      You received this because a password reset was requested for this address on Convoy.
+      {{ t('You received this because a password reset was requested for this address on Convoy.') }}
     </template>
   </Layout>
 </template>

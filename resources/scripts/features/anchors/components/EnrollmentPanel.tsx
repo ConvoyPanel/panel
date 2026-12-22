@@ -1,6 +1,7 @@
 import CommandBlock from '@/features/anchors/components/CommandBlock.tsx'
 import type { AnchorEnrollment } from '@/features/anchors/types.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
@@ -85,6 +86,7 @@ const EnrollmentPanel = ({
     subject,
     refresh,
 }: Props) => {
+    const { t } = useLingui()
     const issue = useMutation({ mutationFn: issueToken })
     const remaining = useCountdown(issue.data?.expiresAt)
 
@@ -118,6 +120,7 @@ const EnrollmentPanel = ({
     }, [done])
 
     const command = issue.data?.command
+    const timeLeft = remaining === null ? null : format(remaining)
 
     return (
         <>
@@ -129,7 +132,7 @@ const EnrollmentPanel = ({
                         <AlertTitle className={'mb-0'}>
                             {getApiErrorMessage(
                                 issue.error,
-                                "Couldn't create an install command."
+                                t`Couldn't create an install command.`
                             )}
                         </AlertTitle>
                         <AlertAction>
@@ -138,7 +141,7 @@ const EnrollmentPanel = ({
                                 size={'sm'}
                                 onClick={() => issue.mutate()}
                             >
-                                Try again
+                                <Trans>Try again</Trans>
                             </Button>
                         </AlertAction>
                     </Alert>
@@ -147,7 +150,10 @@ const EnrollmentPanel = ({
                 {command && (
                     // A read-only value field, not an input: the text is
                     // pasted once and never typed into.
-                    <CommandBlock command={command} label={'install command'} />
+                    <CommandBlock
+                        command={command}
+                        label={t`install command`}
+                    />
                 )}
 
                 {/* The browser clicked through a certificate warning to get
@@ -155,11 +161,15 @@ const EnrollmentPanel = ({
                     else's. The panel's host can say for sure. */}
                 {command && issue.data?.checkPanelKey && (
                     <p className={'text-hint text-muted-foreground mt-2'}>
-                        This page didn’t come over a CA-verified connection.
-                        Before you run the command, check that its --panel-key
-                        matches what{' '}
-                        <code className={'font-mono'}>convoy panel-key</code>{' '}
-                        prints on the panel’s host.
+                        <Trans>
+                            This page didn’t come over a CA-verified connection.
+                            Before you run the command, check that its
+                            --panel-key matches what{' '}
+                            <code className={'font-mono'}>
+                                convoy panel-key
+                            </code>{' '}
+                            prints on the panel’s host.
+                        </Trans>
                     </p>
                 )}
             </CardContent>
@@ -169,7 +179,7 @@ const EnrollmentPanel = ({
                     {done ? (
                         <span className={'flex items-center gap-1.5'}>
                             <StatusDot tone={'success'} strong>
-                                Enrolled
+                                <Trans>Enrolled</Trans>
                             </StatusDot>
                             {version && (
                                 <span className={'tabular-nums'}>
@@ -178,18 +188,20 @@ const EnrollmentPanel = ({
                             )}
                         </span>
                     ) : remaining === null ? null : remaining > 0 ? (
-                        <span>Expires in {format(remaining)}</span>
+                        <span>
+                            <Trans>Expires in {timeLeft}</Trans>
+                        </span>
                     ) : (
                         <>
                             <span className={'text-danger-text font-medium'}>
-                                Expired
+                                <Trans>Expired</Trans>
                             </span>
                             <Button
                                 variant={'outline'}
                                 loading={issue.isPending}
                                 onClick={() => issue.mutate()}
                             >
-                                New command
+                                <Trans>New command</Trans>
                             </Button>
                         </>
                     )}

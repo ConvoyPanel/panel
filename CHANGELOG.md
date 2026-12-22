@@ -54,7 +54,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   still the only one. An account's language is saved on it and used for its emails; before sign-in the browser's
   language is used, then `APP_LOCALE`. The client API takes it as `PATCH /api/client/account/locale`. Requests with
   an API token are always answered in English. With `APP_DEBUG` on, the profile page offers a pseudo-locale that
-  marks text that isn't translated yet.
+  marks text that isn't translated yet. Error messages and emails are covered too. What queued jobs store, such as why
+  a backup failed, stays in English.
 - **Delete a node that still has servers.** For a node that is gone, such as one whose Proxmox was reinstalled, the
   delete dialog now offers to delete the node with its servers. Convoy doesn't contact the node: the servers are
   removed from Convoy as a deletion without a purge removes one, their IP addresses go back to their pools, and each
@@ -154,6 +155,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **The test email said it used saved settings.** A test uses the settings in the form, saved or not.
 - **Some form errors only read "Invalid input".** Production builds dropped the validation library's English messages,
   so a field without a message of its own, such as the email on the sign-in page, said nothing about what was wrong.
+- **Counts of one read "1 units" or "All 1 backup slots".** They now use the singular.
 - **A node that a server had migrated away from couldn't be deleted.** The finished migration still named the node,
   and the database refused to let it go. Deleting a node now drops the migration history that names it.
 - **A server couldn't be removed from Convoy while a backup was unfinished.** Deleting a server with "no purge" was

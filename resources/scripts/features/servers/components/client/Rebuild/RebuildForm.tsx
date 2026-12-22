@@ -20,7 +20,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server, ServerLifecycle } from '@/types/server'
 import { handleFormErrors } from '@/utils/http'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -55,6 +55,7 @@ const defaultValues: ReinstallServerInput = {
 }
 
 const RebuildForm = ({ server }: Props) => {
+    const { t } = useLingui()
     const navigate = useNavigate()
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.uuid).queryKey
@@ -64,7 +65,6 @@ const RebuildForm = ({ server }: Props) => {
         isError: imageGroupsFailed,
         refetch: refetchImageGroups,
     } = useImageGroups(server.uuid)
-    const diskSize = byteSize(server.disk, { units: 'iec' }).toString()
     const [isConfirming, setConfirming] = useState(false)
 
     const form = useForm<ReinstallServerInput>({
@@ -117,7 +117,7 @@ const RebuildForm = ({ server }: Props) => {
         onSuccess: () => {
             setConfirming(false)
             toast.add({
-                title: 'The installation started successfully.',
+                title: t`The installation started successfully.`,
                 type: 'success',
             })
             // The server layout swaps to <InstallingServer /> off `lifecycle`,
@@ -150,7 +150,7 @@ const RebuildForm = ({ server }: Props) => {
             if (handleFormErrors(e, form.setError, mapping)) return
 
             toast.add({
-                title: "Couldn't start the installation.",
+                title: t`Couldn't start the installation.`,
                 type: 'error',
             })
         },
@@ -183,6 +183,8 @@ const RebuildForm = ({ server }: Props) => {
         void trigger(data).catch(() => {})
     }
 
+    const diskSize = byteSize(server.disk, { units: 'iec' }).toString()
+
     // Submitting opens the confirmation rather than rebuilding, so the fields
     // are validated before anyone is asked to type a server name.
     const confirm = () => setConfirming(true)
@@ -195,7 +197,9 @@ const RebuildForm = ({ server }: Props) => {
             >
                 <Card>
                     <CardHeader>
-                        <CardTitle>Operating system</CardTitle>
+                        <CardTitle>
+                            <Trans>Operating system</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
                         <ImageGroupField
@@ -208,7 +212,9 @@ const RebuildForm = ({ server }: Props) => {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Version</CardTitle>
+                        <CardTitle>
+                            <Trans>Version</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent className={'flex flex-col gap-4'}>
                         <ImageField group={selectedGroup} />
@@ -219,7 +225,9 @@ const RebuildForm = ({ server }: Props) => {
                 {provisionerFields.length > 0 && (
                     <Card>
                         <CardHeader>
-                            <CardTitle>Setup</CardTitle>
+                            <CardTitle>
+                                <Trans>Setup</Trans>
+                            </CardTitle>
                         </CardHeader>
                         <CardContent>
                             <ProvisionerFieldInputs
@@ -231,7 +239,9 @@ const RebuildForm = ({ server }: Props) => {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Password</CardTitle>
+                        <CardTitle>
+                            <Trans>Password</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
                         <FieldGroup>
@@ -240,18 +250,14 @@ const RebuildForm = ({ server }: Props) => {
                             />
                             <InputForm
                                 name={'accountPasswordConfirmation'}
-                                label={'Confirm password'}
+                                label={t`Confirm password`}
                                 type={'password'}
                                 autoComplete={'new-password'}
                             />
                             <CheckboxForm
                                 name={'shouldStartOnCompletion'}
-                                label={
-                                    'Start the server when the install finishes'
-                                }
-                                description={
-                                    'Leave it off to attach an ISO or change settings before the first boot.'
-                                }
+                                label={t`Start the server when the install finishes`}
+                                description={t`Leave it off to attach an ISO or change settings before the first boot.`}
                             />
                         </FieldGroup>
                     </CardContent>
@@ -267,7 +273,7 @@ const RebuildForm = ({ server }: Props) => {
                             </Trans>
                         </span>
                         <FormButton variant={'destructiveOutline'}>
-                            Erase disk and install
+                            <Trans>Erase disk and install</Trans>
                         </FormButton>
                     </CardFooter>
                 </Card>

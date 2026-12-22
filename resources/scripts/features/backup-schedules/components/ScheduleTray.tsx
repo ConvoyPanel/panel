@@ -1,5 +1,7 @@
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconClock, IconLock } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -45,15 +47,20 @@ import ScheduleMark from './ScheduleMark.tsx'
 
 /** A switched-off schedule is paused; a policy the client turned off is off. */
 const nextRun = (row: ScheduleRow) => {
-    if (!row.isEnabled) return isPolicy(row) ? 'Off' : 'Paused'
+    if (!row.isEnabled) return isPolicy(row) ? t`Off` : t`Paused`
 
-    return row.nextRunAt ? formatRunTime(row.nextRunAt) : 'Not scheduled'
+    return row.nextRunAt ? formatRunTime(row.nextRunAt) : t`Not scheduled`
 }
 
-const switchLabel = (row: ScheduleRow) =>
-    isPolicy(row)
-        ? `${row.isEnabled ? 'Turn off' : 'Turn on'} ${row.name}`
-        : `${row.isEnabled ? 'Pause' : 'Resume'} ${row.name}`
+const switchLabel = (row: ScheduleRow) => {
+    const name = isolate(row.name)
+
+    if (isPolicy(row)) {
+        return row.isEnabled ? t`Turn off ${name}` : t`Turn on ${name}`
+    }
+
+    return row.isEnabled ? t`Pause ${name}` : t`Resume ${name}`
+}
 
 /** A policy the administrator locked: no switch, no menu, a lock that says so. */
 const LockMark = () => (
@@ -61,13 +68,15 @@ const LockMark = () => (
         <TooltipTrigger asChild>
             <span
                 role='img'
-                aria-label='Set by your administrator'
+                aria-label={t`Set by your administrator`}
                 className='text-faint -mr-2 ml-auto grid size-7 place-items-center'
             >
                 <IconLock className='size-[15px]' stroke={2} />
             </span>
         </TooltipTrigger>
-        <TooltipContent>Set by your administrator</TooltipContent>
+        <TooltipContent>
+            <Trans>Set by your administrator</Trans>
+        </TooltipContent>
     </Tooltip>
 )
 
@@ -103,8 +112,8 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                 title: errorMessage(
                     e,
                     isEnabled
-                        ? 'Couldn’t turn the schedule on.'
-                        : 'Couldn’t turn the schedule off.'
+                        ? t`Couldn’t turn the schedule on.`
+                        : t`Couldn’t turn the schedule off.`
                 ),
                 type: 'error',
             })
@@ -120,23 +129,23 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                 await resetPolicy(serverUuid, row.uuid)
             )
             toast.add({
-                title: 'Back on the policy’s schedule',
+                title: t`Back on the policy’s schedule`,
                 type: 'success',
             })
         } catch (e) {
             toast.add({
-                title: errorMessage(e, 'Couldn’t reset the schedule.'),
+                title: errorMessage(e, t`Couldn’t reset the schedule.`),
                 type: 'error',
             })
         }
     }
 
     const remove = async (row: ScheduleRow) => {
+        const name = isolate(row.name)
         const confirmed = await confirm({
-            title: `Delete ${isolate(row.name)}?`,
-            description:
-                'Backups it already made stay until you delete them, and still count toward the backup limit.',
-            confirmText: 'Delete schedule',
+            title: t`Delete ${name}?`,
+            description: t`Backups it already made stay until you delete them, and still count toward the backup limit.`,
+            confirmText: t`Delete schedule`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -145,10 +154,10 @@ const ScheduleTray = ({ serverUuid }: Props) => {
         try {
             await deleteSchedule(serverUuid, row.uuid)
             await refetch()
-            toast.add({ title: 'Schedule deleted', type: 'success' })
+            toast.add({ title: t`Schedule deleted`, type: 'success' })
         } catch (e) {
             toast.add({
-                title: errorMessage(e, 'Couldn’t delete the schedule.'),
+                title: errorMessage(e, t`Couldn’t delete the schedule.`),
                 type: 'error',
             })
         }
@@ -167,26 +176,34 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                     <span className='text-foreground truncate font-medium'>
                         {row.name}
                     </span>
-                    {isPolicy(row) && <Tag>Policy</Tag>}
-                    {row.isChanged && <Badge variant='warning'>Changed</Badge>}
+                    {isPolicy(row) && (
+                        <Tag>
+                            <Trans>Policy</Trans>
+                        </Tag>
+                    )}
+                    {row.isChanged && (
+                        <Badge variant='warning'>
+                            <Trans>Changed</Trans>
+                        </Badge>
+                    )}
                 </span>
             ),
         },
         {
             key: 'runs',
-            header: 'Runs',
+            header: t`Runs`,
             className: 'whitespace-nowrap tabular-nums',
             cell: describeCadence,
         },
         {
             key: 'keeps',
-            header: 'Keeps',
+            header: t`Keeps`,
             className: 'whitespace-nowrap tabular-nums',
             cell: row => describeKeep(row.keep),
         },
         {
             key: 'next',
-            header: 'Next run',
+            header: t`Next run`,
             className: 'whitespace-nowrap tabular-nums',
             cell: row => (
                 <span className={cn(!row.isEnabled && 'text-faint')}>
@@ -222,11 +239,11 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                             <DropdownMenuItem
                                 onClick={() => setTarget({ mode: 'edit', row })}
                             >
-                                Edit
+                                <Trans>Edit</Trans>
                             </DropdownMenuItem>
                             {row.isChanged && (
                                 <DropdownMenuItem onClick={() => reset(row)}>
-                                    Reset to policy
+                                    <Trans>Reset to policy</Trans>
                                 </DropdownMenuItem>
                             )}
                         </Actions>
@@ -238,14 +255,14 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                         <DropdownMenuItem
                             onClick={() => setTarget({ mode: 'edit', row })}
                         >
-                            Edit
+                            <Trans>Edit</Trans>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant='destructive'
                             onClick={() => remove(row)}
                         >
-                            Delete
+                            <Trans>Delete</Trans>
                         </DropdownMenuItem>
                     </Actions>
                 )
@@ -279,8 +296,8 @@ const ScheduleTray = ({ serverUuid }: Props) => {
         <>
             <Card>
                 <CardTable
-                    title='Schedules'
-                    caption='Backup schedules'
+                    title={t`Schedules`}
+                    caption={t`Backup schedules`}
                     rows={data.rows}
                     rowKey={row => row.uuid}
                     columns={columns}
@@ -288,24 +305,26 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                         <SimpleEmptyState
                             illustration='none'
                             icon={IconClock}
-                            title='No schedules'
+                            title={t`No schedules`}
                             description={
                                 canManage
-                                    ? 'Add one to back up this server automatically.'
+                                    ? t`Add one to back up this server automatically.`
                                     : undefined
                             }
                         />
                     }
                     footer={
                         <>
-                            <p>Times in UTC</p>
+                            <p>
+                                <Trans>Times in UTC</Trans>
+                            </p>
                             {canManage && (
                                 <Button
                                     variant='outline'
                                     size='sm'
                                     onClick={() => setTarget({ mode: 'new' })}
                                 >
-                                    New schedule
+                                    <Trans>New schedule</Trans>
                                 </Button>
                             )}
                         </>

@@ -10,6 +10,7 @@ import {
     useNodeBridges,
     useRefetchStaleInterfaces,
 } from '@/features/nodes/network-interfaces/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Card, CardContent } from '@/components/ui/Card'
@@ -42,6 +43,7 @@ const NetworkDialogs = () => (
 )
 
 const NodeNetwork = () => {
+    const { t } = useLingui()
     const {
         data: interfaces,
         isLoading,
@@ -59,8 +61,8 @@ const NodeNetwork = () => {
                 <SimpleEmptyState
                     page
                     illustration={'network'}
-                    title={'No network interfaces'}
-                    description={'Add a network interface on this node.'}
+                    title={t`No network interfaces`}
+                    description={t`Add a network interface on this node.`}
                     action={<NetworkActions />}
                 />
                 <NetworkDialogs />
@@ -70,7 +72,9 @@ const NodeNetwork = () => {
 
     return (
         <>
-            <Heading>Network</Heading>
+            <Heading>
+                <Trans>Network</Trans>
+            </Heading>
             {interfaces && <PageToolbar actions={<NetworkActions />} />}
             <NetworkDialogs />
             {isError && !interfaces ? (

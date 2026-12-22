@@ -4,6 +4,8 @@ import {
     ProgressMode,
 } from '@/features/servers/types'
 import { cn } from '@/utils'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { IconCheck, IconLoader, IconX } from '@tabler/icons-react'
 import byteSize from 'byte-size'
 import { differenceInMilliseconds, intervalToDuration } from 'date-fns'
@@ -21,35 +23,104 @@ interface DeploymentStepRowProps {
 // Whether a running step draws a determinate bar is decided by the backend
 // (step.progressMode); the map only carries the display label and, for byte
 // progress, how to format it.
-const STEP_MAPPINGS: Record<string, { label: string; isBytes?: boolean }> = {
-    'fetch-image': { label: 'Downloading image', isBytes: true },
-    'import': { label: 'Creating VM from image', isBytes: true },
-    'configure': { label: 'Configuring VM' },
+const STEP_MAPPINGS: Record<
+    string,
+    { label: MessageDescriptor; failed: MessageDescriptor; isBytes?: boolean }
+> = {
+    'fetch-image': {
+        label: msg`Downloading image`,
+        failed: msg`Downloading image failed`,
+        isBytes: true,
+    },
+    'import': {
+        label: msg`Creating VM from image`,
+        failed: msg`Creating VM from image failed`,
+        isBytes: true,
+    },
+    'configure': {
+        label: msg`Configuring VM`,
+        failed: msg`Configuring VM failed`,
+    },
     // Retired with the move to disk images, and kept because deployments that
     // ran under it are still in the database and still have to render.
-    'clone': { label: 'Cloning image', isBytes: true },
-    'update-password': { label: 'Updating password' },
-    'prepare-provisioners': { label: 'Preparing setup scripts' },
-    'update-ssh-keys': { label: 'Adding SSH keys' },
-    'delete-backups': { label: 'Deleting backups' },
-    'stop-vm': { label: 'Stopping VM' },
-    'delete-vm': { label: 'Deleting VM' },
-    'start-vm': { label: 'Starting VM' },
-    'restore-backup': { label: 'Restoring backup' },
-    'apply-settings': { label: 'Applying plan, network and firewall' },
+    'clone': {
+        label: msg`Cloning image`,
+        failed: msg`Cloning image failed`,
+        isBytes: true,
+    },
+    'update-password': {
+        label: msg`Updating password`,
+        failed: msg`Updating password failed`,
+    },
+    'prepare-provisioners': {
+        label: msg`Preparing setup scripts`,
+        failed: msg`Preparing setup scripts failed`,
+    },
+    'update-ssh-keys': {
+        label: msg`Adding SSH keys`,
+        failed: msg`Adding SSH keys failed`,
+    },
+    'delete-backups': {
+        label: msg`Deleting backups`,
+        failed: msg`Deleting backups failed`,
+    },
+    'stop-vm': { label: msg`Stopping VM`, failed: msg`Stopping VM failed` },
+    'delete-vm': { label: msg`Deleting VM`, failed: msg`Deleting VM failed` },
+    'start-vm': { label: msg`Starting VM`, failed: msg`Starting VM failed` },
+    'restore-backup': {
+        label: msg`Restoring backup`,
+        failed: msg`Restoring backup failed`,
+    },
+    'apply-settings': {
+        label: msg`Applying plan, network and firewall`,
+        failed: msg`Applying plan, network and firewall failed`,
+    },
     // A migration's, shown to admins.
-    'migrate-vm': { label: 'Migrating VM' },
-    'export-guest': { label: 'Exporting VM', isBytes: true },
-    'install-guest': { label: 'Copying VM to the new node', isBytes: true },
-    'verify-guest': { label: 'Checking the copy' },
-    'discard-artifact': { label: 'Removing the export' },
-    'destroy-source': { label: 'Deleting the old VM' },
-    'rebind-network': { label: 'Moving the network' },
+    'migrate-vm': {
+        label: msg`Migrating VM`,
+        failed: msg`Migrating VM failed`,
+    },
+    'export-guest': {
+        label: msg`Exporting VM`,
+        failed: msg`Exporting VM failed`,
+        isBytes: true,
+    },
+    'install-guest': {
+        label: msg`Copying VM to the new node`,
+        failed: msg`Copying VM to the new node failed`,
+        isBytes: true,
+    },
+    'verify-guest': {
+        label: msg`Checking the copy`,
+        failed: msg`Checking the copy failed`,
+    },
+    'discard-artifact': {
+        label: msg`Removing the export`,
+        failed: msg`Removing the export failed`,
+    },
+    'destroy-source': {
+        label: msg`Deleting the old VM`,
+        failed: msg`Deleting the old VM failed`,
+    },
+    'rebind-network': {
+        label: msg`Moving the network`,
+        failed: msg`Moving the network failed`,
+    },
 }
 
 /** The step's display name, for callers that need it outside a row. */
-export const stepLabel = (name: string): string =>
-    STEP_MAPPINGS[name]?.label ?? name
+export const stepLabel = (name: string): string => {
+    const label = STEP_MAPPINGS[name]?.label
+
+    return label ? i18n._(label) : name
+}
+
+/** "Downloading image failed". */
+export const stepFailedLabel = (name: string): string => {
+    const failed = STEP_MAPPINGS[name]?.failed
+
+    return failed ? i18n._(failed) : t`${name} failed`
+}
 
 /** Whether this step reports its progress in bytes rather than as a count. */
 export const stepIsBytes = (name: string): boolean =>
@@ -81,8 +152,6 @@ const DeploymentStepRow = ({
     isLast,
     className,
 }: DeploymentStepRowProps) => {
-    const mapping = STEP_MAPPINGS[step.name] || { label: step.name }
-
     const isPending = step.status === DeploymentStatus.Pending
     const isRunning = step.status === DeploymentStatus.Running
     const isCompleted = step.status === DeploymentStatus.Completed
@@ -107,7 +176,7 @@ const DeploymentStepRow = ({
             : 0
 
     const formatProgress = () => {
-        if (mapping.isBytes && step.progressTotal > 0) {
+        if (stepIsBytes(step.name) && step.progressTotal > 0) {
             const current = byteSize(step.progressCurrent, { units: 'iec' })
             const total = byteSize(step.progressTotal, { units: 'iec' })
             return `${current.value}${current.unit} / ${total.value}${total.unit}`
@@ -165,7 +234,7 @@ const DeploymentStepRow = ({
                     isPending && 'text-muted-foreground'
                 )}
             >
-                {mapping.label}
+                {stepLabel(step.name)}
             </span>
 
             <span

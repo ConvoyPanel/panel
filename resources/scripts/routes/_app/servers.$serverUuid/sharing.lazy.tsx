@@ -7,6 +7,9 @@ import EditSubuserDialog from '@/features/subusers/components/EditSubuserDialog.
 import ShareServerDialog from '@/features/subusers/components/ShareServerDialog.tsx'
 import { type Subuser, permissionLabels } from '@/features/subusers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { i18n } from '@lingui/core'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconUsers } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -32,16 +35,23 @@ import UserAvatar from '@/components/ui/UserAvatar.tsx'
  * and what answers "roughly how much can they do?"; the dialog is where the full list lives.
  */
 const summarize = (subuser: Subuser): string => {
-    if (subuser.permissions.length === 0) return 'No access yet'
+    if (subuser.permissions.length === 0) return t`No access yet`
 
     const [first, second, ...rest] = subuser.permissions
 
     const named = [first, second]
         .filter(Boolean)
-        .map(permission => permissionLabels[permission!])
+        .map(permission => i18n._(permissionLabels[permission!]))
         .join(', ')
 
-    return rest.length > 0 ? `${named} and ${rest.length} more` : named
+    const count = rest.length
+
+    return count > 0
+        ? plural(count, {
+              one: `${named} and # more`,
+              other: `${named} and # more`,
+          })
+        : named
 }
 
 const Sharing = () => {
@@ -54,20 +64,22 @@ const Sharing = () => {
         mutationFn: (subuser: Subuser) =>
             removeSubuser(serverUuid, subuser.uuid),
         onSuccess: async () => {
-            toast.add({ title: 'Access removed', type: 'success' })
+            toast.add({ title: t`Access removed`, type: 'success' })
             await queryClient.invalidateQueries({
                 queryKey: subuserQueries.all(serverUuid),
             })
         },
         onError: () =>
-            toast.add({ title: "Couldn't remove access", type: 'error' }),
+            toast.add({ title: t`Couldn't remove access`, type: 'error' }),
     })
 
     const confirmAndRemove = async (subuser: Subuser) => {
+        const name = isolate(subuser.name)
+        const { email } = subuser
         const confirmed = await confirm({
-            title: 'Remove access',
-            description: `${isolate(subuser.name)} (${subuser.email}) loses access to this server immediately.`,
-            confirmText: 'Remove',
+            title: t`Remove access`,
+            description: t`${name} (${email}) loses access to this server immediately.`,
+            confirmText: t`Remove`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -77,7 +89,7 @@ const Sharing = () => {
     const columns: CardTableColumn<Subuser>[] = [
         {
             key: 'name',
-            header: 'Person',
+            header: t`Person`,
             fill: true,
             cell: subuser => (
                 <div className={'flex min-w-0 items-center gap-3'}>
@@ -92,7 +104,9 @@ const Sharing = () => {
                                 {subuser.name}
                             </span>
                             {subuser.isPending && (
-                                <Badge variant={'outline'}>Invited</Badge>
+                                <Badge variant={'outline'}>
+                                    <Trans>Invited</Trans>
+                                </Badge>
                             )}
                         </div>
                         <p className={'text-muted-foreground truncate text-xs'}>
@@ -104,7 +118,7 @@ const Sharing = () => {
         },
         {
             key: 'permissions',
-            header: 'Can do',
+            header: t`Can do`,
             cell: subuser => (
                 <span className={'text-muted-foreground text-sm'}>
                     {summarize(subuser)}
@@ -117,13 +131,13 @@ const Sharing = () => {
             cell: subuser => (
                 <Actions>
                     <DropdownMenuItem onClick={() => setEditing(subuser)}>
-                        Edit access
+                        <Trans>Edit access</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndRemove(subuser)}
                     >
-                        Remove
+                        <Trans>Remove</Trans>
                     </DropdownMenuItem>
                 </Actions>
             ),
@@ -132,14 +146,16 @@ const Sharing = () => {
 
     return (
         <>
-            <Heading>Sharing</Heading>
+            <Heading>
+                <Trans>Sharing</Trans>
+            </Heading>
             <PageToolbar actions={<ShareServerDialog server={serverUuid} />} />
             {isLoading ? (
                 <Skeleton className={'h-48'} />
             ) : (
                 <Card>
                     <CardTable
-                        caption={'People this server is shared with'}
+                        caption={t`People this server is shared with`}
                         rows={subusers ?? []}
                         rowKey={subuser => subuser.uuid}
                         columns={columns}
@@ -147,8 +163,8 @@ const Sharing = () => {
                             <SimpleEmptyState
                                 icon={IconUsers}
                                 illustration={'people'}
-                                title={'Not shared'}
-                                description={'Share this server with someone.'}
+                                title={t`Not shared`}
+                                description={t`Share this server with someone.`}
                             />
                         }
                     />

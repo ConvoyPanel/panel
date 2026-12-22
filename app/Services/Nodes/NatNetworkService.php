@@ -170,18 +170,18 @@ class NatNetworkService
         $errors = [];
 
         if ($node->networkInterfaces()->where('name', $name)->exists()) {
-            $errors['name'] = 'This node already has an interface with that name.';
+            $errors['name'] = __('This node already has an interface with that name.');
         } elseif (
             in_array($name, $this->sdn->getZoneNames(), true)
             || in_array($name, $this->sdn->getVnetNames(), true)
         ) {
-            $errors['name'] = 'Proxmox already has an SDN zone or vnet with that name.';
+            $errors['name'] = __('Proxmox already has an SDN zone or vnet with that name.');
         }
 
         $bridges = $this->network->setNode($node)->getBridges();
 
         if ($bridges->contains(fn (NodeBridgeData $bridge) => $bridge->name === $name)) {
-            $errors['name'] ??= 'This node already has a bridge with that name.';
+            $errors['name'] ??= __('This node already has a bridge with that name.');
         }
 
         $clash = $bridges->first(function (NodeBridgeData $bridge) use ($subnet) {
@@ -191,7 +191,7 @@ class NatNetworkService
         });
 
         if ($clash !== null) {
-            $errors['cidr'] = "This network overlaps {$clash->name} ({$clash->cidr}).";
+            $errors['cidr'] = __('This network overlaps :clash (:cidr).', ['clash' => $clash->name, 'cidr' => $clash->cidr]);
         } else {
             $block = AddressBlock::query()
                 ->whereHas('addressBlockGroup.networkInterfaces', fn ($query) => $query->where('node_id', $node->id))
@@ -202,7 +202,7 @@ class NatNetworkService
                 ));
 
             if ($block !== null) {
-                $errors['cidr'] = "This network overlaps {$block->base_ip}/{$block->prefix_length_from}, already in a pool on this node.";
+                $errors['cidr'] = __('This network overlaps :block, already in a pool on this node.', ['block' => "{$block->base_ip}/{$block->prefix_length_from}"]);
             }
         }
 
@@ -255,7 +255,7 @@ class NatNetworkService
             Sleep::usleep(self::TASK_POLL_INTERVAL_US);
         }
 
-        throw new SdnChangeFailedException('the apply task was still running after 30 seconds.');
+        throw new SdnChangeFailedException(__('the apply task was still running after 30 seconds.'));
     }
 
     /**

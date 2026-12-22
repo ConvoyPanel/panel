@@ -8,6 +8,7 @@ import AddServerAddressesModal from '@/features/servers/addresses/components/Add
 import { useServer } from '@/features/servers/admin/api.ts'
 import { versionLabels } from '@/features/servers/networking/address-labels.ts'
 import { AddressVersion } from '@/types/address.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconNetworkOff, IconPlus } from '@tabler/icons-react'
 import { ColumnDef } from '@tanstack/react-table'
 import { AxiosError } from 'axios'
@@ -44,6 +45,7 @@ const versionOf = (address: ServerAddress) =>
     versionLabels[address.version as AddressVersion]
 
 const ServerAddressesPanel = ({ serverId }: Props) => {
+    const { t } = useLingui()
     const { data: server } = useServer(serverId)
     const {
         data: addresses,
@@ -61,37 +63,42 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
             other =>
                 other.version === address.version && other.id !== address.id
         )
+        const { ip } = address
+        const version = versionOf(address)
+        const nextPrimary = address.isPrimary ? others[0]?.ip : undefined
         const confirmed = await confirm({
-            title: `Remove ${address.ip}?`,
-            description:
-                address.isPrimary && others.length > 0
-                    ? `The server loses this address and ${others[0].ip} becomes its primary ${versionOf(address)} address. The address goes back to its pool.`
-                    : 'The server loses this address. It goes back to its pool.',
+            title: t`Remove ${ip}?`,
+            description: nextPrimary
+                ? t`The server loses this address and ${nextPrimary} becomes its primary ${version} address. The address goes back to its pool.`
+                : t`The server loses this address. It goes back to its pool.`,
         })
         if (!confirmed) return
 
         try {
             await remove.mutateAsync(address.id)
-            toast.add({ title: `Removed ${address.ip}`, type: 'success' })
+            toast.add({ title: t`Removed ${ip}`, type: 'success' })
         } catch (e) {
             toast.add({
-                title: errorMessage(e, "Couldn't remove the address"),
+                title: errorMessage(e, t`Couldn't remove the address`),
                 type: 'error',
             })
         }
     }
 
     const handleMakePrimary = async (address: ServerAddress) => {
+        const { ip } = address
+        const version = versionOf(address)
+
         try {
             await makePrimary.mutateAsync(address.id)
             toast.add({
-                title: `${address.ip} is now the primary ${versionOf(address)} address`,
-                description: 'Takes effect when the server restarts.',
+                title: t`${ip} is now the primary ${version} address`,
+                description: t`Takes effect when the server restarts.`,
                 type: 'success',
             })
         } catch (e) {
             toast.add({
-                title: errorMessage(e, "Couldn't change the primary address"),
+                title: errorMessage(e, t`Couldn't change the primary address`),
                 type: 'error',
             })
         }
@@ -103,21 +110,21 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                 <DropdownMenuItem
                     onClick={() => void handleMakePrimary(address)}
                 >
-                    Make primary
+                    <Trans>Make primary</Trans>
                 </DropdownMenuItem>
             )}
             <DropdownMenuItem
                 variant={'destructive'}
                 onClick={() => void handleRemove(address)}
             >
-                Remove
+                <Trans>Remove</Trans>
             </DropdownMenuItem>
         </>
     )
 
     const columns: ColumnDef<ServerAddress>[] = [
         {
-            header: 'Address',
+            header: t`Address`,
             accessorKey: 'ip',
             cell: ({ row }) => (
                 <span className='font-mono text-xs'>
@@ -126,12 +133,12 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
             ),
         },
         {
-            header: 'Version',
+            header: t`Version`,
             accessorKey: 'version',
             cell: ({ row }) => versionOf(row.original),
         },
         {
-            header: 'Gateway',
+            header: t`Gateway`,
             accessorKey: 'gateway',
             cell: ({ row }) => (
                 <span className='font-mono text-xs'>
@@ -151,7 +158,11 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
         {
             id: 'primary',
             cell: ({ row }) =>
-                row.original.isPrimary ? <Badge>Primary</Badge> : null,
+                row.original.isPrimary ? (
+                    <Badge>
+                        <Trans>Primary</Trans>
+                    </Badge>
+                ) : null,
         },
         {
             id: 'actions',
@@ -163,13 +174,15 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
     const addButton = (
         <Button onClick={() => setAddOpen(true)} disabled={!server}>
             <IconPlus className='size-4' />
-            Add addresses
+            <Trans>Add addresses</Trans>
         </Button>
     )
 
     return (
         <>
-            <Heading>IP addresses</Heading>
+            <Heading>
+                <Trans>IP addresses</Trans>
+            </Heading>
 
             <DataTable
                 toolbar
@@ -186,8 +199,8 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                             <SimpleEmptyState
                                 icon={IconNetworkOff}
                                 illustration={'network'}
-                                title='No IP addresses'
-                                description='Add addresses from the pools on this server’s network interface.'
+                                title={t`No IP addresses`}
+                                description={t`Add addresses from the pools on this server’s network interface.`}
                                 action={addButton}
                             />
                         </CardContent>
@@ -195,6 +208,7 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                 }
                 mobileRow={row => {
                     const address = row.original
+                    const { gateway } = address
 
                     return (
                         <Item variant='muted' size='sm'>
@@ -204,12 +218,17 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                                 </ItemTitle>
                                 <ItemDescription>
                                     {versionOf(address)}
-                                    {address.gateway
-                                        ? ` · gateway ${address.gateway}`
-                                        : ''}
+                                    {gateway && (
+                                        <>
+                                            {' · '}
+                                            <Trans>gateway {gateway}</Trans>
+                                        </>
+                                    )}
                                 </ItemDescription>
                                 {address.isPrimary && (
-                                    <Badge className='w-fit'>Primary</Badge>
+                                    <Badge className='w-fit'>
+                                        <Trans>Primary</Trans>
+                                    </Badge>
                                 )}
                             </ItemContent>
                             <ItemActions>

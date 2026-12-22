@@ -4,7 +4,7 @@ import {
 } from '@/features/servers/disks/api.ts'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -45,6 +45,8 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
     const { t } = useLingui()
     const resize = useResizeServerDisk(serverId)
 
+    const diskName = disk?.interface
+    const diskSize = byteSize(disk?.size ?? 0, { units: 'iec' }).toString()
     const currentGib = disk ? Math.ceil(disk.size / BYTES_PER_GIB) : 0
 
     const form = useForm<z.input<typeof resizeDiskSchema>>({
@@ -64,7 +66,7 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
                 diskId: disk.id,
                 size: data.size * BYTES_PER_GIB,
             })
-            toast.add({ title: 'Disk resized', type: 'success' })
+            toast.add({ title: t`Disk resized`, type: 'success' })
             onOpenChange(false)
         } catch (e) {
             const handled = handleFormErrors(e, form.setError, { size: 'size' })
@@ -81,12 +83,22 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
         <ResponsiveDialog open={disk !== null} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Resize disk</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Resize disk</Trans>
+                    </ResponsiveDialogTitle>
                     {disk && (
                         <ResponsiveDialogDescription>
-                            {disk.interface ?? 'This disk'} is currently{' '}
-                            {byteSize(disk.size, { units: 'iec' }).toString()}.
-                            Disks can only grow.
+                            {diskName ? (
+                                <Trans>
+                                    {diskName} is currently {diskSize}. Disks
+                                    can only grow.
+                                </Trans>
+                            ) : (
+                                <Trans>
+                                    This disk is currently {diskSize}. Disks can
+                                    only grow.
+                                </Trans>
+                            )}
                         </ResponsiveDialogDescription>
                     )}
                 </ResponsiveDialogHeader>
@@ -95,7 +107,7 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
                         <ResponsiveDialogBody>
                             <InputForm
                                 name={'size'}
-                                label={'New size (GiB)'}
+                                label={t`New size (GiB)`}
                                 type={'number'}
                                 min={currentGib}
                             />
@@ -104,11 +116,13 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Resize</FormButton>
+                            <FormButton>
+                                <Trans>Resize</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -1,5 +1,6 @@
 import DeliveryStatusBadge from '@/features/webhooks/components/DeliveryStatusBadge.tsx'
 import type { WebhookDelivery } from '@/features/webhooks/types.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { format } from 'date-fns'
 import { ReactNode, useState } from 'react'
 
@@ -50,9 +51,14 @@ const Code = ({ children }: { children: string }) => (
     </pre>
 )
 
-const none = <span className={'text-faint'}>None</span>
+const none = (
+    <span className={'text-faint'}>
+        <Trans>None</Trans>
+    </span>
+)
 
 const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
+    const { t } = useLingui()
     // Held past close so the contents stay put through the exit animation.
     const [shown, setShown] = useState(delivery)
     if (delivery !== null && delivery !== shown) setShown(delivery)
@@ -76,19 +82,19 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                                     'flex flex-col [&>*+*]:shadow-[inset_0_1px_0_var(--hairline)]'
                                 }
                             >
-                                <Row label={'Status'}>
+                                <Row label={t`Status`}>
                                     <DeliveryStatusBadge
                                         status={shown.status}
                                     />
                                 </Row>
-                                <Row label={'Response'}>
+                                <Row label={t`Response`}>
                                     {shown.responseStatus ?? none}
                                 </Row>
-                                <Row label={'Attempts'}>{shown.attempts}</Row>
-                                <Row label={'Created'}>
+                                <Row label={t`Attempts`}>{shown.attempts}</Row>
+                                <Row label={t`Created`}>
                                     {format(new Date(shown.createdAt), 'PPpp')}
                                 </Row>
-                                <Row label={'Delivered'}>
+                                <Row label={t`Delivered`}>
                                     {shown.deliveredAt
                                         ? format(
                                               new Date(shown.deliveredAt),
@@ -98,18 +104,18 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                                 </Row>
                             </dl>
                             {shown.error && (
-                                <Block label={'Error'}>
+                                <Block label={t`Error`}>
                                     <p className={'text-danger-text'}>
                                         {shown.error}
                                     </p>
                                 </Block>
                             )}
-                            <Block label={'Payload'}>
+                            <Block label={t`Payload`}>
                                 <Code>
                                     {JSON.stringify(shown.payload, null, 2)}
                                 </Code>
                             </Block>
-                            <Block label={'Response body'}>
+                            <Block label={t`Response body`}>
                                 {shown.responseBody ? (
                                     <Code>{shown.responseBody}</Code>
                                 ) : (
@@ -119,13 +125,17 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
-                                render={<Button variant={'ghost'}>Close</Button>}
+                                render={
+                                    <Button variant={'ghost'}>
+                                        <Trans>Close</Trans>
+                                    </Button>
+                                }
                             />
                             <Button
                                 disabled={shown.status === 'pending'}
                                 onClick={() => onRedeliver(shown)}
                             >
-                                Redeliver
+                                <Trans>Redeliver</Trans>
                             </Button>
                         </ResponsiveDialogFooter>
                     </>

@@ -8,6 +8,7 @@ import {
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -39,6 +40,7 @@ import { toast } from '@/components/ui/Toast'
  * it on is the one that fetches it.
  */
 const CreateISOModal = () => {
+    const { t, i18n } = useLingui()
     const queryClient = useQueryClient()
     const [open, setOpen] = useState(false)
     const [uploading, setUploading] = useState(false)
@@ -58,6 +60,7 @@ const CreateISOModal = () => {
     })
 
     const path = form.watch('path')
+    const percent = i18n.number(progress, { style: 'percent' })
 
     /** One probe fills in the two fields nobody should be typing from a URL. */
     const probe = async (url: string) => {
@@ -91,7 +94,7 @@ const CreateISOModal = () => {
                 form.setValue('fileName', uploaded.fileName)
             }
         } catch {
-            toast.add({ title: 'Couldn’t upload the ISO.', type: 'error' })
+            toast.add({ title: t`Couldn’t upload the ISO.`, type: 'error' })
         } finally {
             setUploading(false)
         }
@@ -106,10 +109,10 @@ const CreateISOModal = () => {
 
             afterClose(() => form.reset())
             setOpen(false)
-            toast.add({ title: 'ISO added', type: 'success' })
+            toast.add({ title: t`ISO added`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: 'Couldn’t add the ISO.', type: 'error' })
+                toast.add({ title: t`Couldn’t add the ISO.`, type: 'error' })
             }
         }
     }
@@ -123,32 +126,38 @@ const CreateISOModal = () => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add ISO
+                        <IconPlus className={'size-4'} /> <Trans>Add ISO</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Add ISO</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Add ISO</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
-                                label={'Name'}
-                                description={'Customers see this.'}
+                                label={t`Name`}
+                                description={t`Customers see this.`}
                             />
 
                             {path ? (
                                 <p className={'text-muted-foreground'}>
-                                    Uploaded. Convoy serves this file to your
-                                    nodes.
+                                    <Trans>
+                                        Uploaded. Convoy serves this file to
+                                        your nodes.
+                                    </Trans>
                                 </p>
                             ) : (
                                 <>
                                     <div className={'flex flex-col gap-1.5'}>
-                                        <Label>Link</Label>
+                                        <Label>
+                                            <Trans>Link</Trans>
+                                        </Label>
                                         <Input
                                             placeholder={
                                                 'https://example.com/debian-12.iso'
@@ -169,12 +178,17 @@ const CreateISOModal = () => {
                                                 'text-hint text-muted-foreground'
                                             }
                                         >
-                                            Your nodes must be able to reach it.
+                                            <Trans>
+                                                Your nodes must be able to reach
+                                                it.
+                                            </Trans>
                                         </p>
                                     </div>
 
                                     <div className={'flex flex-col gap-1.5'}>
-                                        <Label>Or upload a file</Label>
+                                        <Label>
+                                            <Trans>Or upload a file</Trans>
+                                        </Label>
                                         <Input
                                             type={'file'}
                                             accept={'.iso'}
@@ -191,8 +205,9 @@ const CreateISOModal = () => {
                                                     'text-hint text-muted-foreground tabular-nums'
                                                 }
                                             >
-                                                Uploading{' '}
-                                                {Math.round(progress * 100)}%
+                                                <Trans>
+                                                    Uploading {percent}
+                                                </Trans>
                                             </p>
                                         )}
                                     </div>
@@ -201,25 +216,25 @@ const CreateISOModal = () => {
 
                             <InputForm
                                 name={'fileName'}
-                                label={'File name'}
-                                description={'The name on each node.'}
+                                label={t`File name`}
+                                description={t`The name on each node.`}
                             />
                             <CheckboxForm
                                 name={'isAdminOnly'}
-                                label={'Admin only'}
-                                description={'Hidden from customers.'}
+                                label={t`Admin only`}
+                                description={t`Hidden from customers.`}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={uploading}>
-                                Add ISO
+                                <Trans>Add ISO</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

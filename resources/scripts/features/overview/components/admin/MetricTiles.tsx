@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react'
 
 import { Card, CardContent } from '@/components/ui/Card'
@@ -13,6 +14,7 @@ type MetricTrend = App.Data.Admin.Overview.MetricTrendData
  * install) and something changed: a 0 beside the count says nothing.
  */
 const Delta = ({ delta }: { delta: number | null }) => {
+    const { t } = useLingui()
     if (delta === null) return null
 
     const rounded = Math.round(delta)
@@ -22,13 +24,13 @@ const Delta = ({ delta }: { delta: number | null }) => {
 
     return (
         <span
-            title={'Change since last week'}
+            title={t`Change since last week`}
             className={
                 'text-hint text-muted-foreground inline-flex items-center gap-0.5 tabular-nums'
             }
         >
             <Chevron aria-hidden className={'size-3'} stroke={2.4} />
-            <span className={'sr-only'}>{rounded > 0 ? 'Up' : 'Down'}</span>
+            <span className={'sr-only'}>{rounded > 0 ? t`Up` : t`Down`}</span>
             {num(Math.abs(rounded))}
         </span>
     )
@@ -71,43 +73,47 @@ const MetricTiles = ({
     data,
 }: {
     data: App.Data.Admin.Overview.OverviewData
-}) => (
-    <Card>
-        <CardContent
-            variant={'flush'}
-            className={[
-                'grid grid-cols-2 overflow-hidden @4xl:grid-cols-4',
-                // Two by two: a hairline left of the right-hand tiles and
-                // above the second row. Four across: left of every tile
-                // after the first.
-                '@max-4xl:[&>*:nth-child(2)]:shadow-[inset_1px_0_0_var(--hairline)]',
-                '@max-4xl:[&>*:nth-child(3)]:shadow-[inset_0_1px_0_var(--hairline)]',
-                '@max-4xl:[&>*:nth-child(4)]:shadow-[inset_1px_0_0_var(--hairline),inset_0_1px_0_var(--hairline)]',
-                '@4xl:[&>*:nth-child(n+2)]:shadow-[inset_1px_0_0_var(--hairline)]',
-            ].join(' ')}
-        >
-            <MetricTile
-                label={'Servers'}
-                value={data.summary.servers}
-                trend={data.trends.servers}
-            />
-            <MetricTile
-                label={'Nodes'}
-                value={data.summary.nodes}
-                trend={data.trends.nodes}
-            />
-            <MetricTile
-                label={'Users'}
-                value={data.summary.users}
-                trend={data.trends.users}
-            />
-            <MetricTile
-                label={'Backups'}
-                value={data.backups.total}
-                trend={data.trends.backups}
-            />
-        </CardContent>
-    </Card>
-)
+}) => {
+    const { t } = useLingui()
+
+    return (
+        <Card>
+            <CardContent
+                variant={'flush'}
+                className={[
+                    'grid grid-cols-2 overflow-hidden @4xl:grid-cols-4',
+                    // Two by two: a hairline left of the right-hand tiles and
+                    // above the second row. Four across: left of every tile
+                    // after the first.
+                    '@max-4xl:[&>*:nth-child(2)]:shadow-[inset_1px_0_0_var(--hairline)]',
+                    '@max-4xl:[&>*:nth-child(3)]:shadow-[inset_0_1px_0_var(--hairline)]',
+                    '@max-4xl:[&>*:nth-child(4)]:shadow-[inset_1px_0_0_var(--hairline),inset_0_1px_0_var(--hairline)]',
+                    '@4xl:[&>*:nth-child(n+2)]:shadow-[inset_1px_0_0_var(--hairline)]',
+                ].join(' ')}
+            >
+                <MetricTile
+                    label={t`Servers`}
+                    value={data.summary.servers}
+                    trend={data.trends.servers}
+                />
+                <MetricTile
+                    label={t`Nodes`}
+                    value={data.summary.nodes}
+                    trend={data.trends.nodes}
+                />
+                <MetricTile
+                    label={t`Users`}
+                    value={data.summary.users}
+                    trend={data.trends.users}
+                />
+                <MetricTile
+                    label={t`Backups`}
+                    value={data.backups.total}
+                    trend={data.trends.backups}
+                />
+            </CardContent>
+        </Card>
+    )
+}
 
 export default MetricTiles

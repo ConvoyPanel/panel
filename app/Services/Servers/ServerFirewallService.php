@@ -206,7 +206,7 @@ class ServerFirewallService
 
             foreach ($e->parameterErrors() as $parameter => $error) {
                 $field = isset($properties[$parameter]) ? Str::snake($properties[$parameter]) : $parameter;
-                $messages[$field] = "Proxmox didn't accept this value: {$error}.";
+                $messages[$field] = __("Proxmox didn't accept this value: :error.", ['error' => $error]);
             }
 
             throw $messages === [] ? $e : ValidationException::withMessages($messages);
@@ -393,7 +393,7 @@ class ServerFirewallService
         $rule = $this->getRules($server)->firstWhere('position', $position);
 
         if (! $rule instanceof FirewallRuleData) {
-            throw new NotFoundHttpException('Firewall rule not found');
+            throw new NotFoundHttpException(__('Firewall rule not found'));
         }
 
         return $rule;

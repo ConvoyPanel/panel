@@ -37,8 +37,8 @@ class VlanRequest extends BaseApiRequest
 
                 if (! $interface->is_vlan_aware) {
                     $validator->errors()->add('tag', $bridge !== null
-                        ? "{$interface->name} isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then declare VLANs on it."
-                        : 'The network interface must be marked VLAN-aware before declaring VLANs on it.');
+                        ? __(':interface isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then declare VLANs on it.', ['interface' => $interface->name])
+                        : __('The network interface must be marked VLAN-aware before declaring VLANs on it.'));
 
                     return;
                 }
@@ -52,7 +52,7 @@ class VlanRequest extends BaseApiRequest
                 if ($isNewTag && $this->filled('tag') && ! $interface->carriesVlan($tag)) {
                     $validator->errors()->add(
                         'tag',
-                        "{$interface->name} only allows VLAN tags {$interface->allowedVlanTags()?->describe()} in Proxmox.",
+                        __(':interface only allows VLAN tags :tags in Proxmox.', ['interface' => $interface->name, 'tags' => $interface->allowedVlanTags()?->describe()]),
                     );
                 }
             },

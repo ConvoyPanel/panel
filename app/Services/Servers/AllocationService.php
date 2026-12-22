@@ -395,7 +395,7 @@ class AllocationService
             // VM — see the poll constants). Match on the exact volume id, not a
             // before/after count, so a concurrent unused slot can't fool us.
             if (! $client->updateVolumes(['delete' => $disk->interface], $config->digest)) {
-                throw new DiskUpdateFailedException('the removal is still running. Try again in a minute.');
+                throw new DiskUpdateFailedException(__('the removal is still running. Try again in a minute.'));
             }
 
             $this->purgeDetachedVolume($client, $onVm->volume);

@@ -2,6 +2,9 @@ import { useServer } from '@/features/servers/detail/api.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import RFB from '@novnc/novnc'
 import {
     IconArrowLeft,
@@ -46,7 +49,7 @@ const protocols = (token: string) => ['anchor.v1', `anchor.session.${token}`]
 const reason = (error: unknown) =>
     error instanceof AxiosError && error.response?.data?.message
         ? (error.response.data.message as string)
-        : 'The console session could not be created.'
+        : t`The console session could not be created.`
 
 /**
  * What we can say when the console dies without explaining itself.
@@ -59,11 +62,11 @@ type Failure = { message: string; code?: number; keepOutput?: boolean }
 
 // Close codes worth translating. A console that exits on its own closes
 // cleanly, so "clean" here means the process ended, not that all is well.
-const closeCodes: Record<number, string> = {
-    1000: 'the console process exited',
-    1005: 'the console process exited without a status',
-    1006: 'the connection dropped without a close frame',
-    1011: 'the agent reported an internal error',
+const closeCodes: Record<number, MessageDescriptor> = {
+    1000: msg`Close code 1000: the console process exited`,
+    1005: msg`Close code 1005: the console process exited without a status`,
+    1006: msg`Close code 1006: the connection dropped without a close frame`,
+    1011: msg`Close code 1011: the agent reported an internal error`,
 }
 
 /**
@@ -139,14 +142,12 @@ const tapKeys = [
 // A serial console can only attach to a serial device the VM actually has, with
 // something listening on it inside the guest. Both are invisible from here, so
 // the terminal fails by going quiet — say what to check rather than spin.
-const serialHint =
-    'A serial console needs a serial device on the VM (serial0) and a login prompt bound to it inside the guest. The display console does not.'
+const serialHint = msg`A serial console needs a serial device on the VM (serial0) and a login prompt bound to it inside the guest. The display console does not.`
 
 // The display console has no equivalent prerequisite — every VM has a VGA
 // device — so once the agent has accepted the session, all that is left is the
 // RFB handshake, and noVNC keeps its own account of that.
-const displayHint =
-    'The agent accepted the session but the VNC handshake never finished, which usually means the one-time password was refused. noVNC logs the step it stopped on to the browser console.'
+const displayHint = msg`The agent accepted the session but the VNC handshake never finished, which usually means the one-time password was refused. noVNC logs the step it stopped on to the browser console.`
 
 /** How a console's WebSocket ended, as far as the browser can tell. */
 type Closure = { code: number; reason: string }
@@ -190,6 +191,7 @@ const ConsoleView = ({
     serverUuid: string
     type: ConsoleType
 }) => {
+    const { i18n } = useLingui()
     const { data: server } = useServer(serverUuid)
     const target = useRef<HTMLDivElement>(null)
     const connection = useRef<RFB | WebSocket | null>(null)
@@ -205,7 +207,7 @@ const ConsoleView = ({
     // Held when the guest copies something but the browser refuses to write to
     // the clipboard without a gesture, so a button can finish the job.
     const [guestClipboard, setGuestClipboard] = useState('')
-    const { copy } = useClipboard({ successMessage: 'Copied from the server' })
+    const { copy } = useClipboard({ successMessage: t`Copied from the server` })
     // Reaches the node, so it is only asked once this console has actually
     // failed — a working console has already proven the answer.
     const { data: displayStatus } = useDisplayConsole(
@@ -221,7 +223,10 @@ const ConsoleView = ({
         mutationFn: () => enableDisplayConsole(serverUuid),
         onSuccess: status => refreshDisplay(() => status),
         onError: () =>
-            toast.add({ title: 'Could not change the display', type: 'error' }),
+            toast.add({
+                title: t`Could not change the display`,
+                type: 'error',
+            }),
     })
     useEffect(() => {
         let disposed = false
@@ -253,7 +258,7 @@ const ConsoleView = ({
                 session.url.startsWith('ws:')
             ) {
                 fail({
-                    message: `The panel is served over HTTPS, so this browser will not open an insecure console connection to ${host}. Give this Anchor an https:// public URL.`,
+                    message: t`The panel is served over HTTPS, so this browser will not open an insecure console connection to ${host}. Give this Anchor an https:// public URL.`,
                 })
 
                 return
@@ -291,7 +296,9 @@ const ConsoleView = ({
 
                 if (opened) {
                     fail({
-                        message: type === 'novnc' ? displayHint : serialHint,
+                        message: i18n._(
+                            type === 'novnc' ? displayHint : serialHint
+                        ),
                         code: closure?.code,
                     })
 
@@ -304,14 +311,14 @@ const ConsoleView = ({
                 // over its own path and cannot vouch for that one, so probe it
                 // from here and say which half is actually broken.
                 fail({
-                    message: `The browser could not open a console connection to ${host}.`,
+                    message: t`The browser could not open a console connection to ${host}.`,
                     code: closure?.code,
                 })
                 void reachable(session.url).then(answered =>
                     fail({
                         message: answered
-                            ? `${host} answered this browser but refused the console session. The panel and the agent may no longer share a secret, or the session may have expired before it was used.`
-                            : `${host} could not be reached from this browser. The agent has to be reachable from here, not only from the panel, with a certificate this browser already trusts.`,
+                            ? t`${host} answered this browser but refused the console session. The panel and the agent may no longer share a secret, or the session may have expired before it was used.`
+                            : t`${host} could not be reached from this browser. The agent has to be reachable from here, not only from the panel, with a certificate this browser already trusts.`,
                         code: closure?.code,
                     })
                 )
@@ -363,7 +370,7 @@ const ConsoleView = ({
                     fail({
                         message:
                             closure?.reason ||
-                            'The display console disconnected.',
+                            t`The display console disconnected.`,
                         code: closure?.code,
                         keepOutput: true,
                     })
@@ -399,7 +406,7 @@ const ConsoleView = ({
                     // the guest with a newline it never asked for. Reconnecting
                     // mid-command, that keystroke would run whatever was typed.
                     terminal?.writeln(
-                        '\x1b[2mConnected. This screen stays blank until the server writes to the serial port; press Enter to prompt it.\x1b[0m'
+                        `\x1b[2m${t`Connected. This screen stays blank until the server writes to the serial port; press Enter to prompt it.`}\x1b[0m`
                     )
                 })
                 socket.addEventListener('message', event => {
@@ -425,7 +432,7 @@ const ConsoleView = ({
                     fail({
                         message:
                             event.reason.trim() ||
-                            'The console ended without saying why. Its last output is below.',
+                            t`The console ended without saying why. Its last output is below.`,
                         code: event.code,
                         keepOutput: true,
                     })
@@ -499,10 +506,10 @@ const ConsoleView = ({
             const text = await navigator.clipboard.readText()
             if (text) return text
 
-            toast.add({ title: 'Your clipboard is empty', type: 'error' })
+            toast.add({ title: t`Your clipboard is empty`, type: 'error' })
         } catch {
             toast.add({
-                title: 'This browser would not share the clipboard',
+                title: t`This browser would not share the clipboard`,
                 type: 'error',
             })
         }
@@ -532,7 +539,7 @@ const ConsoleView = ({
 
         if (text.length > typingLimit)
             toast.add({
-                title: `Only the first ${typingLimit} characters will be typed`,
+                title: t`Only the first ${typingLimit} characters will be typed`,
                 type: 'error',
             })
 
@@ -571,7 +578,7 @@ const ConsoleView = ({
             onClick={() => setAttempt(value => value + 1)}
         >
             <IconRefresh />
-            Try again
+            <Trans>Try again</Trans>
         </Button>
     )
 
@@ -583,17 +590,25 @@ const ConsoleView = ({
         type === 'novnc' &&
         displayStatus !== undefined &&
         !displayStatus.enabled
+    const name = server?.name
+    const currentDisplay = displayStatus?.display ?? 'none'
     const displayFix = noDisplay && (
         <div className='flex flex-col items-center gap-3 rounded-md border border-white/10 bg-zinc-900/60 p-3'>
             <p className='text-sm text-zinc-300'>
                 {displayStatus.restartRequired ? (
-                    <>
-                        <bdi>{server?.name ?? 'This server'}</bdi> has a display
-                        from its next boot onwards. Restart it to use this
-                        console.
-                    </>
+                    name ? (
+                        <Trans>
+                            <bdi>{name}</bdi> has a display from its next boot
+                            onwards. Restart it to use this console.
+                        </Trans>
+                    ) : (
+                        <Trans>
+                            This server has a display from its next boot
+                            onwards. Restart it to use this console.
+                        </Trans>
+                    )
                 ) : (
-                    `This server's display is set to ${displayStatus.display}, so there is no screen to show. Giving it one takes a restart, and leaves the serial console as it is.`
+                    t`This server's display is set to ${currentDisplay}, so there is no screen to show. Giving it one takes a restart, and leaves the serial console as it is.`
                 )}
             </p>
             {!displayStatus.restartRequired && (
@@ -604,7 +619,7 @@ const ConsoleView = ({
                     onClick={() => enableDisplay()}
                     icon={<IconDeviceDesktop />}
                 >
-                    Enable display output
+                    <Trans>Enable display output</Trans>
                 </Button>
             )}
         </div>
@@ -613,10 +628,12 @@ const ConsoleView = ({
     // When the console named its own failure this adds nothing, but when it
     // said nothing the close code is the only fact left — and naming it beats
     // making the user guess from a shrug.
-    const closeNote = failure?.code !== undefined && (
+    const code = failure?.code
+    const closeNote = code !== undefined && (
         <p className='font-mono text-xs text-zinc-500'>
-            Close code {failure.code}
-            {closeCodes[failure.code] ? `: ${closeCodes[failure.code]}` : ''}
+            {code in closeCodes
+                ? i18n._(closeCodes[code])
+                : t`Close code ${code}`}
         </p>
     )
 
@@ -627,8 +644,8 @@ const ConsoleView = ({
                     <ToolButton
                         label={
                             keysOpen
-                                ? 'Hide keyboard keys'
-                                : 'Keys the browser intercepts'
+                                ? t`Hide keyboard keys`
+                                : t`Keys the browser intercepts`
                         }
                         active={keysOpen || held.length > 0}
                         onClick={() => setKeysOpen(open => !open)}
@@ -637,7 +654,9 @@ const ConsoleView = ({
                     </ToolButton>
                     <ToolButton
                         label={
-                            fitDisplay ? 'Show at actual size' : 'Scale to fit'
+                            fitDisplay
+                                ? t`Show at actual size`
+                                : t`Scale to fit`
                         }
                         onClick={() => setFitDisplay(fit => !fit)}
                     >
@@ -646,13 +665,13 @@ const ConsoleView = ({
                 </>
             )}
             <ToolButton
-                label='Reconnect'
+                label={t`Reconnect`}
                 onClick={() => setAttempt(value => value + 1)}
             >
                 <IconRefresh />
             </ToolButton>
             <ToolButton
-                label='Fullscreen'
+                label={t`Fullscreen`}
                 onClick={() => document.documentElement.requestFullscreen()}
             >
                 <IconArrowsMaximize />
@@ -664,7 +683,9 @@ const ConsoleView = ({
         <div className='flex h-dvh min-h-0 flex-col bg-zinc-950 text-zinc-100'>
             {/* The header shows the server's name, not a page title, so the
                 page's heading is for assistive tech only. */}
-            <h1 className='sr-only'>Console</h1>
+            <h1 className='sr-only'>
+                <Trans>Console</Trans>
+            </h1>
             {/* Chrome lives above the guest, never on top of it. Every corner of
                 a desktop guest belongs to something — the tray, the Start
                 button, a menu bar — so an overlaid toolbar always covers a
@@ -675,7 +696,7 @@ const ConsoleView = ({
                 <Link
                     to='/servers/$serverUuid'
                     params={{ serverUuid }}
-                    aria-label='Back to server'
+                    aria-label={t`Back to server`}
                     className={buttonVariants({
                         variant: 'ghost',
                         size: 'icon',
@@ -687,10 +708,10 @@ const ConsoleView = ({
                 </Link>
                 <div className='min-w-0 flex-1'>
                     <p className='truncate text-sm font-medium'>
-                        {server?.name ?? 'Console'}
+                        {server?.name ?? t`Console`}
                     </p>
                     <p className='text-xs text-zinc-400'>
-                        {type === 'novnc' ? 'Display' : 'Terminal'}
+                        {type === 'novnc' ? t`Display` : t`Terminal`}
                     </p>
                 </div>
                 {tools}
@@ -716,23 +737,23 @@ const ConsoleView = ({
                     <span className='mx-1 h-5 w-px bg-white/10' />
                     <KeyButton
                         onClick={pasteClipboard}
-                        title='Send your clipboard to the guest. Needs a clipboard agent running inside it.'
+                        title={t`Send your clipboard to the guest. Needs a clipboard agent running inside it.`}
                     >
-                        Paste
+                        <Trans>Paste</Trans>
                     </KeyButton>
                     <KeyButton
                         onClick={typeClipboard}
                         disabled={typing !== null}
-                        title='Replay your clipboard as keystrokes. Works on installers and BIOS screens, but follows the guest keyboard layout.'
+                        title={t`Replay your clipboard as keystrokes. Works on installers and BIOS screens, but follows the guest keyboard layout.`}
                     >
-                        {typing === null ? 'Type' : `Typing ${typing}`}
+                        {typing === null ? t`Type` : t`Typing ${typing}`}
                     </KeyButton>
                     {guestClipboard !== '' && (
                         <KeyButton
                             onClick={() => copy(guestClipboard)}
-                            title='The guest copied something; put it on your clipboard.'
+                            title={t`The guest copied something; put it on your clipboard.`}
                         >
-                            Copy from guest
+                            <Trans>Copy from guest</Trans>
                         </KeyButton>
                     )}
                 </div>
@@ -757,8 +778,8 @@ const ConsoleView = ({
                             <div className='flex max-w-md flex-col items-center gap-3 text-center'>
                                 <p className='text-sm font-medium text-zinc-100'>
                                     {type === 'novnc'
-                                        ? 'Display console unavailable'
-                                        : 'Serial console unavailable'}
+                                        ? t`Display console unavailable`
+                                        : t`Serial console unavailable`}
                                 </p>
                                 <p className='text-sm text-zinc-400'>
                                     {failure.message}

@@ -10,7 +10,7 @@ class NextVMIDRetrievalException extends ServiceUnavailableHttpException impleme
 {
     public function __construct(?Throwable $previous = null)
     {
-        parent::__construct(null, 'Unable to retrieve the next VMID from Proxmox.', $previous);
+        parent::__construct(null, __('Unable to retrieve the next VMID from Proxmox.'), $previous);
     }
 
     public function errorCode(): string

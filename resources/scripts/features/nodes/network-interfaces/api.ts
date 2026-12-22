@@ -5,6 +5,7 @@ import {
 } from '@/types/network-interface.ts'
 import NetworkInterfaceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NetworkInterfaceController'
 import VlanController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/VlanController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
@@ -51,7 +52,7 @@ const requireRange = (data: ForwardingValues, ctx: z.RefinementCtx) => {
         ctx.addIssue({
             code: 'custom',
             path: ['portForwardStart'],
-            message: 'Enter the first port.',
+            message: t`Enter the first port.`,
         })
     }
 
@@ -59,7 +60,7 @@ const requireRange = (data: ForwardingValues, ctx: z.RefinementCtx) => {
         ctx.addIssue({
             code: 'custom',
             path: ['portForwardEnd'],
-            message: 'Enter the last port.',
+            message: t`Enter the last port.`,
         })
     }
 
@@ -71,7 +72,7 @@ const requireRange = (data: ForwardingValues, ctx: z.RefinementCtx) => {
         ctx.addIssue({
             code: 'custom',
             path: ['portForwardEnd'],
-            message: 'The last port can’t be lower than the first.',
+            message: t`The last port can’t be lower than the first.`,
         })
     }
 }
@@ -94,11 +95,13 @@ export const natNetworkSchema = z
             .string()
             .min(2)
             .max(8)
-            .regex(
-                /^[a-z][a-z0-9]*$/,
-                'Use lowercase letters and digits, starting with a letter.'
-            ),
-        cidr: z.string().min(1, 'Enter a private IPv4 network.'),
+            .regex(/^[a-z][a-z0-9]*$/, {
+                error: () =>
+                    t`Use lowercase letters and digits, starting with a letter.`,
+            }),
+        cidr: z
+            .string()
+            .min(1, { error: () => t`Enter a private IPv4 network.` }),
         description: z.string().max(191),
         ...forwardingFields,
     })

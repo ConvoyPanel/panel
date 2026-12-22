@@ -17,7 +17,7 @@ class NetworkInterfaceExistsOnNode implements ValidationRule
         $interface = NetworkInterface::find($value);
 
         if ($interface?->is_missing && $interface->id !== $this->current) {
-            $fail("{$interface->name} is no longer in Proxmox on this node. Delete it and create the NAT network again.");
+            $fail(__(':network is no longer in Proxmox on this node. Delete it and create the NAT network again.', ['network' => $interface->name]));
         }
     }
 }

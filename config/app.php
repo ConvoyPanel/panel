@@ -7,6 +7,12 @@ return [
     'version' => 'canary',
 
     /*
+     * The panel's default language. Laravel's own `locale` follows the request, so this keeps
+     * what the environment asked for. See App\Support\Locales.
+     */
+    'default_locale' => env('APP_LOCALE', 'en'),
+
+    /*
      * Only the store is overridden here. Laravel defaults it to the `database`
      * cache store, which reads a `cache` table Convoy has no migration for, so
      * any install that selects the `cache` driver fails on every request with

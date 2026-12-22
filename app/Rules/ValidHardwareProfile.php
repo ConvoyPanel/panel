@@ -49,7 +49,7 @@ class ValidHardwareProfile implements ValidationRule
         }
 
         if (! is_array($value)) {
-            $fail('The hardware profile must be an object of Proxmox settings.');
+            $fail(__('The hardware profile must be an object of Proxmox settings.'));
 
             return;
         }
@@ -75,7 +75,7 @@ class ValidHardwareProfile implements ValidationRule
             $numbered = str_ends_with((string) $key, '[n]') ? substr((string) $key, 0, -3).'0' : (string) $key;
 
             if (in_array($key, self::COMPUTED_KEYS, true) || preg_match(self::COMPUTED_PATTERN, $numbered)) {
-                $fail("The panel sets `{$key}` itself when the server is built; it cannot be part of the profile.");
+                $fail(__('The panel sets `:key` itself when the server is built; it cannot be part of the profile.', ['key' => $key]));
 
                 continue;
             }
@@ -83,7 +83,7 @@ class ValidHardwareProfile implements ValidationRule
             // Proxmox's own name for a family of numbered settings, which it
             // never accepts as a key.
             if ($numbered !== (string) $key) {
-                $fail("`{$key}` isn't a setting of its own. Use a numbered one, such as `{$numbered}`.");
+                $fail(__("`:key` isn't a setting of its own. Use a numbered one, such as `:numbered`.", ['key' => $key, 'numbered' => $numbered]));
 
                 continue;
             }
@@ -91,7 +91,7 @@ class ValidHardwareProfile implements ValidationRule
             $definition = self::definitionFor((string) $key, $schema);
 
             if (is_null($definition)) {
-                $fail("Proxmox does not accept a `{$key}` setting when creating a guest.");
+                $fail(__('Proxmox does not accept a `:key` setting when creating a guest.', ['key' => $key]));
 
                 continue;
             }
@@ -126,7 +126,7 @@ class ValidHardwareProfile implements ValidationRule
     private function checkSlot(string $key, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! preg_match('/^(?:scsi|ide|sata|virtio)\d+$/', $value)) {
-            $fail("`{$key}` must name a disk slot, such as `scsi0` or `ide2`.");
+            $fail(__('`:key` must name a disk slot, such as `scsi0` or `ide2`.', ['key' => $key]));
         }
     }
 
@@ -137,7 +137,7 @@ class ValidHardwareProfile implements ValidationRule
     private function checkTpmVersion(string $key, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! in_array($value, ['v1.2', 'v2.0'], true)) {
-            $fail("`{$key}` must be `v1.2` or `v2.0`.");
+            $fail(__('`:key` must be `v1.2` or `v2.0`.', ['key' => $key]));
         }
     }
 
@@ -149,7 +149,7 @@ class ValidHardwareProfile implements ValidationRule
         $enum = $definition['enum'] ?? null;
 
         if (is_array($enum) && ! in_array((string) $value, array_map('strval', $enum), true)) {
-            $fail("`{$key}` must be one of: ".implode(', ', $enum).'.');
+            $fail(__('`:key` must be one of: :enum.', ['key' => $key, 'enum' => implode(', ', $enum)]));
 
             return;
         }
@@ -159,11 +159,11 @@ class ValidHardwareProfile implements ValidationRule
         // rather than what PHP happens to have decoded it as.
         match ($definition['type'] ?? 'string') {
             'boolean' => in_array($value, [true, false, 0, 1, '0', '1'], true)
-                || $fail("`{$key}` must be true or false."),
+                || $fail(__('`:key` must be true or false.', ['key' => $key])),
             'integer', 'number' => is_numeric($value)
-                || $fail("`{$key}` must be a number."),
+                || $fail(__('`:key` must be a number.', ['key' => $key])),
             default => is_scalar($value)
-                || $fail("`{$key}` must be a single value, not a list."),
+                || $fail(__('`:key` must be a single value, not a list.', ['key' => $key])),
         };
     }
 }

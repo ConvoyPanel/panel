@@ -25,8 +25,6 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  */
 class ChunkedUploadService
 {
-    private const CHUNK_TOO_LONG = 'That chunk would take the upload past the size it was started with.';
-
     /** Extensions a disk image may arrive under, and the format each means. */
     private const FORMATS = ['qcow2' => 'qcow2', 'img' => 'raw', 'raw' => 'raw'];
 
@@ -88,7 +86,7 @@ class ChunkedUploadService
     public function begin(string $fileName, int $size, ?string $sha256, ?User $user): ImageUpload
     {
         $format = $this->formatFor($fileName) ?? throw new UnprocessableEntityHttpException(
-            'A disk image must be a .qcow2, .img or .raw file.',
+            __('A disk image must be a .qcow2, .img or .raw file.'),
         );
 
         $upload = ImageUpload::create([
@@ -121,19 +119,19 @@ class ChunkedUploadService
     {
         if ($offset !== $upload->received_bytes) {
             throw new ConflictHttpException(
-                "This upload is at byte {$upload->received_bytes}. Resume from there.",
+                __('This upload is at byte :received_bytes. Resume from there.', ['received_bytes' => $upload->received_bytes]),
             );
         }
 
         if (filled($length) && $offset + $length > $upload->expected_size) {
-            throw new UnprocessableEntityHttpException(self::CHUNK_TOO_LONG);
+            throw new UnprocessableEntityHttpException(__('That chunk would take the upload past the size it was started with.'));
         }
 
         $path = $this->local()->path($upload->partialPath());
         $handle = fopen($path, 'ab');
 
         if ($handle === false) {
-            throw new ConflictHttpException('The partial upload is no longer on disk. Start it again.');
+            throw new ConflictHttpException(__('The partial upload is no longer on disk. Start it again.'));
         }
 
         try {
@@ -149,7 +147,7 @@ class ChunkedUploadService
         if ($offset + $written > $upload->expected_size) {
             $this->truncateTo($path, $offset);
 
-            throw new UnprocessableEntityHttpException(self::CHUNK_TOO_LONG);
+            throw new UnprocessableEntityHttpException(__('That chunk would take the upload past the size it was started with.'));
         }
 
         // A dropped connection mid-chunk leaves a short write. Rolling it back
@@ -160,7 +158,7 @@ class ChunkedUploadService
             $this->truncateTo($path, $offset);
 
             throw new ConflictHttpException(
-                'That chunk arrived incomplete. Resume from byte '.$offset.'.',
+                __('That chunk arrived incomplete. Resume from byte :offset.', ['offset' => $offset]),
             );
         }
 
@@ -185,11 +183,7 @@ class ChunkedUploadService
         $size = (int) @filesize($path);
 
         if ($size !== $upload->expected_size) {
-            throw new ConflictHttpException(sprintf(
-                'The upload is %d bytes and was started as %d. Resume it before finishing.',
-                $size,
-                $upload->expected_size,
-            ));
+            throw new ConflictHttpException(__('The upload is :size bytes and was started as :expected_size. Resume it before finishing.', ['size' => $size, 'expected_size' => $upload->expected_size]));
         }
 
         // Streamed, not read: `hash_file` walks the file in blocks, so a 10 GB
@@ -200,7 +194,7 @@ class ChunkedUploadService
             $this->discard($upload);
 
             throw new UnprocessableEntityHttpException(
-                'The assembled file does not match the checksum this upload was started with.',
+                __('The assembled file does not match the checksum this upload was started with.'),
             );
         }
 

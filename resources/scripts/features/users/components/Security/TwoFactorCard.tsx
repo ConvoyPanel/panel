@@ -2,6 +2,7 @@ import { useUser, userQueries } from '@/features/users/api.ts'
 import { CredentialGlyph } from '@/features/users/components/Security/CredentialCard.tsx'
 import { disableUserTwoFactor } from '@/features/users/credentials/api.ts'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconShieldLock } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 
@@ -32,6 +33,7 @@ interface Props {
  * someone else's QR code, and a second factor nobody holds is worse than none.
  */
 const TwoFactorCard = ({ userId }: Props) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const { data: user } = useUser(userId)
     const canManage = useCanManageUser(userId)
@@ -39,22 +41,21 @@ const TwoFactorCard = ({ userId }: Props) => {
     const { mutate: disable, isPending } = useMutation({
         mutationFn: () => disableUserTwoFactor(userId),
         onSuccess: async () => {
-            toast.add({ title: 'Two-factor turned off', type: 'success' })
+            toast.add({ title: t`Two-factor turned off`, type: 'success' })
             await queryClient.invalidateQueries({ queryKey: userQueries.all() })
         },
         onError: () =>
             toast.add({
-                title: "Couldn't turn off two-factor",
+                title: t`Couldn't turn off two-factor`,
                 type: 'error',
             }),
     })
 
     const handleDisable = async () => {
         const confirmed = await confirm({
-            title: 'Turn off two-factor?',
-            description:
-                'Recovery codes are cleared too, unless a passkey remains.',
-            confirmText: 'Turn off',
+            title: t`Turn off two-factor?`,
+            description: t`Recovery codes are cleared too, unless a passkey remains.`,
+            confirmText: t`Turn off`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -64,21 +65,25 @@ const TwoFactorCard = ({ userId }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Two-factor</CardTitle>
+                <CardTitle>
+                    <Trans>Two-factor</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'rows'}>
                 <CardRow className={'min-h-12'}>
                     <span className={'flex min-w-0 items-center gap-3'}>
                         <CredentialGlyph icon={IconShieldLock} />
                         <span className={'text-foreground font-medium'}>
-                            Authenticator app
+                            <Trans>Authenticator app</Trans>
                         </span>
                     </span>
                     {!user ? (
                         <Skeleton className={'h-5 w-16'} />
                     ) : user.twoFactorEnabled ? (
                         <span className={'flex items-center gap-3'}>
-                            <span className={'text-muted-foreground'}>On</span>
+                            <span className={'text-muted-foreground'}>
+                                <Trans>On</Trans>
+                            </span>
                             {canManage && (
                                 <Button
                                     size={'sm'}
@@ -86,12 +91,14 @@ const TwoFactorCard = ({ userId }: Props) => {
                                     loading={isPending}
                                     onClick={handleDisable}
                                 >
-                                    Turn off
+                                    <Trans>Turn off</Trans>
                                 </Button>
                             )}
                         </span>
                     ) : (
-                        <span className={'text-faint'}>Off</span>
+                        <span className={'text-faint'}>
+                            <Trans>Off</Trans>
+                        </span>
                     )}
                 </CardRow>
             </CardContent>

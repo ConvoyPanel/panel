@@ -12,6 +12,7 @@ import {
 import { serverQueries } from '@/features/servers/admin/api.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconSelector } from '@tabler/icons-react'
 import { ReactNode, useState } from 'react'
 
@@ -70,6 +71,7 @@ const NetworkStep = ({
     refresh,
     error,
 }: Props) => {
+    const { t } = useLingui()
     const { data: user } = useUser()
     const confirm = useConfirmationStore(state => state.confirm)
     const [busy, setBusy] = useState<string | null>(null)
@@ -82,7 +84,8 @@ const NetworkStep = ({
     const canManageNodes = can('nodes.manage')
     const canManageIpam = can('address-block-groups.manage')
 
-    const bridge = preview.bridge ?? 'the bridge'
+    const nodeName = isolate(preview.nodeName)
+    const bridge = preview.bridge ?? 'net0'
 
     /** Run a fix, then read the guest again so its row can settle. */
     const run = async (
@@ -117,7 +120,7 @@ const NetworkStep = ({
                     queryKey: networkInterfaceQueries.all(preview.nodeId),
                 })
             },
-            `Couldn't add ${bridge}`
+            t`Couldn't add ${bridge}`
         )
 
     const makeVlanAware = () =>
@@ -142,12 +145,12 @@ const NetworkStep = ({
                     queryKey: networkInterfaceQueries.all(preview.nodeId),
                 })
             },
-            `Couldn't make ${bridge} VLAN-aware`
+            t`Couldn't make ${bridge} VLAN-aware`
         )
 
     /** Proxmox sets this bridge's VLAN mode; reading the guest again reads it too. */
     const checkVlanAgain = () =>
-        run('vlan', async () => {}, `Couldn't read ${bridge} again`)
+        run('vlan', async () => {}, t`Couldn't read ${bridge} again`)
 
     const changedIpam = () =>
         Promise.all([
@@ -158,11 +161,16 @@ const NetworkStep = ({
         ])
 
     const release = async (address: ImportAddress) => {
-        const holder = address.holder?.name ?? 'the other server'
+        const { ip } = address
+        const holder = address.holder && isolate(address.holder.name)
         const ok = await confirm({
-            title: `Release ${address.ip} from ${holder}?`,
-            description: `${holder} stops holding it in Convoy. If ${holder}'s guest still uses it, the two will clash.`,
-            confirmText: 'Release',
+            title: holder
+                ? t`Release ${ip} from ${holder}?`
+                : t`Release ${ip} from the other server?`,
+            description: holder
+                ? t`${holder} stops holding it in Convoy. If ${holder}'s guest still uses it, the two will clash.`
+                : t`The other server stops holding it in Convoy. If its guest still uses it, the two will clash.`,
+            confirmText: t`Release`,
             confirmButton: { variant: 'destructive' },
         })
         if (!ok) return
@@ -178,12 +186,14 @@ const NetworkStep = ({
                 )
                 await changedIpam()
             },
-            `Couldn't release ${address.ip}`
+            t`Couldn't release ${ip}`
         )
     }
 
-    const unreserve = (address: ImportAddress) =>
-        run(
+    const unreserve = (address: ImportAddress) => {
+        const { ip } = address
+
+        return run(
             address.ip,
             async () => {
                 await unreserveAddress(
@@ -193,18 +203,22 @@ const NetworkStep = ({
                 )
                 await changedIpam()
             },
-            `Couldn't unreserve ${address.ip}`
+            t`Couldn't unreserve ${ip}`
         )
+    }
 
-    const attach = (address: ImportAddress) =>
-        run(
+    const attach = (address: ImportAddress) => {
+        const pool = isolate(address.pool!.name)
+
+        return run(
             address.ip,
             async () => {
                 await attachNode(address.pool!.id, preview.networkInterfaceId!)
                 await changedIpam()
             },
-            `Couldn't attach ${isolate(address.pool?.name ?? 'the pool')}`
+            t`Couldn't attach ${pool}`
         )
+    }
 
     const setRemoved = (ip: string, removed: boolean) =>
         onChange({
@@ -247,7 +261,7 @@ const NetworkStep = ({
                                 variant={'outline'}
                                 disabled={busy !== null}
                             >
-                                {picked ? 'Change block' : 'Pick a block'}
+                                {picked ? t`Change block` : t`Pick a block`}
                                 <IconSelector
                                     className={'text-muted-foreground size-3.5'}
                                 />
@@ -283,37 +297,42 @@ const NetworkStep = ({
                     canManageIpam &&
                     isBridgeSettled(preview) &&
                     action(
-                        'Add a block',
+                        t`Add a block`,
                         () => setAddingBlockFor(address),
                         address.ip
                     )
                 )
-            case 'unreachable':
+            case 'unreachable': {
+                if (!address.pool) return null
+
+                const pool = isolate(address.pool.name)
+
                 return (
                     canManageIpam &&
                     isBridgeSettled(preview) &&
-                    address.pool &&
-                    action(
-                        `Attach ${isolate(address.pool.name)}`,
-                        () => attach(address),
-                        address.ip
-                    )
+                    action(t`Attach ${pool}`, () => attach(address), address.ip)
                 )
-            case 'conflict':
+            }
+            case 'conflict': {
+                const holder = address.holder && isolate(address.holder.name)
+
                 return (
                     canManageIpam &&
                     address.addressId !== null &&
                     action(
-                        `Release from ${isolate(address.holder?.name ?? 'its server')}`,
+                        holder
+                            ? t`Release from ${holder}`
+                            : t`Release from its server`,
                         () => release(address),
                         address.ip
                     )
                 )
+            }
             case 'admin_reserved':
                 return (
                     canManageIpam &&
                     address.addressId !== null &&
-                    action('Unreserve', () => unreserve(address), address.ip)
+                    action(t`Unreserve`, () => unreserve(address), address.ip)
                 )
             default:
                 return null
@@ -337,7 +356,7 @@ const NetworkStep = ({
                 <CheckRow
                     key={address.ip}
                     settled
-                    detail={'Removed from the guest'}
+                    detail={t`Removed from the guest`}
                     actions={
                         <Button
                             type={'button'}
@@ -345,7 +364,7 @@ const NetworkStep = ({
                             variant={'ghost'}
                             onClick={() => setRemoved(address.ip, false)}
                         >
-                            Undo
+                            <Trans>Undo</Trans>
                         </Button>
                     }
                 >
@@ -355,21 +374,22 @@ const NetworkStep = ({
         }
 
         const picked = pickedBlock(address, decisions)
+        const block = picked && isolate(picked.name)
 
         return (
             <CheckRow
                 key={address.ip}
                 settled={isAddressSettled(address, decisions)}
                 detail={
-                    picked
-                        ? `In ${isolate(picked.name)}`
+                    block
+                        ? t`In ${block}`
                         : describeOpenAddress(address, preview.bridge)
                 }
                 actions={
                     <>
                         {fixFor(address)}
                         {action(
-                            'Remove',
+                            t`Remove`,
                             () => setRemoved(address.ip, true),
                             `remove:${address.ip}`
                         )}
@@ -385,7 +405,9 @@ const NetworkStep = ({
         <>
             {error && (
                 <Alert variant={'destructive'}>
-                    <AlertTitle>The import was refused</AlertTitle>
+                    <AlertTitle>
+                        <Trans>The import was refused</Trans>
+                    </AlertTitle>
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
             )}
@@ -397,48 +419,48 @@ const NetworkStep = ({
                 <CardContent variant={'rows'}>
                     <CheckRow
                         settled={isBridgeSettled(preview)}
-                        label={'Bridge'}
+                        label={t`Bridge`}
                         detail={
                             isBridgeSettled(preview)
                                 ? undefined
                                 : preview.bridge
-                                  ? `Not added to ${isolate(preview.nodeName)}`
-                                  : 'The guest has no net0'
+                                  ? t`Not added to ${nodeName}`
+                                  : t`The guest has no net0`
                         }
                         actions={
                             !isBridgeSettled(preview) &&
                             preview.bridge &&
                             canManageNodes &&
-                            action(`Add ${preview.bridge}`, addBridge, 'bridge')
+                            action(t`Add ${bridge}`, addBridge, 'bridge')
                         }
                     >
-                        {preview.bridge ?? 'None'}
+                        {preview.bridge ?? t`None`}
                     </CheckRow>
                     {preview.vlanTag !== null && (
                         <CheckRow
                             settled={isVlanSettled(preview)}
-                            label={'VLAN tag'}
+                            label={t`VLAN tag`}
                             detail={
                                 isVlanSettled(preview)
                                     ? undefined
                                     : !isBridgeSettled(preview)
-                                      ? `Settled once ${bridge} is added`
+                                      ? t`Settled once ${bridge} is added`
                                       : preview.isVlanAwareSetInProxmox
-                                        ? `Turn on VLAN aware for ${bridge} in Proxmox`
-                                        : `${bridge} isn't VLAN-aware`
+                                        ? t`Turn on VLAN aware for ${bridge} in Proxmox`
+                                        : t`${bridge} isn't VLAN-aware`
                             }
                             actions={
                                 !isVlanSettled(preview) &&
                                 isBridgeSettled(preview) &&
                                 (preview.isVlanAwareSetInProxmox
                                     ? action(
-                                          'Check again',
+                                          t`Check again`,
                                           checkVlanAgain,
                                           'vlan'
                                       )
                                     : canManageNodes &&
                                       action(
-                                          'Make VLAN-aware',
+                                          t`Make VLAN-aware`,
                                           makeVlanAware,
                                           'vlan'
                                       ))
@@ -452,7 +474,9 @@ const NetworkStep = ({
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Addresses</CardTitle>
+                    <CardTitle>
+                        <Trans>Addresses</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent variant={'rows'}>
                     {preview.addresses.map(addressRow)}
@@ -462,7 +486,9 @@ const NetworkStep = ({
             {preview.extraInterfaces.length > 0 && (
                 <Card>
                     <CardHeader>
-                        <CardTitle>Other interfaces</CardTitle>
+                        <CardTitle>
+                            <Trans>Other interfaces</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent variant={'rows'}>
                         {preview.extraInterfaces.map(name => {
@@ -474,8 +500,8 @@ const NetworkStep = ({
                                     settled={removed}
                                     detail={
                                         removed
-                                            ? 'Removed from the guest'
-                                            : 'Convoy manages one interface per server'
+                                            ? t`Removed from the guest`
+                                            : t`Convoy manages one interface per server`
                                     }
                                     actions={
                                         <Button
@@ -499,7 +525,7 @@ const NetworkStep = ({
                                                 })
                                             }
                                         >
-                                            {removed ? 'Undo' : 'Remove'}
+                                            {removed ? t`Undo` : t`Remove`}
                                         </Button>
                                     }
                                 >

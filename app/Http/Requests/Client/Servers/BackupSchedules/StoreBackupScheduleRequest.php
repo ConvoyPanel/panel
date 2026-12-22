@@ -10,7 +10,6 @@ use App\Models\BackupSchedule;
 use App\Models\Server;
 use App\Rules\NoBidiControls;
 use App\Support\Backups\ServerBackupSchedules;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
@@ -54,8 +53,8 @@ class StoreBackupScheduleRequest extends BaseApiRequest
 
                 if ($free !== null && $keep > $free) {
                     $validator->errors()->add('keep', $free === 0
-                        ? 'This server has no backup slots left to keep these in.'
-                        : sprintf('This server has %d backup %s left to keep these in.', $free, Str::plural('slot', $free)));
+                        ? __('This server has no backup slots left to keep these in.')
+                        : trans_choice('This server has :count backup slot left to keep these in.|This server has :count backup slots left to keep these in.', $free));
                 }
             },
         ];

@@ -7,6 +7,9 @@ import {
 import type { EnrollmentKey } from '@/features/anchors/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import type { I18n, MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { format, formatDistanceToNow } from 'date-fns'
 import type { ReactNode } from 'react'
@@ -24,18 +27,19 @@ import { toast } from '@/components/ui/Toast'
 
 const statuses: Record<
     App.Enums.Anchor.EnrollmentKeyStatus,
-    { label: string; tone: StatusTone }
+    { label: MessageDescriptor; tone: StatusTone }
 > = {
-    active: { label: 'Active', tone: 'success' },
-    revoked: { label: 'Revoked', tone: 'neutral' },
-    expired: { label: 'Expired', tone: 'neutral' },
-    exhausted: { label: 'Used up', tone: 'neutral' },
+    active: { label: msg`Active`, tone: 'success' },
+    revoked: { label: msg`Revoked`, tone: 'neutral' },
+    expired: { label: msg`Expired`, tone: 'neutral' },
+    exhausted: { label: msg`Used up`, tone: 'neutral' },
 }
 
 const relative = (value: string) =>
     formatDistanceToNow(new Date(value), { addSuffix: true })
 
 const columns = (
+    i18n: I18n,
     renderActions: (key: EnrollmentKey) => ReactNode
 ): CardTableColumn<EnrollmentKey>[] => [
     {
@@ -47,35 +51,41 @@ const columns = (
     },
     {
         key: 'status',
-        header: 'Status',
+        header: <Trans>Status</Trans>,
         className: 'whitespace-nowrap',
         cell: key => (
             <StatusDot
                 tone={statuses[key.status].tone}
                 className={'text-muted-foreground'}
             >
-                {statuses[key.status].label}
+                {i18n._(statuses[key.status].label)}
             </StatusDot>
         ),
     },
     {
         key: 'uses',
-        header: 'Uses',
+        header: <Trans>Uses</Trans>,
         className:
             'text-muted-foreground hidden whitespace-nowrap tabular-nums @lg:table-cell',
         headerClassName: 'hidden @lg:table-cell',
-        cell: key =>
-            key.maxUses === null ? key.uses : `${key.uses} of ${key.maxUses}`,
+        cell: ({ uses, maxUses }) =>
+            maxUses === null ? (
+                uses
+            ) : (
+                <Trans>
+                    {uses} of {maxUses}
+                </Trans>
+            ),
     },
     {
         key: 'expires',
-        header: 'Expires',
+        header: <Trans>Expires</Trans>,
         className:
             'text-muted-foreground hidden whitespace-nowrap @md:table-cell',
         headerClassName: 'hidden @md:table-cell',
         cell: key =>
             key.expiresAt === null ? (
-                'Never'
+                <Trans>Never</Trans>
             ) : (
                 <span title={format(new Date(key.expiresAt), 'PPp')}>
                     {relative(key.expiresAt)}
@@ -95,6 +105,7 @@ const columns = (
  * refuses to delete an active one, so revoking always comes first.
  */
 const EnrollmentKeysCard = () => {
+    const { t, i18n } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     const { data, isLoading } = useEnrollmentKeys()
 
@@ -104,12 +115,12 @@ const EnrollmentKeysCard = () => {
     const revoke = useMutation({
         mutationFn: (key: EnrollmentKey) => revokeEnrollmentKey(key.id),
         onSuccess: async () => {
-            toast.add({ title: 'Enrollment key revoked', type: 'success' })
+            toast.add({ title: t`Enrollment key revoked`, type: 'success' })
             await refresh()
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't revoke the key"),
+                title: getApiErrorMessage(e, t`Couldn't revoke the key`),
                 type: 'error',
             }),
     })
@@ -117,22 +128,22 @@ const EnrollmentKeysCard = () => {
     const remove = useMutation({
         mutationFn: (key: EnrollmentKey) => deleteEnrollmentKey(key.id),
         onSuccess: async () => {
-            toast.add({ title: 'Enrollment key deleted', type: 'success' })
+            toast.add({ title: t`Enrollment key deleted`, type: 'success' })
             await refresh()
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't delete the key"),
+                title: getApiErrorMessage(e, t`Couldn't delete the key`),
                 type: 'error',
             }),
     })
 
     const confirmRevoke = async (key: EnrollmentKey) => {
+        const name = isolate(key.name)
         const confirmed = await confirm({
-            title: `Revoke ${isolate(key.name)}?`,
-            description:
-                "Hosts can't enroll with this key any more. Nodes that already enrolled with it keep working.",
-            confirmText: 'Revoke',
+            title: t`Revoke ${name}?`,
+            description: t`Hosts can't enroll with this key any more. Nodes that already enrolled with it keep working.`,
+            confirmText: t`Revoke`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -140,11 +151,11 @@ const EnrollmentKeysCard = () => {
     }
 
     const confirmDelete = async (key: EnrollmentKey) => {
+        const name = isolate(key.name)
         const confirmed = await confirm({
-            title: `Delete ${isolate(key.name)}?`,
-            description:
-                'Deleting this key removes it from Convoy. Nodes that enrolled with it keep working.',
-            confirmText: 'Delete',
+            title: t`Delete ${name}?`,
+            description: t`Deleting this key removes it from Convoy. Nodes that enrolled with it keep working.`,
+            confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -158,7 +169,7 @@ const EnrollmentKeysCard = () => {
                 disabled={revoke.isPending}
                 onClick={() => confirmRevoke(key)}
             >
-                Revoke
+                <Trans>Revoke</Trans>
             </DropdownMenuItem>
         ) : (
             <DropdownMenuItem
@@ -166,7 +177,7 @@ const EnrollmentKeysCard = () => {
                 disabled={remove.isPending}
                 onClick={() => confirmDelete(key)}
             >
-                Delete
+                <Trans>Delete</Trans>
             </DropdownMenuItem>
         )
 
@@ -175,14 +186,14 @@ const EnrollmentKeysCard = () => {
     return (
         <Card>
             <CardTable
-                title={'Enrollment keys'}
-                caption={'Enrollment keys'}
+                title={t`Enrollment keys`}
+                caption={t`Enrollment keys`}
                 rows={data?.items ?? []}
                 rowKey={key => key.id}
-                columns={columns(renderActions)}
+                columns={columns(i18n, renderActions)}
                 empty={
                     <span className={'text-muted-foreground'}>
-                        No enrollment keys
+                        <Trans>No enrollment keys</Trans>
                     </span>
                 }
             />

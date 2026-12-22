@@ -137,13 +137,13 @@ class RestorePlanner
 
             if ($storage === null) {
                 throw new ConflictHttpException(
-                    "This backup has a disk on a storage that isn't available on the server's node any more, so it can't be restored. The server wasn't changed.",
+                    __("This backup has a disk on a storage that isn't available on the server's node any more, so it can't be restored. The server wasn't changed."),
                 );
             }
 
             if ($this->capacity->rejects($node, $storage, $needed[$name] - ($held[$storage->id] ?? 0)) !== null) {
                 throw new ConflictHttpException(
-                    "The server's disks wouldn't fit on its node's storage after this restore, so it wasn't started. The server wasn't changed.",
+                    __("The server's disks wouldn't fit on its node's storage after this restore, so it wasn't started. The server wasn't changed."),
                 );
             }
         }

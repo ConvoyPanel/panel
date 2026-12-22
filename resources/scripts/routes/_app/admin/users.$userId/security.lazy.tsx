@@ -3,6 +3,7 @@ import PasskeysCard from '@/features/users/components/Security/PasskeysCard.tsx'
 import SSHKeysCard from '@/features/users/components/Security/SSHKeysCard.tsx'
 import SessionsCard from '@/features/users/components/Security/SessionsCard.tsx'
 import TwoFactorCard from '@/features/users/components/Security/TwoFactorCard.tsx'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Heading } from '@/components/ui/Typography'
@@ -18,7 +19,9 @@ const UserSecurity = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Security</Heading>
+            <Heading>
+                <Trans>Security</Trans>
+            </Heading>
             <SessionsCard userId={numericUserId} />
             <TwoFactorCard userId={numericUserId} />
             <PasskeysCard userId={numericUserId} />

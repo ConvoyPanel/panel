@@ -1,6 +1,7 @@
 import { addressCapacity } from '@/features/ipam/capacity.ts'
 import AddressSpaceSummary from '@/features/ipam/components/AddressSpaceSummary.tsx'
 import { AddressBlockGroup } from '@/types/address-block-group.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -14,12 +15,15 @@ interface Props {
  * and the counts behind it, laid out like the Node board's Allocation card.
  */
 const AddressPoolCard = ({ group }: Props) => {
+    const { t, i18n } = useLingui()
     const view = group ? addressCapacity(group.capacity) : null
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Address space</CardTitle>
+                <CardTitle>
+                    <Trans>Address space</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'flush'} className={'overflow-hidden'}>
                 {group && view ? (
@@ -28,29 +32,33 @@ const AddressPoolCard = ({ group }: Props) => {
                         columns={6}
                         tiles={[
                             {
-                                label: 'Blocks',
+                                label: t`Blocks`,
                                 value: group.addressBlocksCount,
                             },
-                            { label: 'Nodes', value: group.nodesCount },
+                            { label: t`Nodes`, value: group.nodesCount },
                             {
-                                label: 'Assigned',
+                                label: t`Assigned`,
                                 kind: 'assigned',
-                                value: group.capacity.assignedCount.toLocaleString(),
+                                value: i18n.number(
+                                    group.capacity.assignedCount
+                                ),
                             },
                             {
-                                label: 'Reserved',
+                                label: t`Reserved`,
                                 kind: 'reserved',
-                                value: group.capacity.reservedCount.toLocaleString(),
+                                value: i18n.number(
+                                    group.capacity.reservedCount
+                                ),
                             },
                             {
-                                label: 'System',
+                                label: t`System`,
                                 kind: 'system',
-                                value: group.capacity.systemCount.toLocaleString(),
+                                value: i18n.number(group.capacity.systemCount),
                             },
                             {
-                                label: 'Free',
+                                label: t`Free`,
                                 kind: 'available',
-                                value: view.free.toLocaleString(),
+                                value: i18n.number(view.free),
                             },
                         ]}
                     />

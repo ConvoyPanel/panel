@@ -38,7 +38,7 @@ class ImageIsAvailable implements DataAwareRule, ValidationRule
         }
 
         if (is_null($definition->latestVersion())) {
-            $fail('The selected image has no published version to install.');
+            $fail(__('The selected image has no published version to install.'));
 
             return;
         }

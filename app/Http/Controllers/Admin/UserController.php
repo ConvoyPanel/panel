@@ -199,14 +199,14 @@ class UserController
         // you just narrowed. Another admin can still do it, which is the point.
         if ($user->is($request->user()) && $roleId !== $user->admin_role_id) {
             throw new BadRequestHttpException(
-                'You cannot change the role on the account you are signed in as.',
+                __('You cannot change the role on the account you are signed in as.'),
             );
         }
 
         // A guest exists only to hold shares. The database refuses the combination too; this is
         // what turns that into a message rather than a 500.
         if ($type === UserType::GUEST && $roleId !== null) {
-            throw new BadRequestHttpException('A guest account cannot hold an admin role.');
+            throw new BadRequestHttpException(__('A guest account cannot hold an admin role.'));
         }
 
         if ($type === UserType::GUEST && $user->type !== UserType::GUEST) {
@@ -214,7 +214,7 @@ class UserController
 
             if ($user->servers_count > 0) {
                 throw new BadRequestHttpException(
-                    'This account owns servers, so it cannot be turned into a guest.',
+                    __('This account owns servers, so it cannot be turned into a guest.'),
                 );
             }
         }
@@ -304,7 +304,7 @@ class UserController
     {
         if ($user->is($request->user())) {
             throw new BadRequestHttpException(
-                'You cannot delete the account you are signed in as.',
+                __('You cannot delete the account you are signed in as.'),
             );
         }
 
@@ -312,7 +312,7 @@ class UserController
 
         if ($user->servers_count > 0) {
             throw new BadRequestHttpException(
-                'The user cannot be deleted with servers still associated.',
+                __('The user cannot be deleted with servers still associated.'),
             );
         }
 
@@ -334,7 +334,7 @@ class UserController
     public function suspend(Request $request, User $user)
     {
         if ($user->is($request->user())) {
-            throw new BadRequestHttpException('You cannot suspend the account you are signed in as.');
+            throw new BadRequestHttpException(__('You cannot suspend the account you are signed in as.'));
         }
 
         $failed = $this->suspension->suspend($user);
@@ -382,11 +382,11 @@ class UserController
         // to land in. Minting one would put an operator inside an account that exists only because
         // somebody else shared a server.
         if ($user->isGuest()) {
-            throw new BadRequestHttpException('A guest account cannot be signed in to.');
+            throw new BadRequestHttpException(__('A guest account cannot be signed in to.'));
         }
 
         if ($user->isSuspended()) {
-            throw new BadRequestHttpException('A suspended account cannot be signed in to.');
+            throw new BadRequestHttpException(__('A suspended account cannot be signed in to.'));
         }
 
         // A single-use, expiring Laravel signed URL — the integration redirects the browser

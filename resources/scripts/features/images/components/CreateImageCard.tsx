@@ -3,13 +3,14 @@ import {
     imageDefinitionQueries,
     imageDefinitionSchema,
 } from '@/features/images/definitions/api.ts'
-import { OSTYPE_ITEMS } from '@/features/images/ostypes'
+import { ostypeItems } from '@/features/images/ostypes'
 import ProvisionerPicker from '@/features/provisioners/components/ProvisionerPicker.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup } from '@/types/image.ts'
 import { ImageDefinition } from '@/types/image.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -29,6 +30,7 @@ interface Props {
 }
 
 const CreateImageCard = ({ imageGroup, onClose }: Props) => {
+    const { t } = useLingui()
     const mutate = useQueryMutator<ImageDefinition[]>(
         imageDefinitionQueries.list(imageGroup.uuid, {}).queryKey
     )
@@ -72,7 +74,7 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
             onClose()
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: 'Couldn’t add the image.', type: 'error' })
+                toast.add({ title: t`Couldn’t add the image.`, type: 'error' })
             }
         }
     }
@@ -83,30 +85,30 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
                 className={'flex flex-col gap-4 p-4'}
                 onSubmit={form.handleSubmit(submit as any)}
             >
-                <InputForm name={'name'} label={'Name'} />
+                <InputForm name={'name'} label={t`Name`} />
                 <TextareaForm
                     name={'description'}
-                    label={'Description'}
-                    description={'Customers see this.'}
+                    label={t`Description`}
+                    description={t`Customers see this.`}
                 />
                 <SelectForm
                     name={'ostype'}
-                    label={'Operating system'}
-                    description={'Must match the guest.'}
-                    items={OSTYPE_ITEMS}
+                    label={t`Operating system`}
+                    description={t`Must match the guest.`}
+                    items={ostypeItems()}
                 />
                 <ProvisionerPicker
                     name={'provisionerUuids'}
                     unavailableReason={
                         ostype.startsWith('win')
-                            ? 'Provisioners run on Linux images only.'
+                            ? t`Provisioners run on Linux images only.`
                             : undefined
                     }
                 />
                 <CheckboxForm
                     name={'isAdminOnly'}
-                    label={'Admin only'}
-                    description={'Hidden from customers.'}
+                    label={t`Admin only`}
+                    description={t`Hidden from customers.`}
                 />
 
                 <div className={'flex justify-end gap-2'}>
@@ -115,9 +117,11 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
                         onClick={() => onClose()}
                         type={'button'}
                     >
-                        Cancel
+                        <Trans>Cancel</Trans>
                     </Button>
-                    <FormButton>Add image</FormButton>
+                    <FormButton>
+                        <Trans>Add image</Trans>
+                    </FormButton>
                 </div>
             </form>
         </Form>

@@ -4,6 +4,8 @@ import {
     storageCapacity,
 } from '@/features/nodes/storages/capacity.ts'
 import { Storage } from '@/features/nodes/types.ts'
+import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDatabase } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -90,9 +92,19 @@ export const StorageType = ({ storage }: { storage: Storage }) => {
                 label
             )}
             {storage.isThin && (
-                <Tag>{storage.pveType === 'pbs' ? 'deduplicating' : 'thin'}</Tag>
+                <Tag>
+                    {storage.pveType === 'pbs' ? (
+                        <Trans>deduplicating</Trans>
+                    ) : (
+                        <Trans>thin</Trans>
+                    )}
+                </Tag>
             )}
-            {storage.isPveShared && <Tag>shared</Tag>}
+            {storage.isPveShared && (
+                <Tag>
+                    <Trans>shared</Trans>
+                </Tag>
+            )}
         </span>
     )
 }
@@ -103,17 +115,27 @@ export const StorageType = ({ storage }: { storage: Storage }) => {
  * bar: an empty bar says "nothing in use", which is a different claim.
  */
 export const StorageUsage = ({ storage }: { storage: Storage }) => {
+    const { t } = useLingui()
     const view = storageCapacity(storage)
 
     if (!view.known) {
-        return <span className={'text-faint'}>Unknown</span>
+        return (
+            <span className={'text-faint'}>
+                <Trans>Unknown</Trans>
+            </span>
+        )
     }
+
+    const name = isolate(storageTitle(storage))
+    const percent = Math.round(view.percent)
+    const used = formatBytes(view.used)
+    const total = formatBytes(view.total)
 
     return (
         <span className={'flex items-center gap-2.5'}>
             <LinearProgressBar
                 value={Math.min(view.percent, 100)}
-                aria-label={`${storageTitle(storage)}: ${Math.round(view.percent)}% used`}
+                aria-label={t`${name}: ${percent}% used`}
                 className={'w-16 shrink-0'}
                 indicatorClassName={
                     view.percent >= 90 ? 'bg-danger' : 'bg-chart-disk'
@@ -124,10 +146,9 @@ export const StorageUsage = ({ storage }: { storage: Storage }) => {
                     'text-hint text-muted-foreground whitespace-nowrap tabular-nums'
                 }
             >
-                <span className={'text-foreground'}>
-                    {formatBytes(view.used)}
-                </span>{' '}
-                of {formatBytes(view.total)}
+                <Trans>
+                    <span className={'text-foreground'}>{used}</span> of {total}
+                </Trans>
             </span>
         </span>
     )
@@ -142,7 +163,9 @@ export const StorageFree = ({ storage }: { storage: Storage }) => {
             {formatBytes(view.freeForConvoy)}
         </span>
     ) : (
-        <span className={'text-faint'}>Unknown</span>
+        <span className={'text-faint'}>
+            <Trans>Unknown</Trans>
+        </span>
     )
 }
 

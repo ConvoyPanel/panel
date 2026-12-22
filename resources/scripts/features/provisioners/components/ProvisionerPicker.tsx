@@ -1,4 +1,7 @@
 import { useProvisioners } from '@/features/provisioners/api.ts'
+import { isolate } from '@/utils/bidi.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     IconArrowDown,
     IconArrowUp,
@@ -65,7 +68,9 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
             name={name}
             render={() => (
                 <FormItem>
-                    <FormLabel>Provisioners</FormLabel>
+                    <FormLabel>
+                        <Trans>Provisioners</Trans>
+                    </FormLabel>
                     {!unavailable && selected.length > 0 && (
                         <ol
                             className={
@@ -74,6 +79,8 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
                         >
                             {selected.map((uuid, index) => {
                                 const provisioner = byUuid.get(uuid)
+                                const label =
+                                    provisioner && isolate(provisioner.name)
 
                                 return (
                                     <li
@@ -102,7 +109,11 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
                                             size={'icon'}
                                             disabled={disabled || index === 0}
                                             onClick={() => move(index, -1)}
-                                            aria-label={`Run ${provisioner?.name ?? 'this'} earlier`}
+                                            aria-label={
+                                                label
+                                                    ? t`Run ${label} earlier`
+                                                    : t`Run this earlier`
+                                            }
                                         >
                                             <IconArrowUp className={'size-4'} />
                                         </Button>
@@ -115,7 +126,11 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
                                                 index === selected.length - 1
                                             }
                                             onClick={() => move(index, 1)}
-                                            aria-label={`Run ${provisioner?.name ?? 'this'} later`}
+                                            aria-label={
+                                                label
+                                                    ? t`Run ${label} later`
+                                                    : t`Run this later`
+                                            }
                                         >
                                             <IconArrowDown
                                                 className={'size-4'}
@@ -133,7 +148,11 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
                                                     )
                                                 )
                                             }
-                                            aria-label={`Remove ${provisioner?.name ?? 'provisioner'}`}
+                                            aria-label={
+                                                label
+                                                    ? t`Remove ${label}`
+                                                    : t`Remove provisioner`
+                                            }
                                         >
                                             <IconX className={'size-4'} />
                                         </Button>
@@ -159,7 +178,7 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
                             >
                                 <SelectTrigger className={'w-full'}>
                                     <SelectValue
-                                        placeholder={'Choose a provisioner'}
+                                        placeholder={t`Choose a provisioner`}
                                     />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -180,20 +199,27 @@ const ProvisionerPicker = ({ name, disabled, unavailableReason }: Props) => {
                                     setAdding(null)
                                 }}
                             >
-                                <IconPlus className={'size-4'} /> Add
+                                <IconPlus className={'size-4'} />{' '}
+                                <Trans>Add</Trans>
                             </Button>
                         </div>
                     )}
                     {unavailable && (
                         <FormDescription>
-                            {unavailableReason}
+                            {unavailableReason}{' '}
                             {selected.length > 0 &&
-                                ` Saving removes the ${selected.length === 1 ? 'one' : selected.length} attached.`}
+                                plural(
+                                    { count: selected.length },
+                                    {
+                                        one: 'Saving removes the one attached.',
+                                        other: 'Saving removes the # attached.',
+                                    }
+                                )}
                         </FormDescription>
                     )}
                     {!unavailable && provisioners.length === 0 && (
                         <FormDescription>
-                            None. Add one under Provisioners.
+                            <Trans>None. Add one under Provisioners.</Trans>
                         </FormDescription>
                     )}
                     <FormMessage />

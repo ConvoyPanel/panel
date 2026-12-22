@@ -20,7 +20,7 @@ class RequireUserAccount
         $actor = $request->user();
 
         if ($actor instanceof SystemActor) {
-            throw new AccessDeniedHttpException('The client API takes a personal access token, not an application token.');
+            throw new AccessDeniedHttpException(__('The client API takes a personal access token, not an application token.'));
         }
 
         return $next($request);

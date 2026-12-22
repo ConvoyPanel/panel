@@ -6,7 +6,7 @@ use Illuminate\Mail\Message;
 use Illuminate\View\View;
 
 /**
- * Gives every mail view the Convoy mark to print beside its name.
+ * Gives every mail view the Convoy mark to print beside its name, and the language it's sent in.
  *
  * Attached inline as a PNG: Gmail and Outlook don't draw SVG, and linking to the panel would
  * leave a broken image whenever it can't be reached from the internet. The mark is `logoPath` in
@@ -17,6 +17,8 @@ class MailLogoComposer
 {
     public function compose(View $view): void
     {
+        $view->with('lang', str_replace('_', '-', app()->getLocale()));
+
         $message = $view->getData()['message'] ?? null;
 
         if (! $message instanceof Message) {

@@ -51,6 +51,7 @@ const PolicyRulesField = () => {
             {fields.length > 0 && (
                 <ol className='rounded-control shadow-[inset_0_0_0_1px_var(--edge)]'>
                     {fields.map((field, index) => {
+                        const position = index + 1
                         const direction = rules[index]?.direction ?? 'out'
                         const action = rules[index]?.action ?? 'DROP'
                         const rowError = Array.isArray(error)
@@ -76,7 +77,7 @@ const PolicyRulesField = () => {
                                                 <SelectTrigger
                                                     size='sm'
                                                     className='w-full'
-                                                    aria-label={t`Direction of rule ${index + 1}`}
+                                                    aria-label={t`Direction of rule ${position}`}
                                                 >
                                                     <SelectValue />
                                                 </SelectTrigger>
@@ -105,7 +106,7 @@ const PolicyRulesField = () => {
                                             >
                                                 <SelectTrigger
                                                     size='sm'
-                                                    aria-label={t`Action of rule ${index + 1}`}
+                                                    aria-label={t`Action of rule ${position}`}
                                                     className={cn(
                                                         'w-full font-semibold tracking-wide',
                                                         actionStyles[action]
@@ -130,14 +131,14 @@ const PolicyRulesField = () => {
                                         {...register(`rules.${index}.protocol`)}
                                         className='h-7 px-2 text-xs'
                                         placeholder={t`any`}
-                                        aria-label={t`Protocol of rule ${index + 1}`}
+                                        aria-label={t`Protocol of rule ${position}`}
                                         autoComplete='off'
                                     />
                                     <Input
                                         {...register(`rules.${index}.port`)}
                                         className='h-7 px-2 font-mono text-xs'
                                         placeholder={t`Ports`}
-                                        aria-label={t`Ports of rule ${index + 1}`}
+                                        aria-label={t`Ports of rule ${position}`}
                                         autoComplete='off'
                                     />
                                     <Input
@@ -150,8 +151,8 @@ const PolicyRulesField = () => {
                                         }
                                         aria-label={
                                             direction === 'in'
-                                                ? t`Source of rule ${index + 1}`
-                                                : t`Destination of rule ${index + 1}`
+                                                ? t`Source of rule ${position}`
+                                                : t`Destination of rule ${position}`
                                         }
                                         autoComplete='off'
                                     />
@@ -159,7 +160,7 @@ const PolicyRulesField = () => {
                                         type='button'
                                         variant='ghost'
                                         size='icon-sm'
-                                        aria-label={t`Remove rule ${index + 1}`}
+                                        aria-label={t`Remove rule ${position}`}
                                         onClick={() => remove(index)}
                                     >
                                         <IconX className='size-4' />

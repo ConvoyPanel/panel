@@ -44,7 +44,7 @@ class ImageDefinitionRequest extends BaseApiRequest
                 // The scripts reach the guest through cloud-init, and the
                 // runner that starts them is a POSIX shell script.
                 if (filled($this->input('provisioner_uuids')) && is_string($ostype) && OsProfiles::isWindows($ostype)) {
-                    $validator->errors()->add('provisioner_uuids', 'Provisioner scripts run on Linux images only.');
+                    $validator->errors()->add('provisioner_uuids', __('Provisioner scripts run on Linux images only.'));
                 }
             },
         ];

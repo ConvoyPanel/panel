@@ -1,4 +1,6 @@
 import { cn } from '@/utils'
+import type { MessageDescriptor } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 
 type State = 'current' | 'done' | 'upcoming'
@@ -27,7 +29,7 @@ const Marker = ({ state, number }: { state: State; number: number }) => (
 )
 
 interface Props {
-    steps: { id: string; label: string }[]
+    steps: { id: string; label: MessageDescriptor }[]
     /** What was chosen on each step, by step id, shown under its label. */
     summary: Record<string, string | null | undefined>
     current: number
@@ -43,13 +45,17 @@ interface Props {
  * first (the page decides).
  */
 const StepList = ({ steps, summary, current, done, onSelect }: Props) => {
+    const { t, i18n } = useLingui()
+    const active = steps[current]?.label
+    const position = current + 1
+    const total = steps.length
     const stateOf = (index: number): State =>
         index === current ? 'current' : done.has(index) ? 'done' : 'upcoming'
 
     return (
         <>
             <nav
-                aria-label={'Steps'}
+                aria-label={t`Steps`}
                 className={'hidden flex-col gap-0.5 md:flex'}
             >
                 {steps.map((step, index) => {
@@ -81,7 +87,7 @@ const StepList = ({ steps, summary, current, done, onSelect }: Props) => {
                                             : 'text-foreground font-medium'
                                     )}
                                 >
-                                    {step.label}
+                                    {i18n._(step.label)}
                                 </span>
                                 {value && (
                                     <span
@@ -99,12 +105,14 @@ const StepList = ({ steps, summary, current, done, onSelect }: Props) => {
             </nav>
             {/* Narrow: the current step only, with where it sits. */}
             <div className={'flex items-center gap-2.5 md:hidden'}>
-                <Marker state={'current'} number={current + 1} />
+                <Marker state={'current'} number={position} />
                 <span className={'text-foreground font-medium'}>
-                    {steps[current]?.label}
+                    {active && i18n._(active)}
                 </span>
                 <span className={'text-hint text-faint tabular-nums'}>
-                    {current + 1} of {steps.length}
+                    <Trans>
+                        {position} of {total}
+                    </Trans>
                 </span>
             </div>
         </>

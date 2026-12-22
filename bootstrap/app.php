@@ -17,6 +17,7 @@ use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
 use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
+use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -102,12 +103,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
                 // Signed outside everything else on the group, so a throttled
                 // or refused request gets a signed answer too.
-                Route::middleware([SignAnchorResponse::class])
+                Route::middleware([SignAnchorResponse::class, SetLocale::class.':'.Locales::SOURCE])
                     ->prefix('/api/anchor')
                     ->as('anchor.')
                     ->group(base_path('routes/api-anchor.php'));
 
-                Route::prefix('/api/provisioning')
+                Route::middleware(SetLocale::class.':'.Locales::SOURCE)
+                    ->prefix('/api/provisioning')
                     ->as('provisioning.')
                     ->group(base_path('routes/api-provisioning.php'));
             });
@@ -130,10 +132,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // group so it runs after the session + auth are resolved; it self-skips token/anon requests.
         $middleware->web(append: RecordSessionActivity::class);
 
-        // After the session starts, so it can read the signed-in person's language. On the api
-        // group it always picks English: every request there carries a token.
+        // After the session starts, so it can read the signed-in person's language. The api
+        // group is always English, since programs read its answers. So are the Anchor and
+        // provisioning routes above.
         $middleware->web(append: SetLocale::class);
-        $middleware->api(append: SetLocale::class);
+        $middleware->api(append: SetLocale::class.':'.Locales::SOURCE);
 
         // Outermost in the web group: it has to swap the session driver before StartSession
         // runs, and strip cookies after everything else has added them.
@@ -177,7 +180,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return response()->json([
-                'message' => "Convoy couldn't reach the server's node.",
+                'message' => __("Convoy couldn't reach the server's node."),
                 'code' => 'node_unreachable',
             ], Response::HTTP_SERVICE_UNAVAILABLE);
         });

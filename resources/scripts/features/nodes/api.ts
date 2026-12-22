@@ -14,6 +14,7 @@ import ClusterController from '@/wayfinder/actions/App/Http/Controllers/Admin/Cl
 import NodeConnectionTestController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeConnectionTestController'
 import NodeController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeController'
 import NodeStatusController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeStatusController'
+import { t } from '@lingui/core/macro'
 import {
     keepPreviousData,
     queryOptions,
@@ -43,30 +44,48 @@ export type NodeQueryParams = QueryBuilderParams<
 /** Lowercase letters, digits and hyphens, as the panel stores them. */
 export const tagsSchema = z
     .array(z.string())
-    .max(32, 'A node can have up to 32 tags')
-    .refine(
-        tags => tags.every(tag => /^[a-z0-9][a-z0-9-]{0,62}$/.test(tag)),
-        'Tags can only use lowercase letters, digits and hyphens'
-    )
+    .max(32, { error: () => t`A node can have up to 32 tags` })
+    .refine(tags => tags.every(tag => /^[a-z0-9][a-z0-9-]{0,62}$/.test(tag)), {
+        error: () => t`Tags can only use lowercase letters, digits and hyphens`,
+    })
 
 export const nodeSchema = z.object({
     displayName: z
         .string()
-        .min(1, 'Display name is required')
-        .max(191, "Display name can't exceed 191 characters"),
+        .min(1, { error: () => t`Display name is required` })
+        .max(191, { error: () => t`Display name can't exceed 191 characters` }),
     tags: tagsSchema,
     fqdn: hostname().min(1).max(191),
     name: z.string().min(1).max(191),
     shouldVerifyTls: z.boolean(),
-    socketCount: z.coerce.number().int().min(1, 'Invalid'),
-    coreCount: z.coerce.number().int().min(1, 'Invalid'),
-    cpuCount: z.coerce.number().int().min(1, 'Invalid'),
-    memory: z.coerce.number().int().min(1, 'Invalid'),
-    memoryOverallocate: z.coerce.number().int().min(0, 'Invalid'),
+    socketCount: z.coerce
+        .number()
+        .int()
+        .min(1, { error: () => t`Invalid` }),
+    coreCount: z.coerce
+        .number()
+        .int()
+        .min(1, { error: () => t`Invalid` }),
+    cpuCount: z.coerce
+        .number()
+        .int()
+        .min(1, { error: () => t`Invalid` }),
+    memory: z.coerce
+        .number()
+        .int()
+        .min(1, { error: () => t`Invalid` }),
+    memoryOverallocate: z.coerce
+        .number()
+        .int()
+        .min(0, { error: () => t`Invalid` }),
     // Blank is no limit.
     cpuOverallocate: z.preprocess(
         value => (value === '' || value == null ? null : value),
-        z.coerce.number().int().min(0, 'Invalid').nullable()
+        z.coerce
+            .number()
+            .int()
+            .min(0, { error: () => t`Invalid` })
+            .nullable()
     ),
     isAcceptingServers: z.boolean(),
     // Spaces or commas between them; blank is none.

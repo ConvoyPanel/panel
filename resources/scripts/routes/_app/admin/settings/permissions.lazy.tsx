@@ -6,6 +6,8 @@ import {
 } from '@/features/settings/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -22,6 +24,7 @@ import { Heading } from '@/components/ui/Typography'
 type Values = z.infer<typeof permissionSettingsSchema>
 
 const PermissionSettingsPage = () => {
+    const { t } = useLingui()
     const { data: settings, isLoading } = usePermissionSettings()
     const mutateSettings = useQueryMutator(permissionSettingsQuery().queryKey)
 
@@ -40,7 +43,7 @@ const PermissionSettingsPage = () => {
         mutationFn: updatePermissionSettings,
         onSuccess: async updated => {
             await mutateSettings(() => updated)
-            toast.add({ title: 'Sharing settings updated', type: 'success' })
+            toast.add({ title: t`Sharing settings updated`, type: 'success' })
         },
     })
 
@@ -50,7 +53,7 @@ const PermissionSettingsPage = () => {
         } catch {
             // Switches don't show a field error, so this toast is the only message.
             toast.add({
-                title: "Couldn't update sharing settings",
+                title: t`Couldn't update sharing settings`,
                 type: 'error',
             })
         }
@@ -60,7 +63,9 @@ const PermissionSettingsPage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Sharing</Heading>
+            <Heading>
+                <Trans>Sharing</Trans>
+            </Heading>
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-48'} />
             ) : (
@@ -71,27 +76,32 @@ const PermissionSettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>Guest accounts</CardTitle>
+                                <CardTitle>
+                                    <Trans>Guest accounts</Trans>
+                                </CardTitle>
                             </CardHeader>
                             {/* What turning it off costs, with the real
                                 number: it signs the existing guests out. */}
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'allowGuestAccounts'}
-                                    label={'Share with new people'}
-                                    description={`Sharing a server with an address that has no account creates a guest account. ${
+                                    label={t`Share with new people`}
+                                    description={
                                         guests === 0
-                                            ? 'Turning this off signs out any that exist.'
-                                            : guests === 1
-                                              ? 'Turning this off signs out the existing guest account.'
-                                              : `Turning this off signs out the ${guests} existing guest accounts.`
-                                    }`}
+                                            ? t`Sharing a server with an address that has no account creates a guest account. Turning this off signs out any that exist.`
+                                            : t`${plural(guests, {
+                                                  one: 'Sharing a server with an address that has no account creates a guest account. Turning this off signs out the existing guest account.',
+                                                  other: 'Sharing a server with an address that has no account creates a guest account. Turning this off signs out the # existing guest accounts.',
+                                              })}`
+                                    }
                                 />
                             </CardContent>
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </div>
                     </form>
                 </Form>

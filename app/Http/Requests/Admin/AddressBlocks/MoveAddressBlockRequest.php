@@ -7,6 +7,7 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Server;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Support\NameList;
 use Illuminate\Contracts\Validation\Validator;
 
 class MoveAddressBlockRequest extends BaseApiRequest
@@ -34,13 +35,13 @@ class MoveAddressBlockRequest extends BaseApiRequest
             $target = AddressBlockGroup::findOrFail($this->integer('address_block_group_id'));
 
             if ($target->is($source)) {
-                $validator->errors()->add('address_block_group_id', 'The block is already in this pool.');
+                $validator->errors()->add('address_block_group_id', __('The block is already in this pool.'));
 
                 return;
             }
 
-            $refusal = $source->natPoolRefusal('Its block can’t move to another pool.')
-                ?? $target->natPoolRefusal('It can’t take another block.');
+            $refusal = $source->natPoolRefusal(__('Its block can’t move to another pool.'))
+                ?? $target->natPoolRefusal(__('It can’t take another block.'));
 
             if ($refusal !== null) {
                 $validator->errors()->add('address_block_group_id', $refusal);
@@ -54,22 +55,17 @@ class MoveAddressBlockRequest extends BaseApiRequest
                 return;
             }
 
-            $one = $stranded->count() === 1;
             $names = $stranded->map(fn (Server $server) => $server->name);
 
             if ($names->count() > self::NAMED_SERVERS) {
                 $more = $names->count() - self::NAMED_SERVERS;
-                $names = $names->take(self::NAMED_SERVERS)->push("{$more} more");
+                $names = $names->take(self::NAMED_SERVERS)->push(trans_choice(':count more|:count more', $more));
             }
 
-            $validator->errors()->add('address_block_group_id', sprintf(
-                '%s %s addresses from this block, and %s isn’t attached to %s. Attach %s to %s first.',
-                $names->join(', ', ' and '),
-                $one ? 'uses' : 'use',
-                $target->name,
-                $one ? 'its network' : 'their networks',
-                $target->name,
-                $one ? 'it' : 'them',
+            $validator->errors()->add('address_block_group_id', trans_choice(
+                ':servers uses addresses from this block, and :pool isn’t attached to its network. Attach :pool to it first.|:servers use addresses from this block, and :pool isn’t attached to their networks. Attach :pool to them first.',
+                $stranded->count(),
+                ['servers' => NameList::join($names), 'pool' => $target->name],
             ));
         });
     }

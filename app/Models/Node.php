@@ -526,8 +526,8 @@ class Node extends Model
     public function importStorageProblem(): string
     {
         return $this->storages()->exists()
-            ? "No storage on {$this->name} accepts disk images. Add `Import` to a storage's content types in Proxmox."
-            : "{$this->name} has no storages in Convoy. Add them on the node's Storages page.";
+            ? __("No storage on :node accepts disk images. Add `Import` to a storage's content types in Proxmox.", ['node' => $this->name])
+            : __(":node has no storages in Convoy. Add them on the node's Storages page.", ['node' => $this->name]);
     }
 
     /**

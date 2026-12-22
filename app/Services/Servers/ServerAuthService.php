@@ -193,7 +193,9 @@ class ServerAuthService
                 // password does not meet the password policy requirements."
                 if (str_starts_with($message, 'Agent error:')) {
                     throw ValidationException::withMessages([
-                        'password' => 'Windows refused this password: '.trim(substr($message, strlen('Agent error:'))),
+                        'password' => __('Windows refused this password: :reason', [
+                            'reason' => trim(substr($message, strlen('Agent error:'))),
+                        ]),
                     ]);
                 }
 

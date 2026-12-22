@@ -1,9 +1,11 @@
 import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
 import { useDismissMigrationFailure } from '@/features/servers/admin/migration.ts'
-import { stepLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
+import { stepFailedLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -17,13 +19,13 @@ import {
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/components/ui/Toast'
 
-const titles: Record<DeploymentType, string> = {
-    [DeploymentType.Install]: 'Install failed',
-    [DeploymentType.Reinstall]: 'Rebuild failed',
-    [DeploymentType.Import]: 'Install failed',
-    [DeploymentType.Migrate]: 'Migration failed',
-    [DeploymentType.Delete]: 'Deletion failed',
-    [DeploymentType.Restore]: 'Restore failed',
+const titles: Record<DeploymentType, MessageDescriptor> = {
+    [DeploymentType.Install]: msg`Install failed`,
+    [DeploymentType.Reinstall]: msg`Rebuild failed`,
+    [DeploymentType.Import]: msg`Install failed`,
+    [DeploymentType.Migrate]: msg`Migration failed`,
+    [DeploymentType.Delete]: msg`Deletion failed`,
+    [DeploymentType.Restore]: msg`Restore failed`,
 }
 
 /**
@@ -32,11 +34,11 @@ const titles: Record<DeploymentType, string> = {
  * dismissed, since the server is still usable and may need nothing else.
  */
 const DeploymentFailureNotice = ({ server }: { server: Server }) => {
+    const { t, i18n } = useLingui()
     const { data: deployment } = useQuery(
         serverDeploymentQuery(server.uuid, server.lifecycle)
     )
 
-    const { t } = useLingui()
     const dismissal = useDismissMigrationFailure()
 
     if (deployment?.status !== DeploymentStatus.Failed) return null
@@ -50,16 +52,17 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
         step => step.status === DeploymentStatus.Failed
     )
     const when = deployment.completedAt
-        ? ` ${formatDistanceToNowStrict(deployment.completedAt)} ago`
-        : ''
+        ? formatDistanceToNowStrict(deployment.completedAt, { addSuffix: true })
+        : null
 
     return (
         <Alert variant={'destructive'}>
-            <AlertTitle>{titles[deployment.type]}</AlertTitle>
+            <AlertTitle>{i18n._(titles[deployment.type])}</AlertTitle>
             <AlertDescription>
                 {step && (
                     <p>
-                        {stepLabel(step.name)} failed{when}.
+                        {stepFailedLabel(step.name)}
+                        {when && ` · ${when}`}
                     </p>
                 )}
                 <StepFailure step={step} />

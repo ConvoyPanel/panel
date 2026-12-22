@@ -21,7 +21,7 @@ class UpdateFirewallPolicyRequest extends FormRequest
         $policy = $this->route('firewallPolicy');
 
         if ($policy instanceof FirewallPolicy && ! $policy->clients_can_disable) {
-            throw new AccessDeniedHttpException('This firewall policy can’t be turned off.');
+            throw new AccessDeniedHttpException(__('This firewall policy can’t be turned off.'));
         }
 
         return true;

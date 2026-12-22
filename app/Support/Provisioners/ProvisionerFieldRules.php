@@ -40,7 +40,7 @@ final class ProvisionerFieldRules
                     $unknown = array_diff(array_map('strval', array_keys($value)), $keys);
 
                     if ($unknown !== []) {
-                        $fail('This image has no field named '.implode(', ', $unknown).'.');
+                        $fail(__('This image has no field named :unknown.', ['unknown' => implode(', ', $unknown)]));
                     }
                 },
             ],

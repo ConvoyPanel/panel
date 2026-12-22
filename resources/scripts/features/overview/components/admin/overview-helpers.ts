@@ -1,3 +1,4 @@
+import { i18n } from '@lingui/core'
 import byteSize from 'byte-size'
 
 /** IEC byte formatting shared across the admin overview cards. */
@@ -10,11 +11,7 @@ export const bytes = (value: number) => {
 }
 
 /** Thousands separators for counts. */
-export const num = (value: number) => value.toLocaleString('en-US')
-
-/** `1 server`, `2 servers`. */
-export const plural = (count: number, one: string, many = `${one}s`) =>
-    `${num(count)} ${count === 1 ? one : many}`
+export const num = (value: number) => i18n.number(value)
 
 /**
  * The fill for `LinearProgressBar`'s `indicatorClassName`: a meter keeps its

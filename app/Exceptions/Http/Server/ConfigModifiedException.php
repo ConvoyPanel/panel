@@ -18,7 +18,7 @@ class ConfigModifiedException extends ConflictHttpException implements HasErrorC
     public function __construct()
     {
         parent::__construct(
-            'The server\'s configuration changed while this was saving. Try again.',
+            __("The server's configuration changed while this was saving. Try again."),
         );
     }
 

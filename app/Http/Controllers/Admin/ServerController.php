@@ -133,7 +133,7 @@ class ServerController
                     $this->cloudinitService->setHostname($server, $request->hostname);
                 } catch (RequestException) {
                     throw new ServiceUnavailableHttpException(
-                        message: "Server {$server->uuid} failed to sync hostname.",
+                        message: __('Server :uuid failed to sync hostname.', ['uuid' => $server->uuid]),
                     );
                 }
             }
@@ -200,7 +200,7 @@ class ServerController
 
     public function unsuspend(Server $server)
     {
-        $this->refuseWhileMigrating($server, 'unsuspending it');
+        $this->refuseWhileMigrating($server, __('This server is being migrated. Wait for the migration to finish before unsuspending it.'));
 
         $this->suspensionService->toggle($server, SuspensionAction::UNSUSPEND);
 
@@ -220,7 +220,7 @@ class ServerController
 
     public function sendPowerCommand(SendPowerCommandRequest $request, Server $server)
     {
-        $this->refuseWhileMigrating($server, 'changing its power state');
+        $this->refuseWhileMigrating($server, __('This server is being migrated. Wait for the migration to finish before changing its power state.'));
 
         $command = $request->enum('command', PowerCommand::class);
 
@@ -250,7 +250,7 @@ class ServerController
 
             // Its queued steps would go on without the server they are moving, and leave the
             // guest behind on one node or both.
-            $this->refuseWhileMigrating($locked, 'deleting it');
+            $this->refuseWhileMigrating($locked, __('This server is being migrated. Wait for the migration to finish before deleting it.'));
 
             $server->update(['lifecycle' => ServerLifecycle::DELETING->value]);
 
@@ -278,10 +278,10 @@ class ServerController
      * A migration stops the guest, copies it and starts the copy. Anything that starts, stops
      * or removes the guest in between works against it.
      */
-    private function refuseWhileMigrating(Server $server, string $action): void
+    private function refuseWhileMigrating(Server $server, string $message): void
     {
         if ($server->lifecycle === ServerLifecycle::MIGRATING) {
-            throw new ConflictHttpException("This server is being migrated. Wait for the migration to finish before {$action}.");
+            throw new ConflictHttpException($message);
         }
     }
 }

@@ -1,5 +1,6 @@
 import { useTheme } from '@/providers/theme-provider'
-import { Trans } from '@lingui/react/macro'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconMoon, IconSun } from '@tabler/icons-react'
 
 import { Button, ButtonProps } from '@/components/ui/Button'
@@ -18,13 +19,18 @@ interface Props {
     className?: string
 }
 
-const themes = ['light', 'dark', 'system'] as const
+const themes = [
+    { value: 'light', label: msg`Light` },
+    { value: 'dark', label: msg`Dark` },
+    { value: 'system', label: msg`System` },
+] as const
 
 const ThemeToggle = ({
     variant = 'outline',
     size = 'icon',
     className,
 }: Props) => {
+    const { i18n } = useLingui()
     const { theme, setTheme } = useTheme()
 
     return (
@@ -43,13 +49,9 @@ const ThemeToggle = ({
                     value={theme}
                     onValueChange={value => setTheme(value)}
                 >
-                    {themes.map(value => (
-                        <DropdownMenuRadioItem
-                            key={value}
-                            value={value}
-                            className='capitalize'
-                        >
-                            {value}
+                    {themes.map(({ value, label }) => (
+                        <DropdownMenuRadioItem key={value} value={value}>
+                            {i18n._(label)}
                         </DropdownMenuRadioItem>
                     ))}
                 </DropdownMenuRadioGroup>

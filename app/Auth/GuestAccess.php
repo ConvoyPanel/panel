@@ -32,6 +32,6 @@ final class GuestAccess
 
     public static function message(): string
     {
-        return 'This account cannot sign in. Contact the person who shared a server with you.';
+        return __('This account cannot sign in. Contact the person who shared a server with you.');
     }
 }

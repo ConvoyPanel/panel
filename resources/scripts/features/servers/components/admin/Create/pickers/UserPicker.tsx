@@ -1,5 +1,6 @@
 import { getUsers, useUser } from '@/features/users/api.ts'
 import { AdminUser } from '@/types/admin/user.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconCheck } from '@tabler/icons-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
@@ -38,7 +39,8 @@ const PER_PAGE = 25
  * A guest can't own a server (OwnerIsNotAGuest), so guests are listed but
  * can't be picked.
  */
-const UserPicker = ({ label = 'Owner' }: { label?: string }) => {
+const UserPicker = ({ label }: { label?: string }) => {
+    const { t } = useLingui()
     const value = useWatch({ name: 'userId' })
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
@@ -75,7 +77,7 @@ const UserPicker = ({ label = 'Owner' }: { label?: string }) => {
             name={'userId'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>{label}</FormLabel>
+                    <FormLabel>{label ?? t`Owner`}</FormLabel>
                     <Popover
                         open={open}
                         onOpenChange={next => {
@@ -101,7 +103,7 @@ const UserPicker = ({ label = 'Owner' }: { label?: string }) => {
                                             ) : undefined
                                         }
                                         title={selected?.name}
-                                        placeholder={'Select a user'}
+                                        placeholder={t`Select a user`}
                                     />
                                 }
                             />
@@ -114,7 +116,7 @@ const UserPicker = ({ label = 'Owner' }: { label?: string }) => {
                                 <CommandInput
                                     value={query}
                                     onValueChange={setQuery}
-                                    placeholder={'Search users'}
+                                    placeholder={t`Search users`}
                                 />
                                 <CommandList
                                     className={'h-[244px] max-h-none'}
@@ -133,7 +135,7 @@ const UserPicker = ({ label = 'Owner' }: { label?: string }) => {
                                 >
                                     {!isLoading && (
                                         <CommandEmpty>
-                                            No users found
+                                            <Trans>No users found</Trans>
                                         </CommandEmpty>
                                     )}
                                     {users.map(user => {
@@ -181,7 +183,7 @@ const UserPicker = ({ label = 'Owner' }: { label?: string }) => {
                                                 </span>
                                                 {isGuest ? (
                                                     <Badge variant={'outline'}>
-                                                        Guest
+                                                        <Trans>Guest</Trans>
                                                     </Badge>
                                                 ) : (
                                                     <IconCheck

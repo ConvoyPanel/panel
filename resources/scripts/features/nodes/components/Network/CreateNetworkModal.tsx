@@ -14,6 +14,7 @@ import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network
 import { NetworkInterface, NodeBridge } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useEffect, useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -88,6 +89,7 @@ const emptyValues = {
  * sources.
  */
 const CreateNetworkModal = () => {
+    const { t } = useLingui()
     const { nodeId } = NetworkRoute.useParams()
     const id = Number(nodeId)
     const mutate = useQueryMutator<NetworkInterface[]>(
@@ -170,11 +172,11 @@ const CreateNetworkModal = () => {
             }, false)
 
             changeOpen(false)
-            toast.add({ title: 'Network interface added', type: 'success' })
+            toast.add({ title: t`Network interface added`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t add the network interface.',
+                    title: t`Couldn’t add the network interface.`,
                     type: 'error',
                 })
             }
@@ -190,14 +192,15 @@ const CreateNetworkModal = () => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add network interface
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Add network interface</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Add network interface
+                        <Trans>Add network interface</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -206,8 +209,10 @@ const CreateNetworkModal = () => {
                             {isError && (
                                 <Alert variant={'warning'}>
                                     <AlertDescription>
-                                        Couldn’t reach this node to list its
-                                        bridges. Enter the bridge name.
+                                        <Trans>
+                                            Couldn’t reach this node to list its
+                                            bridges. Enter the bridge name.
+                                        </Trans>
                                     </AlertDescription>
                                 </Alert>
                             )}
@@ -242,11 +247,11 @@ const CreateNetworkModal = () => {
                                         ))}
                                         <Choice
                                             value={OTHER}
-                                            title={'Other bridge'}
+                                            title={t`Other bridge`}
                                             description={
                                                 candidates.length === 0
-                                                    ? 'Every bridge Proxmox lists on this node is added.'
-                                                    : 'A bridge Proxmox doesn’t list'
+                                                    ? t`Every bridge Proxmox lists on this node is added.`
+                                                    : t`A bridge Proxmox doesn’t list`
                                             }
                                         />
                                     </RadioGroup>
@@ -264,12 +269,12 @@ const CreateNetworkModal = () => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={!picked}>
-                                Add network interface
+                                <Trans>Add network interface</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

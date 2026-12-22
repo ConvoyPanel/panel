@@ -24,7 +24,7 @@ class NoBidiControls implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (is_string($value) && preg_match(self::PATTERN, $value) === 1) {
-            $fail('The :attribute can’t contain characters that change text direction (U+202A to U+202E and U+2066 to U+2069).');
+            $fail(__('The :attribute can’t contain characters that change text direction (U+202A to U+202E and U+2066 to U+2069).'));
         }
     }
 }

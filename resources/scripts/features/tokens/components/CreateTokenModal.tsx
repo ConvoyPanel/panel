@@ -13,7 +13,8 @@ import {
 import type { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useLingui } from '@lingui/react'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -39,9 +40,9 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const scopeItems = [
-    { value: 'none', label: 'No access' },
-    { value: 'read', label: 'Read only' },
-    { value: 'write', label: 'Read and write' },
+    { value: 'none', label: msg`No access` },
+    { value: 'read', label: msg`Read only` },
+    { value: 'write', label: msg`Read and write` },
 ]
 
 const defaultValues: TokenInput = {
@@ -59,7 +60,7 @@ interface Props {
 }
 
 const CreateTokenModal = ({ mutate }: Props) => {
-    const { i18n } = useLingui()
+    const { t, i18n } = useLingui()
     const [open, setOpen] = useState(false)
     const [created, setCreated] = useState<ApiKey | null>(null)
 
@@ -83,7 +84,10 @@ const CreateTokenModal = ({ mutate }: Props) => {
                     expires_at: 'expiresIn',
                 })
             ) {
-                toast.add({ title: "Couldn't create the token", type: 'error' })
+                toast.add({
+                    title: t`Couldn't create the token`,
+                    type: 'error',
+                })
             }
         },
     })
@@ -123,7 +127,7 @@ const CreateTokenModal = ({ mutate }: Props) => {
                 render={
                     <Button>
                         <IconPlus className={'size-4'} />
-                        Create token
+                        <Trans>Create token</Trans>
                     </Button>
                 }
             />
@@ -132,23 +136,29 @@ const CreateTokenModal = ({ mutate }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Token created
+                                <Trans>Token created</Trans>
                             </ResponsiveDialogTitle>
                             <ResponsiveDialogDescription>
-                                Copy it now. It won't be shown again.
+                                <Trans>
+                                    Copy it now. It won't be shown again.
+                                </Trans>
                             </ResponsiveDialogDescription>
                         </ResponsiveDialogHeader>
                         <ResponsiveDialogBody>
                             <CopyValue
                                 variant={'field'}
-                                label={'token'}
+                                label={t`token`}
                                 value={created.plainTextToken ?? ''}
                                 className={'font-mono'}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
-                                render={<Button>Done</Button>}
+                                render={
+                                    <Button>
+                                        <Trans>Done</Trans>
+                                    </Button>
+                                }
                             />
                         </ResponsiveDialogFooter>
                     </>
@@ -156,7 +166,7 @@ const CreateTokenModal = ({ mutate }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Create token
+                                <Trans>Create token</Trans>
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <Form {...form}>
@@ -172,12 +182,12 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                 >
                                     <InputForm
                                         name={'name'}
-                                        label={'Name'}
-                                        placeholder={'e.g. Deploy bot'}
+                                        label={t`Name`}
+                                        placeholder={t`e.g. Deploy bot`}
                                     />
                                     <SelectForm
                                         name={'expiresIn'}
-                                        label={'Expiration'}
+                                        label={t`Expiration`}
                                         items={tokenExpiryOptions.map(
                                             option => ({
                                                 value: option.value,
@@ -187,10 +197,8 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                     />
                                     <CheckboxForm
                                         name={'fullAccess'}
-                                        label={'Full access'}
-                                        description={
-                                            'Turn off to choose access per resource.'
-                                        }
+                                        label={t`Full access`}
+                                        description={t`Turn off to choose access per resource.`}
                                     />
                                     {!fullAccess && (
                                         <div
@@ -202,24 +210,29 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                                 <SelectForm
                                                     key={resource}
                                                     name={`scopes.${resource}`}
-                                                    label={
+                                                    label={i18n._(
                                                         resourceLabels[resource]
-                                                    }
-                                                    items={scopeItems}
+                                                    )}
+                                                    items={scopeItems.map(
+                                                        item => ({
+                                                            value: item.value,
+                                                            label: i18n._(
+                                                                item.label
+                                                            ),
+                                                        })
+                                                    )}
                                                 />
                                             ))}
                                         </div>
                                     )}
                                     <TextareaForm
                                         name={'allowedNetworks'}
-                                        label={'Network access'}
+                                        label={t`Network access`}
                                         placeholder={
                                             '203.0.113.10\n2001:db8::/48'
                                         }
                                         rows={5}
-                                        description={
-                                            'One IPv4 or IPv6 address or CIDR range per line. Leave empty to allow any address.'
-                                        }
+                                        description={t`One IPv4 or IPv6 address or CIDR range per line. Leave empty to allow any address.`}
                                     />
                                 </ResponsiveDialogBody>
                                 <ResponsiveDialogFooter>
@@ -229,11 +242,13 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                                 variant={'ghost'}
                                                 type={'button'}
                                             >
-                                                Cancel
+                                                <Trans>Cancel</Trans>
                                             </Button>
                                         }
                                     />
-                                    <FormButton>Create token</FormButton>
+                                    <FormButton>
+                                        <Trans>Create token</Trans>
+                                    </FormButton>
                                 </ResponsiveDialogFooter>
                             </form>
                         </Form>

@@ -66,13 +66,13 @@ class SendServerPowerCommand
         // the backup's network.
         if ($server->lifecycle === ServerLifecycle::RESTORING_BACKUP
             && in_array($command, self::STARTING_COMMANDS, true)) {
-            throw new ConflictHttpException('This server is being restored from a backup. You can start it once that finishes.');
+            throw new ConflictHttpException(__('This server is being restored from a backup. You can start it once that finishes.'));
         }
 
         if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE
             && in_array($command, self::STARTING_COMMANDS, true)) {
             throw new ConflictHttpException(
-                "This server's network and firewall settings couldn't be applied after its last restore, so it can't be started. An administrator can apply them again.",
+                __("This server's network and firewall settings couldn't be applied after its last restore, so it can't be started. An administrator can apply them again."),
             );
         }
 

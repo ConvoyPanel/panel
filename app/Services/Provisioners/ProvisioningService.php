@@ -97,7 +97,7 @@ class ProvisioningService
         );
 
         if (strlen($contents) > AnchorSnippetProtocol::MAX_BYTES) {
-            throw new ProvisioningException('The provisioner scripts on this image are too large to send to the node together.');
+            throw new ProvisioningException(__('The provisioner scripts on this image are too large to send to the node together.'));
         }
 
         $this->install($run, $contents);
@@ -166,8 +166,8 @@ class ProvisioningService
     public static function snippetRefusal(Node $node): ?string
     {
         return match (true) {
-            ! $node->canWriteSnippets() => "Anchor on {$node->name} can't write cloud-init snippets. Update it first.",
-            $node->snippetStorage() === null => "{$node->name} has no storage with the Snippets content type. Turn it on for a storage there in Proxmox first.",
+            ! $node->canWriteSnippets() => __("Anchor on :node can't write cloud-init snippets. Update it first.", ['node' => $node->name]),
+            $node->snippetStorage() === null => __(':node has no storage with the Snippets content type. Turn it on for a storage there in Proxmox first.', ['node' => $node->name]),
             default => null,
         };
     }

@@ -9,6 +9,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup } from '@/types/image.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -30,6 +31,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const CreateImageGroupModal = () => {
+    const { t } = useLingui()
     const mutate = useQueryMutator<ImageGroup[]>(
         imageGroupQueries.list({}).queryKey
     )
@@ -64,13 +66,13 @@ const CreateImageGroupModal = () => {
             afterClose(() => form.reset())
             setOpen(false)
             toast.add({
-                title: 'Image group added',
+                title: t`Image group added`,
                 type: 'success',
             })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t save the image group.',
+                    title: t`Couldn’t save the image group.`,
                     type: 'error',
                 })
             }
@@ -86,48 +88,51 @@ const CreateImageGroupModal = () => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Add image group
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Add image group</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Add image group
+                        <Trans>Add image group</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'space-y-4'}>
-                            <InputForm name={'name'} label={'Name'} />
+                            <InputForm name={'name'} label={t`Name`} />
                             <TextareaForm
                                 name={'description'}
-                                label={'Description'}
-                                description={'Customers see this.'}
+                                label={t`Description`}
+                                description={t`Customers see this.`}
                             />
                             <ImageIconSelect />
                             <InputForm
                                 name={'sortOrder'}
-                                label={'Sort order'}
+                                label={t`Sort order`}
                                 type={'number'}
                                 min={0}
-                                description={'Lower first. Ties sort by name.'}
+                                description={t`Lower first. Ties sort by name.`}
                             />
                             <CheckboxForm
                                 name={'isAdminOnly'}
-                                label={'Admin only'}
-                                description={'Hidden from customers.'}
+                                label={t`Admin only`}
+                                description={t`Hidden from customers.`}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Add image group</FormButton>
+                            <FormButton>
+                                <Trans>Add image group</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

@@ -108,7 +108,10 @@ class AddressBlockGroup extends Model
     }
 
     /** What a NAT network's pool says about its blocks when one would change. */
-    public const NAT_BLOCKS_FIXED = 'Its block is the network’s range in Proxmox and can’t change.';
+    public static function natBlocksFixed(): string
+    {
+        return __('Its block is the network’s range in Proxmox and can’t change.');
+    }
 
     /**
      * The NAT network this pool was made for, if any. Its one block is the
@@ -140,7 +143,7 @@ class AddressBlockGroup extends Model
         /** @var NetworkInterface $network */
         $network = $this->natNetwork()->with('node')->firstOrFail();
 
-        return "This pool belongs to the NAT network {$network->name} on {$network->node->name}. {$then}";
+        return __('This pool belongs to the NAT network :network on :node. :then', ['network' => $network->name, 'node' => $network->node->name, 'then' => $then]);
     }
 
     /**

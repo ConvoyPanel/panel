@@ -1,6 +1,7 @@
 import { storageTitle } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import { useStorages } from '@/features/nodes/storages/api.ts'
 import { Storage } from '@/features/nodes/types'
+import { Trans, useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
 import { useEffect } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -36,8 +37,9 @@ const StoragePicker = ({
     nodeId,
     requiredContentTypes,
     name = 'storageId',
-    label = 'Storage',
+    label,
 }: StoragePickerProps) => {
+    const { t } = useLingui()
     const { control, setValue } = useFormContext()
     const value = useWatch({ name })
     const { data: storages, isLoading } = useStorages(nodeId ?? undefined)
@@ -65,7 +67,7 @@ const StoragePicker = ({
             name={name}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>{label}</FormLabel>
+                    <FormLabel>{label ?? t`Storage`}</FormLabel>
                     <Select
                         items={items}
                         onValueChange={field.onChange}
@@ -81,8 +83,8 @@ const StoragePicker = ({
                                 <SelectValue
                                     placeholder={
                                         filteredStorages?.length === 0
-                                            ? 'No storages'
-                                            : 'Select a storage'
+                                            ? t`No storages`
+                                            : t`Select a storage`
                                     }
                                 />
                             </SelectTrigger>
@@ -93,6 +95,8 @@ const StoragePicker = ({
                                     storage.usages.server +
                                     storage.usages.backup +
                                     storage.usages.iso
+                                const free = iec(storage.size - used)
+                                const total = iec(storage.size)
 
                                 return (
                                     <SelectItem
@@ -114,8 +118,9 @@ const StoragePicker = ({
                                                     'text-hint text-muted-foreground tabular-nums'
                                                 }
                                             >
-                                                {iec(storage.size - used)} free
-                                                of {iec(storage.size)}
+                                                <Trans>
+                                                    {free} free of {total}
+                                                </Trans>
                                             </span>
                                         </span>
                                     </SelectItem>

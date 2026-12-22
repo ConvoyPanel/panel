@@ -7,6 +7,8 @@ import RelayDialog, {
 import type { Relay } from '@/features/anchors/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -36,7 +38,7 @@ const lastSeen = (relay: Relay) =>
         ? formatDistanceToNowStrict(new Date(relay.lastSeenAt), {
               addSuffix: true,
           })
-        : 'Never'
+        : t`Never`
 
 const Relays = () => {
     const { data, isLoading } = useRelays({ perPage: 100 })
@@ -46,26 +48,31 @@ const Relays = () => {
     const remove = useMutation({
         mutationFn: deleteRelay,
         onSuccess: async () => {
-            toast.add({ title: 'Relay deleted', type: 'success' })
+            toast.add({ title: t`Relay deleted`, type: 'success' })
             await queryClient.invalidateQueries({
                 queryKey: relayQueries.all(),
             })
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, 'Couldn’t delete the relay.'),
+                title: getApiErrorMessage(e, t`Couldn’t delete the relay.`),
                 type: 'error',
             }),
     })
 
     const confirmAndDelete = async (relay: Relay) => {
+        const name = isolate(relay.name)
+        const count = relay.nodesCount
         const confirmed = await confirm({
-            title: `Delete ${isolate(relay.name)}?`,
+            title: t`Delete ${name}?`,
             description:
-                relay.nodesCount > 0
-                    ? `Deleting this relay stops console sessions through it for ${relay.nodesCount === 1 ? 'the node' : `the ${relay.nodesCount} nodes`} that use it.`
-                    : 'Deleting this relay removes it from Convoy.',
-            confirmText: 'Delete relay',
+                count > 0
+                    ? plural(count, {
+                          one: 'Deleting this relay stops console sessions through it for the node that uses it.',
+                          other: 'Deleting this relay stops console sessions through it for the # nodes that use it.',
+                      })
+                    : t`Deleting this relay removes it from Convoy.`,
+            confirmText: t`Delete relay`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -75,7 +82,7 @@ const Relays = () => {
     const columns: CardTableColumn<Relay>[] = [
         {
             key: 'name',
-            header: 'Name',
+            header: t`Name`,
             cell: relay => (
                 <button
                     type={'button'}
@@ -93,14 +100,22 @@ const Relays = () => {
             header: '',
             cell: relay => (
                 <span className={'flex gap-1'}>
-                    {relay.bundled && <Badge>Bundled</Badge>}
-                    {relay.isDefault && <Badge variant={'info'}>Default</Badge>}
+                    {relay.bundled && (
+                        <Badge>
+                            <Trans>Bundled</Trans>
+                        </Badge>
+                    )}
+                    {relay.isDefault && (
+                        <Badge variant={'info'}>
+                            <Trans>Default</Trans>
+                        </Badge>
+                    )}
                 </span>
             ),
         },
         {
             key: 'url',
-            header: 'Public URL',
+            header: t`Public URL`,
             fill: true,
             className:
                 'text-muted-foreground hidden max-w-0 truncate @2xl:table-cell',
@@ -109,13 +124,13 @@ const Relays = () => {
         },
         {
             key: 'status',
-            header: 'Status',
+            header: t`Status`,
             className: 'text-muted-foreground',
             cell: relay => <AnchorStatusCell anchor={relay} />,
         },
         {
             key: 'lastSeen',
-            header: 'Last seen',
+            header: t`Last seen`,
             className:
                 'text-muted-foreground hidden whitespace-nowrap @xl:table-cell',
             headerClassName: 'hidden @xl:table-cell',
@@ -123,7 +138,7 @@ const Relays = () => {
         },
         {
             key: 'nodes',
-            header: 'Nodes',
+            header: t`Nodes`,
             align: 'right',
             className: 'hidden tabular-nums @xl:table-cell',
             headerClassName: 'hidden @xl:table-cell',
@@ -137,7 +152,7 @@ const Relays = () => {
                     <DropdownMenuItem
                         onClick={() => setTarget({ mode: 'edit', relay })}
                     >
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     {/* The bundled relay enrolls itself and goes with the
                         panel's install, so it has neither. */}
@@ -151,14 +166,14 @@ const Relays = () => {
                                     })
                                 }
                             >
-                                Install command
+                                <Trans>Install command</Trans>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                                 variant={'destructive'}
                                 onClick={() => confirmAndDelete(relay)}
                             >
-                                Delete
+                                <Trans>Delete</Trans>
                             </DropdownMenuItem>
                         </>
                     )}
@@ -169,7 +184,8 @@ const Relays = () => {
 
     const addButton = (
         <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className={'size-4'} /> Add relay
+            <IconPlus className={'size-4'} />
+            <Trans>Add relay</Trans>
         </Button>
     )
 
@@ -182,15 +198,15 @@ const Relays = () => {
                 <SimpleEmptyState
                     page
                     illustration={'link'}
-                    title={'No relays'}
-                    description={
-                        'Add a relay for nodes that browsers can’t reach.'
-                    }
+                    title={t`No relays`}
+                    description={t`Add a relay for nodes that browsers can’t reach.`}
                     action={addButton}
                 />
             ) : (
                 <>
-                    <Heading>Relays</Heading>
+                    <Heading>
+                        <Trans>Relays</Trans>
+                    </Heading>
                     <PageToolbar actions={addButton} />
                     {relays.map(relay => (
                         <PanelLinkNotices
@@ -208,7 +224,7 @@ const Relays = () => {
                     ) : (
                         <Card>
                             <CardTable
-                                caption={'Relays'}
+                                caption={t`Relays`}
                                 rows={relays}
                                 rowKey={relay => String(relay.id)}
                                 columns={columns}

@@ -205,7 +205,7 @@ class InviteController
 
         if ($invite->user->hasEnabledSecondFactor()) {
             throw new AccessDeniedHttpException(
-                'This account already has two-factor authentication. Set a password instead.',
+                __('This account already has two-factor authentication. Set a password instead.'),
             );
         }
     }
@@ -230,7 +230,7 @@ class InviteController
         if ($invite === null) {
             // Unknown, spent and expired are one answer. Telling them apart would confirm that a
             // guessed token once meant something.
-            throw new NotFoundHttpException('This invitation is no longer valid.');
+            throw new NotFoundHttpException(__('This invitation is no longer valid.'));
         }
 
         return $invite;

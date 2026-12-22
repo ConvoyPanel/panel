@@ -5,6 +5,7 @@ import WebhookSecretDialog from '@/features/webhooks/components/WebhookSecret.ts
 import useWebhookActions from '@/features/webhooks/hooks/use-webhook-actions.ts'
 import { type Webhook, summarizeEvents } from '@/features/webhooks/types.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -26,7 +27,11 @@ const LatestDelivery = ({ webhook }: { webhook: Webhook }) => {
     const delivery = webhook.latestDelivery
 
     if (!delivery) {
-        return <span className={'text-faint'}>None</span>
+        return (
+            <span className={'text-faint'}>
+                <Trans>None</Trans>
+            </span>
+        )
     }
 
     return (
@@ -57,11 +62,12 @@ const WebhookLink = ({ webhook }: { webhook: Webhook }) => (
 /** On or off is the webhook's own state: a dot, like a server's power. */
 const WebhookState = ({ webhook }: { webhook: Webhook }) => (
     <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
-        {webhook.isEnabled ? 'Enabled' : 'Disabled'}
+        {webhook.isEnabled ? <Trans>Enabled</Trans> : <Trans>Disabled</Trans>}
     </StatusDot>
 )
 
 const WebhooksIndex = () => {
+    const { t } = useLingui()
     const [editing, setEditing] = useState<Webhook | 'new' | null>(null)
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } =
@@ -76,24 +82,24 @@ const WebhooksIndex = () => {
                     to={'/admin/webhooks/$webhookUuid'}
                     params={{ webhookUuid: webhook.uuid }}
                 >
-                    Deliveries
+                    <Trans>Deliveries</Trans>
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditing(webhook)}>
-                Edit
+                <Trans>Edit</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => sendTest(webhook)}>
-                Send test
+                <Trans>Send test</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => confirmRotate(webhook)}>
-                Rotate secret
+                <Trans>Rotate secret</Trans>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant={'destructive'}
                 onClick={() => confirmDelete(webhook)}
             >
-                Delete
+                <Trans>Delete</Trans>
             </DropdownMenuItem>
         </>
     )
@@ -107,7 +113,7 @@ const WebhooksIndex = () => {
             cell: ({ row }) => <WebhookLink webhook={row.original} />,
         },
         {
-            header: 'Description',
+            header: () => <Trans>Description</Trans>,
             accessorKey: 'description',
             meta: { skeletonWidth: '10rem' },
             cell: ({ cell }) => (
@@ -117,7 +123,7 @@ const WebhooksIndex = () => {
             ),
         },
         {
-            header: 'Events',
+            header: () => <Trans>Events</Trans>,
             id: 'events',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
@@ -127,7 +133,7 @@ const WebhooksIndex = () => {
             ),
         },
         {
-            header: 'State',
+            header: () => <Trans>State</Trans>,
             accessorKey: 'isEnabled',
             size: 120,
             meta: { skeletonWidth: '4rem' },
@@ -138,7 +144,7 @@ const WebhooksIndex = () => {
             ),
         },
         {
-            header: 'Latest delivery',
+            header: () => <Trans>Latest delivery</Trans>,
             id: 'latestDelivery',
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => <LatestDelivery webhook={row.original} />,
@@ -149,7 +155,7 @@ const WebhooksIndex = () => {
     const addButton = (
         <Button onClick={() => setEditing('new')}>
             <IconPlus className={'size-4'} />
-            Add webhook
+            <Trans>Add webhook</Trans>
         </Button>
     )
 
@@ -170,8 +176,8 @@ const WebhooksIndex = () => {
                 <SimpleEmptyState
                     page
                     illustration={'link'}
-                    title={'No webhooks'}
-                    description={'Add a webhook to send panel events to a URL.'}
+                    title={t`No webhooks`}
+                    description={t`Add a webhook to send panel events to a URL.`}
                     action={addButton}
                 />
                 {dialogs}
@@ -181,7 +187,9 @@ const WebhooksIndex = () => {
 
     return (
         <>
-            <Heading>Webhooks</Heading>
+            <Heading>
+                <Trans>Webhooks</Trans>
+            </Heading>
             <DataTable
                 data={data}
                 columns={columns}
@@ -199,7 +207,9 @@ const WebhooksIndex = () => {
                             role={'listitem'}
                             className={'flex items-center gap-3 py-3 pr-2 pl-4'}
                         >
-                            <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
+                            <div
+                                className={'flex min-w-0 flex-1 flex-col gap-1'}
+                            >
                                 <WebhookLink webhook={webhook} />
                                 {webhook.description && (
                                     <span

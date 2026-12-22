@@ -1,5 +1,6 @@
 import { adminAuditQueries } from '@/features/audit/api.ts'
 import AuditEntryRow from '@/features/audit/components/AuditEntryRow.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconHistory } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -31,6 +32,7 @@ const PREVIEW_COUNT = 5
  * board.
  */
 const UserActivityCard = ({ userId }: Props) => {
+    const { t } = useLingui()
     const { data, isLoading, isError, refetch } = useQuery(
         adminAuditQueries.list({
             page: 1,
@@ -44,7 +46,9 @@ const UserActivityCard = ({ userId }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Recent activity</CardTitle>
+                <CardTitle>
+                    <Trans>Recent activity</Trans>
+                </CardTitle>
                 {hasEntries && (
                     <CardAction>
                         <Button asChild variant={'outline'}>
@@ -52,7 +56,7 @@ const UserActivityCard = ({ userId }: Props) => {
                                 to={'/admin/users/$userId/activity'}
                                 params={{ userId: String(userId) }}
                             >
-                                View all
+                                <Trans>View all</Trans>
                             </Link>
                         </Button>
                     </CardAction>
@@ -75,7 +79,7 @@ const UserActivityCard = ({ userId }: Props) => {
                     <SimpleEmptyState
                         illustration={'none'}
                         icon={IconHistory}
-                        title={'No activity'}
+                        title={t`No activity`}
                     />
                 </CardContent>
             ) : (

@@ -8,6 +8,7 @@ import {
     withQueryBuilderParams,
 } from '@/utils/http.ts'
 import AddressBlockController from '@/wayfinder/actions/App/Http/Controllers/Admin/AddressBlockController'
+import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -53,7 +54,7 @@ export const addressBlockSchema = z
             if (!ipv4Regex.test(data.baseIp)) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: 'Base IP must be a valid IPv4 address',
+                    message: t`Base IP must be a valid IPv4 address`,
                     path: ['baseIp'],
                 })
             }
@@ -62,7 +63,7 @@ export const addressBlockSchema = z
             if (data.gateway.length > 0 && !ipv4Regex.test(data.gateway)) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: 'Gateway must be a valid IPv4 address',
+                    message: t`Gateway must be a valid IPv4 address`,
                     path: ['gateway'],
                 })
             }
@@ -71,7 +72,7 @@ export const addressBlockSchema = z
             if (!ipv6Regex.test(data.baseIp)) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: 'Base IP must be a valid IPv6 address',
+                    message: t`Base IP must be a valid IPv6 address`,
                     path: ['baseIp'],
                 })
             }
@@ -80,7 +81,7 @@ export const addressBlockSchema = z
             if (data.gateway.length > 0 && !ipv6Regex.test(data.gateway)) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: 'Gateway must be a valid IPv6 address',
+                    message: t`Gateway must be a valid IPv6 address`,
                     path: ['gateway'],
                 })
             }
@@ -89,12 +90,13 @@ export const addressBlockSchema = z
         // Prefix geometry. The per-field bounds only cap each value at 128 in isolation, which
         // lets through an IPv4 /64 and an inverted range — both of which reach a negative bit
         // shift in GenerateAddressesAction and 500 rather than failing validation.
-        const maxPrefix = data.version === AddressVersion.IPv4 ? 32 : 128
+        const { version } = data
+        const maxPrefix = version === AddressVersion.IPv4 ? 32 : 128
 
         if (data.prefixLengthFrom > maxPrefix) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: `Source prefix length cannot exceed ${maxPrefix} for ${data.version}`,
+                message: t`Source prefix length cannot exceed ${maxPrefix} for ${version}`,
                 path: ['prefixLengthFrom'],
             })
         }
@@ -102,7 +104,7 @@ export const addressBlockSchema = z
         if (data.prefixLengthTo > maxPrefix) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: `Output prefix length cannot exceed ${maxPrefix} for ${data.version}`,
+                message: t`Output prefix length cannot exceed ${maxPrefix} for ${version}`,
                 path: ['prefixLengthTo'],
             })
         }
@@ -110,8 +112,7 @@ export const addressBlockSchema = z
         if (data.prefixLengthTo < data.prefixLengthFrom) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message:
-                    'Output prefix length must be at least the source prefix length',
+                message: t`Output prefix length must be at least the source prefix length`,
                 path: ['prefixLengthTo'],
             })
         }
@@ -293,7 +294,7 @@ export const deleteAddressBlock = async (
 }
 
 export const moveAddressBlockSchema = z.object({
-    addressBlockGroupId: z.string().min(1, 'Required'),
+    addressBlockGroupId: z.string().min(1, { error: () => t`Required` }),
 })
 
 export const moveAddressBlock = async (

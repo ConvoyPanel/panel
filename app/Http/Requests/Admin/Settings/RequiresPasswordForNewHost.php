@@ -24,7 +24,7 @@ trait RequiresPasswordForNewHost
         if ($host !== '' && $settings->password !== '' && $host !== Str::lower(trim($settings->host))) {
             $validator->errors()->add(
                 'password',
-                'The saved password is for another host. Enter the password for this one.',
+                __('The saved password is for another host. Enter the password for this one.'),
             );
         }
     }

@@ -12,7 +12,7 @@ class DiskUpdateFailedException extends ServiceUnavailableHttpException implemen
 {
     public function __construct(public readonly string $reason)
     {
-        parent::__construct(null, "Proxmox couldn't change the disks: {$reason}");
+        parent::__construct(null, __("Proxmox couldn't change the disks: :reason", ['reason' => $reason]));
     }
 
     public function errorCode(): string

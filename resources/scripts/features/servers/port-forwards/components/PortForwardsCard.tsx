@@ -10,7 +10,8 @@ import {
 import PortForwardDialog from '@/features/servers/port-forwards/components/PortForwardDialog.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
-import { useLingui } from '@lingui/react/macro'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowsLeftRight, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -38,22 +39,28 @@ import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const unavailableCopy = {
-    'no-agent': 'Port forwarding isn’t set up on this server’s node.',
-    'no-address': 'This server has no IPv4 address to forward to.',
+    'no-agent': msg`Port forwarding isn’t set up on this server’s node.`,
+    'no-address': msg`This server has no IPv4 address to forward to.`,
 } as const
 
 /** "3 of 5 used · ports 20000–20999" */
-const summary = (settings: PortForwardSettings) =>
-    [
-        settings.limit !== null
-            ? `${settings.forwards.length} of ${settings.limit} used`
-            : null,
-        settings.rangeStart !== null
-            ? `Ports ${settings.rangeStart}–${settings.rangeEnd}`
+const summary = ({
+    forwards,
+    limit,
+    rangeStart,
+    rangeEnd,
+}: PortForwardSettings) => {
+    const used = forwards.length
+
+    return [
+        limit !== null ? t`${used} of ${limit} used` : null,
+        rangeStart !== null && rangeEnd !== null
+            ? t`Ports ${rangeStart}–${rangeEnd}`
             : null,
     ]
         .filter(Boolean)
         .join(' · ')
+}
 
 interface Props {
     uuid: string
@@ -65,7 +72,7 @@ interface Props {
  * before it was switched off.
  */
 const PortForwardsCard = ({ uuid }: Props) => {
-    const { t } = useLingui()
+    const { i18n } = useLingui()
     const { data: server } = useServer(uuid)
     const canRead = !!server?.permissions.includes('firewall.read')
     const canManage = !!server?.permissions.includes('firewall.update')
@@ -90,7 +97,9 @@ const PortForwardsCard = ({ uuid }: Props) => {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Port forwards</CardTitle>
+                    <CardTitle>
+                        <Trans>Port forwards</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <CollectionErrorState error={error} onRetry={refetch} />
@@ -113,10 +122,13 @@ const PortForwardsCard = ({ uuid }: Props) => {
     const isFull =
         settings.limit !== null && settings.forwards.length >= settings.limit
 
+    const { limit } = settings
+
     const remove = async (forward: PortForward) => {
+        const port = forward.publicPort
         const confirmed = await confirm({
-            title: `Delete the forward on port ${forward.publicPort}?`,
-            confirmText: 'Delete',
+            title: t`Delete the forward on port ${port}?`,
+            confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -134,12 +146,12 @@ const PortForwardsCard = ({ uuid }: Props) => {
                     },
                 false
             )
-            toast.add({ title: 'Port forward deleted', type: 'success' })
+            toast.add({ title: t`Port forward deleted`, type: 'success' })
         } catch (e) {
             toast.add({
                 title: getApiErrorMessage(
                     e,
-                    'Couldn’t delete the port forward.'
+                    t`Couldn’t delete the port forward.`
                 ),
                 type: 'error',
             })
@@ -154,21 +166,19 @@ const PortForwardsCard = ({ uuid }: Props) => {
     const columns: CardTableColumn<PortForward>[] = [
         {
             key: 'public',
-            header: 'Public',
+            header: t`Public`,
             className: 'max-sm:w-full sm:whitespace-nowrap',
             headerClassName: 'max-sm:w-full',
-            cell: forward => (
+            cell: ({ publicPort, privatePort, refusedReason, ...forward }) => (
                 <>
                     {settings.publicAddress ? (
                         <CopyValue
-                            label={'Public address'}
-                            value={`${settings.publicAddress}:${forward.publicPort}`}
+                            label={t`Public address`}
+                            value={`${settings.publicAddress}:${publicPort}`}
                             className={'max-sm:break-all'}
                         />
                     ) : (
-                        <span className={'tabular-nums'}>
-                            {forward.publicPort}
-                        </span>
+                        <span className={'tabular-nums'}>{publicPort}</span>
                     )}
                     {/* The other columns, which don't fit beside it on a
                         phone. */}
@@ -178,8 +188,8 @@ const PortForwardsCard = ({ uuid }: Props) => {
                         }
                     >
                         {[
-                            t`To port ${forward.privatePort}`,
-                            protocolLabels[forward.protocol],
+                            t`To port ${privatePort}`,
+                            i18n._(protocolLabels[forward.protocol]),
                             forward.description,
                         ]
                             .filter(Boolean)
@@ -191,8 +201,8 @@ const PortForwardsCard = ({ uuid }: Props) => {
                                 'text-danger-text text-hint block break-words whitespace-normal'
                             }
                         >
-                            {forward.refusedReason
-                                ? t`Not working: ${forward.refusedReason}`
+                            {refusedReason
+                                ? t`Not working: ${refusedReason}`
                                 : t`Not working. The node can’t use this port, so choose another.`}
                         </span>
                     )}
@@ -201,21 +211,21 @@ const PortForwardsCard = ({ uuid }: Props) => {
         },
         {
             key: 'server',
-            header: 'Server port',
+            header: t`Server port`,
             className: 'whitespace-nowrap tabular-nums max-sm:hidden',
             headerClassName: 'max-sm:hidden',
             cell: forward => forward.privatePort,
         },
         {
             key: 'protocol',
-            header: 'Protocol',
+            header: t`Protocol`,
             className: 'whitespace-nowrap max-sm:hidden',
             headerClassName: 'max-sm:hidden',
-            cell: forward => protocolLabels[forward.protocol],
+            cell: forward => i18n._(protocolLabels[forward.protocol]),
         },
         {
             key: 'description',
-            header: 'Description',
+            header: t`Description`,
             fill: true,
             className: 'text-muted-foreground max-w-0 truncate max-sm:hidden',
             headerClassName: 'max-sm:hidden',
@@ -232,14 +242,14 @@ const PortForwardsCard = ({ uuid }: Props) => {
                                   disabled={!isAvailable}
                                   onClick={() => openDialog(forward)}
                               >
-                                  Edit
+                                  <Trans>Edit</Trans>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                   variant={'destructive'}
                                   onClick={() => remove(forward)}
                               >
-                                  Delete
+                                  <Trans>Delete</Trans>
                               </DropdownMenuItem>
                           </Actions>
                       ),
@@ -251,7 +261,9 @@ const PortForwardsCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Port forwards</CardTitle>
+                <CardTitle>
+                    <Trans>Port forwards</Trans>
+                </CardTitle>
                 <CardDescription>{summary(settings) || null}</CardDescription>
                 {canManage && isAvailable && (
                     <CardAction>
@@ -260,13 +272,17 @@ const PortForwardsCard = ({ uuid }: Props) => {
                             variant={'outline'}
                             disabled={isFull}
                             title={
-                                isFull
-                                    ? `This server can have ${settings.limit} port forwards.`
+                                isFull && limit !== null
+                                    ? plural(limit, {
+                                          one: 'This server can have # port forward.',
+                                          other: 'This server can have # port forwards.',
+                                      })
                                     : undefined
                             }
                             onClick={() => openDialog(null)}
                         >
-                            <IconPlus className={'size-4'} /> Add
+                            <IconPlus className={'size-4'} />
+                            <Trans>Add</Trans>
                         </Button>
                     </CardAction>
                 )}
@@ -275,7 +291,9 @@ const PortForwardsCard = ({ uuid }: Props) => {
                 settings.unavailableReason !== 'not-enabled' && (
                     <CardContent>
                         <p className={'text-muted-foreground text-sm'}>
-                            {unavailableCopy[settings.unavailableReason]}
+                            {i18n._(
+                                unavailableCopy[settings.unavailableReason]
+                            )}
                         </p>
                     </CardContent>
                 )}
@@ -283,16 +301,16 @@ const PortForwardsCard = ({ uuid }: Props) => {
                 rows={settings.forwards}
                 columns={columns}
                 rowKey={forward => forward.id}
-                caption={'Port forwards'}
+                caption={t`Port forwards`}
                 empty={
                     <SimpleEmptyState
                         className={'py-6'}
                         illustration={'none'}
                         icon={IconArrowsLeftRight}
-                        title={'No port forwards'}
+                        title={t`No port forwards`}
                         description={
                             isAvailable && canManage
-                                ? 'Add one to reach a port on this server from the internet.'
+                                ? t`Add one to reach a port on this server from the internet.`
                                 : undefined
                         }
                     />

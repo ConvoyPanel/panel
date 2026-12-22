@@ -1,5 +1,6 @@
 import ImageGroupCard from '@/features/servers/components/client/Rebuild/ImageGroupCard'
 import { ImageGroup } from '@/types/image.ts'
+import { useLingui } from '@lingui/react/macro'
 
 import CollectionErrorState from '@/components/ui/EmptyStates/CollectionErrorState'
 import {
@@ -24,10 +25,12 @@ interface Props {
  * puts it in, and the `@container` a `@md:` would measure is AppLayout's whole
  * content area, not the card (see docs/card-design.md).
  */
-const ImageGroupField = ({ groups, failed, onRetry }: Props) =>
-    failed && !groups ? (
+const ImageGroupField = ({ groups, failed, onRetry }: Props) => {
+    const { t } = useLingui()
+
+    return failed && !groups ? (
         <CollectionErrorState
-            title={'Couldn’t load the operating systems'}
+            title={t`Couldn’t load the operating systems`}
             onRetry={onRetry}
         />
     ) : (
@@ -63,5 +66,6 @@ const ImageGroupField = ({ groups, failed, onRetry }: Props) =>
             )}
         />
     )
+}
 
 export default ImageGroupField

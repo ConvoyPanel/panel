@@ -32,7 +32,7 @@ class StoreISORequest extends BaseApiRequest
                 'bail', 'nullable', 'required_without:url', 'prohibits:url', 'string',
                 function (string $attribute, mixed $value, Closure $fail) {
                     if (! ISO::isUploadPath($value) || ! app(ISOService::class)->hasUpload($value)) {
-                        $fail('Upload the file again. No uploaded ISO has this path.');
+                        $fail(__('Upload the file again. No uploaded ISO has this path.'));
                     }
                 },
             ],

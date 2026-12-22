@@ -1,5 +1,6 @@
 import { ImageDiskRole, ImageVersion } from '@/types/image.ts'
 import ImageVersionController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageVersionController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -23,12 +24,14 @@ export const imageDiskSchema = z
         format: z.enum(['qcow2', 'raw']).default('qcow2'),
     })
     .refine(disk => !!disk.url !== !!disk.path, {
-        message: 'Give the disk a URL or upload a file, not both.',
+        error: () => t`Give the disk a URL or upload a file, not both.`,
         path: ['url'],
     })
 
 export const imageVersionSchema = z.object({
-    version: z.string().regex(/^\d+\.\d+\.\d+$/, 'Use major.minor.patch'),
+    version: z
+        .string()
+        .regex(/^\d+\.\d+\.\d+$/, { error: () => t`Use major.minor.patch` }),
     isActive: z.boolean().default(true),
     disks: z
         .array(imageDiskSchema)
@@ -36,7 +39,7 @@ export const imageVersionSchema = z.object({
         .refine(
             disks =>
                 disks.filter(d => d.role === ImageDiskRole.SYSTEM).length === 1,
-            { message: 'A version needs exactly one system disk.' }
+            { error: () => t`A version needs exactly one system disk.` }
         ),
 })
 

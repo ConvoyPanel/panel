@@ -1,6 +1,7 @@
 import { ImageDefinition } from '@/types/image.ts'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ImageDefinitionController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageDefinitionController'
+import { useLingui } from '@lingui/react/macro'
 import {
     queryOptions,
     useMutation,
@@ -143,6 +144,7 @@ export const deleteImageDefinition = async (
 }
 
 export const useDeleteImageDefinitionMutation = (imageGroupUuid: string) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
 
     const mutation = useMutation({
@@ -156,10 +158,10 @@ export const useDeleteImageDefinitionMutation = (imageGroupUuid: string) => {
                 current =>
                     current ? current.filter(i => i.uuid !== imageUuid) : []
             )
-            toast.add({ title: 'Image deleted successfully', type: 'success' })
+            toast.add({ title: t`Image deleted successfully`, type: 'success' })
         },
         onError: () => {
-            toast.add({ title: "Couldn't delete the image", type: 'error' })
+            toast.add({ title: t`Couldn't delete the image`, type: 'error' })
         },
     })
 

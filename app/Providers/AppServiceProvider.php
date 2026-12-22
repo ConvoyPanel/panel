@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Auth\Socialite\OidcProvider;
 use App\Enums\Api\ApiKeyType;
+use App\Enums\Server\FailureCause;
 use App\Http\QueryBuilderRequest;
 use App\Models\Passkey;
 use App\Models\PersonalAccessToken;
@@ -15,6 +16,8 @@ use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Mail\MailLogoComposer;
 use App\Services\Servers\ConsoleCloser;
+use App\Support\Locales;
+use App\Support\PseudoTranslator;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Translation\Translator;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Socialite\Contracts\Factory as Socialite;
 use Spatie\QueryBuilder\QueryBuilderRequest as BaseQueryBuilderRequest;
@@ -79,11 +83,35 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        $this->bootLocale();
         $this->bootRoute();
         $this->bootRateLimits();
         $this->bootOidc();
         $this->bootMail();
         $this->bootOAuth();
+    }
+
+    /**
+     * Commands and queued jobs run in English. What they say ends up in logs and in the database,
+     * where everyone sees the same text and {@see FailureCause} looks for English phrases. Mail
+     * they send is in the recipient's language all the same, through User::preferredLocale().
+     */
+    public function bootLocale(): void
+    {
+        $this->app->extend('translator', function (Translator $translator) {
+            if (! config('app.debug')) {
+                return $translator;
+            }
+
+            $pseudo = new PseudoTranslator($translator->getLoader(), $translator->getLocale());
+            $pseudo->setFallback($translator->getFallback());
+
+            return $pseudo;
+        });
+
+        if ($this->app->runningInConsole()) {
+            $this->app->setLocale(Locales::SOURCE);
+        }
     }
 
     /**

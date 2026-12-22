@@ -75,7 +75,7 @@ abstract class FirewallRuleRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'comment.not_regex' => 'The comment must be on one line.',
+            'comment.not_regex' => __('The comment must be on one line.'),
         ];
     }
 

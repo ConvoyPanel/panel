@@ -11,7 +11,7 @@ import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import type { Node } from '@/types/node.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
@@ -46,6 +46,7 @@ const sameTags = (a: string[], b: string[]) =>
  * instead, where the connection is fixed.
  */
 const EnrolledNode = ({ node }: { node: Node }) => {
+    const { t } = useLingui()
     const unreachable = node.status === 'unreachable'
 
     return (
@@ -91,7 +92,7 @@ const EnrolledNode = ({ node }: { node: Node }) => {
                         }
                         params={{ nodeId: String(node.id) }}
                     >
-                        {unreachable ? 'Open settings' : 'Open node'}
+                        {unreachable ? t`Open settings` : t`Open node`}
                         <IconArrowRight className={'size-[15px]'} />
                     </Link>
                 </Button>
@@ -109,6 +110,7 @@ const EnrolledNode = ({ node }: { node: Node }) => {
  * change when they are edited.
  */
 const EnrollNodePage = () => {
+    const { t } = useLingui()
     // Issued once per visit, when the panel below mounts.
     const [issuedAt] = useState(() => new Date().toISOString())
     const [keyId, setKeyId] = useState<number | null>(null)
@@ -170,8 +172,9 @@ const EnrollNodePage = () => {
                     subject={issuedAt}
                     done={node !== undefined}
                     issueToken={async () => {
+                        const time = new Date().toLocaleString()
                         const key = await createEnrollmentKey({
-                            name: `Node enrollment ${new Date().toLocaleString()}`,
+                            name: t`Node enrollment ${time}`,
                             mode: 'agent',
                             maxUses: '1',
                             expiresInMinutes: '15',
@@ -199,8 +202,12 @@ const EnrollNodePage = () => {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Tags</CardTitle>
-                    <CardAction>Optional</CardAction>
+                    <CardTitle>
+                        <Trans>Tags</Trans>
+                    </CardTitle>
+                    <CardAction>
+                        <Trans>Optional</Trans>
+                    </CardAction>
                 </CardHeader>
                 <CardContent variant={'field'}>
                     <Form {...form}>
@@ -214,7 +221,7 @@ const EnrollNodePage = () => {
                                     <span className={'text-danger-text'}>
                                         {getApiErrorMessage(
                                             saveTags.error,
-                                            "Couldn't save the tags."
+                                            t`Couldn't save the tags.`
                                         )}
                                     </span>
                                 ) : undefined
@@ -228,7 +235,9 @@ const EnrollNodePage = () => {
 
             <div className={'flex justify-end'}>
                 <Button asChild variant={'ghost'}>
-                    <Link to={'/admin/nodes'}>{node ? 'Done' : 'Cancel'}</Link>
+                    <Link to={'/admin/nodes'}>
+                        {node ? t`Done` : t`Cancel`}
+                    </Link>
                 </Button>
             </div>
         </div>

@@ -27,7 +27,7 @@ class StorageBelongsToNode implements ValidationRule
             ->exists();
 
         if (! $isOnNode) {
-            $fail("The selected storage isn't on the server's node.");
+            $fail(__("The selected storage isn't on the server's node."));
         }
     }
 }

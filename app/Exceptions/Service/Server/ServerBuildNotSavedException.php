@@ -21,11 +21,11 @@ class ServerBuildNotSavedException extends HttpException implements HasErrorCode
         $reason = $previous->getMessage();
 
         $message = match (true) {
-            $previous instanceof ConnectionException => "Nothing was saved because the node didn't answer. Try again once it's online.",
-            FailureCause::classify($reason) === FailureCause::GuestLocked => 'Nothing was saved because the server is busy with another task on its node, such as a backup. Try again when it finishes.',
+            $previous instanceof ConnectionException => __("Nothing was saved because the node didn't answer. Try again once it's online."),
+            FailureCause::classify($reason) === FailureCause::GuestLocked => __('Nothing was saved because the server is busy with another task on its node, such as a backup. Try again when it finishes.'),
             $previous instanceof DiskResizeFailedException,
-            $previous instanceof DiskUpdateFailedException => 'Nothing was saved. '.$reason,
-            default => 'Nothing was saved because Proxmox refused the change: '.FailureReason::clean($reason),
+            $previous instanceof DiskUpdateFailedException => __('Nothing was saved. :reason', ['reason' => $reason]),
+            default => __('Nothing was saved because Proxmox refused the change: :reason', ['reason' => FailureReason::clean($reason)]),
         };
 
         parent::__construct(503, $message, $previous);

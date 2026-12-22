@@ -1,5 +1,8 @@
+import { joinNames } from '@/features/servers/flag-copy.ts'
 import { isolate } from '@/utils/bidi.ts'
 import GuestImportController from '@/wayfinder/actions/App/Http/Controllers/Admin/GuestImportController'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
@@ -153,16 +156,16 @@ export const importGuest = async (
 export const claimsAddress = (verdict: AddressVerdict) =>
     verdict === 'claim' || verdict === 'mint' || verdict === 'already_held'
 
-const LOCKS: Record<string, string> = {
-    'backup': 'Backing up',
-    'clone': 'Being cloned',
-    'create': 'Being created',
-    'migrate': 'Migrating',
-    'rollback': 'Rolling back',
-    'snapshot': 'Taking a snapshot',
-    'snapshot-delete': 'Deleting a snapshot',
-    'suspending': 'Suspending',
-    'suspended': 'Suspended',
+const LOCKS: Record<string, MessageDescriptor> = {
+    'backup': msg`Backing up`,
+    'clone': msg`Being cloned`,
+    'create': msg`Being created`,
+    'migrate': msg`Migrating`,
+    'rollback': msg`Rolling back`,
+    'snapshot': msg`Taking a snapshot`,
+    'snapshot-delete': msg`Deleting a snapshot`,
+    'suspending': msg`Suspending`,
+    'suspended': msg`Suspended`,
 }
 
 /** Why a guest can't be imported, in a few words. */
@@ -172,15 +175,24 @@ export const describeBlockReason = (
 ): string => {
     switch (reason) {
         case 'locked':
-            return LOCKS[properties?.lock] ?? 'Locked by Proxmox'
+            return properties?.lock in LOCKS
+                ? i18n._(LOCKS[properties?.lock])
+                : t`Locked by Proxmox`
         case 'template':
-            return 'A template'
+            return t`A template`
         case 'vmid_taken':
-            return 'A server in Convoy has this VMID'
-        case 'storage_unknown':
-            return `${properties?.disk ?? 'A disk'} is on ${properties?.storage ?? 'a storage'}, which Convoy doesn't know`
+            return t`A server in Convoy has this VMID`
+        case 'storage_unknown': {
+            const { disk, storage } = properties ?? {}
+
+            if (!storage) return t`A disk is on a storage Convoy doesn't know`
+
+            return disk
+                ? t`${disk} is on ${storage}, which Convoy doesn't know`
+                : t`A disk is on ${storage}, which Convoy doesn't know`
+        }
         case 'no_static_ip':
-            return 'No static IP set in its cloud-init config'
+            return t`No static IP set in its cloud-init config`
     }
 }
 
@@ -189,21 +201,36 @@ export const describeOpenAddress = (
     address: ImportAddress,
     bridge: string | null
 ): string => {
-    const block = isolate(address.block?.name ?? 'its block')
+    const block = isolate(address.block?.name ?? '')
 
     switch (address.verdict) {
-        case 'ambiguous':
-            return `In ${address.candidates.map(candidate => isolate(candidate.name)).join(' and ')}`
+        case 'ambiguous': {
+            const blocks = joinNames(
+                address.candidates.map(candidate => isolate(candidate.name))
+            )
+
+            return t`In ${blocks}`
+        }
         case 'outside':
-            return 'Not in any block'
-        case 'unreachable':
-            return `In ${block}, but ${isolate(address.pool?.name ?? 'its pool')} isn't attached to ${bridge ?? 'the bridge'}`
-        case 'conflict':
-            return `Assigned to ${isolate(address.holder?.name ?? 'another server')}`
+            return t`Not in any block`
+        case 'unreachable': {
+            const pool = isolate(address.pool?.name ?? '')
+
+            return bridge
+                ? t`In ${block}, but ${pool} isn't attached to ${bridge}`
+                : t`In ${block}, but ${pool} isn't attached to the bridge`
+        }
+        case 'conflict': {
+            if (!address.holder) return t`Assigned to another server`
+
+            const holder = isolate(address.holder.name)
+
+            return t`Assigned to ${holder}`
+        }
         case 'admin_reserved':
-            return `Reserved in ${block}`
+            return t`Reserved in ${block}`
         case 'system_reserved':
-            return `The network, broadcast or gateway address of ${block}`
+            return t`The network, broadcast or gateway address of ${block}`
         default:
             return ''
     }

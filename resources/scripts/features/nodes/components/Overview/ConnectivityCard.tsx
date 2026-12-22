@@ -14,7 +14,9 @@ import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useLingui } from '@lingui/react/macro'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -50,10 +52,10 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import StatusDot from '@/components/ui/Status/StatusDot.tsx'
 import { toast } from '@/components/ui/Toast'
 
-const labels: Record<ConnectivityPath, string> = {
-    agent_to_panel: 'Agent to panel',
-    panel_to_agent: 'Panel to agent',
-    console: 'Console',
+const labels: Record<ConnectivityPath, MessageDescriptor> = {
+    agent_to_panel: msg`Agent to panel`,
+    panel_to_agent: msg`Panel to agent`,
+    console: msg`Console`,
 }
 
 /** Top to bottom in the diagram, and the order of the list under it. */
@@ -63,12 +65,12 @@ const order: ConnectivityPath[] = [
     'console',
 ]
 
-const states: Record<ConnectivityState, string> = {
-    ok: 'Working',
-    warning: 'Needs attention',
-    failed: 'Failing',
-    unknown: 'Unknown',
-    off: 'Off',
+const states: Record<ConnectivityState, MessageDescriptor> = {
+    ok: msg`Working`,
+    warning: msg`Needs attention`,
+    failed: msg`Failing`,
+    unknown: msg`Unknown`,
+    off: msg`Off`,
 }
 
 type Editor = 'agent_url' | 'panel_url' | 'relay'
@@ -173,20 +175,24 @@ const Mark = ({
 }: {
     row: ConnectivityRow
     labelClassName?: string
-}) => (
-    <span className={'bg-card relative flex items-center px-1 @xl:px-2'}>
-        <span
-            className={cn(
-                'absolute right-full bottom-1/2 mb-1.5 text-xs whitespace-nowrap',
-                toneText[toneOf(row)],
-                labelClassName
-            )}
-        >
-            {labels[row.path]}
+}) => {
+    const { i18n } = useLingui()
+
+    return (
+        <span className={'bg-card relative flex items-center px-1 @xl:px-2'}>
+            <span
+                className={cn(
+                    'absolute right-full bottom-1/2 mb-1.5 text-xs whitespace-nowrap',
+                    toneText[toneOf(row)],
+                    labelClassName
+                )}
+            >
+                {i18n._(labels[row.path])}
+            </span>
+            <IsoArt scene={markFor(row)} scale={0.9} />
         </span>
-        <IsoArt scene={markFor(row)} scale={0.9} />
-    </span>
-)
+    )
+}
 
 /**
  * One path between the panel and the node: an arrow with the path's mark in
@@ -201,6 +207,7 @@ const PathLine = ({
     to: 'left' | 'right'
     labelClassName?: string
 }) => {
+    const { i18n } = useLingui()
     const failed = row.state === 'failed'
 
     const parts = [
@@ -214,7 +221,7 @@ const PathLine = ({
                     labelClassName
                 )}
             >
-                {labels[row.path]}
+                {i18n._(labels[row.path])}
             </span>
         </span>,
         <IsoArt key={'mark'} scene={markFor(row)} scale={0.9} />,
@@ -374,7 +381,7 @@ const ConsoleRoute = ({
                     <Chevron />
                     <Art scene={failed ? relayGhost : relay} />
                     <Caption
-                        label={'Relay'}
+                        label={t`Relay`}
                         sub={relayName}
                         subClassName={failed ? toneText.danger : undefined}
                         className={
@@ -410,10 +417,16 @@ const Diagram = ({ connectivity }: { connectivity: NodeConnectivity }) => {
 
     const actors = [
         ...(consoleRow
-            ? [{ scene: standingScenes.browser, label: 'Browser' }]
+            ? [
+                  {
+                      id: 'browser',
+                      scene: standingScenes.browser,
+                      label: t`Browser`,
+                  },
+              ]
             : []),
-        { scene: standingScenes.panel, label: 'Panel' },
-        { scene: standingScenes.node, label: 'Node' },
+        { id: 'panel', scene: standingScenes.panel, label: t`Panel` },
+        { id: 'node', scene: standingScenes.node, label: t`Node` },
     ]
     // The console's route takes the first row when there is one.
     const top = consoleRow ? 2 : 1
@@ -442,7 +455,7 @@ const Diagram = ({ connectivity }: { connectivity: NodeConnectivity }) => {
                 />
             )}
             {actors.map((actor, index) => (
-                <Fragment key={actor.label}>
+                <Fragment key={actor.id}>
                     <Art
                         scene={actor.scene}
                         className={cn(
@@ -496,9 +509,12 @@ const PathRow = ({
     row: ConnectivityRow
     onEdit: (editor: Editor) => void
 }) => {
+    const { i18n } = useLingui()
+    const state = i18n._(states[row.state])
+
     // The diagram shows a working path as a closed lock; the list only speaks
     // up when there is something to say.
-    const note = row.detail ?? (row.state === 'ok' ? null : states[row.state])
+    const note = row.detail ?? (row.state === 'ok' ? null : state)
 
     return (
         <CardRow
@@ -507,8 +523,8 @@ const PathRow = ({
             }
         >
             <div className={'text-muted-foreground col-span-2 @xl:col-span-1'}>
-                {labels[row.path]}
-                <span className={'sr-only'}>: {states[row.state]}</span>
+                {i18n._(labels[row.path])}
+                <span className={'sr-only'}>: {state}</span>
             </div>
             <div className={'min-w-0'}>
                 <div className={'flex flex-wrap items-center gap-x-2 gap-y-1'}>
@@ -517,9 +533,13 @@ const PathRow = ({
                             'text-foreground min-w-0 font-mono text-[13px] break-all'
                         }
                     >
-                        {row.address ?? 'No address'}
+                        {row.address ?? t`No address`}
                     </span>
-                    {row.overridden && <Badge variant={'subtle'}>Custom</Badge>}
+                    {row.overridden && (
+                        <Badge variant={'subtle'}>
+                            <Trans>Custom</Trans>
+                        </Badge>
+                    )}
                 </div>
                 {note && (
                     <p
@@ -539,15 +559,15 @@ const PathRow = ({
                 className={'-my-1'}
                 onClick={() => onEdit(editorFor[row.path])}
             >
-                Change
+                <Trans>Change</Trans>
             </Button>
         </CardRow>
     )
 }
 
-const saved = () => toast.add({ title: 'Connectivity saved', type: 'success' })
+const saved = () => toast.add({ title: t`Connectivity saved`, type: 'success' })
 const failed = () =>
-    toast.add({ title: 'Couldn’t save the change.', type: 'error' })
+    toast.add({ title: t`Couldn’t save the change.`, type: 'error' })
 
 const AddressDialog = ({
     nodeId,
@@ -560,7 +580,6 @@ const AddressDialog = ({
     connectivity: NodeConnectivity
     onClose: () => void
 }) => {
-    const { t } = useLingui()
     const update = useUpdateNodeConnectivity(nodeId)
     const isAgent = editor === 'agent_url'
     const name = isAgent ? 'agentPublicUrl' : 'agentPanelUrlOverride'
@@ -590,12 +609,14 @@ const AddressDialog = ({
         <ResponsiveDialogContent>
             <ResponsiveDialogHeader>
                 <ResponsiveDialogTitle>
-                    {isAgent ? 'Agent address' : 'Panel address for this node'}
+                    {isAgent
+                        ? t`Agent address`
+                        : t`Panel address for this node`}
                 </ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
                     {isAgent
                         ? t`Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings.`
-                        : 'Where this node’s agent reaches the panel. Leave blank to use the panel URL from Anchor settings.'}
+                        : t`Where this node’s agent reaches the panel. Leave blank to use the panel URL from Anchor settings.`}
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
@@ -615,11 +636,13 @@ const AddressDialog = ({
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
-                        <FormButton>Save</FormButton>
+                        <FormButton>
+                            <Trans>Save</Trans>
+                        </FormButton>
                     </ResponsiveDialogFooter>
                 </form>
             </Form>
@@ -640,6 +663,7 @@ const RelayDialog = ({
 }) => {
     const update = useUpdateNodeConnectivity(nodeId)
     const { data: relays } = useRelays({ perPage: 100 })
+    const relayName = defaultRelayName && isolate(defaultRelayName)
 
     const form = useForm({
         resolver: zodResolver(relaySchema),
@@ -664,9 +688,13 @@ const RelayDialog = ({
     return (
         <ResponsiveDialogContent>
             <ResponsiveDialogHeader>
-                <ResponsiveDialogTitle>Console relay</ResponsiveDialogTitle>
+                <ResponsiveDialogTitle>
+                    <Trans>Console relay</Trans>
+                </ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
-                    Browsers open this node’s consoles through the relay.
+                    <Trans>
+                        Browsers open this node’s consoles through the relay.
+                    </Trans>
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
@@ -674,13 +702,13 @@ const RelayDialog = ({
                     <ResponsiveDialogBody>
                         <SelectForm
                             name={'relayId'}
-                            label={'Relay'}
+                            label={t`Relay`}
                             items={[
                                 {
                                     value: 'default',
-                                    label: defaultRelayName
-                                        ? `Panel default (${isolate(defaultRelayName)})`
-                                        : 'Panel default (none set)',
+                                    label: relayName
+                                        ? t`Panel default (${relayName})`
+                                        : t`Panel default (none set)`,
                                 },
                                 ...(relays?.items ?? []).map(relay => ({
                                     value: String(relay.id),
@@ -693,11 +721,13 @@ const RelayDialog = ({
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
-                        <FormButton>Save</FormButton>
+                        <FormButton>
+                            <Trans>Save</Trans>
+                        </FormButton>
                     </ResponsiveDialogFooter>
                 </form>
             </Form>
@@ -728,7 +758,9 @@ const ConnectivityCard = ({
     return (
         <Card className={className}>
             <CardHeader>
-                <CardTitle>Connectivity</CardTitle>
+                <CardTitle>
+                    <Trans>Connectivity</Trans>
+                </CardTitle>
             </CardHeader>
             {connectivity ? (
                 <CardContent
@@ -759,11 +791,11 @@ const ConnectivityCard = ({
                         {!connectivity.hasAgent && (
                             <CardRow>
                                 <span className={'text-muted-foreground'}>
-                                    Anchor agent
+                                    <Trans>Anchor agent</Trans>
                                 </span>
                                 <span className={'flex items-center gap-2'}>
                                     <StatusDot tone={'neutral'}>
-                                        Not installed
+                                        <Trans>Not installed</Trans>
                                     </StatusDot>
                                     {/* The enrollment command is on the
                                         node's Settings page. */}
@@ -777,7 +809,7 @@ const ConnectivityCard = ({
                                             to={'/admin/nodes/$nodeId/settings'}
                                             params={{ nodeId: String(nodeId) }}
                                         >
-                                            Install
+                                            <Trans>Install</Trans>
                                         </Link>
                                     </Button>
                                 </span>

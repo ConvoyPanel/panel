@@ -35,7 +35,7 @@ class NodeDeletionService
 
             if ($count > 0 && ! $force) {
                 throw new AccessDeniedHttpException(
-                    'This node cannot be deleted with servers still associated.',
+                    __('This node cannot be deleted with servers still associated.'),
                 );
             }
 
@@ -50,7 +50,7 @@ class NodeDeletionService
 
             if ($migrating) {
                 throw new ConflictHttpException(
-                    'A server is migrating to or from this node. Wait for the migration to finish or fail first.',
+                    __('A server is migrating to or from this node. Wait for the migration to finish or fail first.'),
                 );
             }
 

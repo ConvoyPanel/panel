@@ -6,6 +6,8 @@ import {
 } from '@/features/nodes/vmids.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -35,9 +37,10 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const rangeLabel = ({ rangeStart, rangeEnd }: NodeVmids) => {
-    if (rangeStart === null && rangeEnd === null) return 'Any'
-    if (rangeEnd === null) return `From ${rangeStart}`
-    if (rangeStart === null) return `Up to ${rangeEnd}`
+    if (rangeStart === null) {
+        return rangeEnd === null ? t`Any` : t`Up to ${rangeEnd}`
+    }
+    if (rangeEnd === null) return t`From ${rangeStart}`
     return `${rangeStart}–${rangeEnd}`
 }
 
@@ -51,6 +54,7 @@ const RangeDialog = ({
     onClose: () => void
 }) => {
     const update = useUpdateNodeVmids(nodeId)
+    const { clusterName } = vmids
 
     const form = useForm<z.input<typeof vmidRangeSchema>>({
         resolver: zodResolver(vmidRangeSchema),
@@ -64,11 +68,11 @@ const RangeDialog = ({
     const submit = async (values: z.infer<typeof vmidRangeSchema>) => {
         try {
             await update.mutateAsync(values)
-            toast.add({ title: 'VMID range saved', type: 'success' })
+            toast.add({ title: t`VMID range saved`, type: 'success' })
             onClose()
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: 'Couldn’t save the range.', type: 'error' })
+                toast.add({ title: t`Couldn’t save the range.`, type: 'error' })
             }
         }
     }
@@ -76,13 +80,19 @@ const RangeDialog = ({
     return (
         <ResponsiveDialogContent>
             <ResponsiveDialogHeader>
-                <ResponsiveDialogTitle>VMID range</ResponsiveDialogTitle>
+                <ResponsiveDialogTitle>
+                    <Trans>VMID range</Trans>
+                </ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
-                    {vmids.scope === 'cluster'
-                        ? `New servers on every node in ${vmids.clusterName ?? 'this cluster'} get a VMID in this range.`
-                        : 'New servers on this node get a VMID in this range.'}{' '}
-                    Leave a field empty to leave that end open. A new range
-                    starts from its lowest free VMID.
+                    {vmids.scope !== 'cluster'
+                        ? t`New servers on this node get a VMID in this range.`
+                        : clusterName
+                          ? t`New servers on every node in ${clusterName} get a VMID in this range.`
+                          : t`New servers on every node in this cluster get a VMID in this range.`}{' '}
+                    <Trans>
+                        Leave a field empty to leave that end open. A new range
+                        starts from its lowest free VMID.
+                    </Trans>
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
@@ -98,13 +108,13 @@ const RangeDialog = ({
                         <div className={'grid grid-cols-2 gap-3'}>
                             <InputForm
                                 name={'rangeStart'}
-                                label={'From'}
+                                label={t`From`}
                                 inputMode={'numeric'}
                                 placeholder={'100'}
                             />
                             <InputForm
                                 name={'rangeEnd'}
-                                label={'To'}
+                                label={t`To`}
                                 inputMode={'numeric'}
                                 placeholder={'999999999'}
                             />
@@ -114,11 +124,13 @@ const RangeDialog = ({
                         <ResponsiveDialogClose
                             render={
                                 <Button variant={'ghost'} type={'button'}>
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Button>
                             }
                         />
-                        <FormButton>Save</FormButton>
+                        <FormButton>
+                            <Trans>Save</Trans>
+                        </FormButton>
                     </ResponsiveDialogFooter>
                 </form>
             </Form>
@@ -132,12 +144,15 @@ const RangeDialog = ({
  */
 const VmidSection = ({ nodeId }: { nodeId: number }) => {
     const { data: vmids } = useNodeVmids(nodeId)
+    const clusterName = vmids?.clusterName
     const [isEditing, setIsEditing] = useState(false)
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>VMIDs</CardTitle>
+                <CardTitle>
+                    <Trans>VMIDs</Trans>
+                </CardTitle>
                 <CardAction>
                     <Button
                         type={'button'}
@@ -146,22 +161,24 @@ const VmidSection = ({ nodeId }: { nodeId: number }) => {
                         disabled={!vmids}
                         onClick={() => setIsEditing(true)}
                     >
-                        Edit range
+                        <Trans>Edit range</Trans>
                     </Button>
                 </CardAction>
             </CardHeader>
             <CardContent variant={'rows'} as={'dl'}>
                 {vmids ? (
                     <>
-                        <CardDetail label={'Range'}>
+                        <CardDetail label={t`Range`}>
                             {rangeLabel(vmids)}
                         </CardDetail>
-                        <CardDetail label={'Next'}>
-                            {vmids.nextVmid ?? 'Lowest free'}
+                        <CardDetail label={t`Next`}>
+                            {vmids.nextVmid ?? t`Lowest free`}
                         </CardDetail>
                         {vmids.scope === 'cluster' && (
-                            <CardDetail label={'Shared by'}>
-                                {`Every node in ${vmids.clusterName ?? 'the cluster'}`}
+                            <CardDetail label={t`Shared by`}>
+                                {clusterName
+                                    ? t`Every node in ${clusterName}`
+                                    : t`Every node in the cluster`}
                             </CardDetail>
                         )}
                     </>

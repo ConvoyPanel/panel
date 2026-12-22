@@ -15,7 +15,8 @@ import {
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
-import { useLingui } from '@lingui/react/macro'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     IconDots,
     IconLock,
@@ -36,11 +37,11 @@ import {
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { toast } from '@/components/ui/Toast'
 
-const sent: Record<PowerAction, string> = {
-    start: 'Starting',
-    restart: 'Restarting',
-    shutdown: 'Shutting down',
-    kill: 'Stopping',
+const sentTitles: Record<PowerAction, (name: string) => string> = {
+    start: name => t`Starting ${name}`,
+    restart: name => t`Restarting ${name}`,
+    shutdown: name => t`Shutting down ${name}`,
+    kill: name => t`Stopping ${name}`,
 }
 
 interface Props {
@@ -57,10 +58,10 @@ interface Props {
  * in the ⋯ menu too, so the row fits.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
-    const { t } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     const power = useSendPowerCommand(server.uuid)
     const suspension = useSetServerSuspension()
+    const name = isolate(server.name)
     const navigate = useNavigate()
     const deletion = useServerDeletion({
         // The server is gone or going; the list shows which.
@@ -73,7 +74,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         try {
             await power.mutateAsync(action)
             toast.add({
-                title: `${sent[action]} ${isolate(server.name)}`,
+                title: sentTitles[action](name),
                 type: 'success',
             })
         } catch (e) {
@@ -86,7 +87,6 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     }
 
     const suspended = !!server.suspendedAt
-    const name = isolate(server.name)
 
     // The API force-stops the guest on suspend, and on unsuspend starts one
     // that was running, so the confirmation says so.
@@ -158,7 +158,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 <Button
                                     variant={'ghost'}
                                     size={'icon'}
-                                    aria-label={'More actions'}
+                                    aria-label={t`More actions`}
                                 >
                                     <IconDots />
                                 </Button>
@@ -196,7 +196,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     ) : (
                                         <IconLock />
                                     )}
-                                    {suspended ? 'Unsuspend' : 'Suspend'}
+                                    {suspended ? t`Unsuspend` : t`Suspend`}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     variant={'destructive'}
@@ -211,7 +211,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     }
                                 >
                                     <IconTrash />
-                                    Delete
+                                    <Trans>Delete</Trans>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

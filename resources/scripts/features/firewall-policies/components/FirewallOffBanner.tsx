@@ -1,3 +1,5 @@
+import { isolate } from '@/utils/bidi.ts'
+import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
@@ -22,19 +24,27 @@ const FirewallOffBanner = ({ clusters }: { clusters: UnenforcedCluster[] }) => {
 
     if (!first) return null
 
+    const name = isolate(first.name)
     const servers = clusters.reduce((sum, c) => sum + c.serverCount, 0)
 
     return (
         <Alert variant='warning'>
             <AlertTitle>
                 {clusters.length === 1
-                    ? t`Firewall off in ${first.name}`
-                    : t`Firewall off in ${clusters.length} clusters`}
+                    ? t`Firewall off in ${name}`
+                    : plural(
+                          { count: clusters.length },
+                          {
+                              one: 'Firewall off in # cluster',
+                              other: 'Firewall off in # clusters',
+                          }
+                      )}
             </AlertTitle>
             <AlertDescription>
-                {servers === 1
-                    ? t`Policies don’t apply to 1 server until the Proxmox firewall is on.`
-                    : t`Policies don’t apply to ${servers} servers until the Proxmox firewall is on.`}
+                {plural(servers, {
+                    one: 'Policies don’t apply to # server until the Proxmox firewall is on.',
+                    other: 'Policies don’t apply to # servers until the Proxmox firewall is on.',
+                })}
             </AlertDescription>
             <AlertAction>
                 <Button variant='outline' size='sm' asChild>

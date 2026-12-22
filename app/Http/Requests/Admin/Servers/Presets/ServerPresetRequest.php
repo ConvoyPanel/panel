@@ -69,7 +69,7 @@ class ServerPresetRequest extends BaseApiRequest
             // zero cap is a stopped NIC, not an absent one.
             'settings.speed_limit' => ['nullable', 'numeric', 'min:-1', function (string $attribute, mixed $value, Closure $fail) {
                 if ($value > -1 && $value < 1) {
-                    $fail('The speed limit must be at least 1 MB/s, or -1 for uncapped.');
+                    $fail(__('The speed limit must be at least 1 MB/s, or -1 for uncapped.'));
                 }
             }],
             'settings.backup_count' => 'nullable|integer|min:-1',
@@ -131,7 +131,7 @@ class ServerPresetRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'settings.node_tags.prohibited_unless' => 'A preset can name a node or node tags, not both.',
+            'settings.node_tags.prohibited_unless' => __('A preset can name a node or node tags, not both.'),
         ];
     }
 

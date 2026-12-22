@@ -18,6 +18,8 @@ import {
 } from '@/types/image.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconCloudUpload, IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
@@ -104,6 +106,7 @@ const ImageVersionsSheet = ({
     open,
     onOpenChange,
 }: Props) => {
+    const { name } = image
     const queryClient = useQueryClient()
     const { data: versions } = useImageVersions(imageGroup.uuid, image.uuid)
     const [disks, setDisks] = useState<DiskDraft[]>([emptySystemDisk()])
@@ -151,11 +154,11 @@ const ImageVersionsSheet = ({
             await refresh()
             form.reset()
             setDisks([emptySystemDisk()])
-            toast.add({ title: 'Version published', type: 'success' })
+            toast.add({ title: t`Version published`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: 'Couldn’t publish the version.',
+                    title: t`Couldn’t publish the version.`,
                     type: 'error',
                 })
             }
@@ -170,10 +173,14 @@ const ImageVersionsSheet = ({
             >
                 <SheetHeader>
                     <SheetTitle className={'truncate'}>
-                        <bdi>{image.name}</bdi> versions
+                        <Trans>
+                            <bdi>{name}</bdi> versions
+                        </Trans>
                     </SheetTitle>
                     <SheetDescription className={'sr-only'}>
-                        Versions of <bdi>{image.name}</bdi>
+                        <Trans>
+                            Versions of <bdi>{name}</bdi>
+                        </Trans>
                     </SheetDescription>
                 </SheetHeader>
                 <Form {...form}>
@@ -187,7 +194,7 @@ const ImageVersionsSheet = ({
                                     <CardRow
                                         className={'text-muted-foreground'}
                                     >
-                                        No versions
+                                        <Trans>No versions</Trans>
                                     </CardRow>
                                 )}
                                 {versions?.map(version => (
@@ -206,8 +213,8 @@ const ImageVersionsSheet = ({
                                             } catch {
                                                 toast.add({
                                                     title: version.isActive
-                                                        ? 'Couldn’t retire the version.'
-                                                        : 'Couldn’t restore the version.',
+                                                        ? t`Couldn’t retire the version.`
+                                                        : t`Couldn’t restore the version.`,
                                                     type: 'error',
                                                 })
                                             }
@@ -222,7 +229,7 @@ const ImageVersionsSheet = ({
                                                 await refresh()
                                             } catch {
                                                 toast.add({
-                                                    title: 'Servers were built from this version. Retire it instead.',
+                                                    title: t`Servers were built from this version. Retire it instead.`,
                                                     type: 'error',
                                                 })
                                             }
@@ -238,19 +245,17 @@ const ImageVersionsSheet = ({
                                     'text-foreground text-sm font-medium'
                                 }
                             >
-                                New version
+                                <Trans>New version</Trans>
                             </p>
                             <InputForm
                                 name={'version'}
-                                label={'Version'}
+                                label={t`Version`}
                                 placeholder={'1.0.0'}
                             />
                             <CheckboxForm
                                 name={'isActive'}
-                                label={'Use for new servers'}
-                                description={
-                                    'New servers and reinstalls get the highest version that isn’t retired. Leave this off to publish it retired.'
-                                }
+                                label={t`Use for new servers`}
+                                description={t`New servers and reinstalls get the highest version that isn’t retired. Leave this off to publish it retired.`}
                             />
 
                             {disks.map((disk, index) => (
@@ -294,12 +299,14 @@ const ImageVersionsSheet = ({
                                     }
                                 >
                                     <IconPlus className={'size-4'} />
-                                    Add UEFI varstore
+                                    <Trans>Add UEFI varstore</Trans>
                                 </Button>
                             )}
                         </div>
                         <SheetFooter className={'mt-auto'}>
-                            <FormButton>Publish version</FormButton>
+                            <FormButton>
+                                <Trans>Publish version</Trans>
+                            </FormButton>
                         </SheetFooter>
                     </form>
                 </Form>
@@ -331,8 +338,10 @@ const VersionRow = ({
         version.source !== ImageSource.REGISTRY
             ? version.version
             : builtOn
-              ? `Built ${builtOn}`
-              : 'Undated build'
+              ? t`Built ${builtOn}`
+              : t`Undated build`
+    const size = formatBytes(version.size)
+    const provisioned = formatBytes(version.minimumDisk)
 
     if (confirming) {
         return (
@@ -343,8 +352,10 @@ const VersionRow = ({
             >
                 <p className={'text-foreground min-w-0 flex-1 font-medium'}>
                     {builtOn
-                        ? `Delete the build from ${builtOn}?`
-                        : `Delete ${label}?`}
+                        ? t`Delete the build from ${builtOn}?`
+                        : version.source === ImageSource.REGISTRY
+                          ? t`Delete undated build?`
+                          : t`Delete ${label}?`}
                 </p>
                 <div className={'flex gap-2'}>
                     <Button
@@ -354,7 +365,7 @@ const VersionRow = ({
                         disabled={busy}
                         onClick={() => setConfirming(false)}
                     >
-                        Cancel
+                        <Trans>Cancel</Trans>
                     </Button>
                     <Button
                         type={'button'}
@@ -368,7 +379,7 @@ const VersionRow = ({
                             setConfirming(false)
                         }}
                     >
-                        Delete version
+                        <Trans>Delete version</Trans>
                     </Button>
                 </div>
             </div>
@@ -383,7 +394,9 @@ const VersionRow = ({
                         {label}
                     </span>
                     {!version.isActive && (
-                        <Badge variant={'neutral'}>Retired</Badge>
+                        <Badge variant={'neutral'}>
+                            <Trans>Retired</Trans>
+                        </Badge>
                     )}
                 </span>
                 <span
@@ -392,23 +405,21 @@ const VersionRow = ({
                     }
                 >
                     {[
-                        `${formatBytes(version.size)} to transfer`,
-                        `${formatBytes(version.minimumDisk)} provisioned`,
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                        t`${size} to transfer`,
+                        t`${provisioned} provisioned`,
+                    ].join(' · ')}
                 </span>
             </div>
             <Actions>
                 <DropdownMenuItem onClick={() => void onToggle()}>
-                    {version.isActive ? 'Retire' : 'Restore'}
+                    {version.isActive ? t`Retire` : t`Restore`}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                     variant={'destructive'}
                     onClick={() => setConfirming(true)}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </DropdownMenuItem>
             </Actions>
         </div>
@@ -425,85 +436,102 @@ const DiskRow = ({
     onChange: (values: Partial<DiskDraft>) => void
     onUploaded: (uploaded: UploadedDisk) => void
     onRemove?: () => void
-}) => (
-    <Card>
-        <CardHeader>
-            <CardTitle>
-                {disk.role === ImageDiskRole.SYSTEM
-                    ? 'System disk'
-                    : 'UEFI varstore'}{' '}
-                <span className={'text-muted-foreground font-normal'}>
-                    {disk.slot}
-                </span>
-            </CardTitle>
-            {onRemove && (
-                <CardAction>
-                    <Button
-                        type={'button'}
-                        variant={'ghost'}
-                        onClick={onRemove}
-                    >
-                        Remove
-                    </Button>
-                </CardAction>
-            )}
-        </CardHeader>
-        <CardContent className={'flex flex-col gap-4'}>
-            {disk.path ? (
-                <p className={'text-muted-foreground flex items-center gap-2'}>
-                    <IconCloudUpload className={'size-4 shrink-0'} />
-                    Hosted by Convoy · {formatBytes(disk.size)} ·{' '}
-                    {formatBytes(disk.virtualSize)} provisioned
-                </p>
-            ) : (
-                <>
-                    <div className={'flex flex-col gap-2'}>
-                        <Label>Link</Label>
-                        <Input
-                            placeholder={'https://example.com/image.qcow2'}
-                            value={disk.url ?? ''}
-                            onChange={event =>
-                                onChange({
-                                    url: event.target.value || null,
-                                    path: null,
-                                })
-                            }
-                        />
-                    </div>
-                    <div className={'flex flex-col gap-2'}>
-                        <Label>Or upload a file</Label>
-                        <DiskUploadField onUploaded={onUploaded} />
-                    </div>
-                </>
-            )}
+}) => {
+    const provisioned = formatBytes(disk.virtualSize)
 
-            {/* Only needed for a link: an upload is hashed and measured on arrival. */}
-            {!disk.path && (
-                <div className={'grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr]'}>
-                    <div className={'flex min-w-0 flex-col gap-2'}>
-                        <Label>SHA-256</Label>
-                        <Input
-                            value={disk.sha256}
-                            onChange={event =>
-                                onChange({ sha256: event.target.value.trim() })
-                            }
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    {disk.role === ImageDiskRole.SYSTEM
+                        ? t`System disk`
+                        : t`UEFI varstore`}{' '}
+                    <span className={'text-muted-foreground font-normal'}>
+                        {disk.slot}
+                    </span>
+                </CardTitle>
+                {onRemove && (
+                    <CardAction>
+                        <Button
+                            type={'button'}
+                            variant={'ghost'}
+                            onClick={onRemove}
+                        >
+                            <Trans>Remove</Trans>
+                        </Button>
+                    </CardAction>
+                )}
+            </CardHeader>
+            <CardContent className={'flex flex-col gap-4'}>
+                {disk.path ? (
+                    <p
+                        className={
+                            'text-muted-foreground flex items-center gap-2'
+                        }
+                    >
+                        <IconCloudUpload className={'size-4 shrink-0'} />
+                        {[
+                            t`Hosted by Convoy`,
+                            formatBytes(disk.size),
+                            t`${provisioned} provisioned`,
+                        ].join(' · ')}
+                    </p>
+                ) : (
+                    <>
+                        <div className={'flex flex-col gap-2'}>
+                            <Label>
+                                <Trans>Link</Trans>
+                            </Label>
+                            <Input
+                                placeholder={'https://example.com/image.qcow2'}
+                                value={disk.url ?? ''}
+                                onChange={event =>
+                                    onChange({
+                                        url: event.target.value || null,
+                                        path: null,
+                                    })
+                                }
+                            />
+                        </div>
+                        <div className={'flex flex-col gap-2'}>
+                            <Label>
+                                <Trans>Or upload a file</Trans>
+                            </Label>
+                            <DiskUploadField onUploaded={onUploaded} />
+                        </div>
+                    </>
+                )}
+
+                {/* Only needed for a link: an upload is hashed and measured on arrival. */}
+                {!disk.path && (
+                    <div className={'grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr]'}>
+                        <div className={'flex min-w-0 flex-col gap-2'}>
+                            <Label>SHA-256</Label>
+                            <Input
+                                value={disk.sha256}
+                                onChange={event =>
+                                    onChange({
+                                        sha256: event.target.value.trim(),
+                                    })
+                                }
+                            />
+                        </div>
+                        <ByteField
+                            label={t`File size`}
+                            value={disk.size}
+                            onChange={size => onChange({ size })}
+                        />
+                        <ByteField
+                            label={t`Provisioned size`}
+                            value={disk.virtualSize}
+                            onChange={virtualSize => onChange({ virtualSize })}
                         />
                     </div>
-                    <ByteField
-                        label={'File size'}
-                        value={disk.size}
-                        onChange={size => onChange({ size })}
-                    />
-                    <ByteField
-                        label={'Provisioned size'}
-                        value={disk.virtualSize}
-                        onChange={virtualSize => onChange({ virtualSize })}
-                    />
-                </div>
-            )}
-        </CardContent>
-    </Card>
-)
+                )}
+            </CardContent>
+        </Card>
+    )
+}
 
 const ByteField = ({
     label,
@@ -523,7 +551,9 @@ const ByteField = ({
                 onChange={event => onChange(Number(event.target.value))}
             />
             <InputGroupAddon align={'inline-end'}>
-                <InputGroupText>bytes</InputGroupText>
+                <InputGroupText>
+                    <Trans>bytes</Trans>
+                </InputGroupText>
             </InputGroupAddon>
         </InputGroup>
     </div>

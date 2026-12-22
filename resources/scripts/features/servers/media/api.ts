@@ -1,7 +1,7 @@
+import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { apiFetch } from '@/lib/api'
-import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 
 export interface ServerMedia {
     uuid: string

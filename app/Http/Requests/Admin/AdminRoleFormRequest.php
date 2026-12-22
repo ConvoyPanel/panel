@@ -36,7 +36,7 @@ class AdminRoleFormRequest extends BaseApiRequest
         // role nobody holds yet stays ungated: the assignment is where that role gets gated.
         if ($this->widensHeldRole() && ! IdentityConfirmation::satisfiedBy($this)) {
             throw new AccessDeniedHttpException(
-                'Your identity must be confirmed to add permissions to a role in use.',
+                __('Your identity must be confirmed to add permissions to a role in use.'),
             );
         }
 
@@ -86,7 +86,7 @@ class AdminRoleFormRequest extends BaseApiRequest
                     && ! $this->keepsPermissionsOf($role)) {
                     $validator->errors()->add(
                         'permissions',
-                        'A built-in role\'s permissions cannot be changed. Duplicate it instead.',
+                        __("A built-in role's permissions cannot be changed. Duplicate it instead."),
                     );
                 }
             },

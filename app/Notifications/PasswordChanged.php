@@ -34,7 +34,7 @@ class PasswordChanged extends Notification implements ShouldQueue
     {
         // The template leaves out the address row or the reset button when it gets null.
         return (new MailMessage)
-            ->subject('Your '.config('app.name').' password was changed')
+            ->subject(__('Your :app password was changed', ['app' => config('app.name')]))
             ->view('mail.password-changed', [
                 'ipAddress' => $this->ipAddress,
                 'resetLink' => app(PasswordResetService::class)->isAvailableTo($notifiable)

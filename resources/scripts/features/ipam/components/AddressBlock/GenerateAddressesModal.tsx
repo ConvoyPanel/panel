@@ -8,6 +8,8 @@ import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import { AddressBlock } from '@/types/address-block.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -71,9 +73,8 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
 
             if (result.sparse) {
                 toast.add({
-                    title: 'Nothing to generate',
-                    description:
-                        'Addresses in this block are created as they are assigned.',
+                    title: t`Nothing to generate`,
+                    description: t`Addresses in this block are created as they are assigned.`,
                     type: 'info',
                 })
 
@@ -81,15 +82,27 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
             }
 
             toast.add({
-                title: `Generated ${result.createdCount.toLocaleString()} addresses`,
+                title: plural(
+                    { count: result.createdCount },
+                    {
+                        one: 'Generated # address',
+                        other: 'Generated # addresses',
+                    }
+                ),
                 description: result.isComplete
                     ? undefined
-                    : `${result.remaining.toLocaleString()} left. Generate again to continue.`,
+                    : plural(
+                          { count: result.remaining },
+                          {
+                              one: '# left. Generate again to continue.',
+                              other: '# left. Generate again to continue.',
+                          }
+                      ),
                 type: 'success',
             })
         },
         onError: () => {
-            toast.add({ title: "Couldn't generate addresses", type: 'error' })
+            toast.add({ title: t`Couldn't generate addresses`, type: 'error' })
         },
     })
 
@@ -97,6 +110,7 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
         return null
     }
 
+    const cidr = blockCidr(block)
     const nothingToDo = view.isSparse || view.ungenerated < 1
 
     return (
@@ -104,32 +118,35 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button variant={'outline'} disabled={nothingToDo}>
-                        Generate addresses
+                        <Trans>Generate addresses</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Generate addresses
+                        <Trans>Generate addresses</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Generating creates the{' '}
-                        {view.ungenerated.toLocaleString()} addresses{' '}
-                        {blockCidr(block)} doesn't have yet. The network,
-                        broadcast and gateway addresses are created reserved.
+                        {plural(
+                            { count: view.ungenerated },
+                            {
+                                one: `Generating creates the # address ${cidr} doesn't have yet. The network, broadcast and gateway addresses are created reserved.`,
+                                other: `Generating creates the # addresses ${cidr} doesn't have yet. The network, broadcast and gateway addresses are created reserved.`,
+                            }
+                        )}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
                     <Button onClick={() => trigger()} loading={isPending}>
-                        Generate addresses
+                        <Trans>Generate addresses</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

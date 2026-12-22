@@ -1,4 +1,5 @@
 import { getServers } from '@/features/servers/admin/api.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { useLingui } from '@lingui/react/macro'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconCheck, IconPlus, IconX } from '@tabler/icons-react'
@@ -58,6 +59,12 @@ const ExemptServersField = () => {
                 : [...selected, server]
         )
 
+    const removeLabel = (server: FirewallPolicyServer) => {
+        const name = isolate(server.name)
+
+        return t`Remove ${name}`
+    }
+
     return (
         <fieldset className='flex min-w-0 flex-col gap-2'>
             <legend className='text-hint text-foreground mb-1.5 font-medium'>
@@ -76,7 +83,7 @@ const ExemptServersField = () => {
                             <button
                                 type='button'
                                 className='text-faint hover:text-foreground grid size-5 place-items-center rounded-[5px]'
-                                aria-label={t`Remove ${server.name}`}
+                                aria-label={removeLabel(server)}
                                 onClick={() => toggle(server)}
                             >
                                 <IconX className='size-3.5' stroke={2} />
