@@ -10,6 +10,7 @@ import {
 import PortForwardDialog from '@/features/servers/port-forwards/components/PortForwardDialog.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconArrowsLeftRight, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -64,11 +65,17 @@ interface Props {
  * before it was switched off.
  */
 const PortForwardsCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const { data: server } = useServer(uuid)
     const canRead = !!server?.permissions.includes('firewall.read')
     const canManage = !!server?.permissions.includes('firewall.update')
 
-    const { data: settings, isError, refetch } = usePortForwards(uuid, canRead)
+    const {
+        data: settings,
+        isError,
+        error,
+        refetch,
+    } = usePortForwards(uuid, canRead)
     const mutate = useQueryMutator<PortForwardSettings>(
         portForwardQueries.all(uuid)
     )
@@ -86,7 +93,7 @@ const PortForwardsCard = ({ uuid }: Props) => {
                     <CardTitle>Port forwards</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <CollectionErrorState onRetry={refetch} />
+                    <CollectionErrorState error={error} onRetry={refetch} />
                 </CardContent>
             </Card>
         )
@@ -148,34 +155,59 @@ const PortForwardsCard = ({ uuid }: Props) => {
         {
             key: 'public',
             header: 'Public',
-            className: 'whitespace-nowrap',
-            cell: forward =>
-                settings.publicAddress ? (
-                    <CopyValue
-                        label={'Public address'}
-                        value={`${settings.publicAddress}:${forward.publicPort}`}
-                    />
-                ) : (
-                    <span className={'tabular-nums'}>{forward.publicPort}</span>
-                ),
+            className: 'max-sm:w-full sm:whitespace-nowrap',
+            headerClassName: 'max-sm:w-full',
+            cell: forward => (
+                <>
+                    {settings.publicAddress ? (
+                        <CopyValue
+                            label={'Public address'}
+                            value={`${settings.publicAddress}:${forward.publicPort}`}
+                            className={'max-sm:break-all'}
+                        />
+                    ) : (
+                        <span className={'tabular-nums'}>
+                            {forward.publicPort}
+                        </span>
+                    )}
+                    {/* The other columns, which don't fit beside it on a
+                        phone. */}
+                    <span
+                        className={
+                            'text-muted-foreground text-hint block break-words sm:hidden'
+                        }
+                    >
+                        {[
+                            t`To port ${forward.privatePort}`,
+                            protocolLabels[forward.protocol],
+                            forward.description,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </span>
+                </>
+            ),
         },
         {
             key: 'server',
             header: 'Server port',
-            className: 'whitespace-nowrap tabular-nums',
+            className: 'whitespace-nowrap tabular-nums max-sm:hidden',
+            headerClassName: 'max-sm:hidden',
             cell: forward => forward.privatePort,
         },
         {
             key: 'protocol',
             header: 'Protocol',
-            className: 'whitespace-nowrap',
+            className: 'whitespace-nowrap max-sm:hidden',
+            headerClassName: 'max-sm:hidden',
             cell: forward => protocolLabels[forward.protocol],
         },
         {
             key: 'description',
             header: 'Description',
             fill: true,
-            className: 'text-muted-foreground max-w-0 truncate',
+            className: 'text-muted-foreground max-w-0 truncate max-sm:hidden',
+            headerClassName: 'max-sm:hidden',
             cell: forward => forward.description,
         },
         ...(canManage
