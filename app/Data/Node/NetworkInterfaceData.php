@@ -31,6 +31,8 @@ class NetworkInterfaceData extends Data
         public ?string $allowedVlanTags,
         /** Convoy created this bridge as an SDN NAT network. */
         public bool $isManagedNat,
+        /** A NAT network Proxmox no longer lists, so no server can use it. */
+        public bool $isMissing,
         /** Whether automatic placement may pick it. */
         public bool $isPlacementTarget,
         public ?int $portForwardStart,
@@ -76,6 +78,7 @@ class NetworkInterfaceData extends Data
             vlanTag: $interface->vlan_tag,
             allowedVlanTags: $interface->allowedVlanTags()?->toString(),
             isManagedNat: $interface->isManagedNat(),
+            isMissing: $interface->is_missing ?? false,
             isPlacementTarget: $interface->is_placement_target ?? true,
             portForwardStart: $interface->port_forward_start,
             portForwardEnd: $interface->port_forward_end,

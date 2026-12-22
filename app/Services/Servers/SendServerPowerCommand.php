@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
@@ -59,6 +60,13 @@ class SendServerPowerCommand
     {
         if ($server->isSuspended() && in_array($command, self::STARTING_COMMANDS, true)) {
             throw new ServerSuspendedException;
+        }
+
+        // Proxmox can hold a start until the restore lets go of the guest, which would run it with
+        // the backup's network.
+        if ($server->lifecycle === ServerLifecycle::RESTORING_BACKUP
+            && in_array($command, self::STARTING_COMMANDS, true)) {
+            throw new ConflictHttpException('This server is being restored from a backup. You can start it once that finishes.');
         }
 
         if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE

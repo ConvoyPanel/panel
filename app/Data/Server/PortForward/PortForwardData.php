@@ -4,6 +4,7 @@ namespace App\Data\Server\PortForward;
 
 use App\Enums\Network\PortForwardProtocol;
 use App\Models\PortForward;
+use App\Models\SystemActor;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Data;
@@ -24,7 +25,10 @@ class PortForwardData extends Data
 
     public static function fromModel(PortForward $forward): self
     {
+        /** @var User|SystemActor|null $user */
         $user = Auth::user();
+        // An application token signs in as the system.
+        $isAdmin = $user instanceof SystemActor || ($user instanceof User && $user->isAdmin());
 
         return new self(
             id: $forward->id,
@@ -33,7 +37,7 @@ class PortForwardData extends Data
             privatePort: $forward->private_port,
             description: $forward->description,
             isRefused: $forward->refused_reason !== null,
-            refusedReason: $user instanceof User && $user->isAdmin() ? $forward->refused_reason : null,
+            refusedReason: $isAdmin ? $forward->refused_reason : null,
         );
     }
 }

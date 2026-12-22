@@ -97,6 +97,8 @@ describe('causes', function () {
         'no agent' => ["Anchor isn't installed on pve1. Install it there and run the enrollment command from the node's Settings page.", FailureCause::NodeUnreachable],
         'stuck deployment' => ['Deployment timed out.', FailureCause::Timeout],
         'retries ran out' => ['App\Jobs\Server\StopVmJob has been attempted too many times.', FailureCause::Timeout],
+        'image link broken' => ["The node couldn't download the image: download failed: exit code 8", FailureCause::ImageDownload],
+        "image's server unreachable" => ["The node couldn't download the image: Connection refused", FailureCause::ImageDownload],
         'anything else' => ['qmrestore exited 2', FailureCause::Other],
     ]);
 

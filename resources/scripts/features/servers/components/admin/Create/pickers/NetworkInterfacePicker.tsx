@@ -31,7 +31,8 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
     }))
 
     // One bridge on the node: nothing to choose.
-    const only = data?.length === 1 ? data[0] : null
+    const usable = data?.filter(item => !item.isMissing)
+    const only = usable?.length === 1 ? usable[0] : null
     useEffect(() => {
         if (only && !value) setValue('networkInterfaceId', only.id.toString())
     }, [only, value, setValue])
@@ -68,15 +69,21 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
                                 <SelectItem
                                     key={item.id}
                                     value={item.id.toString()}
+                                    disabled={
+                                        item.isMissing &&
+                                        item.id.toString() !== field.value
+                                    }
                                 >
                                     <span className='flex w-full items-center justify-between gap-2'>
                                         <span>{item.name}</span>
                                         <span className='text-hint text-muted-foreground'>
-                                            {item.vlanTag
-                                                ? `VLAN ${item.vlanTag}`
-                                                : item.isVlanAware
-                                                  ? 'Untagged'
-                                                  : 'No VLAN'}
+                                            {item.isMissing
+                                                ? 'Gone from Proxmox'
+                                                : item.vlanTag
+                                                  ? `VLAN ${item.vlanTag}`
+                                                  : item.isVlanAware
+                                                    ? 'Untagged'
+                                                    : 'No VLAN'}
                                         </span>
                                     </span>
                                 </SelectItem>

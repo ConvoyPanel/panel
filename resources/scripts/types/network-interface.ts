@@ -31,6 +31,8 @@ export interface NetworkInterface {
     allowedVlanTags: string | null
     /** Convoy created this bridge as an SDN NAT network. */
     isManagedNat: boolean
+    /** A NAT network Proxmox no longer lists, so no server can use it. */
+    isMissing: boolean
     /** Whether automatic placement may pick it. */
     isPlacementTarget: boolean
     /** Listed from a pool: the VLAN the pool is kept to here, or null for any. */

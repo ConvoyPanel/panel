@@ -18,6 +18,7 @@ enum FailureCause: string
     case VolumeMissing = 'volume_missing';
     case StorageFull = 'storage_full';
     case GuestLocked = 'guest_locked';
+    case ImageDownload = 'image_download';
     case IdentityMismatch = 'identity_mismatch';
     case NodeUnreachable = 'node_unreachable';
     case Timeout = 'timeout';
@@ -33,6 +34,8 @@ enum FailureCause: string
         "/qemu-server\/\d+\.conf' does not exist|\bVM \d+ does not exist|no such VM/i" => self::GuestMissing,
         "/(volume|storage) '[^']*' does not exist/i" => self::VolumeMissing,
         '/no space left|not enough (free )?space|insufficient free space|quota exceeded|storage is full/i' => self::StorageFull,
+        // Ahead of the unreachable node: here it was the image's server that refused or timed out.
+        "/couldn't download the image/i" => self::ImageDownload,
         "/is locked|can't lock file|cannot lock/i" => self::GuestLocked,
         "/could not resolve host|connection refused|failed to connect|no route to host|network is unreachable|connection timed out|not reachable|anchor isn't installed|can't carry proxmox api calls/i" => self::NodeUnreachable,
         '/timed out|timeout|did not complete in time|attempted too many times/i' => self::Timeout,
@@ -70,6 +73,7 @@ enum FailureCause: string
             self::VolumeMissing => 'A disk, file or storage the server needs is missing on its node.',
             self::StorageFull => "The node's storage is full.",
             self::GuestLocked => 'The server was busy with another task on its node, such as a backup.',
+            self::ImageDownload => "The node couldn't download the operating system's image.",
             self::IdentityMismatch => 'The backup was taken from a different virtual machine.',
             self::NodeUnreachable => "Convoy couldn't reach the server's node.",
             self::Timeout => "The node didn't finish in time.",

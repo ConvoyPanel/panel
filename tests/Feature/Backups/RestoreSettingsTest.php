@@ -353,6 +353,11 @@ describe('when the settings cannot be applied', function () {
             ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
             ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::RUNNING);
 
+        // Not even on the admin API: Proxmox would run it with the backup's network.
+        $this->actingAs(admin())
+            ->postJson("/api/admin/servers/{$this->server->id}/power", ['command' => 'start'])
+            ->assertConflict();
+
         $this->guest->refuse = [];
         app()->call([$this->job, 'handle']);
 

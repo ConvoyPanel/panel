@@ -371,6 +371,14 @@ it('shows a forward the node refused, and sends the set again until it is in pla
     $this->actingAs(admin())->getJson($url)
         ->assertJsonPath('data.forwards.0.refusedReason', 'port 20001 is in use on this node');
 
+    // An application token signs in as the system rather than as an administrator.
+    $token = app(CreateApplicationTokenService::class)
+        ->handle(User::factory()->create(['is_root_admin' => true]), 'billing', ['*'])
+        ->plainTextToken;
+    app('auth')->forgetGuards();
+    $this->withToken($token)->getJson("/api/application/servers/{$this->server->id}/port-forwards")
+        ->assertJsonPath('data.forwards.0.refusedReason', 'port 20001 is in use on this node');
+
     $service->sync($this->node);
     $service->sync($this->node);
 
