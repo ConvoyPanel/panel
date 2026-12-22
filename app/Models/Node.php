@@ -521,6 +521,16 @@ class Node extends Model
     }
 
     /**
+     * Why there is no {@see importStorage()}, and what to change.
+     */
+    public function importStorageProblem(): string
+    {
+        return $this->storages()->exists()
+            ? "No storage on {$this->name} accepts disk images. Add `Import` to a storage's content types in Proxmox."
+            : "{$this->name} has no storages in Convoy. Add them on the node's Storages page.";
+    }
+
+    /**
      * Where this node's provisioner snippets go: a storage with the `snippets`
      * content type, `local` first because every node has one and it is not
      * shared with anything.

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/Card'
 import { InputForm, LimitField } from '@/components/ui/Forms'
 
+import NodeTagsNotice from '../NodeTagsNotice'
 import StoragePicker from '../pickers/StoragePicker'
 
 /** Extra data disks, each on a storage of the node, sized in GiB. */
@@ -58,13 +59,14 @@ const AdditionalDisks = ({
 }
 
 /** Step 2: the build, from a preset or by hand, and its limits. */
-const SizeStep = () => {
+const SizeStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
     const { control } = useFormContext()
     const nodeId = useWatch({ name: 'nodeId' })
     const { fields, append, remove } = useFieldArray({ control, name: 'disks' })
 
     return (
         <>
+            <NodeTagsNotice onChangeNode={() => onEdit(0)} />
             <Card>
                 <CardHeader>
                     <CardTitle>Size</CardTitle>

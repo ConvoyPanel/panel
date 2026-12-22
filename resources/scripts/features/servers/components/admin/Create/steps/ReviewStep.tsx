@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/Card'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
+import NodeTagsNotice from '../NodeTagsNotice'
 import { formatGib, steps } from '../form'
 import { describeAddressChoice, useChosen } from './use-step-summary'
 
@@ -84,6 +85,7 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
 
     return (
         <>
+            <NodeTagsNotice onChangeNode={() => onEdit(0)} />
             <ReviewCard step={0} onEdit={onEdit}>
                 <CardDetail label={'Owner'}>
                     {owner && (

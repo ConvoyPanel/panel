@@ -29,6 +29,7 @@ import { useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Card, CardContent } from '@/components/ui/Card'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -49,7 +50,8 @@ interface Props {
 const FirewallLedger = ({ uuid }: Props) => {
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
-    const { data: serverRules, isLoading } = useFirewallRules(uuid)
+    const rulesQuery = useFirewallRules(uuid)
+    const serverRules = rulesQuery.data
 
     /** A drop's ordering, shown until the write settles. See {@link onReorder}. */
     const [optimisticRules, setOptimisticRules] = useState<
@@ -57,8 +59,10 @@ const FirewallLedger = ({ uuid }: Props) => {
     >(null)
 
     const rules = optimisticRules ?? serverRules
-    const { data: options } = useFirewallOptions(uuid)
-    const { data: providerPolicies } = useFirewallPolicies(uuid)
+    const optionsQuery = useFirewallOptions(uuid)
+    const options = optionsQuery.data
+    const policiesQuery = useFirewallPolicies(uuid)
+    const providerPolicies = policiesQuery.data
 
     const { mutate: toggleProviderPolicy, isPending: isTogglingPolicy } =
         useMutation({
@@ -276,24 +280,40 @@ const FirewallLedger = ({ uuid }: Props) => {
         setDialogOpen(true)
     }
 
-    if (isLoading) {
+    // All three, or none: without the options every chain would read as
+    // accepting, and without the policies the provider's rules would be missing.
+    const failed = [rulesQuery, optionsQuery, policiesQuery].filter(
+        query => query.isError && !query.data
+    )
+
+    if (failed.length > 0) {
+        return (
+            <Card>
+                <CardContent>
+                    <CollectionErrorState
+                        error={failed[0].error}
+                        onRetry={() => failed.forEach(query => query.refetch())}
+                    />
+                </CardContent>
+            </Card>
+        )
+    }
+
+    if (!rules || !options || !providerPolicies) {
         return <Skeleton className={'h-64 w-full rounded-xl'} />
     }
 
     const chainProps = (direction: RuleDirection) => ({
         direction,
         rules: rulesInChain(rules, direction),
-        providerPolicies: providerPolicies ?? [],
+        providerPolicies,
         policy:
-            (direction === 'in'
-                ? options?.inboundPolicy
-                : options?.outboundPolicy) ?? 'ACCEPT',
+            direction === 'in' ? options.inboundPolicy : options.outboundPolicy,
         isLoggingUnmatched: isLogging(
-            (direction === 'in'
-                ? options?.inboundLogLevel
-                : options?.outboundLogLevel) ?? 'nolog'
+            direction === 'in'
+                ? options.inboundLogLevel
+                : options.outboundLogLevel
         ),
-        isPending: !options,
         isSaving: isSavingOptions,
         isMutating: isReordering || isToggling || isTogglingPolicy,
         onAdd: () => openCreate(direction),
@@ -312,7 +332,7 @@ const FirewallLedger = ({ uuid }: Props) => {
 
     return (
         <>
-            {options?.isEnforced === false && (
+            {options.isEnforced === false && (
                 <Alert variant={'warning'}>
                     <AlertTitle>Firewall not enforced</AlertTitle>
                     <AlertDescription>

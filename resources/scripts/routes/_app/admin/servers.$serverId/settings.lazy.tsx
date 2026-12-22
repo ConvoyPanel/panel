@@ -2,6 +2,7 @@ import OveragePenaltyFields from '@/features/bandwidth/components/OveragePenalty
 import {
     BYTES_PER_MB,
     overagePenaltyDefaults,
+    overagePenaltyPayload,
 } from '@/features/bandwidth/overage-penalty.ts'
 import {
     type ServerBuildUpdate,
@@ -15,6 +16,7 @@ import ServerHardwareCard from '@/features/servers/components/admin/detail/Serve
 import ServerNetworkFields from '@/features/servers/components/admin/detail/ServerNetworkFields.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
+import { keepEdits, pickDirty } from '@/utils/forms.ts'
 import {
     getApiErrorMessage,
     handleFormErrors,
@@ -84,8 +86,10 @@ const ServerBuildSettings = () => {
         resolver: zodResolver(serverBuildSchema),
     })
 
+    const { isDirty, dirtyFields } = form.formState
+
     useEffect(() => {
-        if (server) form.reset(defaultsFromServer(server))
+        if (server) form.reset(defaultsFromServer(server), keepEdits)
     }, [form, server])
 
     const { mutateAsync: save } = useMutation({
@@ -95,21 +99,35 @@ const ServerBuildSettings = () => {
 
     const submit = async (payload: z.infer<typeof serverBuildSchema>) => {
         try {
-            // The usage sync adds to the count between loading the page and
-            // saving it. Sending the loaded value back would wipe that out.
-            const { networkInterfaceId, vlanTag, ...build } = payload
-            const dirty = form.formState.dirtyFields
+            // Only the edits: the rest may have been changed in another tab,
+            // and usage is counted all the time.
+            const {
+                networkInterfaceId,
+                vlanTag,
+                overagePenaltyMode,
+                overagePenaltyAction,
+                overagePenaltyRate,
+                ...build
+            } = pickDirty(payload, dirtyFields)
             const updatedServer = await save({
                 ...build,
-                bandwidthUsage: dirty.bandwidthUsage
-                    ? payload.bandwidthUsage
-                    : undefined,
                 network:
-                    dirty.networkInterfaceId || dirty.vlanTag
+                    networkInterfaceId !== undefined || vlanTag !== undefined
                         ? {
-                              networkInterfaceId: Number(networkInterfaceId),
-                              vlanTag: vlanTag === '' ? null : Number(vlanTag),
+                              networkInterfaceId: Number(
+                                  payload.networkInterfaceId
+                              ),
+                              vlanTag:
+                                  payload.vlanTag === ''
+                                      ? null
+                                      : Number(payload.vlanTag),
                           }
+                        : undefined,
+                overagePenalty:
+                    overagePenaltyMode !== undefined ||
+                    overagePenaltyAction !== undefined ||
+                    overagePenaltyRate !== undefined
+                        ? overagePenaltyPayload(payload)
                         : undefined,
             })
             await mutateServer(() => updatedServer, false)
@@ -290,10 +308,7 @@ const ServerBuildSettings = () => {
                     </div>
 
                     <div className={'mt-4 flex justify-end'}>
-                        <FormButton
-                            className={'flex'}
-                            disabled={!form.formState.isDirty}
-                        >
+                        <FormButton className={'flex'} disabled={!isDirty}>
                             Save changes <IconCheck className={'size-4'} />
                         </FormButton>
                     </div>

@@ -234,7 +234,7 @@ const CreateServerPage = () => {
                         />
                         <div className={'flex min-w-0 flex-col gap-5'}>
                             {step === 0 && <OwnerStep />}
-                            {step === 1 && <SizeStep />}
+                            {step === 1 && <SizeStep onEdit={goTo} />}
                             {step === 2 && <NetworkStep />}
                             {step === 3 && <OperatingSystemStep />}
                             {step === REVIEW && <ReviewStep onEdit={goTo} />}

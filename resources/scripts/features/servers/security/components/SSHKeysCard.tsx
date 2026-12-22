@@ -6,6 +6,7 @@ import {
     useServerSSHKeys,
 } from '@/features/servers/security/api.ts'
 import PasteKeyDialog from '@/features/servers/security/components/PasteKeyDialog.tsx'
+import useUnsavedChanges from '@/hooks/use-unsaved-changes.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconClipboard,
@@ -86,6 +87,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
         () => (serverKeys ? !sameSet(keys, serverKeys) : false),
         [keys, serverKeys]
     )
+    useUnsavedChanges(dirty)
 
     // Keychain keys not already on the server (compared by the normalized public-key text).
     const available = useMemo(() => {

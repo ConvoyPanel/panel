@@ -19,9 +19,11 @@ use Throwable;
  * node status and Anchor liveness — an admin screen must never block on a third
  * party being reachable, and GitHub being slow should not slow the panel down.
  *
- * Only published, non-prerelease releases count. GitHub's `/releases/latest`
- * already excludes drafts and prereleases, which matches how the panel ships:
- * the release workflow opens a draft, so a tag alone never announces an update.
+ * Only published releases count: the release workflow opens a draft, so a tag
+ * alone never announces an update. Prereleases count only for a panel that runs
+ * one, which is otherwise told the last stable release is the newest there is.
+ * The highest version wins rather than GitHub's `/releases/latest`, which can be
+ * a fix to an older major version published since.
  */
 class UpdateCheckService
 {
@@ -58,7 +60,7 @@ class UpdateCheckService
     }
 
     /**
-     * Fetches the newest published release and caches it.
+     * Fetches the newest release this panel would take and caches it.
      *
      * A failed fetch leaves the previous result in place rather than blanking
      * it: a transient GitHub outage should not make an out-of-date panel look
@@ -83,7 +85,7 @@ class UpdateCheckService
     private function fetchLatestRelease(): array
     {
         $repository = config('convoy.updates.repository');
-        $url = "https://api.github.com/repos/{$repository}/releases/latest";
+        $url = "https://api.github.com/repos/{$repository}/releases";
 
         try {
             $response = Http::timeout(self::TIMEOUT_SECONDS)
@@ -94,7 +96,7 @@ class UpdateCheckService
                     // agent is the courteous way to consume a public API.
                     'User-Agent' => 'Convoy/'.config('app.version'),
                 ])
-                ->get($url);
+                ->get($url, ['per_page' => 100]);
         } catch (Throwable $exception) {
             throw new UpdateCheckFailedException(
                 "Could not reach {$url}: {$exception->getMessage()}",
@@ -106,18 +108,44 @@ class UpdateCheckService
             throw new UpdateCheckFailedException("{$url} responded with HTTP {$response->status()}.");
         }
 
-        $tag = (string) $response->json('tag_name');
+        $release = $this->newest((array) $response->json());
 
-        if ($tag === '') {
-            throw new UpdateCheckFailedException("{$url} returned a release without a tag name.");
+        if ($release === null) {
+            throw new UpdateCheckFailedException("{$url} lists no release to compare with.");
         }
 
         return [
-            'version' => $this->normalize($tag),
-            'url' => $response->json('html_url'),
-            'releasedAt' => $response->json('published_at'),
+            'version' => $this->normalize($release['tag_name']),
+            'url' => $release['html_url'] ?? null,
+            'releasedAt' => $release['published_at'] ?? null,
             'checkedAt' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $releases  as GitHub lists them
+     * @return array{tag_name: string, html_url?: string|null, published_at?: string|null}|null
+     */
+    private function newest(array $releases): ?array
+    {
+        $takesPrereleases = $this->isPrerelease((string) config('app.version'));
+
+        return collect($releases)
+            ->filter(fn (mixed $release) => is_array($release)
+                && preg_match('/^v?\d+\./i', (string) ($release['tag_name'] ?? '')) === 1
+                && ! ($release['draft'] ?? false))
+            ->reject(fn (array $release) => ! $takesPrereleases
+                && (($release['prerelease'] ?? false) || $this->isPrerelease($release['tag_name'])))
+            ->sort(fn (array $a, array $b) => version_compare(
+                $this->normalize($b['tag_name']),
+                $this->normalize($a['tag_name']),
+            ))
+            ->first();
+    }
+
+    private function isPrerelease(string $version): bool
+    {
+        return preg_match('/^\d+(\.\d+)*-/', $this->normalize($version)) === 1;
     }
 
     /**
@@ -126,10 +154,18 @@ class UpdateCheckService
     private function toStatus(?array $release): UpdateStatusData
     {
         $current = (string) config('app.version');
+        $checkedAt = $release === null ? null : Arr::get($release, 'checkedAt');
         $latest = $release === null ? null : Arr::get($release, 'version');
 
         $comparable = $latest !== null && $current !== self::DEVELOPMENT_VERSION;
+
+        // Running something newer than any release found: that release isn't the latest.
+        if ($comparable && version_compare($latest, $this->normalize($current), '<')) {
+            $release = $latest = null;
+        }
+
         $updateAvailable = $comparable
+            && $latest !== null
             && version_compare($latest, $this->normalize($current), '>');
 
         return new UpdateStatusData(
@@ -137,7 +173,7 @@ class UpdateCheckService
             latestVersion: $latest,
             releaseUrl: $release === null ? null : Arr::get($release, 'url'),
             releasedAt: $release === null ? null : Arr::get($release, 'releasedAt'),
-            checkedAt: $release === null ? null : Arr::get($release, 'checkedAt'),
+            checkedAt: $checkedAt,
             repository: (string) config('convoy.updates.repository'),
             updateAvailable: $updateAvailable,
             status: match (true) {

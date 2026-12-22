@@ -52,7 +52,7 @@ class ImageIsAvailable implements DataAwareRule, ValidationRule
         $node = Node::find($nodeId);
 
         if ($node && is_null($node->importStorage())) {
-            $fail("No storage on {$node->name} accepts disk images. Add `Import` to a storage's content types in Proxmox.");
+            $fail($node->importStorageProblem());
         }
     }
 }

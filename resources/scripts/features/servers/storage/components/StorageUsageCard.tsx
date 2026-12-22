@@ -1,5 +1,7 @@
 import { useServer, useServerResources } from '@/features/servers/detail/api.ts'
 import { formatBytes } from '@/features/servers/storage/api.ts'
+import { NODE_UNREACHABLE, getApiErrorCode } from '@/utils/http.ts'
+import { Trans } from '@lingui/react/macro'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
@@ -21,7 +23,7 @@ interface Props {
  */
 const StorageUsageCard = ({ uuid }: Props) => {
     const { data: server } = useServer(uuid)
-    const { data: usage, isLoading, isError } = useServerResources(uuid)
+    const { data: usage, isLoading, isError, error } = useServerResources(uuid)
 
     const provisioned = server?.disk ?? 0
     const hasUsage = usage !== undefined && usage.totalBytes > 0
@@ -39,15 +41,24 @@ const StorageUsageCard = ({ uuid }: Props) => {
                     <Skeleton className={'h-28 w-full'} />
                 ) : isError || !hasUsage ? (
                     <div className={'flex flex-col gap-3 text-sm'}>
-                        <p className={'text-muted-foreground'}>
-                            The guest agent isn’t answering, so there’s nothing
-                            to report on how full the filesystem is. Install and
-                            start{' '}
-                            <code className={'font-mono'}>
-                                qemu-guest-agent
-                            </code>{' '}
-                            inside the server to see usage here.
-                        </p>
+                        {getApiErrorCode(error) === NODE_UNREACHABLE ? (
+                            <p className={'text-muted-foreground'}>
+                                <Trans>
+                                    Can't be read until the server's node is
+                                    back.
+                                </Trans>
+                            </p>
+                        ) : (
+                            <p className={'text-muted-foreground'}>
+                                The guest agent isn’t answering, so there’s
+                                nothing to report on how full the filesystem is.
+                                Install and start{' '}
+                                <code className={'font-mono'}>
+                                    qemu-guest-agent
+                                </code>{' '}
+                                inside the server to see usage here.
+                            </p>
+                        )}
                         {provisioned > 0 && (
                             <Row
                                 label={'Provisioned'}

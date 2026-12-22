@@ -127,8 +127,6 @@ class ImageResidencyService
      */
     private function storageFor(Node $node)
     {
-        return $node->importStorage() ?? throw new ConflictHttpException(
-            "No storage on {$node->name} accepts disk images. Add `Import` to a storage's content types in Proxmox.",
-        );
+        return $node->importStorage() ?? throw new ConflictHttpException($node->importStorageProblem());
     }
 }

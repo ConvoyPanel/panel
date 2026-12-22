@@ -13,12 +13,15 @@ use App\Http\Middleware\RecordSessionActivity;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
+use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -147,5 +150,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 'message' => $e->getMessage(),
                 'code' => $e->errorCode(),
             ], $status, $headers);
+        });
+
+        // A request about a server whose node didn't answer. The connection error names the
+        // node's address, so it stays in the log and only this goes out.
+        $exceptions->render(function (ConnectionException $e, Request $request) {
+            if (! $request->expectsJson() || ! $request->route('server') instanceof Server) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => "Convoy couldn't reach the server's node.",
+                'code' => 'node_unreachable',
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
         });
     })->create();

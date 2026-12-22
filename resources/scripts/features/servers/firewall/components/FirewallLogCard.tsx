@@ -17,7 +17,10 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import {
+    CollectionErrorState,
+    SimpleEmptyState,
+} from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Switch } from '@/components/ui/Switch'
 
@@ -138,6 +141,8 @@ const FirewallLogCard = ({ uuid }: Props) => {
     const {
         data: entries,
         isLoading,
+        isError,
+        error,
         isFetching,
         refetch,
     } = useFirewallLog(uuid, start, PAGE_SIZE, isLive ? 10_000 : false)
@@ -160,6 +165,7 @@ const FirewallLogCard = ({ uuid }: Props) => {
     // dormant one-liner for a frame while the options are still in flight.
     const isDormant =
         !isLoading &&
+        !isError &&
         options !== undefined &&
         !hasEntries &&
         !isLoggingUnmatched
@@ -168,7 +174,9 @@ const FirewallLogCard = ({ uuid }: Props) => {
         ? 'Nothing is being logged'
         : options && isLoggingUnmatched
           ? `Logging unmatched ${describeLoggedDirections(options)} traffic`
-          : 'Logged by individual rules'
+          : options && !isError
+            ? 'Logged by individual rules'
+            : null
 
     return (
         <Card>
@@ -231,6 +239,11 @@ const FirewallLogCard = ({ uuid }: Props) => {
                         <div className={'border-t'}>
                             {isLoading ? (
                                 <Skeleton className={'m-4 h-24'} />
+                            ) : isError && !entries ? (
+                                <CollectionErrorState
+                                    error={error}
+                                    onRetry={refetch}
+                                />
                             ) : hasEntries ? (
                                 <ul>
                                     {(entries ?? []).map(entry => (

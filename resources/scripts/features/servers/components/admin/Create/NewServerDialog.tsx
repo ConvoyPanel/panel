@@ -5,16 +5,17 @@ import {
 } from '@/features/servers/admin/api.ts'
 import PresetPicker from '@/features/servers/presets/components/PresetPicker.tsx'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 
 import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm } from '@/components/ui/Forms'
+import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
@@ -40,6 +41,7 @@ import {
 import ImagePicker from './pickers/ImagePicker'
 import UserPicker from './pickers/UserPicker'
 import useHostnameFromName from './use-hostname-from-name'
+import useStartFollowsDeferral from './use-start-follows-deferral'
 
 /**
  * Where a rejected request's errors show in the quick dialog, which only has
@@ -77,6 +79,33 @@ const quickField = (key: string, message: string): [string, string] => {
     }
 
     return ['nodeId', message]
+}
+
+/**
+ * The image and its password, or, once a preset hands the choice to the owner,
+ * the box that says so. Unticking it asks for an image after all.
+ */
+const OperatingSystemFields = () => {
+    const { t } = useLingui()
+    const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
+    useStartFollowsDeferral()
+
+    if (deferredOsSelection) {
+        return (
+            <CheckboxForm
+                name={'deferredOsSelection'}
+                label={t`Let the owner choose the OS`}
+            />
+        )
+    }
+
+    return (
+        <>
+            <ImagePicker />
+            <AccountPassword />
+            <ProvisionerFields />
+        </>
+    )
 }
 
 interface Props {
@@ -172,9 +201,7 @@ const QuickForm = ({ onDone }: Props) => {
                         />
                     </div>
                     <PresetPicker />
-                    <ImagePicker />
-                    <AccountPassword />
-                    <ProvisionerFields />
+                    <OperatingSystemFields />
                     <PlacementCard />
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter

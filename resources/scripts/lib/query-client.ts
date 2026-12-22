@@ -1,4 +1,8 @@
-import { isNotFoundError } from '@/utils/http.ts'
+import {
+    NODE_UNREACHABLE,
+    getApiErrorCode,
+    isNotFoundError,
+} from '@/utils/http.ts'
 import { type DefaultError, QueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 
@@ -17,8 +21,14 @@ import { AxiosError } from 'axios'
  *
  * 408 and 429 are the exceptions: those genuinely are "try again", and the
  * default backoff is the right way to.
+ *
+ * A node that didn't answer is a settled answer too. The panel already waited
+ * for it once per request, so three more tries hold a skeleton on screen for
+ * the better part of a minute.
  */
 const isRetryable = (error: unknown): boolean => {
+    if (getApiErrorCode(error) === NODE_UNREACHABLE) return false
+
     const status = (error as AxiosError)?.response?.status
 
     if (!status || status < 400 || status >= 500) return true

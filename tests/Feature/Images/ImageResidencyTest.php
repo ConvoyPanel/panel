@@ -227,3 +227,17 @@ it('never hands out a retired version as the latest', function () {
 
     expect($definition->latestVersion()->version)->toBe('1.0.0');
 });
+
+it('says what a node without an image storage is missing', function () {
+    [, $node] = createServerModel();
+    $node->storages()->first()->update(['pve_content' => 'images']);
+    $ensure = fn () => app(ImageResidencyService::class)->ensureResident($node->fresh(), makeVersionFor());
+
+    expect($ensure)->toThrow(ConflictHttpException::class, "No storage on {$node->name} accepts disk images.");
+
+    // As after the node leaves a cluster: its storages stay behind, so a
+    // content type is not what's missing.
+    $node->storages()->detach();
+
+    expect($ensure)->toThrow(ConflictHttpException::class, "{$node->name} has no storages in Convoy.");
+});

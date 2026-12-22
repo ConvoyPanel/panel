@@ -15,6 +15,7 @@ import {
 import { Server } from '@/types/server'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconChevronRight } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import byteSize from 'byte-size'
@@ -52,6 +53,7 @@ interface InstallingServerProps {
 const bytes = (value: number) => byteSize(value, { units: 'iec' }).toString()
 
 const InstallingServer = ({ server }: InstallingServerProps) => {
+    const { t } = useLingui()
     const { data: fetchedDeployment } = useServerDeployment(server?.uuid, {
         refetchInterval:
             server?.lifecycle === 'install_failed'
@@ -161,6 +163,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     }, [!runningStep])
 
     const isFailed = server?.lifecycle === 'install_failed'
+    const isMigrating = server?.lifecycle === 'migrating'
     const isDeleting = server?.lifecycle === 'deleting'
     const isRestoring = server?.lifecycle === 'restoring_backup'
 
@@ -178,6 +181,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     const title = () => {
         if (isDeleting) return 'Deleting server'
         if (isRestoring) return 'Restoring backup'
+        if (isMigrating) return t`Moving server to another node`
         if (isFailed)
             return imageLabel
                 ? `Could not install ${imageLabel}`
@@ -191,9 +195,11 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         ? ['Deleting', 'info']
         : isRestoring
           ? ['Restoring backup', 'info']
-          : isFailed
-            ? ['Install failed', 'danger']
-            : ['Installing', 'info']
+          : isMigrating
+            ? [t`Migrating`, 'info']
+            : isFailed
+              ? ['Install failed', 'danger']
+              : ['Installing', 'info']
 
     const started =
         !isFailed && deployment?.requestedAt
@@ -241,6 +247,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
 
     const headlineDetail = () => {
         if (isFailed) return 'Nothing after this step ran'
+        if (allComplete && isMigrating) return t`Finishing up`
         if (allComplete)
             return deployment?.shouldStartOnCompletion
                 ? 'Starting the server'

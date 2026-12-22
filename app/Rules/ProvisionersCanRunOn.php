@@ -47,7 +47,8 @@ class ProvisionersCanRunOn implements DataAwareRule, ValidationRule
             return;
         }
 
-        if ($node->snippetStorage() === null) {
+        // Named first: without any storage, ImageIsAvailable already says what to add.
+        if ($node->snippetStorage() === null && $node->storages()->exists()) {
             $fail("This image runs provisioner scripts, and no storage on {$node->name} holds snippets. Add `Snippets` to a storage's content types in Proxmox.");
         }
     }

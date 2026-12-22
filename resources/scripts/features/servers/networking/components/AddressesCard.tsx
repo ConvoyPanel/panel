@@ -31,7 +31,13 @@ interface Props {
 }
 
 const AddressesCard = ({ uuid }: Props) => {
-    const { data: addresses, isLoading, isError, refetch } = useAddresses(uuid)
+    const {
+        data: addresses,
+        isLoading,
+        isError,
+        error,
+        refetch,
+    } = useAddresses(uuid)
     const [filter, setFilter] = useState<VersionFilter>('all')
 
     const counts = addresses ? countVersions(addresses) : null
@@ -75,7 +81,7 @@ const AddressesCard = ({ uuid }: Props) => {
                 card of their own. */}
             {isError && !addresses ? (
                 <CardContent>
-                    <CollectionErrorState onRetry={refetch} />
+                    <CollectionErrorState error={error} onRetry={refetch} />
                 </CardContent>
             ) : isLoading || !addresses ? (
                 /* The same rows, so the card holds still on load. */

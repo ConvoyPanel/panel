@@ -194,12 +194,13 @@ it('forgets the keys when a backup is restored', function () {
             file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')),
             200,
         ),
+        ...fakeRestorePreflight(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
     Queue::fake();
     [$user, , $server] = createServerModel();
     $server->update(['host_keys' => [HOST_KEY_ED25519], 'host_keys_fetched_at' => now()]);
-    $backup = Backup::factory()->create(['is_locked' => false, 'server_id' => $server->id]);
+    $backup = Backup::factory()->create(['is_locked' => false, 'server_id' => $server->id, 'storage_id' => $server->storage_id]);
 
     $this->actingAs($user)
         ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")

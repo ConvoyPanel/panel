@@ -1,3 +1,4 @@
+import type { PortForwardSettings } from '@/features/servers/port-forwards/api.ts'
 import HostKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/HostKeyController'
 import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -153,6 +154,38 @@ export const serverHostKeyQueries = {
 
 export const useServerHostKeys = (uuid: string) =>
     useQuery(serverHostKeyQueries.detail(uuid))
+
+/**
+ * The addresses SSH connects to, as `known_hosts` writes them. Behind port
+ * forwarding the server's own address is only its private one, so a forward to
+ * port 22 takes its place, in the `[host]:port` form SSH looks up for any other
+ * port.
+ */
+export const knownHostsAddresses = (
+    addresses: string[],
+    settings: PortForwardSettings | undefined
+): string[] => {
+    const { publicAddress, privateAddress, forwards = [] } = settings ?? {}
+    const forwarded = publicAddress
+        ? forwards
+              .filter(
+                  forward =>
+                      forward.privatePort === 22 && forward.protocol !== 'udp'
+              )
+              .map(({ publicPort }) =>
+                  publicPort === 22
+                      ? publicAddress
+                      : `[${publicAddress}]:${publicPort}`
+              )
+        : []
+
+    if (forwarded.length === 0) return addresses
+
+    return [
+        ...forwarded,
+        ...addresses.filter(address => address !== privateAddress),
+    ]
+}
 
 /**
  * `known_hosts` lines for the keys: every address of the server in one comma-separated host

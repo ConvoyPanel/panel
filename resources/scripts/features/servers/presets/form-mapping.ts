@@ -171,6 +171,9 @@ export const applyPresetSettings = (
     } else if (settings.nodeId != null) {
         set('nodeTags', [])
         set('nodeAuto', false)
+    } else {
+        // Tags only ever come from a preset, so the last one's go with it.
+        set('nodeTags', [])
     }
 
     set('cpu', settings.cpu)

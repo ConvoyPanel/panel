@@ -1,6 +1,8 @@
-import { useAddresses } from '@/features/servers/detail/api.ts'
+import { useAddresses, useServer } from '@/features/servers/detail/api.ts'
+import { usePortForwards } from '@/features/servers/port-forwards/api.ts'
 import {
     type ServerHostKey,
+    knownHostsAddresses,
     knownHostsLines,
     useServerHostKeys,
 } from '@/features/servers/security/api.ts'
@@ -113,14 +115,20 @@ interface Props {
  * is guarding.
  */
 const HostKeysCard = ({ uuid }: Props) => {
-    const { data, isLoading, isError, isFetching, refetch } =
+    const { data, isLoading, isError, error, isFetching, refetch } =
         useServerHostKeys(uuid)
     const { data: addresses } = useAddresses(uuid)
+    const { data: server } = useServer(uuid)
+    const { data: portForwards, isLoading: isLoadingForwards } =
+        usePortForwards(uuid, !!server?.permissions.includes('firewall.read'))
     const { copy } = useClipboard({
         successMessage: 'Copied known_hosts lines',
     })
 
-    const ips = addresses?.map(address => address.ip) ?? []
+    const hosts = knownHostsAddresses(
+        addresses?.map(address => address.ip) ?? [],
+        portForwards
+    )
 
     if (isError && !data) {
         return (
@@ -129,7 +137,7 @@ const HostKeysCard = ({ uuid }: Props) => {
                     <CardTitle>Host keys</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <CollectionErrorState onRetry={refetch} />
+                    <CollectionErrorState error={error} onRetry={refetch} />
                 </CardContent>
             </Card>
         )
@@ -218,8 +226,8 @@ const HostKeysCard = ({ uuid }: Props) => {
                     />
                     <Button
                         variant={'outline'}
-                        disabled={ips.length === 0}
-                        onClick={() => copy(knownHostsLines(ips, data.keys))}
+                        disabled={hosts.length === 0 || isLoadingForwards}
+                        onClick={() => copy(knownHostsLines(hosts, data.keys))}
                     >
                         Copy known_hosts lines
                     </Button>

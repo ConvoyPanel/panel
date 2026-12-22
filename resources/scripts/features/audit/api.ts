@@ -1,3 +1,4 @@
+import { serverKey } from '@/features/servers/server-key.ts'
 import {
     type QueryBuilderParams,
     withQueryBuilderParams,
@@ -58,7 +59,8 @@ const toPaginated = (
 })
 
 export const serverAuditQueries = {
-    all: (serverUuid: string) => ['server', serverUuid, 'audit-logs'] as const,
+    all: (serverUuid: string) =>
+        ['server', serverKey(serverUuid), 'audit-logs'] as const,
 
     list: (serverUuid: string, params: AuditListParams = {}) =>
         queryOptions({

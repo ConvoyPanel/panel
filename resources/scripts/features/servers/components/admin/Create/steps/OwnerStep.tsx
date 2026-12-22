@@ -3,6 +3,7 @@ import { useWatch } from 'react-hook-form'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { InputForm } from '@/components/ui/Forms'
 
+import NodeTagsNotice from '../NodeTagsNotice'
 import NodePicker from '../pickers/NodePicker'
 import StoragePicker from '../pickers/StoragePicker'
 import UserPicker from '../pickers/UserPicker'
@@ -13,6 +14,7 @@ const OwnerStep = () => {
 
     return (
         <>
+            <NodeTagsNotice />
             <Card>
                 <CardHeader>
                     <CardTitle>Server</CardTitle>
