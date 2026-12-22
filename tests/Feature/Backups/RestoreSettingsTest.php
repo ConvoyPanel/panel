@@ -21,7 +21,7 @@ use Tests\Support\FakeGuest;
  * plan, the network and the firewall. FakeGuest does what Proxmox VE 9.3 was seen to do.
  */
 
-const GIB = 1024 ** 3;
+const RESTORE_GIB = 1024 ** 3;
 
 beforeEach(function () {
     Sleep::fake();
@@ -35,12 +35,12 @@ beforeEach(function () {
         'network_interface_id' => $bridge->id,
         'vmid' => 100,
         'cpu' => 2,
-        'memory' => 2 * GIB,
-        'disk' => 20 * GIB,
+        'memory' => 2 * RESTORE_GIB,
+        'disk' => 20 * RESTORE_GIB,
     ]);
 
     // From before the panel kept the time a disk was added.
-    $this->server->disks()->create(['storage_id' => $this->server->storage_id, 'size' => 20 * GIB, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0])
+    $this->server->disks()->create(['storage_id' => $this->server->storage_id, 'size' => 20 * RESTORE_GIB, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0])
         ->forceFill(['created_at' => null])->save();
 
     $this->backup = Backup::factory()->for($this->server)->create([
@@ -56,7 +56,7 @@ function secondaryDisk(Server $server, string $slot, int $gib, mixed $createdAt)
 {
     $disk = $server->disks()->create([
         'storage_id' => $server->storage_id,
-        'size' => $gib * GIB,
+        'size' => $gib * RESTORE_GIB,
         'interface' => $slot,
         'is_primary' => false,
         'disk_index' => $server->disks()->count(),
@@ -101,7 +101,7 @@ describe('disks', function () {
                 'scsi1' => 'local-lvm:vm-100-disk-1,discard=on,size=10G',
             ])
             ->and($this->server->disks()->count())->toBe(2)
-            ->and($added->fresh())->interface->toBe('scsi1')->size->toBe(10 * GIB)
+            ->and($added->fresh())->interface->toBe('scsi1')->size->toBe(10 * RESTORE_GIB)
             ->and($this->server->lifecycle)->toBe(ServerLifecycle::READY)
             ->and($this->server->deployments()->sole())
             ->status->toBe(DeploymentStatus::COMPLETED)
@@ -126,7 +126,7 @@ describe('disks', function () {
                 'scsi2' => 'local-lvm:vm-100-disk-1,size=10G',
             ])
             ->and($added->fresh()->interface)->toBe('scsi2')
-            ->and($this->server->disks()->where('interface', 'scsi1')->sole()->size)->toBe(5 * GIB);
+            ->and($this->server->disks()->where('interface', 'scsi1')->sole()->size)->toBe(5 * RESTORE_GIB);
     });
 
     it('lists a disk that was deleted after the backup again', function () {
@@ -140,7 +140,7 @@ describe('disks', function () {
         $returned = $this->server->disks()->where('interface', 'scsi1')->sole();
 
         expect($returned)
-            ->size->toBe(5 * GIB)
+            ->size->toBe(5 * RESTORE_GIB)
             ->is_primary->toBeFalse()
             ->storage_id->toBe($this->server->storage_id)
             // Older than the backup, so restoring it a second time replaces the disk
@@ -167,8 +167,8 @@ describe('disks', function () {
             'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
             'scsi1' => 'local-lvm:vm-100-disk-1,size=30G',
         ])
-            ->and($data->fresh()->size)->toBe(30 * GIB)
-            ->and($this->server->disk)->toBe(20 * GIB);
+            ->and($data->fresh()->size)->toBe(30 * RESTORE_GIB)
+            ->and($this->server->disk)->toBe(20 * RESTORE_GIB);
     });
 
     it('records a system disk that was larger in the backup, and deletes the one it replaced elsewhere', function () {
@@ -181,11 +181,11 @@ describe('disks', function () {
 
         expect($guest->disks())->toBe(['virtio0' => 'local-lvm:vm-100-disk-9,size=40G'])
             ->and($guest->deleted)->toBe(['local-lvm:vm-100-disk-0'])
-            ->and($this->server->disk)->toBe(40 * GIB)
+            ->and($this->server->disk)->toBe(40 * RESTORE_GIB)
             ->and($this->server->disks()->sole())
             ->interface->toBe('virtio0')
             ->is_primary->toBeTrue()
-            ->size->toBe(40 * GIB);
+            ->size->toBe(40 * RESTORE_GIB);
     });
 
     it('takes an older disk for the backup\'s only when the volume is the same', function () {
@@ -266,7 +266,7 @@ describe('refusals', function () {
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=50G'],
         ))->fake();
-        $guest->free = 40 * GIB;
+        $guest->free = 40 * RESTORE_GIB;
 
         requestRestore()
             ->assertConflict()
