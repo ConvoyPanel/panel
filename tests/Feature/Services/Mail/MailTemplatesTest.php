@@ -8,6 +8,9 @@ use App\Notifications\PasswordResetRequested;
 use App\Notifications\ServerReady;
 use App\Notifications\UserInvited;
 use App\Services\Mail\TestMailMessage;
+use App\Settings\AccountSettings;
+use App\Settings\MailSettings;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * These render the mail views for real.
@@ -71,8 +74,7 @@ it('renders the password notice with the address it was given', function () {
 });
 
 it('omits the address row when none was recorded', function () {
-    // The @if in the template is the only Blade control flow that survives the
-    // Maizzle build, so it is the one most worth pinning down.
+    // The @if blocks have to survive the Maizzle build as Blade.
     $html = (new PasswordChanged)
         ->toMail(User::factory()->create())
         ->render();
@@ -85,6 +87,45 @@ it('omits the address row when none was recorded', function () {
         ->toContain('The password on your account was just changed');
 });
 
+it('links to the password reset only when the account can use it', function (bool $resets, bool $passwordChanges) {
+    $mail = app(MailSettings::class);
+    $mail->host = 'smtp.example.com';
+    $mail->save();
+
+    $settings = app(AccountSettings::class);
+    $settings->allow_password_reset = $resets;
+    $settings->allow_password_change = $passwordChanges;
+    $settings->save();
+
+    $html = (new PasswordChanged)->toMail(User::factory()->create())->render();
+    $link = config('app.url').'/auth/forgot-password';
+
+    $resets && $passwordChanges
+        ? expect($html)->toContain($link)
+        : expect($html)->not->toContain($link);
+})->with([
+    'resets on' => [true, true],
+    'resets off' => [false, true],
+    'password changes off' => [true, false],
+]);
+
+it('attaches the logo inline rather than linking to it', function () {
+    $user = User::factory()->create();
+    $message = (new UserInvited('https://convoy.test/auth/invite/deadbeef', 3))->toMail($user);
+
+    $sent = Mail::mailer('array')->send(
+        $message->view,
+        $message->data(),
+        fn ($mail) => $mail->to($user->email)->from('convoy@example.com')->subject('Invite'),
+    );
+
+    $raw = $sent->toString();
+
+    expect(substr_count($raw, 'Content-Disposition: inline'))->toBe(2)
+        ->and($raw)->toContain('multipart/related')
+        ->and(quoted_printable_decode($raw))->toMatch('/<img src="cid:[^"]+"/');
+});
+
 it('leaves no unrendered Blade in any mail view', function (string $view) {
     $source = file_get_contents(resource_path("views/mail/{$view}.blade.php"));
 
@@ -93,8 +134,8 @@ it('leaves no unrendered Blade in any mail view', function (string $view) {
     expect($source)
         ->not->toContain('&#123;&#123;')
         ->not->toContain('&lt;')
-        // OKLCH and var() are the two things the token pipeline exists to
-        // remove; either one reaching a view means the build regressed.
+        // OKLCH and var() are what the token pipeline exists to remove; either
+        // one reaching a view means the build regressed.
         ->not->toContain('oklch(')
         ->not->toContain('var(--');
 })->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready']);

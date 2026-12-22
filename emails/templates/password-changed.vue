@@ -1,44 +1,42 @@
 <script setup lang="ts">
 const change = {
   ip: '{{ $ipAddress }}',
+  resetLink: '{{ $resetLink }}',
 }
 </script>
 
 <template>
-  <Layout
-    title="Your password was changed"
-    preheader="Every other signed-in device was signed out."
-  >
-    <CardHeader title="Your password was changed">
-      The password on your account was just changed, and every other signed-in device was
-      signed out.
-    </CardHeader>
-
+  <Layout title="Your password was changed" preheader="Every other signed-in device was signed out.">
     <CardContent>
-      <!--
-        The IP is optional, so the whole list is. Blade control flow survives
-        the build as plain text: `@` is only special to Vue in attribute
-        position, and Maizzle's minifier leaves text nodes alone.
-      -->
-      @if ($ipAddress)
-      <DataList>
-        <DataRow label="Requested from" :value="change.ip" last />
-      </DataList>
-      @endif
-
-      <p class="m-0 pt-4 text-base leading-relaxed text-card-foreground dark:text-card-foreground-dark">
-        If you made this change, you can ignore this email.
-      </p>
+      <Paragraph>The password on your account was just changed, and every other signed-in device was signed out.</Paragraph>
+      <Spacer class="h-2" />
+      <Paragraph>If you made this change, you can ignore this email.</Paragraph>
     </CardContent>
 
-    <CardFooter>
-      If you did not, someone else has your account: reset your password now, and review your
-      active sessions and two-factor settings.
-    </CardFooter>
+    <!--
+      Blade control flow survives the build as plain text: `@` is only special
+      to Vue in attribute position, and Maizzle's minifier leaves text nodes
+      alone.
+    -->
+    @if ($ipAddress)
+    <CardContent variant="rows">
+      <CardDetail label="Requested from" :value="change.ip" last />
+    </CardContent>
+    @endif
+
+    <CardContent>
+      <Paragraph>
+        If you didn't, someone else has access to your account. Reset your password now, then
+        review your active sessions and two-factor settings.
+      </Paragraph>
+      @if ($resetLink)
+      <Spacer class="h-4" />
+      <Action :href="change.resetLink" variant="outline">Reset password</Action>
+      @endif
+    </CardContent>
 
     <template #footer>
-      You received this because your Convoy password changed. It is sent even when the change
-      was expected.
+      You received this because your Convoy password changed.
     </template>
   </Layout>
 </template>

@@ -26,8 +26,14 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   API takes it as `POST /api/admin/address-block-groups/{group}/address-blocks/{block}/move` with
   `address_block_group_id`. ([#295](https://github.com/ConvoyPanel/panel/issues/295))
 
+### Changed
+
+- **Emails match the panel's new design.** They now use the sign-in page's layout, colours and button, in light and
+  dark. The email sent after a password change also links to the password reset page, when the account can use it.
+
 ### Fixed
 
+- **The test email said it used saved settings.** A test uses the settings in the form, saved or not.
 - **Some form errors only read "Invalid input".** Production builds dropped the validation library's English messages,
   so a field without a message of its own, such as the email on the sign-in page, said nothing about what was wrong.
 - **A node that a server had migrated away from couldn't be deleted.** The finished migration still named the node,

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /**
- * The Nova email shell: document head, canvas, brand line, card, footer.
+ * The email shell, laid out like the sign-in page (routes/auth.tsx): the logo
+ * and wordmark, centred over one tray on the white page, then a line saying why
+ * the message was sent.
  *
  * Deliberately not Maizzle's built-in `<Layout>` — that one hardcodes Inter
  * from Google Fonts and imports the stock Tailwind theme, and we need Geist
@@ -11,9 +13,12 @@
 defineProps<{
     /** The inbox preview line. Always set one; clients fall back to body text. */
     preheader: string
-    /** Accessible name for the message, read before the body. */
+    /** The tray's title, and the accessible name for the message. */
     title: string
 }>()
+
+const logo = '{{ $logo }}'
+const logoDark = '{{ $logoDark }}'
 </script>
 
 <template>
@@ -60,47 +65,66 @@ defineProps<{
                     aria-roledescription="email"
                     :aria-label="title"
                     lang="en"
-                    class="bg-canvas font-sans text-base text-foreground dark:bg-canvas-dark dark:text-foreground-dark"
+                    class="bg-canvas font-sans text-sm text-foreground dark:bg-canvas-dark dark:text-foreground-dark"
                 >
                     <Preheader>{{ preheader }}</Preheader>
 
-                    <Container class="px-2 py-8">
+                    <Container class="box-border max-w-[528px] px-6 py-12 sm:px-4 sm:py-8">
                         <!--
-                          The brand line sits outside the card, quiet and small,
-                          the way the panel's sidebar wordmark does. A big
-                          centred logo lockup would be the one element in the
-                          message with no counterpart in the product.
-                        -->
-                        <p
-                            class="m-0 mb-3 px-1 text-sm font-medium tracking-tight text-muted-foreground dark:text-muted-foreground-dark"
-                        >
-                            Convoy
-                        </p>
-
-                        <!--
-                          Card.tsx is `rounded-xl bg-card ring-1
-                          ring-foreground/10`. The ring is a box-shadow, which
-                          Outlook drops entirely, so it is redrawn here as a
-                          real 1px border in the composited ring colour.
+                          LogoWithName.tsx. The mark is an attached PNG, since
+                          Gmail and Outlook do not draw SVG; MailLogoComposer
+                          fills in the sources. The dark one is for clients that
+                          honour the dark palette. Its alt text is empty because
+                          the wordmark beside it is the name.
                         -->
                         <table
-                            class="w-full rounded-card border border-solid border-card-ring bg-card dark:border-card-ring-dark dark:bg-card-dark"
+                            class="mx-auto"
                             role="none"
+                            align="center"
                             cellpadding="0"
                             cellspacing="0"
                         >
                             <tr>
-                                <td>
-                                    <slot />
+                                <td class="pr-[9px] align-middle leading-none">
+                                    <img
+                                        :src="logo"
+                                        width="18"
+                                        height="18"
+                                        alt=""
+                                        class="inline-block align-middle dark:hidden"
+                                    />
+                                    <NotOutlook>
+                                        <img
+                                            :src="logoDark"
+                                            width="18"
+                                            height="18"
+                                            alt=""
+                                            class="hidden align-middle dark:inline-block"
+                                        />
+                                    </NotOutlook>
+                                </td>
+                                <td
+                                    class="align-middle text-[15px] leading-6 font-semibold tracking-[-0.01em] text-foreground dark:text-foreground-dark"
+                                >
+                                    Convoy
                                 </td>
                             </tr>
                         </table>
 
-                        <div
-                            class="px-1 pt-5 text-[13px] leading-relaxed text-muted-foreground dark:text-muted-foreground-dark"
+                        <Spacer class="h-6" />
+
+                        <Card>
+                            <CardHeader :title="title" />
+                            <slot />
+                        </Card>
+
+                        <Spacer class="h-6" />
+
+                        <p
+                            class="m-0 px-4 text-center text-[13px] leading-5 text-muted-foreground dark:text-muted-foreground-dark"
                         >
                             <slot name="footer" />
-                        </div>
+                        </p>
                     </Container>
                 </div>
             </Tailwind>

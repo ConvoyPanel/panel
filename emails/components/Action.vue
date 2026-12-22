@@ -1,22 +1,37 @@
 <script setup lang="ts">
 /**
- * Button.variants.ts default: `bg-primary text-primary-foreground rounded-lg
- * h-8 px-2.5 text-sm font-medium`.
+ * The full-width button from the sign-in page (Button.variants.ts, `default`
+ * and `outline`): 36px tall, and 44px on a phone, where it is a thumb target.
  *
- * The fill, the radius and the weight port verbatim. The 32px height does not:
- * that is a pointer target in a dense admin panel, and the iOS minimum for a
- * thumb is 44px. Padding is opened up to clear it and the label takes body
- * size, so the button reads as the same button, sized for the device that will
- * actually receive it.
+ * The fill is on the cell and the padding on the link, so the whole button is
+ * clickable. Outlook ignores padding on a link and reads `mso-padding-alt` on
+ * the cell instead.
  */
-defineProps<{ href: string }>()
+withDefaults(defineProps<{ href: string; variant?: 'default' | 'outline' }>(), { variant: 'default' })
 </script>
 
 <template>
-  <Button
-    :href="href"
-    class="rounded-button bg-primary px-5 py-3.5 text-base font-medium leading-none text-primary-foreground dark:bg-primary-dark dark:text-primary-foreground-dark"
-  >
-    <slot />
-  </Button>
+  <table class="w-full" role="none" cellpadding="0" cellspacing="0">
+    <tr>
+      <td
+        class="rounded-control border border-solid text-center [mso-padding-alt:7px_16px]"
+        :class="
+          variant === 'outline'
+            ? 'border-card-ring bg-card [box-shadow:0_1px_2px_rgba(0,0,0,0.06)] dark:border-card-ring-dark dark:bg-card-dark'
+            : 'border-primary bg-primary [box-shadow:0_1px_2px_rgba(0,0,0,0.3)] dark:border-primary-dark dark:bg-primary-dark'
+        "
+      >
+        <a
+          :href="href"
+          class="block px-4 py-[7px] text-sm leading-5 font-medium no-underline sm:py-[11px]"
+          :class="
+            variant === 'outline'
+              ? 'text-foreground dark:text-foreground-dark'
+              : 'text-primary-foreground dark:text-primary-foreground-dark'
+          "
+          ><slot
+        /></a>
+      </td>
+    </tr>
+  </table>
 </template>

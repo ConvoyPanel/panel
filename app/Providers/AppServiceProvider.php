@@ -13,6 +13,7 @@ use App\Services\Anchor\PanelIdentity;
 use App\Services\Auth\OAuthAuthenticationService;
 use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
+use App\Services\Mail\MailLogoComposer;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,7 @@ use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -106,6 +108,8 @@ class AppServiceProvider extends ServiceProvider
                 // Environment stays in charge.
             }
         });
+
+        View::composer('mail.*', MailLogoComposer::class);
     }
 
     /**

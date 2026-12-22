@@ -13,13 +13,23 @@
  * carry `!important` (they have to beat juice's inline styles), so they land
  * exactly as they would in a dark client.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const views = resolve(here, '../../resources/views/mail')
 const OUT = resolve(here, '../preview/index.html')
+
+/** What MailLogoComposer passes to every mail view, as data URIs instead of attachments. */
+const logo = name =>
+    'data:image/png;base64,' +
+    readFileSync(
+        resolve(here, `../../resources/images/mail/${name}.png`),
+        'base64'
+    )
+
+const SHARED = { logo: logo('logo'), logoDark: logo('logo-dark') }
 
 const EMAILS = [
     {
@@ -32,9 +42,8 @@ const EMAILS = [
             host: 'smtp.eu.mailgun.org',
             port: '587',
             encryption: 'STARTTLS',
-            fromAddress: 'convoy@byeric.wang',
+            fromAddress: 'convoy@example.com',
         },
-        note: 'The definition list is the panel’s density rule carried into the inbox: the useful answer is not that something arrived but that <em>these</em> credentials are the ones that worked. Stacked dt/dd pairs would be four scroll-lengths in a single column, so the label takes the left track and the value the right.',
     },
     {
         file: 'user-invited.blade.php',
@@ -44,10 +53,9 @@ const EMAILS = [
         height: 520,
         data: {
             name: 'Eric',
-            link: 'https://convoy.byeric.wang/auth/invite/9f2c1ab4e77d40c8b1e5a0d3f6b84be2c1a77d40',
+            link: 'https://convoy.example.com/auth/invite/9f2c1ab4e77d40c8b1e5a0d3f6b84be2c1a77d40',
             expiry: '3 days',
         },
-        note: 'One of the templates with a real action, so one of the few with a button. The URL is repeated in full underneath because a link-scanning gateway that rewrites the button leaves the reader with nothing, and it breaks on any character rather than pushing the card sideways.',
     },
     {
         file: 'password-reset.blade.php',
@@ -60,7 +68,6 @@ const EMAILS = [
             link: 'https://convoy.example.com/auth/reset-password/3b1f0c9e2d7a48f6a5c4e1b2d3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2?email=eric%40example.com',
             expiry: '60 minutes',
         },
-        note: 'Same layout as the invite. The link expires sooner. The footer tells someone who did not ask for it that nothing changes unless the link is used.',
     },
     {
         file: 'server-ready.blade.php',
@@ -76,7 +83,6 @@ const EMAILS = [
             ipv6: '2001:db8::10',
             link: 'https://convoy.example.com/servers/1a2b3c4d',
         },
-        note: 'The server’s addresses and a link to it in the panel. No credentials, since whoever set the root password already has it. An address row is left out when the server has no address of that type, so the hostname is always the last row.',
     },
     {
         file: 'password-changed.blade.php',
@@ -86,8 +92,8 @@ const EMAILS = [
         height: 460,
         data: {
             ipAddress: '203.0.113.42',
+            resetLink: 'https://convoy.example.com/auth/forgot-password',
         },
-        note: 'A security notice, so the tinted footer carries the one instruction that matters and the body stays short. The address row is wrapped in Blade’s @if: when no IP was recorded the list is not rendered empty, it is not rendered.',
     },
 ]
 
@@ -98,16 +104,15 @@ const EMAILS = [
  */
 const renderBlade = (source, data) =>
     source
-        .replace(
-            /@if \(\$(\w+)\)([\s\S]*?)@endif/g,
-            (_, name, body) => (data[name] ? body : '')
+        .replace(/@if \(\$(\w+)\)([\s\S]*?)@endif/g, (_, name, body) =>
+            data[name] ? body : ''
         )
         .replace(/\{\{\s*\$(\w+)\s*\}\}/g, (match, name) =>
             name in data ? data[name] : match
         )
 
 /** srcdoc parses entities, so escaping these four is enough to embed a whole document. */
-const escapeAttr = (html) =>
+const escapeAttr = html =>
     html
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
@@ -115,7 +120,7 @@ const escapeAttr = (html) =>
         .replaceAll('"', '&quot;')
 
 /** Lift the dark rules out of their media query so an iframe can show them. */
-const forceDark = (html) => {
+const forceDark = html => {
     const start = html.indexOf('@media (prefers-color-scheme: dark)')
 
     if (start === -1) return html
@@ -135,11 +140,11 @@ const forceDark = (html) => {
     return html.replace('</head>', `<style>${inner}</style></head>`)
 }
 
-const previews = EMAILS.map((email) => {
-    const html = renderBlade(
-        readFileSync(resolve(views, email.file), 'utf8'),
-        email.data
-    )
+const previews = EMAILS.map(email => {
+    const html = renderBlade(readFileSync(resolve(views, email.file), 'utf8'), {
+        ...SHARED,
+        ...email.data,
+    })
 
     return {
         ...email,
@@ -164,7 +169,6 @@ const section = (preview, index) => `
         <div class="email__meta">
           <p class="eyebrow">${preview.trigger}</p>
           <h2>${preview.name}</h2>
-          <p class="note">${preview.note}</p>
           <dl class="stat">
             <dt>Sent by</dt>
             <dd>${preview.sent_by}</dd>
@@ -175,70 +179,7 @@ const section = (preview, index) => `
         <div class="email__frames">${frame(preview, 'light')}${frame(preview, 'dark')}</div>
       </section>`
 
-/*
- * Token translation table. Hand-written rather than generated: the interesting
- * column is *why* a value changed, and only the source files know that.
- */
-const TRANSLATIONS = [
-    [
-        'Card edge',
-        'ring-1 ring-foreground/10',
-        '1px solid #e7e7e6',
-        'box-shadow does nothing in Outlook, so the ring is redrawn as a border in the composited colour',
-    ],
-    [
-        'Card fill',
-        'bg-card',
-        '#ffffff',
-        'straight port; oklch(1 0 0) resolved to hex',
-    ],
-    [
-        'Footer tint',
-        'bg-muted/50',
-        '#f9f9f8',
-        'Outlook renders rgba() fully opaque, so the 50% is composited over the card at build time',
-    ],
-    [
-        'Body text',
-        'text-sm (14px)',
-        '16px',
-        'iOS Mail and Gmail silently upscale anything smaller, which would undo the scale anyway',
-    ],
-    [
-        'Card padding',
-        'p-4 (16px)',
-        '24px',
-        'follows the type up so the ratio stays Nova’s, even though neither number does',
-    ],
-    [
-        'Button',
-        'h-8 px-2.5 (32px tall)',
-        '~46px tall',
-        'a 32px target is a mouse in a dense panel; 44px is the iOS minimum for a thumb',
-    ],
-    [
-        'Corner radius',
-        'rounded-xl (12px)',
-        '12px',
-        'ported as-is, and simply ignored by Outlook on Windows',
-    ],
-    [
-        'Dark mode',
-        '.dark class',
-        'prefers-color-scheme',
-        'no class to toggle in an inbox; the dark palette ships as its own token set',
-    ],
-]
-
-const CLIENTS = [
-    ['Apple Mail', 'full', 'Both palettes, radius, webfont'],
-    ['Gmail web', 'most', 'Light palette, radius; no webfont'],
-    ['Gmail app', 'partial', 'Force-inverts regardless of the dark tokens'],
-    ['Outlook mac / iOS', 'full', 'Both palettes'],
-    ['Outlook Windows', 'partial', 'Light palette, square corners, Segoe UI'],
-]
-
-const page = `<title>Nova in the Inbox</title>
+const page = `<title>Convoy emails</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -251,13 +192,13 @@ const page = `<title>Nova in the Inbox</title>
   :root {
     --bg: #ffffff;
     --card: #ffffff;
-    --fg: #0c0c09;
-    --muted: #f4f4f0;
-    --muted-fg: #70705c;
-    --border: #e8e8e3;
-    --ring: #e7e7e6;
-    --primary: #0069a8;
-    --canvas: #f5f5f5;
+    --fg: #1c2024;
+    --muted: #f3f4f6;
+    --muted-fg: #60646c;
+    --border: #e6e6ea;
+    --ring: #cccdd5;
+    --primary: #1d6fb8;
+    --canvas: #ffffff;
     --radius: 12px;
     --sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -265,28 +206,28 @@ const page = `<title>Nova in the Inbox</title>
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0c0c09;
-      --card: #1d1d16;
-      --fg: #fbfbf9;
-      --muted: #2b2b22;
-      --muted-fg: #abab9c;
-      --border: #242422;
-      --ring: #33332d;
-      --primary: #4aa8dd;
-      --canvas: #161613;
+      --bg: #1b1c20;
+      --card: #2c2e34;
+      --fg: #edeef0;
+      --muted: #1a1b1f;
+      --muted-fg: #bcc0c7;
+      --border: #34363b;
+      --ring: #4d4e51;
+      --primary: #4b98e0;
+      --canvas: #1b1c20;
     }
   }
 
   :root[data-theme="dark"] {
-    --bg: #0c0c09;
-    --card: #1d1d16;
-    --fg: #fbfbf9;
-    --muted: #2b2b22;
-    --muted-fg: #abab9c;
-    --border: #242422;
-    --ring: #33332d;
-    --primary: #4aa8dd;
-    --canvas: #161613;
+    --bg: #1b1c20;
+    --card: #2c2e34;
+    --fg: #edeef0;
+    --muted: #1a1b1f;
+    --muted-fg: #bcc0c7;
+    --border: #34363b;
+    --ring: #4d4e51;
+    --primary: #4b98e0;
+    --canvas: #1b1c20;
   }
 
   * { box-sizing: border-box; }
@@ -403,65 +344,10 @@ const page = `<title>Nova in the Inbox</title>
   body[data-preview="dark"] .frame[data-mode="dark"] { display: block; }
 
   .email__meta { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 32px; }
-  .note { color: var(--muted-fg); font-size: 14px; max-width: 46ch; }
 
   .stat { margin: 4px 0 0; display: flex; gap: 8px; align-items: baseline; }
   .stat dt { font-size: 12px; color: var(--muted-fg); }
   .stat dd { margin: 0; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
-
-  /* Tables ----------------------------------------------------------- */
-  .panel {
-    border: 1px solid var(--ring);
-    border-radius: var(--radius);
-    background: var(--card);
-    overflow: hidden;
-  }
-  .panel__head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
-  .panel__head p { color: var(--muted-fg); font-size: 13px; }
-  .scroll { overflow-x: auto; }
-
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th {
-    text-align: left;
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted-fg);
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  td { padding: 12px 20px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  td.code { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
-  td.why { color: var(--muted-fg); min-width: 30ch; }
-
-  .swatch {
-    display: inline-block;
-    width: 10px; height: 10px;
-    border-radius: 3px;
-    border: 1px solid var(--ring);
-    margin-right: 7px;
-    vertical-align: baseline;
-  }
-
-  /* Support pills ---------------------------------------------------- */
-  .pill {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid transparent;
-  }
-  .pill--full { background: color-mix(in srgb, #009966 14%, transparent); color: #007a52; border-color: color-mix(in srgb, #009966 30%, transparent); }
-  .pill--most { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, transparent); }
-  .pill--partial { background: color-mix(in srgb, #c07600 14%, transparent); color: #9a5e00; border-color: color-mix(in srgb, #c07600 30%, transparent); }
-  :root[data-theme="dark"] .pill--full, :root[data-theme="dark"] .pill--partial { color: #fbfbf9; }
-
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; align-items: start; }
 
   @media (max-width: 1080px) {
     .email { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -477,16 +363,16 @@ const page = `<title>Nova in the Inbox</title>
 <div class="wrap">
   <header>
     <p class="eyebrow">Convoy · transactional mail</p>
-    <h1>Nova in the inbox</h1>
+    <h1>Convoy emails</h1>
     <p class="header__lede">
-      The panel’s three transactional emails, built with Maizzle from its own tokens. Each preview
+      The panel’s transactional emails, built with Maizzle from its own tokens. Each preview
       below is the shipped Blade view rendered with sample data in an iframe, not a mockup, so what
       you are looking at is what a client receives.
     </p>
     <div class="header__bar">
       <div class="pipeline">
         <span>app.css</span><i>&rarr;</i>
-        <span>oklch to hex</span><i>&rarr;</i>
+        <span>var() to hex</span><i>&rarr;</i>
         <span>alpha composited</span><i>&rarr;</i>
         <span>@theme</span><i>&rarr;</i>
         <span>Maizzle</span><i>&rarr;</i>
@@ -499,59 +385,6 @@ const page = `<title>Nova in the Inbox</title>
     </div>
   </header>
 ${previews.map(section).join('\n')}
-
-  <div class="grid2">
-    <div class="panel">
-      <div class="panel__head">
-        <h3>What changed on the way in</h3>
-        <p>Everything else is a straight port.</p>
-      </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr><th>Element</th><th>Panel</th><th>Email</th><th>Why</th></tr>
-          </thead>
-          <tbody>
-${TRANSLATIONS.map(
-    ([el, panel, email, why]) => `            <tr>
-              <td>${el}</td>
-              <td class="code">${panel}</td>
-              <td class="code">${
-                  email.startsWith('#') || email.includes('#')
-                      ? `<span class="swatch" style="background:${email.match(/#[0-9a-f]{6}/i)?.[0] ?? 'transparent'}"></span>${email}`
-                      : email
-              }</td>
-              <td class="why">${why}</td>
-            </tr>`
-).join('\n')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel__head">
-        <h3>Where it lands</h3>
-        <p>The light palette is the real design; dark is an improvement where it is honoured.</p>
-      </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr><th>Client</th><th>Support</th><th>Gets</th></tr>
-          </thead>
-          <tbody>
-${CLIENTS.map(
-    ([client, level, gets]) => `            <tr>
-              <td>${client}</td>
-              <td><span class="pill pill--${level}">${level}</span></td>
-              <td class="why">${gets}</td>
-            </tr>`
-).join('\n')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
 </div>
 
 <script>
@@ -592,6 +425,7 @@ ${CLIENTS.map(
 </script>
 `
 
+mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, page)
 
 console.log(

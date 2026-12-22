@@ -40,6 +40,12 @@ class PasswordResetService
         return $this->settings->allow_password_reset && $this->mail->isConfigured();
     }
 
+    /** Whether this account could reset its own password from the sign-in page. */
+    public function isAvailableTo(User $user): bool
+    {
+        return $this->isAvailable() && $this->policy->canResetPassword($user);
+    }
+
     /**
      * Email a reset link to whoever owns this address, if anyone does and they are allowed one.
      *

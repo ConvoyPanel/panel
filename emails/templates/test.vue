@@ -19,26 +19,20 @@ const mail = {
 </script>
 
 <template>
-  <Layout title="Mail is working" preheader="Convoy sent this using the SMTP settings you just saved.">
-    <CardHeader title="Mail is working">
-      Convoy sent this using the SMTP settings you just saved.
-    </CardHeader>
-
+  <Layout title="Mail is working" preheader="Convoy sent this email with these settings.">
     <CardContent>
-      <DataList>
-        <DataRow label="Host" :value="mail.host" />
-        <DataRow label="Port" :value="mail.port" />
-        <DataRow label="Encryption" :value="mail.encryption" />
-        <DataRow label="From" :value="mail.from" last />
-      </DataList>
+      <Paragraph>Convoy sent this email with these settings.</Paragraph>
     </CardContent>
 
-    <CardFooter>
-      Sent from Settings &rarr; Mail. Nothing was changed.
-    </CardFooter>
+    <CardContent variant="rows">
+      <CardDetail label="Host" :value="mail.host" />
+      <CardDetail label="Port" :value="mail.port" />
+      <CardDetail label="Encryption" :value="mail.encryption" />
+      <CardDetail label="From" :value="mail.from" last />
+    </CardContent>
 
     <template #footer>
-      You received this because you have administrator access to Convoy.
+      You received this because someone sent a test email from the mail settings in Convoy.
     </template>
   </Layout>
 </template>

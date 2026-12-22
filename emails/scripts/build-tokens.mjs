@@ -1,19 +1,18 @@
 /**
  * Generates the email theme from the panel's own tokens.
  *
- * `resources/scripts/app.css` is the single source of truth for Nova's palette,
- * but nothing in it can be handed to an email client as-is: the values are
- * OKLCH (unsupported outside WebKit clients), they are referenced through
- * `var()` (Gmail strips custom properties), and several are translucent
- * (`ring-foreground/10`, `bg-muted/50`), which cannot be relied on to composite
+ * `resources/scripts/app.css` is the single source of truth for the palette,
+ * but little in it can be handed to an email client as-is: the values are
+ * referenced through `var()` (Gmail strips custom properties), and the lines
+ * are translucent (`--edge`, `--hairline`), which cannot be relied on to composite
  * over a table cell. So the panel's tokens are read, resolved, flattened
  * against their known surface, and written out as literal hex.
  *
  * Run via `npm run tokens` in this directory; the output is committed so a
  * plain `maizzle build` never depends on the panel's CSS being present.
  */
-import { formatHex, converter, parse } from 'culori'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { converter, formatHex, parse } from 'culori'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -71,8 +70,8 @@ const over = (fg, bg) => {
 /** Same colour, forced to a given alpha, then composited. */
 const mix = (fg, bg, alpha) => over({ ...toRgb(fg), alpha }, bg)
 
-const buildTheme = (vars) => {
-    const get = (name) => {
+const buildTheme = (vars, trayRing) => {
+    const get = name => {
         const raw = vars[name]
 
         if (!raw) throw new Error(`Missing token ${name}`)
@@ -85,49 +84,41 @@ const buildTheme = (vars) => {
     }
 
     const background = get('--background')
+    const tray = get('--tray')
     const card = get('--card')
-    const foreground = get('--foreground')
-    const muted = get('--muted')
 
     return {
-        // Straight ports — every one of these is opaque in app.css.
-        '--color-background': formatHex(background),
-        '--color-foreground': formatHex(foreground),
-        '--color-card': formatHex(card),
-        '--color-card-foreground': formatHex(get('--card-foreground')),
-        '--color-muted': formatHex(muted),
+        // Opaque in app.css.
+        '--color-canvas': formatHex(background),
+        '--color-foreground': formatHex(get('--foreground')),
         '--color-muted-foreground': formatHex(get('--muted-foreground')),
+        '--color-tray': formatHex(tray),
+        '--color-card': formatHex(card),
         '--color-primary': formatHex(get('--primary')),
         '--color-primary-foreground': formatHex(get('--primary-foreground')),
-        '--color-destructive': formatHex(get('--destructive')),
-        '--color-success': formatHex(get('--success')),
 
-        // Derived, because the panel expresses these as alpha over a surface
-        // and email needs the result rather than the recipe.
-        //
-        // `--border` is opaque in light mode but `oklch(1 0 0 / 10%)` in dark,
-        // so it goes through the same compositing path in both — flattening an
-        // already-opaque colour is a no-op.
-        '--color-border': over(get('--border'), background),
+        // Translucent lines in app.css, composited over what they sit on.
+        // The card's ring falls on the tray around it, a row's divider on the
+        // card.
+        '--color-card-ring': over(get('--edge'), tray),
+        '--color-border': over(get('--border'), card),
 
-        // Card.tsx's `ring-1 ring-foreground/10`. Outlook drops box-shadow, so
-        // this lands as a real 1px border; the colour still has to match.
-        '--color-card-ring': mix(foreground, card, 0.1),
-
-        // CardFooter.tsx's `bg-muted/50`, over the card rather than the page.
-        '--color-card-footer': mix(muted, card, 0.5),
-
-        // The page gutter around a 600px email. The panel has no token for it
-        // (nothing in the app sits outside `--background`), so it is derived
-        // the same way the app's own surfaces are: one step of foreground into
-        // the background, which keeps the card reading as raised in both modes.
-        '--color-canvas': mix(foreground, background, 0.04),
+        // `--elevation-tray` is an inset shadow, not a colour: a soft dark edge
+        // in light mode and a 10% white line in dark. Drawn as a 1px border.
+        '--color-tray-ring': mix(trayRing.color, tray, trayRing.alpha),
     }
 }
 
 const css = readFileSync(APP_CSS, 'utf8')
-const light = buildTheme(readBlock(css, ':root'))
-const dark = buildTheme(readBlock(css, '\\.dark'))
+const light = buildTheme(readBlock(css, ':root'), {
+    color: '#000000',
+    alpha: 0.06,
+})
+// `.dark` only overrides, so a token it leaves out keeps its light definition.
+const dark = buildTheme(
+    { ...readBlock(css, ':root'), ...readBlock(css, '\\.dark') },
+    { color: '#ffffff', alpha: 0.1 }
+)
 
 const declarations = (theme, indent) =>
     Object.entries(theme)
@@ -140,7 +131,7 @@ const declarations = (theme, indent) =>
  * In the app, `.dark` swaps the value behind `--card` and every utility follows
  * because the utilities reference the variable at runtime. Maizzle resolves
  * those variables to literal hex at build time — that resolution is the entire
- * reason Nova's OKLCH palette is usable in an inbox at all — so by the time the
+ * reason the palette is usable in an inbox at all — so by the time the
  * email exists there is no variable left to swap. Redefining `--color-card`
  * inside a media query compiles to nothing.
  *
@@ -149,7 +140,7 @@ const declarations = (theme, indent) =>
  * Media-query rules cannot be inlined, so juice leaves them in a `<style>`
  * block, which is exactly where they need to be.
  */
-const suffixed = (theme) =>
+const suffixed = theme =>
     Object.fromEntries(
         Object.entries(theme).map(([name, value]) => [`${name}-dark`, value])
     )
@@ -159,7 +150,7 @@ writeFileSync(
     `/*
  * GENERATED — do not edit. Run \`npm run tokens\` from emails/ to refresh.
  *
- * Source: resources/scripts/app.css (:root and .dark). OKLCH resolved to hex
+ * Source: resources/scripts/app.css (:root and .dark). var() resolved to hex
  * and alpha composited against its surface, because neither survives the trip
  * to an email client. See scripts/build-tokens.mjs for why each derived token
  * exists and why the dark set is a parallel palette rather than an override.
@@ -174,13 +165,13 @@ ${declarations(light, '    ')}
 ${declarations(suffixed(dark), '    ')}
 
     --font-sans:
-        'Geist Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
         'Helvetica Neue', Arial, sans-serif;
 
-    /* Card.tsx is rounded-xl (Tailwind's default 0.75rem — the panel only
-       overrides lg/md/sm), Button.variants.ts is rounded-lg (--radius). */
-    --radius-card: 12px;
-    --radius-button: 10px;
+    /* --radius-tray, --radius-card and --radius-control in app.css. */
+    --radius-tray: 12px;
+    --radius-card: 8px;
+    --radius-control: 8px;
 }
 `
 )

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\Users\PasswordResetService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -31,12 +32,14 @@ class PasswordChanged extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        // The template decides whether the address gets a row, because whether
-        // it was recorded is a display question. Passing null through is enough.
+        // The template leaves out the address row or the reset button when it gets null.
         return (new MailMessage)
             ->subject('Your '.config('app.name').' password was changed')
             ->view('mail.password-changed', [
                 'ipAddress' => $this->ipAddress,
+                'resetLink' => app(PasswordResetService::class)->isAvailableTo($notifiable)
+                    ? rtrim((string) config('app.url'), '/').'/auth/forgot-password'
+                    : null,
             ]);
     }
 }
