@@ -150,7 +150,7 @@ const nameHighlight = () => {
 const slideDirection = (from: string, to: string): RouteTransition | null => {
     const paths = [
         ...document.querySelectorAll<HTMLAnchorElement>(
-            'nav[aria-label="Main"] a[href]'
+            '[data-main-nav] a[href]'
         ),
     ]
         .filter(isVisible)
