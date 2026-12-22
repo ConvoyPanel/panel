@@ -1,5 +1,7 @@
 import ImageMark from '@/features/images/components/ImageMark.tsx'
+import { imageLoginAccount } from '@/features/images/login-account.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
+import { useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -75,7 +77,9 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
         image,
         imageGroup,
     } = useChosen()
+    const { t } = useLingui()
     const builds = !values.deferredOsSelection
+    const account = image ? imageLoginAccount(image) : null
     const disks: { storageId: string; size: number }[] = values.disks ?? []
 
     return (
@@ -186,8 +190,14 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                                 </Marked>
                             )}
                         </CardDetail>
-                        <CardDetail label={'Root password'}>
-                            {values.accountPassword ? 'Set' : null}
+                        <CardDetail
+                            label={
+                                account
+                                    ? t`Password for ${account}`
+                                    : t`Password`
+                            }
+                        >
+                            {values.accountPassword ? t`Set` : null}
                         </CardDetail>
                         <CardDetail label={'Start once installed'}>
                             {values.shouldStartOnCompletion ? 'Yes' : 'No'}

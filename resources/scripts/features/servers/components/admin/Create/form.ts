@@ -365,7 +365,7 @@ export const stepOfServerError = (key: string): number => {
 
 /*
  * "More options" hands what the quick dialog holds to the stepped page. In
- * memory only: it carries the root password, which has no business in the
+ * memory only: it carries the account's password, which has no business in the
  * history state or storage.
  */
 let draft: Partial<ServerFormInput> | null = null

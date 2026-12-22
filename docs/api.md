@@ -86,7 +86,7 @@ command line). A request from anywhere else is refused with 403 and the code `to
 
 ### Identity confirmation
 
-In the panel, rebuilding a server and setting a root password ask the user to confirm who they are first. Tokens skip
+In the panel, rebuilding a server and setting its password ask the user to confirm who they are first. Tokens skip
 this step, because creating one already required it.
 
 ### Seeing what a token did
@@ -140,7 +140,12 @@ records up by it with `GET /api/application/servers?filter[external_id]=...` or
   `PUT /api/application/server-presets/{uuid}`, which keeps the uuid.
 
 `ssh_keys` takes a list of public keys, which are installed with the OS. When you send keys, `account_password` is
-optional. Rebuilds (`POST /servers/{server}/settings/reinstall`) take `ssh_keys` too.
+optional. Rebuilds (`POST /servers/{server}/settings/reinstall`) take `ssh_keys` too. Leave it out of a rebuild to keep
+the keys the server has, or send an empty list to clear them.
+
+The password and the keys go to the account the image sets, which is `effectiveHardware.ciuser` on the image, or
+Administrator on Windows. An image that sets none gives them to its distribution's default user, such as `debian`. On a
+built server, `username` in `GET /servers/{server}/settings/auth` is that account.
 
 A create returns once the server is saved. The OS installs in the background. To follow it, poll
 `GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.installation.completed` and

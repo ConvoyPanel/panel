@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
+import AccountPassword from './AccountPassword'
 import PlacementCard from './PlacementCard'
 import ProvisionerFields from './ProvisionerFields'
 import {
@@ -172,12 +173,7 @@ const QuickForm = ({ onDone }: Props) => {
                     </div>
                     <PresetPicker />
                     <ImagePicker />
-                    <InputForm
-                        name={'accountPassword'}
-                        label={'Root password'}
-                        type={'password'}
-                        autoComplete={'new-password'}
-                    />
+                    <AccountPassword />
                     <ProvisionerFields />
                     <PlacementCard />
                 </ResponsiveDialogBody>

@@ -8,7 +8,7 @@ use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\RenamedServerData;
 use App\Data\Server\ServerNetworkSettingsData;
 use App\Data\Server\ServerPasswordChangeData;
-use App\Data\Server\ServerSecuritySettingsData;
+use App\Data\Server\ServerSshKeysChangeData;
 use App\Data\Server\ServerStorageData;
 use App\Data\Server\StorageDeviceData;
 use App\Enums\Audit\AuditEvent;
@@ -31,6 +31,7 @@ use App\Services\Servers\CloudinitService;
 use App\Services\Servers\DisplayConsoleService;
 use App\Services\Servers\SerialConsoleService;
 use App\Services\Servers\ServerAuthService;
+use App\Services\Servers\ServerNetworkService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Spatie\LaravelData\DataCollection;
@@ -46,6 +47,7 @@ class SettingsController
         private AllocationService $allocationService,
         private SerialConsoleService $serialConsoleService,
         private DisplayConsoleService $displayConsoleService,
+        private ServerNetworkService $networkService,
     ) {}
 
     public function rename(RenameServerRequest $request, Server $server)
@@ -118,13 +120,14 @@ class SettingsController
                 'requested_at' => now(),
             ]);
 
-            $sshKeys = implode("\n", $request->input('ssh_keys') ?? []);
+            // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
+            $sshKeys = $request->input('ssh_keys');
 
             $this->rebuildServerAction->execute(
                 $deployment,
                 $request->account_password,
                 $request->validated('provisioner_fields') ?? [],
-                $sshKeys === '' ? null : $sshKeys,
+                $sshKeys === null ? null : implode("\n", $sshKeys),
             );
 
             // Inside the transaction: a reinstall that rolls back must not leave a record
@@ -272,7 +275,14 @@ class SettingsController
 
     public function updateNetworkSettings(UpdateNetworkRequest $request, Server $server)
     {
-        $this->cloudinitService->setNameservers($server, $request->nameservers);
+        // Cleared, the server goes back to the ones it would be built with.
+        $this->cloudinitService->setNameservers(
+            $server,
+            $request->nameservers ?: $this->cloudinitService->defaultNameservers(
+                $server,
+                $this->networkService->getPrimaryAddresses($server),
+            ),
+        );
 
         Audit::record(
             AuditEvent::SERVER_NETWORK_SETTINGS_UPDATED,
@@ -287,22 +297,18 @@ class SettingsController
 
     public function getAuthSettings(Server $server)
     {
-        return new ServerSecuritySettingsData(
-            sshKeys: $this->authService->getSSHKeys($server),
-        );
+        return $this->authService->getSettings($server);
     }
 
     public function updateAuthSettings(UpdateAuthSettingsRequest $request, Server $server)
     {
         $type = AuthenticationType::from($request->type);
 
-        $isApplied = null;
-
-        if ($type === AuthenticationType::KEY) {
-            $this->authService->setSSHKeys($server, $request->ssh_keys);
-        } else {
-            $isApplied = $this->authService->setPassword($server, $request->password);
-        }
+        // Each says whether the guest already has the change, so the panel can tell the user what
+        // is left to do.
+        $result = $type === AuthenticationType::KEY
+            ? new ServerSshKeysChangeData($this->authService->changeSSHKeys($server, $request->ssh_keys))
+            : new ServerPasswordChangeData($this->authService->setPassword($server, $request->password));
 
         // The type and, for keys, how many were set — never the password or the key material.
         Audit::record(
@@ -320,10 +326,6 @@ class SettingsController
             ], fn ($value) => $value !== null),
         );
 
-        // A password says whether the guest already has it, so the panel can tell the user
-        // whether a restart is still needed.
-        return $isApplied === null
-            ? response()->noContent()
-            : new ServerPasswordChangeData(isApplied: $isApplied);
+        return $result;
     }
 }

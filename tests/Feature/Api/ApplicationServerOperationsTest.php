@@ -71,7 +71,7 @@ it('sets ssh keys and counts them', function () {
             'type' => 'ssh_keys',
             'ssh_keys' => $keys,
         ])
-        ->assertNoContent();
+        ->assertOk();
 
     $log = AuditLog::query()->where('event', AuditEvent::SERVER_AUTH_SETTINGS_UPDATED->value)->sole();
     expect($log->properties['ssh_key_count'])->toBe(2);

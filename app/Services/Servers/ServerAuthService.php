@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\ServerSecuritySettingsData;
 use App\Exceptions\Http\Server\Proxmox\GuestAgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
@@ -13,7 +14,12 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
+use function array_diff;
+use function array_filter;
+use function array_map;
+use function array_values;
 use function is_string;
+use function preg_split;
 use function str_contains;
 use function str_starts_with;
 use function strlen;
@@ -30,6 +36,7 @@ class ServerAuthService
         private ProxmoxCloudinitClient $cloudinitClient,
         private ProxmoxGuestAgentClient $guestAgentClient,
         private ServerOsResolver $osResolver,
+        private GuestAuthorizedKeysService $guestKeys,
     ) {}
 
     /**
@@ -76,16 +83,41 @@ class ServerAuthService
         $this->configClient->setServer($server)->update(['cipassword' => $password]);
     }
 
-    public function getSSHKeys(Server $server): array
+    /**
+     * The keys cloud-init gives the guest, and the account it gives them and the password to.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getSettings(Server $server): ServerSecuritySettingsData
     {
-        $raw = collect($this->configClient->setServer($server)->getConfig())->where('key', '=', 'sshkeys')->first()['value'] ?? '';
+        $cloudinit = $this->configClient->setServer($server)->getConfig()->cloudinit;
 
-        return array_values(array_filter(
-            explode("\n", rawurldecode($raw)),
-            fn (string $key) => trim($key) !== '',
-        ));
+        return new ServerSecuritySettingsData(
+            sshKeys: self::splitKeys($cloudinit->sshKeys),
+            // Without a user set, cloud-init uses the default one of the image's distribution,
+            // which only the guest knows. cloudbase-init always sets Administrator.
+            username: $this->osResolver->isWindows($server) ? WindowsPassword::ACCOUNT : $cloudinit->username,
+        );
     }
 
+    /**
+     * @return list<string>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getSSHKeys(Server $server): array
+    {
+        return self::splitKeys($this->configClient->setServer($server)->getConfig()->cloudinit->sshKeys);
+    }
+
+    /**
+     * Store the keys for cloud-init to give the guest at its next boot, and nothing else.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
     public function setSSHKeys(Server $server, ?string $keys): void
     {
         if (! empty($keys)) {
@@ -93,6 +125,45 @@ class ServerAuthService
         } else {
             $this->configClient->setServer($server)->update(['delete' => 'sshkeys']);
         }
+    }
+
+    /**
+     * Change the keys of a server that is already built.
+     *
+     * Cloud-init only ever adds keys, so a key taken off the list would keep working. The ones
+     * that were removed are taken out of the guest through its agent.
+     *
+     * @return ?bool whether the removed keys are gone from the guest, or null when none was removed
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function changeSSHKeys(Server $server, ?string $keys): ?bool
+    {
+        $kept = array_map(self::keyMaterial(...), self::splitKeys($keys));
+        $removed = array_values(array_diff(
+            array_map(self::keyMaterial(...), $this->getSSHKeys($server)),
+            $kept,
+        ));
+
+        $this->setSSHKeys($server, $keys);
+
+        return $removed === [] ? null : $this->guestKeys->remove($server, $removed);
+    }
+
+    /** @return list<string> */
+    private static function splitKeys(?string $keys): array
+    {
+        return array_values(array_filter(
+            array_map(trim(...), preg_split('/\R/', (string) $keys) ?: []),
+            fn (string $key) => $key !== '',
+        ));
+    }
+
+    /** The base64 part of a key line: the same key can come back with another comment. */
+    private static function keyMaterial(string $line): string
+    {
+        return preg_split('/\s+/', $line)[1] ?? $line;
     }
 
     /**

@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { CheckboxForm, InputForm } from '@/components/ui/Forms'
+import { CheckboxForm } from '@/components/ui/Forms'
 
+import AccountPassword from '../AccountPassword'
 import ProvisionerFields from '../ProvisionerFields'
 import ImagePicker from '../pickers/ImagePicker'
 
@@ -56,12 +57,7 @@ const OperatingSystemStep = () => {
                     </CardHeader>
                     <CardContent className={'flex flex-col gap-4'}>
                         <ImagePicker />
-                        <InputForm
-                            name={'accountPassword'}
-                            label={'Root password'}
-                            type={'password'}
-                            autoComplete={'new-password'}
-                        />
+                        <AccountPassword />
                         <ProvisionerFields />
                     </CardContent>
                 </Card>

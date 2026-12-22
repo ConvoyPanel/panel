@@ -14,8 +14,9 @@ class UpdateNetworkRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nameservers' => ['array', 'present'],
-            'nameservers.*' => ['string', 'ip'],
+            // As many as a pool or a node sets. A resolver reads the first three.
+            'nameservers' => ['array', 'present', 'max:3'],
+            'nameservers.*' => ['required', 'string', 'ip'],
         ];
     }
 }

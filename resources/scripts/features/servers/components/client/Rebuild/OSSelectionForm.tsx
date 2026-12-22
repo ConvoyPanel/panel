@@ -1,3 +1,4 @@
+import AccountPasswordField from '@/features/images/components/AccountPasswordField.tsx'
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
 import BuildField, {
@@ -168,12 +169,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         </Field>
                     )}
 
-                    <InputForm
-                        name={'accountPassword'}
-                        label={'Password'}
-                        type={'password'}
-                        autoComplete={'new-password'}
-                    />
+                    <AccountPasswordField image={selectedImage} />
                     <InputForm
                         name={'accountPasswordConfirmation'}
                         label={'Confirm password'}
