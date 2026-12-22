@@ -193,7 +193,7 @@
 
     /*
      * Dark keeps light mode's structure: the panel sits one step above the
-     * page, a tray is recessed below its cards and a card is raised, and every
+     * page, a tray is recessed below the panel and a card is raised, and every
      * ring is a light alpha. The steps are wider than the Radix slate scale
      * they started from (issue #292), so a card, a badge tint and a tray each
      * read against what they sit on. The switch is blue with a white thumb
@@ -205,8 +205,8 @@
         --placeholder: #9a9ea7;
         --edge: rgba(255, 255, 255, 0.22);
         --hairline: rgba(255, 255, 255, 0.11);
-        --segment: #212227;
-        --tray: #222429;
+        --segment: #17181b;
+        --tray: #1a1b1f;
         --hover: #383b42;
         --panel: #23252a;
         --panel-edge: rgba(255, 255, 255, 0.1);
@@ -236,14 +236,14 @@
         --chart-disk: #2fb889;
         --chart-bandwidth: #e0883c;
 
-        --avatar-purple: #2b1d4a;
-        --avatar-purple-foreground: #c4a8ff;
-        --avatar-green: #13301f;
-        --avatar-green-foreground: #5ad08f;
-        --avatar-teal: #10303a;
-        --avatar-teal-foreground: #6cc6d8;
-        --avatar-pink: #3a1424;
-        --avatar-pink-foreground: #f28cb3;
+        --avatar-purple: #4a3580;
+        --avatar-purple-foreground: #d3bfff;
+        --avatar-green: #1f5539;
+        --avatar-green-foreground: #7ee2ac;
+        --avatar-teal: #1c5361;
+        --avatar-teal-foreground: #8ad8e8;
+        --avatar-pink: #6b2a47;
+        --avatar-pink-foreground: #ffb0cd;
 
         --background: #1b1c20;
         --card: #2c2e34;
