@@ -56,6 +56,17 @@ class ISO extends Model
         return 'uuid';
     }
 
+    /** Where an uploaded ISO is stored: under its own hash, so the same disc twice is one file. */
+    public static function uploadPath(string $sha256): string
+    {
+        return "iso-{$sha256}.iso";
+    }
+
+    public static function isUploadPath(string $path): bool
+    {
+        return preg_match('/^iso-[a-f0-9]{64}\.iso$/D', $path) === 1;
+    }
+
     /** Whether the panel is the one serving this file. */
     public function isHosted(): bool
     {

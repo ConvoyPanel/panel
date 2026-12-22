@@ -1,12 +1,15 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\ISO;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Images\ImageSourceResolver;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage as Filesystem;
 
 beforeEach(function () {
     $this->user = User::factory()->create(['is_root_admin' => true]);
@@ -166,9 +169,7 @@ it('inspects a link through whichever node can answer', function () {
     ]);
 
     $this->actingAs($this->user)
-        ->getJson('/api/admin/isos/query-remote-file?link='.urlencode(
-            'https://example.invalid/virtio-win.iso',
-        ))
+        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/virtio-win.iso'])
         ->assertOk();
 });
 
@@ -176,9 +177,7 @@ it('says so when no node can inspect a link', function () {
     Storage::query()->update(['pve_content' => 'images']);
 
     $this->actingAs($this->user)
-        ->getJson('/api/admin/isos/query-remote-file?link='.urlencode(
-            'https://example.invalid/virtio-win.iso',
-        ))
+        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/virtio-win.iso'])
         ->assertStatus(409);
 });
 
@@ -193,4 +192,93 @@ it('records only the fields an ISO update changed', function () {
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_ISO_UPDATED)->sole()->properties['changed'])
         ->toBe(['name']);
+});
+
+it('reads a link that answers without a size or type', function () {
+    Http::fake(['*/query-url-metadata*' => Http::response(['data' => ['filename' => 'os.iso']])]);
+
+    $this->actingAs($this->user)
+        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso'])
+        ->assertOk()
+        ->assertJsonPath('data.fileName', 'os.iso')
+        ->assertJsonPath('data.size', null);
+});
+
+it('needs isos.manage to have a node fetch a link', function () {
+    Http::preventStrayRequests();
+
+    $this->actingAs(operator([AdminPermission::ISOS_READ]))
+        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso'])
+        ->assertForbidden();
+});
+
+it('refuses a link to a private address', function () {
+    Http::preventStrayRequests();
+    fakeDns(['mirror.internal' => ['10.0.0.5']]);
+    $iso = ISO::factory()->create();
+    $this->actingAs($this->user);
+
+    foreach (['http://127.0.0.1:8006/os.iso', 'http://mirror.internal/os.iso'] as $link) {
+        $this->postJson('/api/admin/isos/query-remote-file', ['link' => $link])
+            ->assertJsonValidationErrorFor('link');
+        $this->postJson('/api/admin/isos', [
+            'name' => 'OS', 'file_name' => 'os.iso', 'url' => $link, 'is_admin_only' => false,
+        ])->assertJsonValidationErrorFor('url');
+        $this->putJson("/api/admin/isos/{$iso->uuid}", ['name' => 'OS', 'url' => $link])
+            ->assertJsonValidationErrorFor('url');
+    }
+});
+
+it('keeps a private URL an ISO already has when it is edited', function () {
+    $iso = ISO::factory()->create(['url' => 'http://10.0.0.5/os.iso']);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/isos/{$iso->uuid}", ['name' => 'Renamed', 'url' => $iso->url])
+        ->assertOk();
+});
+
+it('refuses a file name that is not text', function () {
+    $this->actingAs($this->user)
+        ->postJson('/api/admin/isos', [
+            'name' => 'OS', 'file_name' => ['a.iso'], 'url' => 'https://example.invalid/os.iso', 'is_admin_only' => false,
+        ])
+        ->assertJsonValidationErrorFor('file_name');
+});
+
+describe('uploaded files', function () {
+    beforeEach(function () {
+        $this->disk = Filesystem::fake(app(ImageSourceResolver::class)->diskName());
+        $this->path = ISO::uploadPath(str_repeat('a', 64));
+        $this->disk->put($this->path, 'iso');
+        $this->disk->put('image-1.qcow2', 'image');
+        $this->actingAs($this->user);
+    });
+
+    it('takes only a path the upload answered with', function () {
+        $add = fn (string $path) => $this->postJson('/api/admin/isos', [
+            'name' => 'OS', 'file_name' => 'os.iso', 'path' => $path, 'is_admin_only' => false,
+        ]);
+
+        $add('image-1.qcow2')->assertJsonValidationErrorFor('path');
+        $add('../image-1.qcow2')->assertJsonValidationErrorFor('path');
+        $add(ISO::uploadPath(str_repeat('b', 64)))->assertJsonValidationErrorFor('path');
+        $add($this->path)->assertCreated();
+    });
+
+    it('deletes the file with the last ISO that uses it', function () {
+        [$first, $second] = ISO::factory()->count(2)->create(['url' => null, 'path' => $this->path]);
+
+        $this->deleteJson("/api/admin/isos/{$first->uuid}")->assertNoContent();
+        $this->disk->assertExists($this->path);
+
+        $this->deleteJson("/api/admin/isos/{$second->uuid}")->assertNoContent();
+        $this->disk->assertMissing($this->path);
+    });
+
+    it('leaves a file that is not an uploaded ISO', function () {
+        $iso = ISO::factory()->create(['url' => null, 'path' => 'image-1.qcow2']);
+
+        $this->deleteJson("/api/admin/isos/{$iso->uuid}")->assertNoContent();
+        $this->disk->assertExists('image-1.qcow2');
+    });
 });

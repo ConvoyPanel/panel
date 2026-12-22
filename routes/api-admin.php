@@ -439,7 +439,8 @@ Route::prefix('/address-block-groups')->group(function () {
 | nodes hold a copy is settled when someone mounts it, not when it is added.
 |
 */
-Route::get('/isos/query-remote-file', [Admin\ISOs\ISOController::class, 'queryLink']);
+// A POST, so it takes `isos.manage`: it has a node fetch the link.
+Route::post('/isos/query-remote-file', [Admin\ISOs\ISOController::class, 'queryLink']);
 Route::post('/isos/uploads', [Admin\ISOs\ISOUploadController::class, 'store']);
 Route::resource('/isos', Admin\ISOs\ISOController::class)
     ->only(['index', 'store', 'show', 'update', 'destroy']);

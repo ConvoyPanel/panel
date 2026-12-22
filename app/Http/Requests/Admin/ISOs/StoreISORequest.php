@@ -5,6 +5,9 @@ namespace App\Http\Requests\Admin\ISOs;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ISO;
 use App\Rules\NoBidiControls;
+use App\Rules\PublicUrl;
+use App\Services\ISOs\ISOService;
+use Closure;
 use Illuminate\Validation\Validator;
 
 class StoreISORequest extends BaseApiRequest
@@ -21,8 +24,18 @@ class StoreISORequest extends BaseApiRequest
             // A link the operator hosts, or a file they uploaded. Exactly one:
             // both answer the same question, so accepting both would only leave
             // a question about which one a node was given.
-            'url' => ['nullable', 'url', 'max:2048', 'required_without:path', 'prohibits:path'],
-            'path' => ['nullable', 'string', 'max:191', 'required_without:url', 'prohibits:url'],
+            // A node downloads the link the first time someone mounts the ISO.
+            'url' => ['bail', 'nullable', 'required_without:path', 'prohibits:path', 'string', 'max:2048', 'url:http,https', new PublicUrl],
+            // Only what the upload endpoint answered with. The path is served to nodes and
+            // deleted with the ISO, so it can't be left to name another file on the disk.
+            'path' => [
+                'bail', 'nullable', 'required_without:url', 'prohibits:url', 'string',
+                function (string $attribute, mixed $value, Closure $fail) {
+                    if (! ISO::isUploadPath($value) || ! app(ISOService::class)->hasUpload($value)) {
+                        $fail('Upload the file again. No uploaded ISO has this path.');
+                    }
+                },
+            ],
 
             'sha256' => ['nullable', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
             'size' => 'sometimes|numeric|min:0',
@@ -33,6 +46,10 @@ class StoreISORequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
+                if ($validator->errors()->has('file_name')) {
+                    return;
+                }
+
                 // The file name is what the ISO is called on every node it ever
                 // lands on, so two library entries sharing one would fight over
                 // the same file.

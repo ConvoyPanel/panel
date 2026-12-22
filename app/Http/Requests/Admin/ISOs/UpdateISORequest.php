@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\ISOs;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ISO;
 use App\Rules\NoBidiControls;
+use App\Rules\PublicUrl;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -37,7 +38,16 @@ class UpdateISORequest extends BaseApiRequest
                 Rule::unique('iso_library', 'file_name')->ignore($iso->id),
                 new NoBidiControls,
             ],
-            'url' => [$iso->isHosted() ? 'prohibited' : 'sometimes', 'url', 'max:2048'],
+            'url' => [
+                'bail',
+                $iso->isHosted() ? 'prohibited' : 'sometimes',
+                'string',
+                'max:2048',
+                'url:http,https',
+                // The edit form sends the URL back unchanged, which has to keep working for one
+                // added before links were checked.
+                ...($this->input('url') === $iso->url ? [] : [new PublicUrl]),
+            ],
             'sha256' => ['sometimes', 'nullable', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
         ];
     }

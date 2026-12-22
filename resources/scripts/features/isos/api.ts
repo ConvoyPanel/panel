@@ -130,8 +130,8 @@ export const deleteISO = async (uuid: string): Promise<void> => {
 /** Asks Proxmox what a URL points at, so the form can fill its own blanks. */
 export const queryRemoteFile = async (
     link: string
-): Promise<{ fileName: string; size: number }> => {
-    const data = await apiFetch<any>(queryLinkRoute(), { params: { link } })
+): Promise<{ fileName: string; size: number | null }> => {
+    const data = await apiFetch<any>(queryLinkRoute(), { body: { link } })
 
     return {
         fileName: data.data?.fileName ?? data.fileName,

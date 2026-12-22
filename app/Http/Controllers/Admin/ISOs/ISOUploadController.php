@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\ISOs;
 
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
+use App\Models\ISO;
 use App\Services\Images\ImageInspector;
 use App\Services\Images\ImageSourceResolver;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class ISOUploadController
 
         $upload = $request->file('file');
         $sha256 = $this->inspector->sha256OfFile($upload->getRealPath());
-        $path = "iso-{$sha256}.iso";
+        $path = ISO::uploadPath($sha256);
 
         $disk = Filesystem::disk($this->resolver->diskName());
 

@@ -32,8 +32,18 @@ class ISOService
         return ISO::create($attributes);
     }
 
+    /** Whether an uploaded file is there to be added to the library. */
+    public function hasUpload(string $path): bool
+    {
+        return Filesystem::disk($this->resolver->diskName())->exists($path);
+    }
+
     /**
      * Remove an ISO from the library, and the file if the panel was hosting it.
+     *
+     * The file stays while another ISO uses it, since two uploads of the same disc share one, and
+     * so does anything that isn't an uploaded ISO: `path` used to be free text, and an entry from
+     * then can name an image's disk.
      *
      * Copies already sitting on nodes are deliberately left alone. Deleting
      * them would mean reaching into every node the panel knows about, some of
@@ -43,11 +53,13 @@ class ISOService
      */
     public function delete(ISO $iso): void
     {
-        if ($iso->isHosted()) {
-            Filesystem::disk($this->resolver->diskName())->delete((string) $iso->path);
-        }
+        $path = (string) $iso->path;
 
         $iso->delete();
+
+        if (ISO::isUploadPath($path) && ISO::query()->where('path', $path)->doesntExist()) {
+            Filesystem::disk($this->resolver->diskName())->delete($path);
+        }
     }
 
     /**
