@@ -2,12 +2,11 @@
  * Generates the email theme from the panel's own tokens.
  *
  * `resources/scripts/app.css` is the single source of truth for Nova's palette,
- * but nothing in it can be handed to an email client as-is: the values are
- * OKLCH (unsupported outside WebKit clients), they are referenced through
- * `var()` (Gmail strips custom properties), and several are translucent
- * (`ring-foreground/10`, `bg-muted/50`), which cannot be relied on to composite
- * over a table cell. So the panel's tokens are read, resolved, flattened
- * against their known surface, and written out as literal hex.
+ * but it cannot be handed to an email client as-is: values are referenced
+ * through `var()` (Gmail strips custom properties), and several are translucent
+ * (`--hairline`), which cannot be relied on to composite over a table cell. So
+ * the panel's tokens are read, resolved, flattened against their known surface,
+ * and written out as literal hex.
  *
  * Run via `npm run tokens` in this directory; the output is committed so a
  * plain `maizzle build` never depends on the panel's CSS being present.
@@ -47,7 +46,10 @@ const deref = (vars, value, depth = 0) => {
 
     const ref = value.match(/^var\((--[\w-]+)\)$/)
 
-    return ref ? deref(vars, vars[ref[1]], depth + 1) : value
+    if (!ref) return value
+    if (!vars[ref[1]]) throw new Error(`Missing token ${ref[1]}`)
+
+    return deref(vars, vars[ref[1]], depth + 1)
 }
 
 /**
@@ -84,6 +86,18 @@ const buildTheme = (vars) => {
         return parsed
     }
 
+    // `formatHex` drops alpha without a word, so a token that turns translucent
+    // in app.css has to fail here rather than arrive at full strength.
+    const opaque = (name) => {
+        const colour = get(name)
+
+        if ((colour.alpha ?? 1) < 1) {
+            throw new Error(`${name} is translucent; composite it with over()`)
+        }
+
+        return formatHex(colour)
+    }
+
     const background = get('--background')
     const card = get('--card')
     const foreground = get('--foreground')
@@ -91,30 +105,29 @@ const buildTheme = (vars) => {
 
     return {
         // Straight ports — every one of these is opaque in app.css.
-        '--color-background': formatHex(background),
-        '--color-foreground': formatHex(foreground),
-        '--color-card': formatHex(card),
-        '--color-card-foreground': formatHex(get('--card-foreground')),
-        '--color-muted': formatHex(muted),
-        '--color-muted-foreground': formatHex(get('--muted-foreground')),
-        '--color-primary': formatHex(get('--primary')),
-        '--color-primary-foreground': formatHex(get('--primary-foreground')),
-        '--color-destructive': formatHex(get('--destructive')),
-        '--color-success': formatHex(get('--success')),
+        '--color-background': opaque('--background'),
+        '--color-foreground': opaque('--foreground'),
+        '--color-card': opaque('--card'),
+        '--color-card-foreground': opaque('--card-foreground'),
+        '--color-muted': opaque('--muted'),
+        '--color-muted-foreground': opaque('--muted-foreground'),
+        '--color-primary': opaque('--primary'),
+        '--color-primary-foreground': opaque('--primary-foreground'),
+        '--color-destructive': opaque('--destructive'),
+        '--color-success': opaque('--success'),
 
         // Derived, because the panel expresses these as alpha over a surface
         // and email needs the result rather than the recipe.
         //
-        // `--border` is opaque in light mode but `oklch(1 0 0 / 10%)` in dark,
-        // so it goes through the same compositing path in both — flattening an
-        // already-opaque colour is a no-op.
-        '--color-border': over(get('--border'), background),
+        // `--border` is a translucent hairline in both modes. The emails only
+        // draw it inside the card, so that is what it is composited over.
+        '--color-border': over(get('--border'), card),
 
-        // Card.tsx's `ring-1 ring-foreground/10`. Outlook drops box-shadow, so
-        // this lands as a real 1px border; the colour still has to match.
+        // The line around the card: one tenth foreground. Outlook drops
+        // box-shadow, so this lands as a real 1px border.
         '--color-card-ring': mix(foreground, card, 0.1),
 
-        // CardFooter.tsx's `bg-muted/50`, over the card rather than the page.
+        // The card footer's tint: half `--muted`, over the card.
         '--color-card-footer': mix(muted, card, 0.5),
 
         // The page gutter around a 600px email. The panel has no token for it
@@ -126,8 +139,11 @@ const buildTheme = (vars) => {
 }
 
 const css = readFileSync(APP_CSS, 'utf8')
-const light = buildTheme(readBlock(css, ':root'))
-const dark = buildTheme(readBlock(css, '\\.dark'))
+const root = readBlock(css, ':root')
+const light = buildTheme(root)
+// `.dark` only lists what it changes and inherits the rest, so `--foreground`
+// is `:root`'s `var(--ink)` picking up the dark `--ink`.
+const dark = buildTheme({ ...root, ...readBlock(css, '\\.dark') })
 
 const declarations = (theme, indent) =>
     Object.entries(theme)
@@ -140,7 +156,7 @@ const declarations = (theme, indent) =>
  * In the app, `.dark` swaps the value behind `--card` and every utility follows
  * because the utilities reference the variable at runtime. Maizzle resolves
  * those variables to literal hex at build time — that resolution is the entire
- * reason Nova's OKLCH palette is usable in an inbox at all — so by the time the
+ * reason the panel's palette is usable in an inbox at all — so by the time the
  * email exists there is no variable left to swap. Redefining `--color-card`
  * inside a media query compiles to nothing.
  *
@@ -159,7 +175,7 @@ writeFileSync(
     `/*
  * GENERATED — do not edit. Run \`npm run tokens\` from emails/ to refresh.
  *
- * Source: resources/scripts/app.css (:root and .dark). OKLCH resolved to hex
+ * Source: resources/scripts/app.css (:root and .dark). var() resolved to hex
  * and alpha composited against its surface, because neither survives the trip
  * to an email client. See scripts/build-tokens.mjs for why each derived token
  * exists and why the dark set is a parallel palette rather than an override.
