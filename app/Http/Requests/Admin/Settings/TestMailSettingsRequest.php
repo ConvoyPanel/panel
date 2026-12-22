@@ -9,6 +9,8 @@ use Illuminate\Validation\Rule;
 
 class TestMailSettingsRequest extends BaseApiRequest
 {
+    use RequiresPasswordForNewHost;
+
     public function rules(): array
     {
         return [
@@ -17,8 +19,8 @@ class TestMailSettingsRequest extends BaseApiRequest
             'host' => 'required|string|max:255',
             'port' => 'required|integer|min:1|max:65535',
             'username' => 'nullable|string|max:255',
-            // Omitted means "use the password already stored", so an admin can test a host or
-            // port change without retyping a secret the screen never showed them.
+            // Omitted means "use the password already stored", so an admin can test a port or
+            // sender change without retyping a secret the screen never showed them.
             'password' => 'sometimes|nullable|string|max:1024',
             'encryption' => ['required', Rule::enum(MailEncryption::class)],
             'from_address' => 'required|email|max:255',
@@ -26,5 +28,11 @@ class TestMailSettingsRequest extends BaseApiRequest
             // Defaults to the acting admin's own address in the controller.
             'recipient' => 'sometimes|nullable|email|max:255',
         ];
+    }
+
+    /** @return list<callable> */
+    public function after(): array
+    {
+        return [$this->requirePasswordForNewHost(...)];
     }
 }

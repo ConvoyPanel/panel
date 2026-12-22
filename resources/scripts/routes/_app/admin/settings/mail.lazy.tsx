@@ -131,6 +131,8 @@ const MailSettingsPage = () => {
                 type: 'success',
             })
         } catch (e) {
+            if (handleFormErrors(e, form.setError)) return
+
             toast.add({
                 title: "Couldn't send the test message",
                 description: transportError(e),

@@ -302,6 +302,28 @@ it('tests the submitted settings without saving them', function () {
     expect(app(MailSettings::class)->refresh()->isConfigured())->toBeFalse();
 });
 
+it('does not use the stored password for another host', function () {
+    Mail::fake();
+    $settings = app(MailSettings::class);
+    $settings->host = 'smtp.example.com';
+    $settings->password = 'hunter2';
+    $settings->save();
+
+    $body = [
+        'host' => 'smtp.elsewhere.test', 'port' => 587, 'username' => 'mailer', 'encryption' => 'tls',
+        'from_address' => 'noreply@example.com', 'from_name' => 'Example',
+    ];
+
+    $this->actingAs($this->user);
+    $this->postJson('/api/admin/settings/mail/test', $body)->assertJsonValidationErrorFor('password');
+    $this->putJson('/api/admin/settings/mail', $body)->assertJsonValidationErrorFor('password');
+    expect(app(MailSettings::class)->refresh()->host)->toBe('smtp.example.com');
+
+    $this->putJson('/api/admin/settings/mail', [...$body, 'password' => 'other'])->assertOk();
+    $this->putJson('/api/admin/settings/mail', [...$body, 'host' => 'SMTP.elsewhere.test', 'port' => 465])->assertOk();
+    expect(app(MailSettings::class)->refresh()->password)->toBe('other');
+});
+
 it('is closed to a non-admin', function () {
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/settings/mail')
