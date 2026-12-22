@@ -82,7 +82,7 @@ class AnchorEnrollmentKeyController
     public function update(UpdateAnchorEnrollmentKeyRequest $request, AnchorEnrollmentKey $enrollmentKey)
     {
         if ($enrollmentKey->status() !== EnrollmentKeyStatus::ACTIVE) {
-            throw new BadRequestHttpException('This enrollment key has been used up, revoked or has expired.');
+            throw new BadRequestHttpException(__('This enrollment key has been used up, revoked or has expired.'));
         }
 
         $enrollmentKey->update(['tags' => $request->tags()]);
@@ -128,7 +128,7 @@ class AnchorEnrollmentKeyController
     public function destroy(AnchorEnrollmentKey $enrollmentKey)
     {
         if ($enrollmentKey->status() === EnrollmentKeyStatus::ACTIVE) {
-            throw new BadRequestHttpException('Revoke this enrollment key before deleting it.');
+            throw new BadRequestHttpException(__('Revoke this enrollment key before deleting it.'));
         }
 
         $properties = ['name' => $enrollmentKey->name, 'uses' => $enrollmentKey->uses];

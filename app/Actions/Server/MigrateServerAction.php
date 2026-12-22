@@ -91,19 +91,19 @@ class MigrateServerAction
 
         if ($candidate->disposition === MigrationDisposition::Blocked) {
             throw new MigrationRefusedException(
-                $candidate->blockedReason ?? 'This server can no longer be migrated to that node.',
+                $candidate->blockedReason ?? __('This server can no longer be migrated to that node.'),
             );
         }
 
         if ($candidate->disposition === MigrationDisposition::Reallocate && ! $acknowledged) {
             throw new MigrationRefusedException(
-                'This server would get new IP addresses on that node. Confirm the address change before migrating.',
+                __('This server would get new IP addresses on that node. Confirm the address change before migrating.'),
             );
         }
 
         if ($interface === null && $server->addresses()->exists()) {
             throw new MigrationRefusedException(
-                sprintf('%s no longer has a network interface that can carry this server\'s addresses.', $target->name),
+                __(":target no longer has a network interface that can carry this server's addresses.", ['target' => $target->name]),
             );
         }
 
@@ -129,7 +129,7 @@ class MigrateServerAction
             $this->provisioning->releaseNow($server);
         } catch (Throwable $e) {
             throw new MigrationRefusedException(
-                'This server is still waiting on its provisioner scripts, and their snippet could not be removed: '.$e->getMessage(),
+                __('This server is still waiting on its provisioner scripts, and their snippet could not be removed: :message', ['message' => $e->getMessage()]),
             );
         }
 
@@ -241,11 +241,7 @@ class MigrateServerAction
         $storage = $this->migration->destinationStorage($server, $target);
 
         if ($storage === null) {
-            throw new MigrationRefusedException(sprintf(
-                '%s has no storage named "%s" for the guest\'s disks to be restored onto.',
-                $target->name,
-                $server->storage->name,
-            ));
+            throw new MigrationRefusedException(__(":target has no storage named \":storage\" for the guest's disks to be restored onto.", ['target' => $target->name, 'storage' => $server->storage->name]));
         }
 
         try {
@@ -255,10 +251,7 @@ class MigrateServerAction
 
             $vmid = $keepsVmid ? $server->vmid : $this->creation->generateUniqueVmId($target);
         } catch (NextVMIDRetrievalException|NoUniqueVmidException $exception) {
-            throw new MigrationRefusedException(sprintf(
-                '%s could not give this guest a VMID to land on.',
-                $target->name,
-            ));
+            throw new MigrationRefusedException(__(':target could not give this guest a VMID to land on.', ['target' => $target->name]));
         }
 
         return [$vmid, $storage];

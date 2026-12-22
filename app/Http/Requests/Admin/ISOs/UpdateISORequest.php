@@ -58,7 +58,7 @@ class UpdateISORequest extends BaseApiRequest
                 if ($before !== null && $after !== null && $before !== $after && ! $renamed) {
                     $validator->errors()->add(
                         'file_name',
-                        'A new checksum is a new file. Give it a new file name so nodes fetch it again.',
+                        __('A new checksum is a new file. Give it a new file name so nodes fetch it again.'),
                     );
                 }
             },

@@ -27,7 +27,7 @@ class ResizeServerDiskRequest extends BaseApiRequest
                 // the service (CannotShrinkDiskException). Fails open offline.
                 function (string $attribute, mixed $value, Closure $fail) use ($server, $disk) {
                     if ($disk->isMoving()) {
-                        $fail('Wait for the disk to finish moving before resizing it.');
+                        $fail(__('Wait for the disk to finish moving before resizing it.'));
 
                         return;
                     }

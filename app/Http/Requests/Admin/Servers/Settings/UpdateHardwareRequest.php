@@ -20,7 +20,7 @@ class UpdateHardwareRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'cpu_type.regex' => 'Use a CPU model name, such as host or x86-64-v2-AES.',
+            'cpu_type.regex' => __('Use a CPU model name, such as host or x86-64-v2-AES.'),
         ];
     }
 }

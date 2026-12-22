@@ -22,13 +22,13 @@ class NatNetworkRequest extends NetworkInterfaceRequest
             $range = is_string($value) ? IPFactory::parseRangeString(trim($value)) : null;
 
             if ($range === null || $range->getAddressType() !== Type::T_IPv4 || ! str_contains((string) $value, '/')) {
-                $fail('Enter an IPv4 network in CIDR form, such as 10.10.0.0/24.');
+                $fail(__('Enter an IPv4 network in CIDR form, such as 10.10.0.0/24.'));
 
                 return;
             }
 
             if ($range->getRangeType() !== RangeType::T_PRIVATENETWORK) {
-                $fail('Use a private network: 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.');
+                $fail(__('Use a private network: 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.'));
 
                 return;
             }
@@ -36,7 +36,7 @@ class NatNetworkRequest extends NetworkInterfaceRequest
             $prefix = $range->getNetworkPrefix();
 
             if ($prefix < 16 || $prefix > 29) {
-                $fail('Use a network between /16 and /29.');
+                $fail(__('Use a network between /16 and /29.'));
             }
         }];
 
@@ -46,7 +46,7 @@ class NatNetworkRequest extends NetworkInterfaceRequest
     public function messages(): array
     {
         return [
-            'name.regex' => 'Use lowercase letters and digits, starting with a letter.',
+            'name.regex' => __('Use lowercase letters and digits, starting with a letter.'),
         ];
     }
 

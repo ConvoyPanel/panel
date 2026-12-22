@@ -25,7 +25,7 @@ class WebhookRequest extends BaseApiRequest
                 'distinct',
                 function (string $attribute, mixed $value, Closure $fail) {
                     if (! is_string($value) || ! WebhookEvents::isValidSubscription($value)) {
-                        $fail("{$value} is not an event a webhook can subscribe to.");
+                        $fail(__(':value is not an event a webhook can subscribe to.', ['value' => $value]));
                     }
                 },
             ],

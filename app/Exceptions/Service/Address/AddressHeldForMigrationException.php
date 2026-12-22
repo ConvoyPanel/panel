@@ -14,7 +14,7 @@ class AddressHeldForMigrationException extends ConflictHttpException implements 
 {
     public function __construct()
     {
-        parent::__construct('This address is held for a server that is migrating. It frees itself when the migration finishes.');
+        parent::__construct(__('This address is held for a server that is migrating. It frees itself when the migration finishes.'));
     }
 
     public function errorCode(): string

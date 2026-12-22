@@ -22,6 +22,7 @@ use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
+use App\Support\NameList;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -94,7 +95,7 @@ class ServerMigrationService
                 isRunning: false,
                 localResources: [],
                 candidates: [],
-                emptyReason: 'No other node is registered in Convoy.',
+                emptyReason: __('No other node is registered in Convoy.'),
             );
         }
 
@@ -153,10 +154,7 @@ class ServerMigrationService
         $transport ??= $member ? MigrationTransport::Cluster : MigrationTransport::Anchor;
 
         if ($transport === MigrationTransport::Cluster && ! $member) {
-            return $this->blocked($server, $target, $transport, sprintf(
-                '%s isn\'t in this server\'s cluster, so Proxmox can\'t migrate the guest there.',
-                $target->name,
-            ));
+            return $this->blocked($server, $target, $transport, __(":target isn't in this server's cluster, so Proxmox can't migrate the guest there.", ['target' => $target->name]));
         }
 
         return $this->verdict($server, $target, $preconditions, $transport);
@@ -301,14 +299,11 @@ class ServerMigrationService
         // archive restored elsewhere would reference a device that is not
         // there.
         if (! $target->is_accepting_servers) {
-            return $blocked("This node isn't taking new servers.");
+            return $blocked(__("This node isn't taking new servers."));
         }
 
         if ($preconditions->localResources !== []) {
-            return $blocked(sprintf(
-                'Proxmox will not migrate this guest anywhere while %s is passed through to it.',
-                implode(', ', $preconditions->localResources),
-            ));
+            return $blocked(__('Proxmox will not migrate this guest anywhere while :local_resources is passed through to it.', ['local_resources' => implode(', ', $preconditions->localResources)]));
         }
 
         if ($anchor) {
@@ -326,11 +321,11 @@ class ServerMigrationService
             $blocker = $preconditions->blockerFor($target->name);
 
             if ($blocker !== null) {
-                return $blocked($blocker->summary() ?? 'Proxmox will not accept this node as a destination.');
+                return $blocked($blocker->summary() ?? __('Proxmox will not accept this node as a destination.'));
             }
 
             if ($preconditions->allowedNodes !== [] && ! in_array($target->name, $preconditions->allowedNodes, true)) {
-                return $blocked('Proxmox will not accept this node as a destination.');
+                return $blocked(__('Proxmox will not accept this node as a destination.'));
             }
         }
 
@@ -343,7 +338,7 @@ class ServerMigrationService
             // is outside Convoy's model, so leave it alone.
             return $held->isEmpty()
                 ? $this->preserve($server, $target, null, $preconditions, $transport)
-                : $blocked('This server holds addresses but is not attached to a network interface. Attach it to one before migrating.');
+                : $blocked(__('This server holds addresses but is not attached to a network interface. Attach it to one before migrating.'));
         }
 
         if ($bridge !== null) {
@@ -353,11 +348,13 @@ class ServerMigrationService
                 return $this->preserve($server, $target, $bridge, $preconditions, $transport);
             }
 
-            return $blocked(sprintf(
-                '"%s" on %s is not attached to %s. Attach the pool to that bridge, or rename the bridge if it fronts a different network.',
-                $sourceBridge,
-                $target->name,
-                $stranded->map(fn (AddressBlockGroup $group) => '"'.$group->name.'"')->join(', ', ' and '),
+            return $blocked(__(
+                '":bridge" on :target is not attached to :pools. Attach the pool to that bridge, or rename the bridge if it fronts a different network.',
+                [
+                    'bridge' => $sourceBridge,
+                    'target' => $target->name,
+                    'pools' => NameList::join($stranded->map(fn (AddressBlockGroup $group) => '"'.$group->name.'"')),
+                ],
             ));
         }
 
@@ -365,21 +362,13 @@ class ServerMigrationService
         // config offline and then fail to start the guest, so the NIC has to be
         // rewritten, which means the addresses cannot follow either.
         if ($held->isEmpty()) {
-            return $blocked(sprintf(
-                '%s has no bridge named "%s", and Convoy knows of no other bridge there to move this server onto.',
-                $target->name,
-                $sourceBridge,
-            ));
+            return $blocked(__(':target has no bridge named ":source_bridge", and Convoy knows of no other bridge there to move this server onto.', ['target' => $target->name, 'source_bridge' => $sourceBridge]));
         }
 
         $replacement = $this->reallocationInterface($server, $target, $held);
 
         if ($replacement === null) {
-            return $blocked(sprintf(
-                '%s has no bridge named "%s", and no bridge there has enough free addresses to replace this server\'s.',
-                $target->name,
-                $sourceBridge,
-            ));
+            return $blocked(__(":target has no bridge named \":source_bridge\", and no bridge there has enough free addresses to replace this server's.", ['target' => $target->name, 'source_bridge' => $sourceBridge]));
         }
 
         return new MigrationCandidateData(
@@ -452,30 +441,26 @@ class ServerMigrationService
 
         foreach ([$source, $target] as $node) {
             if (! $node->hasAnchor()) {
-                return sprintf("Anchor isn't installed on %s. Both nodes need it to copy the guest across.", $node->name);
+                return __("Anchor isn't installed on :node. Both nodes need it to copy the guest across.", ['node' => $node->name]);
             }
         }
 
         if (! $this->advertises($source, AnchorMigrationProtocol::EXPORT_CAPABILITY)) {
-            return sprintf('Anchor on %s is too old to export a guest for migration. Upgrade it first.', $source->name);
+            return __('Anchor on :source is too old to export a guest for migration. Upgrade it first.', ['source' => $source->name]);
         }
 
         if (! $this->advertises($target, AnchorMigrationProtocol::INSTALL_CAPABILITY)) {
-            return sprintf('Anchor on %s is too old to install a migrated guest. Upgrade it first.', $target->name);
+            return __('Anchor on :target is too old to install a migrated guest. Upgrade it first.', ['target' => $target->name]);
         }
 
         if ($source->agentTrustedCa() !== null
             && $this->advertises($source, AnchorProtocol::TLS_CAPABILITY)
             && ! $this->advertises($target, AnchorMigrationProtocol::INSTALL_CA_CAPABILITY)) {
-            return sprintf('Anchor on %s is too old to download from %s. Upgrade it first.', $target->name, $source->name);
+            return __('Anchor on :target is too old to download from :source. Upgrade it first.', ['target' => $target->name, 'source' => $source->name]);
         }
 
         if ($this->destinationStorage($server, $target) === null) {
-            return sprintf(
-                '%s has no storage named "%s" for the guest\'s disks to be restored onto.',
-                $target->name,
-                $server->storage->name,
-            );
+            return __(":target has no storage named \":storage\" for the guest's disks to be restored onto.", ['target' => $target->name, 'storage' => $server->storage->name]);
         }
 
         return null;

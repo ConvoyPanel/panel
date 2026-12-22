@@ -50,7 +50,7 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
                     }
 
                     if (! filled($this->input("providers.{$provider}.client_id"))) {
-                        $validator->errors()->add("providers.{$provider}.client_id", 'Enter the client ID to turn this provider on.');
+                        $validator->errors()->add("providers.{$provider}.client_id", __('Enter the client ID to turn this provider on.'));
                     }
 
                     $secret = $this->has("providers.{$provider}.client_secret")
@@ -58,7 +58,7 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
                         : $settings->{"{$provider}_client_secret"};
 
                     if (! filled($secret)) {
-                        $validator->errors()->add("providers.{$provider}.client_secret", 'Enter the client secret to turn this provider on.');
+                        $validator->errors()->add("providers.{$provider}.client_secret", __('Enter the client secret to turn this provider on.'));
                     }
                 }
 
@@ -66,7 +66,7 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
                 $pinned = collect($endpoints)->every(fn (string $field) => filled($this->input($field)));
 
                 if ($this->boolean('providers.oidc.enabled') && ! filled($this->input('oidc_base_url')) && ! $pinned) {
-                    $validator->errors()->add('oidc_base_url', 'Enter the issuer URL, or all three endpoints.');
+                    $validator->errors()->add('oidc_base_url', __('Enter the issuer URL, or all three endpoints.'));
                 }
             },
         ];

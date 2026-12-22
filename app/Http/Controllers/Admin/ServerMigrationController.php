@@ -105,7 +105,7 @@ class ServerMigrationController
     {
         if ($server->lifecycle->isBusy()) {
             throw new ConflictHttpException(
-                'This server is busy. Wait for the operation in progress to finish before migrating it.',
+                __('This server is busy. Wait for the operation in progress to finish before migrating it.'),
             );
         }
 
@@ -114,7 +114,7 @@ class ServerMigrationController
         }
 
         if ($server->disks()->whereNotNull('moving_to_storage_id')->exists()) {
-            throw new ConflictHttpException('A disk on this server is being moved. Wait for it to finish before migrating.');
+            throw new ConflictHttpException(__('A disk on this server is being moved. Wait for it to finish before migrating.'));
         }
     }
 }

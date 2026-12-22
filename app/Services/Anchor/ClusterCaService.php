@@ -108,7 +108,7 @@ class ClusterCaService
     public function approve(Node $node): void
     {
         if ($node->pending_tls_ca === null) {
-            throw new ConflictHttpException('This node has no new certificate authority waiting.');
+            throw new ConflictHttpException(__('This node has no new certificate authority waiting.'));
         }
 
         $properties = [

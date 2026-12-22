@@ -37,11 +37,11 @@ class NetworkInterfaceRequest extends BaseApiRequest
                 // A NAT network's name is its SDN vnet's, and the vnet is never VLAN-aware.
                 if ($isManagedNat) {
                     if ($this->has('name') && $this->input('name') !== $networkInterface->name) {
-                        $validator->errors()->add('name', 'A NAT network can’t be renamed.');
+                        $validator->errors()->add('name', __('A NAT network can’t be renamed.'));
                     }
 
                     if ($this->boolean('is_vlan_aware')) {
-                        $validator->errors()->add('is_vlan_aware', 'A NAT network can’t be VLAN-aware.');
+                        $validator->errors()->add('is_vlan_aware', __('A NAT network can’t be VLAN-aware.'));
                     }
                 }
 
@@ -52,8 +52,8 @@ class NetworkInterfaceRequest extends BaseApiRequest
                 if (! $isManagedNat && $bridge !== null && $this->has('is_vlan_aware')
                     && $this->boolean('is_vlan_aware') !== $bridge->isVlanAware) {
                     $validator->errors()->add('is_vlan_aware', $bridge->isVlanAware
-                        ? "{$name} is VLAN-aware in Proxmox. Turn off VLAN aware for it in Proxmox, then try again."
-                        : "{$name} isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then try again.");
+                        ? __(':name is VLAN-aware in Proxmox. Turn off VLAN aware for it in Proxmox, then try again.', ['name' => $name])
+                        : __(':name isn’t VLAN-aware in Proxmox. Turn on VLAN aware for it in Proxmox, then try again.', ['name' => $name]));
                 }
 
                 if ($this->filled('vlan_tag') && ! $validator->errors()->has('is_vlan_aware')) {
@@ -62,12 +62,12 @@ class NetworkInterfaceRequest extends BaseApiRequest
 
                     if (! $isVlanAware) {
                         $validator->errors()->add('vlan_tag', $bridge !== null
-                            ? "{$name} isn’t VLAN-aware in Proxmox, so it can’t have a default VLAN tag."
-                            : 'The network interface must be marked VLAN-aware before assigning a VLAN tag.');
+                            ? __(':name isn’t VLAN-aware in Proxmox, so it can’t have a default VLAN tag.', ['name' => $name])
+                            : __('The network interface must be marked VLAN-aware before assigning a VLAN tag.'));
                     } elseif ($allowed !== null && ! VlanTagSet::parse($allowed)->contains($this->integer('vlan_tag'))) {
                         $validator->errors()->add(
                             'vlan_tag',
-                            "{$name} only allows VLAN tags ".VlanTagSet::parse($allowed)->describe().' in Proxmox.',
+                            __(':name only allows VLAN tags :tags in Proxmox.', ['name' => $name, 'tags' => VlanTagSet::parse($allowed)->describe()]),
                         );
                     }
                 }
@@ -78,10 +78,11 @@ class NetworkInterfaceRequest extends BaseApiRequest
                 if ($this->filled('port_forward_start') && $this->filled('port_forward_end') && $start <= $end) {
                     foreach (NetworkInterface::RESERVED_PORTS as [$from, $to]) {
                         if ($start <= $to && $end >= $from) {
-                            $ports = $from === $to ? "port {$from}" : "ports {$from}–{$to}";
                             $validator->errors()->add(
                                 'port_forward_start',
-                                "The range includes {$ports}, which the node uses itself.",
+                                $from === $to
+                                    ? __('The range includes port :port, which the node uses itself.', ['port' => $from])
+                                    : __('The range includes ports :from–:to, which the node uses itself.', ['from' => $from, 'to' => $to]),
                             );
 
                             break;

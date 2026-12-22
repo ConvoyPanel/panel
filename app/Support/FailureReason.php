@@ -72,7 +72,7 @@ final class FailureReason
     public static function sentence(FailureCause $cause, string $step): string
     {
         if ($step === 'restore-backup' && ! $cause->stopsRestoreBeforeDisks()) {
-            return $cause->summary()." The server's disks may have been changed.";
+            return __(":summary The server's disks may have been changed.", ['summary' => $cause->summary()]);
         }
 
         return $cause->summary();

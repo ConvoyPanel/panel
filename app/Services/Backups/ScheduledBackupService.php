@@ -48,7 +48,7 @@ class ScheduledBackupService
                 $scheduledFor,
                 $storage->id,
                 BackupErrorCode::LIMIT_REACHED,
-                sprintf('The server already holds its limit of %d backups.', $server->backup_count_limit),
+                __('The server already holds its limit of :backup_count_limit backups.', ['backup_count_limit' => $server->backup_count_limit]),
             );
         }
 

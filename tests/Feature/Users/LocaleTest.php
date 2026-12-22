@@ -10,7 +10,7 @@ beforeEach(function () {
     Route::middleware('web')->get('/api/__locale', fn () => app()->getLocale());
     Route::middleware('api')->get('/api/__api-locale', fn () => app()->getLocale());
 
-    config(['app.debug' => true, 'app.locale' => 'en']);
+    config(['app.debug' => true, 'app.default_locale' => 'en']);
 });
 
 it('serves a guest the first browser language the panel has', function () {
@@ -23,7 +23,7 @@ it('matches the browser language exactly before trying its base language', funct
 });
 
 it('falls back to English when APP_LOCALE is a language that does not ship', function () {
-    config(['app.locale' => 'de']);
+    config(['app.default_locale' => 'de']);
 
     $this->get('/api/__locale', ['Accept-Language' => 'fr'])->assertContent('en');
 });
@@ -67,7 +67,7 @@ it('saves the language an account picks', function () {
         ->assertOk()
         ->assertJsonPath('data.locale', null);
 
-    expect($user->fresh()->preferredLocale())->toBeNull();
+    expect($user->fresh()->preferredLocale())->toBe('en');
 });
 
 it('refuses a language the panel does not offer', function (string $locale, bool $debug) {

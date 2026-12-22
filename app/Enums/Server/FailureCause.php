@@ -66,14 +66,14 @@ enum FailureCause: string
     public function summary(): string
     {
         return match ($this) {
-            self::GuestMissing => "The server's virtual machine wasn't found on its node.",
-            self::VolumeMissing => 'A disk, file or storage the server needs is missing on its node.',
-            self::StorageFull => "The node's storage is full.",
-            self::GuestLocked => 'The server was busy with another task on its node, such as a backup.',
-            self::IdentityMismatch => 'The backup was taken from a different virtual machine.',
-            self::NodeUnreachable => "Convoy couldn't reach the server's node.",
-            self::Timeout => "The node didn't finish in time.",
-            self::Other => 'The node reported an error.',
+            self::GuestMissing => __("The server's virtual machine wasn't found on its node."),
+            self::VolumeMissing => __('A disk, file or storage the server needs is missing on its node.'),
+            self::StorageFull => __("The node's storage is full."),
+            self::GuestLocked => __('The server was busy with another task on its node, such as a backup.'),
+            self::IdentityMismatch => __('The backup was taken from a different virtual machine.'),
+            self::NodeUnreachable => __("Convoy couldn't reach the server's node."),
+            self::Timeout => __("The node didn't finish in time."),
+            self::Other => __('The node reported an error.'),
         };
     }
 }

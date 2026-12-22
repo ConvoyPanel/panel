@@ -26,7 +26,7 @@ class AddressBlockGroupPolicy
     public function detachNode(User|SystemActor $user, AddressBlockGroup $addressBlockGroup): Response
     {
         if (! $user instanceof SystemActor && ! $user->hasAdminPermission(AdminPermission::ADDRESS_BLOCK_GROUPS_MANAGE)) {
-            return $this->deny('Your role cannot change address block groups.');
+            return $this->deny(__('Your role cannot change address block groups.'));
         }
 
         $nodeId = request()->route('node');
@@ -64,7 +64,7 @@ class AddressBlockGroupPolicy
             ->exists();
 
         if ($hasUsedIps) {
-            return $this->deny('Cannot detach node because some servers on this node are using IP addresses from this block group.');
+            return $this->deny(__('Cannot detach node because some servers on this node are using IP addresses from this block group.'));
         }
 
         return $this->allow();
@@ -79,7 +79,7 @@ class AddressBlockGroupPolicy
             ->exists();
 
         if ($isInUse) {
-            return $this->deny('This address block group cannot be deleted because it contains IP addresses currently assigned to servers.');
+            return $this->deny(__('This address block group cannot be deleted because it contains IP addresses currently assigned to servers.'));
         }
 
         return $this->allow();

@@ -14,7 +14,7 @@ class OAuthAccountLinkRequiredException extends AccessDeniedHttpException implem
 {
     public function __construct(public readonly User $user)
     {
-        parent::__construct('This email already has a Convoy account. Sign in to link it.');
+        parent::__construct(__('This email already has a Convoy account. Sign in to link it.'));
     }
 
     public function errorCode(): string

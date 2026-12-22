@@ -43,7 +43,7 @@ enum MailEncryption: string
         return match ($this) {
             self::TLS => 'STARTTLS',
             self::SSL => 'Implicit TLS',
-            self::NONE => 'None',
+            self::NONE => __('None'),
         };
     }
 

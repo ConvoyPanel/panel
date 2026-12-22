@@ -19,7 +19,7 @@ class OwnerIsNotSuspended implements ValidationRule
         }
 
         if (User::query()->whereKey($value)->whereNotNull('suspended_at')->exists()) {
-            $fail('This account is suspended.');
+            $fail(__('This account is suspended.'));
         }
     }
 }

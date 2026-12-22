@@ -23,7 +23,7 @@ class UpdateAddressRequest extends BaseApiRequest
                 'max:191',
                 function (string $attribute, mixed $value, \Closure $fail) {
                     if (filled($value) && $this->parameter('address', Address::class)->state !== AddressState::Reserved) {
-                        $fail('Only a reserved address can carry a note.');
+                        $fail(__('Only a reserved address can carry a note.'));
                     }
                 },
             ],
@@ -40,7 +40,7 @@ class UpdateAddressRequest extends BaseApiRequest
                     // A reserved address is fully locked — it must be unreserved before it can be
                     // assigned to a server.
                     if ($address->state === AddressState::Reserved) {
-                        $fail('This address is reserved. Unreserve it before assigning it to a server.');
+                        $fail(__('This address is reserved. Unreserve it before assigning it to a server.'));
 
                         return;
                     }
@@ -52,7 +52,7 @@ class UpdateAddressRequest extends BaseApiRequest
                     }
 
                     if (! $reachability->isReachable($address, $server->node)) {
-                        $fail("This address cannot be assigned to the server because the server's node does not have a network interface assigned to the address block group.");
+                        $fail(__("This address cannot be assigned to the server because the server's node does not have a network interface assigned to the address block group."));
                     }
                 },
             ],

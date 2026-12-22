@@ -78,7 +78,7 @@ class PortForwardService
 
             if ($limit !== null && $server->portForwards()->count() >= $limit) {
                 throw ValidationException::withMessages([
-                    'public_port' => "This server can have {$limit} port forwards.",
+                    'public_port' => __('This server can have :limit port forwards.', ['limit' => $limit]),
                 ]);
             }
 
@@ -160,9 +160,9 @@ class PortForwardService
         if ($reason !== null) {
             throw ValidationException::withMessages([
                 'public_port' => match ($reason) {
-                    PortForwardUnavailableReason::NOT_ENABLED => 'Port forwarding isn’t available for this server.',
-                    PortForwardUnavailableReason::NO_AGENT => 'Port forwarding isn’t available on this server’s node.',
-                    PortForwardUnavailableReason::NO_ADDRESS => 'This server has no IPv4 address to forward to.',
+                    PortForwardUnavailableReason::NOT_ENABLED => __('Port forwarding isn’t available for this server.'),
+                    PortForwardUnavailableReason::NO_AGENT => __('Port forwarding isn’t available on this server’s node.'),
+                    PortForwardUnavailableReason::NO_ADDRESS => __('This server has no IPv4 address to forward to.'),
                 },
             ]);
         }
@@ -177,13 +177,13 @@ class PortForwardService
 
         if ($port < $interface->port_forward_start || $port > $interface->port_forward_end) {
             throw ValidationException::withMessages([
-                'public_port' => "Pick a port from {$interface->port_forward_start} to {$interface->port_forward_end}.",
+                'public_port' => __('Pick a port from :first to :last.', ['first' => $interface->port_forward_start, 'last' => $interface->port_forward_end]),
             ]);
         }
 
         if (in_array($port, $this->takenPorts($server, $protocol, $ignore), true)) {
             throw ValidationException::withMessages([
-                'public_port' => "Port {$port} is already forwarded on this node.",
+                'public_port' => __('Port :port is already forwarded on this node.', ['port' => $port]),
             ]);
         }
     }
@@ -203,7 +203,7 @@ class PortForwardService
         }
 
         throw ValidationException::withMessages([
-            'public_port' => 'Every port in this node’s range is taken.',
+            'public_port' => __('Every port in this node’s range is taken.'),
         ]);
     }
 

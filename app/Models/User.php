@@ -270,12 +270,11 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
      * the panel is what serves it, so the address is derived at read time.
      */
     /**
-     * The language mail and notifications go out in. Null leaves it to the panel default, which
-     * is what the queue worker sending them runs in.
+     * The language mail and notifications go out in: the one they picked, else the panel default.
      */
-    public function preferredLocale(): ?string
+    public function preferredLocale(): string
     {
-        return $this->locale === null ? null : Locales::toLaravel($this->locale);
+        return Locales::toLaravel($this->locale ?? Locales::default());
     }
 
     public function avatarUrl(): ?string

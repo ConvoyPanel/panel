@@ -62,11 +62,11 @@ class ProvisioningService
         $provisioners = $image->provisioners;
 
         if (! $node->canWriteSnippets()) {
-            throw new ProvisioningException("Anchor on {$node->name} cannot write provisioner snippets. Update it, then rebuild the server.");
+            throw new ProvisioningException(__('Anchor on :node cannot write provisioner snippets. Update it, then rebuild the server.', ['node' => $node->name]));
         }
 
         $storage = $node->snippetStorage()
-            ?? throw new ProvisioningException("{$node->name} has no storage with the Snippets content type.");
+            ?? throw new ProvisioningException(__(':node has no storage with the Snippets content type.', ['node' => $node->name]));
 
         $token = Str::random(64);
 
@@ -95,7 +95,7 @@ class ProvisioningService
         );
 
         if (strlen($contents) > AnchorSnippetProtocol::MAX_BYTES) {
-            throw new ProvisioningException('The provisioner scripts on this image are too large to send to the node together.');
+            throw new ProvisioningException(__('The provisioner scripts on this image are too large to send to the node together.'));
         }
 
         $this->snippets->write($node, $run->storage, $run->snippet, $contents);

@@ -44,7 +44,7 @@ class DetachNodeRequest extends BaseApiRequest
             function (Validator $validator) {
                 /** @var AddressBlockGroup $pool */
                 $pool = $this->route('address_block_group');
-                $refusal = $pool->natPoolRefusal('Delete the NAT network to remove it.');
+                $refusal = $pool->natPoolRefusal(__('Delete the NAT network to remove it.'));
 
                 if ($refusal !== null) {
                     $validator->errors()->add('node', $refusal);

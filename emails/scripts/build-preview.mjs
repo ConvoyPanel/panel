@@ -54,7 +54,7 @@ const logo = name =>
         'base64'
     )
 
-const SHARED = { logo: logo('logo'), logoDark: logo('logo-dark') }
+const SHARED = { lang: 'en', logo: logo('logo'), logoDark: logo('logo-dark') }
 
 const EMAILS = [
     {
@@ -102,7 +102,7 @@ const EMAILS = [
         height: 560,
         data: {
             name: 'Eric',
-            serverName: 'web-01',
+            server: 'web-01',
             hostname: 'web-01.example.com',
             ipv4: '203.0.113.10',
             ipv6: '2001:db8::10',
@@ -123,7 +123,7 @@ const EMAILS = [
 ]
 
 /**
- * Render a Blade view against the sample data. Only the two constructs these
+ * Render a Blade view against the sample data. Only the three constructs these
  * templates actually use are supported, deliberately: anything more would be a
  * second Blade engine to keep honest.
  */
@@ -131,6 +131,13 @@ const renderBlade = (source, data) =>
     source
         .replace(/@if \(\$(\w+)\)([\s\S]*?)@endif/g, (_, name, body) =>
             data[name] ? body : ''
+        )
+        .replace(
+            /\{\{ __\('((?:[^'\\]|\\.)*)'(?:, compact\([^)]*\))?\) \}\}/g,
+            (_, text) =>
+                text
+                    .replace(/\\(.)/g, '$1')
+                    .replace(/:(\w+)/g, (match, name) => data[name] ?? match)
         )
         .replace(/\{\{\s*\$(\w+)\s*\}\}/g, (match, name) =>
             name in data ? data[name] : match

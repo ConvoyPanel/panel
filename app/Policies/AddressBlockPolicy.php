@@ -19,7 +19,7 @@ class AddressBlockPolicy
             ->exists();
 
         if ($isInUse) {
-            return $this->deny('This address block cannot be deleted because it contains IP addresses currently assigned to servers.');
+            return $this->deny(__('This address block cannot be deleted because it contains IP addresses currently assigned to servers.'));
         }
 
         return $this->allow();

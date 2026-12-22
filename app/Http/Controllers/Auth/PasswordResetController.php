@@ -34,7 +34,7 @@ class PasswordResetController
         $this->ensureAvailable();
 
         if (! $this->resets->isValid((string) $request->query('email', ''), $token)) {
-            throw new NotFoundHttpException('This reset link is no longer valid.');
+            throw new NotFoundHttpException(__('This reset link is no longer valid.'));
         }
 
         return response()->noContent();
@@ -53,7 +53,7 @@ class PasswordResetController
 
         // Unknown address, wrong token and expired token are one answer, as with an invite.
         if ($user === null) {
-            throw new NotFoundHttpException('This reset link is no longer valid.');
+            throw new NotFoundHttpException(__('This reset link is no longer valid.'));
         }
 
         // The same tripwire as a change made from the account screen. If the reset was not

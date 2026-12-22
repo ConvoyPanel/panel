@@ -77,11 +77,11 @@ class FirewallPolicyRequest extends BaseApiRequest
                     }
 
                     if (filled($rule['macro'] ?? null) && (filled($rule['protocol'] ?? null) || filled($rule['destination_port'] ?? null))) {
-                        $validator->errors()->add("rules.{$index}.macro", 'A macro already sets the protocol and port.');
+                        $validator->errors()->add("rules.{$index}.macro", __('A macro already sets the protocol and port.'));
                     }
 
                     if (filled($rule['icmp_type'] ?? null) && ! in_array(strtolower((string) ($rule['protocol'] ?? '')), self::ICMP_PROTOCOLS, true)) {
-                        $validator->errors()->add("rules.{$index}.icmp_type", 'An ICMP type needs the ICMP protocol.');
+                        $validator->errors()->add("rules.{$index}.icmp_type", __('An ICMP type needs the ICMP protocol.'));
                     }
                 }
             },

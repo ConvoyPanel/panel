@@ -32,13 +32,13 @@ class AdminRoleFormRequest extends BaseApiRequest
         $actor = $this->actor();
 
         if (! $actor instanceof SystemActor && ! $actor->is_root_admin) {
-            throw new AccessDeniedHttpException('Only a full administrator can author roles.');
+            throw new AccessDeniedHttpException(__('Only a full administrator can author roles.'));
         }
 
         $token = $actor->currentAccessToken();
 
         if ($token instanceof PersonalAccessToken && ! in_array('*', $token->abilities ?? [], true)) {
-            throw new AccessDeniedHttpException('Only a token with full access can author roles.');
+            throw new AccessDeniedHttpException(__('Only a token with full access can author roles.'));
         }
 
         // Adding a permission to a role people hold widens all of their access at once, so it
@@ -46,7 +46,7 @@ class AdminRoleFormRequest extends BaseApiRequest
         // role nobody holds yet stays ungated: the assignment is where that role gets gated.
         if ($this->widensHeldRole() && ! IdentityConfirmation::satisfiedBy($this)) {
             throw new AccessDeniedHttpException(
-                'Your identity must be confirmed to add permissions to a role in use.',
+                __('Your identity must be confirmed to add permissions to a role in use.'),
             );
         }
 
@@ -96,7 +96,7 @@ class AdminRoleFormRequest extends BaseApiRequest
                     && ! $this->keepsPermissionsOf($role)) {
                     $validator->errors()->add(
                         'permissions',
-                        'A built-in role\'s permissions cannot be changed. Duplicate it instead.',
+                        __("A built-in role's permissions cannot be changed. Duplicate it instead."),
                     );
                 }
             },

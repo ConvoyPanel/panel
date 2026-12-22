@@ -21,7 +21,7 @@ class OwnerIsNotAGuest implements ValidationRule
         // `where` on the enum rather than reading the column back: the model casts `type`, so
         // a `value('type')` comparison against the string silently never matches.
         if (User::query()->whereKey($value)->where('type', '=', UserType::GUEST)->exists()) {
-            $fail('A guest account cannot own a server.');
+            $fail(__('A guest account cannot own a server.'));
         }
     }
 }

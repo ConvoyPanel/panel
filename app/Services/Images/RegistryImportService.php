@@ -151,7 +151,7 @@ class RegistryImportService
             ->first(fn (RegistryTemplateData $template) => $template->slug === $slug);
 
         return $template ?? throw new NotFoundHttpException(
-            "The catalogue has no template called `{$slug}`.",
+            __('The catalogue has no template called `:slug`.', ['slug' => $slug]),
         );
     }
 
@@ -240,12 +240,7 @@ class RegistryImportService
             ->first();
 
         if ($sameName && filled($sameName->registry_slug)) {
-            throw new ConflictHttpException(sprintf(
-                '`%s` in %s was already imported from `%s`. Rename one of them first.',
-                $template->display,
-                $group->name,
-                $sameName->registry_slug,
-            ));
+            throw new ConflictHttpException(__('`:display` in :group was already imported from `:registry_slug`. Rename one of them first.', ['display' => $template->display, 'group' => $group->name, 'registry_slug' => $sameName->registry_slug]));
         }
 
         if ($sameName) {

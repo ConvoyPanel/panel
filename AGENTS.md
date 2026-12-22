@@ -92,10 +92,25 @@ if the committed catalogs are out of date. Every screen is wrapped, so new text 
 - Keep a sentence whole: `` t`${type} fingerprint` ``, never a translated word glued to English.
 - Zod messages in exported schemas: the function form, ``{ error: () => t`…` }``.
 - Text from the server (validation errors, `message`, `detail`) is translated by Laravel, not
-  wrapped here. Admin-entered names aren't translated.
+  wrapped here (see below). Admin-entered names aren't translated.
 
 Check a screen in the pseudo-locale (`en-XA`, offered on the profile page in debug mode): text
 that isn't accented skipped translation.
+
+## Backend translation
+
+Text a person reads goes through `__()`, or `trans_choice()` for a count, with the English as the
+key: `__('No storage on :node accepts ISOs.', ['node' => $node->name])`. Run
+`php artisan lang:extract` after changing one; it writes `lang/en.json`, and CI fails if the
+committed file is out of date.
+
+- Pass one plain string. No interpolation, `sprintf` or joining: the extractor refuses it.
+- Leave these in English: logs, commands, what Anchor and the provisioner scripts read, and
+  messages the code matches by their wording (`ConnectionErrorCode`, `FailureCause`). Queued jobs
+  and commands run in English, so what they store reads the same for everyone.
+- Never branch on a message's text in the SPA. Check the field or the `code`.
+- Email copy is in `emails/templates` as `t('…')`, which builds to `__()`. Rebuild with
+  `npm run build` in `emails/`.
 
 ## Frontend data layer
 

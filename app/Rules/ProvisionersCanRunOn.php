@@ -42,13 +42,13 @@ class ProvisionersCanRunOn implements DataAwareRule, ValidationRule
         }
 
         if (! $node->canWriteSnippets()) {
-            $fail("This image runs provisioner scripts, and Anchor on {$node->name} cannot write them. Update Anchor on the node.");
+            $fail(__('This image runs provisioner scripts, and Anchor on :node cannot write them. Update Anchor on the node.', ['node' => $node->name]));
 
             return;
         }
 
         if ($node->snippetStorage() === null) {
-            $fail("This image runs provisioner scripts, and no storage on {$node->name} holds snippets. Add `Snippets` to a storage's content types in Proxmox.");
+            $fail(__("This image runs provisioner scripts, and no storage on :node holds snippets. Add `Snippets` to a storage's content types in Proxmox.", ['node' => $node->name]));
         }
     }
 }

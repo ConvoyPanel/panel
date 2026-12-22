@@ -184,7 +184,7 @@ class AddressBlockGroupController
     {
         Gate::authorize('delete', $addressBlockGroup);
 
-        $addressBlockGroup->refuseIfNatPool('address_block_group', 'Delete the NAT network to remove it.');
+        $addressBlockGroup->refuseIfNatPool('address_block_group', __('Delete the NAT network to remove it.'));
 
         $name = $addressBlockGroup->name;
 

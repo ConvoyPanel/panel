@@ -78,7 +78,7 @@ class ImageUploadController
         $offset = $request->header('Upload-Offset');
 
         if (! is_numeric($offset)) {
-            throw new ConflictHttpException('Send `Upload-Offset` with the byte this chunk starts at.');
+            throw new ConflictHttpException(__('Send `Upload-Offset` with the byte this chunk starts at.'));
         }
 
         $length = $request->header('Content-Length');
@@ -132,7 +132,7 @@ class ImageUploadController
     private function authorizeUpload(Request $request, ImageUpload $upload): void
     {
         if (filled($upload->user_id) && $upload->user_id !== $request->user()?->id) {
-            throw new AccessDeniedHttpException('This upload belongs to someone else.');
+            throw new AccessDeniedHttpException(__('This upload belongs to someone else.'));
         }
     }
 

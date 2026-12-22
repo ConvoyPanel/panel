@@ -92,7 +92,7 @@ class SubuserService
     {
         if (! $this->settings->allow_guest_accounts) {
             throw ValidationException::withMessages([
-                'email' => 'No account exists for that email address.',
+                'email' => __('No account exists for that email address.'),
             ]);
         }
 
@@ -135,13 +135,13 @@ class SubuserService
     {
         if ($user->id === $server->user_id) {
             throw ValidationException::withMessages([
-                'email' => 'This account already owns the server.',
+                'email' => __('This account already owns the server.'),
             ]);
         }
 
         if ($server->subusers()->where('user_id', '=', $user->id)->exists()) {
             throw ValidationException::withMessages([
-                'email' => 'This server is already shared with that account.',
+                'email' => __('This server is already shared with that account.'),
             ]);
         }
     }

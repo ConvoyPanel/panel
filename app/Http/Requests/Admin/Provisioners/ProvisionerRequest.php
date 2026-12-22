@@ -29,8 +29,8 @@ class ProvisionerRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'fields.*.key.regex' => 'A field key starts with a lowercase letter and holds only lowercase letters, digits and underscores, up to 32 characters.',
-            'fields.*.key.distinct' => 'Two fields have the same key.',
+            'fields.*.key.regex' => __('A field key starts with a lowercase letter and holds only lowercase letters, digits and underscores, up to 32 characters.'),
+            'fields.*.key.distinct' => __('Two fields have the same key.'),
         ];
     }
 

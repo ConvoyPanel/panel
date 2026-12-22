@@ -34,7 +34,7 @@ class TestMailMessage extends Mailable
     {
         return new Envelope(
             from: new Address($this->fromAddress, $this->fromName),
-            subject: config('app.name').' mail configuration test',
+            subject: __(':app mail configuration test', ['app' => config('app.name')]),
         );
     }
 

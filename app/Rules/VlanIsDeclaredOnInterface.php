@@ -34,7 +34,7 @@ class VlanIsDeclaredOnInterface implements ValidationRule
             : null;
 
         if (! $interface) {
-            $fail('A network interface must be selected before assigning a VLAN.');
+            $fail(__('A network interface must be selected before assigning a VLAN.'));
 
             return;
         }
@@ -43,14 +43,14 @@ class VlanIsDeclaredOnInterface implements ValidationRule
 
         if (! $interface->is_vlan_aware) {
             $fail($bridge !== null
-                ? "{$interface->name} isn’t VLAN-aware in Proxmox, so a server on it can’t have a VLAN tag."
-                : 'The selected network interface must be VLAN-aware before assigning a VLAN tag.');
+                ? __(':interface isn’t VLAN-aware in Proxmox, so a server on it can’t have a VLAN tag.', ['interface' => $interface->name])
+                : __('The selected network interface must be VLAN-aware before assigning a VLAN tag.'));
 
             return;
         }
 
         if (! $interface->carriesVlan((int) $value)) {
-            $fail("{$interface->name} only allows VLAN tags {$interface->allowedVlanTags()?->describe()} in Proxmox.");
+            $fail(__(':interface only allows VLAN tags :tags in Proxmox.', ['interface' => $interface->name, 'tags' => $interface->allowedVlanTags()?->describe()]));
 
             return;
         }
@@ -61,7 +61,7 @@ class VlanIsDeclaredOnInterface implements ValidationRule
             ->exists();
 
         if (! $declared) {
-            $fail("VLAN {$value} has not been declared on {$interface->name}. Declare it on the node's Network page first.");
+            $fail(__("VLAN :value has not been declared on :interface. Declare it on the node's Network page first.", ['value' => $value, 'interface' => $interface->name]));
         }
     }
 }

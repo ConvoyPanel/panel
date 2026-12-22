@@ -74,7 +74,7 @@ class ProxmoxServerClient extends ProxmoxClient
 
         $bootSlot = $definition->bootDiskSlot();
         $system = $volids[ImageDiskRole::SYSTEM->value]
-            ?? throw new ConflictHttpException('This image version has no system disk to import.');
+            ?? throw new ConflictHttpException(__('This image version has no system disk to import.'));
 
         // Settings the image itself carries, e.g. `discard`/`ssd` on a system
         // disk built on a thin-provisioned volume. Not the node's tuning, which

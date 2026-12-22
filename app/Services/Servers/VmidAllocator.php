@@ -104,8 +104,8 @@ class VmidAllocator
             if ($vmid === null) {
                 throw new NoUniqueVmidException(
                     $scope->range_end !== null
-                        ? sprintf('Every VMID from %d to %d is taken. Widen the range on the node\'s settings.', $floor, $ceiling)
-                        : 'There is no available VMID to use.',
+                        ? __("Every VMID from :floor to :ceiling is taken. Widen the range on the node's settings.", ['floor' => $floor, 'ceiling' => $ceiling])
+                        : __('There is no available VMID to use.'),
                 );
             }
 
@@ -131,7 +131,7 @@ class VmidAllocator
             $this->lock($node);
 
             if (in_array($vmid, $this->panelIds($node), true)) {
-                throw new NoUniqueVmidException("VMID {$vmid} is taken.");
+                throw new NoUniqueVmidException(__('VMID :vmid is taken.', ['vmid' => $vmid]));
             }
 
             return $vmid;

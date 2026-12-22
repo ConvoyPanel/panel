@@ -38,16 +38,17 @@ class TypedAddressService
     public function resolve(string $ip, Node $node, ?NetworkInterface $interface, ?int $vlanTag = null): Address
     {
         $ip = $this->normalize($ip);
-        $where = $interface !== null ? 'this network interface' : 'this node';
         $block = $this->blockFor($ip, $node, $interface, $vlanTag)
-            ?? $this->fail("{$ip} isn't in a pool on {$where}.");
+            ?? $this->fail($interface !== null
+                ? __(":ip isn't in a pool on this network interface.", ['ip' => $ip])
+                : __(":ip isn't in a pool on this node.", ['ip' => $ip]));
 
         // Sparse blocks hand out units: one address, or a sub-block that this
         // address falls in. The row is the unit's, as minting writes it.
-        $unit = $block->unitContaining($ip) ?? $this->fail("{$ip} isn't a valid address.");
+        $unit = $block->unitContaining($ip) ?? $this->fail(__(":ip isn't a valid address.", ['ip' => $ip]));
 
         if (in_array($unit, $block->systemReservedAddresses(), true)) {
-            $this->fail("{$ip} is the pool's network, broadcast or gateway address.");
+            $this->fail(__(":ip is the pool's network, broadcast or gateway address.", ['ip' => $ip]));
         }
 
         return $this->connection->transaction(function () use ($block, $ip, $unit) {
@@ -67,11 +68,11 @@ class TypedAddressService
                 ]);
 
             if ($address->server_id !== null) {
-                $this->fail("{$ip} is in use by another server.");
+                $this->fail(__(':ip is in use by another server.', ['ip' => $ip]));
             }
 
             if ($address->state !== AddressState::Available) {
-                $this->fail("{$ip} is reserved.");
+                $this->fail(__(':ip is reserved.', ['ip' => $ip]));
             }
 
             return $address->load('addressBlock');
@@ -110,7 +111,7 @@ class TypedAddressService
         $packed = @inet_pton(trim($ip));
 
         if ($packed === false) {
-            $this->fail("{$ip} isn't a valid address.");
+            $this->fail(__(":ip isn't a valid address.", ['ip' => $ip]));
         }
 
         return (string) inet_ntop($packed);

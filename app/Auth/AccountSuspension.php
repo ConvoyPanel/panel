@@ -23,7 +23,7 @@ final class AccountSuspension
 
     public static function message(): string
     {
-        return 'This account is suspended.';
+        return __('This account is suspended.');
     }
 
     /**

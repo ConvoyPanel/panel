@@ -48,13 +48,13 @@ final class WindowsPassword implements ValidationRule
         // Non-ASCII can't be typed at the console, and PVE base64-encodes the password for the
         // agent with a call that dies on a wide character.
         if (preg_match('/[^\x20-\x7E]/', $value)) {
-            $fail('Must use only characters on a US keyboard');
+            $fail(__('Must use only characters on a US keyboard'));
 
             return;
         }
 
         if (strlen($value) > self::MAX_LENGTH) {
-            $fail('Must be at most '.self::MAX_LENGTH.' characters on Windows');
+            $fail(__('Must be at most :max_length characters on Windows', ['max_length' => self::MAX_LENGTH]));
 
             return;
         }
@@ -62,32 +62,32 @@ final class WindowsPassword implements ValidationRule
         // PVE trims the value when it reads the VM config back, so the guest would get a
         // different password than the one typed.
         if ($value[0] === ' ' || str_ends_with($value, ' ')) {
-            $fail("Can't start or end with a space");
+            $fail(__("Can't start or end with a space"));
 
             return;
         }
 
         // Windows rejects a password that contains the account name, case-insensitively.
         if (str_contains(strtolower($value), strtolower(self::ACCOUNT))) {
-            $fail("Can't contain the account name ".self::ACCOUNT);
+            $fail(__("Can't contain the account name :account", ['account' => self::ACCOUNT]));
 
             return;
         }
 
         if ($this->characterClasses($value) < 3) {
-            $fail('Must have three of these: an uppercase letter, a lowercase letter, a number, a symbol');
+            $fail(__('Must have three of these: an uppercase letter, a lowercase letter, a number, a symbol'));
 
             return;
         }
 
         if (strpbrk($value[0], self::YAML_INDICATORS) !== false) {
-            $fail("Can't start with any of these on Windows: ".implode(' ', str_split(self::YAML_INDICATORS)));
+            $fail(__("Can't start with any of these on Windows: :yaml_indicators", ['yaml_indicators' => implode(' ', str_split(self::YAML_INDICATORS))]));
 
             return;
         }
 
         if (str_contains($value, ': ') || str_ends_with($value, ':')) {
-            $fail("Can't end with a colon or have a space after one on Windows");
+            $fail(__("Can't end with a colon or have a space after one on Windows"));
         }
     }
 

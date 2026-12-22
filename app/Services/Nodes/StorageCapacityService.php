@@ -29,13 +29,13 @@ class StorageCapacityService
         $free = $this->live->freeForConvoy($node, $storage);
 
         if ($free !== null && $bytes > $free) {
-            return "The storage \"{$storage->name}\" does not have enough disk space available.";
+            return __('The storage ":storage" does not have enough disk space available.', ['storage' => $storage->name]);
         }
 
         $limit = $this->provisioningLimit($node, $storage);
 
         if ($limit !== null && $this->provisioned($storage) + $bytes > $limit) {
-            return "The storage \"{$storage->name}\" has handed out all the disk its overallocation allows.";
+            return __('The storage ":storage" has handed out all the disk its overallocation allows.', ['storage' => $storage->name]);
         }
 
         return null;

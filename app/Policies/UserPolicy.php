@@ -49,21 +49,21 @@ class UserPolicy
 
         if (! $this->fullAdministrator($actor)) {
             if ($target->is_root_admin) {
-                return Response::deny('Only a full administrator can manage this account.');
+                return Response::deny(__('Only a full administrator can manage this account.'));
             }
 
             if (! $this->reaches($actor->hasAdminPermission(...), $target->adminRole)) {
-                return Response::deny("This account's role has permissions yours doesn't, so you can't manage it.");
+                return Response::deny(__("This account's role has permissions yours doesn't, so you can't manage it."));
             }
         }
 
         if (($abilities = $this->scopedAbilities($actor)) !== null) {
             if ($target->is_root_admin) {
-                return Response::deny('Only a token with full access can manage this account.');
+                return Response::deny(__('Only a token with full access can manage this account.'));
             }
 
             if (! $this->reaches($this->heldByToken($abilities), $target->adminRole)) {
-                return Response::deny("This account's role has permissions this token doesn't, so it can't manage it.");
+                return Response::deny(__("This account's role has permissions this token doesn't, so it can't manage it."));
             }
         }
 
@@ -80,21 +80,21 @@ class UserPolicy
     {
         if (! $this->fullAdministrator($actor)) {
             if ($role->is_superadmin) {
-                return Response::deny("Only a full administrator can assign the {$role->name} role.");
+                return Response::deny(__('Only a full administrator can assign the :role role.', ['role' => $role->name]));
             }
 
             if (! $this->reaches($actor->hasAdminPermission(...), $role)) {
-                return Response::deny("The {$role->name} role has permissions yours doesn't, so you can't assign it.");
+                return Response::deny(__("The :role role has permissions yours doesn't, so you can't assign it.", ['role' => $role->name]));
             }
         }
 
         if (($abilities = $this->scopedAbilities($actor)) !== null) {
             if ($role->is_superadmin) {
-                return Response::deny("Only a token with full access can assign the {$role->name} role.");
+                return Response::deny(__('Only a token with full access can assign the :role role.', ['role' => $role->name]));
             }
 
             if (! $this->reaches($this->heldByToken($abilities), $role)) {
-                return Response::deny("The {$role->name} role has permissions this token doesn't, so it can't assign it.");
+                return Response::deny(__("The :role role has permissions this token doesn't, so it can't assign it.", ['role' => $role->name]));
             }
         }
 

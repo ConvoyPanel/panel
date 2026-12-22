@@ -38,7 +38,7 @@ class AuthenticateServerAccess
         $server = $request->route()->parameter('server');
 
         if (! $server instanceof Server) {
-            throw new NotFoundHttpException('Server not found');
+            throw new NotFoundHttpException(__('Server not found'));
         }
 
         // 404 rather than 403 for all three misses: whether a server exists is itself something
@@ -51,7 +51,7 @@ class AuthenticateServerAccess
         );
 
         if (! $reachable) {
-            throw new NotFoundHttpException('Server not found');
+            throw new NotFoundHttpException(__('Server not found'));
         }
 
         // Both axes, spelled out. Suspension used to be a lifecycle value, so `isReady()`

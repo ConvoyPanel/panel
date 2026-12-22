@@ -28,13 +28,13 @@ class SsoController
         $nonce = (string) $request->query('nonce');
 
         if ($nonce === '' || ! Cache::add("sso-nonce:{$nonce}", true, now()->addSeconds(config('sso.link_ttl') + 60))) {
-            throw new UnauthorizedHttpException('', 'This single sign-on link has already been used or is invalid.');
+            throw new UnauthorizedHttpException('', __('This single sign-on link has already been used or is invalid.'));
         }
 
         $user = Str::isUuid($uuid) ? User::where('uuid', '=', $uuid)->first() : null;
 
         if (! $user instanceof User) {
-            throw new UnauthorizedHttpException('', 'The single sign-on link references an unknown user.');
+            throw new UnauthorizedHttpException('', __('The single sign-on link references an unknown user.'));
         }
 
         if ($user->isSuspended()) {

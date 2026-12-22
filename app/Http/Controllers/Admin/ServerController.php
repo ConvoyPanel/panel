@@ -133,7 +133,7 @@ class ServerController
                     $this->cloudinitService->setHostname($server, $request->hostname);
                 } catch (RequestException) {
                     throw new ServiceUnavailableHttpException(
-                        message: "Server {$server->uuid} failed to sync hostname.",
+                        message: __('Server :uuid failed to sync hostname.', ['uuid' => $server->uuid]),
                     );
                 }
             }
