@@ -12,7 +12,7 @@ class StoreSSHKeyRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:40', new NoBidiControls],
-            'public_key' => ['required', 'string', 'max:500', new SshPublicKey],
+            'public_key' => ['required', 'string', 'max:16384', new SshPublicKey],
         ];
     }
 }

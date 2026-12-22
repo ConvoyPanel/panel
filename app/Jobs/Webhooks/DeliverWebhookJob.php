@@ -3,8 +3,11 @@
 namespace App\Jobs\Webhooks;
 
 use App\Enums\Webhook\WebhookDeliveryStatus;
+use App\Exceptions\Outbound\BlockedDestinationException;
+use App\Exceptions\Outbound\UnresolvedHostException;
 use App\Models\WebhookDelivery;
 use App\Services\Webhooks\WebhookSigner;
+use App\Support\Outbound\DestinationGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -38,7 +41,7 @@ class DeliverWebhookJob implements ShouldQueue
 
     public function __construct(public WebhookDelivery $delivery) {}
 
-    public function handle(WebhookSigner $signer): void
+    public function handle(WebhookSigner $signer, DestinationGuard $guard): void
     {
         $delivery = $this->delivery;
         $webhook = $delivery->webhook;
@@ -54,15 +57,29 @@ class DeliverWebhookJob implements ShouldQueue
         $delivery->attempts++;
 
         try {
+            $address = $guard->addressFor($webhook->url);
+
             $response = Http::timeout(10)
                 ->connectTimeout(5)
+                // A redirect would be a second destination, and the POST it was given would
+                // arrive there as a GET without the event in it.
+                ->withoutRedirecting()
+                // Connect to the address that was just checked, whatever the name resolves to by
+                // then. The name still goes in the Host header and is what TLS verifies.
+                ->withOptions($address === null ? [] : ['curl' => [
+                    CURLOPT_CONNECT_TO => [str_contains($address, ':') ? "::[{$address}]:" : "::{$address}:"],
+                ]])
                 ->withHeaders($signer->headers($webhook, $delivery, $body))
                 ->withBody($body, 'application/json')
                 ->post($webhook->url);
 
             $delivery->response_status = $response->status();
             $delivery->response_body = Str::limit($response->body(), 2000);
-            $delivery->error = $response->successful() ? null : "The receiver answered {$response->status()}.";
+            $delivery->error = match (true) {
+                $response->successful() => null,
+                $response->redirect() => "The receiver answered {$response->status()}, a redirect, which Convoy doesn't follow. Set the webhook's URL to the final address.",
+                default => "The receiver answered {$response->status()}.",
+            };
 
             if ($response->successful()) {
                 $delivery->status = WebhookDeliveryStatus::SUCCEEDED;
@@ -71,7 +88,7 @@ class DeliverWebhookJob implements ShouldQueue
 
                 return;
             }
-        } catch (ConnectionException $exception) {
+        } catch (ConnectionException|BlockedDestinationException|UnresolvedHostException $exception) {
             $delivery->response_status = null;
             $delivery->response_body = null;
             $delivery->error = Str::limit($exception->getMessage(), 2000);

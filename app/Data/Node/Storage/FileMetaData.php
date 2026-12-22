@@ -8,7 +8,8 @@ class FileMetaData extends Data
 {
     public function __construct(
         public string $fileName,
-        public string $mimeType,
-        public int $size,
+        /** Null when the web server doesn't say, as with the size. */
+        public ?string $mimeType,
+        public ?int $size,
     ) {}
 }

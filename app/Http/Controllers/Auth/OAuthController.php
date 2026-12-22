@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Auth\IdentityConfirmation;
 use App\Auth\PendingOAuthLink;
+use App\Auth\SecondFactorChallenge;
 use App\Exceptions\HasErrorCode;
 use App\Exceptions\Http\Auth\OAuthAccountLinkRequiredException;
 use App\Models\User;
@@ -23,7 +24,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirectResponse
  * A link is a lasting way into the account that skips its password, so it takes what the other
  * credentials take. Starting one from the account page needs a confirmed identity. A sign-in whose
  * email matches an account it isn't linked to links only after the account's own sign-in
- * ({@see PendingOAuthLink}), unless the provider's email addresses are trusted.
+ * ({@see PendingOAuthLink}), unless the provider's email addresses are trusted. A sign-in to an
+ * account with a second factor goes on to that challenge, like a password sign-in.
  *
  * These are browser-redirect endpoints, so failures are surfaced by redirecting back to the SPA
  * with an `oauth_error` code the frontend renders — not as JSON (the exception render hook only
@@ -121,12 +123,22 @@ class OAuthController
         // Signing in through another identity doesn't complete a link held for this browser.
         PendingOAuthLink::forget($request->session());
 
+        $intended = (string) $request->session()->pull('oauth.intended', '/');
+        $intended = $intended === '' ? '/' : $intended;
+
+        // The provider stands in for the password, never for the account's own second factor.
+        if ($user->hasEnabledSecondFactor()) {
+            SecondFactorChallenge::start($request->session(), $user);
+
+            return redirect()->to(SecondFactorChallenge::PATH.($intended === '/' ? '' : '?'.http_build_query([
+                'redirect' => $intended,
+            ])));
+        }
+
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        $intended = (string) $request->session()->pull('oauth.intended', '/');
-
-        return redirect()->to($intended === '' ? '/' : $intended);
+        return redirect()->to($intended);
     }
 
     /**

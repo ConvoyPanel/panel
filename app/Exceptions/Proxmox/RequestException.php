@@ -42,6 +42,19 @@ class RequestException extends \Exception
         ], JsonResponse::HTTP_CONFLICT);
     }
 
+    /**
+     * What Proxmox found wrong with the parameters it was sent, by its own names for them. Empty
+     * when it refused the call for any other reason.
+     *
+     * @return array<string, string>
+     */
+    public function parameterErrors(): array
+    {
+        $errors = $this->response->status() === 400 ? $this->response->json('errors') : null;
+
+        return is_array($errors) ? array_map(fn ($error) => trim((string) $error), array_filter($errors, is_string(...))) : [];
+    }
+
     protected function prepareMessage(Response $response): string
     {
         $reason = $response->reason();

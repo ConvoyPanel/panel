@@ -107,6 +107,7 @@ class ServerData extends Data
         public bool $isOwner,
         /** @var list<ServerPermission> */
         public array $permissions,
+        /** Staff only: it has the node's address and capacity. Left out for anyone else. */
         #[LoadRelation]
         public Lazy|NodeData $node,
         /**
@@ -161,9 +162,8 @@ class ServerData extends Data
             createdAt: CarbonImmutable::parse($server->created_at),
             isOwner: $viewer !== null && $viewer->id === $server->user_id,
             permissions: self::permissionsFor($server, $viewer),
-            node: Lazy::whenLoaded(
-                'node',
-                $server,
+            node: Lazy::when(
+                fn () => self::viewerIsStaff() && $server->relationLoaded('node'),
                 fn () => NodeData::from($server->node),
             ),
             owner: self::viewerIsStaff() && $server->relationLoaded('user') && $server->user !== null

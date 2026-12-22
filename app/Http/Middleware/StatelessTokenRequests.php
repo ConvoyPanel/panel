@@ -20,6 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class StatelessTokenRequests
 {
+    /** Set on a request whose session is thrown away with it, so nothing records that session. */
+    public const ATTRIBUTE = 'stateless-token-request';
+
     public function handle(Request $request, Closure $next): Response
     {
         $sessionCookie = (string) config('session.cookie');
@@ -27,6 +30,8 @@ class StatelessTokenRequests
         if ($request->bearerToken() === null || $request->cookies->has($sessionCookie)) {
             return $next($request);
         }
+
+        $request->attributes->set(self::ATTRIBUTE, true);
 
         $driver = config('session.driver');
         config(['session.driver' => 'array']);

@@ -105,14 +105,22 @@ class ServerPresetRequest extends BaseApiRequest
             // No `ImageFitsStorage` / `ImageIsAvailable` here: both judge an
             // image against the storage and node a server is being built on,
             // and a preset is saved long before that build exists.
-            'settings.image_uuid' => 'nullable|string|exists:image_definitions,uuid',
-            'settings.image_group_uuid' => 'nullable|string|exists:image_groups,uuid',
+            'settings.image_uuid' => 'nullable|uuid|exists:image_definitions,uuid',
+            'settings.image_group_uuid' => 'nullable|uuid|exists:image_groups,uuid',
             'settings.should_start_on_completion' => 'nullable|boolean',
         ];
     }
 
     protected function prepareForValidation(): void
     {
+        parent::prepareForValidation();
+
+        $this->validateFirst([
+            'settings' => 'nullable|array',
+            'settings.node_id' => 'nullable|integer',
+            'settings.network_interface_id' => 'nullable|integer',
+        ]);
+
         if ($this->has('settings.node_tags')) {
             $settings = $this->input('settings');
             $settings['node_tags'] = NodeTags::normalize($settings['node_tags']);

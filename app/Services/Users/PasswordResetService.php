@@ -136,6 +136,10 @@ class PasswordResetService
         // Someone resetting a password they forgot may be locking out whoever has it.
         $this->revocation->revokeAllForUser($user);
 
+        // Their API keys too, since whoever has it could have made one. An ordinary password
+        // change keeps them: it takes the current password, so nobody else is assumed.
+        $user->apiKeys()->delete();
+
         // An outstanding invite is a second way to set this password. The person has just set
         // one, so the link in the older email should stop working.
         $this->invites->revoke($user);

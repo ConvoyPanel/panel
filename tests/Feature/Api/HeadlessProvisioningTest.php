@@ -159,6 +159,18 @@ describe('idempotency keys', function () {
             ->assertJsonPath('code', 'idempotency_key_reused');
     });
 
+    it('counts the query string as part of the request', function () {
+        $body = ['name' => 'fra', 'public_url' => 'https://fra.example.com'];
+
+        $this->withToken($this->token)->withHeader('Idempotency-Key', 'k1')
+            ->postJson('/api/application/relays', $body)
+            ->assertCreated();
+        $this->withToken($this->token)->withHeader('Idempotency-Key', 'k1')
+            ->postJson('/api/application/relays?foo=bar', $body)
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'idempotency_key_reused');
+    });
+
     it('does not remember a request that failed', function () {
         $key = (string) Str::uuid();
 

@@ -4,6 +4,7 @@ namespace App\Services\Users;
 
 use App\Models\User;
 use App\Models\UserInvite;
+use App\Services\Auth\SessionRevocationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -16,6 +17,8 @@ use Illuminate\Support\Str;
  */
 class UserInviteService
 {
+    public function __construct(private SessionRevocationService $sessions) {}
+
     /**
      * Issue a fresh invite, replacing any that is already outstanding.
      *
@@ -59,12 +62,17 @@ class UserInviteService
      * Deleting rather than marking consumed: a spent invite carries no information worth
      * keeping — the audit log records that it was accepted — and a row that cannot be redeemed
      * is one more thing to reason about on every lookup.
+     *
+     * An invite can be issued to an account that is already in use, where this is a password
+     * reset, so it ends the account's sessions and API keys like one.
      */
     public function accept(UserInvite $invite, string $password): User
     {
         $user = $invite->user;
 
         $user->update(['password' => $password]);
+        $this->sessions->revokeAllForUser($user);
+        $user->apiKeys()->delete();
 
         $invite->delete();
 

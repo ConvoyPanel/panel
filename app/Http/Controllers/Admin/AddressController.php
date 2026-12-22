@@ -27,6 +27,7 @@ use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\SearchTerm;
 use App\Models\Server;
+use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -107,7 +108,7 @@ class AddressController
                     });
                 }),
             )
-            ->paginate(min($request->query('per_page', 50), 100))->appends(
+            ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
 

@@ -59,6 +59,23 @@ it('masks the admin who acted on a customer server by default', function () {
         ->assertJsonPath('items.0.actor.id', null);
 });
 
+it('keeps the admin masked after they lose their role or their account', function () {
+    [$user, , $server] = createServerModel();
+    $staff = admin();
+    $staff->forceFill(['name' => 'Alex Staffer'])->save();
+
+    recordFor($server, AuditEvent::ADMIN_SERVER_SUSPENDED, $staff);
+    $feed = fn () => $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->assertSuccessful()
+        ->assertJsonPath('items.0.actor', ['type' => 'staff', 'label' => 'Staff', 'id' => null]);
+
+    $staff->forceFill(['admin_role_id' => null])->save();
+    $feed();
+
+    $staff->delete();
+    $feed();
+});
+
 it('names the admin once the operator turns identity reveal on', function () {
     [$user, , $server] = createServerModel();
     $staff = admin();

@@ -9,6 +9,8 @@ use Illuminate\Validation\Rule;
 
 class UpdateMailSettingsRequest extends BaseApiRequest
 {
+    use RequiresPasswordForNewHost;
+
     public function rules(): array
     {
         return [
@@ -19,11 +21,18 @@ class UpdateMailSettingsRequest extends BaseApiRequest
             'port' => 'required_with:host|nullable|integer|min:1|max:65535',
             'username' => 'nullable|string|max:255',
             // Absent means "keep the stored one" — the screen never receives the password, so it
-            // cannot echo it back. Sending an empty string is the explicit way to clear it.
+            // cannot echo it back. Sending an empty string is the explicit way to clear it. It
+            // can't be kept for a different host.
             'password' => 'sometimes|nullable|string|max:1024',
             'encryption' => ['required_with:host', 'nullable', Rule::enum(MailEncryption::class)],
             'from_address' => 'required_with:host|nullable|email|max:255',
             'from_name' => ['required_with:host', 'nullable', 'string', 'max:255', new NoBidiControls],
         ];
+    }
+
+    /** @return list<callable> */
+    public function after(): array
+    {
+        return [$this->requirePasswordForNewHost(...)];
     }
 }

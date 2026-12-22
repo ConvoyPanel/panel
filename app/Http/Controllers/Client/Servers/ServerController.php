@@ -19,10 +19,9 @@ use App\Services\Anchor\AnchorSessionService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\QueryBuilder;
-
-use function min;
 
 class ServerController
 {
@@ -39,7 +38,7 @@ class ServerController
             // The list shows each server's OS logo.
             ->with('imageDefinition.group')
             ->allowedFilters(['name'])
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($servers, ServerData::class);

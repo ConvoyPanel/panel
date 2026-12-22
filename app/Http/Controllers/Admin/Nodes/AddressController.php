@@ -10,6 +10,7 @@ use App\Models\Filters\FiltersExactTyped;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Services\Addresses\TypedAddressService;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
@@ -49,7 +50,7 @@ class AddressController
                 AllowedFilter::callback('vlan_tag', fn () => null),
                 AllowedFilter::exact('state', 'addresses.state'),
             ])
-            ->paginate(min($request->query('per_page', 50), 100))->appends(
+            ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
 

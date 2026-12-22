@@ -8,9 +8,11 @@ use App\Actions\Auth\EnsureAccountIsNotSuspended;
 use App\Actions\Auth\EnsureGuestAccessIsEnabled;
 use App\Actions\Auth\LinkPendingOAuthIdentity;
 use App\Actions\Auth\RedirectIfSecondFactorAuthenticatable;
+use App\Auth\AuthenticatorCodes;
 use App\Auth\PendingOAuthLink;
 use App\Http\Requests\Auth\SecondFactorLoginRequest;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,10 +23,12 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
+use PragmaRX\Google2FA\Google2FA;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -38,6 +42,10 @@ class FortifyServiceProvider extends ServiceProvider
         // Fortify's challenge controller type-hints the parent, so the binding is
         // what gets our subclass injected. See SecondFactorLoginRequest.
         $this->app->bind(TwoFactorLoginRequest::class, SecondFactorLoginRequest::class);
+        $this->app->singleton(TwoFactorAuthenticationProvider::class, fn ($app) => new AuthenticatorCodes(
+            $app->make(Google2FA::class),
+            $app->make(Repository::class),
+        ));
     }
 
     /**
@@ -73,9 +81,18 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $email = mb_strtolower((string) $request->email);
+            // Not a string on a malformed request, which validation refuses after this.
+            $email = $request->input('email');
+            $email = is_string($email) ? mb_strtolower($email) : '';
 
             return Limit::perMinute(20)->by($email.$request->ip());
+        });
+
+        // Checks of the signed-in account's own password (or passkey): confirming an identity and
+        // changing the password. One budget for both, so a stolen session can't guess the password
+        // at one after running out at the other.
+        RateLimiter::for('identity', function (Request $request) {
+            return Limit::perMinute(10)->by('identity:'.$request->user()?->getAuthIdentifier());
         });
 
         // Per client rather than per address: every request can send an email, so the cap is on

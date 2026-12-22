@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function () {
         // App\Auth\IdentityConfirmation.
         Route::get('/', [Auth\ConfirmableIdentityController::class, 'show']);
         Route::get('/passkey-authentication-options', [Auth\ConfirmableIdentityController::class, 'generatePasskeyAuthOptions']);
-        Route::post('/confirm', [Auth\ConfirmableIdentityController::class, 'store']);
+        Route::post('/confirm', [Auth\ConfirmableIdentityController::class, 'store'])
+            ->middleware('throttle:identity');
     });
 });

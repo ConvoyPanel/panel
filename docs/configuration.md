@@ -78,7 +78,7 @@ exist`.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SESSION_DRIVER` | `redis` | |
-| `SESSION_LIFETIME` | `525600` | Minutes — one year. Laravel's own default of 120 signs operators out of the panel far more aggressively than the way it is actually used warrants. |
+| `SESSION_LIFETIME` | `20160` | Minutes a session may go unused before it ends: two weeks. Every request restarts the count. Older installs have `525600` (a year) in `.env`, and keep it until you change it. |
 
 ## Logging
 
@@ -175,6 +175,19 @@ See [`api.md`](api.md).
 | `API_RATE_LIMIT` | `240` | Requests per minute for each API token. Application tokens restricted to an IP allowlist aren't limited. `0` turns the limit off. |
 | `API_IDEMPOTENCY_TTL_HOURS` | `24` | How long a write sent with an `Idempotency-Key` is remembered. |
 | `API_DOCS_PUBLIC` | `false` | Serve the API reference at `/api/docs` without signing in. |
+
+## Private destinations for webhooks and ISO links
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `OUTBOUND_ALLOWED_HOSTS` | unset | Host names, IP addresses and CIDR ranges that webhooks and ISO links may use although they aren't public, separated by commas: `billing.internal,10.20.0.0/16`. |
+
+Convoy refuses a webhook or an ISO link that leads to a loopback, private,
+link-local, carrier-NAT or Tailscale (`100.64.0.0/10`), IPv6 unique local or
+cloud metadata address, because both can otherwise reach services on the panel's
+and the nodes' own networks. If your billing system or ISO mirror is on a
+private network, list it here and restart the panel. A name in the list is
+allowed whatever address it has, so list one only if you control its DNS.
 
 ## SSO deep links (optional)
 

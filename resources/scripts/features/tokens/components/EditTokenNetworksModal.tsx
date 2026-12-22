@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { TextareaForm } from '@/components/ui/Forms'
 import {
@@ -124,6 +125,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>
+                <AuthDialog onCancel={onClose} />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     )

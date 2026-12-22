@@ -41,10 +41,10 @@ class AuditActorData extends Data
         $actor = $log->actor;
 
         // Masking applies only to *other people's* admin actions seen by a non-admin. Viewers
-        // always see their own name, and admins always see the truth.
-        $isOtherAdmin = $actor instanceof User
-            && $actor->isAdmin()
-            && ! $actor->is($viewer);
+        // always see their own name, and admins always see the truth. Someone who was staff when
+        // they acted stays masked after they lose the role or their account is deleted.
+        $isStaff = $log->is_staff_actor || ($actor instanceof User && $actor->isAdmin());
+        $isOtherAdmin = $isStaff && ! ($actor instanceof User && $actor->is($viewer));
 
         if ($isOtherAdmin && ! $viewerIsAdmin && ! app(AuditSettings::class)->reveal_staff_identity) {
             return new self(AuditActorType::STAFF, 'Staff', null);

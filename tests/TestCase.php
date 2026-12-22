@@ -18,5 +18,9 @@ abstract class TestCase extends BaseTestCase
             // handshake starts a server and points this at it.
             'convoy.panel_identity.self_address' => '',
         ]);
+
+        // No test looks a name up in DNS: every one has a public address unless fakeDns() says
+        // otherwise.
+        fakeDns();
     }
 }

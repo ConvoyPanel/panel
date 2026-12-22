@@ -28,6 +28,7 @@ use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerDeletionService;
 use App\Services\Servers\ServerOwnershipService;
 use App\Services\Servers\ServerSuspensionService;
+use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -94,7 +95,7 @@ class ServerController
                     }),
                 ],
             )
-            ->paginate(min($request->query('per_page', 50), 100))->appends(
+            ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
 

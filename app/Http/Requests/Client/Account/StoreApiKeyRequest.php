@@ -14,11 +14,12 @@ class StoreApiKeyRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'between:1,191', new NoBidiControls],
-            // Omit for a full-access token; otherwise scope it to specific resource abilities.
-            'abilities' => 'sometimes|array',
+            // Omit for a full-access token; otherwise scope it to specific resource abilities. An
+            // empty list is refused: it reads as no access, and used to mean all of it.
+            'abilities' => 'sometimes|array|min:1',
             'abilities.*' => ['string', Rule::in(AccountTokenAbilities::all())],
             // Omit, or send null, for a token that never expires.
-            'expires_at' => ['sometimes', 'nullable', 'date', 'after:now'],
+            'expires_at' => ['bail', 'sometimes', 'nullable', 'string', 'date', 'after:now'],
         ];
     }
 
@@ -34,9 +35,9 @@ class StoreApiKeyRequest extends FormRequest
      */
     public function abilities(): array
     {
-        /** @var list<string> $abilities */
-        $abilities = $this->input('abilities', ['*']);
+        /** @var array<array-key, string> $abilities */
+        $abilities = $this->validated('abilities', ['*']);
 
-        return empty($abilities) ? ['*'] : $abilities;
+        return array_values($abilities);
     }
 }

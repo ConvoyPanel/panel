@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Admin\ISOs;
 
-use App\Data\Node\Storage\FileMetaData;
 use App\Data\Node\Storage\ISOEloquentData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\ISOs\QueryRemoteFileRequest;
 use App\Http\Requests\Admin\ISOs\StoreISORequest;
 use App\Http\Requests\Admin\ISOs\UpdateISORequest;
 use App\Models\ISO;
@@ -15,7 +15,9 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Services\ISOs\ISOService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -38,7 +40,7 @@ class ISOController
         $isos = QueryBuilder::for(ISO::query())
             ->allowedFilters(['name'])
             ->defaultSort('name')
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($isos, ISOEloquentData::class);
@@ -92,10 +94,8 @@ class ISOController
      * any node capable of holding ISOs will do. The library is panel-wide, so
      * which node answered has no bearing on the record that results.
      */
-    public function queryLink(Request $request)
+    public function queryLink(QueryRemoteFileRequest $request): JsonResponse
     {
-        $request->validate(['link' => ['required', 'url']]);
-
         $node = Node::query()
             ->whereHas('storages', function (Builder $storages) {
                 // whereHas hands the callback a Builder without carrying the relation's model
@@ -107,9 +107,10 @@ class ISOController
                 'No node has ISO storage, so Convoy cannot inspect that link.',
             );
 
-        return FileMetaData::from(
-            $this->client->setNode($node)->getFileMetadata($request->string('link')->toString()),
-        );
+        // Spelled out because a Data object answers a POST with 201, and nothing was created.
+        return response()->json([
+            'data' => $this->client->setNode($node)->getFileMetadata($request->string('link')->toString()),
+        ]);
     }
 
     public function destroy(ISO $iso)

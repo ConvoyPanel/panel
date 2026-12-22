@@ -49,6 +49,7 @@ it('stores the requested abilities when minting a token', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
+        ->withSession(confirmedSession())
         ->postJson('/api/admin/tokens', ['name' => 'scoped', 'abilities' => ['servers:read', 'nodes:write']])
         ->assertSuccessful();
 
@@ -60,6 +61,7 @@ it('rejects an unknown ability at mint time', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
+        ->withSession(confirmedSession())
         ->postJson('/api/admin/tokens', ['name' => 'bad', 'abilities' => ['bogus:read']])
         ->assertStatus(422);
 });

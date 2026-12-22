@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\Api\ApiKeyType;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
+use App\Models\SessionRecord;
 use App\Models\User;
 use App\Models\UserInvite;
 use App\Notifications\UserInvited;
@@ -147,6 +149,25 @@ it('sets the password, burns the invite and signs them in', function () {
     expect(Hash::check('correct horse battery staple', $user->fresh()->password))->toBeTrue()
         ->and(UserInvite::query()->count())->toBe(0)
         ->and(auth()->id())->toBe($user->id);
+});
+
+it('ends the sessions and API keys of an account that was already in use', function () {
+    $user = User::factory()->create();
+    $user->createToken('cli', ApiKeyType::ACCOUNT);
+    SessionRecord::query()->create([
+        'session_id' => 'old-device',
+        'user_id' => $user->id,
+        'last_active_at' => now(),
+    ]);
+    $token = app(UserInviteService::class)->issue($user);
+
+    $this->postJson('/api/auth/invite/'.$token, [
+        'password' => 'correct horse battery staple',
+        'password_confirmation' => 'correct horse battery staple',
+    ])->assertNoContent();
+
+    expect($user->apiKeys()->count())->toBe(0)
+        ->and(SessionRecord::query()->where('session_id', 'old-device')->exists())->toBeFalse();
 });
 
 it('refuses to redeem the same link twice', function () {

@@ -6,10 +6,8 @@ use App\Data\User\SessionRecordData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Models\SessionRecord;
-use App\Models\User;
 use App\Services\Auth\SessionRevocationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -82,12 +80,6 @@ class SessionRecordController
     public function destroyOthers(Request $request)
     {
         $user = $request->user();
-
-        // A "remember me" cookie signs a device back in on its own, so revoking its session would
-        // last only until its next request. A new remember token makes every such cookie useless,
-        // as a password change does. Through the base query builder so `updated_at` stays what it
-        // means: the account was edited.
-        User::query()->whereKey($user->getKey())->toBase()->update(['remember_token' => Str::random(60)]);
 
         $count = $this->revocation->revokeOtherSessionsForUser($user, $request->session()->getId());
 

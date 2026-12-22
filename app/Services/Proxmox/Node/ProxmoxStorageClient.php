@@ -169,7 +169,9 @@ class ProxmoxStorageClient extends ProxmoxClient
                 ])
                 ->json();
         } catch (RequestException $e) {
-            if (str_contains($e->getMessage(), "Can't connect to")) {
+            // The second is what Proxmox says when something answered that isn't a web server, or
+            // that refused the request.
+            if (Str::contains($e->getMessage(), ["Can't connect to", 'invalid server response'])) {
                 throw new InvalidISOLinkException;
             }
 
@@ -183,9 +185,9 @@ class ProxmoxStorageClient extends ProxmoxClient
         $data = $this->getData($response);
 
         return FileMetaData::from([
-            'fileName' => $data['filename'],
-            'mimeType' => $data['mimetype'],
-            'size' => $data['size'],
+            'fileName' => $data['filename'] ?? basename((string) parse_url($link, PHP_URL_PATH)),
+            'mimeType' => $data['mimetype'] ?? null,
+            'size' => $data['size'] ?? null,
         ]);
     }
 }

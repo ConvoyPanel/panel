@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Admin\Webhooks;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Models\Webhook;
 use App\Rules\NoBidiControls;
+use App\Rules\PublicUrl;
 use App\Support\Webhooks\WebhookEvents;
 use Closure;
 
@@ -15,16 +17,19 @@ class WebhookRequest extends BaseApiRequest
         $presence = $creating ? 'required' : 'sometimes';
 
         return [
-            'url' => [$presence, 'string', 'max:2048', 'url:http,https'],
+            // Checked again on every delivery, so a host that doesn't resolve yet can be saved, and
+            // so can the other fields of a webhook whose URL is refused by now.
+            'url' => ['bail', $presence, 'string', 'max:2048', 'url:http,https', ...($this->changesUrl() ? [new PublicUrl(mustResolve: false)] : [])],
             // Shown as the webhook's name.
             'description' => ['sometimes', 'nullable', 'string', 'max:191', new NoBidiControls],
             'events' => [$presence, 'array', 'min:1', 'max:200'],
             'events.*' => [
+                'bail',
                 'required',
                 'string',
                 'distinct',
                 function (string $attribute, mixed $value, Closure $fail) {
-                    if (! is_string($value) || ! WebhookEvents::isValidSubscription($value)) {
+                    if (! WebhookEvents::isValidSubscription($value)) {
                         $fail("{$value} is not an event a webhook can subscribe to.");
                     }
                 },
@@ -33,5 +38,12 @@ class WebhookRequest extends BaseApiRequest
             // Issues a new signing secret, returned once. The old one stops working at once.
             'rotate_secret' => ['sometimes', 'boolean'],
         ];
+    }
+
+    private function changesUrl(): bool
+    {
+        $webhook = $this->route('webhook');
+
+        return ! $webhook instanceof Webhook || $webhook->url !== $this->input('url');
     }
 }

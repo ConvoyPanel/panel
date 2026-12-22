@@ -6,6 +6,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Models\Relay;
 use App\Settings\AnchorSettings;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,6 +26,9 @@ use Illuminate\Support\Str;
  */
 class BundledRelayService
 {
+    /** docker/caddy/convoy-internal.caddyfile */
+    private const INTERNAL_PORT = 8081;
+
     public function __construct(private AnchorSettings $settings) {}
 
     public function matches(string $token): bool
@@ -32,6 +36,23 @@ class BundledRelayService
         $expected = config('convoy.relay.token');
 
         return is_string($expected) && $expected !== '' && hash_equals($expected, $token);
+    }
+
+    /**
+     * Whether the request came in where the relay container would send it: the listener that only
+     * the Compose network can reach. The token never expires and can be used again, so on the
+     * public site a leaked one would let anyone re-key the relay and take over its consoles.
+     *
+     * The web server says which port it took the request on (see the Dockerfile). Without that,
+     * under another web server or with a relay pointed elsewhere, there's nothing to go by.
+     */
+    public function accepts(Request $request): bool
+    {
+        $port = $request->server('CONVOY_LISTENER_PORT');
+
+        return blank($port)
+            || parse_url(self::panelUrl(), PHP_URL_PORT) !== self::INTERNAL_PORT
+            || (int) $port === self::INTERNAL_PORT;
     }
 
     /**

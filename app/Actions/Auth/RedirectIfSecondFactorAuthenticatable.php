@@ -2,7 +2,9 @@
 
 namespace App\Actions\Auth;
 
+use App\Auth\AccountSuspension;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
+use Laravel\Fortify\Fortify;
 
 /**
  * Sends a password login through the second-factor challenge when the account
@@ -15,6 +17,10 @@ class RedirectIfSecondFactorAuthenticatable extends RedirectIfTwoFactorAuthentic
         $user = $this->validateCredentials($request);
 
         if ($user?->hasEnabledSecondFactor()) {
+            // The password was right, so a suspended account can be told why it stops here
+            // rather than after a code.
+            AccountSuspension::ensure($user, Fortify::username());
+
             return $this->twoFactorChallengeResponse($request, $user);
         }
 

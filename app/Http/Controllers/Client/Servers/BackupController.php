@@ -17,6 +17,7 @@ use App\Models\Server;
 use App\Services\Backups\BackupCreationService;
 use App\Services\Backups\BackupDeletionService;
 use App\Services\Backups\RestoreFromBackupService;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -35,7 +36,7 @@ class BackupController
             ->allowedFilters(['name'])
             ->defaultSort('-created_at')
             ->allowedSorts('created_at', 'completed_at')
-            ->paginate(min($request->query('per_page') ?? 20, 50));
+            ->paginate(PerPage::from($request, 20, 50));
 
         // Both quota figures span every non-failed backup, not just the current
         // page, so they are aggregated separately from the paginator.

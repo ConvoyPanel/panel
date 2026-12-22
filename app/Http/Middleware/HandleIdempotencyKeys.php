@@ -57,7 +57,7 @@ class HandleIdempotencyKeys
 
         $cache = Cache::store();
         $entry = 'idempotency:'.$token->getKey().':'.hash('sha256', $key);
-        $fingerprint = hash('sha256', $request->method().' '.$request->path()."\n".$request->getContent());
+        $fingerprint = hash('sha256', $request->method().' '.$request->path().'?'.$request->getQueryString()."\n".$request->getContent());
 
         if ($replay = $this->replay($cache, $entry, $fingerprint)) {
             return $replay;

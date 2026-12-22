@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin\Images;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Models\ImageUpload;
+use App\Models\SystemActor;
+use App\Models\User;
 use App\Services\Images\ChunkedUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,11 +46,15 @@ class ImageUploadController
             'sha256' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/i'],
         ]);
 
+        /** @var User|SystemActor|null $actor */
+        $actor = $request->user();
+
         $upload = $this->uploads->begin(
             $validated['file_name'],
             (int) $validated['size'],
             $validated['sha256'] ?? null,
-            $request->user(),
+            // An application token uploads as the panel, which has no account to tie it to.
+            $actor instanceof User ? $actor : null,
         );
 
         return response()->json($this->state($upload), Response::HTTP_CREATED);

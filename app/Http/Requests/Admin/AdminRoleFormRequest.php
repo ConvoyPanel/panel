@@ -6,8 +6,6 @@ use App\Auth\IdentityConfirmation;
 use App\Enums\Admin\AdminPermission;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AdminRole;
-use App\Models\PersonalAccessToken;
-use App\Models\SystemActor;
 use App\Policies\UserPolicy;
 use App\Rules\NoBidiControls;
 use Illuminate\Validation\Validator;
@@ -15,6 +13,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class AdminRoleFormRequest extends BaseApiRequest
 {
+    use AuthorsAdminRoles;
+
     /**
      * Only a superadmin edits the catalog of who may do what.
      *
@@ -29,17 +29,7 @@ class AdminRoleFormRequest extends BaseApiRequest
      */
     public function authorize(): bool
     {
-        $actor = $this->actor();
-
-        if (! $actor instanceof SystemActor && ! $actor->is_root_admin) {
-            throw new AccessDeniedHttpException('Only a full administrator can author roles.');
-        }
-
-        $token = $actor->currentAccessToken();
-
-        if ($token instanceof PersonalAccessToken && ! in_array('*', $token->abilities ?? [], true)) {
-            throw new AccessDeniedHttpException('Only a token with full access can author roles.');
-        }
+        $this->ensureCanAuthorRoles();
 
         // Adding a permission to a role people hold widens all of their access at once, so it
         // gets the same identity gate as assigning a role. Removing one, renaming, or editing a

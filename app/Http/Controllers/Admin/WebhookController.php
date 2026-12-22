@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\Webhooks\WebhookRequest;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Services\Webhooks\WebhookDispatcher;
+use App\Support\PerPage;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Http\Request;
 
@@ -29,7 +30,7 @@ class WebhookController
         $webhooks = Webhook::query()
             ->with('latestDelivery')
             ->oldest('id')
-            ->paginate(min($request->integer('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($webhooks, WebhookData::class);

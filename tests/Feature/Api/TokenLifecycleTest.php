@@ -15,6 +15,7 @@ describe('expiry', function () {
         $expires = now()->addDays(30)->startOfSecond();
 
         $response = $this->actingAs($admin)
+            ->withSession(confirmedSession())
             ->postJson('/api/admin/tokens', ['name' => 'ci', 'expires_at' => $expires->toIso8601String()])
             ->assertSuccessful();
 

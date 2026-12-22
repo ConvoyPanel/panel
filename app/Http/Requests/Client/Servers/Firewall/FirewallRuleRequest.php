@@ -52,22 +52,30 @@ abstract class FirewallRuleRequest extends FormRequest
                 'string',
                 'max:64',
                 Rule::prohibitedIf(fn () => ! in_array(
-                    strtolower((string) $this->input('protocol')),
+                    is_string($protocol = $this->input('protocol')) ? strtolower($protocol) : null,
                     self::ICMP_PROTOCOLS,
                     true,
                 )),
             ],
 
             // For a guest, `iface` must name one of its own network devices.
-            'interface' => ['nullable', 'string', 'regex:/^net\d+$/'],
+            'interface' => ['nullable', 'string', 'regex:/^net\d+$/D'],
 
             'log_level' => ['nullable', new Enum(FirewallLogLevel::class)],
-            'comment' => ['nullable', 'string', 'max:255'],
+            // Proxmox stores a rule as one line of its config.
+            'comment' => ['nullable', 'string', 'max:255', 'not_regex:/[\r\n]/'],
 
             // The digest the client last read the ruleset at. Positions
             // renumber on every write, so without this a delete or edit aimed
             // at "rule 2" can land on a rule the user never saw.
             'digest' => ['nullable', 'string', 'max:64'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'comment.not_regex' => 'The comment must be on one line.',
         ];
     }
 

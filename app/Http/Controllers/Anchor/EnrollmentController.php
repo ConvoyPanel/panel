@@ -45,6 +45,10 @@ class EnrollmentController
             throw new UnprocessableEntityHttpException('This token enrolls the bundled relay. Run the enrollment with --mode relay.');
         }
 
+        if ($this->bundledRelay->matches($token) && ! $this->bundledRelay->accepts($request)) {
+            throw new UnprocessableEntityHttpException('This token works only inside the panel\'s own Docker network. To enroll a relay elsewhere, add one on the Relays page.');
+        }
+
         [$installation, $check] = match (true) {
             $this->bundledRelay->matches($token) => [$this->enrollBundledRelay($request), null],
             Str::startsWith($token, AnchorEnrollmentKeyService::TOKEN_PREFIX) => $this->selfRegister($request, $token),

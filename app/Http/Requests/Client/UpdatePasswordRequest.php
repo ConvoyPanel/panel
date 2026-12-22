@@ -11,7 +11,7 @@ class UpdatePasswordRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['required', 'string', 'current_password:web'],
+            'current_password' => ['bail', 'required', 'string', 'current_password:web'],
             // The policy itself — length, breach check, bcrypt's byte ceiling, and deliberately
             // no character-composition rules — lives in PasswordPolicy so the admin endpoints
             // that set somebody else's password hold to the same bar.

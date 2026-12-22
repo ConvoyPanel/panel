@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
 use Spatie\LaravelData\DataCollection;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class PasskeyController extends Controller
 {
@@ -38,11 +39,18 @@ class PasskeyController extends Controller
 
     public function store(Request $request, GenerateNewRecoveryCodes $generateRecoveryCodes)
     {
+        // Taken out as it's read: each set of options is for one attempt.
+        $options = $request->session()->pull('passkeys.registration-options');
+
+        if (! is_string($options)) {
+            throw new BadRequestHttpException('This passkey request expired. Start adding the passkey again.');
+        }
+
         $recoveryCodesCreated = empty($request->user()->two_factor_recovery_codes);
         $passkey = $this->storeAction->execute(
             authenticatable: $request->user(),
             passkeyJson: $request->getContent(),
-            passkeyOptionsJson: $request->session()->get('passkeys.registration-options'),
+            passkeyOptionsJson: $options,
             hostName: $request->getHost(),
         );
 

@@ -20,6 +20,7 @@ import {
 import type { AdminUser } from '@/types/admin/user.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -75,6 +76,7 @@ interface Props {
  * account already has one, so a blank box leaves it untouched.
  */
 const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
+    const { t } = useLingui()
     const current = user === 'new' ? null : user
     const { data: roles } = useAdminRoles()
     const { data: me } = useCurrentUser()
@@ -250,8 +252,10 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                                 autoComplete={'new-password'}
                                 description={
                                     current
-                                        ? 'Leave blank to keep the current password.'
-                                        : 'Leave blank to send an invite instead.'
+                                        ? cannotChangeOwnRole
+                                            ? t`Leave blank to keep the current password.`
+                                            : t`Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys.`
+                                        : t`Leave blank to send an invite instead.`
                                 }
                             />
                             {/* Only once there is something to grade: on an edit

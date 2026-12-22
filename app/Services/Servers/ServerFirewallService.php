@@ -19,6 +19,7 @@ use App\Services\Proxmox\Server\ProxmoxFirewallClient;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ServerFirewallService
@@ -111,7 +112,7 @@ class ServerFirewallService
          * rule already in the list. The rule is therefore moved into the
          * position the caller asked for straight after it is created.
          */
-        $this->firewallClient->createRule($rule->toPayload());
+        $this->reportRefusedFields(fn () => $this->firewallClient->createRule($rule->toPayload()));
 
         if ($desiredPosition > 0) {
             $this->firewallClient->moveRule(0, $this->toInsertIndex(0, $desiredPosition));
@@ -183,9 +184,33 @@ class ServerFirewallService
         }
 
         $this->guardAgainstStaleWrite(
-            fn () => $this->firewallClient->updateRule($position, $payload),
+            fn () => $this->reportRefusedFields(fn () => $this->firewallClient->updateRule($position, $payload)),
             $digest,
         );
+    }
+
+    /**
+     * Proxmox decides which protocols, ports, macros, aliases and IP sets a rule can name, so a
+     * value it doesn't know is only found out here. Its answer goes on the field it's about.
+     *
+     * @throws RequestException
+     * @throws ValidationException
+     */
+    private function reportRefusedFields(callable $write): void
+    {
+        try {
+            $write();
+        } catch (RequestException $e) {
+            $properties = array_flip(FirewallRuleData::OPTIONAL_KEYS);
+            $messages = [];
+
+            foreach ($e->parameterErrors() as $parameter => $error) {
+                $field = isset($properties[$parameter]) ? Str::snake($properties[$parameter]) : $parameter;
+                $messages[$field] = "Proxmox didn't accept this value: {$error}.";
+            }
+
+            throw $messages === [] ? $e : ValidationException::withMessages($messages);
+        }
     }
 
     /**

@@ -16,14 +16,16 @@ import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { format, formatDistanceToNow } from 'date-fns'
 import { useState } from 'react'
 
-import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
+import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -70,16 +72,33 @@ const CreatedBy = ({ token }: { token: ApiKey }) =>
         <span className={'text-faint'}>Unknown</span>
     )
 
+/** On a token the panel refuses because of what happened to the admin who made it. */
+const BlockedBadge = ({ token }: { token: ApiKey }) => {
+    const { t } = useLingui()
+
+    if (!token.isCreatorBlocked) return null
+
+    return (
+        <Badge
+            variant={'warning'}
+            title={t`The admin who created it is suspended or can no longer manage API tokens.`}
+        >
+            <Trans>Blocked</Trans>
+        </Badge>
+    )
+}
+
 const TokensIndex = () => {
     const [editingToken, setEditingToken] = useState<ApiKey | null>(null)
-    const confirm = useConfirmationStore(state => state.confirm)
+    const [revokingToken, setRevokingToken] = useState<ApiKey | null>(null)
+    const { t } = useLingui()
     const { queryParams, tableProps } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } = useTokens(queryParams)
     const mutate = useQueryMutator<PaginatedApiKeys>(
         tokenQueries.list(queryParams).queryKey
     )
 
-    const { mutate: revoke } = useMutation({
+    const { mutateAsync: revoke } = useMutation({
         mutationFn: (token: ApiKey) => deleteToken(token.id),
         onSuccess: (_, token) => {
             mutate(data =>
@@ -96,19 +115,6 @@ const TokensIndex = () => {
             toast.add({ title: "Couldn't revoke the token", type: 'error' }),
     })
 
-    const handleDelete = async (token: ApiKey) => {
-        const confirmed = await confirm({
-            title: `Revoke ${isolate(token.name)}?`,
-            description:
-                "Anything using this token loses access to the API immediately. This can't be undone.",
-            confirmText: 'Revoke',
-            confirmButton: { variant: 'destructive' },
-        })
-        if (!confirmed) return
-
-        revoke(token)
-    }
-
     const renderActions = (token: ApiKey) => (
         <>
             <DropdownMenuItem onClick={() => setEditingToken(token)}>
@@ -117,7 +123,7 @@ const TokensIndex = () => {
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant={'destructive'}
-                onClick={() => handleDelete(token)}
+                onClick={() => setRevokingToken(token)}
             >
                 Revoke
             </DropdownMenuItem>
@@ -131,8 +137,11 @@ const TokensIndex = () => {
             enableHiding: false,
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
-                <span className={'text-foreground font-medium'}>
-                    <bdi>{row.original.name}</bdi>
+                <span className={'flex items-center gap-2'}>
+                    <span className={'text-foreground font-medium'}>
+                        <bdi>{row.original.name}</bdi>
+                    </span>
+                    <BlockedBadge token={row.original} />
                 </span>
             ),
         },
@@ -196,11 +205,23 @@ const TokensIndex = () => {
     const createButton = <CreateTokenModal mutate={mutate} />
 
     const dialog = (
-        <EditTokenNetworksModal
-            token={editingToken}
-            onClose={() => setEditingToken(null)}
-            mutate={mutate}
-        />
+        <>
+            <EditTokenNetworksModal
+                token={editingToken}
+                onClose={() => setEditingToken(null)}
+                mutate={mutate}
+            />
+            <ConfirmWithAuthDialog
+                subject={revokingToken}
+                onClose={() => setRevokingToken(null)}
+                title={token => t`Revoke ${isolate(token.name)}?`}
+                description={() =>
+                    t`Anything using this token loses access to the API immediately. This can't be undone.`
+                }
+                confirmText={t`Revoke`}
+                onConfirm={revoke}
+            />
+        </>
     )
 
     // No tokens at all: the empty state is the page (Empty board).
@@ -238,12 +259,15 @@ const TokensIndex = () => {
                             <div
                                 className={'flex min-w-0 flex-1 flex-col gap-1'}
                             >
-                                <span
-                                    className={
-                                        'text-foreground truncate font-medium'
-                                    }
-                                >
-                                    <bdi>{token.name}</bdi>
+                                <span className={'flex items-center gap-2'}>
+                                    <span
+                                        className={
+                                            'text-foreground truncate font-medium'
+                                        }
+                                    >
+                                        <bdi>{token.name}</bdi>
+                                    </span>
+                                    <BlockedBadge token={token} />
                                 </span>
                                 <span
                                     className={
