@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Nodes;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Node;
+use App\Rules\Fqdn;
 use App\Rules\NoBidiControls;
 use App\Support\NodeTags;
 use Illuminate\Support\Arr;
@@ -15,12 +16,18 @@ class UpdateNodeRequest extends BaseApiRequest
     {
         // The Anchor identity and the cluster CA have their own paths: enrollment sets the
         // identity, and a changed CA is reviewed before it is trusted (`cluster-ca/approve`).
+        $node = $this->parameter('node', Node::class);
         $rules = Arr::except(
-            Node::getRulesForUpdate($this->parameter('node', Node::class)),
+            Node::getRulesForUpdate($node),
             ['agent_uuid', 'tls_ca'],
         );
         $rules['name'][] = new NoBidiControls;
         $rules['display_name'][] = new NoBidiControls;
+
+        // Saving another setting still works while DNS is down.
+        if ($this->input('fqdn') !== $node->fqdn) {
+            $rules['fqdn'][] = Fqdn::make();
+        }
 
         return $rules;
     }
