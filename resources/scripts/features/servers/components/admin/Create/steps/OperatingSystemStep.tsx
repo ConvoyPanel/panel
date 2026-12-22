@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react'
-import { useFormContext, useWatch } from 'react-hook-form'
+import { useWatch } from 'react-hook-form'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 
 import ProvisionerFields from '../ProvisionerFields'
 import ImagePicker from '../pickers/ImagePicker'
+import useStartFollowsDeferral from '../use-start-follows-deferral'
 
 /**
  * Step 4: the OS to install, or that the owner picks one later.
@@ -15,18 +15,8 @@ import ImagePicker from '../pickers/ImagePicker'
  * moving the box that was just clicked.
  */
 const OperatingSystemStep = () => {
-    const { setValue } = useFormContext()
     const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
-    const wasDeferred = useRef(deferredOsSelection)
-
-    // Handing the choice to the owner means nothing is built now; taking it
-    // back restores the build.
-    useEffect(() => {
-        if (wasDeferred.current === deferredOsSelection) return
-
-        wasDeferred.current = deferredOsSelection
-        setValue('shouldStartOnCompletion', !deferredOsSelection)
-    }, [deferredOsSelection, setValue])
+    useStartFollowsDeferral()
 
     const builds = !deferredOsSelection
 

@@ -1,3 +1,4 @@
+import { storageTitle } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import { useStorages } from '@/features/nodes/storages/api.ts'
 import { Storage } from '@/features/nodes/types'
 import byteSize from 'byte-size'
@@ -49,7 +50,7 @@ const StoragePicker = ({
     // the free space under it.
     const items = (filteredStorages ?? []).map(storage => ({
         value: storage.id.toString(),
-        label: storage.displayName,
+        label: storageTitle(storage),
     }))
 
     // A node with one place to put the disk has nothing to choose.
@@ -106,7 +107,7 @@ const StoragePicker = ({
                                                     'truncate font-medium'
                                                 }
                                             >
-                                                {storage.displayName}
+                                                {storageTitle(storage)}
                                             </span>
                                             <span
                                                 className={

@@ -1,5 +1,6 @@
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconCheck, IconSelector } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -62,6 +63,7 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
  * can't know in advance.
  */
 const PlacementCard = () => {
+    const { t } = useLingui()
     const [
         nodeId,
         nodeAuto,
@@ -110,6 +112,7 @@ const PlacementCard = () => {
         }
     }, [data, nodeAuto, autoPick, nodeId, changeNode, clearErrors])
 
+    const wantedTags = ((nodeTags ?? []) as string[]).join(', ')
     const node = nodes.find(item => String(item.id) === nodeId)
     const now = node ? allocatedPercent(node) : 0
     const after = node ? allocatedPercent(node, adding) : 0
@@ -163,7 +166,9 @@ const PlacementCard = () => {
                                                 >
                                                     {isLoading
                                                         ? 'Finding a node'
-                                                        : 'Select a node'}
+                                                        : data && wantedTags
+                                                          ? t`No node tagged ${wantedTags} has room`
+                                                          : 'Select a node'}
                                                 </span>
                                             )}
                                             <span className={'flex-1'} />
