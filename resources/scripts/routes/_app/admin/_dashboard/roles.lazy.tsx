@@ -10,6 +10,7 @@ import RoleFormDialog, {
 import {
     type AdminRole,
     adminPermissionLabels,
+    roleDescription,
 } from '@/features/roles/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { i18n } from '@lingui/core'
@@ -135,9 +136,9 @@ const Roles = () => {
             cell: role => (
                 <span
                     className={'block truncate'}
-                    title={role.description ?? undefined}
+                    title={roleDescription(i18n, role) ?? undefined}
                 >
-                    {role.description}
+                    {roleDescription(i18n, role)}
                 </span>
             ),
         },

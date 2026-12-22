@@ -6256,6 +6256,10 @@ msgstr "Full"
 msgid "Full access"
 msgstr "Full access"
 
+#: resources/scripts/features/roles/types.ts
+msgid "Full access to every part of the admin area."
+msgstr "Full access to every part of the admin area."
+
 #: resources/scripts/features/account/api-keys/api.ts
 msgid "Full access to your account’s resources."
 msgstr "Full access to your account’s resources."
@@ -7421,6 +7425,10 @@ msgstr "Manage servers"
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Managed by an administrator."
 msgstr "Managed by an administrator."
+
+#: resources/scripts/features/roles/types.ts
+msgid "Manages accounts and reads what they own."
+msgstr "Manages accounts and reads what they own."
 
 #: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
 #: resources/scripts/features/servers/components/client/Backups/BackupTable.tsx
@@ -9078,6 +9086,10 @@ msgstr "Owner chooses"
 msgid "Owners and subusers lose access to these servers. Webhooks get a server deletion event for each one, so billing systems may cancel them."
 msgstr "Owners and subusers lose access to these servers. Webhooks get a server deletion event for each one, so billing systems may cancel them."
 
+#: resources/scripts/features/roles/types.ts
+msgid "Owns nodes and address space."
+msgstr "Owns nodes and address space."
+
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Packets will appear here as the firewall logs them."
 msgstr "Packets will appear here as the firewall logs them."
@@ -9725,6 +9737,10 @@ msgstr "Read only"
 #: resources/scripts/features/servers/storage/api.ts
 msgid "Read-only"
 msgstr "Read-only"
+
+#: resources/scripts/features/roles/types.ts
+msgid "Reads the fleet and restarts a customer server, without changing anything."
+msgstr "Reads the fleet and restarts a customer server, without changing anything."
 
 #: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
 #: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx

@@ -1,4 +1,4 @@
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { z } from 'zod'
 
@@ -91,6 +91,25 @@ export const adminPermissionGroups: AdminPermissionGroup[] = [
         permissions: ['settings.read', 'settings.manage', 'tokens.manage'],
     },
 ]
+
+/**
+ * The built-in roles' descriptions, which a migration writes to the database in English. One that
+ * an admin has reworded isn't here and shows as it is.
+ */
+const builtInDescriptions: Record<string, MessageDescriptor> = {
+    'Full access to every part of the admin area.': msg`Full access to every part of the admin area.`,
+    'Reads the fleet and restarts a customer server, without changing anything.': msg`Reads the fleet and restarts a customer server, without changing anything.`,
+    'Manages accounts and reads what they own.': msg`Manages accounts and reads what they own.`,
+    'Owns nodes and address space.': msg`Owns nodes and address space.`,
+}
+
+export const roleDescription = (i18n: I18n, role: AdminRole) => {
+    const builtIn = role.isSystem
+        ? builtInDescriptions[role.description ?? '']
+        : undefined
+
+    return builtIn ? i18n._(builtIn) : role.description
+}
 
 export const adminRoleSchema = z.object({
     name: z

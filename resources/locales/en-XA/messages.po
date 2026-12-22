@@ -6256,6 +6256,10 @@ msgstr ""
 msgid "Full access"
 msgstr ""
 
+#: resources/scripts/features/roles/types.ts
+msgid "Full access to every part of the admin area."
+msgstr ""
+
 #: resources/scripts/features/account/api-keys/api.ts
 msgid "Full access to your account’s resources."
 msgstr ""
@@ -7420,6 +7424,10 @@ msgstr ""
 
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Managed by an administrator."
+msgstr ""
+
+#: resources/scripts/features/roles/types.ts
+msgid "Manages accounts and reads what they own."
 msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
@@ -9078,6 +9086,10 @@ msgstr ""
 msgid "Owners and subusers lose access to these servers. Webhooks get a server deletion event for each one, so billing systems may cancel them."
 msgstr ""
 
+#: resources/scripts/features/roles/types.ts
+msgid "Owns nodes and address space."
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Packets will appear here as the firewall logs them."
 msgstr ""
@@ -9724,6 +9736,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/storage/api.ts
 msgid "Read-only"
+msgstr ""
+
+#: resources/scripts/features/roles/types.ts
+msgid "Reads the fleet and restarts a customer server, without changing anything."
 msgstr ""
 
 #: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
