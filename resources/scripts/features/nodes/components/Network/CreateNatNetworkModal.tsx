@@ -11,6 +11,7 @@ import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network
 import { NetworkInterface } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import { useState } from 'react'
@@ -112,8 +113,12 @@ const CreateNatNetworkModal = () => {
                         Create NAT network
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Creates a Proxmox SDN zone on this node. Servers on it
-                        reach the internet through the node’s address.
+                        <Trans>
+                            Creates a Proxmox SDN zone on this node. Servers on
+                            it reach the internet through the node’s address.
+                            It’s IPv4 only. For IPv6, use a bridge with an IPv6
+                            pool.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>

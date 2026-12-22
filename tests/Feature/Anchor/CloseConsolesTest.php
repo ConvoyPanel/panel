@@ -96,9 +96,12 @@ it('closes everything a suspended account has open', function () {
 });
 
 it('closes a server\'s consoles when it is suspended or changes hands', function () {
-    Http::fake(['*' => Http::response(['data' => 'upid'])]);
+    Http::fake([
+        '*/status/current' => Http::response(file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json'))),
+        '*' => Http::response(['data' => 'upid']),
+    ]);
 
-    app(ServerSuspensionService::class)->toggle($this->server, SuspensionAction::SUSPEND);
+    app(ServerSuspensionService::class)->toggle($this->server->fresh(), SuspensionAction::SUSPEND);
     app(ServerOwnershipService::class)->transfer($this->server, User::factory()->create());
 
     $selector = [$this->node->id, ['vm_id' => $this->server->vmid]];

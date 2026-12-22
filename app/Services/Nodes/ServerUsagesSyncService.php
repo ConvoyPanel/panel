@@ -25,27 +25,41 @@ class ServerUsagesSyncService
                 );
 
                 $used = 0;
-                $endingDate = $server->hydrated_at ? Carbon::parse(
-                    $server->hydrated_at,
-                ) : Carbon::now()->firstOfMonth();
+                // Nothing from before the server existed: a VMID can be reused, and the node keeps
+                // the last guest's traffic under it.
+                $countedUntil = $server->hydrated_at
+                    ? Carbon::parse($server->hydrated_at)
+                    : Carbon::now()->firstOfMonth()->max(Carbon::parse($server->created_at));
+                $lastCounted = null;
 
                 foreach ($timepoints as $timepoint) {
                     /* @var ServerTimepointData $timepoint */
-                    if ($timepoint->timestamp->gt($endingDate)) {
-                        // we multiply it by 60 seconds because each metric is
-                        // recorded every 1 minute but the values like netin and
-                        // netout are in bytes/sec
-                        $used += $timepoint->network->in * 60 + $timepoint->network->out * 60;
+                    if (! $timepoint->timestamp->gt($countedUntil)) {
+                        continue;
+                    }
+
+                    // we multiply it by 60 seconds because each metric is
+                    // recorded every 1 minute but the values like netin and
+                    // netout are in bytes/sec
+                    $traffic = $timepoint->network->in * 60 + $timepoint->network->out * 60;
+
+                    if ($traffic > 0) {
+                        $used += $traffic;
+                        $lastCounted = $timepoint->timestamp->max($lastCounted ?? $timepoint->timestamp);
                     }
                 }
 
                 // Added in the database rather than written as a total read
                 // before the statistics call: an admin's edit or the monthly
                 // reset made in the meantime would be overwritten.
-                if ($used > 0) {
-                    $server->increment('bandwidth_usage', $used, ['hydrated_at' => now()]);
-                } elseif ($server->bandwidth_usage > 0) {
-                    $server->update(['hydrated_at' => now()]);
+                //
+                // `hydrated_at` is the time of the last minute counted, not of this sync. Proxmox
+                // writes a minute's row a little after the minute ends, so a sync that recorded its
+                // own time would step over the row before it existed and never count it.
+                if ($lastCounted !== null) {
+                    $server->increment('bandwidth_usage', $used, [
+                        'hydrated_at' => $lastCounted->setTimezone(config('app.timezone')),
+                    ]);
                 }
             } catch (RequestException $e) {
                 // do nothing

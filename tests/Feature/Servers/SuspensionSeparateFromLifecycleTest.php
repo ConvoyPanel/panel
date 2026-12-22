@@ -41,7 +41,7 @@ it('restores the original suspension time when unsuspending fails', function () 
     Http::fake(['*' => Http::response(['errors' => ['boom']], 500)]);
     [$_owner, $_node, $server] = createServerModel();
     $suspendedAt = now()->subDays(3)->startOfSecond();
-    $server->update(['suspended_at' => $suspendedAt]);
+    $server->refresh()->update(['suspended_at' => $suspendedAt]);
 
     expect(fn () => app(ServerSuspensionService::class)->toggle($server, SuspensionAction::UNSUSPEND))
         ->toThrow(Exception::class);

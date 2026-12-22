@@ -48,8 +48,19 @@ class SendPowerCommandJob implements ShouldQueue
     {
         $this->step->markRunning();
 
+        $server = $this->step->deployment->server;
+
+        // Suspended while its install ran. The guest stays off, and lifting the suspension
+        // starts it instead.
+        if ($this->power === PowerCommand::START && $server->isSuspended()) {
+            $server->update(['is_started_on_unsuspend' => true]);
+            $this->step->markCompleted();
+
+            return;
+        }
+
         try {
-            $client->setServer($this->step->deployment->server)->send($this->power);
+            $client->setServer($server)->send($this->power);
         } catch (RequestException $e) {
             // A VM that is already gone is a success for our purposes; any other
             // provider error must propagate so the step is not marked complete.
@@ -57,7 +68,7 @@ class SendPowerCommandJob implements ShouldQueue
                 throw $e;
             }
 
-            $this->logSwallowedNonexistentVM($this->step->deployment->server, 'power command');
+            $this->logSwallowedNonexistentVM($server, 'power command');
         }
 
         // Reached only when the command succeeded (or the VM was already gone).

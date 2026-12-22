@@ -1,6 +1,7 @@
 import { useAddServerAddresses } from '@/features/servers/addresses/api.ts'
 import AddressChecklist from '@/features/servers/addresses/components/AddressChecklist.tsx'
 import type { Address } from '@/types/address.ts'
+import { useLingui } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 import { useEffect, useState } from 'react'
 
@@ -47,6 +48,7 @@ const AddServerAddressesModal = ({
     open,
     onOpenChange,
 }: Props) => {
+    const { t } = useLingui()
     const add = useAddServerAddresses(serverId)
     const [picked, setPicked] = useState<Address[]>([])
     const [error, setError] = useState<string | null>(null)
@@ -68,6 +70,7 @@ const AddServerAddressesModal = ({
                     picked.length === 1
                         ? `Added ${picked[0].ip}`
                         : `Added ${picked.length} addresses`,
+                description: t`Cloud-init only sets up the primary address of each version. Add any other in the server’s operating system.`,
                 type: 'success',
             })
             onOpenChange(false)

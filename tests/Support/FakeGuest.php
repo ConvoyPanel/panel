@@ -89,7 +89,7 @@ class FakeGuest
         $data = match (true) {
             str_ends_with($path, '/status/current') => json_decode((string) file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')), true)['data'],
             str_ends_with($path, '/vzdump/extractconfig') => $this->archivedConfig(),
-            (bool) preg_match('#/tasks/[^/]+/status$#', $path) => taskStatusFixture(['exitstatus' => $this->restoreExit])['data'],
+            (bool) preg_match('#/tasks/[^/]+/status$#', $path) => taskStatusFixture(['exitstatus' => str_contains(rawurldecode($path), ':restore:') ? $this->restoreExit : 'OK'])['data'],
             (bool) preg_match('#/tasks/[^/]+/log$#', $path) => [],
             (bool) preg_match('#/qemu$#', $path) => $this->restore(),
             (bool) preg_match('#/nodes/[^/]+/storage$#', $path) => [self::storage($this->free)],

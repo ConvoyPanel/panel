@@ -20,7 +20,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
 {
     public function authorize(): bool
     {
-        // A root password is a standing credential for the guest: once applied, it
+        // The guest's password is a standing credential for the guest: once applied, it
         // outlives this session, this panel account's password, and
         // any revoked access to the server. So it gets the same identity gate as the
         // account credentials that outlive their session (API tokens, SSH keys) rather
@@ -28,7 +28,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
         // rewriting the authorized key set stays a plain permission check, as before.
         if ($this->input('type') === AuthenticationType::PASSWORD->value
             && ! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException('Your identity must be confirmed to set a root password.');
+            throw new AccessDeniedHttpException('Your identity must be confirmed to set a password.');
         }
 
         return $this->user()->can('updateAuthSettings', $this->parameter('server', Server::class));

@@ -32,8 +32,8 @@ use RuntimeException;
  */
 class RestoredGuestService
 {
-    /** How long to wait for a config change to show, which Proxmox applies in a task. */
-    private const CONFIG_POLL_ATTEMPTS = 20;
+    /** How long to wait for a config change to show, once Proxmox says it made it. */
+    private const CONFIG_POLL_ATTEMPTS = 10;
 
     private const CONFIG_POLL_INTERVAL_MS = 500;
 
@@ -61,7 +61,7 @@ class RestoredGuestService
         }
 
         $config = $this->config($server);
-        $this->configClient->update(['delete' => implode(',', $slots)], $config['digest'] ?? null);
+        $this->configClient->updateVolumes(['delete' => implode(',', $slots)], $config['digest'] ?? null);
 
         $volumes = array_column(array_filter($plan->kept, fn (array $disk) => $disk['detach']), 'volume');
 
@@ -115,7 +115,7 @@ class RestoredGuestService
         }
 
         if ($payload !== []) {
-            $this->configClient->setServer($server)->update($payload, $config['digest'] ?? null);
+            $this->configClient->setServer($server)->updateVolumes($payload, $config['digest'] ?? null);
 
             $volumes = array_column($plan->kept, 'volume');
 
@@ -277,8 +277,8 @@ class RestoredGuestService
     }
 
     /**
-     * Reads the guest back. Proxmox applies a config change in a task whose failure no call
-     * reports, and a server with the backup's network could take an address another one has now.
+     * Reads the guest back. A server left with the backup's network could take an address
+     * another one has now, so this doesn't rely on the writes alone.
      *
      * @throws RequestException
      * @throws ConnectionException
@@ -330,7 +330,7 @@ class RestoredGuestService
         $key = array_search($plan->replaced['volume'], BackupContents::unusedOf($config), true);
 
         if ($key !== false) {
-            $this->configClient->update(['delete' => $key], $config['digest'] ?? null);
+            $this->configClient->updateVolumes(['delete' => $key], $config['digest'] ?? null);
         }
     }
 

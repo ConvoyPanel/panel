@@ -63,7 +63,7 @@ it('sets the display to PVE default when enabling it', function () {
     app(DisplayConsoleService::class)->enable($server);
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
-        && $request->method() === 'POST'
+        && $request->method() === 'PUT'
         && ($request['vga'] ?? null) === 'std');
 });
 
@@ -74,5 +74,5 @@ it('does not rewrite the display of a VM that already has one', function () {
     app(DisplayConsoleService::class)->enable($server);
 
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config')
-        && $request->method() === 'POST');
+        && $request->method() === 'PUT');
 });

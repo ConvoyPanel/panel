@@ -99,6 +99,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant={'destructive'}
+                        disabled={!!disk.movingToStorageName}
                         onClick={() => void handleRemove(disk)}
                     >
                         Remove

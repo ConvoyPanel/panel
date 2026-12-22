@@ -7,6 +7,7 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Rules\StorageAllows;
+use App\Rules\StorageBelongsToNode;
 use App\Services\Nodes\StorageCapacityService;
 use Closure;
 
@@ -23,6 +24,7 @@ class AddServerDiskRequest extends BaseApiRequest
                 'integer',
                 'exists:storages,id',
                 new StorageAllows(StorageContentType::KVM),
+                new StorageBelongsToNode($server->node_id),
             ],
             'size' => [
                 'required',

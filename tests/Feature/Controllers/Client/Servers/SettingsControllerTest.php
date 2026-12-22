@@ -100,7 +100,7 @@ it('does not gate ssh keys behind identity confirmation', function () {
         ],
     );
 
-    $response->assertNoContent();
+    $response->assertOk();
 });
 
 it('accepts ssh keys separated by either kind of line break', function () {
@@ -180,7 +180,7 @@ function setWindowsPassword(User $user, Server $server, string $password = 'Corr
 function sentCipassword(): bool
 {
     return Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/config')
-        && $request->method() === 'POST'
+        && $request->method() === 'PUT'
         && isset($request->data()['cipassword']))->isNotEmpty();
 }
 

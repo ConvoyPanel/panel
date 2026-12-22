@@ -82,6 +82,7 @@ return [
     ],
     'App\\Jobs\\Server\\ConfigureVmJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'nameservers', 'type' => 'array', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\DeleteVmJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],

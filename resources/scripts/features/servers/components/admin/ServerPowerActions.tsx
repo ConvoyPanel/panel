@@ -5,6 +5,8 @@ import {
     useSendPowerCommand,
 } from '@/features/servers/state/api'
 import { Server } from '@/types/server.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
@@ -45,6 +47,7 @@ interface Props {
 // content while it is open, so the state query below runs on demand (when the
 // menu opens) rather than polling every row in the table.
 const ServerPowerActions = ({ server }: Props) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const { data: state } = useQuery(serverStateQueries.detail(server.uuid))
     const { mutateAsync } = useSendPowerCommand(server.uuid)
@@ -70,7 +73,11 @@ const ServerPowerActions = ({ server }: Props) => {
             await mutateAsync(action)
             toast.add({ title: actions[action].toastText, type: 'success' })
         } catch (e) {
-            toast.add({ title: 'Power action failed', type: 'error' })
+            toast.add({
+                title: t`Power action failed`,
+                description: getApiErrorMessage(e, '') || undefined,
+                type: 'error',
+            })
             throw e
         }
     }

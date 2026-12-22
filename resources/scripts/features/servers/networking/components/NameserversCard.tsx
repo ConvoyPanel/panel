@@ -3,6 +3,7 @@ import {
     updateNameservers,
     useNameservers,
 } from '@/features/servers/networking/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
@@ -25,11 +26,15 @@ const errorMessage = (e: unknown, fallback: string): string =>
         ? e.response.data.message
         : fallback
 
+/** What the API takes, and as many as a resolver reads. */
+const MAX_NAMESERVERS = 3
+
 interface Props {
     uuid: string
 }
 
 const NameserversCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { data: nameservers, isLoading } = useNameservers(uuid)
 
@@ -59,11 +64,15 @@ const NameserversCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: nameserverQueries.all(uuid),
             })
-            toast.add({ title: 'Nameservers updated', type: 'success' })
+            toast.add({
+                title: t`Nameservers updated`,
+                description: t`They apply the next time the server restarts.`,
+                type: 'success',
+            })
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, "Couldn't update the nameservers"),
+                title: errorMessage(e, t`Couldn’t update the nameservers`),
                 type: 'error',
             }),
     })
@@ -71,7 +80,9 @@ const NameserversCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>DNS nameservers</CardTitle>
+                <CardTitle>
+                    <Trans>DNS nameservers</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'space-y-2'}>
                 {isLoading ? (
@@ -85,7 +96,7 @@ const NameserversCard = ({ uuid }: Props) => {
                             >
                                 <Input
                                     value={value}
-                                    placeholder={'e.g. 1.1.1.1'}
+                                    placeholder={'1.1.1.1'}
                                     className={'font-mono'}
                                     onChange={e =>
                                         setValues(prev =>
@@ -98,7 +109,7 @@ const NameserversCard = ({ uuid }: Props) => {
                                 <Button
                                     variant={'ghost'}
                                     size={'icon'}
-                                    aria-label={`Remove nameserver ${index + 1}`}
+                                    aria-label={t`Remove nameserver ${index + 1}`}
                                     className={'shrink-0'}
                                     onClick={() =>
                                         setValues(prev =>
@@ -110,20 +121,40 @@ const NameserversCard = ({ uuid }: Props) => {
                                 </Button>
                             </div>
                         ))}
-                        <Button
-                            variant={'outline'}
-                            onClick={() => setValues(prev => [...prev, ''])}
-                        >
-                            <IconPlus className={'size-4'} />
-                            Add nameserver
-                        </Button>
+                        {values.length === 0 && (
+                            <p className={'text-muted-foreground text-sm'}>
+                                <Trans>
+                                    None are set, so the server uses its node’s.
+                                </Trans>
+                            </p>
+                        )}
+                        {values.length < MAX_NAMESERVERS && (
+                            <Button
+                                variant={'outline'}
+                                onClick={() => setValues(prev => [...prev, ''])}
+                            >
+                                <IconPlus className={'size-4'} />
+                                <Trans>Add nameserver</Trans>
+                            </Button>
+                        )}
                     </>
                 )}
             </CardContent>
             {dirty && (
                 <CardFooter>
                     {/* When the change lands, beside the save that makes it. */}
-                    <span>Applied on the next boot via cloud-init</span>
+                    <span>
+                        {values.length === 0 ? (
+                            <Trans>
+                                With none, the server gets the ones a new server
+                                would
+                            </Trans>
+                        ) : (
+                            <Trans>
+                                Applied on the next boot via cloud-init
+                            </Trans>
+                        )}
+                    </span>
                     <div className={'flex items-center gap-2'}>
                         <Button
                             variant={'outline'}
@@ -132,14 +163,14 @@ const NameserversCard = ({ uuid }: Props) => {
                             }
                             disabled={isPending}
                         >
-                            Reset
+                            <Trans>Reset</Trans>
                         </Button>
                         <Button
                             onClick={() => save()}
                             loading={isPending}
                             disabled={!canSave}
                         >
-                            Save changes
+                            <Trans>Save changes</Trans>
                         </Button>
                     </div>
                 </CardFooter>

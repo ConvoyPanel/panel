@@ -32,7 +32,7 @@ export const permissionLabels: Record<ServerPermission, string> = {
     'settings.boot-order': 'Boot order',
     'settings.media': 'Mount ISOs',
     'settings.network': 'Nameservers',
-    'settings.auth': 'Root password and SSH keys',
+    'settings.auth': 'Password and SSH keys',
     'settings.reinstall': 'Reinstall',
 }
 

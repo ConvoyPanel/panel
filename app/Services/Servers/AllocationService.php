@@ -11,9 +11,11 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\CannotModifyPrimaryDiskException;
 use App\Exceptions\Service\Server\Allocation\CannotShrinkDiskException;
 use App\Exceptions\Service\Server\Allocation\DiskResizeFailedException;
+use App\Exceptions\Service\Server\Allocation\DiskUpdateFailedException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyUnmountedException;
 use App\Exceptions\Service\Server\Allocation\NoAvailableDiskInterfaceException;
+use App\Exceptions\Service\Server\Allocation\ServerDisksBusyException;
 use App\Models\ISO;
 use App\Models\Node;
 use App\Models\Server;
@@ -23,6 +25,7 @@ use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Throwable;
 
 class AllocationService
 {
@@ -102,19 +105,39 @@ class AllocationService
             $this->configClient->setServer($server)->update($payload);
         }
 
-        // We're assuming the largest disk is the disk to be resized.
-        /** @var ?DiskData $disk */
-        $disk = $config->disks->reduce(function (?DiskData $carry, DiskData $disk) {
-            if ($carry === null || $disk->size > $carry->size) {
-                return $disk;
-            }
-
-            return $carry;
-        });
+        $disk = $this->primaryDisk($server, $config);
 
         if ($disk !== null && $server->disk > $disk->size) {
             $this->diskResize->resize($server, $disk, $server->disk);
         }
+    }
+
+    /**
+     * The guest's primary disk: the one on the slot recorded when it was built. A server
+     * from before that was recorded falls back to its largest disk that isn't one of its
+     * data disks.
+     */
+    private function primaryDisk(Server $server, ServerConfigData $config): ?DiskData
+    {
+        $disks = $server->disks()->whereNotNull('interface')->get();
+        $slot = $disks->firstWhere('is_primary', true)?->interface;
+
+        if ($slot !== null) {
+            $recorded = $config->disks->first(fn (DiskData $disk) => $disk->interface->value === $slot);
+
+            if ($recorded !== null) {
+                return $recorded;
+            }
+        }
+
+        $data = $disks->where('is_primary', false)->pluck('interface')->all();
+
+        return $config->disks
+            ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK
+                && ! str_contains($disk->volume, 'cloudinit')
+                && ! in_array($disk->interface->value, $data, true))
+            ->sortByDesc(fn (DiskData $disk) => $disk->size)
+            ->first();
     }
 
     /**
@@ -190,7 +213,7 @@ class AllocationService
         }
 
         if ($payload !== []) {
-            $this->configClient->setServer($server)->update($payload, $config->digest);
+            $this->configClient->setServer($server)->updateVolumes($payload, $config->digest);
         }
     }
 
@@ -239,12 +262,19 @@ class AllocationService
      * on Proxmox (reuses {@see syncDisks}, so slot assignment + idempotency are
      * shared). Capacity is validated by the request layer.
      *
+     * A server with no guest yet only gets the row, and its build allocates the disk. When
+     * the node refuses the disk the row goes again: left behind, the next build or limit
+     * change would add a disk the admin was told wasn't added.
+     *
+     * @throws DiskUpdateFailedException
      * @throws RequestException
      * @throws ConnectionException
      * @throws NoAvailableDiskInterfaceException
      */
     public function addDisk(Server $server, int $storageId, int $sizeBytes): ServerDisk
     {
+        ServerDisksBusyException::throwIfBusy($server);
+
         $disk = $server->disks()->create([
             'storage_id' => $storageId,
             'size' => $sizeBytes,
@@ -253,7 +283,17 @@ class AllocationService
             'disk_index' => (int) $server->disks()->max('disk_index') + 1,
         ]);
 
-        $this->syncDisks($server);
+        if (! $server->hasGuest()) {
+            return $disk;
+        }
+
+        try {
+            $this->syncDisks($server);
+        } catch (Throwable $e) {
+            $disk->delete();
+
+            throw $e;
+        }
 
         return $disk->refresh();
     }
@@ -282,6 +322,8 @@ class AllocationService
         if ($newSizeBytes === $disk->size) {
             return;
         }
+
+        ServerDisksBusyException::throwIfBusy($server);
 
         if ($disk->interface !== null) {
             $config = $this->configClient->setServer($server)->getConfig();
@@ -317,15 +359,22 @@ class AllocationService
      * *detaches* on Proxmox (the volume lingers as `unusedN`); we then destroy
      * that freed volume so nothing is left orphaned on the storage.
      *
+     * The row goes only once Proxmox has let go of the disk, so a refused removal doesn't
+     * leave a disk on the guest that the panel no longer knows about.
+     *
      * @throws RequestException
      * @throws ConnectionException
      * @throws CannotModifyPrimaryDiskException
+     * @throws DiskUpdateFailedException
+     * @throws ServerDisksBusyException
      */
     public function removeDisk(Server $server, ServerDisk $disk): void
     {
         if ($disk->is_primary) {
             throw new CannotModifyPrimaryDiskException;
         }
+
+        ServerDisksBusyException::throwIfBusy($server);
 
         // Never built (no interface assigned) — nothing on the VM to detach.
         if ($disk->interface === null) {
@@ -345,7 +394,10 @@ class AllocationService
             // Detach: the volume becomes an `unusedN` entry (async on a running
             // VM — see the poll constants). Match on the exact volume id, not a
             // before/after count, so a concurrent unused slot can't fool us.
-            $client->update(['delete' => $disk->interface], $config->digest);
+            if (! $client->updateVolumes(['delete' => $disk->interface], $config->digest)) {
+                throw new DiskUpdateFailedException('the removal is still running. Try again in a minute.');
+            }
+
             $this->purgeDetachedVolume($client, $onVm->volume);
         }
 
@@ -368,7 +420,7 @@ class AllocationService
             $key = $this->findUnusedKeyForVolume($raw, $volume);
 
             if ($key !== null) {
-                $client->update(['delete' => $key], $raw['digest'] ?? null);
+                $client->updateVolumes(['delete' => $key], $raw['digest'] ?? null);
 
                 return;
             }
@@ -399,9 +451,9 @@ class AllocationService
         return null;
     }
 
-    public function setBootOrder(Server $server, array $disks)
+    public function setBootOrder(Server $server, array $disks): void
     {
-        return $this->configClient->setServer($server)->update([
+        $this->configClient->setServer($server)->update([
             'boot' => count($disks) > 0 ? 'order='.Arr::join($disks, ';') : '',
         ]);
     }

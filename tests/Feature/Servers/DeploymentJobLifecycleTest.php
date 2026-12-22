@@ -6,14 +6,17 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\DeleteVmJob;
+use App\Jobs\Server\FetchImageJob;
 use App\Jobs\Server\ImportVmJob;
 use App\Jobs\Server\StopVmJob;
 use App\Models\Deployment;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Services\Images\ImageResidencyService;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -97,20 +100,21 @@ it('starts the import once, then resumes polling the same task to completion', f
     $service->shouldReceive('build')->once()->andReturn('UPID:import:abc'); // exactly once across both runs
     $service->shouldReceive('getImportProgress')->andReturn([40, 100]);
     $service->shouldReceive('isVmCreated')->andReturn(false, true);
+    $service->shouldReceive('guestAtVmid')->andReturn(VmidOwner::THIS_SERVER);
 
     $residency = Mockery::mock(ImageResidencyService::class);
     $residency->shouldReceive('volids')->andReturn(['system' => 'local:import/image.qcow2']);
 
     $job = (new ImportVmJob($step))->setJob(fakeQueueJob());
 
-    $job->handle($service, $residency, app(VmidAllocator::class)); // kick + first poll: not created yet → released
+    $job->handle($service, $residency, app(VmidAllocator::class), idleTasks()); // kick + first poll: not created yet → released
     $step->refresh();
     expect($step->task_upid)->toBe('UPID:import:abc')
         ->and($step->status)->toBe(DeploymentStatus::RUNNING)
         ->and($step->progress_total)->toBe(100)
         ->and($step->progress_current)->toBe(40);
 
-    $job->handle($service, $residency, app(VmidAllocator::class)); // second poll: created → completed, no rebuild
+    $job->handle($service, $residency, app(VmidAllocator::class), idleTasks()); // second poll: created → completed, no rebuild
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
@@ -276,27 +280,30 @@ function vmidTakenError(int $vmid): RequestException
     );
 }
 
-/**
- * Fakes the cluster's guest list with one guest at VMID, as Proxmox lists it.
- *
- * @param  array<string, mixed>  $guest
- */
-function fakeGuestAt(int $vmid, array $guest): void
+/** Tasks that are all still running. */
+function idleTasks(): ProxmoxTaskWatcher
 {
-    Http::fake(['*/cluster/resources*' => Http::response(['data' => [
-        ['id' => "qemu/{$vmid}", 'type' => 'qemu', 'vmid' => $vmid, 'node' => 'pve', ...$guest],
-    ]])]);
+    return tap(Mockery::mock(ProxmoxTaskWatcher::class), function ($tasks) {
+        $tasks->shouldReceive('finished')->andReturn(null);
+    });
+}
+
+function importResidency(): ImageResidencyService
+{
+    return tap(Mockery::mock(ImageResidencyService::class), function ($residency) {
+        $residency->shouldReceive('volids')->andReturn(['system' => 'local:import/image.qcow2']);
+    });
 }
 
 it('moves the server to a new VMID and creates it there when another guest took its own', function () {
     [$step, $server] = makeStepFor('import');
     $server->forceFill(['vmid' => 150])->save();
-    fakeGuestAt(150, ['name' => 'made-in-the-proxmox-ui']);
 
     $service = Mockery::mock(ServerBuildService::class);
     $service->shouldReceive('build')->once()
         ->withArgs(fn ($built) => $built->vmid === 150)
         ->andThrow(vmidTakenError(150));
+    $service->shouldReceive('guestAtVmid')->andReturn(VmidOwner::ANOTHER_GUEST);
     $service->shouldReceive('build')->once()
         ->withArgs(fn ($built) => $built->vmid === 151)
         ->andReturn('UPID:import:new');
@@ -313,39 +320,147 @@ it('moves the server to a new VMID and creates it there when another guest took 
     $residency = Mockery::mock(ImageResidencyService::class);
     $residency->shouldReceive('volids')->andReturn(['system' => 'local:import/image.qcow2']);
 
-    (new ImportVmJob($step))->setJob(fakeQueueJob())->handle($service, $residency, $vmids);
+    (new ImportVmJob($step))->setJob(fakeQueueJob())->handle($service, $residency, $vmids, idleTasks());
 
     expect($server->fresh()->vmid)->toBe(151)
         ->and($step->fresh()->task_upid)->toBe('UPID:import:new');
 });
 
 /*
- * A create Proxmox accepted, by a worker that stopped before it recorded the task, leaves the
- * server's own guest at its VMID. Moving the server would leave that guest behind with nothing
- * to delete it.
+ * A create Proxmox accepted and the panel never heard back about: the request timed out, or the
+ * worker stopped before it recorded the task. The guest at the VMID is the server's own. Moving
+ * the server would leave that guest behind with nothing to delete it, and build a second one.
  */
-it('keeps the VMID when the guest there could be the server\'s own', function (array $guest) {
+it('resumes a create that is already running instead of moving the server', function () {
     [$step, $server] = makeStepFor('import');
     $server->forceFill(['vmid' => 150])->save();
-    // Pest calls a closure in a dataset before the test runs, so the server's name is filled in here.
-    fakeGuestAt(150, array_map(fn ($value) => $value === ':hostname' ? $server->hostname : $value, $guest));
 
     $service = Mockery::mock(ServerBuildService::class);
     $service->shouldReceive('build')->once()->andThrow(vmidTakenError(150));
+    $service->shouldReceive('guestAtVmid')->andReturn(VmidOwner::THIS_SERVER);
+    $service->shouldReceive('findCreateTask')->once()->andReturn('UPID:import:running');
+    $service->shouldReceive('getImportProgress')->with(Mockery::any(), 'UPID:import:running')->andReturn([10, 100]);
+    $service->shouldReceive('isVmCreated')->andReturn(false, true);
 
     $vmids = Mockery::mock(VmidAllocator::class);
     $vmids->shouldNotReceive('reassign');
 
-    $residency = Mockery::mock(ImageResidencyService::class);
-    $residency->shouldReceive('volids')->andReturn(['system' => 'local:import/image.qcow2']);
+    $job = (new ImportVmJob($step))->setJob(fakeQueueJob());
+    $job->handle($service, importResidency(), $vmids, idleTasks());
 
-    expect(fn () => (new ImportVmJob($step))->setJob(fakeQueueJob())->handle($service, $residency, $vmids))
+    expect($server->fresh()->vmid)->toBe(150)
+        ->and($step->fresh()->task_upid)->toBe('UPID:import:running');
+
+    $job->handle($service, importResidency(), $vmids, idleTasks());
+
+    expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+});
+
+it('starts over when the create it resumed turns out to be another guest\'s', function () {
+    [$step] = makeStepFor('import');
+    $step->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:import:theirs']);
+
+    $service = Mockery::mock(ServerBuildService::class);
+    $service->shouldReceive('getImportProgress')->andReturn([0, 0]);
+    $service->shouldReceive('isVmCreated')->andReturn(true);
+    $service->shouldReceive('guestAtVmid')->andReturn(VmidOwner::ANOTHER_GUEST);
+
+    (new ImportVmJob($step))->setJob(fakeQueueJob())
+        ->handle($service, importResidency(), Mockery::mock(VmidAllocator::class), idleTasks());
+
+    expect($step->fresh())->task_upid->toBeNull()->status->toBe(DeploymentStatus::RUNNING);
+});
+
+it('keeps the VMID when it cannot tell whose the guest there is', function () {
+    [$step, $server] = makeStepFor('import');
+    $server->forceFill(['vmid' => 150])->save();
+
+    $service = Mockery::mock(ServerBuildService::class);
+    $service->shouldReceive('build')->once()->andThrow(vmidTakenError(150));
+    $service->shouldReceive('guestAtVmid')->andReturn(VmidOwner::UNKNOWN);
+
+    $vmids = Mockery::mock(VmidAllocator::class);
+    $vmids->shouldNotReceive('reassign');
+
+    expect(fn () => (new ImportVmJob($step))->setJob(fakeQueueJob())->handle($service, importResidency(), $vmids, idleTasks()))
         ->toThrow(RequestException::class);
     expect($server->fresh()->vmid)->toBe(150);
+});
+
+it('tells whose guest is at the VMID from the guest\'s own config', function (array|string $config, VmidOwner $owner) {
+    [, , $server] = createServerModel();
+    $server->forceFill(['hostname' => 'web1', 'smbios_uuid' => '6a1b2c3d-0000-4000-8000-000000000001'])->save();
+    fakeProxmox(['*/config' => is_array($config)
+        ? Http::response(['data' => $config])
+        : Http::response(['data' => null, 'message' => $config], 500)]);
+
+    expect(app(ServerBuildService::class)->guestAtVmid($server))->toBe($owner);
 })->with([
-    'still being created' => [['name' => 'anything', 'lock' => 'create']],
-    'named like the server' => [['name' => ':hostname']],
+    'still being created, with nothing but the lock written' => [['lock' => 'create'], VmidOwner::THIS_SERVER],
+    'the server\'s identity' => [
+        ['name' => 'web1', 'smbios1' => 'uuid=6A1B2C3D-0000-4000-8000-000000000001'],
+        VmidOwner::THIS_SERVER,
+    ],
+    'only the server\'s name' => [['name' => 'web1', 'smbios1' => 'uuid=ffffffff-0000-4000-8000-000000000001'], VmidOwner::UNKNOWN],
+    'another guest' => [['name' => 'db', 'smbios1' => 'uuid=ffffffff-0000-4000-8000-000000000001'], VmidOwner::ANOTHER_GUEST],
+    'a container, or a guest on another node' => [
+        "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist",
+        VmidOwner::ANOTHER_GUEST,
+    ],
+    'an error' => ['internal error', VmidOwner::UNKNOWN],
 ]);
+
+it('fails the import with Proxmox\'s reason when the create task fails', function () {
+    [$step] = makeStepFor('import');
+    $step->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:import:abc']);
+    fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'storage is full']))]);
+
+    $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
+    $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
+        fn (Throwable $e) => $e->getMessage() === "Proxmox couldn't create the VM: storage is full",
+    ));
+    $queueJob->shouldNotReceive('release');
+
+    app()->call([(new ImportVmJob($step))->setJob($queueJob), 'handle']);
+});
+
+/*
+ * The download step only watched for the file, so a download that had failed sat at 100% until
+ * the step's three hours ran out.
+ */
+describe('a finished image download whose file is missing', function () {
+    beforeEach(function () {
+        [$this->step] = makeStepFor('import');
+        $this->step->update(['name' => 'fetch-image', 'status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:download']);
+
+        $this->residency = Mockery::mock(ImageResidencyService::class);
+        $this->residency->shouldReceive('isResident')->andReturn(false);
+        app()->instance(ImageResidencyService::class, $this->residency);
+
+        $this->queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
+        $this->run = fn () => app()->call([(new FetchImageJob($this->step))->setJob($this->queueJob), 'handle']);
+    });
+
+    it('fails with the reason when the download failed', function () {
+        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'download failed: 404 Not Found']))]);
+        $this->queueJob->shouldReceive('fail')->once()->with(Mockery::on(
+            fn (Throwable $e) => $e->getMessage() === "The node couldn't download the image: download failed: 404 Not Found",
+        ));
+        $this->queueJob->shouldNotReceive('release');
+
+        ($this->run)();
+    });
+
+    it('gives a download that succeeded a moment for the image\'s other disk, then fails', function () {
+        fakeProxmox();
+        $this->queueJob->shouldReceive('release')->once();
+        $this->queueJob->shouldReceive('fail')->once();
+
+        ($this->run)();
+        $this->travel(3)->minutes();
+        ($this->run)();
+    });
+});
 
 it('fails the create, rather than renumber, for any other error', function () {
     [$step, $server] = makeStepFor('import');
@@ -359,6 +474,6 @@ it('fails the create, rather than renumber, for any other error', function () {
     $residency = Mockery::mock(ImageResidencyService::class);
     $residency->shouldReceive('volids')->andReturn(['system' => 'local:import/image.qcow2']);
 
-    expect(fn () => (new ImportVmJob($step))->setJob(fakeQueueJob())->handle($service, $residency, $vmids))
+    expect(fn () => (new ImportVmJob($step))->setJob(fakeQueueJob())->handle($service, $residency, $vmids, idleTasks()))
         ->toThrow(RequestException::class);
 });

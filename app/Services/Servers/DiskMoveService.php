@@ -3,6 +3,7 @@
 namespace App\Services\Servers;
 
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Server\Allocation\ServerDisksBusyException;
 use App\Jobs\Server\FinishDiskMoveJob;
 use App\Models\Server;
 use App\Models\ServerDisk;
@@ -22,11 +23,14 @@ class DiskMoveService
     public function __construct(private ProxmoxDiskClient $disks) {}
 
     /**
+     * @throws ServerDisksBusyException
      * @throws RequestException
      * @throws ConnectionException
      */
     public function start(Server $server, ServerDisk $disk, Storage $storage): void
     {
+        ServerDisksBusyException::throwIfBusy($server);
+
         // Not built yet: there is nothing to copy, and the build makes it on the new storage.
         if ($disk->interface === null) {
             $this->finish($server, $disk, $storage);

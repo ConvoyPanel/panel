@@ -5,6 +5,7 @@ import type {
     ServerResources,
     ServerTimepointData,
 } from '@/types/server'
+import { useLingui } from '@lingui/react/macro'
 import { type UseQueryOptions, useQuery } from '@tanstack/react-query'
 import byteSize from 'byte-size'
 import { format } from 'date-fns'
@@ -301,6 +302,7 @@ export const useServerUsage = ({
     size = 'default',
     source = 'client',
 }: Options): UsageChart[] => {
+    const { t } = useLingui()
     const queries = usageQueries[source]
     const isLive = range === 'live'
     const statistics = useQuery({
@@ -386,6 +388,7 @@ export const useServerUsage = ({
 
     const cpu = live ? formatPercent(live.cpuUsed * 100) : unknown
     const memory = live ? byteFigure(live.memoryUsed) : undefined
+    const memorySize = server ? formatBytes(server.memory) : ''
 
     const disk = resources.data
         ? {
@@ -419,7 +422,8 @@ export const useServerUsage = ({
             label: 'Memory',
             value: memory?.value ?? unknown,
             unit: memory?.unit,
-            capacity: server ? `of ${formatBytes(server.memory)}` : undefined,
+            // Proxmox counts what the guest uses to cache its disk as used.
+            capacity: server ? t`of ${memorySize} incl. cache` : undefined,
             color: 'var(--chart-memory)',
             series: series.memory,
             axis: axes.memory,

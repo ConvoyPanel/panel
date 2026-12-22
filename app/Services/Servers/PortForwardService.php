@@ -13,7 +13,10 @@ use App\Models\PortForward;
 use App\Models\Server;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use IPLib\Factory;
+use IPLib\Range\Type as RangeType;
 use Spatie\LaravelData\DataCollection;
 use Throwable;
 
@@ -32,7 +35,7 @@ class PortForwardService
             rangeEnd: $interface?->port_forward_end,
             limit: $interface?->port_forward_limit,
             publicAddress: $interface?->forwardsPorts()
-                ? ($interface->public_address ?: $server->node->fqdn)
+                ? ($interface->public_address ?: $this->publicNodeAddress($server->node))
                 : null,
             privateAddress: $this->privateAddress($server)?->ip,
             forwards: PortForwardData::collect(
@@ -40,6 +43,25 @@ class PortForwardService
                 DataCollection::class,
             )->withoutWrapping(),
         );
+    }
+
+    /**
+     * The address the panel reaches the node at, when customers can reach it there too. A panel
+     * can talk to its nodes over a private network or a VPN such as Tailscale, and that address
+     * would be shown to customers as the one their forward answers on.
+     */
+    private function publicNodeAddress(Node $node): ?string
+    {
+        $address = Factory::parseAddressString(trim($node->fqdn, '[]'));
+
+        if ($address !== null) {
+            return $address->getRangeType() === RangeType::T_PUBLIC ? $node->fqdn : null;
+        }
+
+        $isPrivateName = ! Str::contains($node->fqdn, '.')
+            || Str::endsWith(Str::lower($node->fqdn), ['.ts.net', '.local', '.lan', '.internal', '.home.arpa']);
+
+        return $isPrivateName ? null : $node->fqdn;
     }
 
     public function unavailableReason(Server $server): ?PortForwardUnavailableReason

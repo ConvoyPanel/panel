@@ -4,11 +4,16 @@ use App\Models\User;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+
+/** Reads of a running task's status that sending a power command makes. */
+const POWER_REFUSAL_READS = 3;
 
 beforeEach(function () {
     // The lock lives in the (array) cache, which persists across tests in a run;
     // start each case from a clean slate so ordering can't leak a held lock.
     Cache::flush();
+    Sleep::fake();
 });
 
 /**
@@ -24,11 +29,12 @@ beforeEach(function () {
  */
 function fakeProxmoxTask(string ...$statuses): void
 {
-    $reads = 0;
+    // The power request itself watches the task for a refusal first, which sees it running.
+    $reads = -POWER_REFUSAL_READS;
 
     fakeProxmox([
         '*/tasks/*/status' => function () use ($statuses, &$reads) {
-            $status = $statuses[min($reads++, count($statuses) - 1)];
+            $status = $reads < 0 && $reads++ < 0 ? 'running' : $statuses[min($reads++, count($statuses) - 1)];
 
             return Http::response(['data' => [
                 'upid' => 'UPID:pve:00001:00000001:00000001:qmreboot:100:root@pam:',
@@ -60,11 +66,12 @@ function fakeProxmoxTask(string ...$statuses): void
  */
 function fakeProxmoxTaskFailing(string $exit, string ...$statuses): void
 {
-    $reads = 0;
+    // The power request itself watches the task for a refusal first, which sees it running.
+    $reads = -POWER_REFUSAL_READS;
 
     fakeProxmox([
         '*/tasks/*/status' => function () use ($exit, $statuses, &$reads) {
-            $status = $statuses[min($reads++, count($statuses) - 1)];
+            $status = $reads < 0 && $reads++ < 0 ? 'running' : $statuses[min($reads++, count($statuses) - 1)];
 
             return Http::response(['data' => [
                 'upid' => 'UPID:pve:00001:00000001:00000001:qmshutdown:100:root@pam:',
@@ -108,7 +115,7 @@ it('rejects a second power command while one is already in flight', function () 
         ->assertJsonPath('code', 'power_action_in_progress');
 
     // Exactly one power request went out (the first). The shutdown was blocked.
-    Http::assertSentCount(1);
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/qemu/')))->toHaveCount(1);
 });
 
 it('surfaces the pending power action on the server state', function () {
@@ -294,8 +301,47 @@ it('lets a different server be powered while another holds its lock', function (
         ->postJson("/api/admin/servers/{$serverB->uuid}/power", ['command' => 'start'])
         ->assertNoContent();
 
-    Http::assertSentCount(2);
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/status/start')))->toHaveCount(2);
 
     expect(app(ServerPowerLockService::class)->pending($serverA))->not->toBeNull();
     expect(app(ServerPowerLockService::class)->pending($serverB))->not->toBeNull();
+});
+
+it('says why when Proxmox refuses the command right away', function (string $exit, string $message) {
+    fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $exit]))]);
+    [, , $server] = createServerModel();
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'shutdown'])
+        ->assertConflict()
+        ->assertJsonPath('code', 'power_action_refused')
+        ->assertJsonPath('message', $message);
+
+    // Nothing is in flight, so the controls aren't locked.
+    expect(app(ServerPowerLockService::class)->pending($server))->toBeNull();
+})->with([
+    'locked by a backup' => [
+        'VM is locked (backup)',
+        'The server is busy with another task on its node, such as a backup. Try again when it finishes.',
+    ],
+    'anything else' => ['start failed: no bootable device', 'Proxmox refused: start failed: no bootable device'],
+]);
+
+it('refuses to start a suspended server, and still stops one', function () {
+    fakeProxmox();
+    [, , $server] = createServerModel();
+    $server->update(['suspended_at' => now()]);
+
+    foreach (['start', 'restart'] as $command) {
+        $this->actingAs(admin())
+            ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => $command])
+            ->assertConflict()
+            ->assertJsonPath('code', 'server_suspended');
+    }
+
+    Http::assertNothingSent();
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'kill'])
+        ->assertNoContent();
 });

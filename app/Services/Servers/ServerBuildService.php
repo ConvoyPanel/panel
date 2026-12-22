@@ -2,24 +2,34 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Enums\Server\ProxmoxLock;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ImageVersion;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Support\ByteUnit;
+use App\Traits\HandlesProxmoxErrors;
 use Illuminate\Http\Client\ConnectionException;
+
+use function str_contains;
+use function strtolower;
 
 class ServerBuildService
 {
+    use HandlesProxmoxErrors;
+
     public function __construct(
         private ProxmoxServerClient $serverClient,
         private ProxmoxResourceClient $resourceClient,
         private ProxmoxActivityClient $activityClient,
         private ServerNetworkService $networkService,
+        private ProxmoxConfigClient $configClient,
     ) {}
 
     /**
@@ -45,18 +55,69 @@ class ServerBuildService
      */
     public function build(Server $server, ImageVersion $version, array $volids): string
     {
-        $upid = $this->serverClient->setServer($server)->create(
+        // The system disk is imported into the image's boot slot. The primary
+        // disk's row starts without a slot, and nothing else fills it in. Before
+        // the create, which can start on the node and still time out here.
+        $server->disks()->where('is_primary', true)
+            ->update(['interface' => $version->definition->bootDiskSlot()]);
+
+        return $this->serverClient->setServer($server)->create(
             $version,
             $volids,
             $this->networkService->initialNetworkDevice($server),
         );
+    }
 
-        // The system disk is imported into the image's boot slot. The primary
-        // disk's row starts without a slot, and nothing else fills it in.
-        $server->disks()->where('is_primary', true)
-            ->update(['interface' => $version->definition->bootDiskSlot()]);
+    /**
+     * Whose guest has the server's VMID.
+     *
+     * Read from the guest's own config. The cluster's resource list carries a name too, but it
+     * is a status update behind, so a guest created moments ago has none there and used to be
+     * taken for somebody else's.
+     */
+    public function guestAtVmid(Server $server): VmidOwner
+    {
+        try {
+            $config = $this->configClient->setServer($server)->getRawConfig();
+        } catch (RequestException $e) {
+            // No such VM on this node: the VMID is a container's, or a guest's on another
+            // member of the cluster.
+            return $this->isNonexistentVMError($e) ? VmidOwner::ANOTHER_GUEST : VmidOwner::UNKNOWN;
+        } catch (ConnectionException) {
+            return VmidOwner::UNKNOWN;
+        }
 
-        return $upid;
+        // The rest of the config is only written once the disks are in place.
+        if (($config['lock'] ?? null) === ProxmoxLock::CREATE->value) {
+            return VmidOwner::THIS_SERVER;
+        }
+
+        $uuid = $server->smbios_uuid;
+
+        if ($uuid !== null && str_contains(strtolower($config['smbios1'] ?? ''), "uuid={$uuid}")) {
+            return VmidOwner::THIS_SERVER;
+        }
+
+        return ($config['name'] ?? null) === $server->hostname ? VmidOwner::UNKNOWN : VmidOwner::ANOTHER_GUEST;
+    }
+
+    /**
+     * The task creating the server's guest, for a create whose answer the panel missed.
+     *
+     * @return string Its UPID, or empty when the node doesn't list one.
+     */
+    public function findCreateTask(Server $server): string
+    {
+        try {
+            $task = $this->activityClient->setServer($server)->getTasks(limitRows: 50, source: 'all')
+                ->filter(fn (TaskData $task) => $task->type === 'qmcreate' && $task->targetId === (string) $server->vmid)
+                ->sortByDesc(fn (TaskData $task) => $task->startTime->getTimestamp())
+                ->first();
+        } catch (RequestException|ConnectionException) {
+            return '';
+        }
+
+        return $task->uniqueProcessId ?? '';
     }
 
     /**

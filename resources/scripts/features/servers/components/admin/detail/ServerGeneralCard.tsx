@@ -10,6 +10,7 @@ import { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
@@ -37,6 +38,7 @@ type GeneralInput = z.infer<typeof serverGeneralSchema>
  * locks out the current owner and everyone the server is shared with.
  */
 const ServerGeneralCard = ({ server }: { server: Server }) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.id).queryKey
@@ -96,7 +98,11 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                 )
             }
             toast.add({
-                title: ownerChanged ? 'Owner changed' : 'Server updated',
+                title: ownerChanged ? t`Owner changed` : t`Server updated`,
+                description:
+                    data.hostname !== server.hostname
+                        ? t`The hostname changes inside the server the next time it restarts.`
+                        : undefined,
                 type: 'success',
             })
         } catch (error) {

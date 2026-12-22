@@ -37,7 +37,7 @@ class ReinstallServerRequest extends BaseApiRequest
         }
 
         // Rebuilding a live server destroys its disk, so it gets the same identity gate as
-        // the other irreversible acts (setting a root password, minting a token) rather than
+        // the other irreversible acts (setting a guest's password, minting a token) rather than
         // trusting a live cookie alone. The gate is on the rebuild branch only: a server in
         // DEFERRED_OS_SELECTION has nothing to erase, and gating its first install would
         // stop a brand-new account from reaching a usable server at all.

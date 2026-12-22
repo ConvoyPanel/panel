@@ -5,23 +5,37 @@ import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
 
-/** The authorized SSH keys currently on the server (full OpenSSH public-key strings). */
-export const getServerSSHKeys = async (uuid: string): Promise<string[]> => {
-    const { data } = await apiFetch<DataResponse<{ sshKeys: string[] }>>(
+export type ServerSecuritySettings = App.Data.Server.ServerSecuritySettingsData
+
+/**
+ * The SSH keys cloud-init gives the server (full OpenSSH public-key strings), and the account it
+ * gives them and the password to. `username` is null when only the guest knows which that is.
+ */
+export const getServerSecuritySettings = async (
+    uuid: string
+): Promise<ServerSecuritySettings> => {
+    const { data } = await apiFetch<DataResponse<ServerSecuritySettings>>(
         SettingsController.getAuthSettings(uuid)
     )
 
-    return data.sshKeys
+    return data
 }
 
-/** Replaces the server's authorized key set (the backend takes the full newline-joined list). */
+/**
+ * Replaces the server's authorized key set (the backend takes the full newline-joined list).
+ * Resolves to whether the keys that were taken off are gone from the guest, or null when none was.
+ */
 export const updateServerSSHKeys = async (
     uuid: string,
     keys: string[]
-): Promise<void> => {
-    await apiFetch(SettingsController.updateAuthSettings(uuid), {
+): Promise<boolean | null> => {
+    const { data } = await apiFetch<
+        DataResponse<App.Data.Server.ServerSshKeysChangeData>
+    >(SettingsController.updateAuthSettings(uuid), {
         body: { type: 'ssh_keys', ssh_keys: keys.join('\n') },
     })
+
+    return data.isRemovedFromGuest
 }
 
 /**
@@ -80,12 +94,22 @@ export const serverSSHKeyQueries = {
     detail: (uuid: string) =>
         queryOptions({
             queryKey: serverSSHKeyQueries.all(uuid),
-            queryFn: () => getServerSSHKeys(uuid),
+            queryFn: () => getServerSecuritySettings(uuid),
         }),
 }
 
 export const useServerSSHKeys = (uuid: string) =>
-    useQuery(serverSSHKeyQueries.detail(uuid))
+    useQuery({
+        ...serverSSHKeyQueries.detail(uuid),
+        select: settings => settings.sshKeys,
+    })
+
+/** The account the server's password and SSH keys go to. */
+export const useServerLoginAccount = (uuid: string) =>
+    useQuery({
+        ...serverSSHKeyQueries.detail(uuid),
+        select: settings => settings.username,
+    })
 
 /** Splits a `<algorithm> <base64> [comment]` key into its algorithm and (optional) comment. */
 export const describeSSHKey = (

@@ -1,7 +1,8 @@
 import StoragePicker from '@/features/servers/components/admin/Create/pickers/StoragePicker'
 import { useAddServerDisk } from '@/features/servers/disks/api.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -41,6 +42,7 @@ const AddServerDiskModal = ({
     open,
     onOpenChange,
 }: Props) => {
+    const { t } = useLingui()
     const add = useAddServerDisk(serverId)
 
     const form = useForm<z.input<typeof addDiskSchema>>({
@@ -66,7 +68,11 @@ const AddServerDiskModal = ({
                 size: 'size',
             })
             if (!handled)
-                toast.add({ title: "Couldn't add the disk", type: 'error' })
+                toast.add({
+                    title: t`Couldn’t add the disk`,
+                    description: getApiErrorMessage(e, '') || undefined,
+                    type: 'error',
+                })
         }
     }
 

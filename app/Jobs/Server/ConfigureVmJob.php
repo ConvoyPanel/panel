@@ -23,17 +23,35 @@ class ConfigureVmJob implements ShouldQueue
     public int $tries = 3;
 
     /**
-     * A configure pass is a handful of Proxmox writes, but one of them -- the
-     * primary disk's grow -- now waits for PVE's resize task and retries it once
-     * if the node times out on it, which is worth up to 70s on its own. Twenty
-     * seconds used to be enough and no longer is.
+     * A configure pass is a handful of Proxmox writes, but two of them wait for
+     * a task: the primary disk's grow, retried once if the node times out on it,
+     * is worth up to 70s, and allocating the other disks another 60s.
      */
-    public int $timeout = 110;
+    public int $timeout = 180;
+
+    /**
+     * A write Proxmox refused because something else holds the guest's config
+     * clears up in seconds, not at once.
+     */
+    public int $backoff = 5;
+
+    /**
+     * The nameservers a rebuilt server had, or none for its pool's or node's.
+     *
+     * Not promoted, so a payload queued before this existed reads the default
+     * rather than an uninitialized property (see QueuedJobSignatures).
+     *
+     * @var list<string>
+     */
+    public array $nameservers = [];
 
     public function __construct(
         #[WithoutRelations]
         public DeploymentStep $step,
-    ) {}
+        array $nameservers = [],
+    ) {
+        $this->nameservers = $nameservers;
+    }
 
     public function middleware(): array
     {
@@ -51,7 +69,7 @@ class ConfigureVmJob implements ShouldQueue
     {
         $this->step->run(
             // Only a build queues this step, so the guest is always fresh from its image.
-            fn () => $service->handle($this->step->deployment->server, freshGuest: true),
+            fn () => $service->handle($this->step->deployment->server, freshGuest: true, nameservers: $this->nameservers),
         );
     }
 }

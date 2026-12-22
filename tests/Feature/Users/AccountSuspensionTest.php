@@ -15,13 +15,20 @@ beforeEach(function () {
     [$this->owner, $this->node, $this->server] = createServerModel();
 });
 
+function fakeRunningGuest(): void
+{
+    fakeProxmox(['*/status/current' => Http::response(['data' => [
+        'status' => 'running', 'uptime' => 60, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
+    ]])]);
+}
+
 function suspendAccount(User $admin, User $user)
 {
     return test()->actingAs($admin)->postJson("/api/admin/users/{$user->id}/suspend");
 }
 
 it('suspends the account, signs it out and suspends its servers', function () {
-    fakeProxmox();
+    fakeRunningGuest();
     SessionRecord::query()->create([
         'session_id' => 'owner-device',
         'user_id' => $this->owner->id,
@@ -44,7 +51,7 @@ it('suspends the account, signs it out and suspends its servers', function () {
 });
 
 it('lifts only the server suspensions that came with the account', function () {
-    fakeProxmox();
+    fakeRunningGuest();
     $other = Server::factory()->create(['user_id' => $this->owner->id, 'node_id' => $this->node->id, 'suspended_at' => now()]);
 
     suspendAccount($this->admin, $this->owner)->assertOk();
@@ -81,7 +88,7 @@ it('suspends a server with no guest without asking its node', function () {
 });
 
 it('turns a suspended account away from the API and the login form', function () {
-    fakeProxmox();
+    fakeRunningGuest();
     $this->owner->update(['password' => 'Sup3rSecret!']);
     $token = $this->owner->createToken('cli', ApiKeyType::ACCOUNT)->plainTextToken;
 
@@ -99,7 +106,7 @@ it('turns a suspended account away from the API and the login form', function ()
 });
 
 it('will not give a server to a suspended account', function () {
-    fakeProxmox();
+    fakeRunningGuest();
     $other = User::factory()->create(['suspended_at' => now()]);
 
     $this->actingAs($this->admin)

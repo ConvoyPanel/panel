@@ -1,4 +1,5 @@
 import { restrictedVlanTags } from '@/features/nodes/components/Network/bridges.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useFormContext } from 'react-hook-form'
 
 import { FieldGroup } from '@/components/ui/Field'
@@ -15,6 +16,7 @@ import {
  */
 export const PortForwardingFields = () => {
     const { watch } = useFormContext()
+    const { t } = useLingui()
     const isForwardingPorts = watch('isForwardingPorts')
 
     return (
@@ -57,8 +59,8 @@ export const PortForwardingFields = () => {
                     <InputForm
                         name={'publicAddress'}
                         label={'Public address'}
-                        placeholder={'The node’s address'}
-                        description={'Shown to customers with their forwards.'}
+                        placeholder={'203.0.113.10'}
+                        description={t`Shown to customers with their forwards. Set it if the panel reaches the node over a private address, or customers only see the port.`}
                         autoComplete={'off'}
                     />
                 </>

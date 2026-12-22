@@ -40,7 +40,8 @@ class MonitorBackupRestorationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $timeout = 60;
+    /** Long enough to put disks back after a restore that failed. */
+    public int $timeout = 120;
 
     /**
      * The backup being restored, for the activity entry when it fails. Not

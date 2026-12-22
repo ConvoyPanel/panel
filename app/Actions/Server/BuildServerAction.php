@@ -55,6 +55,7 @@ class BuildServerAction
     /**
      * @param  array<string, string|null>  $provisionerFields  by field key
      * @param  ?string  $sshKeys  Newline-separated public keys, the shape cloud-init's `sshkeys` takes.
+     * @param  list<string>  $nameservers  The guest's own, or none for its pool's or node's.
      *
      * @throws RequestException
      * @throws ConnectionException
@@ -64,8 +65,9 @@ class BuildServerAction
         ?string $accountPassword,
         array $provisionerFields = [],
         ?string $sshKeys = null,
+        array $nameservers = [],
     ): array {
-        $jobs = $this->createInstallStepsAndJobs($deployment);
+        $jobs = $this->createInstallStepsAndJobs($deployment, $nameservers);
 
         return $this->appendOptionalJobs($deployment, $accountPassword, $sshKeys, $jobs, $provisionerFields);
     }
@@ -78,8 +80,10 @@ class BuildServerAction
      * the image version already knows both figures -- what has to be
      * transferred, and what the imported disk will occupy -- so a build no
      * longer needs the node to be reachable before it can be queued.
+     *
+     * @param  list<string>  $nameservers
      */
-    private function createInstallStepsAndJobs(Deployment $deployment): array
+    private function createInstallStepsAndJobs(Deployment $deployment, array $nameservers): array
     {
         $version = $deployment->imageVersion;
 
@@ -106,7 +110,7 @@ class BuildServerAction
         return [
             new FetchImageJob($steps[0]),
             new ImportVmJob($steps[1]),
-            new ConfigureVmJob($steps[2]),
+            new ConfigureVmJob($steps[2], $nameservers),
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Enums\Activity\TaskExitStatus;
+use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
@@ -105,7 +106,7 @@ class StopVmJob implements ShouldQueue
         $upid = $this->step->task_upid;
         $task = $upid !== null ? $activity->setServer($server)->getStatus($upid) : null;
 
-        if ($task?->endTime !== null && ! $task->exitStatus instanceof TaskExitStatus) {
+        if ($task?->status === TaskStatus::STOPPED && ! $task->exitStatus instanceof TaskExitStatus) {
             $this->fail(new RuntimeException(sprintf(
                 'Proxmox could not stop this guest: %s',
                 $task->exitStatus ?? 'the task failed without a reason.',

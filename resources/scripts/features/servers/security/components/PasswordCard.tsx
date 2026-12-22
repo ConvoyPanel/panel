@@ -4,9 +4,11 @@ import {
     type PasswordInput,
     passwordSchema,
     updateServerPassword,
+    useServerLoginAccount,
 } from '@/features/servers/security/api.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -31,10 +33,13 @@ interface Props {
 const defaultValues: PasswordInput = { password: '', passwordConfirmation: '' }
 
 const PasswordCard = ({ uuid }: Props) => {
-    // A guest imported without an image has no OS on record and keeps the Linux wording.
+    const { t } = useLingui()
     const { data: server } = useServer(uuid)
     const isWindows = server?.image?.isWindows ?? false
-    const title = isWindows ? 'Administrator password' : 'Root password'
+    // Cloud-init sets the password on one account, and which one is up to the image. A guest it
+    // names none for gives it to its distribution's default user.
+    const { data: account } = useServerLoginAccount(uuid)
+    const title = account ? t`Password for ${account}` : t`Password`
 
     const form = useForm<PasswordInput>({
         resolver: zodResolver(passwordSchema),
@@ -52,11 +57,10 @@ const PasswordCard = ({ uuid }: Props) => {
         onSuccess: isApplied => {
             toast.add(
                 isApplied
-                    ? { title: `${title} updated`, type: 'success' }
+                    ? { title: t`Password updated`, type: 'success' }
                     : {
-                          title: `${title} saved`,
-                          description:
-                              'It takes effect the next time the server starts.',
+                          title: t`Password saved`,
+                          description: t`It takes effect the next time the server restarts.`,
                           type: 'success',
                       }
             )
@@ -65,7 +69,8 @@ const PasswordCard = ({ uuid }: Props) => {
         onError: e => {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: `Couldn't update the ${title.toLowerCase()}`,
+                    title: t`Couldn’t update the password`,
+                    description: getApiErrorMessage(e, '') || undefined,
                     type: 'error',
                 })
             }
@@ -111,13 +116,18 @@ const PasswordCard = ({ uuid }: Props) => {
                     <CardContent className={'flex-1 space-y-2'}>
                         <InputForm
                             name={'password'}
-                            label={'New password'}
+                            label={t`New password`}
                             type={'password'}
                             autoComplete={'new-password'}
+                            description={
+                                account === null
+                                    ? t`For the image’s default user, such as debian or ubuntu.`
+                                    : undefined
+                            }
                         />
                         <InputForm
                             name={'passwordConfirmation'}
-                            label={'Confirm password'}
+                            label={t`Confirm password`}
                             type={'password'}
                             autoComplete={'new-password'}
                         />
@@ -127,9 +137,17 @@ const PasswordCard = ({ uuid }: Props) => {
                             it. A running Windows guest takes it at once through
                             the guest agent, and the toast says which happened. */}
                         <span>
-                            {isWindows
-                                ? 'Applied now if the guest agent is running, otherwise on the next boot'
-                                : 'Applied on the next boot via cloud-init'}
+                            {isWindows ? (
+                                <Trans>
+                                    Applied now if the guest agent is running,
+                                    otherwise on the next boot
+                                </Trans>
+                            ) : (
+                                <Trans>
+                                    Applied on the next boot, which also gives
+                                    the server new host keys
+                                </Trans>
+                            )}
                         </span>
                         <Button
                             type={'submit'}
@@ -142,7 +160,7 @@ const PasswordCard = ({ uuid }: Props) => {
                                 isPending
                             }
                         >
-                            Set password
+                            <Trans>Set password</Trans>
                         </Button>
                     </CardFooter>
                 </form>

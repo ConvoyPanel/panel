@@ -36,8 +36,9 @@ import { Heading } from '@/components/ui/Typography'
 
 const tagsFormSchema = z.object({ tags: tagsSchema })
 
+// In any order: the server sends them back sorted.
 const sameTags = (a: string[], b: string[]) =>
-    a.length === b.length && a.every((tag, i) => tag === b[i])
+    a.length === b.length && a.every(tag => b.includes(tag))
 
 /**
  * The node the command created: its glyph, name and address, its status dot,

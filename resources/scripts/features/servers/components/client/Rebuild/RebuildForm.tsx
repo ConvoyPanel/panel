@@ -1,4 +1,5 @@
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
+import AccountPasswordField from '@/features/images/components/AccountPasswordField.tsx'
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
 import BuildField, {
@@ -19,6 +20,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server, ServerLifecycle } from '@/types/server'
 import { handleFormErrors } from '@/utils/http'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -62,6 +64,7 @@ const RebuildForm = ({ server }: Props) => {
         isError: imageGroupsFailed,
         refetch: refetchImageGroups,
     } = useImageGroups(server.uuid)
+    const diskSize = byteSize(server.disk, { units: 'iec' }).toString()
     const [isConfirming, setConfirming] = useState(false)
 
     const form = useForm<ReinstallServerInput>({
@@ -232,14 +235,8 @@ const RebuildForm = ({ server }: Props) => {
                     </CardHeader>
                     <CardContent>
                         <FieldGroup>
-                            <InputForm
-                                name={'accountPassword'}
-                                label={'Password'}
-                                type={'password'}
-                                autoComplete={'new-password'}
-                                description={
-                                    'For the default account on the new install.'
-                                }
+                            <AccountPasswordField
+                                image={selectedImageDefinition}
                             />
                             <InputForm
                                 name={'accountPasswordConfirmation'}
@@ -262,10 +259,12 @@ const RebuildForm = ({ server }: Props) => {
                         that starts it. The confirmation repeats it. */}
                     <CardFooter>
                         <span>
-                            Erases the{' '}
-                            {byteSize(server.disk, { units: 'iec' }).toString()}{' '}
-                            disk and the firewall's rules and policies. Backups,
-                            ISOs and network settings are kept.
+                            <Trans>
+                                Erases the {diskSize} disk and the firewall’s
+                                rules and policies. Backups, ISOs, network
+                                settings and the SSH keys set in the panel are
+                                kept.
+                            </Trans>
                         </span>
                         <FormButton variant={'destructiveOutline'}>
                             Erase disk and install
