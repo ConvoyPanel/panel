@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
@@ -40,16 +41,14 @@ class VerifyMigratedGuestJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
-
     public function retryUntil(): Carbon
     {
-        return now()->addMinutes(10);
+        return now()->addMinutes(15);
     }
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
     }
 
     /** PVE's own disk keys. `efidisk`/`tpmstate` are state, not data, but a

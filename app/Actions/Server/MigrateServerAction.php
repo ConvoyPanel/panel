@@ -8,7 +8,6 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
-use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\NextVMIDRetrievalException;
@@ -20,7 +19,8 @@ use App\Jobs\Server\DiscardMigrationArtifactJob;
 use App\Jobs\Server\ExportGuestJob;
 use App\Jobs\Server\InstallMigratedGuestJob;
 use App\Jobs\Server\MigrateVmJob;
-use App\Jobs\Server\SendPowerCommandJob;
+use App\Jobs\Server\RestartSourceGuestJob;
+use App\Jobs\Server\StartMigratedGuestJob;
 use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\VerifyMigratedGuestJob;
 use App\Models\Address;
@@ -158,16 +158,16 @@ class MigrateServerAction
             $anchor,
             $placement,
         ) {
-            [$reserved, $released] = $candidate->disposition === MigrationDisposition::Reallocate
-                ? $this->reserveDestination($server, $interface)
-                : [[], []];
-
             $deployment = $server->deployments()->create([
                 'type' => DeploymentType::MIGRATE,
                 'status' => DeploymentStatus::PENDING,
                 'should_start_on_completion' => false,
                 'requested_at' => now(),
             ]);
+
+            [$reserved, $released] = $candidate->disposition === MigrationDisposition::Reallocate
+                ? $this->reserveDestination($server, $interface, $deployment)
+                : [[], []];
 
             $server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
 
@@ -177,7 +177,7 @@ class MigrateServerAction
                     $this->jobsFor($deployment, $target, $candidate->disposition, $interface, $reserved, $released, $wasRunning),
                     $this->onComplete($deployment),
                 ]))
-                    ->catch($this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED))
+                    ->catch($this->onClusterFail($deployment, $reserved))
                     ->dispatch()];
             }
 
@@ -273,7 +273,7 @@ class MigrateServerAction
      *
      * @return array{array<int, int>, array<int, int>} reserved ids, released ids
      */
-    private function reserveDestination(Server $server, NetworkInterface $interface): array
+    private function reserveDestination(Server $server, NetworkInterface $interface, Deployment $deployment): array
     {
         $released = $server->addresses()->pluck('id')->all();
 
@@ -284,6 +284,7 @@ class MigrateServerAction
             ->update([
                 'state' => AddressState::Reserved,
                 'state_reason' => AddressStateReason::Migration,
+                'migration_deployment_id' => $deployment->id,
             ]);
 
         return [$reserved->pluck('id')->all(), $released];
@@ -342,7 +343,7 @@ class MigrateServerAction
         );
 
         if (! $preserve && $wasRunning) {
-            $jobs[] = new SendPowerCommandJob($steps[$cursor], PowerCommand::START);
+            $jobs[] = new StartMigratedGuestJob($steps[$cursor]);
         }
 
         return $jobs;
@@ -468,10 +469,34 @@ class MigrateServerAction
         )];
 
         if ($start !== null) {
-            $jobs[] = new SendPowerCommandJob($start, PowerCommand::START);
+            $jobs[] = new StartMigratedGuestJob($start);
         }
 
         return $jobs;
+    }
+
+    /**
+     * What a failed `qm migrate` leaves behind: the reserved addresses go back
+     * to their pool, and a guest the panel stopped for the move is started
+     * again if it never left the source.
+     *
+     * @param  array<int, int>  $reserved
+     */
+    private function onClusterFail(Deployment $deployment, array $reserved): callable
+    {
+        $fail = $this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED);
+
+        return function (Throwable $exception) use ($fail, $deployment, $reserved) {
+            Address::releaseMigrationReservation($reserved);
+
+            $fail($exception);
+
+            $steps = $deployment->steps()->get()->keyBy('name');
+
+            if ($steps->has('stop-vm') && $steps->get('migrate-vm')?->status !== DeploymentStatus::COMPLETED) {
+                RestartSourceGuestJob::dispatch($deployment->id, $deployment->server->node_id);
+            }
+        };
     }
 
     /**

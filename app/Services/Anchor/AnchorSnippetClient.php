@@ -84,7 +84,7 @@ class AnchorSnippetClient
                 'Anchor on %s refused the request: %s',
                 $node->name,
                 $response->json('error') ?? 'HTTP '.$response->status(),
-            ));
+            ), $response->status());
         }
 
         return $response;

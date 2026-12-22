@@ -216,7 +216,7 @@ class AnchorMigrationClient
                 // of it may answer with anything at all, so fall back to the
                 // status rather than printing a page of HTML at the operator.
                 $response->json('error') ?? 'HTTP '.$response->status(),
-            ));
+            ), $response->status());
         }
 
         return $response;

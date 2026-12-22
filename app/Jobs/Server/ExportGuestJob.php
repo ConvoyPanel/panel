@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Data\Anchor\AnchorJobData;
 use App\Enums\Anchor\AnchorJobStatus;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
+use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
@@ -46,7 +47,7 @@ class ExportGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -88,7 +89,20 @@ class ExportGuestJob implements ShouldQueue
             throw new RuntimeException('Anchor accepted the export but returned no job to follow.');
         }
 
-        $job = $anchor->exportStatus($source, $jobId);
+        try {
+            $job = $anchor->exportStatus($source, $jobId);
+        } catch (AnchorRequestException $exception) {
+            // Anchor keeps its jobs in memory, so one that restarted has lost
+            // this export. The guest is untouched and can be dumped again.
+            if ($exception->status !== 404 || $transfer->export_attempts >= ServerMigrationTransfer::MAX_EXPORT_ATTEMPTS) {
+                throw $exception;
+            }
+
+            $this->step->update(['task_upid' => null]);
+            $this->release(now()->addSeconds(5));
+
+            return;
+        }
 
         $this->publishProgress($job);
 

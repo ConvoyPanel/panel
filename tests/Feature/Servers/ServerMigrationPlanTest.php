@@ -245,3 +245,47 @@ it('says so plainly when no other node is registered at all', function () {
     // Nothing was asked of PVE: there was no question to ask.
     Http::assertNothingSent();
 });
+
+it('blocks a server on a VLAN when the bridge there does not carry it', function () {
+    fakeMigrationPreflight();
+    $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
+    $this->server->update(['vlan_tag' => 100]);
+
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+
+    $candidate = fn () => $this->service->plan($this->server->fresh())->candidates[0];
+
+    expect($candidate())
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toBe('"vmbr0" on pve2 doesn\'t carry VLAN 100, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.');
+
+    $bridge->forceFill(['is_vlan_aware' => true])->save();
+
+    expect($candidate()->disposition)->toBe(MigrationDisposition::Preserve);
+});
+
+it('only moves a server on a VLAN onto another bridge that carries it', function () {
+    fakeMigrationPreflight();
+    $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
+    $this->server->update(['vlan_tag' => 100]);
+
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Rack B']);
+    $block = AddressBlock::factory()->for($pool, 'addressBlockGroup')
+        ->create(['base_ip' => '198.51.100.0', 'gateway' => '198.51.100.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
+    Address::factory()->for($block)->create(['ip' => '198.51.100.20', 'server_id' => null]);
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr1']);
+    $bridge->addressBlockGroups()->attach($pool->id);
+
+    $candidate = fn () => $this->service->plan($this->server->fresh())->candidates[0];
+
+    expect($candidate())
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain('no bridge there that carries VLAN 100');
+
+    $bridge->forceFill(['is_vlan_aware' => true])->save();
+
+    expect($candidate())
+        ->disposition->toBe(MigrationDisposition::Reallocate)
+        ->bridgeName->toBe('vmbr1');
+});

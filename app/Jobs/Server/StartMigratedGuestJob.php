@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Jobs\Server;
+
+use App\Enums\Activity\TaskExitStatus;
+use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
+use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Models\DeploymentStep;
+use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Traits\Jobs\FailsWithStep;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Queue\Attributes\WithoutRelations;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
+use RuntimeException;
+
+/**
+ * Owns a migration's `start-vm` step: starts the guest on its new node and
+ * waits for Proxmox to say whether it came up.
+ *
+ * Proxmox accepts a start for a guest that can't run there, because of a bridge
+ * or a disk the node doesn't have, and only the task says so. A migration that
+ * left the guest off hasn't completed.
+ */
+class StartMigratedGuestJob implements ShouldQueue
+{
+    use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
+
+    public function retryUntil(): Carbon
+    {
+        return now()->addMinutes(15);
+    }
+
+    public function middleware(): array
+    {
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+    }
+
+    public function __construct(
+        #[WithoutRelations]
+        public DeploymentStep $step,
+    ) {}
+
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function handle(ProxmoxPowerClient $power, ProxmoxServerClient $client, ProxmoxActivityClient $activity): void
+    {
+        $server = $this->step->deployment->server;
+
+        // Suspended during the move: it stays off.
+        if ($server->isSuspended()) {
+            $this->step->markCompleted();
+
+            return;
+        }
+
+        $this->step->kickOnce(fn () => $power->setServer($server)->send(PowerCommand::START));
+
+        $upid = $this->step->task_upid;
+        $task = $upid === null ? null : $activity->setServer($server)->getStatus($upid);
+
+        if ($task !== null && $task->endTime === null) {
+            $this->release(2);
+
+            return;
+        }
+
+        // Proxmox also fails the task for a guest that is already running.
+        if ($task !== null
+            && ! $task->exitStatus instanceof TaskExitStatus
+            && $client->setServer($server)->getState()->powerState === PowerState::STOPPED) {
+            throw new RuntimeException(sprintf(
+                'The guest was moved to %s, but Proxmox could not start it there: %s',
+                $server->node->name,
+                $task->exitStatus ?? 'the task failed without a reason.',
+            ));
+        }
+
+        $this->step->markCompleted();
+    }
+}

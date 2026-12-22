@@ -16,9 +16,11 @@ use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Services\Addresses\AddressAllocationService;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Nodes\StorageCapacityService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
@@ -67,6 +69,7 @@ class ServerMigrationService
         private AddressReachabilityService $reachability,
         private AddressAllocationService $allocator,
         private ConnectionInterface $connection,
+        private StorageCapacityService $capacity,
     ) {}
 
     /**
@@ -334,6 +337,12 @@ class ServerMigrationService
             }
         }
 
+        $full = $this->storageRefusal($server, $target, $transport);
+
+        if ($full !== null) {
+            return $blocked($full);
+        }
+
         $held = $server->addresses()->with('addressBlock')->get();
         $sourceBridge = $server->networkInterface?->name;
 
@@ -347,6 +356,19 @@ class ServerMigrationService
         }
 
         if ($bridge !== null) {
+            // The NIC keeps its tag when the bridge name does, and Proxmox
+            // won't start a tagged guest on a bridge that can't carry it.
+            $tag = $server->networkInterface->effectiveVlanTag($server->vlan_tag) ?? $server->vlan_tag;
+
+            if ($tag !== null && ! $bridge->carriesVlan($tag)) {
+                return $blocked(sprintf(
+                    '"%s" on %s doesn\'t carry VLAN %d, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.',
+                    $sourceBridge,
+                    $target->name,
+                    $tag,
+                ));
+            }
+
             $stranded = $this->reachability->unreachableGroupsFor($server, $bridge);
 
             if ($stranded->isEmpty()) {
@@ -373,6 +395,15 @@ class ServerMigrationService
         }
 
         $replacement = $this->reallocationInterface($server, $target, $held);
+
+        if ($replacement === null && $server->vlan_tag !== null) {
+            return $blocked(sprintf(
+                '%s has no bridge named "%s", and no bridge there that carries VLAN %d has enough free addresses to replace this server\'s.',
+                $target->name,
+                $sourceBridge,
+                $server->vlan_tag,
+            ));
+        }
 
         if ($replacement === null) {
             return $blocked(sprintf(
@@ -496,6 +527,40 @@ class ServerMigrationService
             ->first();
     }
 
+    /**
+     * Why the target's storage can't take the guest's disks, or null when it
+     * can. The same limits as a new server or disk there.
+     *
+     * An Anchor copy restores every disk onto one storage. `qm migrate` moves
+     * each local disk to the storage of the same name, and leaves the shared
+     * ones where they are.
+     */
+    private function storageRefusal(Server $server, Node $target, MigrationTransport $transport): ?string
+    {
+        $disks = $server->disks()->with('storage')->get();
+
+        if ($transport === MigrationTransport::Anchor) {
+            $storage = $this->destinationStorage($server, $target);
+
+            return $storage === null
+                ? null
+                : $this->capacity->rejects($target, $storage, (int) $disks->sum('size'));
+        }
+
+        foreach ($disks->reject(fn (ServerDisk $disk) => (bool) $disk->storage->is_pve_shared)->groupBy('storage_id') as $onStorage) {
+            $storage = $target->storages()->where('storages.name', $onStorage->first()->storage->name)->first();
+            $refusal = $storage === null
+                ? null
+                : $this->capacity->rejects($target, $storage, (int) $onStorage->sum('size'));
+
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+
+        return null;
+    }
+
     private function advertises(Node $node, string $capability): bool
     {
         return in_array($capability, $node->agent_capabilities ?? [], true);
@@ -513,7 +578,8 @@ class ServerMigrationService
 
     /**
      * The first bridge on $target that could supply replacements for everything
-     * the server holds. Ordered by id so the answer is stable between the
+     * the server holds, and that carries the server's VLAN when it has one of
+     * its own. Ordered by id so the answer is stable between the
      * preview and the commit.
      *
      * @param  Collection<int, Address>  $held
@@ -526,6 +592,11 @@ class ServerMigrationService
             ->where('node_id', $target->id)
             ->orderBy('id')
             ->get()
+            ->filter(function (NetworkInterface $interface) use ($server) {
+                $tag = $server->vlan_tag ?? $interface->vlan_tag;
+
+                return $tag === null || $interface->carriesVlan($tag);
+            })
             ->first(fn (NetworkInterface $interface) => $this->previewAllocation($interface->id, $ipv4, $ipv6, $server->vlan_tag) !== null);
     }
 

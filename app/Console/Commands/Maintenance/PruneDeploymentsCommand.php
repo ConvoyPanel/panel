@@ -3,11 +3,15 @@
 namespace App\Console\Commands\Maintenance;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\ServerLifecycle;
+use App\Models\Address;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
+use App\Services\Servers\AnchorMigrationRollbackService;
 use Illuminate\Console\Command;
 
 class PruneDeploymentsCommand extends Command
@@ -16,21 +20,77 @@ class PruneDeploymentsCommand extends Command
 
     protected $description = 'Mark stuck deployments as failed and prune old deployments.';
 
-    public function handle(): void
+    public function handle(AnchorMigrationRollbackService $rollback): void
     {
+        $this->rollBackStuckMigrations($rollback);
         $this->markStuckDeploymentsAsFailed();
+        $this->releaseLeakedAddresses();
         $this->pruneOldDeployments();
+    }
+
+    /** Minutes, or null when marking stuck deployments is turned off. */
+    private function stuckAge(): ?int
+    {
+        $stuckAge = $this->option('stuck-age') ?? config('deployments.stuck_age', 1440);
+
+        return $stuckAge && is_numeric($stuckAge) ? (int) $stuckAge : null;
+    }
+
+    /**
+     * Undo a migration whose jobs are gone, such as after Redis lost its
+     * queue: its chain can't do it, and while the server is migrating it can't
+     * be deleted or moved. Deployments that never started count here too,
+     * because every other way out of that state is refused.
+     */
+    private function rollBackStuckMigrations(AnchorMigrationRollbackService $rollback): void
+    {
+        if (($stuckAge = $this->stuckAge()) === null) {
+            return;
+        }
+
+        $servers = Server::query()->where('lifecycle', ServerLifecycle::MIGRATING)->get();
+
+        foreach ($servers as $server) {
+            $deployment = $server->deployments()->where('type', DeploymentType::MIGRATE)->latest('id')->first();
+
+            if ($deployment !== null && ($deployment->started_at ?? $deployment->requested_at)->gt(now()->subMinutes($stuckAge))) {
+                continue;
+            }
+
+            $this->warn("Giving up on the migration of server {$server->uuid}.");
+
+            $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment?->id);
+
+            if ($transfer?->isPastPointOfNoReturn() === false) {
+                $rollback->rollback($transfer);
+            } elseif ($transfer !== null && ! $transfer->isCommitted()) {
+                $transfer->flagSourceForReview();
+            }
+
+            // Its running steps are closed with the rest, below.
+            if ($deployment?->status === DeploymentStatus::PENDING) {
+                $deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
+            }
+
+            $server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+        }
+    }
+
+    private function releaseLeakedAddresses(): void
+    {
+        $released = Address::releaseMigrationReservation(Address::query()->leakedByMigration()->pluck('id')->all());
+
+        if ($released > 0) {
+            $this->info("Released {$released} addresses left reserved by finished migrations.");
+        }
     }
 
     private function markStuckDeploymentsAsFailed(): void
     {
-        $stuckAge = $this->option('stuck-age') ?? config('deployments.stuck_age', 1440);
-
-        if (! $stuckAge || ! is_numeric($stuckAge)) {
+        if (($stuckAge = $this->stuckAge()) === null) {
             return;
         }
 
-        $stuckAge = (int) $stuckAge;
         $threshold = now()->subMinutes($stuckAge);
 
         // Measure staleness from when the deployment actually started running,
