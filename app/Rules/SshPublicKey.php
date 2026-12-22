@@ -34,6 +34,14 @@ class SshPublicKey implements ValidationRule
             return;
         }
 
+        // The key is written to authorized_keys and cloud-init as one line. A second one would be
+        // another key, unchecked and missing from the list the owner sees.
+        if (preg_match('/[\r\n\0]/', trim($value)) === 1) {
+            $fail('The :attribute must be a single key on one line.');
+
+            return;
+        }
+
         $parts = preg_split('/\s+/', trim($value)) ?: [];
 
         if (count($parts) < 2) {

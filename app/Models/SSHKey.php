@@ -15,7 +15,7 @@ class SSHKey extends Model
 
     public static array $validationRules = [
         'name' => 'required|string|max:40',
-        'public_key' => 'required|string|max:500',
+        'public_key' => 'required|string|max:16384',
     ];
 
     public function user(): BelongsTo
