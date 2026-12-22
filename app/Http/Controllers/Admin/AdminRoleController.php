@@ -6,6 +6,7 @@ use App\Data\Admin\AdminRoleData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\AdminRoleFormRequest;
+use App\Http\Requests\Admin\DeleteAdminRoleRequest;
 use App\Models\AdminRole;
 use Spatie\LaravelData\DataCollection;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -80,7 +81,7 @@ class AdminRoleController
         return AdminRoleData::from($adminRole);
     }
 
-    public function destroy(AdminRole $adminRole)
+    public function destroy(DeleteAdminRoleRequest $request, AdminRole $adminRole)
     {
         if ($adminRole->is_system) {
             throw new BadRequestHttpException('A built-in role cannot be deleted.');

@@ -145,6 +145,17 @@ it('refuses to delete a built-in role', function () {
         ->assertBadRequest();
 });
 
+it('leaves deleting roles to a full administrator', function () {
+    $role = AdminRole::create(['name' => 'Unused', 'permissions' => ['nodes.read']]);
+
+    $this->actingAs(operator([AdminPermission::USERS_MANAGE]))
+        ->deleteJson("/api/admin/admin-roles/{$role->uuid}")
+        ->assertForbidden();
+    $this->actingAs(admin())
+        ->deleteJson("/api/admin/admin-roles/{$role->uuid}")
+        ->assertNoContent();
+});
+
 it('refuses to delete a role somebody still holds', function () {
     $holder = operator([AdminPermission::USERS_READ]);
 
