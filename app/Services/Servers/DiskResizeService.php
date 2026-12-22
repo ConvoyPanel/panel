@@ -2,17 +2,13 @@
 
 namespace App\Services\Servers;
 
-use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Data\Server\Proxmox\Config\DiskData;
-use App\Enums\Activity\TaskExitStatus;
-use App\Enums\Activity\TaskStatus;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\DiskResizeFailedException;
 use App\Jobs\Server\ConfigureVmJob;
 use App\Models\Server;
-use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxDiskClient;
-use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
@@ -55,15 +51,13 @@ use Illuminate\Support\Str;
 class DiskResizeService
 {
     /**
-     * How long to watch the resize task, and how long to wait between reads.
+     * How long to watch the resize task.
      *
      * 30s of polling is far longer than a resize needs -- with preallocation off
      * it is a truncate -- and comfortably longer than the 10s at which PVE gives
      * up on a slow one, so a failure is observed rather than guessed at.
      */
-    private const TASK_POLL_ATTEMPTS = 60;
-
-    private const TASK_POLL_INTERVAL_US = 500_000;
+    private const TASK_WAIT_SECONDS = 30;
 
     /**
      * Attempts at the resize itself, and the pause between them.
@@ -80,7 +74,7 @@ class DiskResizeService
 
     public function __construct(
         private ProxmoxDiskClient $diskClient,
-        private ProxmoxActivityClient $activityClient,
+        private ProxmoxTaskWatcher $tasks,
     ) {}
 
     /**
@@ -111,7 +105,7 @@ class DiskResizeService
                 return;
             }
 
-            $task = $this->awaitTask($server, $upid);
+            $task = $this->tasks->await($server->node, $upid, self::TASK_WAIT_SECONDS);
 
             // Still running when the window closed. Proxmox may well finish it,
             // and re-issuing now would only add a second worker queueing on the
@@ -127,7 +121,7 @@ class DiskResizeService
                 return;
             }
 
-            $reason = $this->failureReason($task);
+            $reason = $this->tasks->failureReason($task);
 
             if ($reason === null) {
                 return;
@@ -146,55 +140,6 @@ class DiskResizeService
 
             Sleep::for(self::RETRY_DELAY_SECONDS)->seconds();
         }
-    }
-
-    /**
-     * Poll the task until it stops, or until the window closes.
-     *
-     * @return ?TaskData the finished task, or null if it was still running
-     *
-     * @throws RequestException
-     * @throws ConnectionException
-     */
-    private function awaitTask(Server $server, string $upid): ?TaskData
-    {
-        for ($poll = 0; $poll < self::TASK_POLL_ATTEMPTS; $poll++) {
-            try {
-                $task = $this->activityClient->setNode($server->node)->getStatus($upid);
-            } catch (\Throwable) {
-                // A task's status is not always readable the instant it starts,
-                // and an old one can be rotated out of the node's log entirely.
-                // Neither is a reason to fail the resize -- poll again, and let
-                // the window decide, the same way the import step does.
-                $task = null;
-            }
-
-            if ($task !== null && $task->status !== TaskStatus::RUNNING) {
-                return $task;
-            }
-
-            Sleep::usleep(self::TASK_POLL_INTERVAL_US);
-        }
-
-        return null;
-    }
-
-    /**
-     * Why the task failed, or null if it didn't.
-     *
-     * PVE reports `OK` (or `WARNINGS`) on success and its raw error string on
-     * failure. A task carrying no exit status at all is taken as a success, the
-     * same reading {@see ServerPowerLockService} gives it.
-     */
-    private function failureReason(TaskData $task): ?string
-    {
-        $exit = $task->exitStatus;
-
-        if ($exit === null || $exit instanceof TaskExitStatus) {
-            return null;
-        }
-
-        return $exit;
     }
 
     /**

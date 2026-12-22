@@ -558,6 +558,12 @@ class Node extends Model
         return $this->storages()->stores(StorageContentType::BACKUPS)->exists();
     }
 
+    /** Bytes of memory the node may hand out in all: its own plus the overallocation. */
+    public function memoryCeiling(): int
+    {
+        return (int) floor($this->memory * (1 + $this->memory_overallocate / 100));
+    }
+
     /**
      * vCPUs the node may hand out in all, or null for no limit: its threads plus the
      * overallocation.

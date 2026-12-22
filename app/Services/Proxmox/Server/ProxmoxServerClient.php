@@ -89,6 +89,9 @@ class ProxmoxServerClient extends ProxmoxClient
             // cloud-init drive type from it, so it must not be left to whatever
             // happens to be in the profile blob.
             'ostype' => $definition->ostype,
+            // Named from the first write, so a create whose answer got lost can be told from
+            // another guest that has the VMID.
+            'smbios1' => $server->smbiosConfig($hardware['smbios1'] ?? ''),
             'cores' => $server->cpu,
             'memory' => (int) ($server->memory / 1024 / 1024),
 

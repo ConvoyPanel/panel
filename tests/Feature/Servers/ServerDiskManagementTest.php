@@ -177,6 +177,7 @@ it('removes a secondary disk, detaching and purging its volume', function () {
                 $detached ? ['unused0' => 'nvme:vm-1-disk-1'] : ['scsi1' => 'nvme:vm-1-disk-1,size=10G'],
             ), 200);
         },
+        '*/tasks/*/status' => Http::response(taskStatusFixture()),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
     [, , $server] = createServerModel();
@@ -255,4 +256,65 @@ it('forbids a non-admin from managing disks', function () {
             'size' => 10 * BYTES_PER_GIB,
         ])
         ->assertForbidden();
+});
+
+it('only records a disk added before the server has a guest', function () {
+    fakeProxmoxWithStorage();
+    [, $node, $server] = createServerModel();
+    $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/disks", ['storage_id' => $server->storage_id, 'size' => BYTES_PER_GIB])
+        ->assertCreated()
+        ->assertJsonPath('data.interface', null);
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config'));
+});
+
+it('forgets a disk the node would not allocate, and says why', function () {
+    fakeProxmoxWithStorage([
+        '*/config' => fn ($request) => Http::response($request->method() === 'POST' ? ['data' => 'UPID:config'] : serverConfigFixture()),
+        '*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'no space left'])),
+    ]);
+    [, , $server] = createServerModel();
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/disks", ['storage_id' => $server->storage_id, 'size' => BYTES_PER_GIB])
+        ->assertServiceUnavailable()
+        ->assertJsonPath('code', 'disk_update_failed')
+        ->assertJsonPath('message', "Proxmox couldn't change the disks: no space left");
+
+    expect($server->disks()->where('is_primary', false)->exists())->toBeFalse();
+});
+
+it('will not take a storage from another node', function () {
+    fakeProxmoxWithStorage();
+    [, , $server] = createServerModel();
+    $elsewhere = Storage::factory()->create();
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/disks", ['storage_id' => $elsewhere->id, 'size' => BYTES_PER_GIB])
+        ->assertJsonValidationErrors('storage_id');
+});
+
+it('waits for a moving disk before changing any other', function () {
+    fakeProxmoxWithStorage();
+    [, , $server] = createServerModel();
+    $server->disks()->create([
+        'storage_id' => $server->storage_id,
+        'moving_to_storage_id' => Storage::factory()->create()->id,
+        'size' => BYTES_PER_GIB,
+        'interface' => 'sata0',
+        'is_primary' => true,
+        'disk_index' => 0,
+    ]);
+    $other = ServerDisk::factory()->for($server)->secondary()->create(['interface' => 'scsi1', 'disk_index' => 1]);
+    $disks = "/api/admin/servers/{$server->uuid}/disks";
+
+    $this->actingAs(admin());
+    $this->postJson($disks, ['storage_id' => $server->storage_id, 'size' => BYTES_PER_GIB])->assertJsonPath('code', 'server_disks_busy');
+    $this->patchJson("{$disks}/{$other->id}", ['size' => $other->size + BYTES_PER_GIB])->assertJsonPath('code', 'server_disks_busy');
+    $this->deleteJson("{$disks}/{$other->id}")->assertConflict()->assertJsonPath('code', 'server_disks_busy');
+
+    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
 });

@@ -136,7 +136,7 @@ it('leaves a task that is still running when the window closes, rather than stac
     // Polled out its whole window, then returned without a second resize -- a
     // slow-but-working resize must not have a rival queued behind its own lock.
     expect(resizeCallsSent())->toBe(1);
-    Http::assertSentCount(61);
+    Http::assertSentCount(62);
 });
 
 it('treats a node that resized inline, returning no task, as done', function () {

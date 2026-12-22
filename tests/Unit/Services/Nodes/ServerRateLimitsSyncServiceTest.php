@@ -13,7 +13,7 @@ function syncRateLimit(Server $server): void
 
 function assertConfigWrite(callable $matcher): void
 {
-    Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+    Http::assertSent(fn (Request $r) => $r->method() === 'PUT'
         && str_contains($r->url(), '/config')
         && $matcher($r));
 }
@@ -63,5 +63,5 @@ it('issues no write when under quota with no speed cap (idempotent)', function (
 
     syncRateLimit($server);
 
-    Http::assertNotSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/config'));
+    Http::assertNotSent(fn (Request $r) => $r->method() === 'PUT' && str_contains($r->url(), '/config'));
 });

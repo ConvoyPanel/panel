@@ -353,8 +353,10 @@ class ServerConfigData extends Data
                 ? null
                 : ByteUnit::Mebibytes->toBytes((float) $get('migrate_speed')), // Convert from MiB/s to B/s
             name                              : $get('name'),
-            nameservers                       : collect($get('nameserver', []))
-                ->map(fn (string $ns) => Factory::parseAddressString($ns)),
+            nameservers                       : collect(preg_split('/[\s,;]+/', (string) $get('nameserver', ''), flags: PREG_SPLIT_NO_EMPTY) ?: [])
+                ->map(fn (string $ns) => Factory::parseAddressString($ns))
+                ->filter()
+                ->values(),
             networkDevices                    : NetworkDeviceData::fromRaw($raw),
             startOnHostBoot                   : $get('onboot', false),
             operatingSystemType               : OperatingSystemType::fromRaw($get('ostype', 'other')),

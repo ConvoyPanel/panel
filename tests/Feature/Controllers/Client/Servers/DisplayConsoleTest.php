@@ -38,6 +38,6 @@ it('can give a server a display', function () {
         ->assertCreated();
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
-        && $request->method() === 'POST'
+        && $request->method() === 'PUT'
         && ($request['vga'] ?? null) === 'std');
 });

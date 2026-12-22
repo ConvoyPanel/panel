@@ -409,7 +409,7 @@ it('removes the extra NICs on the guest, then syncs its network', function () {
 
     app()->call([new FinishGuestImportJob($server, ['net1']), 'handle']);
 
-    Http::assertSent(fn ($request) => $request->method() === 'POST'
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
         && str_ends_with($request->url(), '/config')
         && $request['delete'] === 'net1,ipconfig1');
 });

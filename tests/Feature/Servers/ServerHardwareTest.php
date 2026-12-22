@@ -47,7 +47,7 @@ it('changes only what was asked, keeps the other options, and remembers it for a
         'qemu_agent' => true,
     ])->assertOk();
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
         && str_ends_with($request->url(), '/config')
         && $request['cpu'] === 'x86-64-v2-AES,flags=+aes'
         && $request['onboot'] === 1
@@ -64,7 +64,7 @@ it('turns the agent off without losing its other options', function () {
 
     $this->actingAs($this->admin)->patchJson($this->url, ['qemu_agent' => false])->assertOk();
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
         && $request['agent'] === 'enabled=0,type=virtio');
 });
 

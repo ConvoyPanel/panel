@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
+use App\Data\Server\Proxmox\Config\ServerConfigData;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressVersion;
 use App\Enums\Server\NetworkDeviceModel;
@@ -142,13 +143,11 @@ class ServerNetworkService
             'vlanTag' => $vlanTag,
         ] = $this->desiredDeviceSettings($server);
 
-        $config = $this->configClient->setServer($server)->getConfig();
-
         // Skip NICs already in the desired state so we don't rewrite them.
         // Firewall isn't the only field we set here — a NIC could be firewalled
         // but still need its mac/bridge corrected — so a device is only
         // redundant when every managed field would be unchanged.
-        $devicesToUpdate = $config->networkDevices
+        $this->configClient->setServer($server)->modify(fn (ServerConfigData $config) => $config->networkDevices
             ->filter(function (NetworkDeviceData $device) use ($macAddress, $bridge, $hasDesiredVlanTag, $vlanTag) {
                 $needsFirewall = $device->isFirewallEnabled !== true;
                 $needsMac = $macAddress !== null && ! MacAddress::same($macAddress, $device->macAddress);
@@ -156,16 +155,8 @@ class ServerNetworkService
                 $needsVlanTag = $hasDesiredVlanTag && $vlanTag !== $device->vlanTag;
 
                 return $needsFirewall || $needsMac || $needsBridge || $needsVlanTag;
-            });
-
-        // Nothing to change — skip the write entirely rather than POST an
-        // empty (digest-only) config update.
-        if ($devicesToUpdate->isEmpty()) {
-            return;
-        }
-
-        $networkDevices = $devicesToUpdate
-            ->map(function (NetworkDeviceData $device) use ($macAddress, $bridge, $hasDesiredVlanTag, $vlanTag) {
+            })
+            ->mapWithKeys(function (NetworkDeviceData $device) use ($macAddress, $bridge, $hasDesiredVlanTag, $vlanTag) {
                 $device->isFirewallEnabled = true;
                 $device->macAddress = $macAddress ?? $device->macAddress;
                 $device->bridge = $bridge ?? $device->bridge;
@@ -173,16 +164,11 @@ class ServerNetworkService
                     $device->vlanTag = $vlanTag;
                 }
 
-                return $device->toProxmoxString();
+                [$id, $value] = $device->toProxmoxString();
+
+                return [$id => $value];
             })
-            ->reduce(function (array $carry, array $item) {
-                [$id, $config] = $item;
-                $carry[$id] = $config;
-
-                return $carry;
-            }, []);
-
-        $this->configClient->update($networkDevices, $config->digest);
+            ->all());
     }
 
     /**

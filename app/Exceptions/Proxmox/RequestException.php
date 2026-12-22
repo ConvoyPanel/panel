@@ -2,8 +2,11 @@
 
 namespace App\Exceptions\Proxmox;
 
+use App\Enums\Server\FailureCause;
 use GuzzleHttp\Psr7\Message;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Proxmox, or the node's agent on its way there, refused a call.
@@ -20,6 +23,23 @@ class RequestException extends \Exception
     public function __construct(public Response $response)
     {
         parent::__construct($this->prepareMessage($response), $response->status());
+    }
+
+    /**
+     * A refusal that passes on its own answers with what is in the way. Proxmox locks a
+     * guest while a backup, a move or another task has it, and that isn't the panel
+     * breaking. Anything else stays a 500: its message can name the node's internals.
+     */
+    public function render(Request $request): ?JsonResponse
+    {
+        if (! $request->expectsJson() || FailureCause::classify($this->getMessage()) !== FailureCause::GuestLocked) {
+            return null;
+        }
+
+        return new JsonResponse([
+            'message' => 'The server is busy with another task on its node, such as a backup. Try again when it finishes.',
+            'code' => 'server_locked',
+        ], JsonResponse::HTTP_CONFLICT);
     }
 
     protected function prepareMessage(Response $response): string

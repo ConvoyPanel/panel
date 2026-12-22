@@ -12,12 +12,13 @@ use Illuminate\Support\Collection;
 class ProxmoxActivityClient extends ProxmoxClient
 {
     /**
+     * @param  string  $source  `archive` for finished tasks, `active` for running ones, or `all`
      * @return Collection<int, TaskData>
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function getTasks(int $startAt = 0, int $limitRows = 500): Collection
+    public function getTasks(int $startAt = 0, int $limitRows = 500, string $source = 'archive'): Collection
     {
         $response = $this->getHttpClientWithParams()
             ->get(
@@ -26,6 +27,7 @@ class ProxmoxActivityClient extends ProxmoxClient
                     'vmid' => $this->getServer()->vmid,
                     'start' => $startAt,
                     'limit' => $limitRows,
+                    'source' => $source,
                 ]
             )
             ->json();

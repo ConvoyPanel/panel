@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property ServerLifecycle $lifecycle
  * @property ?string $external_id
  * @property ?CarbonImmutable $suspended_at
+ * @property ?bool $is_started_on_unsuspend
  * @property bool $is_suspended_with_owner
  * @property ?array<string, string|int> $hardware_overrides Proxmox config an operator set after the build. Suspended because its owner's account was, not on its own.
  * @property ?CarbonImmutable $flagged_at
@@ -122,6 +124,7 @@ class Server extends Model
             'owner_changed_at' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
             'is_suspended_with_owner' => 'boolean',
+            'is_started_on_unsuspend' => 'boolean',
             'flagged_at' => 'immutable_datetime',
             'flag_reason' => ServerFlagReason::class,
             'flag_properties' => 'array',
@@ -442,6 +445,41 @@ class Server extends Model
     public function isInstalled(): bool
     {
         return $this->lifecycle->isInstalled();
+    }
+
+    /**
+     * Whether the server has a guest on its node that a change can be written to. Before its
+     * first install, and after an install that failed, the next build makes the guest again
+     * from the server's own settings, so the change only has to be saved.
+     */
+    public function hasGuest(): bool
+    {
+        return $this->isInstalled() && $this->lifecycle !== ServerLifecycle::INSTALL_FAILED;
+    }
+
+    /**
+     * `$current` with this server's UUID in it, minting the UUID if the server has none yet. Only
+     * that field is replaced: an image can carry other smbios1 fields, such as a manufacturer,
+     * that are its own business.
+     */
+    public function smbiosConfig(string $current): string
+    {
+        if ($this->smbios_uuid === null) {
+            $this->forceFill(['smbios_uuid' => Str::lower(Str::uuid()->toString())])->save();
+        }
+
+        $fields = array_filter(
+            explode(',', $current),
+            fn (string $field) => $field !== '' && ! Str::startsWith($field, 'uuid='),
+        );
+
+        return implode(',', ["uuid={$this->smbios_uuid}", ...$fields]);
+    }
+
+    /** Whether one of the server's disks is being copied to another storage. */
+    public function isMovingDisk(): bool
+    {
+        return $this->disks()->whereNotNull('moving_to_storage_id')->exists();
     }
 
     public function isInstalling(): bool

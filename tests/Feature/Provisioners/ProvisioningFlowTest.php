@@ -138,7 +138,7 @@ it('writes the snippet before pointing cicustom at it', function () {
 
     $requests = Http::recorded()->map(fn ($pair) => $pair[0])->values();
     $write = $requests->first(fn (Request $r) => $r->method() === 'PUT');
-    $config = $requests->first(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/config'));
+    $config = $requests->first(fn (Request $r) => $r->method() === 'PUT' && str_contains($r->url(), '/config'));
 
     expect($requests->search($write))->toBeLessThan($requests->search($config))
         ->and($write->url())->toBe("https://anchor.example.com/api/v1/snippets/{$run->snippet}")
@@ -439,6 +439,9 @@ it('retries a cleanup that did not finish', function () {
 
 function reinstall(array $body = []): TestResponse
 {
+    // What the rebuild keeps is read from the guest it replaces.
+    Http::fake(['*/config' => Http::response(serverConfigFixture())]);
+
     return test()->actingAs(test()->owner)
         ->withSession(confirmedSession())
         ->postJson('/api/client/servers/'.test()->server->uuid.'/settings/reinstall', array_merge([

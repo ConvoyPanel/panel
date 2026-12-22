@@ -2,8 +2,9 @@ import {
     type ServerDisk,
     useResizeServerDisk,
 } from '@/features/servers/disks/api.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -41,6 +42,7 @@ interface Props {
 }
 
 const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
+    const { t } = useLingui()
     const resize = useResizeServerDisk(serverId)
 
     const currentGib = disk ? Math.ceil(disk.size / BYTES_PER_GIB) : 0
@@ -67,7 +69,11 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
         } catch (e) {
             const handled = handleFormErrors(e, form.setError, { size: 'size' })
             if (!handled)
-                toast.add({ title: "Couldn't resize the disk", type: 'error' })
+                toast.add({
+                    title: t`Couldn’t resize the disk`,
+                    description: getApiErrorMessage(e, '') || undefined,
+                    type: 'error',
+                })
         }
     }
 

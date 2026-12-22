@@ -2,9 +2,10 @@
 
 namespace App\Exceptions\Http\Server;
 
+use App\Exceptions\HasErrorCode;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class ConfigModifiedException extends ConflictHttpException
+class ConfigModifiedException extends ConflictHttpException implements HasErrorCode
 {
     /**
      * Thrown when Proxmox rejects a config update because the digest no longer
@@ -17,7 +18,12 @@ class ConfigModifiedException extends ConflictHttpException
     public function __construct()
     {
         parent::__construct(
-            'The server configuration was modified since it was last loaded. Please reload and try again.',
+            'The server\'s configuration changed while this was saving. Try again.',
         );
+    }
+
+    public function errorCode(): string
+    {
+        return 'config_modified';
     }
 }
