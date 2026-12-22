@@ -15,7 +15,11 @@ import ServerHardwareCard from '@/features/servers/components/admin/detail/Serve
 import ServerNetworkFields from '@/features/servers/components/admin/detail/ServerNetworkFields.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
-import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import {
+    getApiErrorMessage,
+    handleFormErrors,
+    hasFieldErrorsOutside,
+} from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
@@ -136,7 +140,10 @@ const ServerBuildSettings = () => {
                 ])
             ) {
                 toast.add({
-                    title: "Couldn't update the server limits",
+                    title: getApiErrorMessage(
+                        error,
+                        "Couldn't update the server limits"
+                    ),
                     type: 'error',
                 })
             }

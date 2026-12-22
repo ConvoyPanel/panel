@@ -23,6 +23,7 @@ use App\Rules\OwnerIsNotSuspended;
 use App\Rules\ProvisionersCanRunOn;
 use App\Rules\SshPublicKey;
 use App\Rules\StorageAllows;
+use App\Rules\StorageBelongsToNode;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Rules\VMIDIsAvailable;
 use App\Rules\WindowsPassword;
@@ -81,6 +82,7 @@ class StoreServerRequest extends BaseApiRequest
             'storage_id' => [
                 ...$this->unlessLocated($rules['storage_id']),
                 new StorageAllows(StorageContentType::KVM),
+                new StorageBelongsToNode($this->input('node_id')),
             ],
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
             'vmid' => ['nullable', 'numeric', 'min:100', 'max:999999999', new VMIDIsAvailable($this->input('node_id'))],
@@ -100,7 +102,13 @@ class StoreServerRequest extends BaseApiRequest
             // allocated post-clone (see AllocationService::syncDisks). Capacity
             // is checked in aggregate by the HasSufficientDiskSpace rule above.
             'limits.disks' => 'sometimes|array',
-            'limits.disks.*.storage_id' => ['required', 'integer', 'exists:storages,id', new StorageAllows(StorageContentType::KVM)],
+            'limits.disks.*.storage_id' => [
+                'required',
+                'integer',
+                'exists:storages,id',
+                new StorageAllows(StorageContentType::KVM),
+                new StorageBelongsToNode($this->input('node_id')),
+            ],
             'limits.disks.*.size' => ['required', 'numeric', 'min:1'],
 
             // Backup limits

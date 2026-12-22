@@ -97,7 +97,7 @@ class ServerPlacementResolver
             ->get()
             ->reject(fn (Node $node) => $node->currentStatus() === NodeStatus::UNREACHABLE)
             ->map(function (Node $node) {
-                $ceiling = $node->memory * (1 + $node->memory_overallocate / 100);
+                $ceiling = $node->memoryCeiling();
 
                 return [
                     'node' => $node,

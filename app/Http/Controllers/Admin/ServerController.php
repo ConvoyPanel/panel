@@ -23,12 +23,11 @@ use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
+use App\Services\Servers\ServerBuildUpdateService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerDeletionService;
-use App\Services\Servers\ServerNetworkService;
 use App\Services\Servers\ServerOwnershipService;
 use App\Services\Servers\ServerSuspensionService;
-use App\Services\Servers\VmSyncService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -41,11 +40,10 @@ class ServerController
     public function __construct(
         private ConnectionInterface $connection,
         private ServerDeletionService $deletionService,
-        private ServerNetworkService $networkService,
         private ServerSuspensionService $suspensionService,
         private ServerCreationService $creationService,
         private CloudinitService $cloudinitService,
-        private VmSyncService $buildModificationService,
+        private ServerBuildUpdateService $buildUpdateService,
         private ProxmoxServerClient $serverClient,
         private SendServerPowerCommand $powerCommand,
         private ServerPowerLockService $powerLock,
@@ -167,29 +165,14 @@ class ServerController
 
     public function updateBuild(UpdateBuildRequest $request, Server $server)
     {
-        $server->update($request->safe()->except('address_ids'));
-
-        // Read now: the build below can save the server again (it stamps a missing
-        // smbios_uuid), and getChanges() only remembers the last save.
-        $changed = $server->getChangedAttributeNames();
-
-        // The primary disk row mirrors the column; the disks list reads the row.
-        if (in_array('disk', $changed, true)) {
-            $server->primaryDisk()->update(['size' => $server->disk]);
-        }
-
         // Build/limit-only forms must not have to echo the server's addresses
         // back merely to preserve them. Only reconcile IP assignments when a
         // caller explicitly includes that part of the payload.
-        if ($request->has('address_ids')) {
-            $this->networkService->syncAddresses($server, $request->address_ids ?? []);
-        }
-
-        try {
-            $this->buildModificationService->handle($server);
-        } catch (RequestException $e) {
-            // do nothing
-        }
+        $changed = $this->buildUpdateService->handle(
+            $server,
+            $request->safe()->except('address_ids'),
+            $request->has('address_ids') ? ($request->address_ids ?? []) : null,
+        );
 
         // Resource limits are what a customer is billed on, so a change here belongs in their
         // server's feed as well as the admin log.
