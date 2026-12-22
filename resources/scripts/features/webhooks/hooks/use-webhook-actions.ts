@@ -7,6 +7,7 @@ import {
 import { type Webhook, webhookName } from '@/features/webhooks/types.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -27,6 +28,7 @@ interface Options {
  * `WebhookSecretDialog` and call `clearSecret` when it closes.
  */
 const useWebhookActions = ({ onDeleted }: Options = {}) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
     const mutateLists = useQueryMutator(webhookQueries.lists())
@@ -44,11 +46,11 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
     const { mutate: sendTest } = useMutation({
         mutationFn: (webhook: Webhook) => testWebhook(webhook.uuid),
         onSuccess: (_, webhook) => {
-            toast.add({ title: 'Test sent', type: 'success' })
+            toast.add({ title: t`Test sent`, type: 'success' })
             void refresh(webhook)
         },
         onError: () =>
-            toast.add({ title: "Couldn't send the test", type: 'error' }),
+            toast.add({ title: t`Couldn't send the test`, type: 'error' }),
     })
 
     const { mutate: rotate } = useMutation({
@@ -59,7 +61,7 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
         },
         onError: () =>
             toast.add({
-                title: "Couldn't rotate the secret",
+                title: t`Couldn't rotate the secret`,
                 type: 'error',
             }),
     })
@@ -71,19 +73,19 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
                 queryKey: webhookQueries.detail(webhook.uuid).queryKey,
             })
             void mutateLists()
-            toast.add({ title: 'Webhook deleted', type: 'success' })
+            toast.add({ title: t`Webhook deleted`, type: 'success' })
             onDeleted?.()
         },
         onError: () =>
-            toast.add({ title: "Couldn't delete the webhook", type: 'error' }),
+            toast.add({ title: t`Couldn't delete the webhook`, type: 'error' }),
     })
 
     const confirmRotate = async (webhook: Webhook) => {
+        const name = isolate(webhookName(webhook))
         const confirmed = await confirm({
-            title: `Rotate the secret for ${isolate(webhookName(webhook))}?`,
-            description:
-                'The current secret stops working immediately. Deliveries are signed with the new one from then on.',
-            confirmText: 'Rotate secret',
+            title: t`Rotate the secret for ${name}?`,
+            description: t`The current secret stops working immediately. Deliveries are signed with the new one from then on.`,
+            confirmText: t`Rotate secret`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -91,11 +93,11 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
     }
 
     const confirmDelete = async (webhook: Webhook) => {
+        const name = isolate(webhookName(webhook))
         const confirmed = await confirm({
-            title: `Delete ${isolate(webhookName(webhook))}?`,
-            description:
-                'Deleting this webhook stops all deliveries to it and deletes its delivery history. This can’t be undone.',
-            confirmText: 'Delete',
+            title: t`Delete ${name}?`,
+            description: t`Deleting this webhook stops all deliveries to it and deletes its delivery history. This can’t be undone.`,
+            confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
         })
 

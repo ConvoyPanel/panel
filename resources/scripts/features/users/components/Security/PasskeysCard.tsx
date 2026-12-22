@@ -8,6 +8,7 @@ import {
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconFingerprint } from '@tabler/icons-react'
 import { format, formatDistanceToNow } from 'date-fns'
 
@@ -16,6 +17,7 @@ interface Props {
 }
 
 const PasskeysCard = ({ userId }: Props) => {
+    const { t } = useLingui()
     const {
         data: passkeys,
         isLoading,
@@ -28,33 +30,45 @@ const PasskeysCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<Passkey>({
         queryKey: userCredentialQueries.passkeys(userId).queryKey,
         remove: passkey => revokeUserPasskey(userId, passkey.id),
-        question: passkey => `Revoke ${isolate(passkey.name)}?`,
-        successTitle: 'Passkey revoked',
-        errorTitle: "Couldn't revoke the passkey",
-        nameOf: () => 'This passkey',
-        consequence:
-            'Only the account holder can add a replacement, from their own device.',
+        question: passkey => {
+            const name = isolate(passkey.name)
+
+            return t`Revoke ${name}?`
+        },
+        successTitle: t`Passkey revoked`,
+        errorTitle: t`Couldn't revoke the passkey`,
+        description: () =>
+            t`This passkey will stop working immediately. Only the account holder can add a replacement, from their own device.`,
     })
 
     return (
         <CredentialCard
-            title={'Passkeys'}
+            title={t`Passkeys`}
             icon={IconFingerprint}
             isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
-            emptyTitle={'No passkeys'}
+            emptyTitle={t`No passkeys`}
             items={passkeys}
             rowKey={passkey => passkey.id}
             name={passkey => passkey.name}
             details={[
-                passkey => `Added ${format(passkey.createdAt, 'MMM d, yyyy')}`,
-                passkey =>
-                    passkey.lastUsedAt
-                        ? `Used ${formatDistanceToNow(passkey.lastUsedAt, { addSuffix: true })}`
-                        : 'Never used',
+                passkey => {
+                    const date = format(passkey.createdAt, 'PP')
+
+                    return t`Added ${date}`
+                },
+                ({ lastUsedAt }) => {
+                    if (!lastUsedAt) return t`Never used`
+
+                    const when = formatDistanceToNow(lastUsedAt, {
+                        addSuffix: true,
+                    })
+
+                    return t`Used ${when}`
+                },
             ]}
-            revokeLabel={'Revoke'}
+            revokeLabel={t`Revoke`}
             onRevoke={canManage ? revoke : undefined}
         />
     )

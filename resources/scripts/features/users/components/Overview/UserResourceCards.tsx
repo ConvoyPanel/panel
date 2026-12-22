@@ -1,4 +1,6 @@
 import type { UserResources } from '@/types/admin/user.ts'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
 import { ReactNode } from 'react'
 
@@ -21,9 +23,6 @@ const formatBytes = (bytes: number) => {
 
     return `${value} ${unit}`
 }
-
-const countOf = (count: number, noun: string) =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`
 
 /*
  * Hairlines between the cells of a two-column grid of figures: left of the
@@ -90,11 +89,14 @@ const Figure = ({
  * The server count and its conditions are on the Servers tray beside this.
  */
 const UserResourceCards = ({ resources }: Props) => {
+    const { t } = useLingui()
     if (!resources) {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Allocation</CardTitle>
+                    <CardTitle>
+                        <Trans>Allocation</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Skeleton className={'h-32 w-full'} />
@@ -103,6 +105,7 @@ const UserResourceCards = ({ resources }: Props) => {
         )
     }
 
+    const { nodesCount } = resources
     const memory = sizeParts(resources.memory)
     const disk = sizeParts(resources.disk)
     const bandwidth = sizeParts(resources.bandwidthUsage)
@@ -119,11 +122,14 @@ const UserResourceCards = ({ resources }: Props) => {
               : resources.serversCount > 0
                 ? 100
                 : 0
+    const percent = usedPercent.toFixed(0)
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Allocation</CardTitle>
+                <CardTitle>
+                    <Trans>Allocation</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent
                 variant={'flush'}
@@ -133,27 +139,34 @@ const UserResourceCards = ({ resources }: Props) => {
                     label={'vCPU'}
                     value={resources.cpu}
                     of={
-                        resources.nodesCount > 0
-                            ? `on ${countOf(resources.nodesCount, 'node')}`
+                        nodesCount > 0
+                            ? plural(nodesCount, {
+                                  one: 'on # node',
+                                  other: 'on # nodes',
+                              })
                             : undefined
                     }
                 />
                 <Figure
-                    label={'Memory'}
+                    label={t`Memory`}
                     value={memory.value}
                     unit={memory.unit}
                 />
-                <Figure label={'Disk'} value={disk.value} unit={disk.unit} />
+                <Figure label={t`Disk`} value={disk.value} unit={disk.unit} />
                 <Figure
-                    label={'Bandwidth this period'}
+                    label={t`Bandwidth this period`}
                     value={bandwidth.value}
                     unit={bandwidth.unit}
-                    of={limit === null ? 'Unmetered' : `/ ${formatBytes(limit)}`}
+                    of={
+                        limit === null
+                            ? t`Unmetered`
+                            : `/ ${formatBytes(limit)}`
+                    }
                     meter={
                         limit !== null && (
                             <LinearProgressBar
                                 value={usedPercent}
-                                aria-label={`${usedPercent.toFixed(0)}% of the bandwidth allowance used`}
+                                aria-label={t`${percent}% of the bandwidth allowance used`}
                                 indicatorClassName={'bg-chart-bandwidth'}
                             />
                         )

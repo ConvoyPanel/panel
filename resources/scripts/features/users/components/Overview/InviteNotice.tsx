@@ -8,6 +8,7 @@ import InviteLinkDialog from '@/features/users/components/InviteLinkDialog.tsx'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import type { AdminUserDetail } from '@/types/admin/user.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useState } from 'react'
@@ -30,6 +31,7 @@ import { toast } from '@/components/ui/Toast'
  * Revoke.
  */
 const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     const [sent, setSent] = useState<UserInvite | null>(null)
     const canManage = useCanManageUser(user.id)
@@ -46,17 +48,17 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             await refresh()
         },
         onError: () =>
-            toast.add({ title: "Couldn't send the invite", type: 'error' }),
+            toast.add({ title: t`Couldn't send the invite`, type: 'error' }),
     })
 
     const revoke = useMutation({
         mutationFn: () => revokeInvite(user.id),
         onSuccess: async () => {
-            toast.add({ title: 'Invite revoked', type: 'success' })
+            toast.add({ title: t`Invite revoked`, type: 'success' })
             await refresh()
         },
         onError: () =>
-            toast.add({ title: "Couldn't revoke the invite", type: 'error' }),
+            toast.add({ title: t`Couldn't revoke the invite`, type: 'error' }),
     })
 
     if (!user.inviteExpiresAt && !sent) return null
@@ -66,11 +68,14 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
         : null
     const expired = expiresAt !== null && expiresAt < new Date()
 
+    const expiresOn = expiresAt && format(expiresAt, 'PP')
+
     const confirmRevoke = async () => {
+        const name = isolate(user.name)
         const confirmed = await confirm({
-            title: `Revoke the invite for ${isolate(user.name)}?`,
-            description: 'The link stops working.',
-            confirmText: 'Revoke',
+            title: t`Revoke the invite for ${name}?`,
+            description: t`The link stops working.`,
+            confirmText: t`Revoke`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -82,12 +87,12 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             {expiresAt && (
                 <Alert variant={expired ? 'warning' : 'info'}>
                     <AlertTitle>
-                        {expired ? 'Invite expired' : 'Invite pending'}
+                        {expired ? t`Invite expired` : t`Invite pending`}
                     </AlertTitle>
                     <AlertDescription>
                         {expired
-                            ? `The link expired on ${format(expiresAt, 'PP')}.`
-                            : `The link expires on ${format(expiresAt, 'PP')}.`}
+                            ? t`The link expired on ${expiresOn}.`
+                            : t`The link expires on ${expiresOn}.`}
                     </AlertDescription>
                     {canManage && (
                         <AlertAction>
@@ -98,7 +103,7 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
                                     loading={revoke.isPending}
                                     onClick={confirmRevoke}
                                 >
-                                    Revoke
+                                    <Trans>Revoke</Trans>
                                 </Button>
                             )}
                             <Button
@@ -107,7 +112,7 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
                                 loading={resend.isPending}
                                 onClick={() => resend.mutate()}
                             >
-                                Resend invite
+                                <Trans>Resend invite</Trans>
                             </Button>
                         </AlertAction>
                     )}
@@ -115,7 +120,7 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             )}
             <InviteLinkDialog
                 invite={sent}
-                title={'Invite sent'}
+                title={t`Invite sent`}
                 onClose={() => setSent(null)}
             />
         </>

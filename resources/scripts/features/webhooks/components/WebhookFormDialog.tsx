@@ -18,6 +18,7 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -63,7 +64,9 @@ const valuesFor = (webhook: Webhook | null): WebhookInput => ({
  * the only time it is shown, the way the token create dialog ends on the token.
  */
 const WebhookFormDialog = ({ target, close }: Props) => {
+    const { t, i18n } = useLingui()
     const current = target === 'new' ? null : target
+    const currentName = current && webhookName(current)
     const queryClient = useQueryClient()
     const mutateLists = useQueryMutator(webhookQueries.lists())
     const [secret, setSecret] = useState<string | null>(null)
@@ -92,12 +95,12 @@ const WebhookFormDialog = ({ target, close }: Props) => {
 
             if (!current && created) {
                 setSecret(created)
-                toast.add({ title: 'Webhook added', type: 'success' })
+                toast.add({ title: t`Webhook added`, type: 'success' })
 
                 return
             }
 
-            toast.add({ title: 'Webhook updated', type: 'success' })
+            toast.add({ title: t`Webhook updated`, type: 'success' })
             close()
         } catch (error) {
             // A refused event comes back as `events.N`, which no field shows.
@@ -105,7 +108,10 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                 !handleFormErrors(error, form.setError) ||
                 hasFieldErrorsOutside(error, ['url', 'description', 'events'])
             ) {
-                toast.add({ title: "Couldn't save the webhook", type: 'error' })
+                toast.add({
+                    title: t`Couldn't save the webhook`,
+                    type: 'error',
+                })
             }
         }
     }
@@ -129,10 +135,10 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Webhook added
+                                <Trans>Webhook added</Trans>
                             </ResponsiveDialogTitle>
                             <ResponsiveDialogDescription>
-                                {SECRET_DESCRIPTION}
+                                {i18n._(SECRET_DESCRIPTION)}
                             </ResponsiveDialogDescription>
                         </ResponsiveDialogHeader>
                         <ResponsiveDialogBody>
@@ -140,7 +146,11 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
-                                render={<Button>Done</Button>}
+                                render={
+                                    <Button>
+                                        <Trans>Done</Trans>
+                                    </Button>
+                                }
                             />
                         </ResponsiveDialogFooter>
                     </>
@@ -149,11 +159,11 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
                                 {current ? (
-                                    <>
-                                        Edit <bdi>{webhookName(current)}</bdi>
-                                    </>
+                                    <Trans>
+                                        Edit <bdi>{currentName}</bdi>
+                                    </Trans>
                                 ) : (
-                                    'Add webhook'
+                                    <Trans>Add webhook</Trans>
                                 )}
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
@@ -167,7 +177,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                 >
                                     <InputForm
                                         name={'url'}
-                                        label={'URL'}
+                                        label={t`URL`}
                                         type={'url'}
                                         autoComplete={'off'}
                                         placeholder={
@@ -176,7 +186,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                     />
                                     <InputForm
                                         name={'description'}
-                                        label={'Description'}
+                                        label={t`Description`}
                                         autoComplete={'off'}
                                     />
                                     <div
@@ -184,11 +194,11 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                     >
                                         <CheckboxForm
                                             name={'isEnabled'}
-                                            label={'Enabled'}
+                                            label={t`Enabled`}
                                         />
                                         <CheckboxForm
                                             name={'allEvents'}
-                                            label={'All events'}
+                                            label={t`All events`}
                                         />
                                     </div>
                                     {!allEvents && (
@@ -197,7 +207,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                             render={({ field, formState }) => (
                                                 <FormItem>
                                                     <FormLabel>
-                                                        Events
+                                                        <Trans>Events</Trans>
                                                     </FormLabel>
                                                     {/* Unchanged while saving,
                                                         but not disabled: see
@@ -224,12 +234,12 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                                 variant={'ghost'}
                                                 type={'button'}
                                             >
-                                                Cancel
+                                                <Trans>Cancel</Trans>
                                             </Button>
                                         }
                                     />
                                     <FormButton>
-                                        {current ? 'Save' : 'Add webhook'}
+                                        {current ? t`Save` : t`Add webhook`}
                                     </FormButton>
                                 </ResponsiveDialogFooter>
                             </form>

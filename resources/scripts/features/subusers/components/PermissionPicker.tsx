@@ -4,6 +4,7 @@ import {
     permissionGroups,
     permissionLabels,
 } from '@/features/subusers/types.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useFormContext } from 'react-hook-form'
 
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -23,6 +24,7 @@ interface Props {
  * reads like the ones in the create wizards rather than like a new pattern.
  */
 const PermissionPicker = ({ name }: Props) => {
+    const { i18n } = useLingui()
     const form = useFormContext()
     const selected: ServerPermission[] = form.watch(name) ?? []
 
@@ -39,44 +41,51 @@ const PermissionPicker = ({ name }: Props) => {
     return (
         <div className={'flex flex-col gap-4'}>
             {permissionGroups.map(group => (
-                <div key={group.label} className={'flex flex-col gap-2'}>
+                <div key={group.label.id} className={'flex flex-col gap-2'}>
                     <Label className={'text-muted-foreground text-xs'}>
-                        {group.label}
+                        {i18n._(group.label)}
                     </Label>
                     <div className={'grid gap-2 @md:grid-cols-2'}>
-                        {group.permissions.map(permission => (
-                            <FormItem
-                                key={permission}
-                                className={
-                                    'flex-row items-start gap-3 rounded-lg border p-3 shadow-xs'
-                                }
-                            >
-                                <Checkbox
-                                    id={`${name}-${permission}`}
-                                    checked={selected.includes(permission)}
-                                    onCheckedChange={checked =>
-                                        toggle(permission, checked === true)
-                                    }
-                                    readOnly={form.formState.isSubmitting}
-                                />
-                                <div
+                        {group.permissions.map(permission => {
+                            const description =
+                                permissionDescriptions[permission]
+
+                            return (
+                                <FormItem
+                                    key={permission}
                                     className={
-                                        'flex flex-col gap-1 leading-none'
+                                        'flex-row items-start gap-3 rounded-lg border p-3 shadow-xs'
                                     }
                                 >
-                                    <FormLabel
-                                        htmlFor={`${name}-${permission}`}
+                                    <Checkbox
+                                        id={`${name}-${permission}`}
+                                        checked={selected.includes(permission)}
+                                        onCheckedChange={checked =>
+                                            toggle(permission, checked === true)
+                                        }
+                                        readOnly={form.formState.isSubmitting}
+                                    />
+                                    <div
+                                        className={
+                                            'flex flex-col gap-1 leading-none'
+                                        }
                                     >
-                                        {permissionLabels[permission]}
-                                    </FormLabel>
-                                    {permissionDescriptions[permission] && (
-                                        <FormDescription>
-                                            {permissionDescriptions[permission]}
-                                        </FormDescription>
-                                    )}
-                                </div>
-                            </FormItem>
-                        ))}
+                                        <FormLabel
+                                            htmlFor={`${name}-${permission}`}
+                                        >
+                                            {i18n._(
+                                                permissionLabels[permission]
+                                            )}
+                                        </FormLabel>
+                                        {description && (
+                                            <FormDescription>
+                                                {i18n._(description)}
+                                            </FormDescription>
+                                        )}
+                                    </div>
+                                </FormItem>
+                            )
+                        })}
                     </div>
                 </div>
             ))}

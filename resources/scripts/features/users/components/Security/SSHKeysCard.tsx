@@ -9,6 +9,7 @@ import {
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
 import { format } from 'date-fns'
 
@@ -17,6 +18,7 @@ interface Props {
 }
 
 const SSHKeysCard = ({ userId }: Props) => {
+    const { t } = useLingui()
     const { data: keys, isLoading, isError, refetch } = useUserSSHKeys(userId)
 
     const canManage = useCanManageUser(userId)
@@ -24,30 +26,37 @@ const SSHKeysCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<SSHKey>({
         queryKey: userCredentialQueries.sshKeys(userId).queryKey,
         remove: key => revokeUserSSHKey(userId, key.id),
-        question: key => `Revoke ${isolate(key.name)}?`,
-        successTitle: 'SSH key revoked',
-        errorTitle: "Couldn't revoke the SSH key",
-        nameOf: () => 'This key',
-        consequence:
-            'Servers it was already added to keep it until they are rebuilt.',
+        question: key => {
+            const name = isolate(key.name)
+
+            return t`Revoke ${name}?`
+        },
+        successTitle: t`SSH key revoked`,
+        errorTitle: t`Couldn't revoke the SSH key`,
+        description: () =>
+            t`This key will stop working immediately. Servers it was already added to keep it until they are rebuilt.`,
     })
 
     return (
         <CredentialCard
-            title={'SSH keys'}
+            title={t`SSH keys`}
             icon={IconKey}
             isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
-            emptyTitle={'No SSH keys'}
+            emptyTitle={t`No SSH keys`}
             items={keys}
             rowKey={key => key.id}
             name={key => key.name}
             details={[
                 key => sshKeyAlgorithm(key.publicKey),
-                key => `Added ${format(key.createdAt, 'MMM d, yyyy')}`,
+                key => {
+                    const date = format(key.createdAt, 'PP')
+
+                    return t`Added ${date}`
+                },
             ]}
-            revokeLabel={'Revoke'}
+            revokeLabel={t`Revoke`}
             onRevoke={canManage ? revoke : undefined}
         />
     )

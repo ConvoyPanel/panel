@@ -1,4 +1,5 @@
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
+import { t } from '@lingui/core/macro'
 import { z } from 'zod'
 
 /**
@@ -8,18 +9,21 @@ import { z } from 'zod'
  */
 const password = z
     .string()
-    .min(
-        PASSWORD_MIN_LENGTH,
-        `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
-    )
+    .min(PASSWORD_MIN_LENGTH, {
+        error: () =>
+            t`Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+    })
     .refine(
         value => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
-        `Password must be at most ${PASSWORD_MAX_BYTES} bytes`
+        { error: () => t`Password must be at most ${PASSWORD_MAX_BYTES} bytes` }
     )
 
 const baseUserSchema = z.object({
-    name: z.string().min(1, 'A name is required').max(191),
-    email: z.email('Enter a valid email address').max(191),
+    name: z
+        .string()
+        .min(1, { error: () => t`A name is required` })
+        .max(191),
+    email: z.email({ error: () => t`Enter a valid email address` }).max(191),
     /**
      * Where the account came from. A guest exists only to hold a server somebody shared with it;
      * an admin changes this to promote one into a real customer, and the server refuses to demote
@@ -29,7 +33,10 @@ const baseUserSchema = z.object({
     /** The admin role, as a string so the select can use `''` for "no admin access". */
     adminRoleId: z.string(),
     /** Blank clears it. */
-    externalId: z.string().trim().max(191, 'Must be at most 191 characters'),
+    externalId: z
+        .string()
+        .trim()
+        .max(191, { error: () => t`Must be at most 191 characters` }),
 })
 
 /**

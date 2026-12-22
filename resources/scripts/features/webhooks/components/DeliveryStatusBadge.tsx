@@ -2,6 +2,7 @@ import {
     type WebhookDeliveryStatus,
     deliveryStatusLabels,
 } from '@/features/webhooks/types.ts'
+import { useLingui } from '@lingui/react/macro'
 
 import { Badge } from '@/components/ui/Badge.tsx'
 
@@ -11,18 +12,21 @@ import { Badge } from '@/components/ui/Badge.tsx'
  * and one that failed a danger pill, so a failure stands out in a column of
  * successes.
  */
-const DeliveryStatusBadge = ({ status }: { status: WebhookDeliveryStatus }) =>
-    status === 'succeeded' ? (
+const DeliveryStatusBadge = ({ status }: { status: WebhookDeliveryStatus }) => {
+    const { i18n } = useLingui()
+
+    return status === 'succeeded' ? (
         <span className={'text-faint whitespace-nowrap'}>
-            {deliveryStatusLabels[status]}
+            {i18n._(deliveryStatusLabels[status])}
         </span>
     ) : (
         <Badge
             variant={status === 'failed' ? 'danger' : 'info'}
             className={'whitespace-nowrap'}
         >
-            {deliveryStatusLabels[status]}
+            {i18n._(deliveryStatusLabels[status])}
         </Badge>
     )
+}
 
 export default DeliveryStatusBadge

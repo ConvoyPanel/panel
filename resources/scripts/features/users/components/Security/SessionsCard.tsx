@@ -9,6 +9,7 @@ import {
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import useCredentialRevocation from '@/features/users/hooks/use-credential-revocation.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDeviceDesktop } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -22,6 +23,7 @@ interface Props {
 
 /** The browsers signed in to the account, each of which can be signed out. */
 const SessionsCard = ({ userId }: Props) => {
+    const { t } = useLingui()
     const {
         data: sessions,
         isLoading,
@@ -37,20 +39,23 @@ const SessionsCard = ({ userId }: Props) => {
     const revoke = useCredentialRevocation<Session>({
         queryKey,
         remove: session => revokeUserSession(userId, session.id),
-        question: session => `Sign out ${session.device}?`,
-        successTitle: 'Session signed out',
-        errorTitle: "Couldn't sign out the session",
-        nameOf: () => 'This session',
-        consequence: 'The device has to sign in again.',
-        confirmText: 'Sign out',
+        question: session => {
+            const device = session.device
+
+            return t`Sign out ${device}?`
+        },
+        successTitle: t`Session signed out`,
+        errorTitle: t`Couldn't sign out the session`,
+        description: () =>
+            t`This session will stop working immediately. The device has to sign in again.`,
+        confirmText: t`Sign out`,
     })
 
     const revokeAll = async () => {
         const confirmed = await confirm({
-            title: 'Sign out every session?',
-            description:
-                'Every device signed in to this account has to sign in again, including any that chose "remember me".',
-            confirmText: 'Sign out all',
+            title: t`Sign out every session?`,
+            description: t`Every device signed in to this account has to sign in again, including any that chose "remember me".`,
+            confirmText: t`Sign out all`,
             confirmButton: { variant: 'destructive' },
         })
         if (!confirmed) return
@@ -58,10 +63,10 @@ const SessionsCard = ({ userId }: Props) => {
         try {
             await revokeUserSessions(userId)
             await mutate(() => [], false)
-            toast.add({ title: 'Every session signed out', type: 'success' })
+            toast.add({ title: t`Every session signed out`, type: 'success' })
         } catch {
             toast.add({
-                title: "Couldn't sign out the sessions",
+                title: t`Couldn't sign out the sessions`,
                 type: 'error',
             })
         }
@@ -69,21 +74,26 @@ const SessionsCard = ({ userId }: Props) => {
 
     return (
         <CredentialCard
-            title={'Sessions'}
+            title={t`Sessions`}
             icon={IconDeviceDesktop}
             isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
-            emptyTitle={'No sessions'}
+            emptyTitle={t`No sessions`}
             items={sessions}
             rowKey={session => session.id}
             name={session => session.device}
             details={[
-                session => session.ipAddress ?? 'Unknown address',
-                session =>
-                    `Active ${formatDistanceToNow(session.lastActiveAt, { addSuffix: true })}`,
+                session => session.ipAddress ?? t`Unknown address`,
+                session => {
+                    const when = formatDistanceToNow(session.lastActiveAt, {
+                        addSuffix: true,
+                    })
+
+                    return t`Active ${when}`
+                },
             ]}
-            revokeLabel={'Sign out'}
+            revokeLabel={t`Sign out`}
             onRevoke={canManage ? revoke : undefined}
             action={
                 canManage && sessions && sessions.length > 0 ? (
@@ -93,7 +103,7 @@ const SessionsCard = ({ userId }: Props) => {
                         size={'sm'}
                         onClick={revokeAll}
                     >
-                        Sign out all
+                        <Trans>Sign out all</Trans>
                     </Button>
                 ) : undefined
             }

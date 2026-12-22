@@ -11,6 +11,7 @@ import {
 } from '@/utils/http.ts'
 import WebhookController from '@/wayfinder/actions/App/Http/Controllers/Admin/WebhookController'
 import WebhookDeliveryController from '@/wayfinder/actions/App/Http/Controllers/Admin/WebhookDeliveryController'
+import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -53,22 +54,22 @@ export const webhookSchema = z
         url: z
             .string()
             .trim()
-            .min(1, 'Required')
-            .max(2048, 'Must be at most 2048 characters')
-            .refine(
-                isHttpUrl,
-                'Enter a URL that starts with http:// or https://'
-            ),
+            .min(1, { error: () => t`Required` })
+            .max(2048, { error: () => t`Must be at most 2048 characters` })
+            .refine(isHttpUrl, {
+                error: () =>
+                    t`Enter a URL that starts with http:// or https://`,
+            }),
         description: z
             .string()
             .trim()
-            .max(191, 'Must be at most 191 characters'),
+            .max(191, { error: () => t`Must be at most 191 characters` }),
         allEvents: z.boolean(),
         events: z.array(z.string()),
         isEnabled: z.boolean(),
     })
     .refine(data => data.allEvents || data.events.length > 0, {
-        message: 'Pick at least one event.',
+        error: () => t`Pick at least one event.`,
         path: ['events'],
     })
 

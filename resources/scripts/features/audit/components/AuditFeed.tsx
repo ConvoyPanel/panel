@@ -1,6 +1,7 @@
 import type { AuditEntry, PaginatedAuditEntries } from '@/features/audit/api.ts'
 import AuditEntryRow from '@/features/audit/components/AuditEntryRow.tsx'
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 
 import { Card, CardContent, CardRow } from '@/components/ui/Card'
 import { PaginationFooter } from '@/components/ui/DataTable'
@@ -35,9 +36,11 @@ const AuditFeed = ({
     page,
     onPageChange,
     showSubject = false,
-    emptyTitle = 'No activity',
+    emptyTitle,
     emptyDescription,
 }: Props) => {
+    const { t } = useLingui()
+
     // `isError && !data` rather than `isError`: a background refetch that fails should not throw
     // away a page the reader is already looking at.
     if (isError && !data) {
@@ -73,7 +76,7 @@ const AuditFeed = ({
                 <CardContent>
                     <SimpleEmptyState
                         illustration={'search'}
-                        title={emptyTitle}
+                        title={emptyTitle ?? t`No activity`}
                         description={emptyDescription}
                     />
                 </CardContent>

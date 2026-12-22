@@ -7,8 +7,10 @@ import {
 import type { UserInvite } from '@/features/users/api.ts'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconMailForward, IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 
@@ -37,6 +39,7 @@ interface Props {
 const defaultValues: ShareServerInput = { email: '', permissions: [] }
 
 const ShareServerDialog = ({ server }: Props) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const [invite, setInvite] = useState<UserInvite | null>(null)
 
@@ -48,6 +51,8 @@ const ShareServerDialog = ({ server }: Props) => {
     const { mutateAsync: submit } = useMutation({
         mutationFn: (data: ShareServerInput) => shareServer(server, data),
     })
+
+    const expiresOn = invite && format(new Date(invite.expiresAt), 'PP')
 
     const close = () => setOpen(false)
 
@@ -74,7 +79,7 @@ const ShareServerDialog = ({ server }: Props) => {
                 return
             }
 
-            toast.add({ title: 'Server shared', type: 'success' })
+            toast.add({ title: t`Server shared`, type: 'success' })
             close()
         } catch (error) {
             // The permission picker has no field error.
@@ -82,7 +87,10 @@ const ShareServerDialog = ({ server }: Props) => {
                 !handleFormErrors(error, form.setError) ||
                 hasFieldErrorsOutside(error, ['email'])
             ) {
-                toast.add({ title: "Couldn't share the server", type: 'error' })
+                toast.add({
+                    title: t`Couldn't share the server`,
+                    type: 'error',
+                })
             }
         }
     }
@@ -96,7 +104,8 @@ const ShareServerDialog = ({ server }: Props) => {
             <ResponsiveDialogTrigger
                 render={
                     <Button>
-                        <IconPlus className={'size-4'} /> Share server
+                        <IconPlus className={'size-4'} />{' '}
+                        <Trans>Share server</Trans>
                     </Button>
                 }
             />
@@ -105,14 +114,14 @@ const ShareServerDialog = ({ server }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Invitation sent
+                                <Trans>Invitation sent</Trans>
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <ResponsiveDialogBody className={'flex flex-col gap-3'}>
                             <p className={'text-muted-foreground text-sm'}>
                                 {invite.emailed
-                                    ? 'The link is below as well.'
-                                    : 'Mail is not set up. Send this link yourself.'}
+                                    ? t`The link is below as well.`
+                                    : t`Mail is not set up. Send this link yourself.`}
                             </p>
                             <div
                                 className={
@@ -125,28 +134,26 @@ const ShareServerDialog = ({ server }: Props) => {
                                     }
                                 />
                                 <CopyValue
-                                    label={'invitation link'}
+                                    label={t`invitation link`}
                                     value={invite.link}
                                     className={'text-xs break-all'}
                                 />
                             </div>
                             <p className={'text-muted-foreground text-sm'}>
-                                Single use. Expires{' '}
-                                {new Date(
-                                    invite.expiresAt
-                                ).toLocaleDateString()}
-                                .
+                                <Trans>Single use. Expires {expiresOn}.</Trans>
                             </p>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
-                            <Button onClick={close}>Done</Button>
+                            <Button onClick={close}>
+                                <Trans>Done</Trans>
+                            </Button>
                         </ResponsiveDialogFooter>
                     </>
                 ) : (
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Share server
+                                <Trans>Share server</Trans>
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <Form {...form}>
@@ -156,7 +163,7 @@ const ShareServerDialog = ({ server }: Props) => {
                                 >
                                     <InputForm
                                         name={'email'}
-                                        label={'Email'}
+                                        label={t`Email`}
                                         type={'email'}
                                         autoComplete={'off'}
                                     />
@@ -169,11 +176,13 @@ const ShareServerDialog = ({ server }: Props) => {
                                                 variant={'ghost'}
                                                 type={'button'}
                                             >
-                                                Cancel
+                                                <Trans>Cancel</Trans>
                                             </Button>
                                         }
                                     />
-                                    <FormButton>Share</FormButton>
+                                    <FormButton>
+                                        <Trans>Share</Trans>
+                                    </FormButton>
                                 </ResponsiveDialogFooter>
                             </form>
                         </Form>

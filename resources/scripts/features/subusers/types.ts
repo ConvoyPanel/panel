@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { z } from 'zod'
 
 /** One person's access to a server, as the owner sees it. */
@@ -8,53 +10,53 @@ export type ServerPermission = App.Enums.Server.ServerPermission
 /**
  * Every permission, grouped the way the server's own sidebar is.
  *
- * The record is typed `Record<ServerPermission, string>` so adding a case to the PHP enum without
+ * The record is typed `Record<ServerPermission, …>` so adding a case to the PHP enum without
  * wording it here fails the typecheck rather than rendering a raw `settings.boot-order` at
  * somebody. Same contract the audit-event copy map has.
  */
-export const permissionLabels: Record<ServerPermission, string> = {
-    'power.start': 'Start',
-    'power.stop': 'Shut down',
-    'power.restart': 'Restart',
-    'power.kill': 'Force off',
-    'console.session': 'Open a console',
-    'console.configure': 'Add a console device',
-    'statistics.read': 'Graphs',
-    'activity.read': 'Activity log',
-    'backup.read': 'List backups',
-    'backup.create': 'Take backups',
-    'backup.restore': 'Restore backups',
-    'backup.delete': 'Delete backups',
-    'backup.schedule': 'Manage backup schedules',
-    'firewall.read': 'View firewall rules',
-    'firewall.update': 'Change firewall rules',
-    'settings.rename': 'Rename',
-    'settings.boot-order': 'Boot order',
-    'settings.media': 'Mount ISOs',
-    'settings.network': 'Nameservers',
-    'settings.auth': 'Root password and SSH keys',
-    'settings.reinstall': 'Reinstall',
+export const permissionLabels: Record<ServerPermission, MessageDescriptor> = {
+    'power.start': msg`Start`,
+    'power.stop': msg`Shut down`,
+    'power.restart': msg`Restart`,
+    'power.kill': msg`Force off`,
+    'console.session': msg`Open a console`,
+    'console.configure': msg`Add a console device`,
+    'statistics.read': msg`Graphs`,
+    'activity.read': msg`Activity log`,
+    'backup.read': msg`List backups`,
+    'backup.create': msg`Take backups`,
+    'backup.restore': msg`Restore backups`,
+    'backup.delete': msg`Delete backups`,
+    'backup.schedule': msg`Manage backup schedules`,
+    'firewall.read': msg`View firewall rules`,
+    'firewall.update': msg`Change firewall rules`,
+    'settings.rename': msg`Rename`,
+    'settings.boot-order': msg`Boot order`,
+    'settings.media': msg`Mount ISOs`,
+    'settings.network': msg`Nameservers`,
+    'settings.auth': msg`Root password and SSH keys`,
+    'settings.reinstall': msg`Reinstall`,
 }
 
 /** What each permission actually lets them do, where the label alone leaves a real question. */
-export const permissionDescriptions: Partial<Record<ServerPermission, string>> =
-    {
-        'power.kill': 'Cuts power without letting the OS shut down.',
-        'backup.restore': 'Overwrites the disk with an earlier backup.',
-        'backup.schedule':
-            'Adds schedules, and changes policies as far as your administrator allows.',
-        'settings.auth': 'Sets the credentials for signing in to the OS.',
-        'settings.reinstall': 'Erases the disk and installs a fresh OS.',
-    }
+export const permissionDescriptions: Partial<
+    Record<ServerPermission, MessageDescriptor>
+> = {
+    'power.kill': msg`Cuts power without letting the OS shut down.`,
+    'backup.restore': msg`Overwrites the disk with an earlier backup.`,
+    'backup.schedule': msg`Adds schedules, and changes policies as far as your administrator allows.`,
+    'settings.auth': msg`Sets the credentials for signing in to the OS.`,
+    'settings.reinstall': msg`Erases the disk and installs a fresh OS.`,
+}
 
 export interface PermissionGroup {
-    label: string
+    label: MessageDescriptor
     permissions: ServerPermission[]
 }
 
 export const permissionGroups: PermissionGroup[] = [
     {
-        label: 'Power',
+        label: msg`Power`,
         permissions: [
             'power.start',
             'power.stop',
@@ -63,15 +65,15 @@ export const permissionGroups: PermissionGroup[] = [
         ],
     },
     {
-        label: 'Console',
+        label: msg`Console`,
         permissions: ['console.session', 'console.configure'],
     },
     {
-        label: 'Monitoring',
+        label: msg`Monitoring`,
         permissions: ['statistics.read', 'activity.read'],
     },
     {
-        label: 'Backups',
+        label: msg`Backups`,
         permissions: [
             'backup.read',
             'backup.create',
@@ -81,11 +83,11 @@ export const permissionGroups: PermissionGroup[] = [
         ],
     },
     {
-        label: 'Firewall',
+        label: msg`Firewall`,
         permissions: ['firewall.read', 'firewall.update'],
     },
     {
-        label: 'Settings',
+        label: msg`Settings`,
         permissions: [
             'settings.rename',
             'settings.boot-order',
@@ -106,7 +108,7 @@ const permissionList = z.array(
 )
 
 export const shareServerSchema = z.object({
-    email: z.email('Enter a valid email address').max(191),
+    email: z.email({ error: () => t`Enter a valid email address` }).max(191),
     permissions: permissionList,
 })
 

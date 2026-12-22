@@ -6,6 +6,7 @@ import {
     subuserPermissionsSchema,
 } from '@/features/subusers/types.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 
@@ -31,6 +32,7 @@ interface Props {
 }
 
 const EditSubuserDialog = ({ server, subuser, close }: Props) => {
+    const { t } = useLingui()
     const form = useForm<SubuserPermissionsInput>({
         resolver: zodResolver(subuserPermissionsSchema),
         values: { permissions: subuser?.permissions ?? [] },
@@ -48,12 +50,12 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
                 queryKey: subuserQueries.all(server),
             })
 
-            toast.add({ title: 'Access updated', type: 'success' })
+            toast.add({ title: t`Access updated`, type: 'success' })
             close()
         } catch {
             // The permission picker has no field error, so this toast is the
             // only message.
-            toast.add({ title: "Couldn't update access", type: 'error' })
+            toast.add({ title: t`Couldn't update access`, type: 'error' })
         }
     }
 
@@ -77,11 +79,13 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save</FormButton>
+                            <FormButton>
+                                <Trans>Save</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

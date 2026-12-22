@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+
 import type { PaginatedResponse } from '@/lib/api'
 
 /** A minted application (panel-wide) API token, as returned by the admin token API. */
@@ -39,28 +42,28 @@ export type TokenResource = (typeof TOKEN_RESOURCES)[number]
 export type ResourceAccess = 'none' | 'read' | 'write'
 
 /** Human labels for each resource, for the ability picker. */
-export const resourceLabels: Record<TokenResource, string> = {
-    'overview': 'Overview',
-    'version': 'Updates',
-    'audit-logs': 'Audit log',
-    'nodes': 'Nodes',
-    'clusters': 'Clusters',
-    'storages': 'Storage',
-    'servers': 'Servers',
-    'server-presets': 'Server presets',
-    'backups': 'Backups',
-    'backup-policies': 'Backup policies',
-    'firewall-policies': 'Firewall policies',
-    'address-block-groups': 'IP address blocks',
-    'images': 'Image uploads',
-    'image-groups': 'Images',
-    'provisioners': 'Provisioners',
-    'isos': 'ISOs',
-    'users': 'Users',
-    'admin-roles': 'Admin roles',
-    'anchors': 'Anchors',
-    'relays': 'Relays',
-    'settings': 'Settings',
+export const resourceLabels: Record<TokenResource, MessageDescriptor> = {
+    'overview': msg`Overview`,
+    'version': msg`Updates`,
+    'audit-logs': msg`Audit log`,
+    'nodes': msg`Nodes`,
+    'clusters': msg`Clusters`,
+    'storages': msg`Storage`,
+    'servers': msg`Servers`,
+    'server-presets': msg`Server presets`,
+    'backups': msg`Backups`,
+    'backup-policies': msg`Backup policies`,
+    'firewall-policies': msg`Firewall policies`,
+    'address-block-groups': msg`IP address blocks`,
+    'images': msg`Image uploads`,
+    'image-groups': msg`Images`,
+    'provisioners': msg`Provisioners`,
+    'isos': msg`ISOs`,
+    'users': msg`Users`,
+    'admin-roles': msg`Admin roles`,
+    'anchors': msg`Anchors`,
+    'relays': msg`Relays`,
+    'settings': msg`Settings`,
 }
 
 /**
@@ -85,29 +88,36 @@ export const buildAbilities = (
 /** A compact human summary of a token's granted abilities, for the list. */
 export const summarizeAbilities = (abilities: string[]): string => {
     if (abilities.includes('*')) {
-        return 'Full access'
+        return t`Full access`
     }
 
     if (abilities.length === 0) {
-        return 'No access'
+        return t`No access`
     }
 
     if (abilities.length <= 2) {
         return abilities.join(', ')
     }
 
-    return `${abilities.length} abilities`
+    const count = abilities.length
+
+    return plural(count, { one: '# ability', other: '# abilities' })
 }
 
 /** A deliberately compact summary; the table never renders an entire long allowlist. */
 export const summarizeAllowedNetworks = (networks: string[]): string => {
     if (networks.length === 0) {
-        return 'Unrestricted'
+        return t`Unrestricted`
     }
 
     if (networks.length === 1) {
         return networks[0]
     }
 
-    return `${networks.length} addresses/ranges`
+    const count = networks.length
+
+    return plural(count, {
+        one: '# address/range',
+        other: '# addresses/ranges',
+    })
 }

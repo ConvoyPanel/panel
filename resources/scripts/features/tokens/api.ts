@@ -13,6 +13,7 @@ import {
     withQueryBuilderParams,
 } from '@/utils/http.ts'
 import TokenController from '@/wayfinder/actions/App/Http/Controllers/Admin/TokenController'
+import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -48,7 +49,7 @@ export const allowedNetworksSchema = z.string().superRefine((value, ctx) => {
     if (rules.length > 100) {
         ctx.addIssue({
             code: 'custom',
-            message: 'Enter no more than 100 addresses or CIDR ranges.',
+            message: t`Enter no more than 100 addresses or CIDR ranges.`,
         })
     }
 
@@ -56,9 +57,10 @@ export const allowedNetworksSchema = z.string().superRefine((value, ctx) => {
         rule => !networkRuleSchema.safeParse(rule).success
     )
     if (invalid !== -1) {
+        const line = invalid + 1
         ctx.addIssue({
             code: 'custom',
-            message: `Line ${invalid + 1} must be a valid IPv4 or IPv6 address or CIDR range.`,
+            message: t`Line ${line} must be a valid IPv4 or IPv6 address or CIDR range.`,
         })
     }
 })
@@ -75,7 +77,7 @@ export const tokenSchema = z
         data =>
             data.fullAccess ||
             Object.values(data.scopes).some(access => access !== 'none'),
-        { message: 'Grant at least one ability.', path: ['scopes'] }
+        { error: () => t`Grant at least one ability.`, path: ['scopes'] }
     )
 
 export type TokenInput = z.infer<typeof tokenSchema>

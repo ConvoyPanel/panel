@@ -6,6 +6,7 @@ import { type ApiKey, type PaginatedApiKeys } from '@/features/tokens/types.ts'
 import type { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -35,6 +36,7 @@ interface Props {
 }
 
 const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
+    const { t } = useLingui()
     const form = useForm<Input>({
         resolver: zodResolver(schema),
         defaultValues: { allowedNetworks: '' },
@@ -65,7 +67,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
 
             onClose()
             toast.add({
-                title: 'Network access updated',
+                title: t`Network access updated`,
                 type: 'success',
             })
         } catch (error) {
@@ -75,7 +77,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                 })
             ) {
                 toast.add({
-                    title: "Couldn't update network access",
+                    title: t`Couldn't update network access`,
                     type: 'error',
                 })
             }
@@ -90,7 +92,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Edit network access
+                        <Trans>Edit network access</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {token?.name}
@@ -104,23 +106,23 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                         <ResponsiveDialogBody>
                             <TextareaForm
                                 name={'allowedNetworks'}
-                                label={'Allowed addresses and ranges'}
+                                label={t`Allowed addresses and ranges`}
                                 placeholder={'203.0.113.10\n2001:db8::/48'}
                                 rows={7}
-                                description={
-                                    'One IPv4 or IPv6 address or CIDR range per line. Leave empty to allow any address.'
-                                }
+                                description={t`One IPv4 or IPv6 address or CIDR range per line. Leave empty to allow any address.`}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

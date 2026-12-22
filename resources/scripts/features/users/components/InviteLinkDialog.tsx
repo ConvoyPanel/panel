@@ -1,4 +1,6 @@
 import type { UserInvite } from '@/features/users/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { format } from 'date-fns'
 
 import { Button } from '@/components/ui/Button'
 import CopyValue from '@/components/ui/CopyValue.tsx'
@@ -23,38 +25,44 @@ interface Props {
  * time it's readable (the row stores a hash), and on an install with no mail
  * the link is the whole handover.
  */
-const InviteLinkDialog = ({ invite, title, onClose }: Props) => (
-    <ResponsiveDialog
-        open={invite !== null}
-        onOpenChange={open => !open && onClose()}
-    >
-        <ResponsiveDialogContent>
-            <ResponsiveDialogHeader>
-                <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
-                <ResponsiveDialogDescription>
-                    {invite?.emailed
-                        ? 'Invitation emailed. The link is below too.'
-                        : "Mail isn't set up. Send this link yourself."}
-                </ResponsiveDialogDescription>
-            </ResponsiveDialogHeader>
-            {invite && (
-                <ResponsiveDialogBody className={'flex flex-col gap-2'}>
-                    <CopyValue
-                        variant={'field'}
-                        label={'invitation link'}
-                        value={invite.link}
-                    />
-                    <p className={'text-hint text-muted-foreground'}>
-                        Single use. Expires{' '}
-                        {new Date(invite.expiresAt).toLocaleDateString()}.
-                    </p>
-                </ResponsiveDialogBody>
-            )}
-            <ResponsiveDialogFooter>
-                <Button onClick={onClose}>Done</Button>
-            </ResponsiveDialogFooter>
-        </ResponsiveDialogContent>
-    </ResponsiveDialog>
-)
+const InviteLinkDialog = ({ invite, title, onClose }: Props) => {
+    const { t } = useLingui()
+    const expiresOn = invite && format(new Date(invite.expiresAt), 'PP')
+
+    return (
+        <ResponsiveDialog
+            open={invite !== null}
+            onOpenChange={open => !open && onClose()}
+        >
+            <ResponsiveDialogContent>
+                <ResponsiveDialogHeader>
+                    <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription>
+                        {invite?.emailed
+                            ? t`Invitation emailed. The link is below too.`
+                            : t`Mail isn't set up. Send this link yourself.`}
+                    </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                {invite && (
+                    <ResponsiveDialogBody className={'flex flex-col gap-2'}>
+                        <CopyValue
+                            variant={'field'}
+                            label={t`invitation link`}
+                            value={invite.link}
+                        />
+                        <p className={'text-hint text-muted-foreground'}>
+                            <Trans>Single use. Expires {expiresOn}.</Trans>
+                        </p>
+                    </ResponsiveDialogBody>
+                )}
+                <ResponsiveDialogFooter>
+                    <Button onClick={onClose}>
+                        <Trans>Done</Trans>
+                    </Button>
+                </ResponsiveDialogFooter>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
+    )
+}
 
 export default InviteLinkDialog
