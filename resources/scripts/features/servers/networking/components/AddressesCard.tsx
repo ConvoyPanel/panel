@@ -6,6 +6,7 @@ import {
 } from '@/features/servers/networking/address-labels.ts'
 import AddressList from '@/features/servers/networking/components/AddressList.tsx'
 import { AddressVersion } from '@/types/address.ts'
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import {
@@ -13,6 +14,7 @@ import {
     CardAction,
     CardContent,
     CardDescription,
+    CardFooter,
     CardHeader,
     CardRow,
     CardTitle,
@@ -86,6 +88,17 @@ const AddressesCard = ({ uuid }: Props) => {
                 </CardContent>
             ) : (
                 <AddressList addresses={addresses} filter={filter} />
+            )}
+            {counts && (counts.ipv4 > 1 || counts.ipv6 > 1) && (
+                <CardFooter>
+                    <span>
+                        <Trans>
+                            Cloud-init sets up the primary address of each
+                            version. Add the others in the server’s operating
+                            system.
+                        </Trans>
+                    </span>
+                </CardFooter>
             )}
         </Card>
     )

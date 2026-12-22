@@ -4,8 +4,9 @@ import {
     serverQueries,
 } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -37,6 +38,7 @@ interface Props {
 
 /** The server's name and hostname, from the overview's ⋯ menu. */
 const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
+    const { t } = useLingui()
     // The route's key, short or full, which the server's cache is kept under.
     const { serverUuid } = useParams({ strict: false }) as {
         serverUuid: string
@@ -60,11 +62,19 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                 exact: true,
             })
             onOpenChange(false)
-            toast.add({ title: 'Server renamed', type: 'success' })
+            toast.add({
+                title: t`Server renamed`,
+                description:
+                    data.hostname !== server.hostname
+                        ? t`The hostname changes inside the server the next time it restarts.`
+                        : undefined,
+                type: 'success',
+            })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: "Couldn't rename the server",
+                    title: t`Couldn’t rename the server`,
+                    description: getApiErrorMessage(e, '') || undefined,
                     type: 'error',
                 })
             }
@@ -75,7 +85,9 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Rename server</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Rename server</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
@@ -85,7 +97,7 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
-                                label={'Name'}
+                                label={t`Name`}
                                 autoComplete={'off'}
                                 data-1p-ignore
                                 data-lpignore={'true'}
@@ -94,20 +106,21 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                             />
                             <InputForm
                                 name={'hostname'}
-                                label={'Hostname'}
+                                label={t`Hostname`}
                                 autoComplete={'off'}
+                                description={t`A new hostname applies inside the server the next time it restarts.`}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={!form.formState.isDirty}>
-                                Rename
+                                <Trans>Rename</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

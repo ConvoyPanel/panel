@@ -17,6 +17,7 @@ import { Node } from '@/types/node.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { formatNameservers } from '@/utils/nameservers.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -77,6 +78,7 @@ const IdentityLine = ({ node }: { node: Node }) => (
 )
 
 const NodeSettings = () => {
+    const { t } = useLingui()
     const { nodeId } = Route.useParams()
     const numericNodeId = Number(nodeId)
     const { data: node, isLoading } = useNode(numericNodeId)
@@ -188,9 +190,7 @@ const NodeSettings = () => {
                                     label={'Nameservers'}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}
-                                    description={
-                                        'For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers.'
-                                    }
+                                    description={t`For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers, which only work if servers can reach them. A private resolver, such as Tailscale’s, won’t.`}
                                 />
                             </CardContent>
                         </Card>
