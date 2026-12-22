@@ -1,5 +1,6 @@
 import StorageInventory from '@/features/nodes/components/Storages/StorageInventory.tsx'
 import { storageInventoryQuery } from '@/features/nodes/storages/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
@@ -12,6 +13,7 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 const StorageInventoryPage = () => {
+    const { t } = useLingui()
     const {
         data: storages,
         isLoading,
@@ -26,15 +28,17 @@ const StorageInventoryPage = () => {
             <SimpleEmptyState
                 page
                 illustration={'storage'}
-                title={'No storages'}
-                description={'Add a storage on one of your nodes.'}
+                title={t`No storages`}
+                description={t`Add a storage on one of your nodes.`}
             />
         )
     }
 
     return (
         <>
-            <Heading>Storage</Heading>
+            <Heading>
+                <Trans>Storage</Trans>
+            </Heading>
 
             {isError && !storages ? (
                 <Card>

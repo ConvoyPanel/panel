@@ -43,6 +43,7 @@ const SidebarToggle = ({ nav }: Props) => {
             >
                 <BrandLink />
                 <nav
+                    data-main-nav
                     aria-label={t`Main`}
                     className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1'
                 >

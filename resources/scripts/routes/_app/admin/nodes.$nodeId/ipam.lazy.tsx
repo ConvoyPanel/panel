@@ -6,6 +6,7 @@ import AddressCapacityMeter from '@/features/ipam/components/AddressCapacityMete
 import BlockGroupName from '@/features/ipam/components/BlockGroupName.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { AddressBlockGroup } from '@/types/address-block-group.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
@@ -16,14 +17,14 @@ import { Heading } from '@/components/ui/Typography'
 
 const columns: ColumnDef<AddressBlockGroup>[] = [
     {
-        header: 'Name',
+        header: () => <Trans>Name</Trans>,
         accessorKey: 'name',
         enableHiding: false,
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => <BlockGroupName group={row.original} />,
     },
     {
-        header: 'Description',
+        header: () => <Trans>Description</Trans>,
         accessorKey: 'description',
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => (
@@ -33,7 +34,7 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
         ),
     },
     {
-        header: 'Blocks',
+        header: () => <Trans>Blocks</Trans>,
         accessorKey: 'addressBlocksCount',
         size: 96,
         meta: { skeletonWidth: '1.5rem' },
@@ -44,7 +45,7 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
         ),
     },
     {
-        header: 'Nodes',
+        header: () => <Trans>Nodes</Trans>,
         accessorKey: 'nodesCount',
         size: 96,
         meta: { skeletonWidth: '1.5rem' },
@@ -56,7 +57,7 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
     },
     {
         id: 'inUse',
-        header: 'In use',
+        header: () => <Trans>In use</Trans>,
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
             <AddressCapacityMeter capacity={row.original.capacity} />
@@ -65,6 +66,7 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
 ]
 
 const NodeIpam = () => {
+    const { t } = useLingui()
     const { nodeId } = Route.useParams()
     const { queryParams, tableProps } = useDataTable()
     const scopedQueryParams: AddressBlockGroupQueryParams = {
@@ -86,14 +88,14 @@ const NodeIpam = () => {
             <SimpleEmptyState
                 page
                 illustration={'network'}
-                title={'No block groups'}
-                description={'Attach a block group to this node in IPAM.'}
+                title={t`No block groups`}
+                description={t`Attach a block group to this node in IPAM.`}
                 action={
                     <Link
                         className={buttonVariants({ variant: 'outline' })}
                         to={'/admin/ipam'}
                     >
-                        Open IPAM
+                        <Trans>Open IPAM</Trans>
                     </Link>
                 }
             />
@@ -102,11 +104,13 @@ const NodeIpam = () => {
 
     return (
         <>
-            <Heading>IPAM</Heading>
+            <Heading>
+                <Trans>IPAM</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder={'Search block groups'}
+                searchPlaceholder={t`Search block groups`}
                 toolbar
                 data={data}
                 columns={columns}

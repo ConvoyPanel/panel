@@ -1,6 +1,8 @@
 import AddressesCard from '@/features/servers/networking/components/AddressesCard.tsx'
 import NameserversCard from '@/features/servers/networking/components/NameserversCard.tsx'
 import PortForwardsCard from '@/features/servers/port-forwards/components/PortForwardsCard.tsx'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Heading from '@/components/ui/Typography/Heading.tsx'
@@ -10,7 +12,9 @@ const ServerNetworking = () => {
 
     return (
         <>
-            <Heading>Networking</Heading>
+            <Heading>
+                <Trans>Networking</Trans>
+            </Heading>
             {/* Two real columns, neither one spanning. The old grid put the
                 addresses card across both and the nameservers underneath, so
                 every extra IP pushed the form down the page; now that the card
@@ -37,5 +41,5 @@ export const Route = createLazyFileRoute(
 )({
     component: ServerNetworking,
     // @ts-ignore
-    meta: () => [{ title: 'Networking' }],
+    meta: () => [{ title: t`Networking` }],
 })

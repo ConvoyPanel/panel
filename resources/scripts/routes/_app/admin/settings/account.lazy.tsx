@@ -10,6 +10,7 @@ import {
 } from '@/features/settings/components/MailNotConfiguredAlert.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -30,6 +31,7 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const AccountSettingsPage = () => {
+    const { t } = useLingui()
     const { data: settings, isLoading } = useAccountSettings()
     const mutateSettings = useQueryMutator(accountSettingsQuery().queryKey)
 
@@ -64,7 +66,7 @@ const AccountSettingsPage = () => {
         mutationFn: updateAccountSettings,
         onSuccess: async updated => {
             await mutateSettings(() => updated)
-            toast.add({ title: 'Account settings updated', type: 'success' })
+            toast.add({ title: t`Account settings updated`, type: 'success' })
         },
     })
 
@@ -74,7 +76,7 @@ const AccountSettingsPage = () => {
         } catch {
             // Switches don't show a field error, so this toast is the only message.
             toast.add({
-                title: "Couldn't update account settings",
+                title: t`Couldn't update account settings`,
                 type: 'error',
             })
         }
@@ -82,7 +84,9 @@ const AccountSettingsPage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Accounts</Heading>
+            <Heading>
+                <Trans>Accounts</Trans>
+            </Heading>
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
@@ -95,45 +99,41 @@ const AccountSettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>What users can change</CardTitle>
+                                <CardTitle>
+                                    <Trans>What users can change</Trans>
+                                </CardTitle>
                             </CardHeader>
                             {/* Each row says what turning it off costs, which
                                 is the question the switch raises. */}
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'allowNameChange'}
-                                    label={'Display name'}
-                                    description={
-                                        'Shown on their account and beside their actions in the audit log.'
-                                    }
+                                    label={t`Display name`}
+                                    description={t`Shown on their account and beside their actions in the audit log.`}
                                 />
                                 <SwitchRow
                                     name={'allowEmailChange'}
-                                    label={'Email address'}
-                                    description={
-                                        'The address they sign in with. Changing it always requires confirming their identity first.'
-                                    }
+                                    label={t`Email address`}
+                                    description={t`The address they sign in with. Changing it always requires confirming their identity first.`}
                                 />
                                 <SwitchRow
                                     name={'allowAvatarChange'}
-                                    label={'Profile picture'}
-                                    description={
-                                        'Shown beside their name. Turning this off also stops them removing one they already have.'
-                                    }
+                                    label={t`Profile picture`}
+                                    description={t`Shown beside their name. Turning this off also stops them removing one they already have.`}
                                 />
                                 <SwitchRow
                                     name={'allowPasswordChange'}
-                                    label={'Password'}
-                                    description={
-                                        "Users who can't change their password can't reset it either."
-                                    }
+                                    label={t`Password`}
+                                    description={t`Users who can't change their password can't reset it either.`}
                                 />
                             </CardContent>
                         </Card>
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Emails</CardTitle>
+                                <CardTitle>
+                                    <Trans>Emails</Trans>
+                                </CardTitle>
                                 <CardAction>
                                     <MailNotSetUpStatus />
                                 </CardAction>
@@ -141,17 +141,13 @@ const AccountSettingsPage = () => {
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'allowPasswordReset'}
-                                    label={'Password reset'}
-                                    description={
-                                        'Adds “Forgot password?” to the sign-in page, which emails the user a link to choose a new password.'
-                                    }
+                                    label={t`Password reset`}
+                                    description={t`Adds “Forgot password?” to the sign-in page, which emails the user a link to choose a new password.`}
                                 />
                                 <SwitchRow
                                     name={'sendServerReadyEmail'}
-                                    label={'Server ready'}
-                                    description={
-                                        'Emails the owner when a new server finishes installing.'
-                                    }
+                                    label={t`Server ready`}
+                                    description={t`Emails the owner when a new server finishes installing.`}
                                 />
                             </CardContent>
                             <MailNotSetUpFooter />
@@ -159,21 +155,23 @@ const AccountSettingsPage = () => {
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Activity log</CardTitle>
+                                <CardTitle>
+                                    <Trans>Activity log</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'revealStaffIdentity'}
-                                    label={'Name staff'}
-                                    description={
-                                        'Users see which admin acted on their server. Off, they see Staff.'
-                                    }
+                                    label={t`Name staff`}
+                                    description={t`Users see which admin acted on their server. Off, they see Staff.`}
                                 />
                             </CardContent>
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </div>
                     </form>
                 </Form>

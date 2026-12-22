@@ -1,6 +1,8 @@
 import { adminAuditQueries } from '@/features/audit/api.ts'
 import AuditFeed from '@/features/audit/components/AuditFeed.tsx'
 import usePagination from '@/hooks/use-pagination.ts'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { parseAsString, useQueryState } from 'nuqs'
@@ -21,21 +23,22 @@ import { Heading } from '@/components/ui/Typography'
  * entry here covers every event in that area without listing them.
  */
 const AREAS = [
-    { value: 'all', label: 'All activity' },
-    { value: 'auth', label: 'Authentication' },
-    { value: 'account', label: 'Accounts' },
-    { value: 'server', label: 'Server actions' },
-    { value: 'admin.server', label: 'Admin: servers' },
-    { value: 'admin.node', label: 'Admin: nodes' },
-    { value: 'admin.user', label: 'Admin: users' },
-    { value: 'admin.token', label: 'Admin: tokens' },
-    { value: 'admin.webhook', label: 'Admin: webhooks' },
-    { value: 'admin.address', label: 'Admin: addressing' },
-    { value: 'admin.image', label: 'Admin: definitions' },
-    { value: 'admin.settings', label: 'Admin: settings' },
+    { value: 'all', label: msg`All activity` },
+    { value: 'auth', label: msg`Authentication` },
+    { value: 'account', label: msg`Accounts` },
+    { value: 'server', label: msg`Server actions` },
+    { value: 'admin.server', label: msg`Admin: servers` },
+    { value: 'admin.node', label: msg`Admin: nodes` },
+    { value: 'admin.user', label: msg`Admin: users` },
+    { value: 'admin.token', label: msg`Admin: tokens` },
+    { value: 'admin.webhook', label: msg`Admin: webhooks` },
+    { value: 'admin.address', label: msg`Admin: addressing` },
+    { value: 'admin.image', label: msg`Admin: definitions` },
+    { value: 'admin.settings', label: msg`Admin: settings` },
 ] as const
 
 const AdminAuditLog = () => {
+    const { t, i18n } = useLingui()
     const { page, setPage } = usePagination()
     const [area, setArea] = useQueryState(
         'area',
@@ -55,14 +58,20 @@ const AdminAuditLog = () => {
     // Nothing recorded at all: the empty state is the page (Empty board).
     if (data && data.pagination.total === 0 && area === 'all') {
         return (
-            <SimpleEmptyState page illustration={'log'} title={'No activity'} />
+            <SimpleEmptyState
+                page
+                illustration={'log'}
+                title={t`No activity`}
+            />
         )
     }
 
     // One column of events, narrower than the content area (Audit board).
     return (
         <div className={'mx-auto flex w-full max-w-[880px] flex-col gap-5'}>
-            <Heading>Audit log</Heading>
+            <Heading>
+                <Trans>Audit log</Trans>
+            </Heading>
             <PageToolbar>
                 <Select
                     value={area}
@@ -75,21 +84,26 @@ const AdminAuditLog = () => {
                 >
                     <SelectTrigger
                         className={'w-[220px]'}
-                        aria-label={'Filter activity'}
+                        aria-label={t`Filter activity`}
                     >
                         {/* Base UI renders the raw value unless given a formatter, which would
                             show "admin.node" where the reader expects "Admin: nodes". */}
                         <SelectValue>
                             {(value: string) =>
-                                AREAS.find(option => option.value === value)
-                                    ?.label ?? 'All activity'
+                                i18n._(
+                                    (
+                                        AREAS.find(
+                                            option => option.value === value
+                                        ) ?? AREAS[0]
+                                    ).label
+                                )
                             }
                         </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                         {AREAS.map(option => (
                             <SelectItem key={option.value} value={option.value}>
-                                {option.label}
+                                {i18n._(option.label)}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -103,7 +117,7 @@ const AdminAuditLog = () => {
                 page={page}
                 onPageChange={setPage}
                 showSubject
-                emptyTitle={'No matching activity'}
+                emptyTitle={t`No matching activity`}
             />
         </div>
     )

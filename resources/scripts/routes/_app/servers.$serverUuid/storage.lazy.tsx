@@ -1,6 +1,8 @@
 import AttachedMediaCard from '@/features/servers/storage/components/AttachedMediaCard.tsx'
 import DevicesCard from '@/features/servers/storage/components/DevicesCard.tsx'
 import StorageUsageCard from '@/features/servers/storage/components/StorageUsageCard.tsx'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Heading from '@/components/ui/Typography/Heading.tsx'
@@ -8,7 +10,7 @@ import Heading from '@/components/ui/Typography/Heading.tsx'
 export const Route = createLazyFileRoute('/_app/servers/$serverUuid/storage')({
     component: ServerStorage,
     // @ts-ignore
-    meta: () => [{ title: 'Storage' }],
+    meta: () => [{ title: t`Storage` }],
 })
 
 /**
@@ -20,7 +22,9 @@ function ServerStorage() {
 
     return (
         <>
-            <Heading>Storage</Heading>
+            <Heading>
+                <Trans>Storage</Trans>
+            </Heading>
             <DevicesCard uuid={serverUuid} />
             <div className={'grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-4'}>
                 <StorageUsageCard uuid={serverUuid} />

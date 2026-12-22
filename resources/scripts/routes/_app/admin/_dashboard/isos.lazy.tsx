@@ -8,6 +8,7 @@ import {
 import CreateISOModal from '@/features/isos/components/CreateISOModal'
 import EditISOModal from '@/features/isos/components/EditISOModal'
 import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -44,6 +45,7 @@ const formatSize = (bytes: number) => {
 }
 
 function IsoLibrary() {
+    const { t } = useLingui()
     const [search, setSearch] = useState('')
     const { data, isLoading, isError, refetch } = useISOs(search || undefined)
     const queryClient = useQueryClient()
@@ -60,16 +62,16 @@ function IsoLibrary() {
             await updateISO(iso.uuid, { name: iso.name, isAdminOnly })
             await refresh()
         } catch {
-            toast.add({ title: 'Couldn’t update the ISO.', type: 'error' })
+            toast.add({ title: t`Couldn’t update the ISO.`, type: 'error' })
         }
     }
 
     const confirmAndDelete = async (iso: ISO) => {
+        const name = isolate(iso.name)
         const ok = await confirm({
-            title: `Delete ${isolate(iso.name)}?`,
-            description:
-                'Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.',
-            confirmText: 'Delete ISO',
+            title: t`Delete ${name}?`,
+            description: t`Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.`,
+            confirmText: t`Delete ISO`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -78,16 +80,16 @@ function IsoLibrary() {
         try {
             await deleteISO(iso.uuid)
             await refresh()
-            toast.add({ title: 'ISO deleted', type: 'success' })
+            toast.add({ title: t`ISO deleted`, type: 'success' })
         } catch {
-            toast.add({ title: 'Couldn’t delete the ISO.', type: 'error' })
+            toast.add({ title: t`Couldn’t delete the ISO.`, type: 'error' })
         }
     }
 
     const columns: CardTableColumn<ISO>[] = [
         {
             key: 'name',
-            header: 'Name',
+            header: t`Name`,
             cell: iso => (
                 <span className={'flex min-w-0 items-center gap-1.5'}>
                     <span
@@ -97,13 +99,17 @@ function IsoLibrary() {
                     >
                         <bdi>{iso.name}</bdi>
                     </span>
-                    {iso.isAdminOnly && <Tag>Admin only</Tag>}
+                    {iso.isAdminOnly && (
+                        <Tag>
+                            <Trans>Admin only</Trans>
+                        </Tag>
+                    )}
                 </span>
             ),
         },
         {
             key: 'file',
-            header: 'File',
+            header: t`File`,
             fill: true,
             className: 'text-muted-foreground',
             cell: iso => (
@@ -114,21 +120,23 @@ function IsoLibrary() {
         },
         {
             key: 'size',
-            header: 'Size',
+            header: t`Size`,
             align: 'right',
             className: 'tabular-nums',
             cell: iso =>
                 iso.size ? (
                     formatSize(iso.size)
                 ) : (
-                    <span className={'text-muted-foreground'}>Unknown</span>
+                    <span className={'text-muted-foreground'}>
+                        <Trans>Unknown</Trans>
+                    </span>
                 ),
         },
         {
             key: 'source',
-            header: 'Source',
+            header: t`Source`,
             className: 'text-muted-foreground',
-            cell: iso => (iso.isHosted ? 'Hosted' : 'Linked'),
+            cell: iso => (iso.isHosted ? t`Hosted` : t`Linked`),
         },
         {
             key: 'actions',
@@ -136,21 +144,21 @@ function IsoLibrary() {
             cell: iso => (
                 <Actions>
                     <DropdownMenuItem onClick={() => setEditing(iso)}>
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         onClick={() => void setAdminOnly(iso, !iso.isAdminOnly)}
                     >
                         {iso.isAdminOnly
-                            ? 'Show to customers'
-                            : 'Hide from customers'}
+                            ? t`Show to customers`
+                            : t`Hide from customers`}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => void confirmAndDelete(iso)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </Actions>
             ),
@@ -164,8 +172,8 @@ function IsoLibrary() {
             <SimpleEmptyState
                 page
                 illustration={'disc'}
-                title={'No ISOs'}
-                description={'Add an ISO to mount on servers.'}
+                title={t`No ISOs`}
+                description={t`Add an ISO to mount on servers.`}
                 action={<CreateISOModal />}
             />
         )
@@ -173,12 +181,14 @@ function IsoLibrary() {
 
     return (
         <>
-            <Heading>ISOs</Heading>
+            <Heading>
+                <Trans>ISOs</Trans>
+            </Heading>
 
             <PageToolbar actions={<CreateISOModal />}>
                 <SearchInput
                     className={'w-full sm:w-[260px]'}
-                    placeholder={'Search ISOs'}
+                    placeholder={t`Search ISOs`}
                     value={search}
                     onChange={event => setSearch(event.target.value)}
                 />
@@ -195,21 +205,21 @@ function IsoLibrary() {
             ) : (
                 <Card>
                     <CardTable
-                        caption={'ISOs'}
+                        caption={t`ISOs`}
                         rows={isos}
                         rowKey={iso => iso.uuid}
                         columns={columns}
                         empty={
                             <SimpleEmptyState
                                 illustration={'search'}
-                                title={'No matching ISOs'}
-                                description={'Change the search or clear it.'}
+                                title={t`No matching ISOs`}
+                                description={t`Change the search or clear it.`}
                                 action={
                                     <Button
                                         variant={'outline'}
                                         onClick={() => setSearch('')}
                                     >
-                                        Clear search
+                                        <Trans>Clear search</Trans>
                                     </Button>
                                 }
                             />

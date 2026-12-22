@@ -36,6 +36,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **The test email said it used saved settings.** A test uses the settings in the form, saved or not.
 - **Some form errors only read "Invalid input".** Production builds dropped the validation library's English messages,
   so a field without a message of its own, such as the email on the sign-in page, said nothing about what was wrong.
+- **Counts of one read "1 units" or "All 1 backup slots".** They now use the singular.
 - **A node that a server had migrated away from couldn't be deleted.** The finished migration still named the node,
   and the database refused to let it go. Deleting a node now drops the migration history that names it.
 - **A server couldn't be removed from Convoy while a backup was unfinished.** Deleting a server with "no purge" was

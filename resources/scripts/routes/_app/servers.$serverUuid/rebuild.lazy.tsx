@@ -1,5 +1,7 @@
 import RebuildForm from '@/features/servers/components/client/Rebuild/RebuildForm'
 import { useServer } from '@/features/servers/detail/api.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import Skeleton from '@/components/ui/Skeleton'
@@ -8,6 +10,7 @@ import { Heading } from '@/components/ui/Typography'
 const RebuildServerPage = () => {
     const { serverUuid } = Route.useParams()
     const { data: server } = useServer(serverUuid)
+    const name = server?.name
 
     return (
         // Capped for the same reason nodes.$nodeId/settings caps its stacked
@@ -21,11 +24,11 @@ const RebuildServerPage = () => {
                 confirmation, not under the heading. */}
             <Heading>
                 {server ? (
-                    <>
-                        Rebuild <bdi>{server.name}</bdi>
-                    </>
+                    <Trans>
+                        Rebuild <bdi>{name}</bdi>
+                    </Trans>
                 ) : (
-                    'Rebuild server'
+                    <Trans>Rebuild server</Trans>
                 )}
             </Heading>
 
@@ -46,5 +49,5 @@ const RebuildServerPage = () => {
 export const Route = createLazyFileRoute('/_app/servers/$serverUuid/rebuild')({
     component: RebuildServerPage,
     // @ts-ignore
-    meta: () => [{ title: 'Rebuild' }],
+    meta: () => [{ title: t`Rebuild` }],
 })

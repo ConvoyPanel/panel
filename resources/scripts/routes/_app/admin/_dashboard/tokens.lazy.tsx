@@ -16,6 +16,8 @@ import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -35,10 +37,15 @@ import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 const formatLastUsed = (value: string | null) =>
-    value ? formatDistanceToNow(new Date(value), { addSuffix: true }) : 'Never'
+    value ? formatDistanceToNow(new Date(value), { addSuffix: true }) : t`Never`
 
 const TokenExpiry = ({ value }: { value: string | null }) => {
-    if (value === null) return <span>Never</span>
+    if (value === null)
+        return (
+            <span>
+                <Trans>Never</Trans>
+            </span>
+        )
 
     return (
         <span
@@ -67,7 +74,9 @@ const CreatedBy = ({ token }: { token: ApiKey }) =>
             </span>
         </span>
     ) : (
-        <span className={'text-faint'}>Unknown</span>
+        <span className={'text-faint'}>
+            <Trans>Unknown</Trans>
+        </span>
     )
 
 const TokensIndex = () => {
@@ -86,22 +95,24 @@ const TokensIndex = () => {
                 data
                     ? {
                           ...data,
-                          items: data.items.filter(t => t.id !== token.id),
+                          items: data.items.filter(
+                              item => item.id !== token.id
+                          ),
                       }
                     : data
             )
-            toast.add({ title: 'API token revoked', type: 'success' })
+            toast.add({ title: t`API token revoked`, type: 'success' })
         },
         onError: () =>
-            toast.add({ title: "Couldn't revoke the token", type: 'error' }),
+            toast.add({ title: t`Couldn't revoke the token`, type: 'error' }),
     })
 
     const handleDelete = async (token: ApiKey) => {
+        const name = isolate(token.name)
         const confirmed = await confirm({
-            title: `Revoke ${isolate(token.name)}?`,
-            description:
-                "Anything using this token loses access to the API immediately. This can't be undone.",
-            confirmText: 'Revoke',
+            title: t`Revoke ${name}?`,
+            description: t`Anything using this token loses access to the API immediately. This can't be undone.`,
+            confirmText: t`Revoke`,
             confirmButton: { variant: 'destructive' },
         })
         if (!confirmed) return
@@ -112,21 +123,21 @@ const TokensIndex = () => {
     const renderActions = (token: ApiKey) => (
         <>
             <DropdownMenuItem onClick={() => setEditingToken(token)}>
-                Edit network access
+                <Trans>Edit network access</Trans>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant={'destructive'}
                 onClick={() => handleDelete(token)}
             >
-                Revoke
+                <Trans>Revoke</Trans>
             </DropdownMenuItem>
         </>
     )
 
     const columns: ColumnDef<ApiKey>[] = [
         {
-            header: 'Name',
+            header: () => <Trans>Name</Trans>,
             accessorKey: 'name',
             enableHiding: false,
             meta: { skeletonWidth: '8rem' },
@@ -137,7 +148,7 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: 'Access',
+            header: () => <Trans>Access</Trans>,
             id: 'abilities',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (
@@ -147,7 +158,7 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: 'Network access',
+            header: () => <Trans>Network access</Trans>,
             id: 'networkAccess',
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
@@ -161,7 +172,7 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: 'Created by',
+            header: () => <Trans>Created by</Trans>,
             id: 'createdBy',
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
@@ -171,7 +182,7 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: 'Last used',
+            header: () => <Trans>Last used</Trans>,
             accessorKey: 'lastUsedAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ cell }) => (
@@ -181,7 +192,7 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: 'Expires',
+            header: () => <Trans>Expires</Trans>,
             accessorKey: 'expiresAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ cell }) => (
@@ -209,8 +220,8 @@ const TokensIndex = () => {
             <SimpleEmptyState
                 page
                 illustration={'key'}
-                title={'No API tokens'}
-                description={'Create a token to use the application API.'}
+                title={t`No API tokens`}
+                description={t`Create a token to use the application API.`}
                 action={createButton}
             />
         )
@@ -218,7 +229,9 @@ const TokensIndex = () => {
 
     return (
         <>
-            <Heading>API tokens</Heading>
+            <Heading>
+                <Trans>API tokens</Trans>
+            </Heading>
             <DataTable
                 data={data}
                 columns={columns}

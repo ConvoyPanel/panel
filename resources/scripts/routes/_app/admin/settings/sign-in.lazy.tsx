@@ -12,6 +12,7 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -55,7 +56,9 @@ const ProviderCard = ({
     provider: OAuthProvider
     data: OAuthProviderSettings
 }) => {
+    const { t } = useLingui()
     const enabled = useWatch({ name: `${provider}.enabled` })
+    const { label } = data
 
     return (
         <Card>
@@ -67,16 +70,18 @@ const ProviderCard = ({
             <CardContent variant={'flush'}>
                 <SwitchRow
                     name={`${provider}.enabled`}
-                    label={'Show on the sign-in page'}
-                    description={`Users can sign in with ${provider === 'oidc' ? 'your identity provider' : data.label}.`}
+                    label={t`Show on the sign-in page`}
+                    description={
+                        provider === 'oidc'
+                            ? t`Users can sign in with your identity provider.`
+                            : t`Users can sign in with ${label}.`
+                    }
                 />
                 {enabled && (
                     <SwitchRow
                         name={`${provider}.trustEmail`}
-                        label={"Trust this provider's email addresses"}
-                        description={
-                            "An identity with a verified email signs in to the account with that email, without its password or second factor. Off, the account's owner signs in once to link it."
-                        }
+                        label={t`Trust this provider's email addresses`}
+                        description={t`An identity with a verified email signs in to the account with that email, without its password or second factor. Off, the account's owner signs in once to link it.`}
                     />
                 )}
             </CardContent>
@@ -86,7 +91,7 @@ const ProviderCard = ({
                         {provider === 'oidc' && (
                             <InputForm
                                 name={'oidcLabel'}
-                                label={'Button label'}
+                                label={t`Button label`}
                                 placeholder={'OpenID Connect'}
                             />
                         )}
@@ -95,12 +100,12 @@ const ProviderCard = ({
                         >
                             <InputForm
                                 name={`${provider}.clientId`}
-                                label={'Client ID'}
+                                label={t`Client ID`}
                                 autoComplete={'off'}
                             />
                             <InputForm
                                 name={`${provider}.clientSecret`}
-                                label={'Client secret'}
+                                label={t`Client secret`}
                                 type={'password'}
                                 autoComplete={'new-password'}
                                 placeholder={
@@ -110,7 +115,7 @@ const ProviderCard = ({
                                 }
                                 description={
                                     data.clientSecretSet
-                                        ? 'Leave blank to keep the current secret.'
+                                        ? t`Leave blank to keep the current secret.`
                                         : undefined
                                 }
                             />
@@ -119,21 +124,17 @@ const ProviderCard = ({
                             <>
                                 <InputForm
                                     name={'oidcBaseUrl'}
-                                    label={'Issuer URL'}
+                                    label={t`Issuer URL`}
                                     placeholder={
                                         'https://sso.example.com/realms/main'
                                     }
-                                    description={
-                                        'The endpoints are read from its /.well-known/openid-configuration.'
-                                    }
+                                    description={t`The endpoints are read from its /.well-known/openid-configuration.`}
                                 />
                                 <InputForm
                                     name={'oidcScopes'}
-                                    label={'Scopes'}
+                                    label={t`Scopes`}
                                     placeholder={'profile,email'}
-                                    description={
-                                        'Separated by commas. openid is always asked for.'
-                                    }
+                                    description={t`Separated by commas. openid is always asked for.`}
                                 />
                                 <div
                                     className={
@@ -142,28 +143,32 @@ const ProviderCard = ({
                                 >
                                     <InputForm
                                         name={'oidcAuthUrl'}
-                                        label={'Authorization endpoint'}
+                                        label={t`Authorization endpoint`}
                                     />
                                     <InputForm
                                         name={'oidcTokenUrl'}
-                                        label={'Token endpoint'}
+                                        label={t`Token endpoint`}
                                     />
                                     <InputForm
                                         name={'oidcUserinfoUrl'}
-                                        label={'Userinfo endpoint'}
+                                        label={t`Userinfo endpoint`}
                                     />
                                 </div>
                                 <p className={'text-muted-foreground text-sm'}>
-                                    Set the endpoints only for a provider whose
-                                    discovery doesn’t work.
+                                    <Trans>
+                                        Set the endpoints only for a provider
+                                        whose discovery doesn’t work.
+                                    </Trans>
                                 </p>
                             </>
                         )}
                         <Field>
-                            <FieldLabel>Redirect URI</FieldLabel>
+                            <FieldLabel>
+                                <Trans>Redirect URI</Trans>
+                            </FieldLabel>
                             <CopyValue
                                 variant={'field'}
-                                label={'redirect URI'}
+                                label={t`redirect URI`}
                                 value={data.callbackUrl}
                             />
                         </Field>
@@ -175,6 +180,7 @@ const ProviderCard = ({
 }
 
 const SignInSettingsPage = () => {
+    const { t } = useLingui()
     const { data: settings, isLoading } = useOAuthSettings()
     const mutateSettings = useQueryMutator(oauthSettingsQuery().queryKey)
 
@@ -199,7 +205,7 @@ const SignInSettingsPage = () => {
             await mutateSettings(() => updated)
             form.reset(formFrom(updated))
             toast.add({
-                title: 'Single sign-on settings updated',
+                title: t`Single sign-on settings updated`,
                 type: 'success',
             })
         } catch (e) {
@@ -222,7 +228,7 @@ const SignInSettingsPage = () => {
 
             if (!handleFormErrors(e, form.setError, mapping)) {
                 toast.add({
-                    title: "Couldn't update the single sign-on settings",
+                    title: t`Couldn't update the single sign-on settings`,
                     type: 'error',
                 })
             }
@@ -231,7 +237,9 @@ const SignInSettingsPage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Single sign-on</Heading>
+            <Heading>
+                <Trans>Single sign-on</Trans>
+            </Heading>
             {isLoading || !settings ? (
                 <Skeleton className={'rounded-tray h-96'} />
             ) : (
@@ -242,15 +250,15 @@ const SignInSettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>Accounts</CardTitle>
+                                <CardTitle>
+                                    <Trans>Accounts</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'registration'}
-                                    label={'Create accounts'}
-                                    description={
-                                        'An identity that matches no user gets a new account. It is never an admin.'
-                                    }
+                                    label={t`Create accounts`}
+                                    description={t`An identity that matches no user gets a new account. It is never an admin.`}
                                 />
                             </CardContent>
                         </Card>
@@ -265,7 +273,7 @@ const SignInSettingsPage = () => {
 
                         <div className={'flex justify-end'}>
                             <FormButton disabled={!form.formState.isDirty}>
-                                Save changes
+                                <Trans>Save changes</Trans>
                             </FormButton>
                         </div>
                     </form>

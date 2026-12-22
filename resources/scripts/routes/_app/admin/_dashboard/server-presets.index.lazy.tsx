@@ -10,6 +10,7 @@ import {
 import createModalStore, { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { ServerPreset } from '@/types/server-preset'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -45,7 +46,9 @@ const PresetName = ({ preset }: { preset: ServerPreset }) => (
 // it only applies cleanly there.
 const PresetScope = ({ preset }: { preset: ServerPreset }) =>
     preset.settings.nodeId != null ? (
-        <Tag>Node-specific</Tag>
+        <Tag>
+            <Trans>Node-specific</Trans>
+        </Tag>
     ) : (
         <span className='text-hint text-muted-foreground'>
             {describePresetPlacement(preset.settings)}
@@ -66,14 +69,14 @@ const PresetActions = ({ preset }: { preset: ServerPreset }) => {
                     })
                 }
             >
-                Edit
+                <Trans>Edit</Trans>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant='destructive'
                 onClick={() => openModal('delete', preset)}
             >
-                Delete
+                <Trans>Delete</Trans>
             </DropdownMenuItem>
         </>
     )
@@ -81,14 +84,14 @@ const PresetActions = ({ preset }: { preset: ServerPreset }) => {
 
 const columns: ColumnDef<ServerPreset>[] = [
     {
-        header: 'Name',
+        header: () => <Trans>Name</Trans>,
         accessorKey: 'name',
         enableHiding: false,
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => <PresetName preset={row.original} />,
     },
     {
-        header: 'Description',
+        header: () => <Trans>Description</Trans>,
         accessorKey: 'description',
         meta: { skeletonWidth: '12rem' },
         cell: ({ row }) => (
@@ -98,7 +101,7 @@ const columns: ColumnDef<ServerPreset>[] = [
         ),
     },
     {
-        header: 'Build',
+        header: () => <Trans>Build</Trans>,
         id: 'build',
         meta: { skeletonWidth: '12rem' },
         cell: ({ row }) => (
@@ -108,7 +111,7 @@ const columns: ColumnDef<ServerPreset>[] = [
         ),
     },
     {
-        header: 'Scope',
+        header: () => <Trans>Scope</Trans>,
         id: 'scope',
         meta: { skeletonWidth: '5rem' },
         cell: ({ row }) => <PresetScope preset={row.original} />,
@@ -123,7 +126,8 @@ const NewPresetButton = () => (
         to={'/admin/server-presets/create'}
         className={buttonVariants({ variant: 'default' })}
     >
-        <IconPlus className={'size-4'} /> New preset
+        <IconPlus className={'size-4'} />
+        <Trans>New preset</Trans>
     </Link>
 )
 
@@ -132,6 +136,7 @@ const NewPresetButton = () => (
  * in full.
  */
 const ServerPresetsIndex = () => {
+    const { t } = useLingui()
     const { data, isError, refetch } = useServerPresets()
     const mutate = useQueryMutator<ServerPreset[]>(
         serverPresetQueries.list().queryKey
@@ -153,8 +158,8 @@ const ServerPresetsIndex = () => {
                 <SimpleEmptyState
                     page
                     illustration={'template'}
-                    title='No presets'
-                    description='Create a preset, or save one from the New server form.'
+                    title={t`No presets`}
+                    description={t`Create a preset, or save one from the New server form.`}
                     action={<NewPresetButton />}
                 />
                 {overlays}
@@ -164,10 +169,12 @@ const ServerPresetsIndex = () => {
 
     return (
         <>
-            <Heading>Server presets</Heading>
+            <Heading>
+                <Trans>Server presets</Trans>
+            </Heading>
             <DataTable
                 searchable
-                searchPlaceholder='Search presets'
+                searchPlaceholder={t`Search presets`}
                 toolbar
                 query={query}
                 setQuery={setQuery}
@@ -189,7 +196,9 @@ const ServerPresetsIndex = () => {
                                 <span className='flex min-w-0 items-center gap-1.5'>
                                     <PresetName preset={preset} />
                                     {preset.settings.nodeId != null && (
-                                        <Tag>Node-specific</Tag>
+                                        <Tag>
+                                            <Trans>Node-specific</Trans>
+                                        </Tag>
                                     )}
                                 </span>
                                 <span className='text-hint text-muted-foreground truncate'>

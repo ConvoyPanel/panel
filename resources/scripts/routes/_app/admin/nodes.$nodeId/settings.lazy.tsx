@@ -17,6 +17,7 @@ import { Node } from '@/types/node.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { formatNameservers } from '@/utils/nameservers.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -77,6 +78,7 @@ const IdentityLine = ({ node }: { node: Node }) => (
 )
 
 const NodeSettings = () => {
+    const { t } = useLingui()
     const { nodeId } = Route.useParams()
     const numericNodeId = Number(nodeId)
     const { data: node, isLoading } = useNode(numericNodeId)
@@ -99,7 +101,7 @@ const NodeSettings = () => {
         onSuccess: async updatedNode => {
             await mutateNode(() => updatedNode)
             await mutateNodeLists()
-            toast.add({ title: 'Node saved', type: 'success' })
+            toast.add({ title: t`Node saved`, type: 'success' })
         },
     })
 
@@ -119,7 +121,7 @@ const NodeSettings = () => {
                 'overage_penalty.rate': 'overagePenaltyRate',
             })
             if (!handled) {
-                toast.add({ title: 'Couldn’t save the node.', type: 'error' })
+                toast.add({ title: t`Couldn’t save the node.`, type: 'error' })
             }
         }
     }
@@ -143,7 +145,7 @@ const NodeSettings = () => {
                     each label away from its own control. */}
                 <div className={'mx-auto w-full max-w-4xl'}>
                     <FormToolbar
-                        title={'Settings'}
+                        title={t`Settings`}
                         actions={
                             <>
                                 {/* Only offered once there is something to
@@ -156,11 +158,11 @@ const NodeSettings = () => {
                                             form.reset(defaultsFromNode(node))
                                         }
                                     >
-                                        Discard
+                                        <Trans>Discard</Trans>
                                     </Button>
                                 )}
                                 <FormButton disabled={!isDirty}>
-                                    Save changes
+                                    <Trans>Save changes</Trans>
                                 </FormButton>
                             </>
                         }
@@ -171,26 +173,24 @@ const NodeSettings = () => {
                         <GeneralSection />
                         <Card>
                             <CardHeader>
-                                <CardTitle>New servers</CardTitle>
+                                <CardTitle>
+                                    <Trans>New servers</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
                                 <SwitchRow
                                     name={'isAcceptingServers'}
-                                    label={'Take new servers'}
-                                    description={
-                                        'Off, no server is created on this node or migrated to it. Its servers keep running, and guests already on it can still be imported.'
-                                    }
+                                    label={t`Take new servers`}
+                                    description={t`Off, no server is created on this node or migrated to it. Its servers keep running, and guests already on it can still be imported.`}
                                 />
                             </CardContent>
                             <CardContent className={'border-t'}>
                                 <InputForm
                                     name={'nameservers'}
-                                    label={'Nameservers'}
+                                    label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}
-                                    description={
-                                        'For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers.'
-                                    }
+                                    description={t`For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers.`}
                                 />
                             </CardContent>
                         </Card>
@@ -204,7 +204,9 @@ const NodeSettings = () => {
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Bandwidth</CardTitle>
+                                <CardTitle>
+                                    <Trans>Bandwidth</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <OveragePenaltyFields

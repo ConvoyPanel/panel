@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconSearch } from '@tabler/icons-react'
 import { ComponentProps } from 'react'
 
@@ -21,21 +22,26 @@ interface SearchInputProps extends Omit<ComponentProps<'input'>, 'type'> {
  */
 const SearchInput = ({
     className,
-    placeholder = 'Search',
+    placeholder,
     ...props
-}: SearchInputProps) => (
-    <InputGroup className={cn('h-[34px]', className)}>
-        <InputGroupAddon>
-            <IconSearch aria-hidden />
-        </InputGroupAddon>
-        <InputGroupInput
-            type={'search'}
-            placeholder={placeholder}
-            aria-label={props['aria-label'] ?? placeholder}
-            className={'[&::-webkit-search-cancel-button]:hidden'}
-            {...props}
-        />
-    </InputGroup>
-)
+}: SearchInputProps) => {
+    const { t } = useLingui()
+    const label = placeholder ?? t`Search`
+
+    return (
+        <InputGroup className={cn('h-[34px]', className)}>
+            <InputGroupAddon>
+                <IconSearch aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+                type={'search'}
+                placeholder={label}
+                aria-label={props['aria-label'] ?? label}
+                className={'[&::-webkit-search-cancel-button]:hidden'}
+                {...props}
+            />
+        </InputGroup>
+    )
+}
 
 export default SearchInput

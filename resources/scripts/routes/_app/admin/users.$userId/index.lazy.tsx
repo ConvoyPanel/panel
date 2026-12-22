@@ -14,6 +14,8 @@ import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
 import { canManageUser } from '@/features/users/reach.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -28,6 +30,7 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const UserOverview = () => {
+    const { t } = useLingui()
     const { userId } = Route.useParams()
     const numericUserId = Number(userId)
     const navigate = useNavigate()
@@ -60,21 +63,19 @@ const UserOverview = () => {
 
         const suspending = !user.suspendedAt
         const servers = user.serversCount
-        const theirServers =
-            servers === 0
-                ? null
-                : servers === 1
-                  ? 'Their server is suspended and stopped.'
-                  : `Their ${servers} servers are suspended and stopped.`
+        const name = isolate(user.name)
 
         const confirmed = await confirm({
-            title: suspending
-                ? `Suspend ${isolate(user.name)}?`
-                : `Unsuspend ${isolate(user.name)}?`,
+            title: suspending ? t`Suspend ${name}?` : t`Unsuspend ${name}?`,
             description: suspending
-                ? `They're signed out and can't sign in or use their API keys.${theirServers ? ` ${theirServers}` : ''}`
-                : 'They can sign in again. Servers suspended with the account are unsuspended and started.',
-            confirmText: suspending ? 'Suspend' : 'Unsuspend',
+                ? servers === 0
+                    ? t`They're signed out and can't sign in or use their API keys.`
+                    : t`${plural(servers, {
+                          one: "They're signed out and can't sign in or use their API keys. Their server is suspended and stopped.",
+                          other: "They're signed out and can't sign in or use their API keys. Their # servers are suspended and stopped.",
+                      })}`
+                : t`They can sign in again. Servers suspended with the account are unsuspended and started.`,
+            confirmText: suspending ? t`Suspend` : t`Unsuspend`,
             ...(suspending
                 ? { confirmButton: { variant: 'destructive' } }
                 : {}),
@@ -91,12 +92,21 @@ const UserOverview = () => {
                 queryKey: ['admin', 'servers'],
             })
 
-            if (failedServers.length > 0) {
+            const count = failedServers.length
+
+            if (count > 0) {
+                const names = failedServers
+                    .map(server => isolate(server.name))
+                    .join(', ')
+
                 toast.add({
                     title: suspending
-                        ? 'Suspended, but not every server'
-                        : 'Unsuspended, but not every server',
-                    description: `${failedServers.map(server => isolate(server.name)).join(', ')}: the node didn't answer. Try again, or change ${failedServers.length === 1 ? 'it' : 'them'} from the server page.`,
+                        ? t`Suspended, but not every server`
+                        : t`Unsuspended, but not every server`,
+                    description: t`${plural(count, {
+                        one: `${names}: the node didn't answer. Try again, or change it from the server page.`,
+                        other: `${names}: the node didn't answer. Try again, or change them from the server page.`,
+                    })}`,
                     type: 'error',
                 })
 
@@ -104,14 +114,14 @@ const UserOverview = () => {
             }
 
             toast.add({
-                title: suspending ? 'User suspended' : 'User unsuspended',
+                title: suspending ? t`User suspended` : t`User unsuspended`,
                 type: 'success',
             })
         } catch {
             toast.add({
                 title: suspending
-                    ? "Couldn't suspend the user"
-                    : "Couldn't unsuspend the user",
+                    ? t`Couldn't suspend the user`
+                    : t`Couldn't unsuspend the user`,
                 type: 'error',
             })
         }
@@ -120,17 +130,18 @@ const UserOverview = () => {
     const signInAs = async () => {
         if (!user) return
 
+        const name = isolate(user.name)
         const confirmed = await confirm({
-            title: `Sign in as ${isolate(user.name)}?`,
-            description: "You'll be signed out of your own account.",
-            confirmText: 'Sign in',
+            title: t`Sign in as ${name}?`,
+            description: t`You'll be signed out of your own account.`,
+            confirmText: t`Sign in`,
         })
         if (!confirmed) return
 
         try {
             window.location.assign(await getSignInLink(user.id))
         } catch {
-            toast.add({ title: "Couldn't sign in as the user", type: 'error' })
+            toast.add({ title: t`Couldn't sign in as the user`, type: 'error' })
         }
     }
 
@@ -155,8 +166,16 @@ const UserOverview = () => {
                             user.type === 'guest' ||
                             user.suspendedAt) && (
                             <span className={'flex flex-wrap gap-1'}>
-                                {user.suspendedAt && <Tag>Suspended</Tag>}
-                                {user.type === 'guest' && <Tag>Guest</Tag>}
+                                {user.suspendedAt && (
+                                    <Tag>
+                                        <Trans>Suspended</Trans>
+                                    </Tag>
+                                )}
+                                {user.type === 'guest' && (
+                                    <Tag>
+                                        <Trans>Guest</Trans>
+                                    </Tag>
+                                )}
                                 {user.adminRole && (
                                     <Tag>{user.adminRole.name}</Tag>
                                 )}
@@ -179,7 +198,7 @@ const UserOverview = () => {
                                 variant={'destructiveOutline'}
                                 onClick={() => confirmAndDelete(user)}
                             >
-                                Delete
+                                <Trans>Delete</Trans>
                             </Button>
                         )}
                         {canSuspend && (
@@ -191,17 +210,17 @@ const UserOverview = () => {
                                 }
                                 onClick={toggleSuspension}
                             >
-                                {user.suspendedAt ? 'Unsuspend' : 'Suspend'}
+                                {user.suspendedAt ? t`Unsuspend` : t`Suspend`}
                             </Button>
                         )}
                         {canSignInAs && (
                             <Button variant={'outline'} onClick={signInAs}>
-                                Sign in as
+                                <Trans>Sign in as</Trans>
                             </Button>
                         )}
                         {canManage && (
                             <Button onClick={() => setEditing(true)}>
-                                Edit user
+                                <Trans>Edit user</Trans>
                             </Button>
                         )}
                     </>

@@ -6,6 +6,7 @@ import ServerPowerActions from '@/features/servers/components/admin/ServerPowerA
 import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
+import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -69,7 +70,7 @@ const columns: ColumnDef<Server>[] = [
         enableHiding: false,
         enableSorting: true,
         header: ({ column }) => (
-            <DataTableColumnHeader column={column} title={'Name'} />
+            <DataTableColumnHeader column={column} title={t`Name`} />
         ),
         meta: {
             skeletonWidth: '5rem',
@@ -77,7 +78,7 @@ const columns: ColumnDef<Server>[] = [
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: 'Hostname',
+        header: () => <Trans>Hostname</Trans>,
         accessorKey: 'hostname',
         meta: {
             skeletonWidth: '4rem',
@@ -89,7 +90,7 @@ const columns: ColumnDef<Server>[] = [
         ),
     },
     {
-        header: 'Power',
+        header: () => <Trans>Power</Trans>,
         accessorKey: 'powerState',
         size: 120,
         cell: ({ row }) => (
@@ -104,7 +105,7 @@ const columns: ColumnDef<Server>[] = [
     },
     {
         id: 'status',
-        header: 'Status',
+        header: () => <Trans>Status</Trans>,
         size: 126,
         cell: ({ row }) => <ServerStatus server={row.original} />,
         meta: {
@@ -138,8 +139,8 @@ const NodeServers = () => {
             <SimpleEmptyState
                 page
                 illustration={'server'}
-                title={'No servers'}
-                description={'Create a server on this node.'}
+                title={t`No servers`}
+                description={t`Create a server on this node.`}
                 action={<NewServerButton />}
             />
         )
@@ -147,11 +148,13 @@ const NodeServers = () => {
 
     return (
         <>
-            <Heading>Servers</Heading>
+            <Heading>
+                <Trans>Servers</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder={'Search servers'}
+                searchPlaceholder={t`Search servers`}
                 toolbar
                 data={data}
                 columns={columns}

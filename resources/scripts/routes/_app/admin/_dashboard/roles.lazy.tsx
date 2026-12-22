@@ -12,6 +12,9 @@ import {
     adminPermissionLabels,
 } from '@/features/roles/types.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { i18n } from '@lingui/core'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -35,21 +38,25 @@ import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-const countOf = (count: number, noun: string) =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`
-
 /** Two named permissions and a count. The dialog is where the full list lives. */
 const summarize = (role: AdminRole): string => {
-    if (role.isSuperadmin) return 'Everything'
-    if (role.permissions.length === 0) return 'Nothing'
+    if (role.isSuperadmin) return t`Everything`
+    if (role.permissions.length === 0) return t`Nothing`
 
     const [first, second, ...rest] = role.permissions
     const named = [first, second]
         .filter(Boolean)
-        .map(permission => adminPermissionLabels[permission!])
+        .map(permission => i18n._(adminPermissionLabels[permission!]))
         .join(', ')
 
-    return rest.length > 0 ? `${named} and ${rest.length} more` : named
+    const count = rest.length
+
+    return count > 0
+        ? plural(count, {
+              one: `${named} and # more`,
+              other: `${named} and # more`,
+          })
+        : named
 }
 
 const Roles = () => {
@@ -65,11 +72,11 @@ const Roles = () => {
     const { mutate: remove } = useMutation({
         mutationFn: (role: AdminRole) => deleteAdminRole(role.uuid),
         onSuccess: async () => {
-            toast.add({ title: 'Role deleted', type: 'success' })
+            toast.add({ title: t`Role deleted`, type: 'success' })
             await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
         },
         onError: () =>
-            toast.add({ title: "Couldn't delete the role", type: 'error' }),
+            toast.add({ title: t`Couldn't delete the role`, type: 'error' }),
     })
 
     // Delete is always offered and the dialog is where it is refused, with the reason attached --
@@ -77,20 +84,24 @@ const Roles = () => {
     const confirmAndDelete = async (role: AdminRole) => {
         const held = role.usersCount ?? 0
         const blocked = role.isSystem || held > 0
+        const name = isolate(role.name)
 
         const confirmed = await confirm({
             title: role.isSystem
-                ? `${isolate(role.name)} is built in`
+                ? t`${name} is built in`
                 : held > 0
-                  ? `${isolate(role.name)} is in use`
-                  : `Delete ${isolate(role.name)}?`,
+                  ? t`${name} is in use`
+                  : t`Delete ${name}?`,
             description: role.isSystem
-                ? "A built-in role can't be deleted. Duplicate it if you need a variation."
+                ? t`A built-in role can't be deleted. Duplicate it if you need a variation.`
                 : held > 0
-                  ? `${countOf(held, 'account')} still ${held === 1 ? 'holds' : 'hold'} this role. Move ${held === 1 ? 'it' : 'them'} to another role first.`
-                  : "Deleting this role can't be undone.",
-            confirmText: 'Delete',
-            cancelText: blocked ? 'Close' : 'Cancel',
+                  ? plural(held, {
+                        one: '# account still holds this role. Move it to another role first.',
+                        other: '# accounts still hold this role. Move them to another role first.',
+                    })
+                  : t`Deleting this role can't be undone.`,
+            confirmText: t`Delete`,
+            cancelText: blocked ? t`Close` : t`Cancel`,
             confirmButton: { variant: 'destructive', disabled: blocked },
         })
 
@@ -100,19 +111,23 @@ const Roles = () => {
     const columns: CardTableColumn<AdminRole>[] = [
         {
             key: 'name',
-            header: 'Role',
+            header: t`Role`,
             cell: role => (
                 <span className={'flex items-center gap-2 whitespace-nowrap'}>
                     <span className={'text-foreground font-medium'}>
                         <bdi>{role.name}</bdi>
                     </span>
-                    {role.isSystem && <Tag>Built in</Tag>}
+                    {role.isSystem && (
+                        <Tag>
+                            <Trans>Built in</Trans>
+                        </Tag>
+                    )}
                 </span>
             ),
         },
         {
             key: 'description',
-            header: 'Description',
+            header: t`Description`,
             fill: true,
             // `max-w-0` lets the description truncate instead of widening
             // the table.
@@ -128,13 +143,13 @@ const Roles = () => {
         },
         {
             key: 'permissions',
-            header: 'Grants',
+            header: t`Grants`,
             className: 'text-muted-foreground whitespace-nowrap',
             cell: role => summarize(role),
         },
         {
             key: 'users',
-            header: 'Accounts',
+            header: t`Accounts`,
             align: 'right',
             className: 'text-muted-foreground tabular-nums',
             cell: role => role.usersCount ?? 0,
@@ -146,25 +161,25 @@ const Roles = () => {
                     disabledReason={
                         canAuthor
                             ? undefined
-                            : 'Only a full administrator can change roles.'
+                            : t`Only a full administrator can change roles.`
                     }
                 >
                     <DropdownMenuItem
                         onClick={() => setTarget({ mode: 'edit', role })}
                     >
-                        Edit
+                        <Trans>Edit</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         onClick={() => setTarget({ mode: 'duplicate', role })}
                     >
-                        Duplicate
+                        <Trans>Duplicate</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => confirmAndDelete(role)}
                     >
-                        Delete
+                        <Trans>Delete</Trans>
                     </DropdownMenuItem>
                 </Actions>
             ),
@@ -174,7 +189,7 @@ const Roles = () => {
     const addButton = canAuthor ? (
         <Button onClick={() => setTarget({ mode: 'new' })}>
             <IconPlus className={'size-4'} />
-            Add role
+            <Trans>Add role</Trans>
         </Button>
     ) : null
 
@@ -190,10 +205,10 @@ const Roles = () => {
                 <SimpleEmptyState
                     page
                     illustration={'shield'}
-                    title={'No roles'}
+                    title={t`No roles`}
                     description={
                         canAuthor
-                            ? 'Add a role to give an account admin access.'
+                            ? t`Add a role to give an account admin access.`
                             : undefined
                     }
                     action={addButton ?? undefined}
@@ -205,14 +220,16 @@ const Roles = () => {
 
     return (
         <>
-            <Heading>Roles</Heading>
+            <Heading>
+                <Trans>Roles</Trans>
+            </Heading>
             {addButton && <PageToolbar actions={addButton} />}
             {isLoading || !roles ? (
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
                 <Card>
                     <CardTable
-                        caption={'Admin roles'}
+                        caption={t`Admin roles`}
                         rows={roles}
                         rowKey={role => role.uuid}
                         columns={columns}

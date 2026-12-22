@@ -83,8 +83,7 @@ The full rules, including capitalization, dialogs, errors and command-line outpu
 
 UI text goes through [Lingui](https://lingui.dev). The English stays in the code and is the
 message; `npm run i18n:extract` collects it into `resources/locales/*/messages.po`, and CI fails
-if the committed catalogs are out of date. Most screens predate this and are still plain
-strings: wrap the ones you touch.
+if the committed catalogs are out of date. Every screen is wrapped, so new text has to be too.
 
 - In components and hooks: `<Trans>` and `t` from `useLingui()`, both from `@lingui/react/macro`.
 - At the top of a file (label maps, nav arrays, column defs, route `staticData`): `msg` from

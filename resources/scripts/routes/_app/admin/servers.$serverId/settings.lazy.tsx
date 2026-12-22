@@ -17,6 +17,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -68,6 +69,7 @@ const defaultsFromServer = (
 })
 
 const ServerBuildSettings = () => {
+    const { t } = useLingui()
     const { serverId } = Route.useParams()
     const numericServerId = Number(serverId)
     const { data: server, isLoading } = useServer(numericServerId)
@@ -111,7 +113,7 @@ const ServerBuildSettings = () => {
             await mutateServer(() => updatedServer, false)
             await mutateServerLists()
             form.reset(defaultsFromServer(updatedServer))
-            toast.add({ title: 'Server limits updated', type: 'success' })
+            toast.add({ title: t`Server limits updated`, type: 'success' })
         } catch (error) {
             const mapping = {
                 'backup_count_limit': 'backupCountLimit',
@@ -136,7 +138,7 @@ const ServerBuildSettings = () => {
                 ])
             ) {
                 toast.add({
-                    title: "Couldn't update the server limits",
+                    title: t`Couldn't update the server limits`,
                     type: 'error',
                 })
             }
@@ -146,7 +148,9 @@ const ServerBuildSettings = () => {
     if (isLoading || !server) {
         return (
             <>
-                <Heading>Build & limits</Heading>
+                <Heading>
+                    <Trans>Build & limits</Trans>
+                </Heading>
                 <Skeleton className={'h-96'} />
             </>
         )
@@ -159,7 +163,9 @@ const ServerBuildSettings = () => {
 
     return (
         <div className={'@container space-y-4'}>
-            <Heading>Build & limits</Heading>
+            <Heading>
+                <Trans>Build & limits</Trans>
+            </Heading>
 
             <ServerGeneralCard server={server} />
 
@@ -170,7 +176,9 @@ const ServerBuildSettings = () => {
                     <div className={'grid grid-cols-1 gap-4 @xl:grid-cols-2'}>
                         <Card>
                             <CardHeader>
-                                <CardTitle>Resources</CardTitle>
+                                <CardTitle>
+                                    <Trans>Resources</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent className={'space-y-4'}>
                                 <InputForm
@@ -186,14 +194,14 @@ const ServerBuildSettings = () => {
                                 >
                                     <InputForm
                                         name={'memory'}
-                                        label={'Memory'}
+                                        label={t`Memory`}
                                         type={'number'}
                                         min={16}
                                         suffix={'MiB'}
                                     />
                                     <InputForm
                                         name={'disk'}
-                                        label={'Primary disk'}
+                                        label={t`Primary disk`}
                                         type={'number'}
                                         min={1}
                                         suffix={'MiB'}
@@ -204,20 +212,22 @@ const ServerBuildSettings = () => {
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Backups</CardTitle>
+                                <CardTitle>
+                                    <Trans>Backups</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
                                 <LimitField
                                     name={'backupCountLimit'}
-                                    label={'Backups'}
-                                    offLabel={'Unlimited'}
+                                    label={t`Backups`}
+                                    offLabel={t`Unlimited`}
                                     min={0}
                                 />
                                 <LimitField
                                     name={'backupSizeLimit'}
-                                    label={'Backup storage'}
+                                    label={t`Backup storage`}
                                     suffix={'MiB'}
-                                    offLabel={'Unlimited'}
+                                    offLabel={t`Unlimited`}
                                     min={0}
                                     step={'any'}
                                 />
@@ -228,23 +238,25 @@ const ServerBuildSettings = () => {
 
                         <Card className={'@xl:col-span-2'}>
                             <CardHeader>
-                                <CardTitle>Bandwidth</CardTitle>
+                                <CardTitle>
+                                    <Trans>Bandwidth</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent variant={'flush'}>
                                 <LimitField
                                     name={'bandwidthLimit'}
-                                    label={'Monthly quota'}
+                                    label={t`Monthly quota`}
                                     suffix={'MiB'}
-                                    offLabel={'Unmetered'}
+                                    offLabel={t`Unmetered`}
                                     min={0}
                                     step={'any'}
                                 />
                                 <LimitField
                                     name={'speedLimit'}
-                                    label={'Speed limit'}
-                                    description={'Caps every NIC.'}
+                                    label={t`Speed limit`}
+                                    description={t`Caps every NIC.`}
                                     suffix={'MB/s'}
-                                    offLabel={'Uncapped'}
+                                    offLabel={t`Uncapped`}
                                     min={1}
                                     step={'any'}
                                 />
@@ -256,7 +268,7 @@ const ServerBuildSettings = () => {
                                     >
                                         <InputForm
                                             name={'bandwidthUsage'}
-                                            label={'Current usage'}
+                                            label={t`Current usage`}
                                             type={'number'}
                                             min={0}
                                             step={'any'}
@@ -264,13 +276,11 @@ const ServerBuildSettings = () => {
                                         />
                                         <InputForm
                                             name={'bandwidthResetDay'}
-                                            label={'Resets on day'}
+                                            label={t`Resets on day`}
                                             type={'number'}
                                             min={1}
                                             max={31}
-                                            description={
-                                                'Of each month. 29 to 31 reset on the last day of a shorter month.'
-                                            }
+                                            description={t`Of each month. 29 to 31 reset on the last day of a shorter month.`}
                                         />
                                     </div>
                                     <OveragePenaltyFields
@@ -287,7 +297,8 @@ const ServerBuildSettings = () => {
                             className={'flex'}
                             disabled={!form.formState.isDirty}
                         >
-                            Save changes <IconCheck className={'size-4'} />
+                            <Trans>Save changes</Trans>{' '}
+                            <IconCheck className={'size-4'} />
                         </FormButton>
                     </div>
                 </form>

@@ -8,6 +8,7 @@ import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-m
 import ImageCatalogSheet from '@/features/images/registry/ImageCatalogSheet.tsx'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import { ImageGroup } from '@/types/image.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconLibrary } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -37,7 +38,11 @@ const ImageGroupName = ({ group }: { group: ImageGroup }) => {
             >
                 <bdi>{group.name}</bdi>
             </button>
-            {group.isAdminOnly && <Tag>Admin only</Tag>}
+            {group.isAdminOnly && (
+                <Tag>
+                    <Trans>Admin only</Trans>
+                </Tag>
+            )}
         </span>
     )
 }
@@ -48,17 +53,17 @@ const ImageGroupActions = ({ group }: { group: ImageGroup }) => {
     return (
         <>
             <DropdownMenuItem onClick={() => openModal('show', group)}>
-                View images
+                <Trans>View images</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openModal('edit', group)}>
-                Edit
+                <Trans>Edit</Trans>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant='destructive'
                 onClick={() => openModal('delete', group)}
             >
-                Delete
+                <Trans>Delete</Trans>
             </DropdownMenuItem>
         </>
     )
@@ -66,14 +71,14 @@ const ImageGroupActions = ({ group }: { group: ImageGroup }) => {
 
 const columns: ColumnDef<ImageGroup>[] = [
     {
-        header: 'Name',
+        header: () => <Trans>Name</Trans>,
         accessorKey: 'name',
         enableHiding: false,
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => <ImageGroupName group={row.original} />,
     },
     {
-        header: 'Description',
+        header: () => <Trans>Description</Trans>,
         accessorKey: 'description',
         meta: { skeletonWidth: '14rem' },
         cell: ({ row }) => (
@@ -88,6 +93,7 @@ const columns: ColumnDef<ImageGroup>[] = [
 ]
 
 const ImagesIndex = () => {
+    const { t } = useLingui()
     const { data: groups, isError, refetch } = useImageGroups({})
     const [browsing, setBrowsing] = useState(false)
     const [query, setQuery] = useState('')
@@ -95,7 +101,7 @@ const ImagesIndex = () => {
     const browse = (
         <Button variant='outline' onClick={() => setBrowsing(true)}>
             <IconLibrary className='size-4' />
-            Browse catalogue
+            <Trans>Browse catalogue</Trans>
         </Button>
     )
 
@@ -122,8 +128,8 @@ const ImagesIndex = () => {
                 <SimpleEmptyState
                     page
                     illustration={'disc'}
-                    title='No images'
-                    description='Import images from the catalogue or add an image group.'
+                    title={t`No images`}
+                    description={t`Import images from the catalogue or add an image group.`}
                     action={
                         <>
                             <CreateImageGroupModal />
@@ -138,10 +144,12 @@ const ImagesIndex = () => {
 
     return (
         <>
-            <Heading>Images</Heading>
+            <Heading>
+                <Trans>Images</Trans>
+            </Heading>
             <DataTable
                 searchable
-                searchPlaceholder='Search images'
+                searchPlaceholder={t`Search images`}
                 toolbar
                 query={query}
                 setQuery={setQuery}

@@ -3,6 +3,7 @@ import PolicyDialog, {
     type PolicyDialogTarget,
 } from '@/features/backup-policies/components/PolicyDialog.tsx'
 import PolicyTable from '@/features/backup-policies/components/PolicyTable.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -23,13 +24,15 @@ import {
 type Scope = 'all' | 'panel' | 'tagged'
 
 const BackupPolicies = () => {
+    const { t } = useLingui()
     const { data: policies, isLoading, isError, refetch } = useBackupPolicies()
     const [target, setTarget] = useState<PolicyDialogTarget | null>(null)
     const [scope, setScope] = useState<Scope>('all')
 
     const addButton = (
         <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className='size-4' /> New policy
+            <IconPlus className='size-4' />
+            <Trans>New policy</Trans>
         </Button>
     )
 
@@ -42,8 +45,8 @@ const BackupPolicies = () => {
             <>
                 <SimpleEmptyState
                     illustration='backup'
-                    title='No backup policies'
-                    description='Back up every server on the panel, or on nodes with a tag.'
+                    title={t`No backup policies`}
+                    description={t`Back up every server on the panel, or on nodes with a tag.`}
                     action={addButton}
                 />
                 {dialog}
@@ -62,19 +65,19 @@ const BackupPolicies = () => {
                 <SegmentedControl
                     value={scope}
                     onValueChange={value => setScope(value as Scope)}
-                    aria-label='Applies to'
+                    aria-label={t`Applies to`}
                 >
                     <SegmentedControlItem value='all' count={policies?.length}>
-                        All
+                        <Trans>All</Trans>
                     </SegmentedControlItem>
                     <SegmentedControlItem
                         value='panel'
                         count={panelWide.length}
                     >
-                        All nodes
+                        <Trans>All nodes</Trans>
                     </SegmentedControlItem>
                     <SegmentedControlItem value='tagged' count={tagged.length}>
-                        Tagged nodes
+                        <Trans>Tagged nodes</Trans>
                     </SegmentedControlItem>
                 </SegmentedControl>
             </PageToolbar>

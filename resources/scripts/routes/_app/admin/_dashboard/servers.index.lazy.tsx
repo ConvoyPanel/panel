@@ -13,6 +13,9 @@ import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
+import { i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -44,9 +47,9 @@ import UserAvatar from '@/components/ui/UserAvatar.tsx'
  * list on one of these, so the values are the API's `filter[status]` tokens.
  */
 const STATUS_OPTIONS = [
-    { label: 'Failed', value: 'failed' },
-    { label: 'Flagged', value: 'flagged' },
-    { label: 'Suspended', value: 'suspended' },
+    { label: msg`Failed`, value: 'failed' },
+    { label: msg`Flagged`, value: 'flagged' },
+    { label: msg`Suspended`, value: 'suspended' },
 ] as const
 
 type StatusCounts = Partial<
@@ -79,11 +82,12 @@ const useStatusCounts = (): StatusCounts => {
 
 const statusFilter = (counts: StatusCounts): DataTableFilterField<Server> => ({
     id: 'status',
-    label: 'Status',
+    label: t`Status`,
     variant: 'segmented',
     count: counts.all,
     options: STATUS_OPTIONS.map(option => ({
-        ...option,
+        label: i18n._(option.label),
+        value: option.value,
         count: counts[option.value],
     })),
 })
@@ -137,7 +141,9 @@ const ServerName = ({ server }: { server: Server }) => (
                     <Tooltip>
                         <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
                             <IconAlertTriangle className='size-3.5' />
-                            <span className='sr-only'>Flagged</span>
+                            <span className='sr-only'>
+                                <Trans>Flagged</Trans>
+                            </span>
                         </TooltipTrigger>
                         <TooltipContent className='max-w-72'>
                             {describeServerFlag(
@@ -175,7 +181,7 @@ const columns = (
         enableHiding: false,
         enableSorting: true,
         header: ({ column }) => (
-            <DataTableColumnHeader column={column} title='Name' />
+            <DataTableColumnHeader column={column} title={t`Name`} />
         ),
         meta: {
             skeletonWidth: '5rem',
@@ -183,7 +189,7 @@ const columns = (
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: 'Hostname',
+        header: () => <Trans>Hostname</Trans>,
         accessorKey: 'hostname',
         meta: {
             skeletonWidth: '4rem',
@@ -196,7 +202,7 @@ const columns = (
     },
     {
         id: 'owner',
-        header: 'Owner',
+        header: () => <Trans>Owner</Trans>,
         meta: {
             skeletonWidth: '5rem',
         },
@@ -204,7 +210,7 @@ const columns = (
     },
     {
         id: 'node',
-        header: 'Node',
+        header: () => <Trans>Node</Trans>,
         meta: {
             skeletonWidth: '4rem',
         },
@@ -215,7 +221,7 @@ const columns = (
         ),
     },
     {
-        header: 'Power',
+        header: () => <Trans>Power</Trans>,
         accessorKey: 'powerState',
         // The board's 104px column plus the cell's 16px of padding.
         size: 120,
@@ -231,7 +237,7 @@ const columns = (
     },
     {
         id: 'status',
-        header: 'Status',
+        header: () => <Trans>Status</Trans>,
         size: 126,
         cell: ({ row }) => <ServerStatus server={row.original} />,
         meta: {
@@ -262,7 +268,7 @@ const ServersIndex = () => {
                     disabled={server.lifecycle === ServerLifecycle.Deleting}
                     onClick={() => requestDelete(server)}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </DropdownMenuItem>
             </>
         ),
@@ -282,8 +288,8 @@ const ServersIndex = () => {
             <SimpleEmptyState
                 page
                 illustration={'server'}
-                title='No servers'
-                description='Create a server on one of your nodes, or import a VM already on one.'
+                title={t`No servers`}
+                description={t`Create a server on one of your nodes, or import a VM already on one.`}
                 action={
                     <>
                         <ImportServerButton />
@@ -296,11 +302,13 @@ const ServersIndex = () => {
 
     return (
         <>
-            <Heading>Servers</Heading>
+            <Heading>
+                <Trans>Servers</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder='Search servers'
+                searchPlaceholder={t`Search servers`}
                 toolbar
                 filterFields={[statusFilter(counts)]}
                 enableRowSelection
@@ -320,6 +328,7 @@ const ServersIndex = () => {
                 }
                 mobileRow={row => {
                     const server = row.original
+                    const name = isolate(server.name)
 
                     return (
                         <div
@@ -334,7 +343,7 @@ const ServersIndex = () => {
                                 onCheckedChange={value =>
                                     row.toggleSelected(!!value)
                                 }
-                                aria-label={`Select ${server.name}`}
+                                aria-label={t`Select ${name}`}
                             />
                             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                                 <ServerName server={server} />

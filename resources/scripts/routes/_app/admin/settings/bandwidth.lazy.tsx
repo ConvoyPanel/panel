@@ -9,6 +9,7 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -22,6 +23,7 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const BandwidthSettingsPage = () => {
+    const { t } = useLingui()
     const { data: settings, isLoading } = useBandwidthSettings()
     const mutateSettings = useQueryMutator(settingsQueries.bandwidth().queryKey)
 
@@ -46,7 +48,7 @@ const BandwidthSettingsPage = () => {
         mutationFn: updateBandwidthSettings,
         onSuccess: async updated => {
             await mutateSettings(() => updated)
-            toast.add({ title: 'Bandwidth settings updated', type: 'success' })
+            toast.add({ title: t`Bandwidth settings updated`, type: 'success' })
         },
     })
 
@@ -61,7 +63,7 @@ const BandwidthSettingsPage = () => {
             })
             if (!handled) {
                 toast.add({
-                    title: "Couldn't update bandwidth settings",
+                    title: t`Couldn't update bandwidth settings`,
                     type: 'error',
                 })
             }
@@ -70,7 +72,9 @@ const BandwidthSettingsPage = () => {
 
     return (
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Bandwidth</Heading>
+            <Heading>
+                <Trans>Bandwidth</Trans>
+            </Heading>
             {isLoading || !settings ? (
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
@@ -81,7 +85,9 @@ const BandwidthSettingsPage = () => {
                     >
                         <Card>
                             <CardHeader>
-                                <CardTitle>Overage penalty</CardTitle>
+                                <CardTitle>
+                                    <Trans>Overage penalty</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <PenaltyActionFields />
@@ -89,7 +95,9 @@ const BandwidthSettingsPage = () => {
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>Save changes</FormButton>
+                            <FormButton>
+                                <Trans>Save changes</Trans>
+                            </FormButton>
                         </div>
                     </form>
                 </Form>

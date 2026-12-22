@@ -63,6 +63,7 @@ const Sidebar = ({ nav }: Props) => {
                  * halo of an edge link is not clipped by it.
                  */}
                 <nav
+                    data-main-nav
                     aria-label={t`Main`}
                     className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-2.5 py-1'
                 >

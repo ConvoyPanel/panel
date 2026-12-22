@@ -5,6 +5,7 @@ import ServerPowerActions from '@/features/servers/components/admin/ServerPowerA
 import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
+import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -77,13 +78,13 @@ const columns: ColumnDef<Server>[] = [
         enableHiding: false,
         enableSorting: true,
         header: ({ column }) => (
-            <DataTableColumnHeader column={column} title={'Name'} />
+            <DataTableColumnHeader column={column} title={t`Name`} />
         ),
         meta: { skeletonWidth: '6rem' },
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: 'Hostname',
+        header: () => <Trans>Hostname</Trans>,
         accessorKey: 'hostname',
         meta: { skeletonWidth: '6rem' },
         cell: ({ row }) => (
@@ -94,7 +95,7 @@ const columns: ColumnDef<Server>[] = [
     },
     {
         id: 'size',
-        header: 'Size',
+        header: () => <Trans>Size</Trans>,
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => (
             <span className='text-muted-foreground whitespace-nowrap tabular-nums'>
@@ -103,7 +104,7 @@ const columns: ColumnDef<Server>[] = [
         ),
     },
     {
-        header: 'Power',
+        header: () => <Trans>Power</Trans>,
         accessorKey: 'powerState',
         size: 120,
         meta: { skeletonWidth: '4rem' },
@@ -116,7 +117,7 @@ const columns: ColumnDef<Server>[] = [
     },
     {
         id: 'status',
-        header: 'Status',
+        header: () => <Trans>Status</Trans>,
         size: 126,
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) => <ServerStatus server={row.original} />,
@@ -154,18 +155,20 @@ const UserServers = () => {
             <SimpleEmptyState
                 page
                 illustration={'server'}
-                title={'No servers'}
+                title={t`No servers`}
             />
         )
     }
 
     return (
         <>
-            <Heading>Servers</Heading>
+            <Heading>
+                <Trans>Servers</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder='Search servers'
+                searchPlaceholder={t`Search servers`}
                 toolbar
                 data={data}
                 columns={columns}

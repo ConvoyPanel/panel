@@ -4,6 +4,7 @@ import PolicyDialog, {
 } from '@/features/backup-policies/components/PolicyDialog.tsx'
 import PolicyTable from '@/features/backup-policies/components/PolicyTable.tsx'
 import { useNode } from '@/features/nodes/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -23,6 +24,7 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
  * edited here (Node policies board).
  */
 const NodeBackupPolicies = () => {
+    const { t } = useLingui()
     const { nodeId } = Route.useParams()
     const id = Number(nodeId)
     const { data: node } = useNode(id)
@@ -40,7 +42,8 @@ const NodeBackupPolicies = () => {
                 setTarget({ mode: 'new', nodeTags: node?.tags ?? [] })
             }
         >
-            <IconPlus className='size-4' /> New policy
+            <IconPlus className='size-4' />
+            <Trans>New policy</Trans>
         </Button>
     )
 
@@ -53,8 +56,8 @@ const NodeBackupPolicies = () => {
             <>
                 <SimpleEmptyState
                     illustration='backup'
-                    title='No backup policies'
-                    description='Back up every server on this node on a schedule.'
+                    title={t`No backup policies`}
+                    description={t`Back up every server on this node on a schedule.`}
                     action={addButton}
                 />
                 {dialog}
