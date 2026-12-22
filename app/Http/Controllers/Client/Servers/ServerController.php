@@ -134,6 +134,7 @@ class ServerController
             server: $server,
             user: $request->user(),
             type: $type,
+            sessionId: $request->hasSession() ? $request->session()->getId() : null,
         );
 
         // Console access is the one client action that hands out an interactive shell, so it is

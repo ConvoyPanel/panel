@@ -18,6 +18,10 @@ export interface PortForward {
     publicPort: number
     privatePort: number
     description: string | null
+    /** The node left it out, so it doesn't work. */
+    isRefused: boolean
+    /** What the node said, for administrators. */
+    refusedReason: string | null
 }
 
 export type PortForwardUnavailableReason =

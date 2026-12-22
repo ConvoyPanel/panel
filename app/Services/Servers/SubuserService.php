@@ -33,6 +33,7 @@ class SubuserService
         private UserInviteService $invites,
         private MailConfigurator $mail,
         private PermissionSettings $settings,
+        private ConsoleCloser $consoles,
     ) {}
 
     /**
@@ -73,6 +74,8 @@ class SubuserService
      */
     public function revokeAll(Server $server): int
     {
+        $this->consoles->forServer($server);
+
         return $server->subusers()->delete();
     }
 

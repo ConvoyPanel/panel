@@ -23,8 +23,11 @@ class AnchorPortForwardClient
 
     /**
      * @param  string  $body  JSON, `{"forwards": [...]}`
+     * @return list<array{protocol: string, port: int, reason: string}> the forwards the agent
+     *                                                                  left out, such as one on a
+     *                                                                  port the node itself uses
      */
-    public function apply(Node $node, string $body): void
+    public function apply(Node $node, string $body): array
     {
         $base = $node->anchorPublicUrl();
 
@@ -59,6 +62,8 @@ class AnchorPortForwardClient
                 $response->json('error') ?? 'HTTP '.$response->status(),
             ));
         }
+
+        return array_values($response->json('refused') ?? []);
     }
 
     private function token(Node $node, string $sha256): string

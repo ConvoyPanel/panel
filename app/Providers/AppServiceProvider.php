@@ -13,6 +13,7 @@ use App\Services\Anchor\PanelIdentity;
 use App\Services\Auth\OAuthAuthenticationService;
 use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
+use App\Services\Servers\ConsoleCloser;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,7 +62,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
 
-        // Drop a session's metadata row when it logs out. The Logout event fires before the session
+        // Drop a session's metadata row and close its consoles when it logs out. The Logout event fires before the session
         // is invalidated, so the id is still the one that was recorded. The event carries no request,
         // so read the session off the current one via the helper.
         Event::listen(Logout::class, function () {
@@ -71,6 +72,8 @@ class AppServiceProvider extends ServiceProvider
                 SessionRecord::query()
                     ->where('session_id', $session->getId())
                     ->delete();
+
+                app(ConsoleCloser::class)->forSession($session->getId());
             }
         });
 

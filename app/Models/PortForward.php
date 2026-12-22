@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $public_port
  * @property int $private_port
  * @property ?string $description
+ * @property ?string $refused_reason Why the node's agent left it out. Null while it is in place.
  * @property Server $server
  */
 class PortForward extends Model

@@ -4,6 +4,8 @@ namespace App\Data\Server\PortForward;
 
 use App\Enums\Network\PortForwardProtocol;
 use App\Models\PortForward;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Data;
 
 class PortForwardData extends Data
@@ -14,16 +16,24 @@ class PortForwardData extends Data
         public int $publicPort,
         public int $privatePort,
         public ?string $description,
+        /** The node's agent left it out, so it doesn't work. */
+        public bool $isRefused,
+        /** What the agent said. Only for administrators. */
+        public ?string $refusedReason,
     ) {}
 
     public static function fromModel(PortForward $forward): self
     {
+        $user = Auth::user();
+
         return new self(
             id: $forward->id,
             protocol: $forward->protocol,
             publicPort: $forward->public_port,
             privatePort: $forward->private_port,
             description: $forward->description,
+            isRefused: $forward->refused_reason !== null,
+            refusedReason: $user instanceof User && $user->isAdmin() ? $forward->refused_reason : null,
         );
     }
 }

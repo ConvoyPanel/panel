@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Models\SessionRecord;
 use App\Models\User;
+use App\Services\Servers\ConsoleCloser;
 
 /**
  * Revokes web sessions consistently across both stores: it destroys the underlying session in the
@@ -13,10 +14,15 @@ use App\Models\User;
  */
 class SessionRevocationService
 {
+    public function __construct(private ConsoleCloser $consoles) {}
+
     public function revoke(SessionRecord $record): void
     {
         app('session')->getHandler()->destroy($record->session_id);
         $record->delete();
+
+        // A console stays open without the session that opened it.
+        $this->consoles->forSession($record->session_id);
     }
 
     /**
@@ -26,6 +32,9 @@ class SessionRevocationService
     public function revokeAllForUser(User $user): void
     {
         $this->revokeForUser($user);
+
+        // Also the ones opened with an API token, which has no session.
+        $this->consoles->forUser($user);
     }
 
     /**

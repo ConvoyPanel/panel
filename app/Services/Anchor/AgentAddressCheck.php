@@ -47,11 +47,11 @@ final readonly class AgentAddressCheck
 
         foreach ($this->attempts as $attempt) {
             if ($attempt->code === ConnectionErrorCode::TLS_ERROR) {
-                return "Check the certificate Proxmox serves on port 8006, or set the node's address on its Settings page in Convoy.";
+                return "Check the certificate Proxmox serves on port 8006, or set the node's FQDN on its Settings page in Convoy.";
             }
         }
 
-        return 'Allow port '.Node::AGENT_PORT." from Convoy to this node, or set the node's address on its Settings page in Convoy.";
+        return 'Allow port '.Node::AGENT_PORT." from Convoy to this node. If Convoy reaches it over Tailscale or a private network, set the node's FQDN on its Settings page to that IP address.";
     }
 
     /**

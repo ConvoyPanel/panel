@@ -31,6 +31,11 @@ return [
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\CloseConsolesJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'selector', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'before', 'type' => 'float', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\EnableClusterFirewallJob' => [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

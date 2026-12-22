@@ -3,12 +3,14 @@
 namespace App\Services\Nodes;
 
 use App\Enums\Network\AddressVersion;
+use App\Enums\Network\PortForwardProtocol;
 use App\Models\Address;
 use App\Models\Node;
 use App\Models\PortForward;
 use App\Services\Anchor\AnchorPortForwardClient;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * Keeps a node's agent applying exactly the port forwards the panel holds for
@@ -24,12 +26,13 @@ class PortForwardSyncService
      * A forward counts only while its server sits on a bridge with port
      * forwarding on and has an IPv4 address to send the traffic to.
      *
-     * @return list<array{protocol: string, port: int, destination: string, destination_port: int}>
+     * @return list<array{protocol: string, port: int, destination: string, destination_port: int, address?: string}>
      */
     public function desiredFor(Node $node): array
     {
-        /** @var array<string, array{protocol: string, port: int, destination: string, destination_port: int}> $entries */
+        /** @var array<string, array{protocol: string, port: int, destination: string, destination_port: int, address?: string}> $entries */
         $entries = [];
+        $takesAddress = $node->anchorCan(AnchorPortForwardProtocol::ADDRESS_CAPABILITY);
 
         PortForward::query()
             ->whereHas('server', fn ($query) => $query
@@ -37,10 +40,10 @@ class PortForwardSyncService
                 ->whereHas('networkInterface', fn ($query) => $query
                     ->whereNotNull('port_forward_start')
                     ->whereNotNull('port_forward_end')))
-            ->with(['server.primaryIPv4Address', 'server.addresses'])
+            ->with(['server.primaryIPv4Address', 'server.addresses', 'server.networkInterface'])
             ->orderBy('public_port')
             ->get()
-            ->each(function (PortForward $forward) use (&$entries) {
+            ->each(function (PortForward $forward) use (&$entries, $takesAddress) {
                 $server = $forward->server;
                 $address = $server->primaryIPv4Address
                     ?? $server->addresses->first(fn (Address $address) => $address->version === AddressVersion::IPv4);
@@ -48,6 +51,12 @@ class PortForwardSyncService
                 if ($address === null) {
                     return;
                 }
+
+                // The public address, when it is one: the bridge can name a host instead. Without
+                // it the forward answers on every address the node has.
+                $public = $takesAddress
+                    ? filter_var($server->networkInterface?->public_address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                    : false;
 
                 foreach ($forward->protocol->transports() as $transport) {
                     $key = "{$transport->value}:{$forward->public_port}";
@@ -58,6 +67,7 @@ class PortForwardSyncService
                         'port' => $forward->public_port,
                         'destination' => $address->ip,
                         'destination_port' => $forward->private_port,
+                        ...($public === false ? [] : ['address' => $public]),
                     ];
                 }
             });
@@ -85,10 +95,31 @@ class PortForwardSyncService
             return true;
         }
 
-        $this->client->apply($node, $body);
+        $refused = $this->client->apply($node, $body);
 
-        Cache::forever($key, $hash);
+        $this->recordRefused($node, $refused);
+
+        // Sent again by the scheduled sync while something is refused: the port may come free.
+        $refused === [] ? Cache::forever($key, $hash) : Cache::forget($key);
 
         return true;
+    }
+
+    /** @param  list<array{protocol: string, port: int, reason: string}>  $refused */
+    private function recordRefused(Node $node, array $refused): void
+    {
+        $reasons = collect($refused)->mapWithKeys(fn (array $entry) => ["{$entry['protocol']}:{$entry['port']}" => $entry['reason']]);
+
+        PortForward::query()
+            ->whereHas('server', fn ($query) => $query->where('node_id', $node->id))
+            ->when($reasons->isEmpty(), fn ($query) => $query->whereNotNull('refused_reason'))
+            ->get()
+            ->each(function (PortForward $forward) use ($reasons) {
+                $reason = collect($forward->protocol->transports())
+                    ->map(fn (PortForwardProtocol $transport) => $reasons->get("{$transport->value}:{$forward->public_port}"))
+                    ->first(fn (?string $reason) => $reason !== null);
+
+                $forward->update(['refused_reason' => $reason === null ? null : Str::limit($reason, 250)]);
+            });
     }
 }

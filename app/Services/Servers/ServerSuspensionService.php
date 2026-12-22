@@ -11,7 +11,7 @@ use Exception;
 
 class ServerSuspensionService
 {
-    public function __construct(private ProxmoxPowerClient $powerClient) {}
+    public function __construct(private ProxmoxPowerClient $powerClient, private ConsoleCloser $consoles) {}
 
     /**
      * Suspend or unsuspend a server.
@@ -55,6 +55,10 @@ class ServerSuspensionService
             $server->update(['suspended_at' => $previous, 'is_suspended_with_owner' => $wasWithOwner]);
 
             throw $exception;
+        }
+
+        if ($isSuspending) {
+            $this->consoles->forServer($server);
         }
     }
 }
