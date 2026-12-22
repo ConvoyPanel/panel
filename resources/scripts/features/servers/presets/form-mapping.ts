@@ -214,7 +214,7 @@ export const applyPresetSettings = (
 /**
  * A short human summary of what a preset will fill in, for the picker's second
  * line. Deliberately the resource shape rather than a field count — "2 vCPU ·
- * 2 GiB · 20 GiB" is what an admin recognises a build by.
+ * 2 GiB · 20 GiB" is what an admin recognizes a build by.
  */
 export const describePresetSettings = (
     settings: ServerPresetSettings

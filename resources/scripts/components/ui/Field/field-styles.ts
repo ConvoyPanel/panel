@@ -57,7 +57,7 @@ export const fieldText =
 /**
  * A yes-or-no choice drawn as a card (the boxed CheckboxForm, and a radio card
  * built from FieldLabel + Field): 16% ring on white at rest; once the control
- * inside is checked, a firmer 42% ring on the panel grey (Components board,
+ * inside is checked, a firmer 42% ring on the panel gray (Components board,
  * "Choices in a form").
  */
 export const choiceCard =

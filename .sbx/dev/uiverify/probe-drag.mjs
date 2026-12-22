@@ -9,7 +9,7 @@ const IMG = '/tmp/avatar-test.png'
 
 await mkdir(OUT, { recursive: true })
 
-// A busy, asymmetric source image: a flat colour would make it impossible to
+// A busy, asymmetric source image: a flat color would make it impossible to
 // see whether the crop actually moved.
 execFileSync('ffmpeg', [
     '-y',

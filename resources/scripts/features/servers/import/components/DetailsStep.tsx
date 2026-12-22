@@ -13,7 +13,7 @@ import { InputForm, LimitField } from '@/components/ui/Forms'
 
 import type { ImportDisk, ImportPreview } from '../api'
 
-/** `scsi0 · local-zfs · 200 GiB · boot`, the boot mark in the muted colour. */
+/** `scsi0 · local-zfs · 200 GiB · boot`, the boot mark in the muted color. */
 export const DiskLine = ({ disk }: { disk: ImportDisk }) => (
     <span>
         {disk.interface} · {disk.storageName} · {formatBytes(disk.size)}

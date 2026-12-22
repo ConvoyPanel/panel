@@ -32,7 +32,7 @@ interface Args<T> {
  * key and taking away a passkey behave and read the same way.
  *
  * Revoking is destructive and immediate, so it always asks first. There is no undo: a passkey
- * cannot be put back by an admin at all, and the account has to enrol a new one.
+ * cannot be put back by an admin at all, and the account has to enroll a new one.
  */
 const useCredentialRevocation = <T extends { id: number }>({
     queryKey,

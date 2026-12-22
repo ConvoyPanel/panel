@@ -11,7 +11,7 @@ use Spatie\LaravelSettings\Settings;
  * This is deliberately separate from the per-event
  * {@see AuditEvent::visibility()} flag. Whether an *event* is client-visible is a
  * property of the event and is decided once, in code. Whether a client learns *which* staff member
- * acted is a deployment-level judgement — an internal or single-tenant panel wants the name, a
+ * acted is a deployment-level judgment — an internal or single-tenant panel wants the name, a
  * public host does not — so it lives here, as one switch.
  */
 class AuditSettings extends Settings

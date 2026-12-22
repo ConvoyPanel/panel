@@ -7,7 +7,7 @@ const ConfirmDialog = lazy(() => import('./ConfirmDialog.tsx'))
 
 /**
  * Renders `confirm()`: the card that grows out of the button that asked when
- * the store found one (`TriggerConfirm`), the centred `ConfirmDialog`
+ * the store found one (`TriggerConfirm`), the centered `ConfirmDialog`
  * otherwise. Both answer "no" on Escape and on the scrim, rather than leaving
  * the caller's promise waiting forever.
  */

@@ -39,7 +39,7 @@ class ServerPresetRequest extends BaseApiRequest
                 'exists:nodes,id',
                 // Storage, bridge and extra disks are all node-scoped ids, so
                 // saving one without its node would produce a preset that
-                // points at nothing recognisable once applied.
+                // points at nothing recognizable once applied.
                 Rule::requiredIf(fn () => $this->hasNodeScopedSettings()),
             ],
             // Placement by tag, for when any node carrying them will do. A

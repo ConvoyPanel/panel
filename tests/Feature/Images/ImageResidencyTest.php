@@ -176,7 +176,7 @@ it('keeps the plan floor exact rather than rounding it to whole mebibytes', func
 it('picks the newest version by its number, not by insertion order', function () {
     // The triple these sort on is derived on write. It sat at 0/0/0 for a while
     // because the listener that fills it was hung off `saving`, which the base
-    // model halts -- so this pins the behaviour, not just the arithmetic.
+    // model halts -- so this pins the behavior, not just the arithmetic.
     $group = ImageGroup::create(['name' => 'Ordered']);
     $definition = ImageDefinition::create([
         'image_group_id' => $group->id,

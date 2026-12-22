@@ -17,7 +17,7 @@ It has never been wired up and it does not work:
   has no route pointing at it.
 - **The schema and the code disagree.** Migration
   `2022_11_02_223634_refactor_activity_logs_table` dropped `created_at` /
-  `updated_at` in favour of a `timestamp` column, but
+  `updated_at` in favor of a `timestamp` column, but
   `ActivityLog::prunable()` still filters on `created_at` and
   `ActivityLogData::fromModel()` still reads both. The daily `PruneCommand`
   registered at `routes/console.php:39` therefore throws every night.
@@ -50,7 +50,7 @@ Leave them alone.
 
 Closer than it first looks — its `LogsActivity` auto-diff trait is opt-in, so
 "it would log noise" is not a real objection. The actual reason is that we would
-customise most of what it provides: its schema has no `ip`, `user_agent` or
+customize most of what it provides: its schema has no `ip`, `user_agent` or
 token column (a follow-up migration plus a subclassed model), its
 `description` column is non-nullable and pointless under enum-key rendering, and
 its cleanup command has a single global window where we want tiered retention.
@@ -96,7 +96,7 @@ rather than through `nullableNumericMorphs()`, because that helper adds its own
 `(type, id)` index which is a strict prefix of the composites above — pure write
 overhead on an append-only table.
 
-### actor_label, and why it is denormalised (revised in build)
+### actor_label, and why it is denormalized (revised in build)
 
 **Nothing in this panel uses `SoftDeletes`.** The plan originally specified
 `morphTo()->withTrashed()` on the actor, copying the old Pterodactyl port — but
@@ -110,7 +110,7 @@ So the actor's display name is copied onto the row at write time. The morph stay
 is the snapshot of who they were then. `actor_id` is also still readable after
 deletion, so entries by the same removed account remain correlatable.
 
-The alternative — making `User` soft-delete — is a much larger behavioural change
+The alternative — making `User` soft-delete — is a much larger behavioral change
 across the panel and is not worth it for this.
 
 ## The event catalog
@@ -203,7 +203,7 @@ Audit::record(
   and both signals are also true under the test runner. Recording a scheduled
   prune as having come from localhost would be a lie in the audit trail.
 - **Never breaks the action.** The write is wrapped in try/catch: rethrow
-  outside production, `Log::error` in production. This one behaviour is worth
+  outside production, `Log::error` in production. This one behavior is worth
   keeping from the old port.
 - **Batching.** `AuditLog::batch(fn () => ...)` shares one UUID across the rows
   a single user action produces (bulk deletes and the like), with a nesting
@@ -234,7 +234,7 @@ Two orthogonal knobs, so neither question has to be answered per deployment
    `Client`. This is a property of the event, decided once when it is added.
 2. **Which staff member did it?** — `AuditSettings::$reveal_staff_identity`
    (spatie settings, matching `app/Settings/BandwidthSettings.php`), default
-   `false`. Client-facing serialisation renders an admin actor who is not the
+   `false`. Client-facing serialization renders an admin actor who is not the
    viewer as "Staff"; flipping it on names them. Admin-facing views always show
    the real actor.
 
@@ -273,7 +273,7 @@ filterable by `event`, actor, subject, `batch` and date range.
 
 Frontend: a new `resources/scripts/features/servers/activity/` tab, and
 `resources/scripts/features/admin/audit-logs/` for the global table. The tab is
-labelled "Activity" for users; everything in code is called `audit` — the route
+labeled "Activity" for users; everything in code is called `audit` — the route
 names are not user-visible, so the internal vocabulary stays consistent.
 
 ## The coverage test

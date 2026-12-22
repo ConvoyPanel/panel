@@ -150,7 +150,7 @@ it('does not report untracked space on a thin backend', function () {
     // On lvmthin a 1 TiB disk that has written 40 GiB costs 40 GiB, so the
     // ledger legitimately exceeds physical bytes. Clamping the subtraction at
     // zero would present "nothing unaccounted for" as a finding rather than an
-    // artefact of arithmetic that does not apply here.
+    // artifact of arithmetic that does not apply here.
     $this->storage->forceFill(['pve_type' => 'lvmthin'])->save();
 
     fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000, avail: 400_000_000);

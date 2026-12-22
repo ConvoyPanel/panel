@@ -7,7 +7,7 @@ use App\Models\ImageGroup;
  * The base model validates on `saving`. That listener deliberately returns
  * nothing: Eloquent halts an event chain on the first non-null return, and this
  * one is registered before every listener a subclass adds, so returning a value
- * here silently disabled them. These pin the behaviour that actually matters --
+ * here silently disabled them. These pin the behavior that actually matters --
  * a bad save throws, a good one goes through -- so the return value stays a
  * detail nobody has to preserve by accident.
  */

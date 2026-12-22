@@ -687,7 +687,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         detail: p => (p.sha256 ? String(p.sha256).slice(0, 12) : null),
     },
     'admin.image.imported': {
-        verb: 'imported an image from the catalogue',
+        verb: 'imported an image from the catalog',
         detail: p => pick(p, 'slug'),
     },
     'admin.provisioner.created': { verb: 'created a provisioner' },

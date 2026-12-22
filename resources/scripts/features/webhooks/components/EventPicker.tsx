@@ -54,11 +54,11 @@ const EventCheckbox = ({
  * included too.
  */
 const EventPicker = ({ value, onChange, disabled }: Props) => {
-    const { data: catalogue, isLoading, isError, refetch } = useWebhookEvents()
+    const { data: catalog, isLoading, isError, refetch } = useWebhookEvents()
 
-    const groups = useMemo(() => groupEvents(catalogue ?? []), [catalogue])
+    const groups = useMemo(() => groupEvents(catalog ?? []), [catalog])
 
-    if (isError && !catalogue) {
+    if (isError && !catalog) {
         return (
             <CollectionErrorState
                 className={'rounded-card border'}
@@ -67,7 +67,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
         )
     }
 
-    if (isLoading || !catalogue) {
+    if (isLoading || !catalog) {
         return <Skeleton className={'h-40 w-full'} />
     }
 
@@ -77,7 +77,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
     // set through the API, or an event a later release no longer sends. Kept
     // as their own rows so saving the form doesn't drop them silently.
     const other = value.filter(
-        entry => !catalogue.includes(entry) && !groupPatterns.includes(entry)
+        entry => !catalog.includes(entry) && !groupPatterns.includes(entry)
     )
 
     const coveringPattern = (event: string) =>
@@ -121,7 +121,7 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
             {other.length > 0 && (
                 <div
                     className={
-                        'grid gap-2 rounded-card border p-3 @md:grid-cols-2'
+                        'rounded-card grid gap-2 border p-3 @md:grid-cols-2'
                     }
                 >
                     {other.map(entry => (

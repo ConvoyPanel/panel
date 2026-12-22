@@ -100,7 +100,7 @@ const toneText: Record<Tone, string> = {
 
 /**
  * What sits on a path's line: a closed lock whose keyhole is the state's
- * colour, an open one where the certificate goes unchecked, a cross where the
+ * color, an open one where the certificate goes unchecked, a cross where the
  * path is failing.
  */
 const markFor = (row: ConnectivityRow): IsoScene => {
@@ -111,7 +111,7 @@ const markFor = (row: ConnectivityRow): IsoScene => {
     return standingScenes.lock
 }
 
-/** An open arrowhead in the current text colour, pointing right. */
+/** An open arrowhead in the current text color, pointing right. */
 const Chevron = ({ className }: { className?: string }) => (
     <svg
         viewBox={'0 0 6 9'}
@@ -127,7 +127,7 @@ const Chevron = ({ className }: { className?: string }) => (
 )
 
 /**
- * One straight piece of an arrow, in the current text colour: a thin line,
+ * One straight piece of an arrow, in the current text color: a thin line,
  * with an open chevron at the end it points to.
  */
 const Segment = ({
@@ -319,7 +319,7 @@ const ConsoleRoute = ({
                 marginLeft: half(browser.width),
                 marginRight: half(node.width),
                 // Down through the row gap and the space over the browser,
-                // which is centred in a row as tall as its tallest art or the
+                // which is centered in a row as tall as its tallest art or the
                 // lines, to 4px short of it.
                 marginBottom: `calc((var(--art) * ${Math.round(browser.height)}px - max(var(--art) * ${tallest}px, ${LANES}px)) / 2 - 8px)`,
                 // Clear of the first line's name, and of the relay when it

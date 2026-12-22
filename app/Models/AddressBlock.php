@@ -200,7 +200,7 @@ class AddressBlock extends Model
      *
      * The inverse of `unitIndexOf`. The map needs this because a unit is a real position in the
      * block before anything is generated into it: without an address, an ungenerated cell can only
-     * be labelled by its offset, and "#32" tells an operator nothing they can act on.
+     * be labeled by its offset, and "#32" tells an operator nothing they can act on.
      */
     public function unitAddressAt(int $index): ?string
     {

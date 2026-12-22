@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * CardDetail in CardRow.tsx: a 44px row with the label in grey and the value in
+ * CardDetail in CardRow.tsx: a 44px row with the label in gray and the value in
  * ink, divided by hairlines. The line is a bottom border that `last` leaves
  * off, so the last row has to be one that always renders.
  */

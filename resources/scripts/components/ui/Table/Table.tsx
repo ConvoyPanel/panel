@@ -3,7 +3,7 @@ import { HTMLAttributes, forwardRef } from 'react'
 
 /**
  * The look of a table that is a tray's content (`CardTable`, `DataTable`):
- * the column labels sit on the tray's grey as its label row, and the body
+ * the column labels sit on the tray's gray as its label row, and the body
  * cells form the white card under them, with the card's 1px ring and 8px
  * corners drawn on the outer cells and a hairline between rows.
  *
@@ -13,7 +13,7 @@ import { HTMLAttributes, forwardRef } from 'react'
  * scroll in. `border-separate` because collapsed borders cannot be rounded.
  *
  * Hover and selection paint the cells (a row's own background is hidden
- * behind them) with opaque colours, so a selected row never shows the tray
+ * behind them) with opaque colors, so a selected row never shows the tray
  * through it.
  */
 const trayTable = [

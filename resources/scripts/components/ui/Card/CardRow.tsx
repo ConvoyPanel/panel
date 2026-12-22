@@ -27,7 +27,7 @@ interface CardDetailProps extends Omit<
     HTMLAttributes<HTMLDivElement>,
     'title'
 > {
-    /** The key, in the secondary colour. */
+    /** The key, in the secondary color. */
     label: ReactNode
     /** Classes for the value (`dd`). */
     valueClassName?: string

@@ -9,7 +9,7 @@ const SettledMark = () => (
     </span>
 )
 
-/** A row that still needs a choice: a filled grey circle. */
+/** A row that still needs a choice: a filled gray circle. */
 const OpenMark = () => (
     <span
         role={'img'}
@@ -30,7 +30,7 @@ interface Props {
 
 /**
  * One row of the Network step's checklist (ImportNetworkMarks board, B):
- * every row starts with a check once it is settled, or a grey circle while
+ * every row starts with a check once it is settled, or a gray circle while
  * it needs a choice.
  */
 const CheckRow = ({ settled, label, children, detail, actions }: Props) => (

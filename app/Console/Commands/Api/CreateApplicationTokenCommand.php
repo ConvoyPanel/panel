@@ -29,7 +29,7 @@ class CreateApplicationTokenCommand extends Command
     protected $description = 'Create an application API token.';
 
     protected $signature = 'tokens:create
-        {--name= : A name to recognise the token by}
+        {--name= : A name to recognize the token by}
         {--ability=* : An ability such as servers:write, repeatable. Omit for full access}
         {--allow=* : An IP address or CIDR the token may be used from, repeatable. Omit for anywhere}
         {--expires= : When the token stops working: a date, or a relative time such as "+90 days"}

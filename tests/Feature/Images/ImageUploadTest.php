@@ -214,7 +214,7 @@ it('treats a raw image as its own provisioned size', function () {
         ->and($described['path'])->toBe('image-'.hash('sha256', $body).'.raw');
 });
 
-it('gives back the disk when an upload is cancelled', function () {
+it('gives back the disk when an upload is canceled', function () {
     $admin = admin();
     $body = fakeQcow(2048);
     $state = beginUpload($admin, $body);

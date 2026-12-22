@@ -104,7 +104,7 @@ const FieldLabel = ({
             'group/field-label peer/field-label flex w-fit gap-2 group-data-[disabled=true]/field:opacity-50',
             // A label wrapping a Field is a choice card, the same box as
             // the boxed CheckboxForm: a quiet 16% ring at rest, a firmer
-            // 42% ring on the panel grey once its control is checked.
+            // 42% ring on the panel gray once its control is checked.
             'has-[>[data-slot=field]]:rounded-control has-[>[data-slot=field]]:bg-card has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:shadow-[0_0_0_1px_rgba(0,6,46,0.16)] has-[>[data-slot=field]]:transition-[box-shadow,background-color] has-[>[data-slot=field]]:duration-150 *:data-[slot=field]:px-3 *:data-[slot=field]:py-[11px]',
             'has-[>[data-slot=field]]:has-data-checked:bg-panel has-[>[data-slot=field]]:has-data-checked:shadow-[0_0_0_1px_rgba(0,6,46,0.42)]',
             'dark:has-[>[data-slot=field]]:has-data-checked:bg-hover dark:has-[>[data-slot=field]]:shadow-[0_0_0_1px_rgba(255,255,255,0.12)] dark:has-[>[data-slot=field]]:has-data-checked:shadow-[0_0_0_1px_rgba(255,255,255,0.4)]',

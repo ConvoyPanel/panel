@@ -108,7 +108,7 @@ const PasswordCard = ({ uuid }: Props) => {
                 <form
                     // The form sits between the Card's flex column and its
                     // parts, so it has to carry the column itself — otherwise a
-                    // card stretched to a taller neighbour leaves the surplus
+                    // card stretched to a taller neighbor leaves the surplus
                     // dead below the footer instead of under the input.
                     className={'flex flex-1 flex-col'}
                     onSubmit={form.handleSubmit(submit)}

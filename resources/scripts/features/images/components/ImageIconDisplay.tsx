@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/Icons/OsLogos'
 
 /**
- * Each OS's own logo in its own colours. They ignore `currentColor`, so a
+ * Each OS's own logo in its own colors. They ignore `currentColor`, so a
  * mark reads the same in either theme and on any surface.
  */
 export const ImageIconMap: Record<ImageIcon, ElementType> = {

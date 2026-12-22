@@ -7,7 +7,7 @@ namespace App\Enums\Image;
  *
  * The distinction earns its place on exactly one question: whether "a newer
  * build exists" can be answered. A manual upload has no origin to re-check, so
- * it never goes stale; a URL and a catalogue entry both do.
+ * it never goes stale; a URL and a catalog entry both do.
  */
 enum ImageSource: string
 {
@@ -17,7 +17,7 @@ enum ImageSource: string
     /** Origins the operator hosts and gave the panel a link to. */
     case URL = 'url';
 
-    /** Imported from a catalogue, and re-checkable against it. */
+    /** Imported from a catalog, and re-checkable against it. */
     case REGISTRY = 'registry';
 
     public static function values(): array

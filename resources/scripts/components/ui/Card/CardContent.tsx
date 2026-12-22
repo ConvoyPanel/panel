@@ -82,7 +82,7 @@ const useRowCap = (enabled: boolean) => {
             card.style.setProperty('--row-filler', `${filler}px`)
 
             // A row whose content changes while the card's height is fixed
-            // does not resize the card, only its neighbours.
+            // does not resize the card, only its neighbors.
             rows.forEach(row => {
                 if (watched.has(row)) return
                 watched.add(row)
@@ -110,7 +110,7 @@ type CardContentProps = HTMLAttributes<HTMLElement> &
 
 /**
  * The white card inside a tray. `flex-1`, so a tray that is stretched to its
- * row's height hands the extra height to its card rather than leaving grey
+ * row's height hands the extra height to its card rather than leaving gray
  * under it. Several in one tray stack with the tray's 4px gap.
  */
 const CardContent = forwardRef<HTMLElement, CardContentProps>(

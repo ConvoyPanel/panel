@@ -6,7 +6,7 @@ type StatLabelProps<T extends ElementType> = {
     as?: T
 } & ComponentPropsWithoutRef<T>
 
-/** The secondary colour for a label; its size comes from the caller or `Stat`. */
+/** The secondary color for a label; its size comes from the caller or `Stat`. */
 const StatLabel = <T extends ElementType = 'div'>({
     as,
     className,
@@ -26,7 +26,7 @@ interface StatProps extends ComponentPropsWithoutRef<'div'> {
 
 /**
  * A 13px label over a figure (20/28, 500, tabular). The size tokens go in
- * through clsx because tailwind-merge files `text-hint`/`text-figure` as colours
+ * through clsx because tailwind-merge files `text-hint`/`text-figure` as colors
  * and would drop them next to `text-foreground`.
  */
 const Stat = ({

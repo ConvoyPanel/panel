@@ -18,8 +18,8 @@ interface Props {
 
 /**
  * Live state as a dot and its label (Online, Unreachable, Waiting for
- * install). A state someone has to act on is coloured; a healthy one keeps
- * the row's colour. The line that used to sit under it ("Last seen ...") is
+ * install). A state someone has to act on is colored; a healthy one keeps
+ * the row's color. The line that used to sit under it ("Last seen ...") is
  * its own column now, so the row stays one line high.
  */
 const AnchorStatusCell = ({ anchor, className }: Props) => {

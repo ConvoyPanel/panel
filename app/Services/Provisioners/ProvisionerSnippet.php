@@ -37,7 +37,7 @@ class ProvisionerSnippet
         ];
 
         foreach ($provisioners as $provisioner) {
-            $files[] = ["{$dir}/scripts/{$provisioner->uuid}", '0700', $this->normaliseLineEndings($provisioner->script)];
+            $files[] = ["{$dir}/scripts/{$provisioner->uuid}", '0700', $this->normalizeLineEndings($provisioner->script)];
         }
 
         $yaml = "#cloud-config\n";
@@ -81,7 +81,7 @@ class ProvisionerSnippet
      * A script pasted from a Windows editor would otherwise fail on its
      * shebang line with `/bin/bash^M: bad interpreter`.
      */
-    private function normaliseLineEndings(string $script): string
+    private function normalizeLineEndings(string $script): string
     {
         return str_replace(["\r\n", "\r"], "\n", $script);
     }

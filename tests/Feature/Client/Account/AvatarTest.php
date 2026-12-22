@@ -182,14 +182,14 @@ it('cuts the square the user framed rather than the middle', function () {
     expect($b)->toBeGreaterThan($r);
 });
 
-it('still centres the crop when none is given', function () {
+it('still centers the crop when none is given', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
         ->post('/api/client/account/avatar', ['avatar' => splitUpload()])
         ->assertSuccessful();
 
-    // The centred 400px square of an 800px-wide split image straddles the seam,
+    // The centered 400px square of an 800px-wide split image straddles the seam,
     // so it keeps red on its left and blue on its right. Sampled away from the
     // boundary itself, which is a pixel either way once WebP has been through
     // it.

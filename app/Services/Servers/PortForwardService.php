@@ -228,7 +228,7 @@ class PortForwardService
             ?? Address::query()->where('server_id', $server->id)->withIPv4()->orderBy('id')->first();
     }
 
-    /** Serialises port choices on a node, so two requests can't take the same one. */
+    /** Serializes port choices on a node, so two requests can't take the same one. */
     private function lockNode(Server $server): void
     {
         Node::query()->whereKey($server->node_id)->lockForUpdate()->first();

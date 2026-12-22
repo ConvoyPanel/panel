@@ -14,7 +14,7 @@ import {
 
 /*
  * One of a few mutually exclusive options, as a segmented control: a
- * segment-grey track 2px around its items, the picked item on a white slab
+ * segment-gray track 2px around its items, the picked item on a white slab
  * with a ring and a small shadow (Components and Servers boards). The slab is
  * one element that slides to the picked item, 300ms ease-out on transform
  * (Motion board, "Tab indicator"); it also takes the new item's width, since

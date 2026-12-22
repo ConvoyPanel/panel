@@ -234,7 +234,7 @@ it('offers a standalone node the Anchor transport rather than nothing', function
 
     // A node with no cluster used to have nowhere to go at all. It still has
     // no `qm migrate` destination, which is why the one candidate here is the
-    // other transport rather than the same one relabelled.
+    // other transport rather than the same one relabeled.
     expect($plan->candidates)->toHaveCount(1)
         ->and($plan->candidates[0]->transport)->toBe(MigrationTransport::Anchor)
         ->and($plan->emptyReason)->toBeNull();

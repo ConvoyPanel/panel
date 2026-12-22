@@ -11,7 +11,7 @@ export type UpdateMark = 'behind' | 'current' | null
 
 export interface UpdateSummary {
     mark: UpdateMark
-    /** Names the mark for anyone who cannot see its colour or shape. */
+    /** Names the mark for anyone who cannot see its color or shape. */
     label: string
     /** The line under the version number. Always says what to do, or why not. */
     caption: string

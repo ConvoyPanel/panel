@@ -31,7 +31,7 @@ class OsProfiles
     /**
      * Keys that name a volume to allocate rather than a setting to pass.
      *
-     * `tpm` is the catalogue's way of saying "this guest needs a TPM": Proxmox
+     * `tpm` is the catalog's way of saying "this guest needs a TPM": Proxmox
      * has no `tpm` parameter, it has a `tpmstate0` volume, and the storage half
      * of that argument is not known until build time. Forwarding it verbatim
      * fails the create call, so it is stripped here and acted on by

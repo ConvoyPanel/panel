@@ -21,7 +21,7 @@ use Spatie\LaravelData\Data;
 class FirewallRuleData extends Data
 {
     /**
-     * Modelled optional fields, as `DTO property => PVE key`.
+     * Modeled optional fields, as `DTO property => PVE key`.
      *
      * Drives both directions of the mapping and, more importantly,
      * {@see clearedKeysAgainst()}: Proxmox does not treat an empty string as

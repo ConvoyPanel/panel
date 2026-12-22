@@ -36,7 +36,7 @@ class ServerBuildService
      * @return string Task UPID
      *
      * A VM that is already gone surfaces as a RequestException the caller
-     * recognises via HandlesProxmoxErrors and treats as an already-complete
+     * recognizes via HandlesProxmoxErrors and treats as an already-complete
      * delete, so this no longer swallows that case itself.
      *
      * @throws RequestException
@@ -149,7 +149,7 @@ class ServerBuildService
      * `transferred X of Y` line per drive, rewritten as it goes -- so the
      * aggregation is unchanged; only the line that opens a new drive differs.
      * Both openers are matched because a node mid-upgrade can emit either, and
-     * an unrecognised log costs a progress bar rather than a build: completion
+     * an unrecognized log costs a progress bar rather than a build: completion
      * is decided by the guest's lock state, never by this.
      *
      * @param  string  $upid  The unique process ID for the task.

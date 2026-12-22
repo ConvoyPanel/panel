@@ -15,7 +15,7 @@ type CommandDialogProps = Omit<ComponentProps<typeof Dialog>, 'children'> & {
  * The command bar (Frost board): glass, radius 16 with a 6px inset, held near
  * the top so the list grows downwards. The search row's hairline stops 4px
  * short of each side, and rows are 40px with a 10px radius so a 24px icon
- * tile fits. The scrim is a light frost rather than the dialogs' grey: the
+ * tile fits. The scrim is a light frost rather than the dialogs' gray: the
  * bar is a quick look, not a task that takes over the page.
  */
 const CommandDialog = ({ children, ...props }: CommandDialogProps) => {

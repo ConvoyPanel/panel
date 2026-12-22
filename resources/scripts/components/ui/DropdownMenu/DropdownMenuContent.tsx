@@ -37,7 +37,7 @@ const DropdownMenuContent = forwardRef<
                     className={cn(
                         menuPopupClassName,
                         // The trigger's width is a floor, not the width. Pinning
-                        // the menu to `w-[--anchor-width]` is Select behaviour --
+                        // the menu to `w-[--anchor-width]` is Select behavior --
                         // there the popup stands in for the trigger, so matching
                         // it is the point -- and applied to a menu it wraps the
                         // items' own labels under a small button. 176px is the

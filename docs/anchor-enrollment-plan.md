@@ -432,7 +432,7 @@ folded into stage B.
 2. **`ON DELETE` flips** to `restrict`.
 3. **The FK should only ever point at an agent-mode anchor.** Today that is
    app-level (`syncNodes()` early-returns for relays). A CHECK cannot reach
-   another table, so the DB-level options are a trigger or a denormalised mode
+   another table, so the DB-level options are a trigger or a denormalized mode
    column — neither is worth it. Keep it app-level with an explicit test, and
    note the gap rather than pretending the constraint covers it.
 4. **Preflight is documented in the upgrade notes**, not just executed by the
@@ -443,7 +443,7 @@ folded into stage B.
 
 1. **Enrollment keys — DONE.** `anchor_enrollment_keys`, model + derived
    `EnrollmentKeyStatus`, admin CRUD under `/api/admin/anchors/enrollment-keys`,
-   and three audit events. Tokens still claim pre-made anchors — no behaviour
+   and three audit events. Tokens still claim pre-made anchors — no behavior
    change yet, which is what let it land green on its own (724 pest tests pass).
 
    Three decisions taken while building it, none of which the plan had settled:
@@ -451,7 +451,7 @@ folded into stage B.
    - **`auto_approve` / `default_location_id` / `default_relay_id` are not in
      the table yet.** They are instructions to an enrollment handler that does
      not exist until slice 2, and a CRUD surface that accepts settings nothing
-     honours is an API that lies. They arrive in the slice that reads them —
+     honors is an API that lies. They arrive in the slice that reads them —
      `2026_08_02_000000_add_panel_url_override_to_anchors` is the local
      precedent for adding a column with the feature that needs it.
    - **Revoke and delete are separate actions.** `POST /{key}/revoke` withdraws

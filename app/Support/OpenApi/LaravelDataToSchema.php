@@ -29,7 +29,7 @@ use Spatie\LaravelData\Optional;
  *
  * Every response in this API is a Data object, and Scramble's own support for them is a paid
  * add-on, so without this the reference would show `{}` for nearly every endpoint. Read from the
- * promoted constructor properties, which is what laravel-data serialises:
+ * promoted constructor properties, which is what laravel-data serializes:
  *
  * - `Optional` and `Lazy` members make a property optional, since they are left out unless set
  *   or loaded.

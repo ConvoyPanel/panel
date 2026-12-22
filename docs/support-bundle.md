@@ -57,7 +57,7 @@ Before anything is written to the archive, every collected file is passed throug
   or a list of strings, which is how the web container's access log writes request and response headers:
   `"X-Xsrf-Token": ["[redacted]"]`.
 
-Redaction is a safety net, not a licence: the collector still never reads anything it doesn't need.
+Redaction is a safety net, not a license: the collector still never reads anything it doesn't need.
 
 Redaction is the same whoever can open the bundle. It removes secrets, not everything that identifies the
 install: the logs still hold the panel's address, the IP addresses of people who used it (the web

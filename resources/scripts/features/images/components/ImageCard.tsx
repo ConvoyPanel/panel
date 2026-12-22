@@ -42,7 +42,7 @@ interface Props {
 }
 
 /**
- * A catalogue publishes no version, only when it built the image, so that date
+ * A catalog publishes no version, only when it built the image, so that date
  * is the label. The panel's own build count means nothing outside this panel.
  * An image imported before the date was stored has no label at all.
  */

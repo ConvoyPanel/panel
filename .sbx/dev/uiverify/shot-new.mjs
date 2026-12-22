@@ -6,13 +6,13 @@ const browser = await launch()
 const ctx = await newContext(browser, { viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })
 const page = await login(ctx, { email: 'admin@example.com', password: 'Zzz!98765' })
 
-// Catalogue sheet, open, with real CDN content.
+// Catalog sheet, open, with real CDN content.
 await page.goto(BASE + '/admin/images', { waitUntil: 'networkidle' })
 await page.waitForTimeout(900)
-await page.getByRole('button', { name: /catalog|catalogue|browse|import/i }).first().click()
+await page.getByRole('button', { name: /catalog|browse|import/i }).first().click()
 await page.waitForTimeout(3000)
-await page.screenshot({ path: OUT + '/shot-catalogue.png' })
-console.log('catalogue titles:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] h2, [role="dialog"] h3')].map(e => e.textContent.trim()).slice(0, 6))))
+await page.screenshot({ path: OUT + '/shot-catalog.png' })
+console.log('catalog titles:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] h2, [role="dialog"] h3')].map(e => e.textContent.trim()).slice(0, 6))))
 await page.keyboard.press('Escape')
 await page.waitForTimeout(600)
 

@@ -81,7 +81,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Changed
 
-- **Emails match the panel's new design.** They now use the sign-in page's layout, colours and button, in light and
+- **Emails match the panel's new design.** They now use the sign-in page's layout, colors and button, in light and
   dark. The email sent after a password change also links to the password reset page, when the account can use it.
 - **Restoring a backup brings back only its data.** Proxmox also restores the backup's CPU, memory, network and
   firewall, which left the server different from what the panel shows, and could give it an address another server has
@@ -161,11 +161,11 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   a node that was reinstalled or lost, a backup that was running never finishes, so its server, and so the node,
   couldn't be deleted until the panel marked the backup failed hours later. A deletion without a purge now goes ahead;
   one that purges the backups still waits.
-- **Root couldn't log in to a Linux server with its password.** Images from the image catalogue set `ciuser: root`,
+- **Root couldn't log in to a Linux server with its password.** Images from the image catalog set `ciuser: root`,
   but the import dropped it. Cloud-init then gave the password and SSH keys to the distro's default user (`debian`,
   `ubuntu`, ...), and `root` had no password, over SSH or the console. The import now keeps it, and an image's
   hardware profile can set `ciuser`. Images imported before this keep the old profile: delete them and import them
-  again from the image catalogue, then rebuild any server whose root login fails. Deleting an image also deletes the
+  again from the image catalog, then rebuild any server whose root login fails. Deleting an image also deletes the
   provisioners on it, so note them first and add them again. ([#297](https://github.com/ConvoyPanel/panel/issues/297))
 - **A new server could come up without its IP address.** The panel sent several changes to the VM at once and never
   read whether Proxmox took them, so one could be lost without an error. It now waits for each change, and a build
@@ -444,7 +444,7 @@ bundled relay moves to Anchor v0.1.0-alpha.4.
 ### Removed
 
 - **An image's minimum vCPUs and memory.** The create form refused a plan below them, but one vCPU on a fast CPU can
-  be enough. The image form no longer has the two fields, a catalogue import no longer copies them, and the image
+  be enough. The image form no longer has the two fields, a catalog import no longer copies them, and the image
   endpoints no longer take `minimum_cores` and `minimum_memory`. The disk is still a minimum: a server's disk can't be
   smaller than its image's.
 - **Create the virtual machine now.** The New server page and server presets no longer offer it. Turned off without
@@ -487,7 +487,7 @@ bundled relay moves to Anchor v0.1.0-alpha.4.
   within 10 minutes, the server moves to the destination anyway and is flagged with the node and VMID of the old copy
   for an admin to check. The flag clears once that node no longer has the VMID, and it doesn't hold up network changes
   or another migration.
-- **A node that joined a cluster said the connection failed "for a reason Convoy does not recognise".** Joining
+- **A node that joined a cluster said the connection failed "for a reason Convoy does not recognize".** Joining
   replaces the node's API tokens with the cluster's, so Proxmox answers every call Anchor passes on with a 401. Any
   401 from Proxmox now gives the node a status of its own, `anchor_token_rejected` ("Proxmox no longer accepts
   Anchor's API token"), with the fix: run the enrollment command on the node again.
@@ -540,7 +540,7 @@ v0.1.0-alpha.2. The bundled relay moves to Anchor v0.1.0-alpha.3.
   the copy they have under the file name, so a new checksum needs a new file name and is refused without one.
 - **Order image groups and images.** Each has a sort order; lower comes first and ties sort by name, so existing
   lists stay alphabetical. It applies to the admin lists, the create form and a customer's reinstall picker.
-- **Edit an image's minimum vCPUs and memory.** The image form shows both. They were only set by a catalogue import.
+- **Edit an image's minimum vCPUs and memory.** The image form shows both. They were only set by a catalog import.
 - **Name staff in customers' activity logs.** Settings → Accounts has Name staff. On, a customer sees which admin
   acted on their server; off, as before, they see Staff.
 - **Set up single sign-on in the panel.** Settings → Single sign-on turns Google, GitHub, GitLab and OpenID Connect
@@ -713,14 +713,14 @@ v0.1.0-alpha.2. The bundled relay moves to Anchor v0.1.0-alpha.3.
   server. Its text was 14px; it is now 16px on phones, like the other fields.
 - **A node's Network page pushed Create NAT network off the left edge of a phone screen.** The two buttons now wrap.
 - **Saving an image the server refused looked like nothing happened.** The image form had nowhere to show an error on
-  its hardware settings, so the fields greyed out, came back, and the form stayed open with no message. The error now
+  its hardware settings, so the fields grayed out, came back, and the form stayed open with no message. The error now
   shows under Hardware. A refusal on a field the form doesn't show, such as the minimum cores, shows a toast.
-- **Form fields greyed out for a moment on every save,** which looked like an error when the save was fast. Fields now
+- **Form fields grayed out for a moment on every save,** which looked like an error when the save was fast. Fields now
   keep their look and can't be changed until the save finishes, and the save button shows that it's in progress.
   Saving an image also closes its form as soon as the server answers, and shows `Image updated`.
-- **Images imported from the catalogue couldn't be saved from the admin form.** Proxmox lists numbered settings once,
+- **Images imported from the catalog couldn't be saved from the admin form.** Proxmox lists numbered settings once,
   as `serial[n]`, and the panel looked `serial0` up by its exact name, so it refused the serial console every Linux
-  image in the catalogue has. A numbered setting is now checked against its `[n]` entry, with or without a node to ask.
+  image in the catalog has. A numbered setting is now checked against its `[n]` entry, with or without a node to ask.
 - **Add setting in an image's hardware added nothing.** It now adds the setting's row, which stays until you remove
   it, and offers a numbered setting at its next free number, such as `serial1`.
 - **A new install sometimes failed to start.** The web, worker and scheduler containers filled the new `storage`
@@ -1069,7 +1069,7 @@ running throughout. Only the panel is offline.
 - **Address states.** Available, assigned or reserved. Network, broadcast and gateway are reserved automatically and
   can't be released. Administrators can reserve any other.
 - **Block map.** A block of up to 4,096 addresses shows as a grid. Click or drag cells to select addresses for bulk
-  reserve, release or delete. Every block shows its utilisation.
+  reserve, release or delete. Every block shows its utilization.
 - **VLANs** ([#150](https://github.com/ConvoyPanel/panel/issues/150)). VLAN-aware interfaces with a default tag,
   per-server overrides, and a per-node list of declared VLANs that a server's tag must come from.
 - **Bridges from the node.** Adding a network interface lists the bridges Proxmox reports on the node, with their

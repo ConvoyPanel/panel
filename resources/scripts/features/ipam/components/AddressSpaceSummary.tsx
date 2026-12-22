@@ -15,7 +15,7 @@ import { SegmentedProgressBar } from '@/components/ui/Progress'
 export interface AddressSpaceTile {
     label: string
     value: ReactNode
-    /** Marks the label with the state's key colour, tying the tile to the meter. */
+    /** Marks the label with the state's key color, tying the tile to the meter. */
     kind?: AddressStateKind
 }
 

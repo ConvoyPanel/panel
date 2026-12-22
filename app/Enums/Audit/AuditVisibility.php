@@ -12,7 +12,7 @@ use App\Settings\AuditSettings;
  */
 enum AuditVisibility: string
 {
-    /** Shown to anyone authorised to see the subject, including the owning client. */
+    /** Shown to anyone authorized to see the subject, including the owning client. */
     case CLIENT = 'client';
 
     /** Recorded, but only ever returned to admins. */

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 const REGISTRY_URL = 'https://registry.test/registry.json';
 
 /**
- * The published catalogue, optionally with edits.
+ * The published catalog, optionally with edits.
  *
  * @param  callable(array): array|null  $edit
  */
@@ -28,7 +28,7 @@ function registryFixture(?callable $edit = null): array
 }
 
 /**
- * Serve a catalogue at the configured URL, and clear whatever the last test
+ * Serve a catalog at the configured URL, and clear whatever the last test
  * left cached under it.
  *
  * @param  callable(array): array|null  $edit
@@ -47,7 +47,7 @@ function fakeRegistry(?callable $edit = null): void
     Http::fake([REGISTRY_URL => fn () => Http::response($GLOBALS['registryDocument'])]);
 }
 
-/** The same catalogue with Debian rebuilt: a later date and different bytes. */
+/** The same catalog with Debian rebuilt: a later date and different bytes. */
 function rebuiltDebian(array $raw): array
 {
     $raw['groups'][0]['templates'][0]['built_at'] = '2026-10-01T05:28:06Z';
@@ -60,7 +60,7 @@ beforeEach(function () {
     fakeRegistry();
 });
 
-it('reads the catalogue into the panel’s own terms', function () {
+it('reads the catalog into the panel’s own terms', function () {
     $catalog = app(RegistryImportService::class)->catalog();
 
     expect($catalog->groups)->toHaveCount(2);
@@ -98,7 +98,7 @@ it('keeps the captured profile but drops what Proxmox would refuse', function ()
     $windows = collect($catalog->groups)->last()->templates->toCollection()->first();
 
     // A TPM is allocated as a `tpmstate0` volume, not a `tpm` setting -- but it
-    // is kept, not dropped. The catalogue ships no `tpmstate0` disk on purpose
+    // is kept, not dropped. The catalog ships no `tpmstate0` disk on purpose
     // (a shared state volume would give every guest the same endorsement key),
     // so this key is the only record that the image needs one at all. It is
     // stripped on the way out to Proxmox instead, by OsProfiles::proxmoxKeys().
@@ -123,7 +123,7 @@ it('carries the disk settings the image was built with', function () {
         ->and($disks->last()->virtualSize)->toBe(540672);
 });
 
-it('refuses a catalogue it does not know how to read', function () {
+it('refuses a catalog it does not know how to read', function () {
     fakeRegistry(function (array $raw) {
         $raw['schema_version'] = '1';
 
@@ -154,12 +154,12 @@ it('imports a template as a group, a definition and a version', function () {
     $version = $definition->latestVersion();
 
     // The panel's own count of the builds it holds, not a claim about the
-    // publisher's release history -- the catalogue publishes no version.
+    // publisher's release history -- the catalog publishes no version.
     expect($version->version)->toBe('1')
         ->and($version->built_at->toIso8601String())->toBe('2026-08-04T16:53:31+00:00')
         ->and($version->source)->toBe(ImageSource::REGISTRY)
         ->and($version->diskSet())->toHaveCount(2)
-        // A catalogue hosts its own files, so an import is a link: no bytes
+        // A catalog hosts its own files, so an import is a link: no bytes
         // pass through the panel and the hash is already published.
         ->and($version->systemDisk()->url)->toStartWith('https://')
         ->and($version->systemDisk()->path)->toBeNull()
@@ -207,7 +207,7 @@ it('adds a rebuilt template as a newer version of the same image', function () {
         ->and($definition->latestVersion()->built_at->toIso8601String())->toBe('2026-10-01T05:28:06+00:00');
 });
 
-it('says which catalogue entries are held and which have been rebuilt', function () {
+it('says which catalog entries are held and which have been rebuilt', function () {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -263,7 +263,7 @@ it('leaves the operator’s own edits alone when a rebuild is imported', functio
         ->and($definition->is_admin_only)->toBeTrue();
 });
 
-it('404s a template the catalogue does not list', function () {
+it('404s a template the catalog does not list', function () {
     $this->actingAs(admin())
         ->postJson('/api/admin/images/registry/imports', ['templates' => ['not-a-template']])
         ->assertNotFound();

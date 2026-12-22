@@ -41,8 +41,8 @@ const pct = (part: number, total: number) =>
 /**
  * The fill for a store whose used space cannot be broken down.
  *
- * A backup-only store reads better in the backups colour than the VM-disk one --
- * it is the same quantity the modal would colour that way if it could split it.
+ * A backup-only store reads better in the backups color than the VM-disk one --
+ * it is the same quantity the modal would color that way if it could split it.
  */
 const solidColor = (storage: Storage) =>
     storage.storesBackups && !storage.storesKvm

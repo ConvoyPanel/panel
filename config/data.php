@@ -43,7 +43,7 @@ return [
 
         /*
          * When trying to set a computed property value, the package will throw an exception.
-         * You can disable this behaviour by setting this option to true, which will then just
+         * You can disable this behavior by setting this option to true, which will then just
          * ignore the value being passed into the computed property and recalculate it.
          */
         'ignore_exception_when_trying_to_set_computed_property_value' => false,
@@ -140,7 +140,7 @@ return [
     /*
      * A data object can be validated when created using a factory or when calling the from
      * method. By default, only when a request is passed the data is being validated. This
-     * behaviour can be changed to always validate or to completely disable validation.
+     * behavior can be changed to always validate or to completely disable validation.
      */
     'validation_strategy' => ValidationStrategy::OnlyRequests->value,
 
@@ -156,7 +156,7 @@ return [
 
     /*
      * When using an invalid include, exclude, only or except partial, the package will
-     * throw an exception. You can disable this behaviour by setting this option to true.
+     * throw an exception. You can disable this behavior by setting this option to true.
      */
     'ignore_invalid_partials' => false,
 
@@ -170,7 +170,7 @@ return [
 
     /*
      * When the maximum transformation depth is reached, the package will throw an exception.
-     * You can disable this behaviour by setting this option to true which will return an
+     * You can disable this behavior by setting this option to true which will return an
      * empty array.
      */
     'throw_when_max_transformation_depth_reached' => true,

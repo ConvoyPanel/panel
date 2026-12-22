@@ -34,7 +34,7 @@ it('parses the interface from the config key', function () {
         ->and(DiskData::fromRaw('ide0', 'vol')->interface)->toBe(DiskInterface::IDE0);
 });
 
-it('recognises a cdrom media type', function () {
+it('recognizes a cdrom media type', function () {
     $disk = DiskData::fromRaw('scsi0', 'local:iso/debian.iso,media=cdrom,size=650M');
 
     expect($disk->diskMediaType)->toBe(DiskMediaType::CDROM)

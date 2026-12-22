@@ -12,9 +12,9 @@ use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 
 /**
- * One entry in a published catalogue, in the panel's own terms.
+ * One entry in a published catalog, in the panel's own terms.
  *
- * The catalogue's wire format is not this model's problem past this class: a
+ * The catalog's wire format is not this model's problem past this class: a
  * template arrives as a group of disks, a captured `qm config` and a floor, and
  * leaves as the three things an import needs -- disks the panel can already
  * store, an `ostype`, and a hardware overlay. Everything the panel cannot use
@@ -23,22 +23,22 @@ use Spatie\LaravelData\DataCollection;
 class RegistryTemplateData extends Data
 {
     /**
-     * Catalogue keys that are not `qm create` parameters.
+     * Catalog keys that are not `qm create` parameters.
      *
-     * The catalogue documents its hardware block as mapping 1:1 onto `qm
+     * The catalog documents its hardware block as mapping 1:1 onto `qm
      * create` with one exception, `net_model`, which names only the NIC model
      * because the bridge and MAC belong to whoever builds the guest.
      *
      * `tpm` is a second exception but is NOT dropped here. It names a volume to
      * allocate rather than a setting to pass, so it is carried into the overlay
      * and stripped later by {@see OsProfiles::proxmoxKeys()}, the same way the
-     * catalogue's own installers treat it. Dropping it at import instead cost
+     * catalog's own installers treat it. Dropping it at import instead cost
      * every Windows image its TPM, which Server 2025 requires to boot.
      */
     private const NOT_PROXMOX_KEYS = ['net_model'];
 
     public function __construct(
-        /** The catalogue's own name for this entry, e.g. `ubuntu-24.04-amd64`. */
+        /** The catalog's own name for this entry, e.g. `ubuntu-24.04-amd64`. */
         public string $slug,
         public string $groupSlug,
         public string $groupName,
@@ -47,7 +47,7 @@ class RegistryTemplateData extends Data
         public string $ostype,
         public ?string $description,
         /**
-         * When the catalogue says this build was made.
+         * When the catalog says this build was made.
          *
          * Second-resolution and unique per build, which is why the panel no
          * longer derives a version number from it: truncating it to a date was
@@ -99,7 +99,7 @@ class RegistryTemplateData extends Data
     /**
      * The disks, hashes and sizes this entry is identified by.
      *
-     * Content rather than a version number, because the catalogue publishes no
+     * Content rather than a version number, because the catalog publishes no
      * version number: two fetches describing the same bytes are the same build,
      * and a rebuild is a different one.
      *
@@ -126,7 +126,7 @@ class RegistryTemplateData extends Data
         return new ImageDiskData(
             slot: (string) ($disk['slot'] ?? 'scsi0'),
             role: ImageDiskRole::from((string) ($disk['role'] ?? 'system')),
-            // A catalogue hosts its own files, so an import is a link and never
+            // A catalog hosts its own files, so an import is a link and never
             // an upload: the hash is already published and the bytes never
             // pass through the panel.
             url: (string) ($disk['url'] ?? ''),
@@ -146,11 +146,11 @@ class RegistryTemplateData extends Data
     /**
      * The hardware overlay an imported definition gets.
      *
-     * Kept verbatim apart from three removals, because the catalogue captures
+     * Kept verbatim apart from three removals, because the catalog captures
      * it from the machine it actually built and booted rather than writing it
      * by hand: `ostype` has its own column, the keys the panel composes at
      * build time would silently overwrite the disk being imported into, and the
-     * catalogue's own non-Proxmox keys would fail the create call. `ciuser`
+     * catalog's own non-Proxmox keys would fail the create call. `ciuser`
      * stays: it names the account the server's password and SSH keys go to.
      *
      * @param  array<string, mixed>  $hardware
@@ -179,7 +179,7 @@ class RegistryTemplateData extends Data
     }
 
     /**
-     * `32G` as the catalogue writes it, in bytes.
+     * `32G` as the catalog writes it, in bytes.
      *
      * Binary units, matching `qemu-img`: a `32G` image is 32 GiB of provisioned
      * space, and reading it as 32 * 10^9 would put the plan floor below the

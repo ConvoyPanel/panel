@@ -22,7 +22,7 @@ page.on('response', r => {
 
 await page.goto(BASE + '/admin/images', { waitUntil: 'networkidle' })
 await page.waitForTimeout(900)
-await page.getByRole('button', { name: /catalog|catalogue|browse/i }).first().click()
+await page.getByRole('button', { name: /catalog|browse/i }).first().click()
 await page.waitForTimeout(3000)
 
 // Debian 12 is small enough to be a sane first import and is a real entry.
@@ -42,8 +42,8 @@ const frames = await record(
 console.log('frames:', frames.length, 'over', frames.at(-1).ms, 'ms')
 
 await contactSheet(ctx, frames, {
-    outPath: OUT + '/import-from-catalogue.png',
-    title: 'import a cofoundry image from the catalogue',
+    outPath: OUT + '/import-from-catalog.png',
+    title: 'import a cofoundry image from the catalog',
     columns: 6,
     cellWidth: 260,
 })

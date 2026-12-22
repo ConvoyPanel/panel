@@ -48,7 +48,7 @@ const CONNECTION_ERROR_COPY: Record<ConnectionErrorType, ConnectionErrorCopy> =
         [ConnectionErrorType.TokenInvalid]: {
             title: 'Proxmox rejected Anchor’s API token',
             description:
-                'Anchor reached the Proxmox API, but Proxmox doesn’t recognise its token. Run the enrollment command from this page on the node again. It creates a new token.',
+                'Anchor reached the Proxmox API, but Proxmox doesn’t recognize its token. Run the enrollment command from this page on the node again. It creates a new token.',
         },
         [ConnectionErrorType.AnchorTokenRejected]: {
             title: 'Proxmox no longer accepts Anchor’s API token',
@@ -73,7 +73,7 @@ const CONNECTION_ERROR_COPY: Record<ConnectionErrorType, ConnectionErrorCopy> =
         [ConnectionErrorType.Other]: {
             title: 'Convoy could not connect to this host',
             description:
-                'The connection failed for a reason Convoy does not recognise. The technical details below are the raw error from the host.',
+                'The connection failed for a reason Convoy does not recognize. The technical details below are the raw error from the host.',
         },
     }
 

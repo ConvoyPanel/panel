@@ -110,7 +110,7 @@ export const ConsolePicker = ({
 
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-            {/* Grows out of Open console; from the menu it opens centred. */}
+            {/* Grows out of Open console; from the menu it opens centered. */}
             <ResponsiveDialogContent placement={'trigger'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>Open console</ResponsiveDialogTitle>

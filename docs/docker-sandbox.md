@@ -154,7 +154,7 @@ PHP'
 
 Re-create it after a `ddev` container rebuild (the container home is ephemeral). **Do not** add this
 to `.ddev/config.yaml`, a committed `.psysh.php`, or any other repo file — it is a sandbox
-work-around, and real dev machines / CI want the default forking behaviour.
+work-around, and real dev machines / CI want the default forking behavior.
 
 **Tradeoff:** with `usePcntl = false` a fatal error in a tinker command ends the REPL session (no
 forked isolation) and there is no per-eval timeout. Fine for scripted probes; mildly less forgiving
@@ -175,7 +175,7 @@ a sandbox quirk. Mitigations:
 
 - **Re-run** the command; it usually succeeds within a couple of tries.
 - Run PHPStan with `--debug` (serial) to dodge the parallel-worker crash:
-  `ddev exec ./vendor/bin/phpstan analyse --memory-limit=4G --debug`.
+  `ddev exec ./vendor/bin/phpstan analyze --memory-limit=4G --debug`.
 - Run the test suite as `ddev exec vendor/bin/pest` (or `ddev exec php artisan test`), **not**
   `ddev artisan test` — the ddev global-command wrapper segfaults booting the runner here.
 

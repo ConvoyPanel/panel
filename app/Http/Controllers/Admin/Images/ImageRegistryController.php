@@ -11,9 +11,9 @@ use Illuminate\Http\Request;
 use Spatie\LaravelData\DataCollection;
 
 /**
- * Browses a published image catalogue, and copies entries out of it.
+ * Browses a published image catalog, and copies entries out of it.
  *
- * A catalogue is read, never subscribed to. Nothing here creates a registry
+ * A catalog is read, never subscribed to. Nothing here creates a registry
  * record, and an import leaves behind an ordinary image definition the operator
  * owns -- editable, retirable, deletable -- plus the slug it came from, which
  * is what lets a later fetch say whether the entry has been rebuilt.

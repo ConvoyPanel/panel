@@ -13,7 +13,7 @@ const TabsTrigger = forwardRef<HTMLElement, Tabs.Tab.Props>(
             // The active background and shadow are not here: they belong to the
             // TabsIndicator slab TabsList parks behind the triggers, so the
             // active state slides between tabs instead of cross-fading. Only the
-            // text colour changes per trigger.
+            // text color changes per trigger.
             className={cn(
                 'rounded-tile text-hint text-muted-foreground relative inline-flex h-full flex-1 items-center justify-center gap-1.5 px-3 font-medium whitespace-nowrap transition-[color,box-shadow] duration-150 ease-out motion-reduce:transition-none',
                 'hover:text-foreground data-active:text-foreground',

@@ -8,7 +8,7 @@
  *
  * The dark previews take the built file and re-emit the rules from inside
  * `@media (prefers-color-scheme: dark)` unconditionally. An iframe inherits the
- * host's colour scheme and there is no way to force the query per-frame, so
+ * host's color scheme and there is no way to force the query per-frame, so
  * this is the only way to show both palettes on one page. The rules already
  * carry `!important` (they have to beat juice's inline styles), so they land
  * exactly as they would in a dark client.

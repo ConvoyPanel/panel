@@ -27,7 +27,7 @@ class StorageDeviceData extends Data
         public ?string $volume,
         /**
          * For an optical drive with an image in it, the image's file name --
-         * the one thing about a cdrom a user recognises. Null when empty.
+         * the one thing about a cdrom a user recognizes. Null when empty.
          */
         public ?string $mediaName,
         /**

@@ -21,7 +21,7 @@ interface MeterProps {
     figure: string
     /** Null when nothing bounds the figure, which leaves the bar out. */
     percent: number | null
-    /** The fill's colour while there is room. */
+    /** The fill's color while there is room. */
     fill: string
     isExhausted?: boolean
 }

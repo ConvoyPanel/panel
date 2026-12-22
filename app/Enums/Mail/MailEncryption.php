@@ -5,7 +5,7 @@ namespace App\Enums\Mail;
 /**
  * How the panel secures its connection to the SMTP relay.
  *
- * These are the words an operator recognises from every other mail client, which
+ * These are the words an operator recognizes from every other mail client, which
  * is why they are stored rather than Symfony's URI schemes: the value in the
  * database should mean something to the person who typed it.
  */

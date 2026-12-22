@@ -2,7 +2,7 @@ import { cn } from '@/utils'
 import { ThHTMLAttributes, forwardRef } from 'react'
 
 /**
- * A column label: 13/20 in the secondary colour, regular weight. The first
+ * A column label: 13/20 in the secondary color, regular weight. The first
  * and last labels meet the card's 16px inset; the rest are 16px apart.
  */
 const TableHead = forwardRef<

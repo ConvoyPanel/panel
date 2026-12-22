@@ -73,7 +73,7 @@ it('places an address by its address, not by its row order', function () {
         ->and($map['units'][5]['ip'])->toBe('192.0.2.5')
         ->and($map['units'][5]['state'])->toBe('reserved')
         // Everything else is a real unit with no record behind it yet — it still knows its own
-        // address, because a cell labelled only by its offset tells an operator nothing.
+        // address, because a cell labeled only by its offset tells an operator nothing.
         ->and($map['units'][0]['state'])->toBe('ungenerated')
         ->and($map['units'][0]['ip'])->toBe('192.0.2.0')
         ->and($map['units'][0]['addressId'])->toBeNull()

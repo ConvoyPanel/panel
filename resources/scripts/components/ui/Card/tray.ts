@@ -6,7 +6,7 @@
  * An icon-only button (`size='icon'` or `'icon-sm'`, which carry `p-0`) stays
  * square at 28px. It is told apart by that class rather than by its content:
  * a selector cannot see text nodes, so "only an svg inside" also matches a
- * labelled button with a trailing chevron.
+ * labeled button with a trailing chevron.
  */
 export const trayControls = [
     '[&_[data-slot=button]]:h-7',

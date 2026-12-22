@@ -99,7 +99,7 @@ class AddressController
                                         ->where(fn (Builder $reason) => $reason
                                             ->whereNull('state_reason')
                                             ->orWhere('state_reason', '!=', AddressStateReason::System)),
-                                    // An unrecognised token matches nothing. A filter that silently
+                                    // An unrecognized token matches nothing. A filter that silently
                                     // widens the result set is worse than one that returns none.
                                     default => $inner->whereRaw('1 = 0'),
                                 };

@@ -41,7 +41,7 @@ interface Props {
  * screen all ask through this.
  *
  * The name has to be typed. A server is somebody's machine and getting it
- * wrong costs their data, so it asks for more than a click. Modelled on
+ * wrong costs their data, so it asks for more than a click. Modeled on
  * RebuildConfirmDialog, which sets this bar for the same reason on the client
  * side.
  */

@@ -45,7 +45,7 @@ const usePasskeyConfirmation = () => {
         } catch (e) {
             setLoading(false)
 
-            // The server distinguishes an unrecognised passkey from one that
+            // The server distinguishes an unrecognized passkey from one that
             // belongs to another account; don't flatten that back to one string.
             throw Error(getApiErrorMessage(e, t`Invalid passkey. Try again.`))
         }

@@ -9,14 +9,14 @@ export interface AddressCapacity {
      * int and a percentage of it means nothing. Null is "unknown", never zero.
      */
     totalUnits: number | null
-    /** Sparse blocks are minted by the allocator on demand, never pre-materialised. */
+    /** Sparse blocks are minted by the allocator on demand, never pre-materialized. */
     isSparse: boolean
     /** Address rows that exist. For a dense block, its generation progress. */
     generatedCount: number
     assignedCount: number
     /** Held by an operator, and releasable. Excludes system reservations. */
     reservedCount: number
-    /** Network / broadcast / gateway. Materialised, but can never be handed out. */
+    /** Network / broadcast / gateway. Materialized, but can never be handed out. */
     systemCount: number
     availableCount: number
     /**

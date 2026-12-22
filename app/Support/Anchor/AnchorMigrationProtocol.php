@@ -12,7 +12,7 @@ use App\Jobs\Server\MigrateVmJob;
  * plane paths below are this panel's half of that contract; they follow the
  * shape the install pipeline already shipped
  * (`POST /api/v1/templates/installs`, `GET|DELETE .../{id}`) so a reader of
- * either side recognises the other. They are constants rather than literals
+ * either side recognizes the other. They are constants rather than literals
  * because a rename has to be one edit on each side, not a grep.
  */
 final class AnchorMigrationProtocol

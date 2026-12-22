@@ -6,7 +6,7 @@ import { AlertDialogOverlay, AlertDialogPortal } from '.'
 
 /**
  * The confirming dialog: solid, like every dialog, and narrower, since it holds
- * one question and its answer. Like a centred `DialogContent` it opens where it
+ * one question and its answer. Like a centered `DialogContent` it opens where it
  * rests, fading in and scaling up from 96%. Radix animates this one with
  * keyframes rather than transitions, so the scale goes in through
  * tw-animate-css's enter and exit variables; under reduced motion only the fade

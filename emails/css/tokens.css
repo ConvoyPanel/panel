@@ -6,7 +6,7 @@
  * to an email client. See scripts/build-tokens.mjs for why each derived token
  * exists and why the dark set is a parallel palette rather than an override.
  *
- * Use as `bg-card dark:bg-card-dark`. Apple Mail and Outlook mac/iOS honour
+ * Use as `bg-card dark:bg-card-dark`. Apple Mail and Outlook mac/iOS honor
  * the variant; Outlook Windows ignores it and gets the light palette; the
  * Gmail app force-inverts regardless. The light palette is the real design.
  */

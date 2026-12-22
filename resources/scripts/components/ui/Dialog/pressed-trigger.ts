@@ -28,7 +28,7 @@ const PRESSABLE = 'button, [role="button"], a'
 /*
  * A control inside one of these goes away or loses its place when the card
  * opens: a menu or listbox closes after its item is picked, and a popover or
- * dialog would sit under the card. What they open stays centred.
+ * dialog would sit under the card. What they open stays centered.
  */
 const TRANSIENT = [
     '[role="menu"]',
@@ -97,7 +97,7 @@ const isOnScreen = (element: HTMLElement) => {
 
 /**
  * The control a confirmation or dialog should grow out of, or `null` to
- * centre it.
+ * center it.
  *
  * `auto` takes the last press if it was within the last second, its control
  * is still on screen, and that control is not inside a menu, listbox,

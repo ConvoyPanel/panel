@@ -4,7 +4,7 @@ import { AddressCapacity } from '@/types/address-capacity.ts'
 export interface NearlyFullBlock {
     id: number
     addressBlockGroupId: number
-    /** The block's CIDR — what an operator recognises it by. */
+    /** The block's CIDR — what an operator recognizes it by. */
     label: string
     percent: number
 }

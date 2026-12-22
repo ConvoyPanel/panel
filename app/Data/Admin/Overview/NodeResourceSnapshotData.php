@@ -36,10 +36,10 @@ class NodeResourceSnapshotData extends Data
          * Every datastore PVE reports for this node, most-full first.
          *
          * A `DataCollection` rather than a plain array of `Data`: an array gets
-         * the `data` wrapper applied when it is serialised through the response,
+         * the `data` wrapper applied when it is serialized through the response,
          * so the JSON came out as `datastores.data[]` while the generated
          * TypeScript said `NodeDatastoreUsageData[]`. `OverviewData::$nodes`
-         * already uses this shape and serialises flat.
+         * already uses this shape and serializes flat.
          *
          * @var DataCollection<int, NodeDatastoreUsageData>
          */

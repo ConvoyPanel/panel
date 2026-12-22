@@ -12,7 +12,7 @@ const initialOf = (name?: string | null): string =>
     (name ?? '').trim().charAt(0).toUpperCase()
 
 /*
- * Four tints, picked from the name so the same person keeps the same colour on
+ * Four tints, picked from the name so the same person keeps the same color on
  * every screen. Spelled out in full so Tailwind's scanner sees each class.
  */
 const tints = [

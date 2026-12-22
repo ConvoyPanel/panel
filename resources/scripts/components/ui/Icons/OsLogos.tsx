@@ -1,7 +1,7 @@
 import { ComponentPropsWithoutRef } from 'react'
 
 /*
- * Operating system logos in their own colours, for an image's mark. Each one
+ * Operating system logos in their own colors, for an image's mark. Each one
  * fills its box, so a mark is the logo itself rather than a logo on a tile.
  *
  * From devicon 2.18.0 (MIT, https://github.com/devicons/devicon), the

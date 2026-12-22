@@ -12,7 +12,7 @@ import {
  * `TriggerConfirm` and `DialogContent placement='trigger'`.
  *
  * The box starts as an exact copy of the button's box: its rect, radius,
- * background and shadow. It grows to a solid dialog card centred on the button
+ * background and shadow. It grows to a solid dialog card centered on the button
  * with its top 14px above the button's, while the button's label fades out
  * and the content fades in. Closing runs the same path back into the button,
  * which is hidden until then so the box reads as the button itself.
@@ -30,8 +30,8 @@ const RISE = 14
 const MARGIN = 8
 
 /*
- * The colour changes over the label's fade, not the whole move: from a dark
- * button (Open console) a 340ms blend leaves the growing card a flat mid grey
+ * The color changes over the label's fade, not the whole move: from a dark
+ * button (Open console) a 340ms blend leaves the growing card a flat mid gray
  * for most of the way. Closing keeps it white while it shrinks and turns it
  * back as the label returns.
  */
@@ -106,7 +106,7 @@ const splitShadows = (value: string) =>
               .map(shadow => shadow.trim())
               .filter(Boolean)
 
-/** The same shadow with no colour, so it can fade in or out of a list. */
+/** The same shadow with no color, so it can fade in or out of a list. */
 const clearShadow = (shadow: string) =>
     shadow.replace(
         /[a-z-]+\([^)]*\)|#[\da-f]{3,8}\b|\btransparent\b|\bcurrentcolor\b/i,
@@ -124,7 +124,7 @@ const shadowsBetween = (button: string[], dialog: string[]) => ({
     end: [...button.map(clearShadow), ...dialog].join(', ') || 'none',
 })
 
-/** A computed colour without its alpha, and the alpha. */
+/** A computed color without its alpha, and the alpha. */
 const splitAlpha = (color: string) => {
     const slash = color.match(/^(.*\S)\s*\/\s*([\d.]+)(%?)\s*\)$/)
 
@@ -148,7 +148,7 @@ const splitAlpha = (color: string) => {
 }
 
 /**
- * The button's background as it shows on the page: its own colour over
+ * The button's background as it shows on the page: its own color over
  * whatever its ancestors paint, down to the first opaque one. A hovered
  * button is translucent (`bg-primary/88`, `bg-hover`), and a translucent
  * start would let the page show through the card while it grows.
@@ -191,8 +191,8 @@ const readButton = (trigger: HTMLElement) => {
 
     const rect = trigger.getBoundingClientRect()
     const style = getComputedStyle(trigger)
-    // The offset size ignores any scale, and a scale about the centre leaves
-    // the centre in place.
+    // The offset size ignores any scale, and a scale about the center leaves
+    // the center in place.
     const width = trigger.offsetWidth || rect.width
     const height = trigger.offsetHeight || rect.height
     const look = {
@@ -211,7 +211,7 @@ const readButton = (trigger: HTMLElement) => {
 }
 
 /**
- * Centred on the button and clamped to the viewport, rising 14px above it.
+ * Centered on the button and clamped to the viewport, rising 14px above it.
  * Without room below, the bottom edge sits 14px below the button's instead.
  */
 const placeCard = (
@@ -221,10 +221,10 @@ const placeCard = (
 ) => {
     const viewportWidth = document.documentElement.clientWidth
     const viewportHeight = window.innerHeight
-    const centred = button.x + button.width / 2 - width / 2
+    const centered = button.x + button.width / 2 - width / 2
     const x = Math.max(
         MARGIN,
-        Math.min(centred, viewportWidth - MARGIN - width)
+        Math.min(centered, viewportWidth - MARGIN - width)
     )
     const below = button.y - RISE
     const upward = below + height > viewportHeight - MARGIN

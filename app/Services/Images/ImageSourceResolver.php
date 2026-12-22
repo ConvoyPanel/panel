@@ -56,7 +56,7 @@ class ImageSourceResolver
      * the same disk share one file, a rebuild never collides with the build it
      * replaces, and a node can answer "do I already have this?" by name alone.
      * The `.qcow2` suffix is not decoration: PVE refuses an import file whose
-     * extension it does not recognise.
+     * extension it does not recognize.
      */
     public function fileNameFor(ImageDiskData $disk): string
     {

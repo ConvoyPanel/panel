@@ -168,7 +168,7 @@ export const webhookQueries = {
             queryFn: () => getWebhooks(params),
             placeholderData: keepPreviousData,
         }),
-    // The catalogue only changes with a release, so it is fetched once per session.
+    // The catalog only changes with a release, so it is fetched once per session.
     events: () =>
         queryOptions({
             queryKey: [...webhookQueries.all(), 'events'] as const,

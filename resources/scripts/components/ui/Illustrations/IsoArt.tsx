@@ -5,14 +5,14 @@ import { ComponentProps } from 'react'
  * Isometric line art for empty states and the node connectivity diagram,
  * ported from the Empty board's generator (`iso()` in its renderVals). A scene is built from solids: each
  * gets shaded sides (shaded from light to dark as a side turns away), a
- * white top, and a grey outline. A ghost is a dashed outline only: the thing
+ * white top, and a gray outline. A ghost is a dashed outline only: the thing
  * that is not there yet.
  *
  * `slab` is the board's rounded box. `extrude` pushes any flat outline up
  * into a solid, concave or with holes: a key, a shield, a glyph raised on a
  * tile. `line` and `path` draw marks on a face: a groove, a vent, a seam.
  *
- * Colours are CSS variables on the <svg>, so the art follows the theme. The
+ * Colors are CSS variables on the <svg>, so the art follows the theme. The
  * scenes here lie flat and belong to empty states; the upright ones in
  * StandingArt.ts are the actors of the connectivity diagram. Not decoration
  * for cards of live data: that was tried and rejected.
@@ -63,7 +63,7 @@ export interface IsoExtrudeOptions {
     /** The top's fill. White by default. */
     top?: string
     /**
-     * Only the outline you would see, dashed in the ghost colour. It hides
+     * Only the outline you would see, dashed in the ghost color. It hides
      * nothing, so draw it before the solids in front of it; with no height it
      * is an outline on the ground.
      */
@@ -99,7 +99,7 @@ export interface IsoPathOptions {
     /** The ink by default. */
     stroke?: string
     strokeWidth?: number
-    /** Dashed, in the ghost colour. */
+    /** Dashed, in the ghost color. */
     ghost?: boolean
 }
 
@@ -170,7 +170,7 @@ export const outline = (
 interface Wall {
     a: Point2
     b: Point2
-    /** The outward normal, not normalised. */
+    /** The outward normal, not normalized. */
     nx: number
     ny: number
     cut: boolean
@@ -494,7 +494,7 @@ export const buildIsoScene = (
 /*
  * The theme. Light values are the board's; dark keeps the same structure: a
  * top that reads as the card, sides that recede, an outline that is the
- * faint text colour.
+ * faint text color.
  */
 const palette = [
     '[--iso-ink:#868e96] [--iso-ghost:#a9afb6] [--iso-top:#ffffff]',
@@ -570,7 +570,7 @@ export const at = (pts: Point2[], z: number) =>
     pts.map(([x, y]): Point3 => [x, y, z])
 
 /**
- * Lays a flat drawing on the ground centred on (cx, cy) along the ground's own
+ * Lays a flat drawing on the ground centered on (cx, cy) along the ground's own
  * axes, as print on a tile's top reads: u runs up and to the right across the
  * screen, v up and to the left. For marks that belong to the surface, such as
  * text, rather than ones that face the viewer.
@@ -579,7 +579,7 @@ const lying = (cx: number, cy: number, pts: Point2[]) =>
     pts.map(([u, v]): Point2 => [cx - v, cy - u])
 
 /**
- * Lays a flat drawing on the ground centred on (cx, cy), its u running right
+ * Lays a flat drawing on the ground centered on (cx, cy), its u running right
  * across the screen and v up it (away from the viewer): for glyphs and other
  * shapes that should face the viewer square on.
  */
@@ -673,8 +673,8 @@ const front = (pts: Point2[]) => {
 }
 
 /** A status light: a dot on a face. */
-const light = (line: IsoLine, p: Point3, colour = 'var(--success)') =>
-    line(p, [p[0] + 0.01, p[1], p[2]], colour, 3.2)
+const light = (line: IsoLine, p: Point3, color = 'var(--success)') =>
+    line(p, [p[0] + 0.01, p[1], p[2]], color, 3.2)
 
 /**
  * A round of radius `r` about (cx, cy) with a stem `hw` either side of
@@ -990,7 +990,7 @@ const logScene = buildIsoScene(K, ({ extrude, path }) => {
 const migrateScene = buildIsoScene(K, ({ slab, extrude }) => {
     slab(20, -46, 0, 42, 42, 8, 11, true)
     slab(0, 0, 0, 42, 42, 8, 11)
-    // Pointing from this tile's centre to the other's, across the screen.
+    // Pointing from this tile's center to the other's, across the screen.
     const turn = Math.atan2(26, 66)
     const [c, s] = [Math.cos(turn), Math.sin(turn)]
     extrude(

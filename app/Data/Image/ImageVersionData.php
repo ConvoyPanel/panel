@@ -26,7 +26,7 @@ class ImageVersionData extends Data
         public bool $isActive,
         /**
          * When the publisher built this, for an image that came from a
-         * catalogue. The build number beside it is the panel's own count, so
+         * catalog. The build number beside it is the panel's own count, so
          * this is the only date that means anything to the operator.
          */
         public ?string $builtAt,

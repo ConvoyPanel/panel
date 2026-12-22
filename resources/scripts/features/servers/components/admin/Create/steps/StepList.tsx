@@ -5,8 +5,8 @@ type State = 'current' | 'done' | 'upcoming'
 
 /**
  * A step's marker, always filled (NewServerSteps board): the current step is
- * an ink circle with its number in white, a done one a soft grey circle with
- * a check, an upcoming one grey with a faint number.
+ * an ink circle with its number in white, a done one a soft gray circle with
+ * a check, an upcoming one gray with a faint number.
  */
 const Marker = ({ state, number }: { state: State; number: number }) => (
     <span

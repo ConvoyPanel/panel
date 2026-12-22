@@ -5,8 +5,8 @@ export interface SwitchProps extends SwitchPrimitive.Root.Props {}
 
 /**
  * 32 by 20, a 16px thumb 2px in from either end (Components board). The
- * colours are the `--control-*` tokens: ink when on and a light grey when off
- * in light mode; in dark mode blue when on with a white thumb, and a grey
+ * colors are the `--control-*` tokens: ink when on and a light gray when off
+ * in light mode; in dark mode blue when on with a white thumb, and a gray
  * track with a dimmed thumb when off, so the two states never look like
  * mirror images of each other.
  *

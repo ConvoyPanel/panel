@@ -207,7 +207,7 @@ it('passes on the settings the image itself was built with', function () {
 });
 
 /**
- * The catalogue says a Windows guest needs a TPM by carrying `tpm: v2.0` in its
+ * The catalog says a Windows guest needs a TPM by carrying `tpm: v2.0` in its
  * hardware and shipping no `tpmstate0` disk, because the state volume has to be
  * unique per guest: the image is generalized, and a shared state file would give
  * every VM built from it the same endorsement key.

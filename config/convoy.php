@@ -61,12 +61,12 @@ return [
     ],
 
     /*
-    | The image catalogue the admin area can import from.
+    | The image catalog the admin area can import from.
     |
-    | A registry is a catalogue, not a concept: the panel reads this URL, shows
+    | A registry is a catalog, not a concept: the panel reads this URL, shows
     | what it lists, and copies an entry into an image definition on request.
     | Nothing is subscribed to and nothing syncs on a schedule. Point it at your
-    | own published registry.json to replace the default catalogue.
+    | own published registry.json to replace the default catalog.
     */
     'registry' => [
         'url' => env('IMAGE_REGISTRY_URL', 'https://cofoundry.cdn.convoypanel.com/registry.json'),

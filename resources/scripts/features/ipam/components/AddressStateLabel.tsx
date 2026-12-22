@@ -37,7 +37,7 @@ const TONES: Record<AddressStateKind, { pip: string; label: string }> = {
     /* Two servers claim it and the panel refuses to pick. Danger, because unlike every other state
        here this one is a problem and needs a person. */
     conflict: { pip: 'bg-danger', label: 'Conflict' },
-    /* Neutral on purpose: network, broadcast and gateway are not anybody's decision, and colouring
+    /* Neutral on purpose: network, broadcast and gateway are not anybody's decision, and coloring
        them like a hold invites a click that always fails. */
     system: { pip: 'bg-address-system', label: 'System' },
     /* An outline rather than a fill, because free is the absence of a claim. */
@@ -56,8 +56,8 @@ interface Props {
 
 /**
  * An address's state as a 7px mark and its word, the way `StatusDot` shows a
- * server's power. The mark is the map cell's shape and colour, so the list,
- * the meter and the map read as one key. The word keeps the row's colour,
+ * server's power. The mark is the map cell's shape and color, so the list,
+ * the meter and the map read as one key. The word keeps the row's color,
  * except Conflict, which someone has to act on.
  */
 export const AddressStatePip = ({ kind }: { kind: AddressStateKind }) => (

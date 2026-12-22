@@ -59,8 +59,8 @@ it('rejects a list where a single value belongs', function () {
     expect(hardwareErrors(['machine' => ['q35', 'pc']])[0])->toContain('single value');
 });
 
-it('accepts the profile a catalogue image arrives with, with no node to ask', function () {
-    // Every Linux image in the catalogue has a serial console, and the image
+it('accepts the profile a catalog image arrives with, with no node to ask', function () {
+    // Every Linux image in the catalog has a serial console, and the image
     // form checks against the bundled copy, so this is what an admin saves.
     expect(hardwareErrors([
         'agent' => 1,

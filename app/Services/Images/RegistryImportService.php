@@ -18,13 +18,13 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Copies a catalogue entry into an image definition.
+ * Copies a catalog entry into an image definition.
  *
  * Importing is a copy, not a link: what the panel keeps afterwards is an
  * ordinary definition and version an operator can edit, retire and delete, plus
  * the slug it came from. The slug is the whole of the relationship, and it buys
- * two things -- a second import recognises what it already made, and the
- * catalogue can be re-read to see whether an entry has been rebuilt since.
+ * two things -- a second import recognizes what it already made, and the
+ * catalog can be re-read to see whether an entry has been rebuilt since.
  *
  * A rebuild is a new version, never a second definition. The hardware profile
  * and the bytes have different lifecycles, which is the same reason the two
@@ -36,7 +36,7 @@ class RegistryImportService
     public function __construct(private RegistryClient $client) {}
 
     /**
-     * The catalogue, with what the panel already holds marked on each entry.
+     * The catalog, with what the panel already holds marked on each entry.
      *
      * Computed per fetch by comparing published disk hashes against imported
      * versions, so no import state is stored and none can go stale.
@@ -80,7 +80,7 @@ class RegistryImportService
     /**
      * Idempotent by content: the same build imported twice adds nothing.
      *
-     * Identity is the set of disk hashes, not a version number: the catalogue
+     * Identity is the set of disk hashes, not a version number: the catalog
      * publishes no version, and the build number below is assigned by the panel
      * on the way in. Hashes make "the panel already has this build" a fact about
      * the bytes rather than about a label.
@@ -94,7 +94,7 @@ class RegistryImportService
 
             if ($existing) {
                 // Rows imported before the build time was stored have none. The
-                // catalogue is in hand, so repair it rather than leaving a hole
+                // catalog is in hand, so repair it rather than leaving a hole
                 // no later import would fill: an unchanged build is matched by
                 // content and never creates a row to carry it.
                 if (blank($existing->built_at) && filled($template->builtAt)) {
@@ -151,7 +151,7 @@ class RegistryImportService
             ->first(fn (RegistryTemplateData $template) => $template->slug === $slug);
 
         return $template ?? throw new NotFoundHttpException(
-            "The catalogue has no template called `{$slug}`.",
+            "The catalog has no template called `{$slug}`.",
         );
     }
 
@@ -222,7 +222,7 @@ class RegistryImportService
         $definition = ImageDefinition::with('versions')->firstWhere('registry_slug', $template->slug);
 
         if ($definition) {
-            // The catalogue is authoritative for what it publishes -- the
+            // The catalog is authoritative for what it publishes -- the
             // profile was captured from the machine that was actually built.
             // It is not authoritative for what the operator decided: the name
             // they gave it, its description, and whether tenants may see it
@@ -272,7 +272,7 @@ class RegistryImportService
     /**
      * Which build of this image the panel is taking: 1, then 2, then 3.
      *
-     * The catalogue numbers nothing, so this is the panel's own count of what it
+     * The catalog numbers nothing, so this is the panel's own count of what it
      * holds, not a claim about the publisher's release history.
      *
      * Taken from the highest build currently held, which means deleting the

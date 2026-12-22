@@ -48,7 +48,7 @@ use Illuminate\Support\Str;
  * Re-homing also re-points `network_interface_id`, because bridges are
  * per-node rows and PVE's own model is that same-named bridges on different
  * nodes are the same network -- resolution by name is not an approximation
- * of PVE's behaviour, it *is* PVE's behaviour. A guest recovered onto a node
+ * of PVE's behavior, it *is* PVE's behavior. A guest recovered onto a node
  * with no same-named bridge could not have been started by PVE either; that
  * case clears the link and flags rather than guessing.
  *

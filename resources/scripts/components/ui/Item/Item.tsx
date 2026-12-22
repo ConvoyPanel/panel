@@ -8,7 +8,7 @@ import { Separator } from '@/components/ui/Separator'
 /**
  * Item: a compact row primitive (ported from shadcn `item`). In a card's list
  * use the default variant inside `CardContent variant='rows'`, which draws the
- * hairlines between rows. `muted` is a panel-grey box of its own, for a row
+ * hairlines between rows. `muted` is a panel-gray box of its own, for a row
  * that stands alone on the page rather than in a card.
  */
 

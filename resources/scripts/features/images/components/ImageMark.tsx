@@ -31,7 +31,7 @@ interface Props {
 }
 
 /**
- * An image's mark. With an OS logo, the mark is the logo, in its own colours,
+ * An image's mark. With an OS logo, the mark is the logo, in its own colors,
  * filling the whole box. Without one, a neutral tile carries the image's
  * initial, or a plain glyph when the image is not known.
  */

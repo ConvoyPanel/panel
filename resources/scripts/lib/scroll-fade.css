@@ -24,7 +24,7 @@
  * whose class never appears in the content globs, so they cost zero bytes and
  * keep this a clean copy.
  *
- * Behaviour: the fade tracks scroll position via CSS scroll-driven animations
+ * Behavior: the fade tracks scroll position via CSS scroll-driven animations
  * (Chromium 115+, Safari 26+). Firefox has not shipped them, and falls back to
  * the `@supports not` branch — a static both-edge mask, i.e. exactly the effect
  * this replaced.

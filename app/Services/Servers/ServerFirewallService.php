@@ -145,7 +145,7 @@ class ServerFirewallService
      * actually wants.
      *
      * `moveto` names the slot to insert *before* in the list as it stands
-     * right now, so a rule travelling downwards has to account for its own
+     * right now, so a rule traveling downwards has to account for its own
      * removal shifting everything above it up by one. Verified live: moving
      * index 0 to `moveto: 2` in a three-rule set leaves the rule at index 1.
      */

@@ -15,7 +15,7 @@ final class ProvisionerFieldRules
 {
     /**
      * At most this many characters per value. A field is a domain, a
-     * username, a licence key -- not a file.
+     * username, a license key -- not a file.
      */
     public const MAX_LENGTH = 1000;
 

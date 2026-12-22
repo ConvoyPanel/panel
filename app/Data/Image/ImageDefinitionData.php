@@ -19,7 +19,7 @@ class ImageDefinitionData extends Data
         public string $uuid,
         public string $imageGroupUuid,
         public string $name,
-        /** The catalogue entry this was imported from, if it was. */
+        /** The catalog entry this was imported from, if it was. */
         public ?string $registrySlug,
         public ?string $description,
         public bool $isAdminOnly,

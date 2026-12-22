@@ -51,7 +51,7 @@ use Illuminate\Support\Str;
  * of docs/migration-anchor-contract.md is that the source guest outlives the
  * destination's verification, and "the destroy happened" is not the property
  * that matters -- "the destroy happened after the verify" is. So the suite
- * reads `Http::recorded()` back as a labelled sequence and asserts on that.
+ * reads `Http::recorded()` back as a labeled sequence and asserts on that.
  */
 beforeEach(function () {
     // The suite fakes the queue globally, which would make every chain in this
@@ -622,13 +622,13 @@ dataset('anchor failures', [
         ['https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => fn () => Http::response(['data' => ['scsi0' => 'local-lvm:vm-900-disk-0,size=8G']], 200)],
         'wrong size',
     ],
-    'the export is cancelled mid-transfer' => [
+    'the export is canceled mid-transfer' => [
         ['*/api/v1/templates/jobs/*' => fn () => Http::response(anchorJob('job-export', 'cancelled'), 200)],
-        'cancelled',
+        'canceled',
     ],
-    'the install is cancelled mid-transfer' => [
+    'the install is canceled mid-transfer' => [
         ['*/api/v1/templates/installs/*' => fn () => Http::response(anchorJob('job-install', 'cancelled'), 200)],
-        'cancelled',
+        'canceled',
     ],
 ]);
 

@@ -35,10 +35,10 @@ const strongText: Record<StatusTone, string> = {
 interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
     tone: StatusTone
     /**
-     * Colour the label with the state, at 500: beside a resource's name
+     * Color the label with the state, at 500: beside a resource's name
      * ("Running" under the server's name), or for a state that needs someone
      * (Unreachable in a table). A healthy state in a table row keeps the
-     * row's colour.
+     * row's color.
      */
     strong?: boolean
 }
@@ -48,7 +48,7 @@ interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
  * Unknown). No ring or halo around the dot. Conditions (Installing,
  * Suspended, Failed) are a `Badge` instead.
  *
- * The label is the text, not a tooltip: colour alone does not separate
+ * The label is the text, not a tooltip: color alone does not separate
  * stopped from unknown for everyone.
  */
 const StatusDot = ({

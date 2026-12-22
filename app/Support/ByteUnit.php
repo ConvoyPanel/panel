@@ -57,7 +57,7 @@ enum ByteUnit: string
 
     /**
      * Resolve an IEC unit name ("B", "KiB", "MiB", "GiB", "TiB") to its unit,
-     * or null when unrecognised. Proxmox task logs report progress this way.
+     * or null when unrecognized. Proxmox task logs report progress this way.
      */
     public static function fromIec(string $unit): ?self
     {

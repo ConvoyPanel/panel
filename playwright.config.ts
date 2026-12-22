@@ -57,7 +57,7 @@ export default defineConfig({
             args: [`--host-resolver-rules=${hostResolverRules}`],
         },
     },
-    // The image catalogue fixture, read by the panel through IMAGE_REGISTRY_URL.
+    // The image catalog fixture, read by the panel through IMAGE_REGISTRY_URL.
     webServer: {
         command: 'node tests/e2e/support/registry-server.mjs',
         port: REGISTRY_PORT,

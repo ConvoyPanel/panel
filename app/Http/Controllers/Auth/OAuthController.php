@@ -52,7 +52,7 @@ class OAuthController
 
     /**
      * Kick off the provider handshake. Signed out, it remembers where the SPA wanted to land so
-     * the callback can honour it after a successful login. Signed in, it starts a link, which
+     * the callback can honor it after a successful login. Signed in, it starts a link, which
      * needs a confirmed identity.
      */
     public function redirect(Request $request, string $provider): SymfonyRedirectResponse

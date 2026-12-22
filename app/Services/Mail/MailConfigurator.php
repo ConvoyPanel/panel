@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Mail;
  *
  * Everything that sends mail keeps calling `Mail::` and `$user->notify()`
  * untouched; this class only rewrites `config('mail.*')` early enough that the
- * mail manager has not resolved a transport yet. Centralising it matters
+ * mail manager has not resolved a transport yet. Centralizing it matters
  * because the settings screen has to be able to build the *same* transport from
  * an unsaved form to test it, and a second, subtly different mapping between
  * "what we test" and "what we send with" would make the test button a liar.

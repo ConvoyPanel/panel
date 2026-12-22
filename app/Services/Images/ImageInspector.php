@@ -61,7 +61,7 @@ class ImageInspector
     /**
      * The same read, over HTTP, for an image the operator hosts themselves.
      *
-     * One ranged request for the first 32 bytes: an origin that honours it
+     * One ranged request for the first 32 bytes: an origin that honors it
      * costs nothing, and one that does not simply leaves the size unknown for
      * the admin to supply. Downloading gigabytes to read a header would not be
      * a reasonable trade either way.

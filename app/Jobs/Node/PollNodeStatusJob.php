@@ -11,7 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * One job per node so an unreachable host's timeout never serialises behind a
+ * One job per node so an unreachable host's timeout never serializes behind a
  * healthy one.
  *
  * `tries = 1`: a failed check is the answer, not an error to retry. Retrying

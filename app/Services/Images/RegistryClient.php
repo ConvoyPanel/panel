@@ -13,9 +13,9 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
- * Reads a published image catalogue.
+ * Reads a published image catalog.
  *
- * A catalogue is a JSON document at a URL, and that is the whole of the
+ * A catalog is a JSON document at a URL, and that is the whole of the
  * relationship: the panel fetches it when an admin opens the browser, keeps the
  * decoded result for a few minutes so paging around costs one request, and
  * stores nothing. There is no registry entity, no subscription and no sync job,
@@ -35,8 +35,8 @@ class RegistryClient
     }
 
     /**
-     * @throws ServiceUnavailableHttpException when the catalogue cannot be read
-     * @throws UnprocessableEntityHttpException when it is not a catalogue this panel understands
+     * @throws ServiceUnavailableHttpException when the catalog cannot be read
+     * @throws UnprocessableEntityHttpException when it is not a catalog this panel understands
      */
     public function catalog(bool $refresh = false): RegistryCatalogData
     {
@@ -62,14 +62,14 @@ class RegistryClient
             $response = Http::timeout(self::TIMEOUT_SECONDS)->get($this->url());
         } catch (ConnectionException $exception) {
             throw new ServiceUnavailableHttpException(
-                message: 'Could not reach the image catalogue at '.$this->url().'.',
+                message: 'Could not reach the image catalog at '.$this->url().'.',
                 previous: $exception,
             );
         }
 
         if (! $response->successful()) {
             throw new ServiceUnavailableHttpException(
-                message: 'The image catalogue at '.$this->url().' answered '.$response->status().'.',
+                message: 'The image catalog at '.$this->url().' answered '.$response->status().'.',
             );
         }
 
@@ -77,7 +77,7 @@ class RegistryClient
 
         if (! is_array($decoded)) {
             throw new UnprocessableEntityHttpException(
-                'The image catalogue at '.$this->url().' is not JSON.',
+                'The image catalog at '.$this->url().' is not JSON.',
             );
         }
 
@@ -91,10 +91,10 @@ class RegistryClient
     {
         // Version-checked rather than parsed optimistically: schema 1 published
         // vzdump archives, which have no disks to import and would decode into
-        // a catalogue of empty entries instead of an error anyone can act on.
+        // a catalog of empty entries instead of an error anyone can act on.
         if ((string) ($raw['schema_version'] ?? '') !== self::SCHEMA_VERSION) {
             throw new UnprocessableEntityHttpException(sprintf(
-                'The catalogue at %s is schema %s. This panel reads schema %s.',
+                'The catalog at %s is schema %s. This panel reads schema %s.',
                 $this->url(),
                 $raw['schema_version'] ?? 'unknown',
                 self::SCHEMA_VERSION,
@@ -121,7 +121,7 @@ class RegistryClient
 
         return new RegistryCatalogData(
             url: $this->url(),
-            name: (string) ($raw['name'] ?? 'Image catalogue'),
+            name: (string) ($raw['name'] ?? 'Image catalog'),
             description: $raw['description'] ?? null,
             generatedAt: $raw['generated_at'] ?? null,
             groups: $groups,

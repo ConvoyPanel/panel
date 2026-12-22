@@ -26,7 +26,7 @@ enum AnchorJobStatus: string
     case Cancelled = 'cancelled';
 
     /**
-     * A status this panel does not recognise means the agent is newer than we
+     * A status this panel does not recognize means the agent is newer than we
      * are, not that the job is over. Reading it as "still working" keeps the
      * poller polling until the job reaches a terminal state we do know, or
      * until the step's own deadline expires; both of those are recoverable.

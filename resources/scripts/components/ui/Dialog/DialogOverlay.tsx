@@ -2,7 +2,7 @@ import { cn } from '@/utils'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 
 /**
- * The scrim behind a dialog or a sheet: a light grey wash, no blur (the
+ * The scrim behind a dialog or a sheet: a light gray wash, no blur (the
  * NewServerQuick board), so the page stays readable behind a short form. It
  * fades on the dialog's own timing.
  */

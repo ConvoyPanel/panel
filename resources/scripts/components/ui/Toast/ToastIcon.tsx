@@ -9,9 +9,9 @@ import { ReactNode } from 'react'
 import Spinner from '@/components/ui/Spinner.tsx'
 
 /*
- * The status mark (Frost board): an 18px dot in the status colour with a white
- * glyph, the only colour on the card. Keyed off the `type` passed to
- * `toast.add()`. An unrecognised (or absent) type renders nothing, which is
+ * The status mark (Frost board): an 18px dot in the status color with a white
+ * glyph, the only color on the card. Keyed off the `type` passed to
+ * `toast.add()`. An unrecognized (or absent) type renders nothing, which is
  * how a plain untyped toast stays icon-less.
  */
 const glyph = 'size-2.5 text-white'

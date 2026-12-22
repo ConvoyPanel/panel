@@ -13,7 +13,7 @@ class NearlyFullBlockData extends Data
     public function __construct(
         public int $id,
         public int $addressBlockGroupId,
-        /** The block's CIDR — what an operator recognises it by. */
+        /** The block's CIDR — what an operator recognizes it by. */
         public string $label,
         public float $percent,
     ) {}

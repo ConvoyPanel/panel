@@ -38,7 +38,7 @@ const AnchorProtocol = ({
     anchor: ProtocolLike
     /**
      * Roster mode: show the badge when something is wrong and nothing at all
-     * when it isn't. A green tick on every healthy row would be colour spent on
+     * when it isn't. A green tick on every healthy row would be color spent on
      * the answer "as expected", which is the opposite of what the list is for.
      */
     quiet?: boolean

@@ -21,7 +21,7 @@ const config = {
             },
         },
         extend: {
-            // Every colour is a CSS variable from resources/scripts/app.css, so `.dark`
+            // Every color is a CSS variable from resources/scripts/app.css, so `.dark`
             // restates the value once and every class follows. Opacity modifiers
             // (`bg-primary/10`) are mixed with color-mix() and work on all of them.
             colors: {
@@ -82,7 +82,7 @@ const config = {
                     'thumb-on': 'var(--control-thumb-on)',
                 },
 
-                // Status. The base colour is for dots and fills, `-text` for
+                // Status. The base color is for dots and fills, `-text` for
                 // words on a light surface, `-tint` for the pill behind them.
                 'success': {
                     DEFAULT: 'var(--success)',
@@ -139,7 +139,7 @@ const config = {
                     network: 'var(--chart-network)',
                 },
                 // The address-state set from app.css. Mapped (unlike --storage-*, which is only
-                // ever a segment colour) because these also paint the state pip on every IPAM
+                // ever a segment color) because these also paint the state pip on every IPAM
                 // table row, where a Tailwind class is what the call site wants.
                 'address': {
                     assigned: 'var(--address-assigned)',

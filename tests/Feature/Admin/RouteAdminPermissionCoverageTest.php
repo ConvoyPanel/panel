@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 /**
  * Every admin route has to resolve to a permission in the catalog.
  *
- * {@see AdminPermissions::requiredFor()} answers `null` for a path it does not recognise, which
+ * {@see AdminPermissions::requiredFor()} answers `null` for a path it does not recognize, which
  * only a superadmin satisfies. That is the right default -- a new route is closed rather than
  * open -- but it is also silent, so a group added without being classified would quietly be
  * unreachable for every narrower role. This is what makes that a failing build instead.
@@ -50,7 +50,7 @@ it('carves out the two permissions that are not their resource', function () {
 
     expect($required('POST', 'servers/12/power'))->toBe('servers.power')
         ->and($required('POST', 'users/12/generate-sso-token'))->toBe('users.impersonate')
-        // The neighbouring routes are unaffected.
+        // The neighboring routes are unaffected.
         ->and($required('POST', 'servers/12/settings/suspend'))->toBe('servers.manage')
         ->and($required('POST', 'users/12/invite'))->toBe('users.manage');
 });

@@ -19,14 +19,14 @@ import type { ConfirmDialogButtonProps } from './ConfirmDialog.types.ts'
  * A quick yes or no that grows out of the button that asked (the Motion
  * board's "Dialog from its trigger"). The morph itself is
  * `Dialog/trigger-morph.ts`, shared with `DialogContent placement='trigger'`:
- * the button grows into a 256px dialog card centred on it and 14px above it,
+ * the button grows into a 256px dialog card centered on it and 14px above it,
  * and closing runs the same path back into the button.
  *
  * There is no Cancel: the scrim, Escape and scrolling the button away all
  * answer "no". Focus goes to the card rather than the button inside it, so
  * Enter can't confirm by accident; Tab reaches the button.
  *
- * `useConfirmationStore().confirm()` picks this or the centred `ConfirmDialog`
+ * `useConfirmationStore().confirm()` picks this or the centered `ConfirmDialog`
  * (see `ConfirmOptions.placement`).
  */
 
@@ -37,7 +37,7 @@ export interface TriggerConfirmProps {
     trigger: HTMLElement
     open: boolean
     title: ReactNode
-    /** One short line. Anything longer belongs in the centred dialog. */
+    /** One short line. Anything longer belongs in the centered dialog. */
     description?: ReactNode
     confirmText?: string
     /** `variant: 'destructive'` turns the confirming label red. */

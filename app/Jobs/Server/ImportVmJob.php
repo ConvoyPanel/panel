@@ -69,7 +69,7 @@ class ImportVmJob implements ShouldQueue
 
     /**
      * Resolved out of the container rather than injected, so the job stays
-     * serialisable: only the step is queued.
+     * serializable: only the step is queued.
      */
     private ImageResidencyService $residency;
 

@@ -218,7 +218,7 @@ const RuleFormDialog = ({
                         {/* Capped at every width, not just `max-sm:`.
                             DialogContent is `fixed -translate-y-1/2`, so an
                             uncapped body grew the popup past the viewport and
-                            centred it off-screen -- title above the top edge,
+                            centered it off-screen -- title above the top edge,
                             submit button below the bottom one. */}
                         <ResponsiveDialogBody>
                             {/* The scroll lives on this wrapper, not on the

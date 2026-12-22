@@ -51,7 +51,7 @@ class ISOUploadController
             'sha256' => $sha256,
             'size' => $disk->size($path),
             // What it will be called on a node, defaulted from what the
-            // operator uploaded so the name in Proxmox stays recognisable.
+            // operator uploaded so the name in Proxmox stays recognizable.
             'file_name' => Str::of($upload->getClientOriginalName())->basename()->toString(),
         ];
     }

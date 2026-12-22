@@ -47,7 +47,7 @@ not `Command`; the variants below were added to it.
 pub enum TemplateAction {
     Install(Box<InstallSpec>),
     Export(Box<ExportSpec>),          // new
-    Fetch { artifact: String },       // new -- authorises ONE download
+    Fetch { artifact: String },       // new -- authorizes ONE download
     Discard { artifact: String },     // new
     Status { job: String },
     Cancel { job: String },
@@ -83,7 +83,7 @@ The source Anchor serves `GET /artifacts/{artifact}` — at the root, not under
 `/api/v1`. Export job status and cancellation are at
 `/api/v1/templates/jobs/{id}`, which is a different route from the installs path.
 
-Authorisation reuses `TemplateClaims` with the new `Fetch { artifact }` action
+Authorization reuses `TemplateClaims` with the new `Fetch { artifact }` action
 rather than a third claims type. A token names one artifact and one action: a
 `discard` token presented for a download is a 401.
 
@@ -108,7 +108,7 @@ exist and be configured. This ordering is the whole robustness story:
 
 1. Panel computes the address disposition (existing `ServerMigrationService`
    logic, unchanged) and refuses or warns before anything is touched.
-2. Panel reserves the destination binding. Existing behaviour.
+2. Panel reserves the destination binding. Existing behavior.
 3. Shut the source guest down (`qm shutdown --forceStop 1 --timeout 120`, so
    Proxmox kills it only if it hasn't stopped by then). Downtime starts.
 4. `Export` on the source. Artifact hashed.

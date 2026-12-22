@@ -32,7 +32,7 @@ type DialogStackStyle = CSSProperties & {
 }
 
 /*
- * A centred dialog opens where it rests: it fades in and scales up from 96%.
+ * A centered dialog opens where it rests: it fades in and scales up from 96%.
  * Opening takes 340ms on the shell's easing and closing is faster, with the
  * fade shorter than the scale so the popup is solid well before it settles.
  * `top` is in the list for the nested-dialog stack (app.css, `.dialog-popup`).
@@ -52,10 +52,10 @@ const motion = [
 
 const placements = {
     /*
-     * Centred. `dialog-popup` (app.css) owns `top` and `scale` so a nested
+     * Centered. `dialog-popup` (app.css) owns `top` and `scale` so a nested
      * dialog can push its parent back; nothing here may set either at rest.
      *
-     * The popup is centred by `-translate-y-1/2`, so without a height bound a
+     * The popup is centered by `-translate-y-1/2`, so without a height bound a
      * tall form does not push the page down: it grows past both edges of the
      * viewport at once and its title and submit button end up off-screen
      * (measured on the firewall rule dialog: 1074px of popup in a 900px
@@ -66,7 +66,7 @@ const placements = {
         'dialog-popup left-1/2 max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2',
     ],
     // Anchored near the top, for the command bar: its list grows downwards
-    // as results arrive instead of the whole popup re-centring.
+    // as results arrive instead of the whole popup re-centering.
     top: ['top-[12vh] left-1/2 max-h-[76dvh] -translate-x-1/2'],
 }
 
@@ -83,7 +83,7 @@ const footerHidesCornerClose =
 
 /*
  * A dialog grown from its trigger is a short chooser rather than a form, so
- * it takes one width narrower than the centred 520px: the card stays close to
+ * it takes one width narrower than the centered 520px: the card stays close to
  * the button it came from.
  */
 const TRIGGER_WIDTH = 400
@@ -106,9 +106,9 @@ const surfaces = {
 
 interface DialogContentProps extends DialogPopupProps {
     /**
-     * `center` for dialogs; `top` keeps a growing list from re-centring.
+     * `center` for dialogs; `top` keeps a growing list from re-centering.
      * `trigger` grows a short chooser out of the button pressed to open it,
-     * and opens centred when there is none on screen (a menu entry, a
+     * and opens centered when there is none on screen (a menu entry, a
      * shortcut). Only the solid surface grows.
      */
     placement?: keyof typeof placements | 'trigger'
@@ -207,7 +207,7 @@ const DialogContent = ({
                     <DialogPrimitive.Close
                         data-slot={'dialog-corner-close'}
                         className={
-                            // Centred on the title's 24px line.
+                            // Centered on the title's 24px line.
                             'text-faint hover:bg-hover hover:text-foreground focus-visible:shadow-focus rounded-control absolute top-4.5 right-4.5 flex size-7 items-center justify-center transition-colors outline-none disabled:pointer-events-none'
                         }
                     >

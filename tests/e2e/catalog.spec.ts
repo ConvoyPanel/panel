@@ -24,24 +24,24 @@ const definitionOf = (page: Page, result: ImportResult) =>
 const versionsOf = (page: Page, result: ImportResult) =>
     getData<unknown[]>(page, `${definitionUrl(result)}/versions`)
 
-const openCatalogue = async (page: Page) => {
+const openCatalog = async (page: Page) => {
     await page.goto('/admin/images')
-    await page.getByRole('button', { name: 'Browse catalogue' }).click()
+    await page.getByRole('button', { name: 'Browse catalog' }).click()
 
-    // The sheet is titled with the catalogue's own name once it has loaded.
-    const sheet = page.getByRole('dialog', { name: 'Convoy E2E Catalogue' })
+    // The sheet is titled with the catalog's own name once it has loaded.
+    const sheet = page.getByRole('dialog', { name: 'Convoy E2E Catalog' })
     await expect(sheet).toBeVisible()
 
     return sheet
 }
 
-/** An entry's row in the catalogue's table. */
+/** An entry's row in the catalog's table. */
 const row = (sheet: Locator, display: string) =>
     sheet.getByRole('row').filter({ hasText: display })
 
-/** Clicks Import on a catalogue row and returns what the panel made of it. */
+/** Clicks Import on a catalog row and returns what the panel made of it. */
 const importFromSheet = async (page: Page, display: string) => {
-    const sheet = await openCatalogue(page)
+    const sheet = await openCatalog(page)
 
     const response = page.waitForResponse(
         r =>
@@ -55,14 +55,14 @@ const importFromSheet = async (page: Page, display: string) => {
     return { sheet, result }
 }
 
-test('reads the fixture catalogue, not the CDN', async ({ page }) => {
-    const catalogue = await getData<{ url: string }>(
+test('reads the fixture catalog, not the CDN', async ({ page }) => {
+    const catalog = await getData<{ url: string }>(
         page,
         '/api/admin/images/registry?refresh=1'
     )
 
     expect(
-        catalogue.url,
+        catalog.url,
         `Set IMAGE_REGISTRY_URL=${REGISTRY_URL} in the panel's environment (see AGENTS.md)`
     ).toBe(REGISTRY_URL)
 })
@@ -94,7 +94,7 @@ test('importing the same build again adds nothing', async ({ page }) => {
     expect(result.created).toBe(false)
     expect(await versionsOf(page, result)).toHaveLength(1)
 
-    const debian = row(await openCatalogue(page), 'Debian 13')
+    const debian = row(await openCatalog(page), 'Debian 13')
     await expect(debian.getByText('Imported', { exact: true })).toBeVisible()
     await expect(debian.getByRole('button', { name: 'Import' })).toHaveCount(0)
 })

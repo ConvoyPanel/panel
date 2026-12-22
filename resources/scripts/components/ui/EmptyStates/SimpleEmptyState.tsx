@@ -52,7 +52,7 @@ interface Props extends ComponentProps<'div'> {
     action?: ReactNode
     /**
      * The whole page is this empty state (Empty board): it fills the content
-     * area and centres in it, and its heading is the page's `h1`, since a page
+     * area and centers in it, and its heading is the page's `h1`, since a page
      * whose subject is empty has no title above it. Leave the `Heading` and
      * the toolbar out when you pass it.
      */

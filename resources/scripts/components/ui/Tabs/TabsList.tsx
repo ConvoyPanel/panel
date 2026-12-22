@@ -14,7 +14,7 @@ const TabsList = forwardRef<HTMLDivElement, Tabs.List.Props>(
         <Tabs.List
             ref={ref}
             className={cn(
-                // The segmented track: segment grey, 2px around 30px tabs, so
+                // The segmented track: segment gray, 2px around 30px tabs, so
                 // the list is 34px like the buttons beside it (the same
                 // control as SegmentedControl). `relative` anchors the slab.
                 'rounded-control bg-segment text-muted-foreground relative inline-flex h-[34px] w-fit items-center justify-center p-0.5',

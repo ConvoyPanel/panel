@@ -31,7 +31,7 @@ export interface MetricChartProps {
     unit?: ReactNode
     /** What the figure is out of ("of 8 GiB", "Unmetered"). */
     capacity?: ReactNode
-    /** A series colour, e.g. `var(--chart-cpu)`. */
+    /** A series color, e.g. `var(--chart-cpu)`. */
     color: string
     timestamps: Date[]
     /**
@@ -164,7 +164,7 @@ const timeLabelIndexes = (count: number) =>
 /**
  * One metric as a chart cell (Main board, Usage): the label at the top left,
  * the current figure with its unit and capacity at the top right, a line with
- * a light fill in the series colour over four gridlines, its own axis on the
+ * a light fill in the series color over four gridlines, its own axis on the
  * right with the unit on every tick, and times along the bottom.
  *
  * The cell has no surface of its own: put cells in a `ChartGrid` inside a

@@ -111,7 +111,7 @@ const DevicesCard = ({ uuid }: Props) => {
     const saved = data?.bootOrder ?? []
 
     // Devices can be detached elsewhere while an edit is open; a draft naming
-    // one that no longer exists would save a boot order PVE cannot honour.
+    // one that no longer exists would save a boot order PVE cannot honor.
     const order = draft
         ? draft.order.filter(name => devices.some(d => d.interface === name))
         : saved

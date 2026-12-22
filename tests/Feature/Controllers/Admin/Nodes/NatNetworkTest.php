@@ -115,7 +115,7 @@ it('creates an SDN NAT network with a pool for it', function () {
         "/api/admin/nodes/{$this->node->id}/network-interfaces/nat",
         [
             'name' => 'natnet',
-            // Not the network address: it is normalised.
+            // Not the network address: it is normalized.
             'cidr' => '10.98.0.5/24',
             'description' => 'Customer NAT',
             'port_forward_start' => 20000,

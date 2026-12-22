@@ -51,7 +51,7 @@ it('adopts the environment SMTP settings when it is installed', function () {
     // against anything but smtp -- so by the time RefreshDatabase has migrated, the import this
     // test is about has already skipped itself. Asserting on the state it left behind was
     // therefore asserting on a migration that never ran. Point the config at a relay and run it
-    // here instead, so the behaviour under test is the one being exercised.
+    // here instead, so the behavior under test is the one being exercised.
     config([
         'mail.default' => 'smtp',
         'mail.mailers.smtp.host' => 'smtp.example.com',

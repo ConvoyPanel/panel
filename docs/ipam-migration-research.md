@@ -150,7 +150,7 @@ upstream docs.
   and is then expected to have each storage's node restriction adjusted to
   reflect where it is actually available. Bridges in
   `/etc/network/interfaces` are **not** in pmxcfs; each node manages its own.
-  This asymmetry is the entire problem: storage is already modelled
+  This asymmetry is the entire problem: storage is already modeled
   cluster-first in Convoy (`storages.cluster_id` + `storage_to_node`, the exact
   shape of PVE's own "one definition, node restrictions"), networking is not.
 - **Config string formats** (`man qm.conf`,
@@ -327,7 +327,7 @@ them, and require an explicit acknowledgement.**
   `isFull` flag that refuses further additions.
 
 Vocabulary worth borrowing: **drift** (NetBox Labs), **orphaned** for
-modelled-but-not-observed (phpIPAM's own bug tracker), and
+modeled-but-not-observed (phpIPAM's own bug tracker), and
 **desired state vs observed state** (the Kubernetes IPAM CRDs, and AWS VPC
 IPAM's separate "Resource Discovery" object).
 
@@ -397,7 +397,7 @@ The destination picker is a list of nodes, each row carrying its verdict:
 - *Gets new IP addresses*: amber, lists the addresses it would get and the
   ones it would release, forces the acknowledgement, and states that the server
   is stopped and restarted.
-- *Unavailable*: greyed, with the reason from PVE (`unavailable_storages`,
+- *Unavailable*: grayed, with the reason from PVE (`unavailable_storages`,
   `local_resources`) or from Convoy (`vmbr1 is not attached to the "Public
   /24" pool on this node`).
 
@@ -435,7 +435,7 @@ guest cannot reach and is wrong.
 | 5 | IP in a reachable block | Row exists, `assigned` to **another** server | **Conflict** | Never steal. Import the guest with that address unclaimed, set `flagged_at` / `flag_reason` naming both servers, and list it in the import result |
 | 6 | IP in a reachable block | Row exists, `reserved` + `system` (network / broadcast / gateway) | **Refuse and flag** | A guest is using an address the panel considers a hazard. Real operator problem; surface it, do not paper over it |
 | 7 | IP in a reachable block | Row exists, `reserved` + `admin` | **Refuse and flag** | Held out of the pool deliberately. Offer "unreserve and claim" as a one-click follow-up |
-| 8 | IP in a block that is **not** reachable from this node | Any | **Refuse and flag** | The topology model is incomplete or the guest is on an unmodelled bridge. Offer "attach this pool to `<bridge>` on `<node>`, then retry" |
+| 8 | IP in a block that is **not** reachable from this node | Any | **Refuse and flag** | The topology model is incomplete or the guest is on an unmodeled bridge. Offer "attach this pool to `<bridge>` on `<node>`, then retry" |
 | 9 | IP in **two or more** blocks | n/a | **Ambiguous, refuse** | Name the candidate blocks. Overlapping blocks across groups are legal today and nothing resolves the tie |
 | 10 | IP outside every block | n/a | **Record as unmanaged** | Import the server with no panel-managed address for it; show the observed value on the row. Offer "create a block for this" as a separate action. Never auto-create a block (NetBox's precedent: an address may exist with no covering prefix) |
 | 11 | `ipconfigN` is `dhcp` / `ip6=auto`, or absent with no agent | n/a | **Unknown** | Import with zero addresses and mark the server so `ServerNetworkService::syncSettings()` will not rewrite `ipconfigN`. This is #111's DHCP request, still a stub |
@@ -451,7 +451,7 @@ Two rules that hold across the table:
   this and must not be reused as-is.
 - **A refusal imports the server anyway, flagged.** Refusing the whole guest
   because one of its four IPs is ambiguous is the phpIPAM-style all-or-nothing
-  behaviour that makes operators stop using the feature. Import the row, leave
+  behavior that makes operators stop using the feature. Import the row, leave
   the address unclaimed, flag, and let a human resolve it: Diode's
   stage-and-merge shape, at one-guest granularity.
 
@@ -476,7 +476,7 @@ stays the single source of truth for reachability.
 | Change | Reasoning |
 |---|---|
 | `addresses.origin`: string, values `generated` / `allocated` / `imported`, default `generated` | Reconciliation needs to know whether a row is a claim about the world or a record of it. Every import tool in §2 keeps this distinction (netbox-scanner tags its own rows so scans never overwrite hand-entered ones; phpIPAM writes the literal `--autodiscovered--`). Without it, a re-scan cannot tell a row it created from one an operator typed. |
-| `addresses.observed_at`: `timestamp`, nullable | Powers "modelled but not observed" (orphaned) and dates a conflict. Null means never seen in a guest config, which is the correct state for the entire pre-existing pool. |
+| `addresses.observed_at`: `timestamp`, nullable | Powers "modeled but not observed" (orphaned) and dates a conflict. Null means never seen in a guest config, which is the correct state for the entire pre-existing pool. |
 | `AddressStateReason::Conflict`: new enum case | Case 5 needs a machine-readable resting state that is not "assigned" and not "free". `state = reserved, state_reason = conflict` reuses the existing full lock (`AddressAllocationService` already skips everything that is not `available`, and `UpdateAddressRequest` already refuses to assign a reserved address) with zero changes to the allocator. |
 | `servers.ipconfig_managed`: boolean, default `true` | Case 11 and any adopted guest need a way to say "the panel does not own this guest's IP configuration". `ServerNetworkService::syncSettings()` reads it and skips `syncCloudinitIpConfig()`. Also the seam for #111's DHCP request. |
 

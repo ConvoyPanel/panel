@@ -129,7 +129,7 @@ const run = async () => {
         const after = errors.slice(before)
         if (after.length) flag(name, `console during interaction: ${after.join(' | ')}`)
 
-        // A frame that is essentially one flat colour mid-interaction is a blank paint.
+        // A frame that is essentially one flat color mid-interaction is a blank paint.
         let blanks = 0
         for (const f of frames.slice(1, -1)) {
             const spread = await scratch.evaluate(async d => {
@@ -245,7 +245,7 @@ const run = async () => {
 
     // ---------- dark pass ----------
     // Re-walk every route with dark applied. A contrast failure or a hardcoded
-    // light colour only shows up here, and it is invisible to the static pass.
+    // light color only shows up here, and it is invisible to the static pass.
     console.log('\n== dark pass ==')
     await page.evaluate(() => localStorage.setItem('theme', 'dark'))
 

@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  * The ability vocabulary has to cover every resource the API actually serves.
  *
  * {@see ScopedTokenAbilities::requiredFor()} demands `*` for a path segment it
- * does not recognise, so a resource missing from the vocabulary is not merely unscopable — it is
+ * does not recognize, so a resource missing from the vocabulary is not merely unscopable — it is
  * unreachable by every token except a wildcard one, and silently so. This is the guard that
  * catches a route group added without a matching resource.
  */

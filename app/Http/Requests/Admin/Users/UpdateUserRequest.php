@@ -23,7 +23,7 @@ class UpdateUserRequest extends BaseApiRequest
 
     /**
      * An untouched password field posts as an empty string, which is the same intent as omitting
-     * it: leave the password alone. Normalising here keeps that from being reported as a policy
+     * it: leave the password alone. Normalizing here keeps that from being reported as a policy
      * failure on a field the admin never filled in.
      */
     protected function prepareForValidation(): void

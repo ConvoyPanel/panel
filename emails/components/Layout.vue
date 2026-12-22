@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The email shell, laid out like the sign-in page (routes/auth.tsx): the logo
- * and wordmark, centred over one tray on the white page, then a line saying why
+ * and wordmark, centered over one tray on the white page, then a line saying why
  * the message was sent.
  *
  * Deliberately not Maizzle's built-in `<Layout>` — that one hardcodes Inter
@@ -74,7 +74,7 @@ const logoDark = '{{ $logoDark }}'
                           LogoWithName.tsx. The mark is an attached PNG, since
                           Gmail and Outlook do not draw SVG; MailLogoComposer
                           fills in the sources. The dark one is for clients that
-                          honour the dark palette. Its alt text is empty because
+                          honor the dark palette. Its alt text is empty because
                           the wordmark beside it is the name.
                         -->
                         <table

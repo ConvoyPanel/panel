@@ -1,6 +1,6 @@
 {
     "schema_version": "2",
-    "name": "Convoy E2E Catalogue",
+    "name": "Convoy E2E Catalog",
     "description": "Fixture served to the panel by the Playwright suite",
     "generated_at": "2026-09-04T10:25:51.917Z",
     "groups": [

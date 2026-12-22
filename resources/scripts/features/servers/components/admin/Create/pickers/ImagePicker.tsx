@@ -34,7 +34,7 @@ interface Entry {
 }
 
 /** Every group with its images, the groups' own lists loaded side by side. */
-const useImageCatalogue = () => {
+const useImageCatalog = () => {
     const { data: groups, isLoading } = useImageGroups({})
     const lists = useQueries({
         queries: (groups ?? []).map(group =>
@@ -78,7 +78,7 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
  * The image a server is built from (Pickers board, "Image"): groups on the
  * left with how many images each holds, the group's images on the right, one
  * search over both. A group of one is picked in one click. An image the size
- * in the form can't run stays listed, greyed, with what it needs.
+ * in the form can't run stays listed, grayed, with what it needs.
  */
 const ImagePicker = () => {
     const { setValue, clearErrors } = useFormContext()
@@ -86,7 +86,7 @@ const ImagePicker = () => {
         name: ['imageGroupId', 'imageUuid', 'disk'],
     })
     const size = { disk }
-    const { entries, isLoading } = useImageCatalogue()
+    const { entries, isLoading } = useImageCatalog()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
     const [activeUuid, setActiveUuid] = useState<string | null>(null)

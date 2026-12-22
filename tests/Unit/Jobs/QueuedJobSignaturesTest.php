@@ -5,7 +5,7 @@ use App\Support\Jobs\QueuedJobSignatures;
 
 it('has a snapshot that matches the queued jobs in the tree', function () {
     // Convoy's long Proxmox operations re-enqueue themselves until the remote task finishes, so
-    // an upgrade always executes payloads that the previous release serialised — there is no
+    // an upgrade always executes payloads that the previous release serialized — there is no
     // moment when the queue is reliably empty to drain it at. A constructor that changed without
     // anyone noticing is how those payloads get stranded.
     //

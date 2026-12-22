@@ -57,7 +57,7 @@ const SelectTrigger = ({
             'flex w-fit items-center justify-between gap-2 pr-2.5 pl-3 text-sm whitespace-nowrap tabular-nums select-none',
             'data-placeholder:text-faint data-popup-open:shadow-focus',
             // Base UI renders the trigger as a <button>, but the off state is
-            // signalled with data-disabled; match both.
+            // signaled with data-disabled; match both.
             'data-disabled:bg-field-off data-disabled:text-faint dark:data-disabled:bg-field-off data-disabled:cursor-not-allowed data-disabled:shadow-[inset_0_0_0_1px_var(--hairline)]',
             // A trigger that shows a two-line value passes `h-auto!`; the
             // minimum height and the 8px padding keep it 36px while empty and

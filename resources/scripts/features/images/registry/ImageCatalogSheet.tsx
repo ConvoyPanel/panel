@@ -48,7 +48,7 @@ interface Props {
 }
 
 /**
- * The icon the panel would give a group of this name, so a catalogue row looks
+ * The icon the panel would give a group of this name, so a catalog row looks
  * like the image it becomes.
  */
 const iconFor = (slug: string): ImageIcon | null => {
@@ -68,16 +68,16 @@ const builtOn = (builtAt: string) => {
     return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy')
 }
 
-/** Newest release first: 10, 9, 8 rather than the catalogue's 10, 8, 9. */
+/** Newest release first: 10, 9, 8 rather than the catalog's 10, 8, 9. */
 const newestFirst = (templates: RegistryTemplate[]) =>
     [...templates].sort((a, b) =>
         b.display.localeCompare(a.display, undefined, { numeric: true })
     )
 
 /**
- * Browses a published catalogue and copies entries into the panel.
+ * Browses a published catalog and copies entries into the panel.
  *
- * One table for the whole catalogue, its groups as divider rows. Importing
+ * One table for the whole catalog, its groups as divider rows. Importing
  * writes an ordinary image group, definition and version, which the operator
  * then owns outright.
  */
@@ -102,7 +102,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
 
             const result = results[0]
 
-            // Named by its build date: the catalogue publishes no version,
+            // Named by its build date: the catalog publishes no version,
             // and the panel's own build count means nothing outside it.
             toast.add({
                 title: !result?.created
@@ -126,7 +126,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
             >
                 <SheetHeader className={'flex-row items-center gap-1.5'}>
                     <SheetTitle className={'min-w-0 grow truncate'}>
-                        {catalog?.name ?? 'Image catalogue'}
+                        {catalog?.name ?? 'Image catalog'}
                     </SheetTitle>
                     {/* Beside the close button and on its line: 28px on the
                         title's 24px, so it overhangs 2px each way. */}
@@ -141,7 +141,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                             refresh(undefined, {
                                 onError: () =>
                                     toast.add({
-                                        title: 'Couldn’t refresh the catalogue.',
+                                        title: 'Couldn’t refresh the catalog.',
                                         type: 'error',
                                     }),
                             })
@@ -154,7 +154,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         <CardContent>
                             <CollectionErrorState
                                 onRetry={refetch}
-                                title={'Couldn’t read the catalogue'}
+                                title={'Couldn’t read the catalog'}
                                 description={
                                     'Check that the panel can reach it, then try again.'
                                 }
@@ -168,7 +168,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         <CardContent>
                             <SimpleEmptyState
                                 illustration={'disc'}
-                                title={'No images in this catalogue'}
+                                title={'No images in this catalog'}
                             />
                         </CardContent>
                     </Card>
@@ -176,7 +176,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                     <Card>
                         <Table variant={'tray'}>
                             <caption className={'sr-only'}>
-                                Images in this catalogue
+                                Images in this catalog
                             </caption>
                             <TableHeader>
                                 <TableRow>
@@ -277,7 +277,7 @@ const CatalogRow = ({
             >
                 {template.display}
             </TableCell>
-            {/* The build date, not a version: the catalogue publishes no
+            {/* The build date, not a version: the catalog publishes no
                 version. A build newer than the imported one is marked, and
                 the other dates are inset to line up with it. */}
             <TableCell className={'whitespace-nowrap max-sm:hidden'}>

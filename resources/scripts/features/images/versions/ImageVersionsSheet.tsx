@@ -320,8 +320,8 @@ const VersionRow = ({
     const [confirming, setConfirming] = useState(false)
     const [busy, setBusy] = useState(false)
 
-    // A catalogue publishes no version, only when it built the image, so a
-    // catalogue build is named by that date. The panel's own build count
+    // A catalog publishes no version, only when it built the image, so a
+    // catalog build is named by that date. The panel's own build count
     // means nothing outside this panel.
     const builtOn =
         version.source === ImageSource.REGISTRY && version.builtAt

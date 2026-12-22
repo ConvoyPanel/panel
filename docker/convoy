@@ -1460,7 +1460,7 @@ support_upload() {
     printf '  Or from this host: convoy support visibility %s <staff|password|public>\n                     convoy support delete %s\n\n' "$code" "$code" >&2
 }
 
-# The manage token kept from the upload, for CODE (normalised) in this install.
+# The manage token kept from the upload, for CODE (normalized) in this install.
 support_record_token() {
     local code="$1" record="$INSTALL_DIR/backups/support/$1.json" token
     [[ -r "$record" ]] || die "no record of $code in $INSTALL_DIR/backups/support. Use the manage link from the upload instead."
@@ -1529,7 +1529,7 @@ cmd_support_visibility() {
         local answer=""
         printf '%s\n' "$(support_consent_text public)" >&2
         read -rp "Make it public? [y/N] " answer
-        [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || die "cancelled, so $code wasn't changed."
+        [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || die "canceled, so $code wasn't changed."
     fi
     payload+="}"
 

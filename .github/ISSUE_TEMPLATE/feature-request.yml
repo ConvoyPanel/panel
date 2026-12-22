@@ -15,7 +15,7 @@ body:
     attributes:
       label: What problem does this solve?
       description: |
-        Describe the situation you run into today and why the current behaviour falls short. Concrete
+        Describe the situation you run into today and why the current behavior falls short. Concrete
         examples from running Convoy in production are far more persuasive than a feature name.
     validations:
       required: true

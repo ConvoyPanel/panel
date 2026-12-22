@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { InputForm, TagsForm } from '@/components/ui/Forms'
 
 /**
- * How the node is labelled and grouped in Convoy. Shared by the create page and
+ * How the node is labeled and grouped in Convoy. Shared by the create page and
  * the node's settings tab, which differ here only in the values they load.
  *
  * The Card carries `@container` so the field grid keys off the card's own width

@@ -13,7 +13,7 @@ import {
 
 /**
  * A node's reachability, as of the last time `nodes:poll` checked: live
- * state, so the same dot as a server's power state. Unreachable colours its
+ * state, so the same dot as a server's power state. Unreachable colors its
  * label too, since someone has to act on it (Nodes board).
  */
 const TONE: Record<Node['status'], StatusTone> = {

@@ -117,7 +117,7 @@ class ExportGuestJob implements ShouldQueue
                 'Anchor could not export this guest from %s: %s',
                 $source->name,
                 $job->reason($job->status === AnchorJobStatus::Cancelled
-                    ? 'the export was cancelled.'
+                    ? 'the export was canceled.'
                     : 'the export failed without a reason.'),
             ));
         }

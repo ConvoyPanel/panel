@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
  * Coordinates rather than a pre-cropped file: the browser sends what to keep
  * and the panel does the pixel work, so the stored avatar is cut once from the
  * original instead of being re-encoded twice, and a client that sends nothing
- * still gets the centred square {@see AvatarService::square()} falls back to.
+ * still gets the centered square {@see AvatarService::square()} falls back to.
  */
 class AvatarCropData
 {

@@ -24,7 +24,7 @@ import {
  *
  * What the component decides, so a call site cannot get it wrong:
  *
- *  - **Labels are the tray's label row**, 13px muted on the grey, not a band
+ *  - **Labels are the tray's label row**, 13px muted on the gray, not a band
  *    inside the card. A tray has a title row or a label row, never both: give
  *    a titled table `title`, and the title takes the first column's label
  *    (the Dashboard board's Nodes card).
@@ -32,9 +32,9 @@ import {
  *    sets `text-muted-foreground` on its column.
  *  - **Columns hug their content**, and exactly one takes the slack (the last,
  *    unless a column says `fill`). A single-column table gets an empty spacer
- *    so its values stay left rather than centring across the card.
+ *    so its values stay left rather than centering across the card.
  *  - **The label row appears only when it says something**: a title, or a
- *    labelled column with a neighbour. A lone column of addresses under the
+ *    labeled column with a neighbor. A lone column of addresses under the
  *    word "Address" is a band that says nothing.
  *  - **It scrolls rather than overhangs.** Labels and rows scroll sideways
  *    together inside the tray.
@@ -89,14 +89,14 @@ interface Props<T> {
      * sticky labels (`max-h-72` is about five rows).
      *
      * For a card that sits beside something editable: without it every extra
-     * row pushes its neighbour down the page. A card that is free to grow
+     * row pushes its neighbor down the page. A card that is free to grow
      * should cut the list instead and link out.
      */
     maxHeight?: string
     /**
      * Fill the tray's height when a grid row stretches it beside a taller
      * card: the rows share out the spare height, as `CardContent
-     * variant='rows'` does, instead of leaving grey under the table. A row
+     * variant='rows'` does, instead of leaving gray under the table. A row
      * grows to 72px at most (1.5 times its 48px); past that the rest stays
      * white under the last row.
      */
@@ -185,9 +185,9 @@ const CardTable = <T,>({
               ? columns.length - 1
               : -1
 
-    // One unlabelled column needs no label row: the tray's title already says
+    // One unlabeled column needs no label row: the tray's title already says
     // what these are. Labels start earning their row at two, or with a title.
-    const labelled =
+    const labeled =
         title !== undefined ||
         (columns.length > 1 &&
             columns.some(column => column.header !== undefined))
@@ -233,7 +233,7 @@ const CardTable = <T,>({
                 )}
             >
                 <caption className={'sr-only'}>{caption}</caption>
-                {labelled && (
+                {labeled && (
                     <TableHeader>
                         <TableRow>
                             {columns.map((column, index) => (
@@ -244,7 +244,7 @@ const CardTable = <T,>({
                                         column.align === 'right' &&
                                             'text-right',
                                         // Sticky labels are glass tinted with
-                                        // the tray's grey: at rest they match
+                                        // the tray's gray: at rest they match
                                         // the tray, and rows scrolling under
                                         // them frost instead of showing
                                         // through.

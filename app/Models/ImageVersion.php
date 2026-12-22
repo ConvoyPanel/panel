@@ -28,7 +28,7 @@ use Ramsey\Uuid\Uuid;
  * @property array $disks
  * @property int $size Bytes.
  * @property ImageSource $source
- * @property ?Carbon $built_at When the publisher built it, for a catalogue image.
+ * @property ?Carbon $built_at When the publisher built it, for a catalog image.
  * @property bool $is_active
  * @property ImageDefinition $definition
  */
@@ -37,7 +37,7 @@ class ImageVersion extends Model
     public static array $validationRules = [
         'image_definition_id' => 'required|integer|exists:image_definitions,id',
         // `1.4.0` for an image an operator versions themselves, or a bare
-        // build number for one imported from a catalogue that publishes none.
+        // build number for one imported from a catalog that publishes none.
         'version' => 'required|string|max:32|regex:/^\d+(?:\.\d+\.\d+)?$/',
         'disks' => 'required|array|min:1',
         'is_active' => 'sometimes|boolean',

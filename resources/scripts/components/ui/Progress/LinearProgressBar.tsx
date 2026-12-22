@@ -5,8 +5,8 @@ import { forwardRef } from 'react'
 type LinearProgressBarProps = Omit<Progress.Root.Props, 'value'> & {
     value?: number | null
     /**
-     * The fill's colour class. Ink by default; a meter for one resource takes
-     * that resource's series colour (`bg-chart-memory`), and a capacity tone
+     * The fill's color class. Ink by default; a meter for one resource takes
+     * that resource's series color (`bg-chart-memory`), and a capacity tone
      * (`bg-warning`, `bg-danger`) when it runs hot.
      */
     indicatorClassName?: string

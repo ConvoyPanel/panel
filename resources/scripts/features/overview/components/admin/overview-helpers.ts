@@ -18,8 +18,8 @@ export const plural = (count: number, one: string, many = `${one}s`) =>
 
 /**
  * The fill for `LinearProgressBar`'s `indicatorClassName`: a meter keeps its
- * series colour until the resource runs hot, then turns red (Dashboard board:
- * 92% is red, 83% keeps its colour). 90% is also where a node shows up under
+ * series color until the resource runs hot, then turns red (Dashboard board:
+ * 92% is red, 83% keeps its color). 90% is also where a node shows up under
  * Needs attention, so the red bar and the attention row agree on what "hot"
  * means.
  */

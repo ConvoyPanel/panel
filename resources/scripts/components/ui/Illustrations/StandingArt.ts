@@ -153,10 +153,10 @@ const flatten = (d: string, steps = 8): Point2[][] => {
 }
 
 /**
- * A drawing from a square box `box` units across, centred, scaled to `size`
+ * A drawing from a square box `box` units across, centered, scaled to `size`
  * and turned the right way up (SVG's y runs down, a face's v up).
  */
-const centred = (pts: Point2[], box: number, size: number) =>
+const centered = (pts: Point2[], box: number, size: number) =>
     pts.map(
         ([x, y]): Point2 => [
             ((x - box / 2) * size) / box,
@@ -177,8 +177,8 @@ const panelScene = buildIsoScene(
     ACTOR,
     ({ extrude }) => {
         extrude(UP.toG(outline(-33, -33, 66, 66, 15)), 0, 11)
-        extrude(UP.toG(centred(logoOuter, 512, 44)), 11, 3.5, {
-            holes: [UP.toG(centred(logoHole, 512, 44))],
+        extrude(UP.toG(centered(logoOuter, 512, 44)), 11, 3.5, {
+            holes: [UP.toG(centered(logoHole, 512, 44))],
         })
     },
     UP.project
@@ -201,7 +201,7 @@ const nodeScene = buildIsoScene(
         extrude(UP.toG(outline(-30, -37, 60, 74, 11)), 0, 24)
         // Farthest piece first: bottom, right, left, top.
         for (const i of [3, 2, 1, 0]) {
-            extrude(UP.toG(centred(proxmoxPieces[i], 24, 42)), 24, 3.5)
+            extrude(UP.toG(centered(proxmoxPieces[i], 24, 42)), 24, 3.5)
         }
     },
     UP.project
@@ -257,11 +257,11 @@ const browserScene = buildIsoScene(
 const MARK = 0.72
 
 /**
- * A padlock, closed or with its shackle lifted out, its keyhole in `colour`.
+ * A padlock, closed or with its shackle lifted out, its keyhole in `color`.
  * The legs run down into the body: they are drawn over its top face, then the
  * front face goes back on so its top edge crosses in front of them.
  */
-const lockScene = (open: boolean, colour: string) =>
+const lockScene = (open: boolean, color: string) =>
     buildIsoScene(
         MARK,
         ({ extrude }) => {
@@ -289,7 +289,7 @@ const lockScene = (open: boolean, colour: string) =>
             extrude(body, 0, 10)
             extrude(UP.toG(shackle), 3, 4)
             extrude(body, 9.9, 0.1)
-            extrude(UP.toG(circle(0, -4, 4, 20)), 10, 2, { top: colour })
+            extrude(UP.toG(circle(0, -4, 4, 20)), 10, 2, { top: color })
         },
         UP.project
     )

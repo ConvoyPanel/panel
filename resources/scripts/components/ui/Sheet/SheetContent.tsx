@@ -32,7 +32,7 @@ const SheetContent = ({
             <HoldWhileClosing>{children}</HoldWhileClosing>
             <SheetPrimitive.Close
                 className={
-                    // Centred on the title's 24px line, as in a dialog.
+                    // Centerd on the title's 24px line, as in a dialog.
                     'text-faint hover:bg-hover hover:text-foreground focus-visible:shadow-focus rounded-control absolute top-4.5 right-4.5 flex size-7 items-center justify-center transition-colors outline-none disabled:pointer-events-none'
                 }
             >

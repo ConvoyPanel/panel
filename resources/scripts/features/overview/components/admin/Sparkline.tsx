@@ -8,7 +8,7 @@ const INSET = 2
 /**
  * A metric tile's trend: one 1.5px line, no fill, no axis (Dashboard board).
  *
- * `color` is a CSS colour: faint grey by default, as on the board, where the
+ * `color` is a CSS color: faint gray by default, as on the board, where the
  * tiles are counts rather than one resource; a resource's series token
  * (`var(--chart-memory)`) when the line is that resource. Not
  * `var(--primary)`: primary is ink, and an ink line reads as text.

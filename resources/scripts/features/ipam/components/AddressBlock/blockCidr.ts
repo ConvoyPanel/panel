@@ -1,6 +1,6 @@
 import { AddressBlock } from '@/types/address-block.ts'
 
-/** A block's CIDR: what an operator recognises it by, ahead of any name it was given. */
+/** A block's CIDR: what an operator recognizes it by, ahead of any name it was given. */
 const blockCidr = (block: Pick<AddressBlock, 'baseIp' | 'prefixLengthFrom'>) =>
     `${block.baseIp}/${block.prefixLengthFrom}`
 

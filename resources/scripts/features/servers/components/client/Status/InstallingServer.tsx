@@ -433,7 +433,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                     {/* Nothing to report yet: the deployment row is still
                         inside the reinstall request's transaction, or the node
                         has not picked the chain up. Hold the loaded card's
-                        shape rather than collapsing to a line of grey text, so
+                        shape rather than collapsing to a line of gray text, so
                         the first step landing changes the contents and not the
                         layout. The sliver crosses the whole row — one pass
                         over four segments, since the real step count is one of

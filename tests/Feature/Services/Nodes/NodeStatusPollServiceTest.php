@@ -195,7 +195,7 @@ it('records why an unreachable node failed', function () {
 it('files a 401 from Proxmox through Anchor under Anchor\'s token, whatever it says', function (string $reason) {
     // After a node joins a cluster, the cluster's token.cfg replaces its own and
     // Proxmox answers every call Anchor forwards with a 401. The wording didn't
-    // match anything the panel knew, so the node page said it didn't recognise
+    // match anything the panel knew, so the node page said it didn't recognize
     // the failure.
     Http::fake(['*/api2/json/cluster/resources' => Http::response(
         ['data' => null],
@@ -356,7 +356,7 @@ it('records every datastore on this node, fullest first', function () {
 it('ignores datastores belonging to another node in the cluster', function () {
     // Same trap as the guest map: /cluster/resources answers for every member,
     // and a shared store is reported once per node that mounts it. Unfiltered,
-    // a neighbour's datastores are attributed to this node.
+    // a neighbor's datastores are attributed to this node.
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         nodes: [nodeResourceRow($this->node->name)],
         storages: [
@@ -452,7 +452,7 @@ it('leaves the last resource snapshot alone when a poll fails', function () {
 
 it('ignores guests belonging to another node in the cluster', function () {
     // /cluster/resources answers for every member. vmids are unique per cluster,
-    // not per node, so an unfiltered map silently attributes a neighbour's guest
+    // not per node, so an unfiltered map silently attributes a neighbor's guest
     // to this node -- and the number looks perfectly plausible.
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload([
         guestRow(100, 'running', $this->node->name),
@@ -503,7 +503,7 @@ it('says unknown rather than stopped for a guest it cannot vouch for', function 
 });
 
 it('expires the guest map with the node status it was observed alongside', function () {
-    // Asserted on the expiry handed to the cache rather than by travelling past
+    // Asserted on the expiry handed to the cache rather than by traveling past
     // it: `ArrayStore` (the test driver) expires entries against `microtime()`,
     // so `$this->travel()` -- which only moves Carbon's clock -- never ages a
     // cache entry out. The node-status assertions above work because those read

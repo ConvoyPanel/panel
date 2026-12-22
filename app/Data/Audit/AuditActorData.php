@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
 /**
  * Who performed an action, resolved for one particular viewer.
  *
- * The label comes from the denormalised `actor_label` rather than the morph, so an action stays
+ * The label comes from the denormalized `actor_label` rather than the morph, so an action stays
  * attributable after the account that performed it is deleted.
  */
 class AuditActorData extends Data

@@ -61,7 +61,7 @@ class BackupPolicyController
             $backupPolicy->update($request->attributesForPolicy());
 
             // Client times kept from before the permission was taken away have
-            // gone stale while nothing honoured them. Count them on from now, or
+            // gone stale while nothing honored them. Count them on from now, or
             // every one of them would fire the minute the admin hands it back.
             if ($allowedChanges) {
                 $backupPolicy->overrides()

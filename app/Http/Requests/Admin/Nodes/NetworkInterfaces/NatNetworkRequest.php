@@ -50,7 +50,7 @@ class NatNetworkRequest extends NetworkInterfaceRequest
         ];
     }
 
-    /** The network, normalised to its network address. */
+    /** The network, normalized to its network address. */
     public function subnet(): RangeInterface
     {
         /** @var RangeInterface $range */

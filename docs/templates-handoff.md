@@ -57,7 +57,7 @@ against.
   flag from `/cluster/resources`; whatever the new model records should be
   verified (and where possible materialized) from observation, not data entry.
   Operators hate creating rows for things that already exist.
-- **A registry is a catalogue, not a concept.** Cofoundry should stay a
+- **A registry is a catalog, not a concept.** Cofoundry should stay a
   config-default URL; `manual`/`url`/`registry` as a source enum, with
   "update available" meaningful only for the latter two.
 - **Adoption over forms.** Surface unclaimed observed templates/images and

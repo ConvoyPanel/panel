@@ -24,7 +24,7 @@ also be sent to the address in `LICENSE.md`.
 
 Convoy adds files alongside these components (`docker/entrypoint.d/`) rather than
 editing them. If that ever changes, the modified files must be published under
-GPL-3.0-or-later — keep customisations in our own files.
+GPL-3.0-or-later — keep customizations in our own files.
 
 ## Other components
 

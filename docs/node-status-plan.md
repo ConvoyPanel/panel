@@ -106,7 +106,7 @@ already share. One vocabulary for "why is this node unhappy", everywhere.
 **1 — reachability, written by a poller (DONE).**
 `NodeStatus` enum, the columns above, `NodeStatusPollService`, `PollNodeStatusJob`,
 and `nodes:poll` scheduled every minute. One queued job per node so a dead node's
-timeout never serialises behind a healthy one. Nodes table shows the state with
+timeout never serializes behind a healthy one. Nodes table shows the state with
 the cause behind it.
 
 **2 — guest power state (DONE).** `GuestStateCache` (vmid→status per node),
@@ -167,12 +167,12 @@ that reads the poller's snapshot instead of calling PVE per request the way
 Two notes for whoever touches this next:
 
 - `NodeResourceSnapshotData::$datastores` is a `DataCollection`, not an array of
-  `Data`. A plain array picks up the `data` wrapper when serialised through the
+  `Data`. A plain array picks up the `data` wrapper when serialized through the
   response, so the JSON came out as `datastores.data[]` while the generated
   TypeScript said `NodeDatastoreUsageData[]`.
 - The snapshot cache key carries a `:v2` suffix. Cached `Data` objects are
-  unserialised without running the constructor, so adding a property leaves rows
-  written by the old shape uninitialised and they throw on first read. Bump the
+  unserialized without running the constructor, so adding a property leaves rows
+  written by the old shape uninitialized and they throw on first read. Bump the
   suffix when the shape changes; the old rows then simply expire.
 
 **Node detail page.** `NodeStatusController` (`/nodes/{node}/status`) is the one
@@ -203,7 +203,7 @@ The storages tab reads capacity live → recorded → unknown and says which, so
 unreachable node costs freshness rather than the whole panel. `untracked` is
 *withheld* rather than clamped on thin and deduplicating backends: the old
 `max(0, ...)` turned a negative into zero and presented "nothing unaccounted for"
-as a finding when it was an artefact of arithmetic that does not apply there.
+as a finding when it was an artifact of arithmetic that does not apply there.
 
 **Clusters.** `nodes.cluster_name` comes from `/cluster/status`, asked only after
 `/cluster/resources` has already succeeded — a second endpoint is a second

@@ -242,7 +242,7 @@ class UserCredentialController
      * The client-side routes for all of this sit behind {@see RequireIdentityConfirmation},
      * which makes an unattended session or a stolen cookie insufficient to tear down the account's
      * own second factor. This surface has no such gate — it is not the account's own session that
-     * authorises the change — so letting it point at the caller would be a way around that check
+     * authorizes the change — so letting it point at the caller would be a way around that check
      * rather than a convenience.
      */
     private function denySelf(Request $request, User $user): void

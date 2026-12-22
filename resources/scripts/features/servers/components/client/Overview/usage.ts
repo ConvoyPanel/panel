@@ -380,7 +380,7 @@ export const useServerUsage = ({
         message,
         size,
         // A full live window shifts one slot a poll; easing every point to
-        // its neighbour's height reads as a wobble, not a scroll.
+        // its neighbor's height reads as a wobble, not a scroll.
         animate: !isLive,
     }
 

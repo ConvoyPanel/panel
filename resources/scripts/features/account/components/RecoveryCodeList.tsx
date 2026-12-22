@@ -6,7 +6,7 @@ interface Props {
 }
 
 /**
- * The codes themselves, as a two-column block on the tray grey.
+ * The codes themselves, as a two-column block on the tray gray.
  *
  * Shared by the reveal step of each enable flow and the recovery-codes dialog so
  * a code looks the same wherever it is read from. These get transcribed by hand

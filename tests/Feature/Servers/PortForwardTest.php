@@ -136,9 +136,9 @@ it('picks the first free port and hands the agent the full set', function () {
 });
 
 it('refuses a port outside the range or already forwarded on the node', function () {
-    [, , $neighbour] = createServerModel();
-    $neighbour->update(['node_id' => $this->node->id, 'network_interface_id' => $this->interface->id]);
-    PortForward::create(['server_id' => $neighbour->id, 'protocol' => 'tcp', 'public_port' => 20005, 'private_port' => 80]);
+    [, , $neighbor] = createServerModel();
+    $neighbor->update(['node_id' => $this->node->id, 'network_interface_id' => $this->interface->id]);
+    PortForward::create(['server_id' => $neighbor->id, 'protocol' => 'tcp', 'public_port' => 20005, 'private_port' => 80]);
 
     $store = fn (array $body) => $this->actingAs($this->owner)
         ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['private_port' => 22, ...$body]);

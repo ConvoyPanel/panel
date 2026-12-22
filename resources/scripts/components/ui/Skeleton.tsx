@@ -2,7 +2,7 @@ import { cn } from '@/utils'
 import { HTMLAttributes } from 'react'
 
 /**
- * A placeholder block while data loads. Segment grey, so it shows on both a
+ * A placeholder block while data loads. Segment gray, so it shows on both a
  * white card and the tray. The pulse stops under reduced motion.
  */
 const Skeleton = ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => (

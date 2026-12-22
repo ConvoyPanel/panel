@@ -18,7 +18,7 @@ export interface Segment {
 /**
  * A meter made of several fills laid end to end (storage by content type,
  * addresses by state). Same 4px track as `LinearProgressBar`. Each segment
- * passes its own colour, a series colour or a status colour as a CSS value
+ * passes its own color, a series color or a status color as a CSS value
  * (`var(--chart-disk)`).
  */
 interface SegmentedProgressBarProps extends Omit<Progress.Root.Props, 'value'> {

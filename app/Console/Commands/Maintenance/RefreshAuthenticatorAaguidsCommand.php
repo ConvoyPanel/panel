@@ -51,7 +51,7 @@ class RefreshAuthenticatorAaguidsCommand extends Command
     {
         try {
             // The FIDO blob is the base layer; the community list overwrites it, so its more
-            // recognisable names win wherever both describe the same authenticator.
+            // recognizable names win wherever both describe the same authenticator.
             $names = [...$this->fetchFidoMetadata(), ...$this->fetchPasskeyProviders()];
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
@@ -212,7 +212,7 @@ class RefreshAuthenticatorAaguidsCommand extends Command
              *
              * Maps a WebAuthn authenticator's AAGUID onto a name worth showing a person. Read
              * through App\\Support\\Passkeys\\AuthenticatorAaguids, which is where the surrounding
-             * behaviour (and the reason this is vendored rather than fetched) is documented.
+             * behavior (and the reason this is vendored rather than fetched) is documented.
              *
              * An AAGUID only looks like a UUID — it is 16 opaque bytes, so several of these keys
              * are not valid RFC 4122 (Proton Pass's is the ASCII "ProtonPassProton").

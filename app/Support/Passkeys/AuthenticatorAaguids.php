@@ -8,7 +8,7 @@ use Symfony\Component\Uid\AbstractUid;
 
 /**
  * Maps an authenticator's AAGUID — the identifier a WebAuthn authenticator reports for its make
- * and model — onto the name a person would recognise it by ("1Password", "Bitwarden", "Windows
+ * and model — onto the name a person would recognize it by ("1Password", "Bitwarden", "Windows
  * Hello", "YubiKey 5 Series"). We use it to give a freshly registered passkey a meaningful default
  * name instead of a datestamp, so the list in account settings is readable even if the user never
  * renames anything.
@@ -17,7 +17,7 @@ use Symfony\Component\Uid\AbstractUid;
  * {@see RefreshAuthenticatorAaguidsCommand}. It is deliberately a vendored snapshot rather than
  * something fetched at runtime: Convoy is self-hosted, and no install should need to reach
  * GitHub in the middle of a passkey registration. Staleness is harmless — an authenticator we
- * don't recognise falls back to a datestamp, which is what every passkey used to get.
+ * don't recognize falls back to a datestamp, which is what every passkey used to get.
  *
  * Not every authenticator is in the table, and browsers may report an all-zero AAGUID, so
  * {@see self::nameFor()} is always allowed to come back empty.
@@ -50,7 +50,7 @@ final class AuthenticatorAaguids
     }
 
     /**
-     * The recognisable name for an authenticator, or null when we don't know it — either because
+     * The recognizable name for an authenticator, or null when we don't know it — either because
      * the authenticator is absent from the table or because it reported no AAGUID at all (an
      * all-zero AAGUID, which some browsers substitute for privacy).
      */

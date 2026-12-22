@@ -80,7 +80,7 @@ const Tile = ({
     children,
 }: {
     label: string
-    /** The segment this figure is, when it is one: its colour as a dot. */
+    /** The segment this figure is, when it is one: its color as a dot. */
     color?: string
     children: ReactNode
 }) => (
@@ -108,7 +108,7 @@ const Tile = ({
 /**
  * How full the storage is: used against total over the meter, then what is
  * left to allocate and what fills it, each a tile. The breakdown's tiles carry
- * their segment's colour, so the meter needs no legend of its own.
+ * their segment's color, so the meter needs no legend of its own.
  */
 const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
     const view = storageCapacity(storage)

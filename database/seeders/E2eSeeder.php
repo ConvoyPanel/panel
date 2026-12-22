@@ -144,12 +144,12 @@ class E2eSeeder extends Seeder
 
     private function resetImages(): void
     {
-        $catalogue = json_decode(
+        $catalog = json_decode(
             (string) file_get_contents(base_path('tests/e2e/fixtures/registry.json')),
             true,
         );
 
-        $groups = collect($catalogue['groups'] ?? []);
+        $groups = collect($catalog['groups'] ?? []);
 
         // Definitions and versions cascade with their group. An import adopts a group
         // by name as well as by slug, so both are cleared.
@@ -177,7 +177,7 @@ class E2eSeeder extends Seeder
             'is_admin_only' => false,
         ]);
 
-        // The catalogue is cached by URL; drop it so an edited fixture is read fresh.
+        // The catalog is cached by URL; drop it so an edited fixture is read fresh.
         Cache::forget('images.registry.'.sha1((string) config('convoy.registry.url')));
     }
 

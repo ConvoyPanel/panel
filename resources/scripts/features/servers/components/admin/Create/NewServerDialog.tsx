@@ -209,7 +209,7 @@ const QuickForm = ({ onDone }: Props) => {
                         <Button
                             type={'button'}
                             variant={'ghost'}
-                            // Text in line with the fields; the drawer centres it.
+                            // Text in line with the fields; the drawer centers it.
                             className={
                                 'in-data-[slot=dialog-footer]:-ml-2 in-data-[slot=dialog-footer]:px-2'
                             }

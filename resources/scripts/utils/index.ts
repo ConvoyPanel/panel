@@ -4,8 +4,8 @@ import { extendTailwindMerge } from 'tailwind-merge'
 /*
  * tailwind-merge only knows Tailwind's stock scales. The redesign's type sizes,
  * elevations and radii (tailwind.config.cjs) are named, so without this it
- * reads `text-heading` as a text colour and drops it next to
- * `text-muted-foreground`, and treats `shadow-card` as a shadow colour that
+ * reads `text-heading` as a text color and drops it next to
+ * `text-muted-foreground`, and treats `shadow-card` as a shadow color that
  * never conflicts with `shadow-focus`. Keep these lists in step with the
  * config's `fontSize`, `boxShadow`, `borderRadius` and
  * `transitionTimingFunction`.

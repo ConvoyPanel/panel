@@ -12,7 +12,7 @@ interface ConfirmationState {
     options: Partial<ConfirmOptions>
     /**
      * The button the confirmation grows out of (`TriggerConfirm`), or `null`
-     * for the centred `ConfirmDialog`. Kept after closing so the card can
+     * for the centered `ConfirmDialog`. Kept after closing so the card can
      * shrink back into it.
      */
     trigger: HTMLElement | null
@@ -26,7 +26,7 @@ interface ConfirmationState {
 
 /**
  * Picks the kind of confirmation for a `confirm()` call: the card that grows
- * out of its button, or the centred dialog. See `ConfirmOptions.placement`.
+ * out of its button, or the centered dialog. See `ConfirmOptions.placement`.
  */
 const triggerFor = ({ placement = 'auto', customActions }: ConfirmOptions) => {
     if (placement === 'center' || customActions) return null

@@ -29,7 +29,7 @@ const badgeVariants = cva(
                 warning: 'bg-warning-tint text-warning-text',
                 danger: 'bg-danger-tint text-danger-text',
                 destructive: 'bg-danger-tint text-danger-text',
-                // Takes the colour of the text around it, as the boards do.
+                // Takes the color of the text around it, as the boards do.
                 outline:
                     'rounded-[5px] px-1.5 leading-5 font-normal shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--edge)_70%,transparent)]',
                 // A tag's size on the neutral fill: a value quoted beside a

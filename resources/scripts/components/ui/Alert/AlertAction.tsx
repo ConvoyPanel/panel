@@ -2,7 +2,7 @@ import { cn } from '@/utils'
 import { HTMLAttributes, forwardRef } from 'react'
 
 /**
- * The notice's one action, on the right and centred on the text block: a
+ * The notice's one action, on the right and centered on the text block: a
  * `size='sm'` outline or ghost button, or a link.
  */
 const AlertAction = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(

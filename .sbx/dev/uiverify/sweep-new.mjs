@@ -3,7 +3,7 @@
  *
  * Same contract as sweep.mjs: render, overflow at both widths, console, dark.
  * Plus the interactions these features are actually made of, recorded, because
- * a catalogue sheet and a permission picker are where a dialog regression would
+ * a catalog sheet and a permission picker are where a dialog regression would
  * show first.
  */
 import { BASE, launch, newContext, login, collectErrors } from '/opt/sbx-e2e/browser.mjs'
@@ -147,33 +147,33 @@ const dialogs = () =>
         titles: [...document.querySelectorAll('[role="dialog"] h2')].map(e => e.textContent.trim()),
     }))
 
-// The image catalogue: the whole point of Source A.
+// The image catalog: the whole point of Source A.
 await page.goto(BASE + '/admin/images', { waitUntil: 'networkidle' })
 await page.waitForTimeout(900)
 
-const catalogueTrigger = page.getByRole('button', { name: /catalog|catalogue|browse|import/i }).first()
+const catalogTrigger = page.getByRole('button', { name: /catalog|browse|import/i }).first()
 
-if (await catalogueTrigger.isVisible().catch(() => false)) {
-    await interaction('new-image-catalogue-open', null, async () => {
-        await catalogueTrigger.click()
+if (await catalogTrigger.isVisible().catch(() => false)) {
+    await interaction('new-image-catalog-open', null, async () => {
+        await catalogTrigger.click()
         await page.waitForTimeout(2500)
     })
 
     const st = await dialogs()
     console.log('     ' + JSON.stringify(st))
 
-    if (st.backdrops > 1) flag('new-image-catalogue-open', st.backdrops + ' backdrops for one sheet')
+    if (st.backdrops > 1) flag('new-image-catalog-open', st.backdrops + ' backdrops for one sheet')
 
     const rows = await page.evaluate(() => document.body.innerText.match(/AlmaLinux|Debian|Ubuntu|Rocky|Fedora/g)?.length ?? 0)
 
-    console.log('     catalogue entries visible: ' + rows)
+    console.log('     catalog entries visible: ' + rows)
 
-    if (!rows) flag('new-image-catalogue-open', 'sheet opened but listed no catalogue entries')
+    if (!rows) flag('new-image-catalog-open', 'sheet opened but listed no catalog entries')
 
     await page.keyboard.press('Escape')
     await page.waitForTimeout(600)
 } else {
-    flag('/admin/images', 'no catalogue trigger found in the toolbar')
+    flag('/admin/images', 'no catalog trigger found in the toolbar')
 }
 
 // Roles: the replacement for blanket root admin.

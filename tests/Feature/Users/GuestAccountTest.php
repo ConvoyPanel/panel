@@ -17,7 +17,7 @@ beforeEach(function () {
     fakeProxmox();
 
     // On for the bulk of these: what a guest can and cannot reach is only a question once the
-    // feature is switched on at all. The switch's own behaviour has its own block below.
+    // feature is switched on at all. The switch's own behavior has its own block below.
     app(PermissionSettings::class)->fill(['allow_guest_accounts' => true])->save();
 
     [$this->owner, , $this->server] = createServerModel();

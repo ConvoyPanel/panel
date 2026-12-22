@@ -16,7 +16,7 @@ use Spatie\LaravelData\Data;
  *
  * `exitStatus` is Proxmox's raw task exit string when the task failed (e.g. a
  * shutdown the guest refused) — kept verbatim so the UI can surface it as
- * detail — and normalised to the enum value ("OK"/"WARNINGS") on success.
+ * detail — and normalized to the enum value ("OK"/"WARNINGS") on success.
  */
 class PowerActionResultData extends Data
 {

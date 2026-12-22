@@ -15,7 +15,7 @@ class AnchorEnrollmentKeyService
      *
      * The enrollment endpoint has to tell the two apart to know whether it is
      * re-keying a known installation or admitting a new one, and the answer
-     * must not depend on a database lookup succeeding: an unrecognised token
+     * must not depend on a database lookup succeeding: an unrecognized token
      * has to fail as *the same kind* of token it was presented as, or a typo in
      * a rotation token starts being evaluated as an attempt to enroll.
      */

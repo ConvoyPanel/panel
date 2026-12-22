@@ -24,7 +24,7 @@ interface Props extends InputProps, VariantProps<typeof fieldVariants> {
     /**
      * Trailing slot on the label row (a hint popover, a "What's this?"). Kept
      * on the label's own line so the control still starts at the same offset as
-     * a plain labelled field beside it in a grid.
+     * a plain labeled field beside it in a grid.
      */
     labelAction?: ReactNode
     /**
@@ -105,7 +105,7 @@ const InputForm = ({
                             {...props}
                             {...field}
                             // Read-only, not disabled, while the form saves:
-                            // a disabled field turns grey, and on a fast save
+                            // a disabled field turns gray, and on a fast save
                             // that flashes like an error. FormButton shows
                             // the save is in progress.
                             readOnly={props.readOnly || formState.isSubmitting}

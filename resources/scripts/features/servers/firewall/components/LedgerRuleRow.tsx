@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/Tooltip'
 
 /*
- * Action is semantic colour on the word itself, never a filled badge and no
+ * Action is semantic color on the word itself, never a filled badge and no
  * longer a stripe down the row's edge -- the word already carries it, and the
  * stripe was a second, louder copy of the same fact. Accept is the
  * overwhelmingly common case, so rendering it in the brand accent put the
@@ -211,7 +211,7 @@ const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
                 // it came out of -- kept in place and dimmed so the slot it will
                 // drop into stays readable.
                 isDragging && 'opacity-40',
-                // A switched-off rule has to stop looking enforced. Greying only
+                // A switched-off rule has to stop looking enforced. Graying only
                 // the action left a full-strength DROP sitting next to a switch
                 // that said it was off.
                 !rule.isEnabled && 'opacity-60'

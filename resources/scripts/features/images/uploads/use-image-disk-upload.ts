@@ -39,7 +39,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
     const uuid = useRef<string | null>(null)
     const aborter = useRef<AbortController | null>(null)
     /** Set only by `cancel`, so a deliberate stop is not reported as a fault. */
-    const cancelled = useRef(false)
+    const canceled = useRef(false)
 
     const send = useCallback(
         async (from: number, size: number, chunkSize: number, id: string) => {
@@ -75,7 +75,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
     const start = useCallback(
         async (chosen: File) => {
             file.current = chosen
-            cancelled.current = false
+            canceled.current = false
             aborter.current = new AbortController()
 
             setError(null)
@@ -89,7 +89,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
 
                 await send(0, opened.size, opened.chunkSize, opened.uuid)
             } catch (e: any) {
-                if (cancelled.current) return
+                if (canceled.current) return
 
                 setError(e?.response?.data?.message ?? 'The upload stopped.')
                 setStatus(uuid.current ? 'interrupted' : 'error')
@@ -101,7 +101,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
     const resume = useCallback(async () => {
         if (!uuid.current || !file.current) return
 
-        cancelled.current = false
+        canceled.current = false
         aborter.current = new AbortController()
 
         setError(null)
@@ -117,7 +117,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
 
             await send(state.offset, state.size, state.chunkSize, state.uuid)
         } catch (e: any) {
-            if (cancelled.current) return
+            if (canceled.current) return
 
             setError(e?.response?.data?.message ?? 'The upload stopped.')
             setStatus('interrupted')
@@ -125,7 +125,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
     }, [send])
 
     const cancel = useCallback(async () => {
-        cancelled.current = true
+        canceled.current = true
         aborter.current?.abort()
 
         const id = uuid.current

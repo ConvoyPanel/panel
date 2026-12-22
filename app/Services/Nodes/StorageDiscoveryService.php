@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  * `storage.cfg`, so those land on the definition row. How full it is, is
  * observed per mount: one shared pool reads the same everywhere, but a local
  * definition names a physically different disk on every node, so the figures
- * land on this node's (storage, node) link and never overwrite a neighbour's
+ * land on this node's (storage, node) link and never overwrite a neighbor's
  * reading.
  *
  * Content types are not merely recorded but adopted: `stores_*` is overwritten

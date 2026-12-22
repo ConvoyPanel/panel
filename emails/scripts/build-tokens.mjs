@@ -40,7 +40,7 @@ const readBlock = (css, selector) => {
     )
 }
 
-/** `--label: var(--muted-foreground)` — follow the chain to a real colour. */
+/** `--label: var(--muted-foreground)` — follow the chain to a real color. */
 const deref = (vars, value, depth = 0) => {
     if (depth > 10) throw new Error(`Cyclic var() chain at ${value}`)
 
@@ -54,7 +54,7 @@ const deref = (vars, value, depth = 0) => {
 
 /**
  * Flatten alpha against an opaque backdrop. Email gets one composited hex
- * instead of a colour that needs the client to blend correctly — Outlook
+ * instead of a color that needs the client to blend correctly — Outlook
  * renders `rgba()` as fully opaque, so a 10% ring would arrive at 100%.
  */
 const over = (fg, bg) => {
@@ -70,7 +70,7 @@ const over = (fg, bg) => {
     })
 }
 
-/** Same colour, forced to a given alpha, then composited. */
+/** Same color, forced to a given alpha, then composited. */
 const mix = (fg, bg, alpha) => over({ ...toRgb(fg), alpha }, bg)
 
 const buildTheme = (vars, trayRing) => {
@@ -89,13 +89,13 @@ const buildTheme = (vars, trayRing) => {
     // `formatHex` drops alpha without a word, so a token that turns translucent
     // in app.css has to fail here rather than arrive at full strength.
     const opaque = name => {
-        const colour = get(name)
+        const color = get(name)
 
-        if ((colour.alpha ?? 1) < 1) {
+        if ((color.alpha ?? 1) < 1) {
             throw new Error(`${name} is translucent; composite it with over()`)
         }
 
-        return formatHex(colour)
+        return formatHex(color)
     }
 
     const tray = get('--tray')
@@ -117,7 +117,7 @@ const buildTheme = (vars, trayRing) => {
         '--color-card-ring': over(get('--edge'), tray),
         '--color-border': over(get('--border'), card),
 
-        // `--elevation-tray` is an inset shadow, not a colour: a soft dark edge
+        // `--elevation-tray` is an inset shadow, not a color: a soft dark edge
         // in light mode and a 10% white line in dark. Drawn as a 1px border.
         '--color-tray-ring': mix(trayRing.color, tray, trayRing.alpha),
     }
@@ -169,7 +169,7 @@ writeFileSync(
  * to an email client. See scripts/build-tokens.mjs for why each derived token
  * exists and why the dark set is a parallel palette rather than an override.
  *
- * Use as \`bg-card dark:bg-card-dark\`. Apple Mail and Outlook mac/iOS honour
+ * Use as \`bg-card dark:bg-card-dark\`. Apple Mail and Outlook mac/iOS honor
  * the variant; Outlook Windows ignores it and gets the light palette; the
  * Gmail app force-inverts regardless. The light palette is the real design.
  */

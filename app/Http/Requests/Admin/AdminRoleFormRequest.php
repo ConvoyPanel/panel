@@ -80,7 +80,7 @@ class AdminRoleFormRequest extends BaseApiRequest
                 $role = $this->route('admin_role');
 
                 // A system role's wording is the operator's to change; what it grants is not.
-                // Something has to stay recognisable when a custom role goes wrong.
+                // Something has to stay recognizable when a custom role goes wrong.
                 if ($role instanceof AdminRole
                     && $role->is_system
                     && ! $this->keepsPermissionsOf($role)) {

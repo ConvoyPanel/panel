@@ -9,7 +9,7 @@ type OverviewData = App.Data.Admin.Overview.OverviewData
 
 /**
  * One resource: the label on the left, the figures on the right, a meter in
- * the series colour under them (red once it runs hot), and an optional line
+ * the series color under them (red once it runs hot), and an optional line
  * of detail under the meter. A resource with nothing to measure against
  * shows "None" and no meter: an empty bar would claim "nothing in use".
  */

@@ -14,7 +14,7 @@ not from this page.
 
 Every card-shaped surface is two layers:
 
-- **The tray** (`Card`): a recessed grey surface (`bg-tray`, radius 12, inset
+- **The tray** (`Card`): a recessed gray surface (`bg-tray`, radius 12, inset
   `shadow-tray`) with 4px padding and a 4px gap between its parts. It holds the title row,
   the column labels, the footer: the things that describe the content.
 - **The card** (`CardContent`): the white surface inside it (`bg-card`, radius 8,
@@ -45,7 +45,7 @@ Every card-shaped surface is two layers:
 | `CardHeader` | `.../CardHeader.tsx` | Title row: 8px 16px (4px less at the bottom, the gap makes it up). 36px tall. |
 | `CardTitle` | `.../CardTitle.tsx` | 14/20, 500, ink. Renders `h2`; change with `as`. |
 | `CardDescription` | `.../CardDescription.tsx` | 13/20 muted, under the title. Usually leave it out (see below). |
-| `CardAction` | `.../CardAction.tsx` | Right side of the title row, centred on the title's line. Counts, a state, 28px buttons. |
+| `CardAction` | `.../CardAction.tsx` | Right side of the title row, centered on the title's line. Counts, a state, 28px buttons. |
 | `CardContent` | `.../CardContent.tsx` | The white card. `variant`: `default` (16px padding), `flush` (no padding, the content pads itself), `rows` (hairline-divided rows). `flex-1`. |
 | `CardRow` | `.../CardRow.tsx` | One row in a `rows` card: at least 44px, 16px side padding. |
 | `CardDetail` | `.../CardRow.tsx` | A key/value row: key muted on the left, value ink on the right. Inside `<CardContent variant='rows' as='dl'>`. |
@@ -64,7 +64,7 @@ Every card-shaped surface is two layers:
    on the right. `CardDescription` is for the rare card whose title cannot say what it
    holds.
 3. **Content goes in a `CardContent`, never straight in the `Card`.** Content directly in
-   the tray renders on the grey with no white card under it. The exceptions are the
+   the tray renders on the gray with no white card under it. The exceptions are the
    parts built to sit in the tray: `CardHeader`, `CardFooter`, `CardTable`, and a
    `DataTable`'s own tray.
 4. **No padding tricks.** Do not put `p-0`, `pt-0` or `p-5` on a card part to get a
@@ -96,7 +96,7 @@ Every card-shaped surface is two layers:
 
 A grid row stretches every tray to the tallest one. The tray is `flex-col` and
 `CardContent` is `flex-1`, so the shorter tray's card takes the extra height instead of
-leaving grey under it. Nothing to opt into: use `variant='rows'` and put the trays in a
+leaving gray under it. Nothing to opt into: use `variant='rows'` and put the trays in a
 grid.
 
 In a `rows` card the rows split the spare height evenly, but each grows by half its own
@@ -139,14 +139,14 @@ const columns: CardTableColumn<Address>[] = [
 
 What it decides:
 
-- **Labels are the tray's label row**: 13px muted on the grey, not a band inside the
+- **Labels are the tray's label row**: 13px muted on the gray, not a band inside the
   card. With `title`, the title takes the first column's label.
 - **Rows are 48px**, divided by hairlines, values in ink. Secondary text sets
   `text-muted-foreground` on its column.
 - **Columns hug their content; one takes the slack** (the last, or the one marked
   `fill`). A one-column table gets a spacer so it stays a column.
-- **The label row appears only when it says something**: a title, or a labelled column
-  with a neighbour.
+- **The label row appears only when it says something**: a title, or a labeled column
+  with a neighbor.
 - **It scrolls rather than overhangs.** Labels and rows scroll sideways together inside
   the tray; at 390px wide a four-column table scrolls, the page does not.
 - **`maxHeight`** caps the rows (`max-h-72` is about five) and makes the labels sticky,
@@ -202,10 +202,10 @@ Three shapes, for three kinds of fact (Components board, "Status"):
 
 - `StatusDot` tones: `success` (running, online), `neutral` (stopped), `warning`
   (starting, stopping), `danger` (unreachable), `info` (in progress), `unknown` (nothing
-  heard). `strong` colours the label too, at 500: beside a resource's name, or for a
+  heard). `strong` colors the label too, at 500: beside a resource's name, or for a
   state someone has to act on (Unreachable in a table). A healthy state in a table keeps
-  the row's colour.
-- The label is always there. Colour alone does not separate Stopped from Unknown for
+  the row's color.
+- The label is always there. Color alone does not separate Stopped from Unknown for
   everyone, and those mean different things.
 - `PowerStateBadge` (servers) and `NodeStatusIndicator` (nodes) are the dot.
 - Conditions: a failure is `danger`, work in progress `info`, a suspension `warning`.
@@ -214,7 +214,7 @@ Three shapes, for three kinds of fact (Components board, "Status"):
 ## Meters
 
 `LinearProgressBar` is a 4px track (`bg-segment`, radius 2) with a fill. The fill is ink
-unless you give it a colour: a resource's series colour (`bg-chart-cpu`, `-memory`,
+unless you give it a color: a resource's series color (`bg-chart-cpu`, `-memory`,
 `-disk`, `-bandwidth`), and `bg-danger` when it runs hot (`meterFill` in the admin
 overview helpers switches a series fill to danger at 90%).
 
@@ -223,12 +223,12 @@ changes at once: digits snap, they do not count up. Both respect
 `prefers-reduced-motion`.
 
 `SegmentedProgressBar` is the same track with several fills end to end; each segment
-passes its colour as a CSS value (`var(--chart-disk)`).
+passes its color as a CSS value (`var(--chart-disk)`).
 
 A meter needs a real ratio. When the data is missing, show a dash, not an empty bar: an
 empty bar says "nothing in use", which is a different claim from "we don't know".
 
-The dashboard's `Sparkline` takes a `color`: faint grey by default (the metric tiles are
+The dashboard's `Sparkline` takes a `color`: faint gray by default (the metric tiles are
 counts), a series token when the line is one resource. Never `var(--primary)`, which is
 ink.
 
@@ -262,7 +262,7 @@ only for empty states, never beside live data. `CollectionErrorState` is the sam
 with the `alert` scene and a Retry button.
 
 `IsoArt` and `buildIsoScene` draw other scenes from rounded slabs if a page needs its
-own; colours come from CSS variables on the `svg`, so dark mode follows the theme.
+own; colors come from CSS variables on the `svg`, so dark mode follows the theme.
 
 ## Forms in cards
 
@@ -360,12 +360,12 @@ A few deliberate choices that are easy to mistake for drift:
 - `SelectContent` keeps `alignItemWithTrigger`; pass `false` only when the popup must
   behave as a menu below the trigger.
 
-## Dialogs: centred or from the trigger
+## Dialogs: centered or from the trigger
 
 A dialog either opens where it rests, in the middle of the screen, or grows out of the
 button that opened it (the Motion board's "Dialog from its trigger").
 
-- **Centred.** It fades in and scales up from 96% in place. This is the default for
+- **Centered.** It fades in and scales up from 96% in place. This is the default for
   `DialogContent`, `AlertDialogContent` and `ConfirmDialog`, and it is right for forms
   and anything with fields, the identity and password check, type-the-name confirmations
   (`RebuildConfirmDialog`, `DeleteServerDialog`), confirmations with `customActions`, and
@@ -378,27 +378,27 @@ button that opened it (the Motion board's "Dialog from its trigger").
       picked by `confirm()` (below);
     - a short chooser or panel opened from a visible button whose purpose it continues:
       `DialogContent placement='trigger'`. The console picker grows out of Open console.
-      Forms stay centred, even when a button opens them.
+      Forms stay centered, even when a button opens them.
 
 ### Choosers and panels: `placement='trigger'`
 
 `DialogContent placement='trigger'` (and `ResponsiveDialogContent placement='trigger'`,
 which passes it on at desktop widths only) grows the dialog out of the button pressed to
 open it. It is still a Base UI dialog: the focus trap, Escape, outside presses, the
-backdrop and nested dialogs behave as in a centred one, and focus goes back to the
+backdrop and nested dialogs behave as in a centered one, and focus goes back to the
 button when it closes.
 
 - It takes the trigger only when the dialog opens within a second of a press on a button
   or link that is still on screen and not inside a menu, listbox, popover or open dialog.
-  Otherwise it opens centred, so the same dialog opened from a ⋯ menu entry ("Console
+  Otherwise it opens centered, so the same dialog opened from a ⋯ menu entry ("Console
   options…") or a shortcut needs nothing extra.
 - Phones keep the drawer. `ResponsiveDialogContent` drops `placement` below `md`.
-- The card is 400px wide (the centred dialog is 520px): a chooser stays close to the
+- The card is 400px wide (the centered dialog is 520px): a chooser stays close to the
   button it came from. It has the solid surface's padding and rows, and the caller's
   `className` applies to the content inside the card. Only the solid surface grows; the
   glass command bar ignores `placement='trigger'`.
 - The scrim is the faint one `TriggerConfirm` uses (`bg-black/6`, `bg-black/30` in dark
-  mode) rather than the centred dialog's grey wash, on the morph's 340ms and 220ms.
+  mode) rather than the centered dialog's gray wash, on the morph's 340ms and 220ms.
 - If the content changes height after it opens (a notice that loads), the card follows
   it, keeping the edge it grew from. On a window resize it moves with the button.
 
@@ -412,15 +412,15 @@ which arrives after the test rather than on the press; and the wide
 
 ### Confirmations: `TriggerConfirm` or `ConfirmDialog`
 
-`useConfirmationStore().confirm()` picks between the trigger card and the centred
-dialog on its own. The trigger card (`TriggerConfirm`) grows into a 256px card, centred
+`useConfirmationStore().confirm()` picks between the trigger card and the centered
+dialog on its own. The trigger card (`TriggerConfirm`) grows into a 256px card, centered
 on the button and 14px higher, holding the title, at most one short line and the
-confirming action: a full-width grey button, with a red label when the action is
+confirming action: a full-width gray button, with a red label when the action is
 destructive. There is no Cancel. The scrim, Escape, scrolling the button away and
 resizing the window answer "no", and the card shrinks back into the button.
 
 `confirm()` takes the trigger card on the same press rule as `placement='trigger'`
-above, and only when the call has no `customActions`. Otherwise it takes the centred
+above, and only when the call has no `customActions`. Otherwise it takes the centered
 dialog. Per call, `placement: 'center'` forces the dialog and `placement: 'trigger'`
 forces the card when the last pressed control is on screen.
 
@@ -429,7 +429,7 @@ be tightened first; if it really needs the room, pass `placement: 'center'`. A r
 with a disabled confirming button (a user who still owns servers) passes
 `placement: 'center'` too, so it gets the dialog's Close.
 
-- It is a `role='alertdialog'` labelled by its title and described by its line. Focus
+- It is a `role='alertdialog'` labeled by its title and described by its line. Focus
   goes to the card itself, not the confirming button, so Enter can't confirm by
   accident; Tab reaches the button.
 - Callers `await confirm()` and then start their work, so on confirm the card shrinks
@@ -443,10 +443,10 @@ press rule is `pressedTrigger` in `components/ui/Dialog/pressed-trigger.ts`.
 
 - The card is `position: fixed` and starts as the button's exact box: its rect,
   `border-radius`, `box-shadow` and background, read with `getComputedStyle` when it
-  opens. The background is the button's colour laid over whatever its ancestors paint,
+  opens. The background is the button's color laid over whatever its ancestors paint,
   so a hovered, translucent button (`bg-primary/88`) starts opaque and the page does not
   show through the card mid-way. It ends as `bg-popover`, `rounded-dialog` and
-  `shadow-dialog`. Size, position, radius, shadow and colour move together: 340ms to
+  `shadow-dialog`. Size, position, radius, shadow and color move together: 340ms to
   open and 220ms to close, on `ease-drawer`. The console picker starts ink and turns
   white (dark in dark mode) on the way.
 - The button's label is an inert, `aria-hidden` copy of the button. It fades out with a
@@ -454,7 +454,7 @@ press rule is `pressedTrigger` in `components/ui/Dialog/pressed-trigger.ts`.
   (90ms out, then the label back in 160ms after 80ms). The real button is hidden with
   `visibility: hidden` until the close finishes, then shown and focused again.
 - The content is laid out at its final width the whole time, so nothing reflows while
-  the box grows. The card is centred on the button with its top 14px above the button's,
+  the box grows. The card is centered on the button with its top 14px above the button's,
   stays 8px inside the viewport, and grows upwards when there is no room below, with its
   bottom edge 14px below the button's.
 - The content takes clicks only once the card has finished growing: a card that grows

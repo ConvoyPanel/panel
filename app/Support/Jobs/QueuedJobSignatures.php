@@ -12,9 +12,9 @@ use Symfony\Component\Finder\Finder;
  * A snapshot of every queued job's constructor, so that changing one has to be deliberate.
  *
  * A queued payload is a wire format between two versions of the panel. Convoy's long Proxmox
- * operations are modelled as jobs that re-enqueue themselves until the remote task finishes — a
+ * operations are modeled as jobs that re-enqueue themselves until the remote task finishes — a
  * clone polls itself for up to thirty minutes — so on any upgrade there is work in Valkey that was
- * serialised by the *old* release and will be executed by the *new* one. The queue cannot be
+ * serialized by the *old* release and will be executed by the *new* one. The queue cannot be
  * drained first; there is no moment when it is reliably empty.
  *
  * That crossing is safe today because the payloads are nearly stateless: `SerializesModels` stores
@@ -38,7 +38,7 @@ use Symfony\Component\Finder\Finder;
  *
  * The snapshot is not a policy engine and does not try to be. It fails the build when a signature
  * moves; a human reads the diff and decides whether the change needs a compatibility shim. That
- * decision needs judgement about which release is upgrading from which, which is exactly the thing
+ * decision needs judgment about which release is upgrading from which, which is exactly the thing
  * a linter cannot supply.
  *
  * Regenerate with {@see RefreshJobSignaturesCommand} and review the diff before committing.
@@ -108,7 +108,7 @@ final class QueuedJobSignatures
 
             $reflection = new ReflectionClass($class);
 
-            // Abstract bases and the middleware living alongside the jobs are never serialised
+            // Abstract bases and the middleware living alongside the jobs are never serialized
             // onto the queue, so their shape is nobody's compatibility problem.
             if ($reflection->isAbstract() || ! $reflection->implementsInterface(ShouldQueue::class)) {
                 continue;

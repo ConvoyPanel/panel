@@ -12,7 +12,7 @@ import { SelectForm } from '@/components/ui/Forms'
 export const NEWEST_BUILD = 'newest'
 
 /**
- * A catalogue build has no version of its own, so it goes by the date it was
+ * A catalog build has no version of its own, so it goes by the date it was
  * built. A build the operator published goes by the number they gave it.
  */
 export const buildLabel = (version: ImageVersion) => {

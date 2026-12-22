@@ -7,7 +7,7 @@ test.use({ storageState: storageState('superadmin') })
 
 /**
  * Where each character of `text` sits on screen inside `element`: the
- * horizontal centre of its box, in the order the characters are stored.
+ * horizontal center of its box, in the order the characters are stored.
  */
 const characterPositions = (element: Locator, text: string) =>
     element.evaluate((root, needle) => {

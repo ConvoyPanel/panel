@@ -108,7 +108,7 @@ class InstallMigratedGuestJob implements ShouldQueue
 
         if ($job->status !== AnchorJobStatus::Completed) {
             $reason = $job->reason($job->status === AnchorJobStatus::Cancelled
-                ? 'the install was cancelled.'
+                ? 'the install was canceled.'
                 : 'the install failed without a reason.');
 
             if ($job->status === AnchorJobStatus::Failed && $this->artifactIsGone($reason)) {

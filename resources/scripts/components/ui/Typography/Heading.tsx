@@ -16,8 +16,8 @@ type HeadingProps<T extends ElementType> = {
 
 /*
  * The size class goes in through clsx, not cn: tailwind-merge does not know the
- * custom `text-heading`/`text-resource` sizes, files them as text colours and
- * would drop one the moment a caller passed a colour.
+ * custom `text-heading`/`text-resource` sizes, files them as text colors and
+ * would drop one the moment a caller passed a color.
  */
 const sizes: Record<HeadingSize, string> = {
     page: 'text-heading',

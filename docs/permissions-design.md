@@ -333,7 +333,7 @@ two clicks rather than reassembling ten permissions from memory. That is what ke
 account from costing anything.
 
 A built-in role's name and description are editable; its permissions are not, and it cannot be
-deleted, so an install always has something recognisable to fall back to. Authoring a role at all
+deleted, so an install always has something recognizable to fall back to. Authoring a role at all
 is restricted to a superadmin, or a token with full access: `tokens.manage`, `settings.manage` and
 `users.impersonate` are each a path back to full control, so an operator who could mint a role
 holding one could promote themselves in a single step. Assigning an existing role needs only

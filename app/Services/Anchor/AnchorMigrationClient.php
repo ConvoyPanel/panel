@@ -65,7 +65,7 @@ class AnchorMigrationClient
      * ends with `qm template` unless it is told otherwise. Letting that default
      * stand would hand the tenant back a machine that cannot be started, after
      * a migration that reported success. The agent refusing to advertise
-     * `migration.install` is what keeps an agent too old to honour this from
+     * `migration.install` is what keeps an agent too old to honor this from
      * being sent a guest at all.
      */
     public function install(

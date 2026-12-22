@@ -150,7 +150,7 @@ ddev restart                      # picks up the Chromium libraries
 ddev npm run test:e2e:install     # downloads headless Chromium into the container
 ```
 
-Add this to the panel's `.env` so the catalogue specs read the fixture instead of the live CDN.
+Add this to the panel's `.env` so the catalog specs read the fixture instead of the live CDN.
 `tests/e2e/fixtures/registry.json` is served on that port while the suite runs:
 
 ```dotenv
@@ -161,7 +161,7 @@ Then:
 
 ```bash
 ddev npm run test:e2e                         # everything except @live
-ddev npm run test:e2e -- catalogue            # one spec file
+ddev npm run test:e2e -- catalog            # one spec file
 ddev npm run test:e2e -- --grep @live         # needs PROXMOX_* exported, see below
 ```
 

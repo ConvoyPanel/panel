@@ -15,12 +15,12 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import ThemeToggle from '@/components/ui/ThemeToggle.tsx'
 
 /**
- * The auth screens' frame: one centred column on the white page, the Convoy
+ * The auth screens' frame: one centered column on the white page, the Convoy
  * mark and wordmark over a tray, and a quiet theme toggle under it.
  *
  * The column stays at sm:w-96: the card holds two 36px fields and a button,
  * and more width is dead space (docs/card-design.md, "Auth screens"). It is
- * top-aligned rather than centred, so a form that grows (a password's
+ * top-aligned rather than centered, so a form that grows (a password's
  * criteria, an error) grows downwards instead of moving the whole column.
  */
 const AuthColumn = ({ children }: { children: ReactNode }) => (

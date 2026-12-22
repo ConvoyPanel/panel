@@ -6,7 +6,7 @@ import { Button, ButtonProps } from '@/components/ui/Button'
 /**
  * The form's submit button, busy while the form saves. It is the only part of
  * the form that shows the save: the `Forms` fields go read-only rather than
- * disabled, so a fast save doesn't flash every field grey.
+ * disabled, so a fast save doesn't flash every field gray.
  */
 const FormButton = forwardRef<
     HTMLButtonElement,

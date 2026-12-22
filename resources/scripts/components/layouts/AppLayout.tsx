@@ -38,7 +38,7 @@ const AppLayout = ({ routes, children }: Props) => {
                 <Header nav={nav} />
                 <div className='bg-panel shadow-panel rounded-panel mx-2 mt-2 mb-2 flex min-w-0 grow flex-col sm:mt-0 sm:ml-0'>
                     {/*
-                     * The column is capped at 1200px and centred in the panel
+                     * The column is capped at 1200px and centered in the panel
                      * (not the viewport). The cap lives on the @container
                      * element so the pages' container queries measure the
                      * column they actually get.

@@ -23,9 +23,9 @@ const CELL_TONES: Record<AddressMapState, string> = {
     assigned: 'bg-address-assigned',
     reserved: 'bg-address-reserved',
     /* Hatched, not just neutral: network, broadcast and gateway are structural. The texture says
-       "not a colour you can act on" before the reader has hovered anything. */
+       "not a color you can act on" before the reader has hovered anything. */
     system: 'bg-address-system [background-image:repeating-linear-gradient(45deg,color-mix(in_oklab,var(--foreground)_22%,transparent)_0_2px,transparent_2px_4px)]',
-    /* Held by a migration in flight: the same colour as a reservation, because that is the state
+    /* Held by a migration in flight: the same color as a reservation, because that is the state
        the row is in, and the legend word is what says it is temporary. */
     migrating: 'bg-address-reserved',
     /* Two servers claim it. The one cell on the map that means "come and look at this". */
@@ -81,7 +81,7 @@ interface Props {
  * Selection is what makes it more than a picture. Click takes one address, drag takes the run
  * under the pointer, shift-click takes the run from the last click — the gesture that turns
  * "reserve .2 through .10 for infrastructure" into one action instead of nine trips through a row
- * menu. Only materialised units can be selected: there is nothing to act on until an address row
+ * menu. Only materialized units can be selected: there is nothing to act on until an address row
  * exists.
  */
 const AddressMap = ({

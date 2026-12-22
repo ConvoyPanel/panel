@@ -55,7 +55,7 @@ highlights, Escape closes only the select, 2nd Escape closes the dialog.
   `DialogContent` scales back per `--nested-dialogs` via `data-nested-dialog-open`. **Use this for any
   modal-on-modal; do NOT reintroduce a queue.**
 - **The gate:** `AuthDialog` takes only `onCancel`, renders inside the dialog it guards, and opens itself while
-  `isIdentityValid()` is false. Confirming flips it closed and reveals the parent. Cancelling closes the whole
+  `isIdentityValid()` is false. Confirming flips it closed and reveals the parent. Canceling closes the whole
   flow (`onCancel`) so nobody is left in settings they never authenticated for.
 - `createModalStore` now keeps only `activeModal`/`modalData`/`openModal`/`closeModal` — all the six row-modal
   stores (ipam ×3, nodes ×2, template-groups, locations) ever used; they inherit the no-flash fix for free.
@@ -153,7 +153,7 @@ action in each of the empty and populated states; drawer at 390px with no overfl
 **The frontend-overhaul audit is now 66 done / 0 open.** The last known flagship-screen gap is closed,
 and the final app-wide collection-state/mobile sweeps are complete:
 1. **Admin server Disks tab — LIVE-VERIFIED 2026-07-15.** The groundwork also found a real bug on the way
-   (`458b04d7`, see below). Maintainer authorised provisioning on real hardware:
+   (`458b04d7`, see below). Maintainer authorized provisioning on real hardware:
    - `DevNodeSeeder` + `.env` `PROXMOX_*` gives a working node; `/api/admin/nodes/{id}/status` returned real
      hardware (AMD EPYC 9654, PVE 9.2.2, kernel 7.0.2-6). **SSH works** from the sandbox:
      `ddev exec ssh -o StrictHostKeyChecking=no root@100.124.151.52` (`PROXMOX_SSH_TARGET`).
@@ -165,7 +165,7 @@ and the final app-wide collection-state/mobile sweeps are complete:
    - The node's only storage is **`local`** (~100GB, `storesKvm`). Attaching it via
      `POST /api/admin/nodes/{id}/storages` needs `stores_snippets` (it is required and easy to miss).
    - A disposable Convoy server + primary-disk row pointed the UI at stopped VM 9999. Authenticated Playwright
-     at 1440 px proved the 8 GiB `scsi0` primary is labelled **Managed** with no action menu, then used the real
+     at 1440 px proved the 8 GiB `scsi0` primary is labeled **Managed** with no action menu, then used the real
      UI/API/PVE path to add a 1 GiB `scsi1`, resize it to 2 GiB, confirm removal, and return to primary-only.
      PVE config and `/var/lib/vz/images/9999` then contained only the original 8 GiB primary — no `unusedN`
      entry and no orphaned secondary volume. A delayed real disks GET showed three table-shaped skeleton rows;
@@ -251,7 +251,7 @@ real contextual empty state with an Add node action. Browser-verified at desktop
 ⚠️ **The Nodes card's dense desktop table is deliberate — do not convert it to Item rows.** This session did,
 on the audit's "bespoke desktop/mobile table split" line, and the maintainer reverted it: the table is part of
 the approved dashboard redesign, and dropping it also dropped the only visible thing naming the meter (the
-`Memory allocated` column header on desktop, an explicit `StatLabel` on mobile), leaving an unlabelled bar. Only
+`Memory allocated` column header on desktop, an explicit `StatLabel` on mobile), leaving an unlabeled bar. Only
 the mobile rows moved onto shared `Item`/`ItemGroup`, and no `Show all` cap was added. — prior:
 **dashboard accessibility + second bundle pass completed** — shared
 empty states now render for Needs attention and Backups & ISOs; the global muted token and configurable
@@ -356,7 +356,7 @@ follow-ups** below — all doable in-sandbox, no prod data.
   the state it produces is called `running`. `GET /state` is unchanged and still reads the guest's live
   condition — the two used to share a path with opposite meanings, which is what made the old body look
   reasonable. Controller methods are now `sendPowerCommand`; frontend helpers are `sendPowerCommand` /
-  `useSendPowerCommand`. POST (not PATCH) matches the neighbouring `/suspend` + `/unsuspend` actions.
+  `useSendPowerCommand`. POST (not PATCH) matches the neighboring `/suspend` + `/unsuspend` actions.
 - **IPAM allocator rewrite** — all 4 slices done. Allocation is one indexed `FOR UPDATE SKIP LOCKED`
   query (O(log N + n), race-free); IPs stored as Postgres `inet` with a partial index; sparse
   materialization for large/v6 blocks (no address-space-sized generation); `AddressState` enum
@@ -376,7 +376,7 @@ follow-ups** below — all doable in-sandbox, no prod data.
   resource ability picker). **Browser-verified 2026-07-15:** the admin flow created a scoped
   `overview:read` application token, showed and copied its one-time plaintext, inserted the DataTable row,
   and revoked it through the action menu/confirmation. At 390 px, the account flow created
-  `servers:read`, copied the reveal, rendered the correctly-labelled Item row, revoked it, and returned to
+  `servers:read`, copied the reveal, rendered the correctly-labeled Item row, revoked it, and returned to
   the contextual empty state. Both disposable tokens were removed; no horizontal overflow or unexpected
   console/API errors.
 - **VM power actions (admin + client)** — shared `SendServerPowerCommand` action, admin `getState`/`updateState`
@@ -505,7 +505,7 @@ Researched direction retained for each; none built unless noted.
   popup/item chrome, and irreversible menu actions use the shared `variant="destructive"`. Command search and
   `ResourceComboboxForm` use the standard 32px `InputGroup`; the combobox now exposes its form ID,
   `aria-invalid`/description linkage, expanded/controls state, disabled submission state, and an accessible
-  search label. OTP slots use the same 32px/ring/radius treatment, the authenticator input is properly labelled,
+  search label. OTP slots use the same 32px/ring/radius treatment, the authenticator input is properly labeled,
   and formerly silent icon-only actions now have accessible names. The node-create memory Amount label now
   targets the actual input. Browser verification covered menu keyboard navigation and focus return,
   checkbox-menu semantics/stay-open behavior, menu→responsive confirmation-dialog handoff, Command keyboard
@@ -1168,7 +1168,7 @@ Researched direction retained for each; none built unless noted.
   add a Postgres CI service" note is obsolete, nothing to do there. ⚠️ Never point `RefreshDatabase` at
   dev `db` — it will wipe it; recover via
   `ddev snapshot restore postgres-baseline`.
-- **PHPStan is at ZERO** (level 5, `app/`). `ddev exec ./vendor/bin/phpstan analyse --memory-limit=4G` is
+- **PHPStan is at ZERO** (level 5, `app/`). `ddev exec ./vendor/bin/phpstan analyze --memory-limit=4G` is
   green — keep it green. (Getting there fixed real runtime bugs: `ServerDeletionService` enum-vs-string
   comparison broke every admin deletion; passkey actions TypErrored under webauthn-lib ^5 — see git
   history if these resurface. **`PublicKeyCredentialSource` → `CredentialRecord` migration DONE**

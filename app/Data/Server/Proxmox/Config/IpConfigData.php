@@ -6,7 +6,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * A parsed PVE cloud-init `ipconfig{n}` property string
- * (`ip=<cidr>,gw=<addr>,ip6=<cidr>,gw6=<addr>`). Modelling it lets a config sync
+ * (`ip=<cidr>,gw=<addr>,ip6=<cidr>,gw6=<addr>`). Modeling it lets a config sync
  * compare the desired vs. stored ipconfig structurally, so an unchanged NIC isn't
  * rewritten (which would enqueue a redundant Proxmox "Configure" task).
  */

@@ -69,7 +69,7 @@ it('tells an accepted member from a refused one in the same 9.3 answer', functio
 });
 
 it('still refuses a node whose entry has a reason it does not know', function () {
-    // A later PVE may add a key the panel can't summarise. The node is still
+    // A later PVE may add a key the panel can't summarize. The node is still
     // refused; it just gets the generic sentence.
     $preconditions = preconditionsFromJson('{"not_allowed_nodes": {"pve3": {"some-new-check": ["x"]}}}');
 

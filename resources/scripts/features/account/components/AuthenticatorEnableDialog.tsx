@@ -92,7 +92,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
     })
 
     useEffect(() => {
-        let cancelled = false
+        let canceled = false
 
         const main = async () => {
             setSetup(null)
@@ -113,13 +113,13 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                     getSecretKey(),
                 ])
 
-                if (cancelled) {
+                if (canceled) {
                     return
                 }
 
                 setSetup({ qrCode, secretKey, codesAreNew: !codesExisted })
             } catch (e) {
-                if (cancelled) {
+                if (canceled) {
                     return
                 }
 
@@ -133,7 +133,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
         void main()
 
         return () => {
-            cancelled = true
+            canceled = true
         }
     }, [open])
 

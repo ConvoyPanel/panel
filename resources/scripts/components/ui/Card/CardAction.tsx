@@ -7,7 +7,7 @@ import { trayControls } from './tray.ts'
  * The right-hand slot of a `CardHeader`: a 28px button or menu, or a short
  * aside in 13px muted text (a count, "Optional", a state).
  *
- * It is centred on the title's line and its negative margin keeps a 28px
+ * It is centered on the title's line and its negative margin keeps a 28px
  * control from making the 36px row taller. A button sits 8px in from the
  * card's right edge, the same inset as a footer button; text keeps the
  * title row's 16px. A segmented control at the end sits flush with the

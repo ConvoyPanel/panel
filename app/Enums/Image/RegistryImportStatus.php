@@ -3,9 +3,9 @@
 namespace App\Enums\Image;
 
 /**
- * What the panel already holds of a catalogue entry.
+ * What the panel already holds of a catalog entry.
  *
- * Computed per fetch by comparing the catalogue's disk hashes against the
+ * Computed per fetch by comparing the catalog's disk hashes against the
  * versions already imported, so nothing has to be stored or kept in step.
  */
 enum RegistryImportStatus: string

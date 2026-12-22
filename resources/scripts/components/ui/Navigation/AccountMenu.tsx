@@ -59,7 +59,7 @@ const AccountMenu = () => {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 {/* The avatar is the button: a 32px circle with its tint's own
-                    colour as a 20% inner ring, no outline around it. */}
+                    color as a 20% inner ring, no outline around it. */}
                 <button
                     type='button'
                     className='focus-visible:shadow-focus rounded-full outline-none'

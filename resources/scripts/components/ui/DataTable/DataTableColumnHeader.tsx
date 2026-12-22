@@ -18,7 +18,7 @@ interface DataTableColumnHeaderProps<
  *
  * Plain label text that happens to be clickable, not a button box: the label
  * row is 13px text on the tray, and a 34px button in it would make the row
- * taller than its neighbours'. The arrow shows the current direction. An
+ * taller than its neighbors'. The arrow shows the current direction. An
  * unsorted column shows a faint two-way arrow, which darkens on hover.
  */
 const DataTableColumnHeader = <TData, TValue>({

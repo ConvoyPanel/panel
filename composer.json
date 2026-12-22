@@ -75,7 +75,7 @@
       "@php artisan key:generate --ansi"
     ],
     "analyze": [
-      "./vendor/bin/phpstan analyse --memory-limit=4G"
+      "./vendor/bin/phpstan analyze --memory-limit=4G"
     ]
   },
   "extra": {

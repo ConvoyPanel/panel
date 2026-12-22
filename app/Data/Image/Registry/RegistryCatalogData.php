@@ -5,10 +5,10 @@ namespace App\Data\Image\Registry;
 use Spatie\LaravelData\Data;
 
 /**
- * A published catalogue, as the admin area browses it.
+ * A published catalog, as the admin area browses it.
  *
  * Not a stored entity: this is the decoded result of one fetch, cached for
- * minutes and thrown away. Nothing in the panel subscribes to a catalogue, and
+ * minutes and thrown away. Nothing in the panel subscribes to a catalog, and
  * an import copies an entry rather than linking to one.
  */
 class RegistryCatalogData extends Data

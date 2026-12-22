@@ -82,7 +82,7 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
         const fit = VIEWPORT / Math.min(w, h)
 
         setNatural({ w, h })
-        // Opens centred, which is the crop the panel would have taken anyway:
+        // Opens centered, which is the crop the panel would have taken anyway:
         // so confirming without touching anything changes nothing.
         setOffset({
             x: (VIEWPORT - w * fit) / 2,

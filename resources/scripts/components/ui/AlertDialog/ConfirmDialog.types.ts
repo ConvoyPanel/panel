@@ -41,10 +41,10 @@ export type ConfirmOptions = {
     /**
      * Where the confirmation opens. `auto` grows it out of the button that
      * asked (`TriggerConfirm`) when that button is still on screen and not in
-     * a menu, popover or dialog, and centres it otherwise. `center` always
-     * centres it, for a description too long for the small card. `trigger`
+     * a menu, popover or dialog, and centers it otherwise. `center` always
+     * centers it, for a description too long for the small card. `trigger`
      * grows it out of the last pressed control whenever one is on screen.
-     * `customActions` are always centred.
+     * `customActions` are always centered.
      */
     placement?: 'auto' | 'trigger' | 'center'
 }

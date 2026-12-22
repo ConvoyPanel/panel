@@ -80,7 +80,7 @@ export const record = async (
 }
 
 /*
- * Lay frames out as a labelled grid and screenshot it.
+ * Lay frames out as a labeled grid and screenshot it.
  *
  * Composed in a page rather than with an image tool so that reviewing a strip
  * costs one image instead of forty, and the elapsed-ms label sits on the frame

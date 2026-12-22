@@ -31,7 +31,7 @@ export interface ImageVersion {
     minimumDisk: number
     source: ImageSource
     isActive: boolean
-    /** When the publisher built it, for an image that came from a catalogue. */
+    /** When the publisher built it, for an image that came from a catalog. */
     builtAt: string | null
 }
 
@@ -53,7 +53,7 @@ export interface ImageDefinition {
     uuid: string
     imageGroupUuid: string
     name: string
-    /** The catalogue entry this was imported from, if it was. */
+    /** The catalog entry this was imported from, if it was. */
     registrySlug: string | null
     description: string | null
     isAdminOnly: boolean
@@ -70,7 +70,7 @@ export interface ImageDefinition {
     versions?: ImageVersion[]
 }
 
-/** How the OS picker is organised. Carries no bytes and no hardware. */
+/** How the OS picker is organized. Carries no bytes and no hardware. */
 export interface ImageGroup {
     uuid: string
     name: string
@@ -119,9 +119,9 @@ export interface HardwareSchema {
 }
 
 /**
- * One entry in a published catalogue.
+ * One entry in a published catalog.
  *
- * Not a stored record on either side: the panel reads a catalogue when someone
+ * Not a stored record on either side: the panel reads a catalog when someone
  * opens the browser, and an import copies the entry into an ordinary image
  * definition the operator then owns.
  */
@@ -133,7 +133,7 @@ export interface RegistryTemplate {
     arch: string
     ostype: string
     description: string | null
-    /** Derived from the build date: the catalogue numbers nothing itself. */
+    /** Derived from the build date: the catalog numbers nothing itself. */
     version: string
     builtAt: string
     disks: ImageDisk[]

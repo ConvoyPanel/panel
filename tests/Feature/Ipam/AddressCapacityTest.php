@@ -203,7 +203,7 @@ it('searches addresses by a partial ip, not just an exact one', function () {
         ->toBe(['192.0.2.88', '192.0.2.89']);
 });
 
-it('summarises every pool, not just the page on screen', function () {
+it('summarizes every pool, not just the page on screen', function () {
     $summary = $this->actingAs($this->admin)
         ->getJson('/api/admin/address-block-groups/summary')
         ->assertSuccessful()

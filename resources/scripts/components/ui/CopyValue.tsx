@@ -32,8 +32,8 @@ interface CopyButtonProps {
     /** Names the value in the accessible label: `Copy {label}`. */
     label: string
     /**
-     * `outline` is the white button with the ring, for a grey surface such as
-     * a code block. `tray` is a grey button with no ring, for inside a white
+     * `outline` is the white button with the ring, for a gray surface such as
+     * a code block. `tray` is a gray button with no ring, for inside a white
      * value field. `ghost` has no surface until hovered, for the end of a row
      * in a white card (the overview's addresses).
      */

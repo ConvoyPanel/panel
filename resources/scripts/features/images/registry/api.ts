@@ -10,9 +10,9 @@ import {
 import { type DataResponse, apiFetch } from '@/lib/api'
 
 /**
- * A published catalogue of images, browsed and copied from.
+ * A published catalog of images, browsed and copied from.
  *
- * Read-only on the catalogue's side. Importing an entry leaves an ordinary
+ * Read-only on the catalog's side. Importing an entry leaves an ordinary
  * image definition behind, which is then the panel's own to edit, retire and
  * delete — nothing here subscribes to anything.
  */
@@ -45,7 +45,7 @@ export const registryQueries = {
 export const useRegistryCatalog = () => useQuery(registryQueries.catalog())
 
 /**
- * Reads the catalogue again from its publisher. A plain refetch is answered
+ * Reads the catalog again from its publisher. A plain refetch is answered
  * from the panel's server-side cache, so it cannot show a build published
  * since the panel last looked.
  */

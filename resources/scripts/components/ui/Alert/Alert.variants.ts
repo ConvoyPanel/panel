@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority'
 
 /*
  * A compact inline notice (handoff, Notices): a tinted box, the words in the
- * status colour, a 16px mark on the first line and an optional action on the
+ * status color, a 16px mark on the first line and an optional action on the
  * right. `default` is neutral, for a plain note; pick `info`, `warning` or
  * `destructive` when the notice carries that meaning.
  */

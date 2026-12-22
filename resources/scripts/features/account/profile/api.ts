@@ -72,7 +72,7 @@ export const updateEmail = async (
 }
 
 /**
- * Sent as multipart rather than through `apiFetch`, which serialises its body
+ * Sent as multipart rather than through `apiFetch`, which serializes its body
  * as JSON. The panel keeps only the re-encoded result, so the response is the
  * account as it now stands rather than anything about the file that was sent.
  */

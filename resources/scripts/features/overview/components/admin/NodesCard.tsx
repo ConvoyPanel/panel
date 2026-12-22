@@ -16,7 +16,7 @@ type ResourceUsage = App.Data.Admin.Overview.ResourceUsageData
 
 /**
  * A meter and its percentage on one line (Dashboard board, Nodes card), in
- * the resource's series colour until it runs hot. The cell has room for the
+ * the resource's series color until it runs hot. The cell has room for the
  * bar and the percentage, not for "5.1 GiB of 8 GiB" as well, so the exact
  * figures are in the tooltip.
  */

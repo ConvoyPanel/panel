@@ -8,11 +8,11 @@ type TextProps<T extends ElementType> = {
 
 /*
  * The two small steps of the type scale. Size classes go in through clsx: tailwind-merge
- * does not know `text-hint`/`text-meta`, files them as colours and would drop them next
- * to the colour class.
+ * does not know `text-hint`/`text-meta`, files them as colors and would drop them next
+ * to the color class.
  */
 
-/** 13/20 in the secondary colour: hints under a field, table headers, footers. */
+/** 13/20 in the secondary color: hints under a field, table headers, footers. */
 const Hint = <T extends ElementType = 'p'>({
     as,
     className,

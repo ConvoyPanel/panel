@@ -80,7 +80,7 @@ it('mints a single-use signed SSO link for a user', function () {
     expect($link)->toContain('/api/auth/sso/'.$target->uuid)
         ->and($link)->toContain('signature=');
 
-    // The freshly minted link is honoured by the consume endpoint (logs the target in). Drop the
+    // The freshly minted link is honored by the consume endpoint (logs the target in). Drop the
     // admin session first so the `guest`-only consume route runs (a fresh browser has no session).
     auth()->logout();
 

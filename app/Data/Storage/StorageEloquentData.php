@@ -87,7 +87,7 @@ class StorageEloquentData extends Data
          * deduplicating backends where the subtraction is not valid — there the
          * ledger legitimately exceeds physical bytes, and clamping the result at
          * zero would present "no unaccounted space" as a finding rather than an
-         * artefact of the arithmetic.
+         * artifact of the arithmetic.
          */
         public ?int $untracked,
         // What a new disk may actually consume: physicalFree − reservedBytes.

@@ -109,7 +109,7 @@ const WebhookDetail = () => {
     const { webhookUuid } = Route.useParams()
     const navigate = useNavigate()
     const { data: webhook } = useWebhook(webhookUuid)
-    const { data: catalogue } = useWebhookEvents()
+    const { data: catalog } = useWebhookEvents()
 
     const [editing, setEditing] = useState(false)
     const [viewing, setViewing] = useState<WebhookDelivery | null>(null)
@@ -163,9 +163,9 @@ const WebhookDetail = () => {
     })
 
     // The events this webhook can have received, so the filter offers only
-    // those rather than the whole catalogue.
+    // those rather than the whole catalog.
     const eventOptions = useMemo(() => {
-        const subscribed = (catalogue ?? []).filter(name =>
+        const subscribed = (catalog ?? []).filter(name =>
             webhook?.events.some(entry => entryMatches(entry, name))
         )
 
@@ -176,7 +176,7 @@ const WebhookDetail = () => {
                 label: name,
             })),
         ]
-    }, [catalogue, webhook?.events])
+    }, [catalog, webhook?.events])
 
     if (!webhook) {
         return (

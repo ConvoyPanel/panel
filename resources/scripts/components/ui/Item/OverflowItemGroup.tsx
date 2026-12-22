@@ -76,7 +76,7 @@ const OverflowItemGroup = ({ rows, max = 3, title, className }: Props) => {
                         <SheetTitle>{title}</SheetTitle>
                     </SheetHeader>
                     {/* `scroll-fade` masks the list's own edges rather than
-                        overlaying a colour, and tracks scroll position: crisp
+                        overlaying a color, and tracks scroll position: crisp
                         at the top until you scroll, crisp at the bottom once
                         you reach the end, and inert entirely when the list
                         doesn't overflow. Firefox hasn't shipped scroll-driven

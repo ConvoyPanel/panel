@@ -13,7 +13,7 @@ type AnyQueryOptions = FetchQueryOptions<any, any, any, any>
  * (`defaultPreload: 'intent'` in app.tsx), and runs the loader again on the
  * click. So the request is usually back, or at least on its way, by the time
  * the page mounts and asks for the same key. Fresh data is not fetched again:
- * `prefetchQuery` honours the query's `staleTime`.
+ * `prefetchQuery` honors the query's `staleTime`.
  *
  * Pass the same query options the page's own hooks use. A key that differs is
  * a wasted request and the page loads as if this were not here.

@@ -71,7 +71,7 @@ class Webhook extends Model
         return WebhookEvents::matches($this->events ?? [], $event);
     }
 
-    /** A fresh signing secret, prefixed so one found in a log is recognisable. */
+    /** A fresh signing secret, prefixed so one found in a log is recognizable. */
     public static function generateSecret(): string
     {
         return 'whsec_'.Str::random(40);

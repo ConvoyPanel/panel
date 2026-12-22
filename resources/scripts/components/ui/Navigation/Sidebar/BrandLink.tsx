@@ -9,7 +9,7 @@ interface Props {
 
 /**
  * The mark and wordmark at the top of the sidebar, linking to the workspace's
- * home. Collapsed, the padding goes from 8 to 7 so the 18px mark sits centred
+ * home. Collapsed, the padding goes from 8 to 7 so the 18px mark sits centered
  * in the 32px column of the 52px rail.
  */
 const BrandLink = ({ collapsed }: Props) => {

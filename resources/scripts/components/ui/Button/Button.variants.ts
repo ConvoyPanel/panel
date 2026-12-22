@@ -10,7 +10,7 @@ import { cva } from 'class-variance-authority'
  * - `default` (primary): ink with a faint top highlight. One per screen.
  * - `outline` (the board's "secondary"; `secondary` is the same button): white
  *   with the 20% ring and a 1px drop.
- * - `ghost`: secondary-colour text, no surface until hovered. Cancel, and
+ * - `ghost`: secondary-color text, no surface until hovered. Cancel, and
  *   icon-only buttons such as a row's menu, which never get an outline.
  * - `destructiveOutline`: red text on the white button. Anything that *opens*
  *   the confirmation of a destructive action: Delete, Kill, Shut down.
@@ -22,9 +22,9 @@ import { cva } from 'class-variance-authority'
  * footer, a table row), `lg` 36px (beside a 36px field). `icon` and `icon-sm`
  * are the square 34px and 28px icon-only buttons.
  *
- * Disabled is one look for every filled variant: the tray grey with a hairline
+ * Disabled is one look for every filled variant: the tray gray with a hairline
  * and placeholder text. A button that is busy (`aria-busy`, from `loading`) is
- * disabled for clicks but keeps its own colours, so the press reads as
+ * disabled for clicks but keeps its own colors, so the press reads as
  * acknowledged rather than refused.
  */
 const buttonVariants = cva(

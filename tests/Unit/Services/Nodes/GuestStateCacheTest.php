@@ -44,15 +44,15 @@ it('prefers the node map when it was polled after the last observation', functio
 });
 
 it('leaves the other guests on a node untouched when one is observed', function () {
-    $neighbour = Server::factory()->for($this->node)->create(['vmid' => 101]);
+    $neighbor = Server::factory()->for($this->node)->create(['vmid' => 101]);
 
     $this->cache->put($this->node, [100 => 'stopped', 101 => 'running']);
     $this->travel(1)->seconds();
     $this->cache->observe($this->server, PowerState::RUNNING);
 
     // The whole point of writing through rather than invalidating: a power
-    // action on one server must not blank its neighbours.
-    expect($this->cache->stateFor($neighbour))->toBe(PowerState::RUNNING)
+    // action on one server must not blank its neighbors.
+    expect($this->cache->stateFor($neighbor))->toBe(PowerState::RUNNING)
         ->and($this->cache->stateFor($this->server))->toBe(PowerState::RUNNING);
 });
 
@@ -63,7 +63,7 @@ it('answers from a single-guest observation when the node has never been polled'
 });
 
 it('expires an observation on the same clock as the poll data', function () {
-    // Asserted on the expiry handed to the cache rather than by travelling past
+    // Asserted on the expiry handed to the cache rather than by traveling past
     // it: `ArrayStore` (the test driver) expires entries against `microtime()`,
     // so `$this->travel()` -- which only moves Carbon's clock -- never ages a
     // cache entry out.

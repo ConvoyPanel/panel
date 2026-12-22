@@ -90,7 +90,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
 
     // Collapsed (and not hover-expanded): labels fade out and the rail clips
     // them; icons and tiles keep their place. Classes carrying `text-hint` are
-    // joined with clsx: tailwind-merge files that size as a colour and would
+    // joined with clsx: tailwind-merge files that size as a color and would
     // drop it beside one.
     const fade = cn(
         'transition-opacity duration-140 motion-reduce:transition-none',
@@ -112,7 +112,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                             }
                             className={clsx(
                                 'text-hint text-muted-foreground hover:text-foreground ease-drawer focus-visible:shadow-focus flex h-[26px] items-center gap-1.5 self-start rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none',
-                                // 6px open; 9px collapsed centres the 14px
+                                // 6px open; 9px collapsed centers the 14px
                                 // chevron in the rail's 32px column.
                                 collapsed ? 'px-[9px]' : 'px-1.5'
                             )}

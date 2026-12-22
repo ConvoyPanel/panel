@@ -1,4 +1,4 @@
-// Serves the image catalogue fixture to the panel, so catalogue specs never
+// Serves the image catalog fixture to the panel, so catalog specs never
 // depend on the live CDN. Started by Playwright's `webServer`.
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'

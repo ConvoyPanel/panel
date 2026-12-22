@@ -7,7 +7,7 @@ return new class extends SettingsMigration
     public function up(): void
     {
         // Middle tier of the panel-URL cascade. See App\Settings\AnchorSettings.
-        // Empty means "use APP_URL", which is the previous behaviour.
+        // Empty means "use APP_URL", which is the previous behavior.
         //
         // Guarded rather than a bare `add()`: the property outlives this
         // migration's own row in `migrations` — a settings row is not dropped by

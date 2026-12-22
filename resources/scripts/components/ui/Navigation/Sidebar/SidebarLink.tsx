@@ -20,12 +20,12 @@ const trimSlash = (path: string) =>
     path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
 
 /**
- * A 34px nav link: 17px icon, 10px gap, label. Active is the hover grey with
- * ink 500 text; at rest it is the secondary colour, and hover only darkens the
+ * A 34px nav link: 17px icon, 10px gap, label. Active is the hover gray with
+ * ink 500 text; at rest it is the secondary color, and hover only darkens the
  * text.
  *
  * Collapsing to the 52px rail leaves a 32px column, so the padding steps from 8
- * to 7.5 to centre the icon, animating with the width; the label fades in
+ * to 7.5 to center the icon, animating with the width; the label fades in
  * 140ms and is clipped by the rail.
  */
 const SidebarLink = ({

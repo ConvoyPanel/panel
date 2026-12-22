@@ -30,7 +30,7 @@ use Throwable;
  * used up. The pick skips every VMID Proxmox has a guest for and every one the
  * panel has given a server. An operator can confine a scope to a range, to
  * keep clear of the VMIDs the Proxmox UI and other panels use. Without one,
- * the floor is Proxmox's `nextid`, which honours the cluster's own `next-id`
+ * the floor is Proxmox's `nextid`, which honors the cluster's own `next-id`
  * setting.
  */
 class VmidAllocator

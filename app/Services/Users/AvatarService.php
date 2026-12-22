@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  * A browser never receives the original. Every upload is decoded, cropped to a
  * square, scaled down to at most {@see self::SIZE} pixels and re-encoded as
  * WebP, so a 12MP phone photo reaches the sidebar as a ~20KB file and nothing
- * downstream has to think about EXIF, colour profiles or format support.
+ * downstream has to think about EXIF, color profiles or format support.
  *
  * Re-encoding is also what makes the upload safe to serve: the bytes written to
  * disk are produced by GD, not by the uploader, so a polyglot file that is both
@@ -148,7 +148,7 @@ class AvatarService
     /**
      * Applies the EXIF orientation a phone camera writes instead of rotating the
      * pixels. Without this a portrait photo is stored on its side, because the
-     * tag is metadata GD drops and the browser only honours it on the original.
+     * tag is metadata GD drops and the browser only honors it on the original.
      */
     private function orient(GdImage $image, string $path): GdImage
     {
@@ -175,7 +175,7 @@ class AvatarService
     }
 
     /**
-     * The centred square of the source, scaled to at most {@see self::SIZE}.
+     * The centered square of the source, scaled to at most {@see self::SIZE}.
      *
      * Cropping rather than letterboxing because every avatar in the panel is
      * rendered in a circle -- padding a wide photo would only put bars inside
@@ -187,14 +187,14 @@ class AvatarService
         $width = imagesx($source);
         $height = imagesy($source);
 
-        $centred = min($width, $height);
+        $centered = min($width, $height);
 
         [$left, $top, $edge] = $crop
             ? $this->clamp($crop, $width, $height)
             : [
-                intdiv($width - $centred, 2),
-                intdiv($height - $centred, 2),
-                $centred,
+                intdiv($width - $centered, 2),
+                intdiv($height - $centered, 2),
+                $centered,
             ];
 
         $size = min($edge, self::SIZE);

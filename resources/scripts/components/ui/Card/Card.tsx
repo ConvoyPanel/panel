@@ -2,7 +2,7 @@ import { cn } from '@/utils'
 import { HTMLAttributes, forwardRef } from 'react'
 
 /**
- * The tray: a recessed grey surface that holds a title row (`CardHeader`) or a
+ * The tray: a recessed gray surface that holds a title row (`CardHeader`) or a
  * column-label row (`CardTable`), one or more white cards (`CardContent`) and
  * an optional footer (`CardFooter`). See docs/card-design.md.
  *

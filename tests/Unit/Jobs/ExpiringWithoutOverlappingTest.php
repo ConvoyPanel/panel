@@ -21,7 +21,7 @@ function overlappingJob(): object
 beforeEach(function () {
     // The middleware takes its lock from whichever cache repository the container hands out.
     // Pinning the default to the array store keeps the timing test deterministic — travel()
-    // moves Carbon, which the array store honours and a live Redis TTL does not.
+    // moves Carbon, which the array store honors and a live Redis TTL does not.
     config(['cache.default' => 'array']);
 
     $this->cache = Cache::store('array');

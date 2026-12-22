@@ -26,7 +26,7 @@ export interface ButtonProps
      * What the button says while `loading`, e.g. `Restarting` on `Restart`.
      * The label swaps in place (200ms, the Motion board's "action to state")
      * instead of a spinner appearing beside the old one, and the button keeps
-     * its colours while it is busy.
+     * its colors while it is busy.
      */
     pendingLabel?: ReactNode
     /**

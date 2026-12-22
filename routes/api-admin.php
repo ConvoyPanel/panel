@@ -456,7 +456,7 @@ Route::resource('/isos', Admin\ISOs\ISOController::class)
 | Endpoint: /api/admin/image-groups
 |
 | Three levels, because the bytes and the settings have different lifecycles: a
-| group is how the OS picker is organised, a definition is the hardware profile
+| group is how the OS picker is organized, a definition is the hardware profile
 | and never changes when an image is rebuilt, and a version is one build's disks.
 |
 */
@@ -464,8 +464,8 @@ Route::prefix('/images')->group(function () {
     // What Proxmox itself accepts, for the hardware form to build itself from.
     Route::get('/schema', Admin\Images\ImageSchemaController::class);
 
-    // A published catalogue, browsed and copied from. Read-only on the
-    // catalogue's side: an import leaves an ordinary definition behind.
+    // A published catalog, browsed and copied from. Read-only on the
+    // catalog's side: an import leaves an ordinary definition behind.
     Route::get('/registry', [Admin\Images\ImageRegistryController::class, 'index']);
     Route::post('/registry/imports', [Admin\Images\ImageRegistryController::class, 'store']);
 

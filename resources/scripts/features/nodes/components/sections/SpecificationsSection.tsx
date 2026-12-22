@@ -106,7 +106,7 @@ const MemoryAmountField = () => {
 
 /**
  * What the two memory fields add up to: the memory servers can be given, the
- * physical part in the memory colour and the overallocation after it, lighter.
+ * physical part in the memory color and the overallocation after it, lighter.
  */
 const MemoryResult = () => {
     const memory = useWatch({ name: 'memory' })

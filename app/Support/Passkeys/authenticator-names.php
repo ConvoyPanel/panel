@@ -5,7 +5,7 @@
  *
  * Maps a WebAuthn authenticator's AAGUID onto a name worth showing a person. Read
  * through App\Support\Passkeys\AuthenticatorAaguids, which is where the surrounding
- * behaviour (and the reason this is vendored rather than fetched) is documented.
+ * behavior (and the reason this is vendored rather than fetched) is documented.
  *
  * An AAGUID only looks like a UUID — it is 16 opaque bytes, so several of these keys
  * are not valid RFC 4122 (Proton Pass's is the ASCII "ProtonPassProton").

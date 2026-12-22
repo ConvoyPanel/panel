@@ -95,7 +95,7 @@ const ImagesIndex = () => {
     const browse = (
         <Button variant='outline' onClick={() => setBrowsing(true)}>
             <IconLibrary className='size-4' />
-            Browse catalogue
+            Browse catalog
         </Button>
     )
 
@@ -123,7 +123,7 @@ const ImagesIndex = () => {
                     page
                     illustration={'disc'}
                     title='No images'
-                    description='Import images from the catalogue or add an image group.'
+                    description='Import images from the catalog or add an image group.'
                     action={
                         <>
                             <CreateImageGroupModal />

@@ -40,7 +40,7 @@ it('shares a server with an account that already exists', function () {
     Notification::assertNothingSent();
 });
 
-it('finds an existing account whatever the caller capitalised', function () {
+it('finds an existing account whatever the caller capitalized', function () {
     User::factory()->create(['email' => 'ada@example.test']);
 
     $this->actingAs($this->owner)

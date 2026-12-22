@@ -79,7 +79,7 @@ it('keeps the actor readable after the user is deleted', function () {
 
     $log = AuditLog::query()->sole();
 
-    // Nothing in this panel soft-deletes, so the morph is gone — but the denormalised label
+    // Nothing in this panel soft-deletes, so the morph is gone — but the denormalized label
     // remains. Otherwise deleting an account would quietly erase the record of what it did, which
     // is the one thing an audit log must not allow.
     expect($log->actor)->toBeNull()

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * client only turned the policy off, or turned it back on.
  *
  * Kept even when the admin later takes the permission back, and simply not
- * honoured: if they hand it back, the client's choice is still there.
+ * honored: if they hand it back, the client's choice is still there.
  *
  * @property int $id
  * @property int $backup_policy_id
