@@ -1,5 +1,6 @@
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { cn } from '@/utils'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck, IconSelector } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -45,7 +46,7 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
         Number(ipv6) > 0 && `${Number(ipv6)} IPv6`,
     ].filter(Boolean)
 
-    return parts.length > 0 ? parts.join(', ') : 'None'
+    return parts.join(', ')
 }
 
 /**
@@ -62,6 +63,7 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
  * can't know in advance.
  */
 const PlacementCard = () => {
+    const { t } = useLingui()
     const [
         nodeId,
         nodeAuto,
@@ -120,7 +122,9 @@ const PlacementCard = () => {
             name={'nodeId'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Placement</FormLabel>
+                    <FormLabel>
+                        <Trans>Placement</Trans>
+                    </FormLabel>
                     <div
                         className={cn(
                             fieldSurface,
@@ -162,14 +166,14 @@ const PlacementCard = () => {
                                                     }
                                                 >
                                                     {isLoading
-                                                        ? 'Finding a node'
-                                                        : 'Select a node'}
+                                                        ? t`Finding a node`
+                                                        : t`Select a node`}
                                                 </span>
                                             )}
                                             <span className={'flex-1'} />
                                             {node && nodeAuto !== false && (
                                                 <Badge variant={'neutral'}>
-                                                    Auto
+                                                    <Trans>Auto</Trans>
                                                 </Badge>
                                             )}
                                             <IconSelector
@@ -198,14 +202,14 @@ const PlacementCard = () => {
                                     before={
                                         <CommandItem
                                             value={'auto'}
-                                            keywords={['auto']}
+                                            keywords={[t`Auto`]}
                                             onSelect={() => {
                                                 changeNode(autoPick, true)
                                                 setOpen(false)
                                             }}
                                         >
                                             <span className={'font-medium'}>
-                                                Auto
+                                                <Trans>Auto</Trans>
                                             </span>
                                             <NodeTags
                                                 tags={nodeTags ?? []}
@@ -250,7 +254,9 @@ const PlacementCard = () => {
                                             'text-hint text-muted-foreground flex items-baseline justify-between gap-2'
                                         }
                                     >
-                                        <span>Memory</span>
+                                        <span>
+                                            <Trans>Memory</Trans>
+                                        </span>
                                         <span className={'tabular-nums'}>
                                             <span className={'text-faint'}>
                                                 +{formatGib(adding / GIB)}
@@ -269,7 +275,7 @@ const PlacementCard = () => {
                                     </div>
                                     <div className={'flex h-5 items-center'}>
                                         <LinearProgressBar
-                                            aria-label={'Memory allocated'}
+                                            aria-label={t`Memory allocated`}
                                             value={now}
                                             projectedValue={after}
                                             indicatorClassName={
@@ -290,19 +296,20 @@ const PlacementCard = () => {
                                             'text-hint text-muted-foreground'
                                         }
                                     >
-                                        Addresses
+                                        <Trans>Addresses</Trans>
                                     </span>
                                     <span
                                         className={
                                             'text-foreground truncate font-medium tabular-nums'
                                         }
                                     >
-                                        {addressMode === 'manual'
+                                        {(addressMode === 'manual'
                                             ? describeAddressChoice({
                                                   addressMode,
                                                   addresses: picked,
-                                              }) || 'None'
-                                            : describeAddresses(ipv4, ipv6)}
+                                              })
+                                            : describeAddresses(ipv4, ipv6)) ||
+                                            t`None`}
                                     </span>
                                 </div>
                             </div>

@@ -7,6 +7,7 @@ import {
     withQueryBuilderParams,
 } from '@/utils/http.ts'
 import BackupController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/BackupController'
+import { plural, t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -137,11 +138,16 @@ export const quotaBlockedReason = (quota?: BackupQuota): string | undefined => {
     if (!quota || quota.isUnavailable) return undefined
 
     if (quota.hasNoStorage) {
-        return 'This server’s node has no backup storage. Your administrator can add one.'
+        return t`This server’s node has no backup storage. Your administrator can add one.`
     }
 
+    const { countLimit } = quota
+
     return quota.isAtCountLimit
-        ? `All ${quota.countLimit} backup slots are in use.`
+        ? plural(countLimit, {
+              one: 'The only backup slot is in use.',
+              other: 'All # backup slots are in use.',
+          })
         : undefined
 }
 
@@ -154,8 +160,8 @@ export const compressionTypes = ['none', 'lzo', 'gzip', 'zstd'] as const
 export const createBackupSchema = z.object({
     name: z
         .string()
-        .min(1, 'Required')
-        .max(40, 'Must be at most 40 characters'),
+        .min(1, { error: () => t`Required` })
+        .max(40, { error: () => t`Must be at most 40 characters` }),
     mode: z.enum(backupModes),
     compressionType: z.enum(compressionTypes),
     isLocked: z.boolean(),

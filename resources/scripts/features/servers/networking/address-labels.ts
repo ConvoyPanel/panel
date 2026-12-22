@@ -1,4 +1,5 @@
 import { Address, AddressVersion } from '@/types/address.ts'
+import { plural, t } from '@lingui/core/macro'
 
 export const versionLabels: Record<AddressVersion, string> = {
     [AddressVersion.IPv4]: 'IPv4',
@@ -9,14 +10,18 @@ export const versionLabels: Record<AddressVersion, string> = {
 export const summarizeAddresses = (addresses: Address[]): string => {
     const ipv4 = addresses.filter(a => a.version === AddressVersion.IPv4).length
     const ipv6 = addresses.length - ipv4
+    const count = addresses.length
 
     if (ipv4 > 0 && ipv6 > 0) {
-        return `${addresses.length} addresses · ${ipv4} IPv4 · ${ipv6} IPv6`
+        return t`${plural(count, { one: '# address', other: '# addresses' })} · ${ipv4} IPv4 · ${ipv6} IPv6`
     }
 
-    return `${addresses.length} ${versionLabels[addresses[0].version]} ${
-        addresses.length === 1 ? 'address' : 'addresses'
-    }`
+    const version = versionLabels[addresses[0].version]
+
+    return plural(count, {
+        one: `# ${version} address`,
+        other: `# ${version} addresses`,
+    })
 }
 
 export type VersionFilter = AddressVersion | 'all'

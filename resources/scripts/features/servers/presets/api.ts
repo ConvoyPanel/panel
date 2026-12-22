@@ -1,5 +1,6 @@
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import ServerPresetController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerPresetController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -8,7 +9,10 @@ import { rawDataToServerPreset } from '@/lib/transformers/server-preset.ts'
 
 /** A preset's own details, as the Save as preset dialog asks for them. */
 export const serverPresetSchema = z.object({
-    name: z.string().min(1, 'Name is required.').max(191),
+    name: z
+        .string()
+        .min(1, { error: () => t`Name is required.` })
+        .max(191),
     description: z.preprocess(
         value => (value === '' ? null : value),
         z.string().max(191).nullable()
@@ -16,7 +20,7 @@ export const serverPresetSchema = z.object({
 })
 
 /** Blank, or a number `check` accepts. The editor's fields are all text. */
-const blankOr = (check: (value: number) => boolean, message: string) =>
+const blankOr = (check: (value: number) => boolean, message: () => string) =>
     z
         .union([z.string(), z.number()])
         .transform(value => String(value).trim())
@@ -24,19 +28,23 @@ const blankOr = (check: (value: number) => boolean, message: string) =>
             value =>
                 value === '' ||
                 (Number.isFinite(Number(value)) && check(Number(value))),
-            message
+            { error: message }
         )
 
 const wholeFrom = (min: number, max = Number.MAX_SAFE_INTEGER) =>
     blankOr(
         value => Number.isInteger(value) && value >= min && value <= max,
-        max === Number.MAX_SAFE_INTEGER
-            ? `Must be a whole number, ${min} or more`
-            : `Must be a whole number from ${min} to ${max}`
+        () =>
+            max === Number.MAX_SAFE_INTEGER
+                ? t`Must be a whole number, ${min} or more`
+                : t`Must be a whole number from ${min} to ${max}`
     )
 
 /** A limit: -1 is off (LimitField), anything else 0 or more. */
-const limit = blankOr(value => value === -1 || value >= 0, 'Must be 0 or more')
+const limit = blankOr(
+    value => value === -1 || value >= 0,
+    () => t`Must be 0 or more`
+)
 
 /**
  * The preset editor. Every setting may be left blank, which leaves that field
@@ -48,36 +56,42 @@ export const presetEditorSchema = z
         name: z
             .string()
             .trim()
-            .min(1, 'Required')
-            .max(191, 'Must be at most 191 characters'),
+            .min(1, { error: () => t`Required` })
+            .max(191, { error: () => t`Must be at most 191 characters` }),
         description: z
             .string()
             .trim()
-            .max(191, 'Must be at most 191 characters'),
+            .max(191, { error: () => t`Must be at most 191 characters` }),
         placement: z.enum(['any', 'tags', 'node']),
         nodeTags: z.array(z.string()),
         nodeId: z.string(),
         storageId: z.string(),
         cpu: wholeFrom(1, 100000),
-        memory: blankOr(value => value >= 0.125, 'Must be at least 128 MiB'),
-        disk: blankOr(value => value >= 1, 'Must be at least 1 GiB'),
+        memory: blankOr(
+            value => value >= 0.125,
+            () => t`Must be at least 128 MiB`
+        ),
+        disk: blankOr(
+            value => value >= 1,
+            () => t`Must be at least 1 GiB`
+        ),
         disks: z.array(
             z.object({
-                storageId: z.string().min(1, 'Required'),
+                storageId: z.string().min(1, { error: () => t`Required` }),
                 size: blankOr(
                     value => value >= 1,
-                    'Must be at least 1 GiB'
-                ).refine(value => value !== '', 'Required'),
+                    () => t`Must be at least 1 GiB`
+                ).refine(value => value !== '', { error: () => t`Required` }),
             })
         ),
         bandwidth: limit,
         speedLimit: blankOr(
             value => value === -1 || value >= 1,
-            'Must be at least 1 MB/s'
+            () => t`Must be at least 1 MB/s`
         ),
         backupCount: blankOr(
             value => Number.isInteger(value) && value >= -1,
-            'Must be a whole number, 0 or more'
+            () => t`Must be a whole number, 0 or more`
         ),
         backupSize: limit,
         networkInterfaceId: z.string(),
@@ -94,14 +108,14 @@ export const presetEditorSchema = z
             ctx.addIssue({
                 code: 'custom',
                 path: ['nodeTags'],
-                message: 'Add at least one tag',
+                message: t`Add at least one tag`,
             })
         }
         if (data.placement === 'node' && !data.nodeId) {
             ctx.addIssue({
                 code: 'custom',
                 path: ['nodeId'],
-                message: 'Required',
+                message: t`Required`,
             })
         }
     })

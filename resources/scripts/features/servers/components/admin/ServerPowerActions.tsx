@@ -5,6 +5,9 @@ import {
     useSendPowerCommand,
 } from '@/features/servers/state/api'
 import { Server } from '@/types/server.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
@@ -13,27 +16,31 @@ import { toast } from '@/components/ui/Toast'
 
 const actions: Record<
     PowerAction,
-    { label: string; pending: string; toastText: string }
+    {
+        label: MessageDescriptor
+        pending: MessageDescriptor
+        toastText: MessageDescriptor
+    }
 > = {
     start: {
-        label: 'Start',
-        pending: 'Starting…',
-        toastText: 'Server queued to start',
+        label: msg`Start`,
+        pending: msg`Starting…`,
+        toastText: msg`Server queued to start`,
     },
     restart: {
-        label: 'Restart',
-        pending: 'Restarting…',
-        toastText: 'Server queued to restart',
+        label: msg`Restart`,
+        pending: msg`Restarting…`,
+        toastText: msg`Server queued to restart`,
     },
     shutdown: {
-        label: 'Shut down',
-        pending: 'Shutting down…',
-        toastText: 'Server queued to shut down',
+        label: msg`Shut down`,
+        pending: msg`Shutting down…`,
+        toastText: msg`Server queued to shut down`,
     },
     kill: {
-        label: 'Kill',
-        pending: 'Stopping…',
-        toastText: 'Server queued to be killed',
+        label: msg`Kill`,
+        pending: msg`Stopping…`,
+        toastText: msg`Server queued to be killed`,
     },
 }
 
@@ -45,6 +52,7 @@ interface Props {
 // content while it is open, so the state query below runs on demand (when the
 // menu opens) rather than polling every row in the table.
 const ServerPowerActions = ({ server }: Props) => {
+    const { t, i18n } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const { data: state } = useQuery(serverStateQueries.detail(server.uuid))
     const { mutateAsync } = useSendPowerCommand(server.uuid)
@@ -52,6 +60,7 @@ const ServerPowerActions = ({ server }: Props) => {
     const isRunning = state?.powerState === 'running'
     const isStopped = state?.powerState === 'stopped'
     const pending = state?.pendingPowerAction ?? null
+    const pendingAction = pending && actions[pending.command as PowerAction]
     // Undefined (still loading), a transitional state, or a power action already
     // in flight disables everything.
     const enabled: Record<PowerAction, boolean> = {
@@ -68,9 +77,12 @@ const ServerPowerActions = ({ server }: Props) => {
 
         try {
             await mutateAsync(action)
-            toast.add({ title: actions[action].toastText, type: 'success' })
+            toast.add({
+                title: i18n._(actions[action].toastText),
+                type: 'success',
+            })
         } catch (e) {
-            toast.add({ title: 'Power action failed', type: 'error' })
+            toast.add({ title: t`Power action failed`, type: 'error' })
             throw e
         }
     }
@@ -79,8 +91,9 @@ const ServerPowerActions = ({ server }: Props) => {
         <>
             {pending && (
                 <DropdownMenuItem disabled>
-                    {actions[pending.command as PowerAction]?.pending ??
-                        'Power action in progress…'}
+                    {pendingAction
+                        ? i18n._(pendingAction.pending)
+                        : t`Power action in progress…`}
                 </DropdownMenuItem>
             )}
             {(Object.keys(actions) as PowerAction[]).map(action => (
@@ -90,7 +103,7 @@ const ServerPowerActions = ({ server }: Props) => {
                     disabled={!enabled[action]}
                     onClick={() => handlePowerAction(action)}
                 >
-                    {actions[action].label}
+                    {i18n._(actions[action].label)}
                 </DropdownMenuItem>
             ))}
         </>

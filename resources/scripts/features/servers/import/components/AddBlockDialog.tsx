@@ -10,6 +10,7 @@ import {
 import { AddressVersion } from '@/types/address.ts'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -75,6 +76,8 @@ const AddBlockForm = ({
     onClose,
     onAdded,
 }: Props & { address: ImportAddress }) => {
+    const { t } = useLingui()
+    const { bridge } = preview
     const { data: pools } = useAddressBlockGroups({ perPage: 100 })
     const attached = new Set(preview.pools.map(pool => pool.id))
     // The bridge's own pools first: a block there needs nothing else.
@@ -93,7 +96,7 @@ const AddBlockForm = ({
 
     const submit = async (values: BlockValues) => {
         if (poolId === null) {
-            setPoolError('Required')
+            setPoolError(t`Required`)
 
             return
         }
@@ -103,7 +106,7 @@ const AddBlockForm = ({
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: getApiErrorMessage(e, "Couldn't add the block"),
+                    title: getApiErrorMessage(e, t`Couldn't add the block`),
                     type: 'error',
                 })
             }
@@ -119,7 +122,7 @@ const AddBlockForm = ({
                 toast.add({
                     title: getApiErrorMessage(
                         e,
-                        `Added the block, but couldn't attach its pool to ${preview.bridge}`
+                        t`Added the block, but couldn't attach its pool to ${bridge}`
                     ),
                     type: 'error',
                 })
@@ -130,7 +133,7 @@ const AddBlockForm = ({
             queryKey: addressBlockGroupQueries.all(),
         })
         await onAdded()
-        toast.add({ title: 'Block added', type: 'success' })
+        toast.add({ title: t`Block added`, type: 'success' })
         onClose()
     }
 
@@ -140,7 +143,9 @@ const AddBlockForm = ({
                 <ResponsiveDialogBody>
                     <FieldGroup>
                         <div className={'flex flex-col gap-2'}>
-                            <Label htmlFor={'import-block-pool'}>Pool</Label>
+                            <Label htmlFor={'import-block-pool'}>
+                                <Trans>Pool</Trans>
+                            </Label>
                             <Select
                                 items={options.map(pool => ({
                                     value: pool.id,
@@ -158,7 +163,7 @@ const AddBlockForm = ({
                                     aria-invalid={poolError !== null}
                                 >
                                     <SelectValue
-                                        placeholder={'Select a pool'}
+                                        placeholder={t`Select a pool`}
                                     />
                                 </SelectTrigger>
                                 <SelectContent alignItemWithTrigger={false}>
@@ -176,7 +181,9 @@ const AddBlockForm = ({
                                                         'text-muted-foreground ml-auto pl-3'
                                                     }
                                                 >
-                                                    Attaches to {preview.bridge}
+                                                    <Trans>
+                                                        Attaches to {bridge}
+                                                    </Trans>
                                                 </span>
                                             )}
                                         </SelectItem>
@@ -189,22 +196,22 @@ const AddBlockForm = ({
                                 </p>
                             )}
                         </div>
-                        <InputForm name={'name'} label={'Name'} />
+                        <InputForm name={'name'} label={t`Name`} />
                         <div className={'grid gap-4 sm:grid-cols-2'}>
-                            <InputForm name={'baseIp'} label={'Base IP'} />
-                            <InputForm name={'gateway'} label={'Gateway'} />
+                            <InputForm name={'baseIp'} label={t`Base IP`} />
+                            <InputForm name={'gateway'} label={t`Gateway`} />
                         </div>
                         <div className={'grid grid-cols-2 gap-4'}>
                             <InputForm
                                 name={'prefixLengthFrom'}
-                                label={'Source prefix length'}
+                                label={t`Source prefix length`}
                                 type={'number'}
                                 min={0}
                                 max={128}
                             />
                             <InputForm
                                 name={'prefixLengthTo'}
-                                label={'Output prefix length'}
+                                label={t`Output prefix length`}
                                 type={'number'}
                                 min={0}
                                 max={128}
@@ -216,11 +223,13 @@ const AddBlockForm = ({
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
-                    <FormButton pendingLabel={'Adding'}>Add block</FormButton>
+                    <FormButton pendingLabel={t`Adding`}>
+                        <Trans>Add block</Trans>
+                    </FormButton>
                 </ResponsiveDialogFooter>
             </form>
         </Form>
@@ -228,26 +237,30 @@ const AddBlockForm = ({
 }
 
 /** A block for an address no block covers, prefilled from the guest. */
-const AddBlockDialog = (props: Props) => (
-    <ResponsiveDialog
-        open={props.address !== null}
-        onOpenChange={open => !open && props.onClose()}
-    >
-        <ResponsiveDialogContent>
-            <ResponsiveDialogHeader>
-                <ResponsiveDialogTitle>
-                    Add a block for {props.address?.ip}
-                </ResponsiveDialogTitle>
-            </ResponsiveDialogHeader>
-            {props.address && (
-                <AddBlockForm
-                    key={props.address.ip}
-                    {...props}
-                    address={props.address}
-                />
-            )}
-        </ResponsiveDialogContent>
-    </ResponsiveDialog>
-)
+const AddBlockDialog = (props: Props) => {
+    const ip = props.address?.ip
+
+    return (
+        <ResponsiveDialog
+            open={props.address !== null}
+            onOpenChange={open => !open && props.onClose()}
+        >
+            <ResponsiveDialogContent>
+                <ResponsiveDialogHeader>
+                    <ResponsiveDialogTitle>
+                        <Trans>Add a block for {ip}</Trans>
+                    </ResponsiveDialogTitle>
+                </ResponsiveDialogHeader>
+                {props.address && (
+                    <AddBlockForm
+                        key={props.address.ip}
+                        {...props}
+                        address={props.address}
+                    />
+                )}
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
+    )
+}
 
 export default AddBlockDialog

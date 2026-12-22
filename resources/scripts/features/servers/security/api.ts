@@ -1,5 +1,6 @@
 import HostKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/HostKeyController'
 import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
+import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -38,22 +39,26 @@ export const passwordSchema = z
     .object({
         password: z
             .string()
-            .min(8, 'Password must be at least 8 characters')
-            .max(191, 'Password must be at most 191 characters')
-            .regex(
-                /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])/,
-                'Password must contain 1 uppercase, 1 lowercase, 1 number and 1 special character'
-            )
+            .min(8, { error: () => t`Password must be at least 8 characters` })
+            .max(191, {
+                error: () => t`Password must be at most 191 characters`,
+            })
+            .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])/, {
+                error: () =>
+                    t`Password must contain 1 uppercase, 1 lowercase, 1 number and 1 special character`,
+            })
             // The guest gets this password through cloud-init and types it at a console,
             // so it has to stay on the keys a US layout actually has.
-            .regex(
-                /^[\x20-\x7E]*$/,
-                'Password must only contain characters from the US keyboard'
-            ),
-        passwordConfirmation: z.string().min(1, 'Please confirm the password'),
+            .regex(/^[\x20-\x7E]*$/, {
+                error: () =>
+                    t`Password must only contain characters from the US keyboard`,
+            }),
+        passwordConfirmation: z
+            .string()
+            .min(1, { error: () => t`Confirm the password` }),
     })
     .refine(data => data.password === data.passwordConfirmation, {
-        message: "Passwords don't match",
+        error: () => t`Passwords don't match`,
         path: ['passwordConfirmation'],
     })
 

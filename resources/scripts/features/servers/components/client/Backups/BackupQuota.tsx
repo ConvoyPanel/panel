@@ -3,6 +3,7 @@ import {
     useBackupQuota,
 } from '@/features/servers/backups/api.ts'
 import { cn } from '@/utils'
+import { t } from '@lingui/core/macro'
 import byteSize from 'byte-size'
 
 import { LinearProgressBar } from '@/components/ui/Progress'
@@ -58,37 +59,40 @@ const Meter = ({ label, figure, percent, fill, isExhausted }: MeterProps) => (
 )
 
 const countMeter = (quota: Quota): MeterProps => {
-    const base = { label: 'Backups', fill: 'bg-chart-cpu' }
+    const base = { label: t`Backups`, fill: 'bg-chart-cpu' }
 
     if (quota.isCountUnlimited) {
-        return { ...base, figure: 'Unlimited', percent: null }
+        return { ...base, figure: t`Unlimited`, percent: null }
     }
+
+    const { count, countLimit } = quota
 
     // A limit lowered under existing backups still reads "3 of 0", full.
     return {
         ...base,
-        figure: `${quota.count} of ${quota.countLimit}`,
-        percent: percentage(quota.count, quota.countLimit),
+        figure: t`${count} of ${countLimit}`,
+        percent: percentage(count, countLimit),
         isExhausted: quota.isAtCountLimit,
     }
 }
 
 const sizeMeter = (quota: Quota): MeterProps => {
-    const base = { label: 'Storage', fill: 'bg-chart-disk' }
+    const base = { label: t`Storage`, fill: 'bg-chart-disk' }
 
     if (quota.isSizeUnlimited) {
-        return { ...base, figure: 'Unlimited', percent: null }
+        return { ...base, figure: t`Unlimited`, percent: null }
     }
 
     if (!quota.hasSizeLimit) {
-        return { ...base, figure: 'None', percent: null }
+        return { ...base, figure: t`None`, percent: null }
     }
 
     const free = quota.sizeLimit - quota.size
+    const freeSize = formatBytes(free)
 
     return {
         ...base,
-        figure: free > 0 ? `${formatBytes(free)} free` : 'Full',
+        figure: free > 0 ? t`${freeSize} free` : t`Full`,
         percent: percentage(quota.size, quota.sizeLimit),
         isExhausted: free <= 0,
     }

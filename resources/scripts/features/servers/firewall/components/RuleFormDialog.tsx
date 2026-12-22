@@ -6,7 +6,6 @@ import {
     createRule,
     datacenterRefs,
     describeRuleIntent,
-    directionLabels,
     firewallQueries,
     ruleFormDefaults,
     ruleFormSchema,
@@ -22,6 +21,7 @@ import {
     hasFieldErrorsOutside,
 } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ReactElement, useEffect, useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -56,14 +56,6 @@ import { Separator } from '@/components/ui/Separator'
 import { TabsTrigger } from '@/components/ui/Tabs'
 import { toast } from '@/components/ui/Toast'
 
-const logLevelItems: SelectFormItem[] = [
-    { value: '', label: "Don't log" },
-    { value: 'info', label: 'Log matches' },
-]
-
-// Only the levels a rule realistically needs. The nine syslog severities are a
-// Proxmox implementation detail; a rule either records its matches or it does
-// not, and an operator who wants `debug` has the Proxmox UI.
 const ICMP_PROTOCOLS = ['icmp', 'icmpv6', 'ipv6-icmp']
 
 interface Props {
@@ -91,6 +83,7 @@ const RuleFormDialog = ({
     onOpenChange,
     trigger,
 }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const isEditing = rule !== undefined
 
@@ -126,11 +119,11 @@ const RuleFormDialog = ({
             // The opening value, and a real answer rather than a placeholder:
             // a rule that constrains only its source ("block everything from
             // this address") is both valid and common.
-            { value: '', label: 'Any traffic' },
+            { value: '', label: t`Any traffic` },
             // Second, above the presets: it is the other general answer, not a
             // footnote to the list. It is still not the *initial* value, which
             // is what used to open the form in its most complex state.
-            { value: CUSTOM_MACRO, label: 'Custom protocol and port' },
+            { value: CUSTOM_MACRO, label: t`Custom protocol and port` },
             ...(macros ?? []).map(item => ({
                 value: item.name,
                 label: item.description
@@ -140,6 +133,14 @@ const RuleFormDialog = ({
         ],
         [macros]
     )
+
+    // Only the levels a rule realistically needs. The nine syslog severities are
+    // a Proxmox implementation detail; a rule either records its matches or it
+    // does not, and an operator who wants `debug` has the Proxmox UI.
+    const logLevelItems: SelectFormItem[] = [
+        { value: '', label: t`Don't log` },
+        { value: 'info', label: t`Log matches` },
+    ]
 
     // Only the datacenter-scoped ones; see `datacenterRefs`.
     const groups = useMemo(() => datacenterRefs(refs), [refs])
@@ -158,7 +159,7 @@ const RuleFormDialog = ({
                 queryKey: firewallQueries.all(uuid),
             })
             toast.add({
-                title: isEditing ? 'Rule updated' : 'Rule added',
+                title: isEditing ? t`Rule updated` : t`Rule added`,
                 type: 'success',
             })
             onOpenChange(false)
@@ -186,8 +187,8 @@ const RuleFormDialog = ({
                     title: getApiErrorMessage(
                         e,
                         isEditing
-                            ? "Couldn't update the rule"
-                            : "Couldn't add the rule"
+                            ? t`Couldn't update the rule`
+                            : t`Couldn't add the rule`
                     ),
                     type: 'error',
                 })
@@ -195,7 +196,10 @@ const RuleFormDialog = ({
         }
     }
 
-    const chain = directionLabels[values.direction ?? 'in'].toLowerCase()
+    const inboundTitle = isEditing ? t`Edit inbound rule` : t`New inbound rule`
+    const outboundTitle = isEditing
+        ? t`Edit outbound rule`
+        : t`New outbound rule`
 
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -203,7 +207,7 @@ const RuleFormDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {isEditing ? `Edit ${chain} rule` : `New ${chain} rule`}
+                        {isOutbound ? outboundTitle : inboundTitle}
                     </ResponsiveDialogTitle>
                     {/* The description is the preview. It used to be a static
                         sentence that read the same however the form was filled
@@ -241,13 +245,13 @@ const RuleFormDialog = ({
                                 <FieldGroup>
                                     <TabForm
                                         name={'action'}
-                                        label={'Action'}
+                                        label={t`Action`}
                                         // Shown only for the option it explains.
                                         // Permanently on screen it was the second
                                         // thing read, for a choice made once.
                                         description={
                                             values.action === 'REJECT'
-                                                ? 'Sends a refusal back, so the sender fails immediately. Drop stays silent and lets it time out.'
+                                                ? t`Sends a refusal back, so the sender fails immediately. Drop stays silent and lets it time out.`
                                                 : undefined
                                         }
                                         tabsListProps={{
@@ -258,23 +262,21 @@ const RuleFormDialog = ({
                                         {/* Named as Proxmox names them, and as the
                                         rules table renders them. */}
                                         <TabsTrigger value={'ACCEPT'}>
-                                            Accept
+                                            <Trans>Accept</Trans>
                                         </TabsTrigger>
                                         <TabsTrigger value={'DROP'}>
-                                            Drop
+                                            <Trans>Drop</Trans>
                                         </TabsTrigger>
                                         <TabsTrigger value={'REJECT'}>
-                                            Reject
+                                            <Trans>Reject</Trans>
                                         </TabsTrigger>
                                     </TabForm>
 
                                     <SelectForm
                                         name={'macro'}
-                                        label={'Service'}
+                                        label={t`Service`}
                                         items={macroItems}
-                                        description={
-                                            'A preset fills in the protocol and ports. Choose Custom to set them yourself.'
-                                        }
+                                        description={t`A preset fills in the protocol and ports. Choose Custom to set them yourself.`}
                                     />
 
                                     {/* A macro already carries these, and the API
@@ -285,13 +287,13 @@ const RuleFormDialog = ({
                                         >
                                             <InputForm
                                                 name={'protocol'}
-                                                label={'Protocol'}
+                                                label={t`Protocol`}
                                                 placeholder={'tcp'}
                                             />
                                             <InputForm
                                                 name={'destinationPort'}
-                                                label={'Port'}
-                                                placeholder={'443 or 80:85'}
+                                                label={t`Port`}
+                                                placeholder={t`443 or 80:85`}
                                             />
                                         </div>
                                     )}
@@ -301,30 +303,28 @@ const RuleFormDialog = ({
                                     {isOutbound ? (
                                         <SourceField
                                             name={'destinationAddress'}
-                                            label={'Destination'}
+                                            label={t`Destination`}
                                             groups={groups}
                                         />
                                     ) : (
                                         <SourceField
                                             name={'sourceAddress'}
-                                            label={'Source'}
+                                            label={t`Source`}
                                             groups={groups}
                                         />
                                     )}
 
                                     <InputForm
                                         name={'comment'}
-                                        label={'Comment'}
-                                        placeholder={'What is this rule for?'}
+                                        label={t`Comment`}
+                                        placeholder={t`What is this rule for?`}
                                     />
 
                                     {isEditing && (
                                         <SwitchForm
                                             name={'enabled'}
-                                            label={'Rule is on'}
-                                            description={
-                                                'Turn off to keep the rule without enforcing it.'
-                                            }
+                                            label={t`Rule is on`}
+                                            description={t`Turn off to keep the rule without enforcing it.`}
                                         />
                                     )}
 
@@ -332,7 +332,7 @@ const RuleFormDialog = ({
 
                                     <Collapsible>
                                         <CollapsibleTrigger>
-                                            Advanced
+                                            <Trans>Advanced</Trans>
                                         </CollapsibleTrigger>
                                         {/* The panel is `overflow-hidden` so it
                                             can animate its height, which also
@@ -354,40 +354,40 @@ const RuleFormDialog = ({
                                                 answered this. */}
                                                 <TabForm
                                                     name={'direction'}
-                                                    label={'Direction'}
+                                                    label={t`Direction`}
                                                     tabsListProps={{
                                                         className:
                                                             'grid w-full grid-cols-2',
                                                     }}
                                                 >
                                                     <TabsTrigger value={'in'}>
-                                                        Inbound
+                                                        <Trans>Inbound</Trans>
                                                     </TabsTrigger>
                                                     <TabsTrigger value={'out'}>
-                                                        Outbound
+                                                        <Trans>Outbound</Trans>
                                                     </TabsTrigger>
                                                 </TabForm>
 
                                                 {isOutbound ? (
                                                     <InputForm
                                                         name={'sourceAddress'}
-                                                        label={'Source'}
-                                                        placeholder={'Any'}
+                                                        label={t`Source`}
+                                                        placeholder={t`Any`}
                                                     />
                                                 ) : (
                                                     <InputForm
                                                         name={
                                                             'destinationAddress'
                                                         }
-                                                        label={'Destination'}
-                                                        placeholder={'Any'}
+                                                        label={t`Destination`}
+                                                        placeholder={t`Any`}
                                                     />
                                                 )}
 
                                                 <InputForm
                                                     name={'sourcePort'}
-                                                    label={'Source port'}
-                                                    placeholder={'Any'}
+                                                    label={t`Source port`}
+                                                    placeholder={t`Any`}
                                                 />
                                                 {/* Proxmox rejects the rule outright
                                                 if this is set on a non-ICMP
@@ -395,7 +395,7 @@ const RuleFormDialog = ({
                                                 {isIcmp && (
                                                     <InputForm
                                                         name={'icmpType'}
-                                                        label={'ICMP type'}
+                                                        label={t`ICMP type`}
                                                         placeholder={
                                                             'echo-request'
                                                         }
@@ -403,17 +403,13 @@ const RuleFormDialog = ({
                                                 )}
                                                 <InputForm
                                                     name={'interface'}
-                                                    label={'Network interface'}
-                                                    placeholder={
-                                                        'All interfaces'
-                                                    }
-                                                    description={
-                                                        'Restrict to one device, e.g. net0.'
-                                                    }
+                                                    label={t`Network interface`}
+                                                    placeholder={t`All interfaces`}
+                                                    description={t`Restrict to one device, e.g. net0.`}
                                                 />
                                                 <SelectForm
                                                     name={'logLevel'}
-                                                    label={'Logging'}
+                                                    label={t`Logging`}
                                                     items={logLevelItems}
                                                 />
                                             </FieldGroup>
@@ -426,12 +422,12 @@ const RuleFormDialog = ({
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {isEditing ? 'Save rule' : 'Add rule'}
+                                {isEditing ? t`Save rule` : t`Add rule`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

@@ -1,4 +1,6 @@
 import { isolate } from '@/utils/bidi.ts'
+import { msg, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconPlayerStop,
     IconPower,
@@ -16,27 +18,28 @@ export const powerConfirmation = (
     action: PowerAction,
     name: string
 ): ConfirmOptions => {
+    const server = isolate(name)
+
     switch (action) {
         case 'start':
-            return { title: `Start ${isolate(name)}?`, confirmText: 'Start' }
+            return { title: t`Start ${server}?`, confirmText: t`Start` }
         case 'restart':
             return {
-                title: `Restart ${isolate(name)}?`,
-                description: "Anything on it that isn't saved is lost.",
-                confirmText: 'Restart',
+                title: t`Restart ${server}?`,
+                description: t`Anything on it that isn't saved is lost.`,
+                confirmText: t`Restart`,
             }
         case 'shutdown':
             return {
-                title: `Shut down ${isolate(name)}?`,
-                description: "Anything on it that isn't saved is lost.",
-                confirmText: 'Shut down',
+                title: t`Shut down ${server}?`,
+                description: t`Anything on it that isn't saved is lost.`,
+                confirmText: t`Shut down`,
             }
         case 'kill':
             return {
-                title: `Kill ${isolate(name)}?`,
-                description:
-                    "Kill cuts the power without shutting down. Anything on it that isn't saved is lost.",
-                confirmText: 'Kill',
+                title: t`Kill ${server}?`,
+                description: t`Kill cuts the power without shutting down. Anything on it that isn't saved is lost.`,
+                confirmText: t`Kill`,
                 confirmButton: { variant: 'destructive' },
             }
     }
@@ -67,11 +70,11 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
                 variant={'outline'}
                 holdWidth={false}
                 loading={busy === 'start'}
-                pendingLabel={'Starting'}
+                pendingLabel={t`Starting`}
                 disabled={!!busy}
                 onClick={() => onAction('start')}
             >
-                Start
+                <Trans>Start</Trans>
             </Button>
         ) : null
     }
@@ -86,11 +89,11 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
                     className={'max-sm:hidden'}
                     holdWidth={false}
                     loading={busy === 'restart'}
-                    pendingLabel={'Restarting'}
+                    pendingLabel={t`Restarting`}
                     disabled={disabled}
                     onClick={() => onAction('restart')}
                 >
-                    Restart
+                    <Trans>Restart</Trans>
                 </Button>
             )}
             {allowed('shutdown') && (
@@ -99,11 +102,11 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
                     className={'max-sm:hidden'}
                     holdWidth={false}
                     loading={busy === 'shutdown'}
-                    pendingLabel={'Shutting down'}
+                    pendingLabel={t`Shutting down`}
                     disabled={disabled}
                     onClick={() => onAction('shutdown')}
                 >
-                    Shut down
+                    <Trans>Shut down</Trans>
                 </Button>
             )}
         </>
@@ -122,13 +125,13 @@ export const phonePowerActions = (
 const menuItems = {
     restart: {
         icon: IconRotateClockwise,
-        label: 'Restart',
-        pending: 'Restarting…',
+        label: msg`Restart`,
+        pending: msg`Restarting…`,
     },
     shutdown: {
         icon: IconPower,
-        label: 'Shut down',
-        pending: 'Shutting down…',
+        label: msg`Shut down`,
+        pending: msg`Shutting down…`,
     },
 } as const
 
@@ -141,8 +144,10 @@ export const PowerMenuItems = ({
     busy,
     allowed,
     onAction,
-}: Props) =>
-    phonePowerActions(powerState, allowed).map(action => {
+}: Props) => {
+    const { i18n } = useLingui()
+
+    return phonePowerActions(powerState, allowed).map(action => {
         const { icon: Icon, label, pending } = menuItems[action]
 
         return (
@@ -153,10 +158,11 @@ export const PowerMenuItems = ({
                 onClick={() => onAction(action)}
             >
                 <Icon />
-                {busy === action ? pending : label}
+                {i18n._(busy === action ? pending : label)}
             </DropdownMenuItem>
         )
     })
+}
 
 export const KillMenuItem = ({
     powerState,
@@ -169,7 +175,7 @@ export const KillMenuItem = ({
         onClick={() => onAction('kill')}
     >
         <IconPlayerStop />
-        Kill
+        <Trans>Kill</Trans>
     </DropdownMenuItem>
 )
 

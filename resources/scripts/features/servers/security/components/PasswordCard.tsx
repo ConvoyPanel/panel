@@ -7,6 +7,7 @@ import {
 } from '@/features/servers/security/api.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -31,10 +32,11 @@ interface Props {
 const defaultValues: PasswordInput = { password: '', passwordConfirmation: '' }
 
 const PasswordCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     // A guest imported without an image has no OS on record and keeps the Linux wording.
     const { data: server } = useServer(uuid)
     const isWindows = server?.image?.isWindows ?? false
-    const title = isWindows ? 'Administrator password' : 'Root password'
+    const title = isWindows ? t`Administrator password` : t`Root password`
 
     const form = useForm<PasswordInput>({
         resolver: zodResolver(passwordSchema),
@@ -52,11 +54,17 @@ const PasswordCard = ({ uuid }: Props) => {
         onSuccess: isApplied => {
             toast.add(
                 isApplied
-                    ? { title: `${title} updated`, type: 'success' }
+                    ? {
+                          title: isWindows
+                              ? t`Administrator password updated`
+                              : t`Root password updated`,
+                          type: 'success',
+                      }
                     : {
-                          title: `${title} saved`,
-                          description:
-                              'It takes effect the next time the server starts.',
+                          title: isWindows
+                              ? t`Administrator password saved`
+                              : t`Root password saved`,
+                          description: t`It takes effect the next time the server starts.`,
                           type: 'success',
                       }
             )
@@ -65,7 +73,9 @@ const PasswordCard = ({ uuid }: Props) => {
         onError: e => {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: `Couldn't update the ${title.toLowerCase()}`,
+                    title: isWindows
+                        ? t`Couldn't update the administrator password`
+                        : t`Couldn't update the root password`,
                     type: 'error',
                 })
             }
@@ -111,13 +121,13 @@ const PasswordCard = ({ uuid }: Props) => {
                     <CardContent className={'flex-1 space-y-2'}>
                         <InputForm
                             name={'password'}
-                            label={'New password'}
+                            label={t`New password`}
                             type={'password'}
                             autoComplete={'new-password'}
                         />
                         <InputForm
                             name={'passwordConfirmation'}
-                            label={'Confirm password'}
+                            label={t`Confirm password`}
                             type={'password'}
                             autoComplete={'new-password'}
                         />
@@ -128,8 +138,8 @@ const PasswordCard = ({ uuid }: Props) => {
                             the guest agent, and the toast says which happened. */}
                         <span>
                             {isWindows
-                                ? 'Applied now if the guest agent is running, otherwise on the next boot'
-                                : 'Applied on the next boot via cloud-init'}
+                                ? t`Applied now if the guest agent is running, otherwise on the next boot`
+                                : t`Applied on the next boot via cloud-init`}
                         </span>
                         <Button
                             type={'submit'}
@@ -142,7 +152,7 @@ const PasswordCard = ({ uuid }: Props) => {
                                 isPending
                             }
                         >
-                            Set password
+                            <Trans>Set password</Trans>
                         </Button>
                     </CardFooter>
                 </form>

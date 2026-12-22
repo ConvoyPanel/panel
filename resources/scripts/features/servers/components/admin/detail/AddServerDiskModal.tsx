@@ -2,6 +2,8 @@ import StoragePicker from '@/features/servers/components/admin/Create/pickers/St
 import { useAddServerDisk } from '@/features/servers/disks/api.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -21,7 +23,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const addDiskSchema = z.object({
-    storageId: z.string({ error: 'Storage is required.' }).min(1),
+    storageId: z.string({ error: () => t`Storage is required.` }).min(1),
     // GiB — PVE allocates data disks in whole GiB.
     size: z.coerce.number().min(1),
 })
@@ -58,7 +60,7 @@ const AddServerDiskModal = ({
                 storageId: Number(data.storageId),
                 size: data.size * 1024 * 1024 * 1024,
             })
-            toast.add({ title: 'Disk added', type: 'success' })
+            toast.add({ title: t`Disk added`, type: 'success' })
             onOpenChange(false)
         } catch (e) {
             const handled = handleFormErrors(e, form.setError, {
@@ -66,7 +68,7 @@ const AddServerDiskModal = ({
                 size: 'size',
             })
             if (!handled)
-                toast.add({ title: "Couldn't add the disk", type: 'error' })
+                toast.add({ title: t`Couldn't add the disk`, type: 'error' })
         }
     }
 
@@ -74,7 +76,9 @@ const AddServerDiskModal = ({
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Add a disk</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Add a disk</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit as never)}>
@@ -85,7 +89,7 @@ const AddServerDiskModal = ({
                             />
                             <InputForm
                                 name={'size'}
-                                label={'Size (GiB)'}
+                                label={t`Size (GiB)`}
                                 type={'number'}
                                 min={1}
                             />
@@ -94,11 +98,13 @@ const AddServerDiskModal = ({
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Add disk</FormButton>
+                            <FormButton>
+                                <Trans>Add disk</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

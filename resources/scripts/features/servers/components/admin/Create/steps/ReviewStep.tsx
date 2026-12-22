@@ -1,5 +1,6 @@
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -24,26 +25,31 @@ const ReviewCard = ({
     step: number
     onEdit: (step: number) => void
     children: ReactNode
-}) => (
-    <Card>
-        <CardHeader>
-            <CardTitle>{steps[step]?.label}</CardTitle>
-            <CardAction>
-                <Button
-                    type={'button'}
-                    variant={'outline'}
-                    size={'sm'}
-                    onClick={() => onEdit(step)}
-                >
-                    Edit
-                </Button>
-            </CardAction>
-        </CardHeader>
-        <CardContent variant={'rows'} as={'dl'}>
-            {children}
-        </CardContent>
-    </Card>
-)
+}) => {
+    const { i18n } = useLingui()
+    const label = steps[step]?.label
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{label && i18n._(label)}</CardTitle>
+                <CardAction>
+                    <Button
+                        type={'button'}
+                        variant={'outline'}
+                        size={'sm'}
+                        onClick={() => onEdit(step)}
+                    >
+                        <Trans>Edit</Trans>
+                    </Button>
+                </CardAction>
+            </CardHeader>
+            <CardContent variant={'rows'} as={'dl'}>
+                {children}
+            </CardContent>
+        </Card>
+    )
+}
 
 /** A value with its mark beside it, right-aligned in a detail row. */
 const Marked = ({
@@ -64,6 +70,7 @@ const limit = (value: unknown, off: string, format: (n: number) => string) =>
 
 /** Step 5: everything the request will carry, a card per step. */
 const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
+    const { t } = useLingui()
     const {
         values,
         owner,
@@ -81,7 +88,7 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
     return (
         <>
             <ReviewCard step={0} onEdit={onEdit}>
-                <CardDetail label={'Owner'}>
+                <CardDetail label={t`Owner`}>
                     {owner && (
                         <Marked
                             mark={
@@ -96,80 +103,86 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                         </Marked>
                     )}
                 </CardDetail>
-                <CardDetail label={'Server name'}>{values.name}</CardDetail>
-                <CardDetail label={'Hostname'}>{values.hostname}</CardDetail>
-                <CardDetail label={'Node'}>
+                <CardDetail label={t`Server name`}>{values.name}</CardDetail>
+                <CardDetail label={t`Hostname`}>{values.hostname}</CardDetail>
+                <CardDetail label={t`Node`}>
                     {node && (
                         <Marked mark={<NodeMark />}>{node.displayName}</Marked>
                     )}
                 </CardDetail>
-                <CardDetail label={'Storage'}>
+                <CardDetail label={t`Storage`}>
                     {storage?.displayName ?? storage?.name}
                 </CardDetail>
-                <CardDetail label={'VM ID'}>
-                    {values.vmid || 'Next free ID'}
+                <CardDetail label={t`VM ID`}>
+                    {values.vmid || t`Next free ID`}
                 </CardDetail>
             </ReviewCard>
 
             <ReviewCard step={1} onEdit={onEdit}>
-                <CardDetail label={'Preset'}>
-                    {preset?.name ?? 'None'}
+                <CardDetail label={t`Preset`}>
+                    {preset?.name ?? t`None`}
                 </CardDetail>
-                <CardDetail label={'vCPU'}>{Number(values.cpu)}</CardDetail>
-                <CardDetail label={'Memory'}>
+                <CardDetail label={t`vCPU`}>{Number(values.cpu)}</CardDetail>
+                <CardDetail label={t`Memory`}>
                     {formatGib(values.memory)}
                 </CardDetail>
-                <CardDetail label={'Primary disk'}>
+                <CardDetail label={t`Primary disk`}>
                     {formatGib(values.disk)}
                 </CardDetail>
-                {disks.map((disk, index) => (
-                    <CardDetail key={index} label={`Disk ${index + 2}`}>
-                        {formatGib(disk.size)}
-                        {storageOf(disk.storageId) && (
-                            <>
-                                {' '}
-                                on{' '}
-                                <bdi>
-                                    {storageOf(disk.storageId)?.displayName ??
-                                        storageOf(disk.storageId)?.name}
-                                </bdi>
-                            </>
-                        )}
-                    </CardDetail>
-                ))}
-                <CardDetail label={'Bandwidth'}>
-                    {limit(values.bandwidth, 'Unmetered', formatGib)}
+                {disks.map((disk, index) => {
+                    const number = index + 2
+                    const size = formatGib(disk.size)
+                    const diskStorage = storageOf(disk.storageId)
+                    const storageName =
+                        diskStorage?.displayName ?? diskStorage?.name
+
+                    return (
+                        <CardDetail key={index} label={t`Disk ${number}`}>
+                            {diskStorage ? (
+                                <Trans>
+                                    {size} on <bdi>{storageName}</bdi>
+                                </Trans>
+                            ) : (
+                                size
+                            )}
+                        </CardDetail>
+                    )
+                })}
+                <CardDetail label={t`Bandwidth`}>
+                    {limit(values.bandwidth, t`Unmetered`, formatGib)}
                 </CardDetail>
-                <CardDetail label={'Speed limit'}>
-                    {limit(values.speedLimit, 'Uncapped', n => `${n} MB/s`)}
+                <CardDetail label={t`Speed limit`}>
+                    {limit(values.speedLimit, t`Uncapped`, n => `${n} MB/s`)}
                 </CardDetail>
-                <CardDetail label={'Backups'}>
-                    {limit(values.backupCount, 'Unlimited', String)}
+                <CardDetail label={t`Backups`}>
+                    {limit(values.backupCount, t`Unlimited`, String)}
                 </CardDetail>
-                <CardDetail label={'Backup storage'}>
-                    {limit(values.backupSize, 'Unlimited', formatGib)}
+                <CardDetail label={t`Backup storage`}>
+                    {limit(values.backupSize, t`Unlimited`, formatGib)}
                 </CardDetail>
             </ReviewCard>
 
             <ReviewCard step={2} onEdit={onEdit}>
-                <CardDetail label={'Network interface'}>
+                <CardDetail label={t`Network interface`}>
                     {networkInterface?.name}
                 </CardDetail>
-                <CardDetail label={'VLAN'}>
-                    {values.vlanTag ? `VLAN ${values.vlanTag}` : 'None'}
+                <CardDetail label={t`VLAN`}>
+                    {values.vlanTag ? `VLAN ${values.vlanTag}` : t`None`}
                 </CardDetail>
-                <CardDetail label={'Addresses'}>
-                    {describeAddressChoice(values) || 'None'}
+                <CardDetail label={t`Addresses`}>
+                    {describeAddressChoice(values) || t`None`}
                 </CardDetail>
             </ReviewCard>
 
             <ReviewCard step={3} onEdit={onEdit}>
                 {values.deferredOsSelection && (
-                    <CardDetail label={'Image'}>Owner chooses</CardDetail>
+                    <CardDetail label={t`Image`}>
+                        <Trans>Owner chooses</Trans>
+                    </CardDetail>
                 )}
                 {builds && (
                     <>
-                        <CardDetail label={'Image'}>
+                        <CardDetail label={t`Image`}>
                             {image && (
                                 <Marked
                                     mark={
@@ -186,11 +199,11 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                                 </Marked>
                             )}
                         </CardDetail>
-                        <CardDetail label={'Root password'}>
-                            {values.accountPassword ? 'Set' : null}
+                        <CardDetail label={t`Root password`}>
+                            {values.accountPassword ? t`Set` : null}
                         </CardDetail>
-                        <CardDetail label={'Start once installed'}>
-                            {values.shouldStartOnCompletion ? 'Yes' : 'No'}
+                        <CardDetail label={t`Start once installed`}>
+                            {values.shouldStartOnCompletion ? t`Yes` : t`No`}
                         </CardDetail>
                     </>
                 )}

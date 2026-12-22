@@ -9,6 +9,7 @@ import {
 import { cn } from '@/utils'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconGripVertical } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
@@ -33,6 +34,8 @@ const DeviceCells = ({
     onToggleBoot,
     handle,
 }: CellProps) => {
+    const { t, i18n } = useLingui()
+    const { interface: name } = device
     const kind = deviceKind(device)
     const backing = describeBacking(device)
     const options = deviceOptions(device)
@@ -46,7 +49,11 @@ const DeviceCells = ({
                     the device has no place in the order, and a column of
                     dashes reads as a rank of its own. Kept for screen readers,
                     which have no switch in view to infer it from. */}
-                {rank ?? <span className={'sr-only'}>Not tried at boot</span>}
+                {rank ?? (
+                    <span className={'sr-only'}>
+                        <Trans>Not tried at boot</Trans>
+                    </span>
+                )}
             </TableCell>
 
             <TableCell className={'w-12'}>
@@ -56,8 +63,8 @@ const DeviceCells = ({
                     onCheckedChange={onToggleBoot}
                     aria-label={
                         rank !== null
-                            ? `Stop booting from ${device.interface}`
-                            : `Boot from ${device.interface}`
+                            ? t`Stop booting from ${name}`
+                            : t`Boot from ${name}`
                     }
                 />
             </TableCell>
@@ -68,7 +75,7 @@ const DeviceCells = ({
                         {device.interface}
                     </span>
                     <Badge variant={'secondary'} className={'font-normal'}>
-                        {deviceKindLabels[kind]}
+                        {i18n._(deviceKindLabels[kind])}
                     </Badge>
                 </span>
             </TableCell>
@@ -77,7 +84,11 @@ const DeviceCells = ({
                 className={'text-muted-foreground max-w-0 truncate font-mono'}
                 title={backing ?? undefined}
             >
-                {backing ?? <span className={'font-sans italic'}>Empty</span>}
+                {backing ?? (
+                    <span className={'font-sans italic'}>
+                        <Trans>Empty</Trans>
+                    </span>
+                )}
             </TableCell>
 
             <TableCell
@@ -120,6 +131,8 @@ type Props = Omit<CellProps, 'handle'>
  * order look like deleting the disk.
  */
 const DeviceRow = ({ device, rank, ...cells }: Props) => {
+    const { t } = useLingui()
+    const { interface: name } = device
     const {
         attributes,
         listeners,
@@ -170,7 +183,7 @@ const DeviceRow = ({ device, rank, ...cells }: Props) => {
                         <button
                             type={'button'}
                             className={gripClasses}
-                            aria-label={`Reorder ${device.interface}`}
+                            aria-label={t`Reorder ${name}`}
                             {...attributes}
                             {...listeners}
                         >

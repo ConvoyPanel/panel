@@ -1,22 +1,28 @@
 import { Backup, BackupErrorCode } from '@/features/servers/types.ts'
+import { type MessageDescriptor, i18n } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Badge } from '@/components/ui/Badge'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import { StatusDot } from '@/components/ui/Status'
 
 /** What went wrong, for the codes that say more than "failed". */
-const ERROR_LABELS: Record<BackupErrorCode, string | null> = {
-    [BackupErrorCode.StorageExceeded]: 'Storage quota exceeded',
-    [BackupErrorCode.Timeout]: 'Timed out',
-    [BackupErrorCode.LimitReached]: 'Backup limit reached',
+const ERROR_LABELS: Record<BackupErrorCode, MessageDescriptor | null> = {
+    [BackupErrorCode.StorageExceeded]: msg`Storage quota exceeded`,
+    [BackupErrorCode.Timeout]: msg`Timed out`,
+    [BackupErrorCode.LimitReached]: msg`Backup limit reached`,
     [BackupErrorCode.Other]: null,
 }
 
 /** What went wrong, in words, or null when nothing more than "failed" is known. */
-export const failureReason = (backup: Backup) =>
-    backup.errorCode === null
-        ? null
-        : (ERROR_LABELS[backup.errorCode] ?? backup.errorMessage)
+export const failureReason = (backup: Backup) => {
+    if (backup.errorCode === null) return null
+
+    const label = ERROR_LABELS[backup.errorCode]
+
+    return label ? i18n._(label) : backup.errorMessage
+}
 
 /**
  * Where a backup stands, from its error code and completion time: a failure
@@ -32,12 +38,15 @@ const BackupStatus = ({
     /** Draw the progress meter beside the label. A phone row draws its own under the text. */
     bar?: boolean
 }) => {
+    const { t } = useLingui()
     if (backup.errorCode !== null) {
         const reason = failureReason(backup)
 
         return (
             <span className='flex min-w-0 items-center gap-2'>
-                <Badge variant='danger'>Failed</Badge>
+                <Badge variant='danger'>
+                    <Trans>Failed</Trans>
+                </Badge>
                 {reason && (
                     <span
                         className='text-hint text-muted-foreground truncate'
@@ -53,7 +62,7 @@ const BackupStatus = ({
     if (backup.completedAt === null && !bar) {
         return (
             <StatusDot tone='info' className='text-muted-foreground'>
-                In progress
+                <Trans>In progress</Trans>
                 {backup.progress !== null && (
                     <span className='tabular-nums'>{backup.progress}%</span>
                 )}
@@ -65,13 +74,13 @@ const BackupStatus = ({
         return (
             <span className='flex min-w-0 items-center gap-3'>
                 <StatusDot tone='info' className='text-muted-foreground'>
-                    In progress
+                    <Trans>In progress</Trans>
                 </StatusDot>
                 {backup.progress !== null && (
                     <>
                         <LinearProgressBar
                             value={backup.progress}
-                            aria-label='Backup progress'
+                            aria-label={t`Backup progress`}
                             className='w-24 min-w-8 shrink'
                         />
                         <span className='text-muted-foreground tabular-nums'>
@@ -85,7 +94,7 @@ const BackupStatus = ({
 
     return (
         <StatusDot tone='success' className='text-muted-foreground'>
-            Ready
+            <Trans>Ready</Trans>
         </StatusDot>
     )
 }

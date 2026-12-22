@@ -1,22 +1,35 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { ReactNode } from 'react'
 
 /** A row that needs nothing more: a green check. */
-const SettledMark = () => (
-    <span role={'img'} aria-label={'Settled'} className={'text-success-text'}>
-        <IconCheck className={'size-4'} stroke={2.4} />
-    </span>
-)
+const SettledMark = () => {
+    const { t } = useLingui()
+
+    return (
+        <span
+            role={'img'}
+            aria-label={t`Settled`}
+            className={'text-success-text'}
+        >
+            <IconCheck className={'size-4'} stroke={2.4} />
+        </span>
+    )
+}
 
 /** A row that still needs a choice: a filled grey circle. */
-const OpenMark = () => (
-    <span
-        role={'img'}
-        aria-label={'Needs a choice'}
-        className={'bg-segment block size-3.5 rounded-full'}
-    />
-)
+const OpenMark = () => {
+    const { t } = useLingui()
+
+    return (
+        <span
+            role={'img'}
+            aria-label={t`Needs a choice`}
+            className={'bg-segment block size-3.5 rounded-full'}
+        />
+    )
+}
 
 interface Props {
     settled: boolean

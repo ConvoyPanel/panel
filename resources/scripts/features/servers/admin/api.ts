@@ -22,6 +22,7 @@ import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/Ser
 import DeploymentController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/DeploymentController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/ResourceController'
 import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/StatisticController'
+import { t } from '@lingui/core/macro'
 import {
     keepPreviousData,
     queryOptions,
@@ -53,18 +54,20 @@ const vlanTagSchema = z.preprocess(
 // keep theirs.
 const speedLimitSchema = z.coerce
     .number()
-    .refine(value => value === -1 || value >= 1, 'Must be at least 1 MB/s')
+    .refine(value => value === -1 || value >= 1, {
+        error: () => t`Must be at least 1 MB/s`,
+    })
 
 const optionalAccountPasswordSchema = z.preprocess(
     value => (value === '' || value == null ? undefined : value),
     z
         .string()
-        .min(8, 'Must be at least 8 characters')
-        .max(191, 'Must be at most 191 characters')
+        .min(8, { error: () => t`Must be at least 8 characters` })
+        .max(191, { error: () => t`Must be at most 191 characters` })
         .optional()
 )
 
-const required = 'Required'
+const required = () => t`Required`
 
 /**
  * A number field where 0 is a real answer (no backups, a quota of nothing):
@@ -79,7 +82,10 @@ const filledNumber = (schema: z.ZodNumber) =>
     )
 
 const unlimitedOrNonNegative = filledNumber(
-    z.number({ error: required }).int().min(-1, 'Must be 0 or more')
+    z
+        .number({ error: required })
+        .int()
+        .min(-1, { error: () => t`Must be 0 or more` })
 )
 
 /**
@@ -88,7 +94,7 @@ const unlimitedOrNonNegative = filledNumber(
  * this way goes back as the same number of bytes.
  */
 const unlimitedOrNonNegativeMib = filledNumber(
-    z.number({ error: required }).min(-1, 'Must be 0 or more')
+    z.number({ error: required }).min(-1, { error: () => t`Must be 0 or more` })
 )
 
 export const serverBuildSchema = refineOveragePenalty(
@@ -104,8 +110,8 @@ export const serverBuildSchema = refineOveragePenalty(
         bandwidthResetDay: z.coerce
             .number()
             .int()
-            .min(1, 'Pick a day from 1 to 31.')
-            .max(31, 'Pick a day from 1 to 31.'),
+            .min(1, { error: () => t`Pick a day from 1 to 31.` })
+            .max(31, { error: () => t`Pick a day from 1 to 31.` }),
         // Blank when the server has no bridge on record, as after its bridge
         // was removed from the node. It's only sent when changed, so the rest
         // of the form still saves.
@@ -121,16 +127,19 @@ export const serverGeneralSchema = z.object({
     name: z
         .string()
         .trim()
-        .min(1, 'Required')
-        .max(40, 'Must be at most 40 characters'),
+        .min(1, { error: () => t`Required` })
+        .max(40, { error: () => t`Must be at most 40 characters` }),
     hostname: z
         .string()
         .trim()
-        .min(1, 'Required')
-        .max(191, 'Must be at most 191 characters'),
-    userId: z.string().min(1, 'Required'),
+        .min(1, { error: () => t`Required` })
+        .max(191, { error: () => t`Must be at most 191 characters` }),
+    userId: z.string().min(1, { error: () => t`Required` }),
     /** Blank clears it. */
-    externalId: z.string().trim().max(191, 'Must be at most 191 characters'),
+    externalId: z
+        .string()
+        .trim()
+        .max(191, { error: () => t`Must be at most 191 characters` }),
 })
 
 /**
@@ -139,7 +148,7 @@ export const serverGeneralSchema = z.object({
  */
 const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
     value => value === -1 || value >= 0,
-    'Must be 0 or more'
+    { error: () => t`Must be 0 or more` }
 )
 
 /** Owner and names, shared by the create form and the import wizard. */
@@ -147,14 +156,14 @@ export const serverIdentityFields = {
     name: z
         .string()
         .trim()
-        .min(1, required)
-        .max(40, 'Must be at most 40 characters'),
+        .min(1, { error: required })
+        .max(40, { error: () => t`Must be at most 40 characters` }),
     hostname: z
         .string()
         .trim()
-        .min(1, required)
-        .max(191, 'Must be at most 191 characters'),
-    userId: z.string({ error: required }).min(1, required),
+        .min(1, { error: required })
+        .max(191, { error: () => t`Must be at most 191 characters` }),
+    userId: z.string({ error: required }).min(1, { error: required }),
 }
 
 /**
@@ -167,8 +176,8 @@ export const serverLimitFields = {
     backupCount: filledNumber(
         z
             .number({ error: required })
-            .int('Must be a whole number')
-            .min(-1, 'Must be 0 or more')
+            .int({ error: () => t`Must be a whole number` })
+            .min(-1, { error: () => t`Must be 0 or more` })
     ),
     backupSize: gibOrUnlimited,
 }
@@ -183,32 +192,31 @@ export const serverLimitFields = {
 export const serverSchema = z
     .object({
         ...serverIdentityFields,
-        nodeId: z.string({ error: required }).min(1, required),
+        nodeId: z.string({ error: required }).min(1, { error: required }),
         // Left out, the panel picks the node's KVM storage with the most room
         // (ServerPlacementResolver). The stepped page asks for it.
         storageId: z.string().optional(),
         vmid: z
             .string()
             .optional()
-            .refine(
-                value => !value || Number(value) >= 100,
-                'Must be 100 or more'
-            ),
+            .refine(value => !value || Number(value) >= 100, {
+                error: () => t`Must be 100 or more`,
+            }),
 
         // limits
         cpu: z.coerce
             .number()
-            .int('Must be a whole number')
-            .min(1, 'Must be at least 1')
+            .int({ error: () => t`Must be a whole number` })
+            .min(1, { error: () => t`Must be at least 1` })
             .max(100000),
         memory: z.coerce
             .number()
-            .min(0.125, 'Must be at least 128 MiB')
-            .max(1024, 'Must be at most 1024 GiB'),
+            .min(0.125, { error: () => t`Must be at least 128 MiB` })
+            .max(1024, { error: () => t`Must be at most 1024 GiB` }),
         disk: z.coerce
             .number()
-            .min(1, 'Must be at least 1 GiB')
-            .max(10240, 'Must be at most 10240 GiB'),
+            .min(1, { error: () => t`Must be at least 1 GiB` })
+            .max(10240, { error: () => t`Must be at most 10240 GiB` }),
         bandwidth: serverLimitFields.bandwidth,
         speedLimit: serverLimitFields.speedLimit,
 
@@ -217,8 +225,12 @@ export const serverSchema = z
         disks: z
             .array(
                 z.object({
-                    storageId: z.string({ error: required }).min(1, required),
-                    size: z.coerce.number().min(1, 'Must be at least 1 GiB'),
+                    storageId: z
+                        .string({ error: required })
+                        .min(1, { error: required }),
+                    size: z.coerce
+                        .number()
+                        .min(1, { error: () => t`Must be at least 1 GiB` }),
                 })
             )
             .optional(),
@@ -233,16 +245,16 @@ export const serverSchema = z
         addressesIpv4Count: filledNumber(
             z
                 .number({ error: required })
-                .int('Must be a whole number')
-                .min(0, 'Must be 0 or more')
-                .max(100, 'Must be at most 100')
+                .int({ error: () => t`Must be a whole number` })
+                .min(0, { error: () => t`Must be 0 or more` })
+                .max(100, { error: () => t`Must be at most 100` })
         ),
         addressesIpv6Count: filledNumber(
             z
                 .number({ error: required })
-                .int('Must be a whole number')
-                .min(0, 'Must be 0 or more')
-                .max(100, 'Must be at most 100')
+                .int({ error: () => t`Must be a whole number` })
+                .min(0, { error: () => t`Must be 0 or more` })
+                .max(100, { error: () => t`Must be at most 100` })
         ),
         // Automatic takes the counts above from the bridge's pools; by hand,
         // these addresses and no others.
@@ -272,7 +284,7 @@ export const serverSchema = z
             ctx.addIssue({
                 code: 'custom',
                 path: ['addresses'],
-                message: 'Choose at least one address',
+                message: t`Choose at least one address`,
             })
         }
         if (!data.deferredOsSelection) {
@@ -280,14 +292,14 @@ export const serverSchema = z
                 ctx.addIssue({
                     code: 'custom',
                     path: ['accountPassword'],
-                    message: required,
+                    message: required(),
                 })
             }
             if (!data.imageUuid) {
                 ctx.addIssue({
                     code: 'custom',
                     path: ['imageUuid'],
-                    message: required,
+                    message: required(),
                 })
             }
         }

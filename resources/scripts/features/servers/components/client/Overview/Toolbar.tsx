@@ -18,6 +18,7 @@ import {
 } from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconDots,
     IconExternalLink,
@@ -55,6 +56,7 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
  * may not do on this server is left out rather than disabled.
  */
 const Toolbar = () => {
+    const { t } = useLingui()
     // The in-progress, success and failure toast for power actions on this
     // server; dismissed when the overview unmounts.
     usePowerActionToast()
@@ -79,7 +81,7 @@ const Toolbar = () => {
         try {
             await sendPowerCommand(server.uuid, action)
         } catch {
-            toast.add({ title: 'Power action failed', type: 'error' })
+            toast.add({ title: t`Power action failed`, type: 'error' })
         } finally {
             setSending(null)
         }
@@ -103,7 +105,7 @@ const Toolbar = () => {
                         {can('console.session') && (
                             <Button disabled={!server} onClick={launcher.open}>
                                 <IconTerminal2 />
-                                Open console
+                                <Trans>Open console</Trans>
                             </Button>
                         )}
                         <PowerButtons
@@ -121,7 +123,7 @@ const Toolbar = () => {
                                         className={cn(
                                             !desktopMenu && 'sm:hidden'
                                         )}
-                                        aria-label={'More actions'}
+                                        aria-label={t`More actions`}
                                     >
                                         <IconDots />
                                     </Button>
@@ -138,7 +140,7 @@ const Toolbar = () => {
                                                 }
                                             >
                                                 <IconPencil />
-                                                Rename…
+                                                <Trans>Rename…</Trans>
                                             </DropdownMenuItem>
                                             {(canConsole ||
                                                 canKill ||
@@ -170,7 +172,10 @@ const Toolbar = () => {
                                                     )}
                                                 >
                                                     <IconExternalLink />
-                                                    Open console in new window
+                                                    <Trans>
+                                                        Open console in new
+                                                        window
+                                                    </Trans>
                                                 </Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem
@@ -179,7 +184,7 @@ const Toolbar = () => {
                                                 }
                                             >
                                                 <IconSettings />
-                                                Console options…
+                                                <Trans>Console options…</Trans>
                                             </DropdownMenuItem>
                                         </>
                                     )}

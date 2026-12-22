@@ -14,6 +14,8 @@ import {
 } from '@/features/servers/state/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     IconDots,
     IconLock,
@@ -34,11 +36,11 @@ import {
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { toast } from '@/components/ui/Toast'
 
-const sent: Record<PowerAction, string> = {
-    start: 'Starting',
-    restart: 'Restarting',
-    shutdown: 'Shutting down',
-    kill: 'Stopping',
+const sentTitles: Record<PowerAction, (name: string) => string> = {
+    start: name => t`Starting ${name}`,
+    restart: name => t`Restarting ${name}`,
+    shutdown: name => t`Shutting down ${name}`,
+    kill: name => t`Stopping ${name}`,
 }
 
 interface Props {
@@ -58,6 +60,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const confirm = useConfirmationStore(store => store.confirm)
     const power = useSendPowerCommand(server.uuid)
     const suspension = useSetServerSuspension()
+    const name = isolate(server.name)
     const navigate = useNavigate()
     const deletion = useServerDeletion({
         // The server is gone or going; the list shows which.
@@ -70,11 +73,11 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         try {
             await power.mutateAsync(action)
             toast.add({
-                title: `${sent[action]} ${isolate(server.name)}`,
+                title: sentTitles[action](name),
                 type: 'success',
             })
         } catch {
-            toast.add({ title: 'Power action failed', type: 'error' })
+            toast.add({ title: t`Power action failed`, type: 'error' })
         }
     }
 
@@ -86,16 +89,14 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         const ok = await confirm(
             suspended
                 ? {
-                      title: `Unsuspend ${isolate(server.name)}?`,
-                      description:
-                          'The server starts and its owner can use it again.',
-                      confirmText: 'Unsuspend',
+                      title: t`Unsuspend ${name}?`,
+                      description: t`The server starts and its owner can use it again.`,
+                      confirmText: t`Unsuspend`,
                   }
                 : {
-                      title: `Suspend ${isolate(server.name)}?`,
-                      description:
-                          "The server is stopped without shutting down, and its owner can't use it until it's unsuspended. Anything on it that isn't saved is lost.",
-                      confirmText: 'Suspend',
+                      title: t`Suspend ${name}?`,
+                      description: t`The server is stopped without shutting down, and its owner can't use it until it's unsuspended. Anything on it that isn't saved is lost.`,
+                      confirmText: t`Suspend`,
                       confirmButton: { variant: 'destructive' },
                   }
         )
@@ -107,14 +108,16 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                 suspended: !suspended,
             })
             toast.add({
-                title: `${suspended ? 'Unsuspended' : 'Suspended'} ${isolate(server.name)}`,
+                title: suspended
+                    ? t`Unsuspended ${name}`
+                    : t`Suspended ${name}`,
                 type: 'success',
             })
         } catch {
             toast.add({
                 title: suspended
-                    ? "Couldn't unsuspend the server"
-                    : "Couldn't suspend the server",
+                    ? t`Couldn't unsuspend the server`
+                    : t`Couldn't suspend the server`,
                 type: 'error',
             })
         }
@@ -149,7 +152,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 <Button
                                     variant={'ghost'}
                                     size={'icon'}
-                                    aria-label={'More actions'}
+                                    aria-label={t`More actions`}
                                 >
                                     <IconDots />
                                 </Button>
@@ -187,7 +190,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     ) : (
                                         <IconLock />
                                     )}
-                                    {suspended ? 'Unsuspend' : 'Suspend'}
+                                    {suspended ? t`Unsuspend` : t`Suspend`}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     variant={'destructive'}
@@ -200,7 +203,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     }
                                 >
                                     <IconTrash />
-                                    Delete
+                                    <Trans>Delete</Trans>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

@@ -2,6 +2,8 @@ import BackupStatus, {
     failureReason,
 } from '@/features/servers/components/client/Backups/BackupStatus.tsx'
 import type { Backup, PaginatedBackups } from '@/features/servers/types.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconLock } from '@tabler/icons-react'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
@@ -23,11 +25,11 @@ const formatBytes = (bytes: number) => {
 const formatCreated = (date: Date) => {
     const time = format(date, 'HH:mm')
 
-    if (isToday(date)) return `Today, ${time}`
-    if (isYesterday(date)) return `Yesterday, ${time}`
+    if (isToday(date)) return t`Today, ${time}`
+    if (isYesterday(date)) return t`Yesterday, ${time}`
     if (isThisYear(date)) return `${format(date, 'MMM d')}, ${time}`
 
-    return format(date, 'MMM d, yyyy')
+    return format(date, 'PP')
 }
 
 const BackupName = ({ backup }: { backup: Backup }) => (
@@ -36,9 +38,11 @@ const BackupName = ({ backup }: { backup: Backup }) => (
             <bdi>{backup.name}</bdi>
         </span>
         {backup.isLocked && (
-            <span title='Locked' className='text-faint flex shrink-0'>
+            <span title={t`Locked`} className='text-faint flex shrink-0'>
                 <IconLock className='size-3.5' aria-hidden />
-                <span className='sr-only'>Locked</span>
+                <span className='sr-only'>
+                    <Trans>Locked</Trans>
+                </span>
             </span>
         )}
     </span>
@@ -47,9 +51,11 @@ const BackupName = ({ backup }: { backup: Backup }) => (
 // A deleted schedule's backups keep their place but lose its name.
 const scheduleLabel = (backup: Backup) =>
     backup.trigger === 'manual'
-        ? 'Manual'
+        ? t`Manual`
         : (backup.scheduleName ??
-          (backup.trigger === 'policy' ? 'Removed policy' : 'Removed schedule'))
+          (backup.trigger === 'policy'
+              ? t`Removed policy`
+              : t`Removed schedule`))
 
 // A failed or unfinished backup has no file to measure.
 const hasFile = (backup: Backup) =>
@@ -61,26 +67,28 @@ const hasFile = (backup: Backup) =>
 const columns: ColumnDef<Backup>[] = [
     {
         id: 'name',
-        header: 'Name',
+        header: () => <Trans>Name</Trans>,
         size: 300,
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => <BackupName backup={row.original} />,
     },
     {
         id: 'status',
-        header: 'Status',
+        header: () => <Trans>Status</Trans>,
         size: 339,
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) => <BackupStatus backup={row.original} />,
     },
     {
         id: 'schedule',
-        header: 'Schedule',
+        header: () => <Trans>Schedule</Trans>,
         size: 155,
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) =>
             row.original.trigger === 'manual' ? (
-                <span className='text-faint whitespace-nowrap'>Manual</span>
+                <span className='text-faint whitespace-nowrap'>
+                    <Trans>Manual</Trans>
+                </span>
             ) : (
                 <span className='text-muted-foreground block truncate whitespace-nowrap'>
                     {scheduleLabel(row.original)}
@@ -89,7 +97,7 @@ const columns: ColumnDef<Backup>[] = [
     },
     {
         id: 'size',
-        header: 'Size',
+        header: () => <Trans>Size</Trans>,
         size: 116,
         meta: { skeletonWidth: '3rem' },
         cell: ({ row }) =>
@@ -101,7 +109,7 @@ const columns: ColumnDef<Backup>[] = [
     },
     {
         id: 'created',
-        header: 'Created',
+        header: () => <Trans>Created</Trans>,
         size: 210,
         meta: { skeletonWidth: '5rem' },
         cell: ({ row }) => (
@@ -162,7 +170,11 @@ const MobileRow = ({ backup }: { backup: Backup }) => {
             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                 <span className='flex min-w-0 items-center gap-2'>
                     <BackupName backup={backup} />
-                    {isFailed && <Badge variant='danger'>Failed</Badge>}
+                    {isFailed && (
+                        <Badge variant='danger'>
+                            <Trans>Failed</Trans>
+                        </Badge>
+                    )}
                 </span>
                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                     {isFailed ? (
@@ -190,7 +202,7 @@ const MobileRow = ({ backup }: { backup: Backup }) => {
                 {isRunning && backup.progress !== null && (
                     <LinearProgressBar
                         value={backup.progress}
-                        aria-label='Backup progress'
+                        aria-label={t`Backup progress`}
                         className='mt-1'
                     />
                 )}

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -45,15 +46,19 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Paste a one-off key
+                        <Trans>Paste a one-off key</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Added to this server only, not saved to your keychain.
-                        One key per line.
+                        <Trans>
+                            Added to this server only, not saved to your
+                            keychain. One key per line.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'space-y-2'}>
-                    <Label htmlFor={'paste-key'}>Public key</Label>
+                    <Label htmlFor={'paste-key'}>
+                        <Trans>Public key</Trans>
+                    </Label>
                     <Textarea
                         id={'paste-key'}
                         rows={4}
@@ -67,12 +72,12 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
                     <Button onClick={add} disabled={value.trim().length === 0}>
-                        Add key
+                        <Trans>Add key</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

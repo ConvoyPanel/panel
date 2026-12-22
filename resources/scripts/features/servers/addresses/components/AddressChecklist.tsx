@@ -6,6 +6,8 @@ import {
 import { versionLabels } from '@/features/servers/networking/address-labels.ts'
 import type { Address } from '@/types/address.ts'
 import { cn } from '@/utils'
+import { t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconCornerDownLeft, IconPlus, IconSearch } from '@tabler/icons-react'
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
@@ -47,7 +49,7 @@ const rejection = (error: unknown): string =>
     (error instanceof AxiosError &&
         (error.response?.data?.errors?.ip?.[0] ??
             error.response?.data?.errors?.network_interface_id?.[0])) ||
-    'Couldn’t add that address.'
+    t`Couldn’t add that address.`
 
 const Message = ({ children }: { children: ReactNode }) => (
     <div
@@ -116,6 +118,7 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
             enabled: !unavailable && nodeId !== null,
         })
 
+        const selected = value.length
         const picked = new Set(value.map(address => address.id))
 
         // A whole address can be added by typing it: in a large IPv4 pool or
@@ -185,10 +188,14 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                         <IconPlus aria-hidden className={'text-faint size-4'} />
                     )}
                     <span className={'min-w-0 flex-1 truncate text-sm'}>
-                        Add{' '}
-                        <span className={'text-foreground font-mono text-xs'}>
-                            {typed}
-                        </span>
+                        <Trans>
+                            Add{' '}
+                            <span
+                                className={'text-foreground font-mono text-xs'}
+                            >
+                                {typed}
+                            </span>
+                        </Trans>
                     </span>
                     <IconCornerDownLeft
                         aria-hidden
@@ -242,8 +249,8 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                             }
                         }}
                         aria-invalid={invalid || undefined}
-                        placeholder={'Search, or type an address to add'}
-                        aria-label={'Search free addresses'}
+                        placeholder={t`Search, or type an address to add`}
+                        aria-label={t`Search free addresses`}
                         className={
                             'placeholder:text-faint min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm'
                         }
@@ -254,14 +261,18 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                                 'text-muted-foreground flex shrink-0 items-center gap-1 text-xs tabular-nums'
                             }
                         >
-                            {value.length} selected
+                            <Plural
+                                value={selected}
+                                one={'# selected'}
+                                other={'# selected'}
+                            />
                             <Button
                                 type={'button'}
                                 variant={'ghost'}
                                 size={'sm'}
                                 onClick={() => onChange([])}
                             >
-                                Clear
+                                <Trans>Clear</Trans>
                             </Button>
                         </span>
                     )}
@@ -282,14 +293,14 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                     <Message>{unavailable}</Message>
                 ) : isError && !data ? (
                     <Message>
-                        Couldn’t load the addresses.
+                        <Trans>Couldn’t load the addresses.</Trans>
                         <Button
                             type={'button'}
                             variant={'outline'}
                             size={'sm'}
                             onClick={() => void refetch()}
                         >
-                            Try again
+                            <Trans>Try again</Trans>
                         </Button>
                     </Message>
                 ) : isLoading && rows.length === 0 ? (
@@ -299,20 +310,20 @@ const AddressChecklist = forwardRef<HTMLInputElement, Props>(
                         ))}
                     </div>
                 ) : rows.length === 0 && offerTyped ? (
-                    <ul aria-label={'Free addresses'} className={'p-1'}>
+                    <ul aria-label={t`Free addresses`} className={'p-1'}>
                         {addRow}
                     </ul>
                 ) : rows.length === 0 ? (
                     <Message>
                         {debouncedQuery
-                            ? `No free addresses match “${debouncedQuery}”.`
+                            ? t`No free addresses match “${debouncedQuery}”.`
                             : networkInterfaceId
-                              ? 'No free addresses in the pools on this network interface.'
-                              : 'No free addresses in the pools on this node.'}
+                              ? t`No free addresses in the pools on this network interface.`
+                              : t`No free addresses in the pools on this node.`}
                     </Message>
                 ) : (
                     <ul
-                        aria-label={'Free addresses'}
+                        aria-label={t`Free addresses`}
                         // Relative: each checkbox has a hidden input placed
                         // absolutely, and with no positioned ancestor below
                         // the dialog they lengthen the dialog, not the list.

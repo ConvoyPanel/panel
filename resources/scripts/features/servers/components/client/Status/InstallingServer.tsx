@@ -15,6 +15,7 @@ import {
 import { Server } from '@/types/server'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconChevronRight } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import byteSize from 'byte-size'
@@ -40,6 +41,7 @@ import { toast } from '@/components/ui/Toast'
 
 import DeploymentStepRow, {
     formatStepDuration,
+    stepFailedLabel,
     stepIsBytes,
     stepLabel,
 } from './DeploymentStepRow.tsx'
@@ -52,6 +54,7 @@ interface InstallingServerProps {
 const bytes = (value: number) => byteSize(value, { units: 'iec' }).toString()
 
 const InstallingServer = ({ server }: InstallingServerProps) => {
+    const { t } = useLingui()
     const { data: fetchedDeployment } = useServerDeployment(server?.uuid, {
         refetchInterval:
             server?.lifecycle === 'install_failed'
@@ -176,28 +179,30 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         : null
 
     const title = () => {
-        if (isDeleting) return 'Deleting server'
-        if (isRestoring) return 'Restoring backup'
+        if (isDeleting) return t`Deleting server`
+        if (isRestoring) return t`Restoring backup`
         if (isFailed)
             return imageLabel
-                ? `Could not install ${imageLabel}`
-                : 'Installation failed'
-        return imageLabel ? `Installing ${imageLabel}` : 'Installing server'
+                ? t`Could not install ${imageLabel}`
+                : t`Installation failed`
+        return imageLabel ? t`Installing ${imageLabel}` : t`Installing server`
     }
 
     // The condition pill beside the name: work in progress is info, a
     // failure is danger, as on the admin overview.
     const condition: [string, 'info' | 'danger'] = isDeleting
-        ? ['Deleting', 'info']
+        ? [t`Deleting`, 'info']
         : isRestoring
-          ? ['Restoring backup', 'info']
+          ? [t`Restoring backup`, 'info']
           : isFailed
-            ? ['Install failed', 'danger']
-            : ['Installing', 'info']
+            ? [t`Install failed`, 'danger']
+            : [t`Installing`, 'info']
 
     const started =
         !isFailed && deployment?.requestedAt
-            ? `Started ${formatDistanceToNowStrict(deployment.requestedAt)} ago`
+            ? formatDistanceToNowStrict(deployment.requestedAt, {
+                  addSuffix: true,
+              })
             : null
 
     // Derived, not a field: finished steps plus how far the running one has
@@ -227,7 +232,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         failedStep ??
         steps.find(step => step.status === DeploymentStatus.Pending)
     const headlinePercent = () => {
-        if (isFailed) return 'Failed'
+        if (isFailed) return t`Failed`
         if (allComplete) return '100%'
         if (
             runningStep &&
@@ -240,21 +245,26 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     }
 
     const headlineDetail = () => {
-        if (isFailed) return 'Nothing after this step ran'
+        if (isFailed) return t`Nothing after this step ran`
         if (allComplete)
             return deployment?.shouldStartOnCompletion
-                ? 'Starting the server'
-                : 'The server is ready and stays powered off'
-        if (!runningStep) return 'Waiting for the node to pick it up'
+                ? t`Starting the server`
+                : t`The server is ready and stays powered off`
+        if (!runningStep) return t`Waiting for the node to pick it up`
         if (
             runningStep.progressTotal > 0 &&
             stepIsBytes(runningStep.name) &&
             runningStep.progressMode === ProgressMode.Determinate
         ) {
-            return `${bytes(runningStep.progressCurrent)} of ${bytes(runningStep.progressTotal)}`
+            const current = bytes(runningStep.progressCurrent)
+            const total = bytes(runningStep.progressTotal)
+
+            return t`${current} of ${total}`
         }
         if (runningStep.startedAt) {
-            return `Running for ${formatStepDuration(runningStep.startedAt, now)}`
+            const duration = formatStepDuration(runningStep.startedAt, now)
+
+            return t`Running for ${duration}`
         }
         return null
     }
@@ -270,11 +280,13 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
             refetchServer()
         } catch (error) {
             toast.add({
-                title: "Couldn't retry the installation",
+                title: t`Couldn't retry the installation`,
                 type: 'error',
             })
         }
     }
+
+    const stepCount = steps.length
 
     return (
         <>
@@ -296,7 +308,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                 'text-hint text-muted-foreground tabular-nums'
                             }
                         >
-                            {started}
+                            <Trans>Started {started}</Trans>
                         </CardAction>
                     )}
                 </CardHeader>
@@ -307,13 +319,15 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                             <IconAlertTriangle className={'size-4'} />
                             <AlertTitle>
                                 {failedStep
-                                    ? `${stepLabel(failedStep.name)} failed`
-                                    : 'The installation failed'}
+                                    ? stepFailedLabel(failedStep.name)
+                                    : t`The installation failed`}
                             </AlertTitle>
                             <AlertDescription>
                                 <StepFailure step={failedStep}>
-                                    Retry, and contact your provider if it fails
-                                    again.
+                                    <Trans>
+                                        Retry, and contact your provider if it
+                                        fails again.
+                                    </Trans>
                                 </StepFailure>
                             </AlertDescription>
                         </Alert>
@@ -329,10 +343,10 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                 >
                                     <span className={'font-medium'}>
                                         {allComplete
-                                            ? 'All steps finished'
+                                            ? t`All steps finished`
                                             : headlineStep
                                               ? stepLabel(headlineStep.name)
-                                              : 'Finishing up'}
+                                              : t`Finishing up`}
                                     </span>
                                     <span
                                         className={cn(
@@ -386,9 +400,15 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                         something is actually left. */}
                                     {!allComplete && (
                                         <span>
-                                            {remaining === 0
-                                                ? 'Last step'
-                                                : `${remaining} step${remaining === 1 ? '' : 's'} after this`}
+                                            {remaining === 0 ? (
+                                                <Trans>Last step</Trans>
+                                            ) : (
+                                                <Plural
+                                                    value={remaining}
+                                                    one={'# step after this'}
+                                                    other={'# steps after this'}
+                                                />
+                                            )}
                                         </span>
                                     )}
                                 </div>
@@ -408,7 +428,11 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                             'size-3.5 transition-transform group-open/steps:rotate-90'
                                         }
                                     />
-                                    All {steps.length} steps
+                                    <Plural
+                                        value={stepCount}
+                                        one={'# step'}
+                                        other={'All # steps'}
+                                    />
                                 </summary>
                                 <ol className={'flex flex-col pt-2'}>
                                     {steps.map((step, index) => (
@@ -487,7 +511,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                             onClick={handleRetry}
                             variant={'destructiveOutline'}
                         >
-                            Retry installation
+                            <Trans>Retry installation</Trans>
                         </Button>
                     </CardFooter>
                 )}

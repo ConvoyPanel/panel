@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -9,42 +10,47 @@ import UserPicker from '../pickers/UserPicker'
 
 /** Step 1: who owns it, what it's called, and where it runs. */
 const OwnerStep = () => {
+    const { t } = useLingui()
     const nodeId = useWatch({ name: 'nodeId' })
 
     return (
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Server</CardTitle>
+                    <CardTitle>
+                        <Trans>Server</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent className={'flex flex-col gap-4'}>
                     <div className={'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                         <UserPicker />
                         <InputForm
                             name={'name'}
-                            label={'Server name'}
+                            label={t`Server name`}
                             autoComplete={'off'}
                         />
                     </div>
                     <div className={'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                         <InputForm
                             name={'hostname'}
-                            label={'Hostname'}
+                            label={t`Hostname`}
                             autoComplete={'off'}
                         />
                         <InputForm
                             name={'vmid'}
-                            label={'VM ID'}
+                            label={t`VM ID`}
                             inputMode={'numeric'}
                             autoComplete={'off'}
-                            placeholder={'Next free ID'}
+                            placeholder={t`Next free ID`}
                         />
                     </div>
                 </CardContent>
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle>Placement</CardTitle>
+                    <CardTitle>
+                        <Trans>Placement</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent
                     className={

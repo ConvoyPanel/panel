@@ -5,9 +5,10 @@ import {
     describeRuleTraffic,
 } from '@/features/servers/firewall/api.ts'
 import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDots, IconGripVertical, IconLock } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
@@ -44,7 +45,11 @@ const actionStyles = {
 } as const
 
 /** A field the user left unconstrained, in the ruleset's own vocabulary. */
-const Any = () => <span className={'text-muted-foreground'}>any</span>
+const Any = () => (
+    <span className={'text-muted-foreground'}>
+        <Trans>any</Trans>
+    </span>
+)
 
 interface CellProps {
     rule: FirewallRule
@@ -78,6 +83,7 @@ const RuleCells = ({
     isMutating,
     handle,
 }: CellProps) => {
+    const { t } = useLingui()
     const traffic = describeRuleTraffic(rule)
     const style = actionStyles[rule.action]
 
@@ -107,7 +113,7 @@ const RuleCells = ({
                     disabled={isMutating}
                     onCheckedChange={onToggle}
                     aria-label={
-                        rule.isEnabled ? 'Turn rule off' : 'Turn rule on'
+                        rule.isEnabled ? t`Turn rule off` : t`Turn rule on`
                     }
                 />
             </TableCell>
@@ -146,20 +152,20 @@ const RuleCells = ({
                         <Button
                             variant={'ghost'}
                             size={'icon'}
-                            aria-label={`Actions for rule ${ordinal}`}
+                            aria-label={t`Actions for rule ${ordinal}`}
                         >
                             <IconDots className={'size-4'} />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align={'end'}>
                         <DropdownMenuItem onClick={onEdit}>
-                            Edit
+                            <Trans>Edit</Trans>
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             variant={'destructive'}
                             onClick={onDelete}
                         >
-                            Delete
+                            <Trans>Delete</Trans>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -173,6 +179,7 @@ const gripClasses =
 
 /** One rule in its chain, in the order the packets meet it. */
 const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
+    const { t } = useLingui()
     const {
         attributes,
         listeners,
@@ -224,7 +231,7 @@ const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
                     <button
                         type={'button'}
                         className={gripClasses}
-                        aria-label={`Reorder rule ${ordinal}`}
+                        aria-label={t`Reorder rule ${ordinal}`}
                         {...attributes}
                         {...listeners}
                     >
@@ -288,6 +295,7 @@ export const PolicyRuleRow = ({
     onToggle,
 }: PolicyRowProps) => {
     const { t } = useLingui()
+    const name = isolate(policy.name)
     const isOn = policy.isOn && rule.isEnabled
     const [peer, nearEnd] =
         rule.direction === 'in'
@@ -328,8 +336,8 @@ export const PolicyRuleRow = ({
                         onCheckedChange={onToggle}
                         aria-label={
                             policy.isOn
-                                ? t`Turn off ${policy.name}`
-                                : t`Turn on ${policy.name}`
+                                ? t`Turn off ${name}`
+                                : t`Turn on ${name}`
                         }
                     />
                 )}

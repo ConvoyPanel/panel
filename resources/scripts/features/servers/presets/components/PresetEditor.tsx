@@ -21,6 +21,8 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { ServerPreset } from '@/types/server-preset'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
@@ -85,6 +87,7 @@ const errorMapping = (error: unknown): Record<string, string> => {
 }
 
 const Placement = () => {
+    const { t } = useLingui()
     const { setValue } = useFormContext<PresetEditorValues>()
     const [placement, nodeId, tags] = useWatch<
         PresetEditorValues,
@@ -112,7 +115,9 @@ const Placement = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Placement</CardTitle>
+                <CardTitle>
+                    <Trans>Placement</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'flex flex-col gap-4'}>
                 <FormField
@@ -127,17 +132,17 @@ const Placement = () => {
                                             value as PresetEditorValues['placement']
                                         )
                                     }
-                                    aria-label={'Placement'}
+                                    aria-label={t`Placement`}
                                     className={'w-fit'}
                                 >
                                     <SegmentedControlItem value={'any'}>
-                                        Any node
+                                        <Trans>Any node</Trans>
                                     </SegmentedControlItem>
                                     <SegmentedControlItem value={'tags'}>
-                                        Tagged nodes
+                                        <Trans>Tagged nodes</Trans>
                                     </SegmentedControlItem>
                                     <SegmentedControlItem value={'node'}>
-                                        One node
+                                        <Trans>One node</Trans>
                                     </SegmentedControlItem>
                                 </SegmentedControl>
                             </FormControl>
@@ -147,12 +152,20 @@ const Placement = () => {
                 {placement === 'tags' && (
                     <TagsForm
                         name={'nodeTags'}
-                        label={'Tags'}
+                        label={t`Tags`}
                         placeholder={'fra, nvme'}
                         suggestions={suggestions}
                         description={
                             tags.length > 0 && matching !== undefined
-                                ? `${matching} ${matching === 1 ? 'node has' : 'nodes have'} ${tags.length === 1 ? 'this tag' : 'all of these tags'}`
+                                ? tags.length === 1
+                                    ? plural(matching, {
+                                          one: '# node has this tag',
+                                          other: '# nodes have this tag',
+                                      })
+                                    : plural(matching, {
+                                          one: '# node has all of these tags',
+                                          other: '# nodes have all of these tags',
+                                      })
                                 : undefined
                         }
                     />
@@ -176,6 +189,7 @@ const Placement = () => {
 }
 
 const Size = () => {
+    const { t } = useLingui()
     const { control } = useFormContext<PresetEditorValues>()
     const [placement, nodeId] = useWatch<
         PresetEditorValues,
@@ -186,7 +200,9 @@ const Size = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Size</CardTitle>
+                <CardTitle>
+                    <Trans>Size</Trans>
+                </CardTitle>
                 {placement === 'node' && (
                     <CardAction>
                         <Button
@@ -198,7 +214,7 @@ const Size = () => {
                                 append({ storageId: '', size: '10' })
                             }
                         >
-                            <IconPlus /> Add disk
+                            <IconPlus /> <Trans>Add disk</Trans>
                         </Button>
                     </CardAction>
                 )}
@@ -216,91 +232,102 @@ const Size = () => {
                     />
                     <InputForm
                         name={'memory'}
-                        label={'Memory'}
+                        label={t`Memory`}
                         inputMode={'decimal'}
                         suffix={'GiB'}
                     />
                     <InputForm
                         name={'disk'}
-                        label={'Primary disk'}
+                        label={t`Primary disk`}
                         inputMode={'decimal'}
                         suffix={'GiB'}
                     />
                 </div>
-                {fields.map((field, index) => (
-                    <div
-                        key={field.id}
-                        className={
-                            'grid grid-cols-[minmax(0,1fr)_minmax(0,8.25rem)_auto] items-end gap-3'
-                        }
-                    >
-                        <StoragePicker
-                            nodeId={nodeId ? Number(nodeId) : null}
-                            requiredContentTypes={['storesKvm']}
-                            name={`disks.${index}.storageId`}
-                            label={`Disk ${index + 2}`}
-                        />
-                        <InputForm
-                            name={`disks.${index}.size`}
-                            label={'Size'}
-                            inputMode={'decimal'}
-                            suffix={'GiB'}
-                        />
-                        <Button
-                            type={'button'}
-                            variant={'ghost'}
-                            size={'icon'}
-                            className={'mb-px'}
-                            onClick={() => remove(index)}
-                            aria-label={`Remove disk ${index + 2}`}
+                {fields.map((field, index) => {
+                    const number = index + 2
+
+                    return (
+                        <div
+                            key={field.id}
+                            className={
+                                'grid grid-cols-[minmax(0,1fr)_minmax(0,8.25rem)_auto] items-end gap-3'
+                            }
                         >
-                            <IconTrash className={'size-4'} />
-                        </Button>
-                    </div>
-                ))}
+                            <StoragePicker
+                                nodeId={nodeId ? Number(nodeId) : null}
+                                requiredContentTypes={['storesKvm']}
+                                name={`disks.${index}.storageId`}
+                                label={t`Disk ${number}`}
+                            />
+                            <InputForm
+                                name={`disks.${index}.size`}
+                                label={t`Size`}
+                                inputMode={'decimal'}
+                                suffix={'GiB'}
+                            />
+                            <Button
+                                type={'button'}
+                                variant={'ghost'}
+                                size={'icon'}
+                                className={'mb-px'}
+                                onClick={() => remove(index)}
+                                aria-label={t`Remove disk ${number}`}
+                            >
+                                <IconTrash className={'size-4'} />
+                            </Button>
+                        </div>
+                    )
+                })}
             </CardContent>
         </Card>
     )
 }
 
-const Limits = () => (
-    <Card>
-        <CardHeader>
-            <CardTitle>Limits</CardTitle>
-        </CardHeader>
-        <CardContent variant={'flush'}>
-            <LimitField
-                name={'bandwidth'}
-                label={'Bandwidth'}
-                suffix={'GiB'}
-                offLabel={'Unmetered'}
-                inputMode={'decimal'}
-            />
-            <LimitField
-                name={'speedLimit'}
-                label={'Speed limit'}
-                suffix={'MB/s'}
-                offLabel={'Uncapped'}
-                inputMode={'decimal'}
-            />
-            <LimitField
-                name={'backupCount'}
-                label={'Backups'}
-                offLabel={'Unlimited'}
-                inputMode={'numeric'}
-            />
-            <LimitField
-                name={'backupSize'}
-                label={'Backup storage'}
-                suffix={'GiB'}
-                offLabel={'Unlimited'}
-                inputMode={'decimal'}
-            />
-        </CardContent>
-    </Card>
-)
+const Limits = () => {
+    const { t } = useLingui()
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    <Trans>Limits</Trans>
+                </CardTitle>
+            </CardHeader>
+            <CardContent variant={'flush'}>
+                <LimitField
+                    name={'bandwidth'}
+                    label={t`Bandwidth`}
+                    suffix={'GiB'}
+                    offLabel={t`Unmetered`}
+                    inputMode={'decimal'}
+                />
+                <LimitField
+                    name={'speedLimit'}
+                    label={t`Speed limit`}
+                    suffix={'MB/s'}
+                    offLabel={t`Uncapped`}
+                    inputMode={'decimal'}
+                />
+                <LimitField
+                    name={'backupCount'}
+                    label={t`Backups`}
+                    offLabel={t`Unlimited`}
+                    inputMode={'numeric'}
+                />
+                <LimitField
+                    name={'backupSize'}
+                    label={t`Backup storage`}
+                    suffix={'GiB'}
+                    offLabel={t`Unlimited`}
+                    inputMode={'decimal'}
+                />
+            </CardContent>
+        </Card>
+    )
+}
 
 const Network = () => {
+    const { t } = useLingui()
     const [placement, nodeId, networkInterfaceId] = useWatch<
         PresetEditorValues,
         ['placement', 'nodeId', 'networkInterfaceId']
@@ -315,7 +342,9 @@ const Network = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Network</CardTitle>
+                <CardTitle>
+                    <Trans>Network</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'flex flex-col gap-4'}>
                 {placement === 'node' && (
@@ -337,12 +366,12 @@ const Network = () => {
                 >
                     <InputForm
                         name={'addressesIpv4Count'}
-                        label={'IPv4 addresses'}
+                        label={t`IPv4 addresses`}
                         inputMode={'numeric'}
                     />
                     <InputForm
                         name={'addressesIpv6Count'}
-                        label={'IPv6 addresses'}
+                        label={t`IPv6 addresses`}
                         inputMode={'numeric'}
                     />
                 </div>
@@ -353,6 +382,7 @@ const Network = () => {
 
 /** The same choices, in the same order, as the New server form's step 4. */
 const Install = () => {
+    const { t } = useLingui()
     const { setValue } = useFormContext<PresetEditorValues>()
     const deferredOsSelection = useWatch<
         PresetEditorValues,
@@ -372,18 +402,20 @@ const Install = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Install</CardTitle>
+                <CardTitle>
+                    <Trans>Install</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'flex flex-col gap-4'}>
                 <div className={'flex flex-col gap-2'}>
                     <CheckboxForm
                         name={'deferredOsSelection'}
-                        label={'Let the owner choose the OS'}
+                        label={t`Let the owner choose the OS`}
                     />
                     {builds && (
                         <CheckboxForm
                             name={'shouldStartOnCompletion'}
-                            label={'Start once the install finishes'}
+                            label={t`Start once the install finishes`}
                         />
                     )}
                 </div>
@@ -400,6 +432,7 @@ interface Props {
 
 /** New preset and editing one: every setting the New server form can take from a preset. */
 const PresetEditor = ({ preset }: Props) => {
+    const { t } = useLingui()
     const navigate = useNavigate()
     const mutate = useQueryMutator<ServerPreset[]>(
         serverPresetQueries.list().queryKey
@@ -441,13 +474,13 @@ const PresetEditor = ({ preset }: Props) => {
                 false
             )
             toast.add({
-                title: preset ? 'Preset saved' : 'Preset created',
+                title: preset ? t`Preset saved` : t`Preset created`,
                 type: 'success',
             })
             navigate({ to: '/admin/server-presets' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError, errorMapping(e))) {
-                toast.add({ title: "Couldn't save the preset", type: 'error' })
+                toast.add({ title: t`Couldn't save the preset`, type: 'error' })
             }
         }
     }
@@ -457,7 +490,7 @@ const PresetEditor = ({ preset }: Props) => {
             <form noValidate onSubmit={form.handleSubmit(submit)}>
                 <div className={'mx-auto w-full max-w-4xl'}>
                     <FormToolbar
-                        title={preset ? preset.name : 'New preset'}
+                        title={preset ? preset.name : t`New preset`}
                         actions={
                             <>
                                 <Link
@@ -466,10 +499,12 @@ const PresetEditor = ({ preset }: Props) => {
                                         variant: 'ghost',
                                     })}
                                 >
-                                    Cancel
+                                    <Trans>Cancel</Trans>
                                 </Link>
                                 <FormButton>
-                                    {preset ? 'Save changes' : 'Create preset'}
+                                    {preset
+                                        ? t`Save changes`
+                                        : t`Create preset`}
                                 </FormButton>
                             </>
                         }
@@ -477,17 +512,19 @@ const PresetEditor = ({ preset }: Props) => {
                     <div className={'flex flex-col gap-4 pt-5'}>
                         <Card>
                             <CardHeader>
-                                <CardTitle>Preset</CardTitle>
+                                <CardTitle>
+                                    <Trans>Preset</Trans>
+                                </CardTitle>
                             </CardHeader>
                             <CardContent
                                 className={
                                     'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
                                 }
                             >
-                                <InputForm name={'name'} label={'Name'} />
+                                <InputForm name={'name'} label={t`Name`} />
                                 <InputForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                 />
                             </CardContent>
                         </Card>

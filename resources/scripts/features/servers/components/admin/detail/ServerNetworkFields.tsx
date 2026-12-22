@@ -2,6 +2,7 @@ import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts
 import NetworkInterfacePicker from '@/features/servers/components/admin/Create/pickers/NetworkInterfacePicker'
 import VlanPicker from '@/features/servers/components/admin/Create/pickers/VlanPicker'
 import { Server } from '@/types/server.ts'
+import { Trans } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -34,7 +35,9 @@ const ServerNetworkFields = ({ server }: { server: Server }) => {
     return (
         <Card className={'@xl:col-span-2'}>
             <CardHeader>
-                <CardTitle>Network</CardTitle>
+                <CardTitle>
+                    <Trans>Network</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent
                 className={'grid grid-cols-1 items-start gap-4 @md:grid-cols-2'}

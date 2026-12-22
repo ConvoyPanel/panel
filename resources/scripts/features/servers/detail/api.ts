@@ -14,6 +14,7 @@ import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
 import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/StatisticController'
+import { t } from '@lingui/core/macro'
 import {
     type UseQueryOptions,
     queryOptions,
@@ -56,22 +57,26 @@ export interface ReinstallServerRequest {
  */
 export const reinstallServerSchema = z
     .object({
-        imageGroupUuid: z.string().min(1, 'Please select an operating system'),
-        imageUuid: z.string().min(1, 'Please select a version'),
+        imageGroupUuid: z
+            .string()
+            .min(1, { error: () => t`Select an operating system` }),
+        imageUuid: z.string().min(1, { error: () => t`Select a version` }),
         /** A build uuid, or NEWEST_BUILD (see BuildField). */
         imageVersionUuid: z.string(),
         accountPassword: z
             .string()
-            .min(8, 'Password must be at least 8 characters')
-            .max(191, 'Password must be at most 191 characters'),
+            .min(8, { error: () => t`Password must be at least 8 characters` })
+            .max(191, {
+                error: () => t`Password must be at most 191 characters`,
+            }),
         accountPasswordConfirmation: z
             .string()
-            .min(1, 'Please confirm the password'),
+            .min(1, { error: () => t`Confirm the password` }),
         shouldStartOnCompletion: z.boolean(),
         provisionerFields: z.record(z.string(), z.string().optional()),
     })
     .refine(data => data.accountPassword === data.accountPasswordConfirmation, {
-        message: "Passwords don't match",
+        error: () => t`Passwords don't match`,
         path: ['accountPasswordConfirmation'],
     })
 
@@ -356,13 +361,13 @@ export const renameServerSchema = z.object({
     name: z
         .string()
         .trim()
-        .min(1, 'Required')
-        .max(40, 'Must be at most 40 characters'),
+        .min(1, { error: () => t`Required` })
+        .max(40, { error: () => t`Must be at most 40 characters` }),
     hostname: z
         .string()
         .trim()
-        .min(1, 'Required')
-        .max(191, 'Must be at most 191 characters'),
+        .min(1, { error: () => t`Required` })
+        .max(191, { error: () => t`Must be at most 191 characters` }),
 })
 
 export const renameServer = async (

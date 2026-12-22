@@ -13,6 +13,7 @@ import LedgerRuleRow, {
     PolicyRuleRow,
     ruleRowId,
 } from '@/features/servers/firewall/components/LedgerRuleRow.tsx'
+import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
 import {
     DndContext,
     type DragEndEvent,
@@ -29,6 +30,8 @@ import {
     sortableKeyboardCoordinates,
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
+import type { MessageDescriptor } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowDown, IconArrowUp, IconPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 
@@ -60,8 +63,8 @@ const measureColumns = (row: HTMLElement | null) =>
           )
         : []
 
-const policyItems = (
-    Object.entries(policyAdjectives) as [FirewallPolicy, string][]
+const policyOptions = (
+    Object.entries(policyAdjectives) as [FirewallPolicy, MessageDescriptor][]
 ).map(([value, label]) => ({ value, label }))
 
 interface Props {
@@ -117,6 +120,13 @@ const ChainSection = ({
     onLoggingChange,
     onProviderPolicyToggle,
 }: Props) => {
+    const { t, i18n } = useLingui()
+    const dragAccessibility = useDragAccessibility()
+    const policyItems = policyOptions.map(({ value, label }) => ({
+        value,
+        label: i18n._(label),
+    }))
+
     /*
      * Both controls below save the moment they change, and their displayed
      * value is whatever Proxmox last reported -- so between the click and the
@@ -217,7 +227,7 @@ const ChainSection = ({
                         className={'text-muted-foreground size-4'}
                         aria-hidden
                     />
-                    {directionLabels[direction]}
+                    {i18n._(directionLabels[direction])}
                 </h3>
                 {/* "No rules" would contradict the provider's rows below. */}
                 {(rules.length > 0 || lockedRows.length === 0) && (
@@ -228,12 +238,13 @@ const ChainSection = ({
                 <span className={'flex-1'} />
                 <Button variant={'outline'} size={'sm'} onClick={onAdd}>
                     <IconPlus className={'size-4'} />
-                    Add rule
+                    <Trans>Add rule</Trans>
                 </Button>
             </div>
 
             {(rules.length > 0 || lockedRows.length > 0) && (
                 <DndContext
+                    accessibility={dragAccessibility}
                     sensors={sensors}
                     collisionDetection={closestCenter}
                     // The page may scroll if a rule is dragged past the
@@ -273,13 +284,19 @@ const ChainSection = ({
                         <TableHeader>
                             <TableRow>
                                 <TableHead className={'w-8 pl-5'}>
-                                    <span className={'sr-only'}>Reorder</span>
+                                    <span className={'sr-only'}>
+                                        <Trans>Reorder</Trans>
+                                    </span>
                                 </TableHead>
                                 <TableHead className={'w-10'}>#</TableHead>
-                                <TableHead className={'w-12'}>On</TableHead>
-                                <TableHead className={'w-24'}>Action</TableHead>
+                                <TableHead className={'w-12'}>
+                                    <Trans>On</Trans>
+                                </TableHead>
+                                <TableHead className={'w-24'}>
+                                    <Trans>Action</Trans>
+                                </TableHead>
                                 <TableHead className={'w-40'}>
-                                    Service
+                                    <Trans>Service</Trans>
                                 </TableHead>
                                 {/* The chain says which end of the connection
                                     this is, so the column can name the far end
@@ -287,12 +304,16 @@ const ChainSection = ({
                                     empty address columns. */}
                                 <TableHead className={'w-48'}>
                                     {direction === 'in'
-                                        ? 'Source'
-                                        : 'Destination'}
+                                        ? t`Source`
+                                        : t`Destination`}
                                 </TableHead>
-                                <TableHead>Comment</TableHead>
+                                <TableHead>
+                                    <Trans>Comment</Trans>
+                                </TableHead>
                                 <TableHead className={'w-10'}>
-                                    <span className={'sr-only'}>Actions</span>
+                                    <span className={'sr-only'}>
+                                        <Trans>Actions</Trans>
+                                    </span>
                                 </TableHead>
                             </TableRow>
                         </TableHeader>
@@ -387,7 +408,11 @@ const ChainSection = ({
                 >
                     <SelectTrigger
                         className={'h-8'}
-                        aria-label={`Default policy for ${directionLabels[direction].toLowerCase()} traffic`}
+                        aria-label={
+                            direction === 'in'
+                                ? t`Default policy for inbound traffic`
+                                : t`Default policy for outbound traffic`
+                        }
                     >
                         <SelectValue />
                     </SelectTrigger>
@@ -410,7 +435,7 @@ const ChainSection = ({
                         'text-muted-foreground flex items-center gap-2 text-xs'
                     }
                 >
-                    Log unmatched traffic
+                    <Trans>Log unmatched traffic</Trans>
                     <Switch
                         checked={draftLogging ?? isLoggingUnmatched}
                         disabled={isPending || isSaving}

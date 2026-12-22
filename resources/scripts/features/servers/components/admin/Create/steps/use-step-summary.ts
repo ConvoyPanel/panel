@@ -5,6 +5,7 @@ import { useStorages } from '@/features/nodes/storages/api.ts'
 import { useServerPresets } from '@/features/servers/presets/api.ts'
 import { useUser } from '@/features/users/api.ts'
 import type { Address } from '@/types/address.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
 import { type StepId, formatGib } from '../form'
@@ -68,6 +69,7 @@ export const describeAddressChoice = (values: Record<string, any>) =>
 
 /** The chosen value each step shows under its label in the step list. */
 export const useStepSummary = (): Record<StepId, string | null> => {
+    const { t } = useLingui()
     const { values, owner, node, preset, networkInterface, image } = useChosen()
 
     const join = (...parts: (string | null | undefined | false)[]) =>
@@ -82,7 +84,7 @@ export const useStepSummary = (): Record<StepId, string | null> => {
                 : null),
         network: join(networkInterface?.name, describeAddressChoice(values)),
         os: values.deferredOsSelection
-            ? 'Owner chooses'
+            ? t`Owner chooses`
             : (image?.name ?? null),
         review: null,
     }

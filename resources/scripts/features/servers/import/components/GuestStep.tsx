@@ -1,5 +1,8 @@
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { cn } from '@/utils'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconLock } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -44,6 +47,12 @@ const resources = (guest: ImportableGuest) =>
         formatBytes(guest.diskSize),
     ].join(' · ')
 
+const powerLabels: Record<string, MessageDescriptor> = {
+    running: msg`Running`,
+    stopped: msg`Stopped`,
+    paused: msg`Paused`,
+}
+
 /** Proxmox's `status` (running, stopped, paused) as a dot and a word. */
 const powerTone = (status: string): StatusTone =>
     status === 'running'
@@ -69,6 +78,8 @@ const GuestRow = ({
     guest: ImportableGuest
     selected: boolean
 }) => {
+    const { i18n } = useLingui()
+    const { nodeName, vmid } = guest
     const blocked = guest.blockReason !== null
     const reason =
         guest.blockReason &&
@@ -103,7 +114,9 @@ const GuestRow = ({
                     {guestName(guest)}
                 </span>
                 <span className={'text-hint truncate'}>
-                    {guest.nodeName} · VMID {guest.vmid}
+                    <Trans>
+                        {nodeName} · VMID {vmid}
+                    </Trans>
                 </span>
             </span>
             <span className={'justify-self-end md:justify-self-start'}>
@@ -114,7 +127,9 @@ const GuestRow = ({
                         tone={powerTone(guest.status)}
                         className={'capitalize'}
                     >
-                        {guest.status}
+                        {guest.status in powerLabels
+                            ? i18n._(powerLabels[guest.status])
+                            : guest.status}
                     </StatusDot>
                 )}
             </span>
@@ -142,6 +157,7 @@ const GuestStep = ({
     previewError,
     onRetryPreview,
 }: Props) => {
+    const { t } = useLingui()
     const { data, isPending, isError, refetch, isRefetching } =
         useImportableGuests()
     const [query, setQuery] = useState('')
@@ -150,6 +166,11 @@ const GuestStep = ({
     const unreachable = data?.unreachable ?? []
     const shown = guests.filter(guest => matches(guest, query))
     const picked = guests.find(guest => guestKey(guest) === selected)
+    const pickedName = picked && guestName(picked)
+    const pickedNode = picked?.nodeName
+    const blockReason =
+        preview?.blockReason &&
+        describeBlockReason(preview.blockReason, preview.blockProperties)
 
     if (data && guests.length === 0 && unreachable.length === 0) {
         return (
@@ -157,10 +178,8 @@ const GuestStep = ({
                 <CardContent>
                     <SimpleEmptyState
                         illustration={'server'}
-                        title={'No guests to import'}
-                        description={
-                            'Every VM on your nodes is already a server in Convoy.'
-                        }
+                        title={t`No guests to import`}
+                        description={t`Every VM on your nodes is already a server in Convoy.`}
                     />
                 </CardContent>
             </Card>
@@ -171,11 +190,13 @@ const GuestStep = ({
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Guests</CardTitle>
+                    <CardTitle>
+                        <Trans>Guests</Trans>
+                    </CardTitle>
                     <CardAction>
                         <SearchInput
                             className={'w-[220px]'}
-                            placeholder={'Search guests'}
+                            placeholder={t`Search guests`}
                             value={query}
                             onChange={event => setQuery(event.target.value)}
                         />
@@ -190,9 +211,15 @@ const GuestStep = ({
                         )}
                     >
                         <span />
-                        <span>Name</span>
-                        <span>Power</span>
-                        <span>Resources</span>
+                        <span>
+                            <Trans>Name</Trans>
+                        </span>
+                        <span>
+                            <Trans>Power</Trans>
+                        </span>
+                        <span>
+                            <Trans>Resources</Trans>
+                        </span>
                     </div>
                     {isPending ? (
                         Array.from({ length: 4 }, (_, index) => (
@@ -216,19 +243,21 @@ const GuestStep = ({
                                 'flex items-center justify-between gap-4 px-4 py-3 shadow-[inset_0_1px_0_var(--hairline)]'
                             }
                         >
-                            <span>Couldn't list the guests.</span>
+                            <span>
+                                <Trans>Couldn't list the guests.</Trans>
+                            </span>
                             <Button
                                 type={'button'}
                                 size={'sm'}
                                 variant={'outline'}
                                 onClick={() => refetch()}
                             >
-                                Retry
+                                <Trans>Retry</Trans>
                             </Button>
                         </div>
                     ) : (
                         <RadioGroup
-                            aria-label={'Guest'}
+                            aria-label={t`Guest`}
                             value={selected}
                             onValueChange={value => {
                                 const guest = guests.find(
@@ -249,14 +278,14 @@ const GuestStep = ({
                             ))}
                             {shown.length === 0 && guests.length > 0 && (
                                 <p className={'px-4 py-3'}>
-                                    No guests match "{query}".
+                                    <Trans>No guests match "{query}".</Trans>
                                 </p>
                             )}
                         </RadioGroup>
                     )}
-                    {unreachable.map(scope => (
+                    {unreachable.map(({ nodeId, nodeName, reason }) => (
                         <div
-                            key={scope.nodeId}
+                            key={nodeId}
                             className={
                                 'bg-warning-tint/50 flex min-h-13 items-center gap-3 py-2 pr-3 pl-4 shadow-[inset_0_1px_0_var(--hairline)]'
                             }
@@ -271,10 +300,10 @@ const GuestStep = ({
                                 }
                             >
                                 <span className={'text-foreground font-medium'}>
-                                    {scope.nodeName}
+                                    {nodeName}
                                 </span>
                                 <span className={'text-muted-foreground'}>
-                                    Guests not listed · {scope.reason}
+                                    <Trans>Guests not listed · {reason}</Trans>
                                 </span>
                             </span>
                             <Button
@@ -284,32 +313,38 @@ const GuestStep = ({
                                 disabled={isRefetching}
                                 onClick={() => refetch()}
                             >
-                                Retry
+                                <Trans>Retry</Trans>
                             </Button>
                         </div>
                     ))}
                 </CardContent>
             </Card>
 
-            {picked && preview?.blockReason && (
+            {picked && blockReason && (
                 <Alert variant={'warning'}>
                     <AlertTitle>
-                        {guestName(picked)} can't be imported
+                        <Trans>
+                            <bdi>{pickedName}</bdi> can't be imported
+                        </Trans>
                     </AlertTitle>
                     <AlertDescription>
-                        {describeBlockReason(
-                            preview.blockReason,
-                            preview.blockProperties
-                        )}
-                        .
+                        <Trans>{blockReason}.</Trans>
                     </AlertDescription>
                 </Alert>
             )}
             {picked && previewError != null && (
                 <Alert variant={'destructive'}>
-                    <AlertTitle>Couldn't read {guestName(picked)}</AlertTitle>
+                    <AlertTitle>
+                        <Trans>
+                            Couldn't read <bdi>{pickedName}</bdi>
+                        </Trans>
+                    </AlertTitle>
                     <AlertDescription>
-                        <p>Proxmox didn't answer for {picked.nodeName}.</p>
+                        <p>
+                            <Trans>
+                                Proxmox didn't answer for {pickedNode}.
+                            </Trans>
+                        </p>
                         <Button
                             type={'button'}
                             size={'sm'}
@@ -317,7 +352,7 @@ const GuestStep = ({
                             className={'mt-2'}
                             onClick={onRetryPreview}
                         >
-                            Retry
+                            <Trans>Retry</Trans>
                         </Button>
                     </AlertDescription>
                 </Alert>

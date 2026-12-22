@@ -6,6 +6,7 @@ import {
     describePresetSettings,
 } from '@/features/servers/presets/form-mapping.ts'
 import type { ServerPreset } from '@/types/server-preset'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -42,6 +43,7 @@ import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
  * only the settings the preset carries; the rest stay as they were.
  */
 const PresetPicker = () => {
+    const { t } = useLingui()
     const { setValue } = useFormContext()
     const [presetUuid, cpu, memory, disk, disks] = useWatch({
         name: ['presetUuid', 'cpu', 'memory', 'disk', 'disks'],
@@ -67,7 +69,9 @@ const PresetPicker = () => {
             name={'presetUuid'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Preset</FormLabel>
+                    <FormLabel>
+                        <Trans>Preset</Trans>
+                    </FormLabel>
                     <Popover open={open} onOpenChange={setOpen}>
                         <FormControl>
                             <PopoverTrigger
@@ -75,7 +79,7 @@ const PresetPicker = () => {
                                     <PickerTrigger
                                         ref={field.ref}
                                         title={selected?.name}
-                                        placeholder={'No preset'}
+                                        placeholder={t`No preset`}
                                         summary={describeBuild({
                                             cpu,
                                             memory,
@@ -91,13 +95,13 @@ const PresetPicker = () => {
                             className={'w-(--anchor-width) min-w-80'}
                         >
                             <Command defaultValue={presetUuid || undefined}>
-                                <CommandInput placeholder={'Search presets'} />
+                                <CommandInput placeholder={t`Search presets`} />
                                 <CommandList className={'max-h-[260px]'}>
                                     {!isLoading && (
                                         <CommandEmpty>
                                             {count === 0
-                                                ? 'No presets'
-                                                : 'No presets found'}
+                                                ? t`No presets`
+                                                : t`No presets found`}
                                         </CommandEmpty>
                                     )}
                                     {presets?.map(preset => (
@@ -163,8 +167,11 @@ const PresetPicker = () => {
                                 </CommandList>
                                 <PopoverFooter>
                                     <span>
-                                        {count}{' '}
-                                        {count === 1 ? 'preset' : 'presets'}
+                                        <Plural
+                                            value={count}
+                                            one={'# preset'}
+                                            other={'# presets'}
+                                        />
                                     </span>
                                     <Link
                                         to={'/admin/server-presets'}
@@ -173,7 +180,7 @@ const PresetPicker = () => {
                                             size: 'sm',
                                         })}
                                     >
-                                        Manage presets
+                                        <Trans>Manage presets</Trans>
                                     </Link>
                                 </PopoverFooter>
                             </Command>

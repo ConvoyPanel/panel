@@ -1,5 +1,6 @@
 import ImageIconDisplay from '@/features/images/components/ImageIconDisplay'
 import { ImageGroup } from '@/types/image.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconBox } from '@tabler/icons-react'
 
 import { Badge } from '@/components/ui/Badge'
@@ -43,7 +44,9 @@ const ImageGroupCard = ({ group }: Props) => {
                             them), so this only ever marks a group an admin
                             can see and a customer cannot. */}
                         {group.isAdminOnly && (
-                            <Badge variant={'secondary'}>Admin only</Badge>
+                            <Badge variant={'secondary'}>
+                                <Trans>Admin only</Trans>
+                            </Badge>
                         )}
                     </FieldTitle>
                     {group.description && (

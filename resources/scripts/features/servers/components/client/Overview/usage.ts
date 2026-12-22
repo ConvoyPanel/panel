@@ -5,6 +5,9 @@ import type {
     ServerResources,
     ServerTimepointData,
 } from '@/types/server'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { type UseQueryOptions, useQuery } from '@tanstack/react-query'
 import byteSize from 'byte-size'
 import { format } from 'date-fns'
@@ -24,21 +27,21 @@ import {
 export type UsageRange = TimeRange | 'live'
 
 /** The range control's labels. */
-export const rangeLabels: Record<UsageRange, string> = {
-    live: 'Live',
-    hour: '1h',
-    day: '24h',
-    week: '7d',
-    month: '30d',
-    year: '1y',
+export const rangeLabels: Record<UsageRange, MessageDescriptor> = {
+    live: msg`Live`,
+    hour: msg`1h`,
+    day: msg`24h`,
+    week: msg`7d`,
+    month: msg`30d`,
+    year: msg`1y`,
 }
 
-const rangeSpans: Record<TimeRange, string> = {
-    hour: 'the last hour',
-    day: 'the last 24 hours',
-    week: 'the last 7 days',
-    month: 'the last 30 days',
-    year: 'the last year',
+const emptyMessages: Record<TimeRange, MessageDescriptor> = {
+    hour: msg`No usage recorded in the last hour`,
+    day: msg`No usage recorded in the last 24 hours`,
+    week: msg`No usage recorded in the last 7 days`,
+    month: msg`No usage recorded in the last 30 days`,
+    year: msg`No usage recorded in the last year`,
 }
 
 const timeFormats: Record<UsageRange, string> = {
@@ -56,7 +59,7 @@ const stampFormats: Record<UsageRange, string> = {
     day: 'MMM d, HH:mm',
     week: 'MMM d, HH:mm',
     month: 'MMM d, HH:mm',
-    year: 'MMM d, yyyy',
+    year: 'PP',
 }
 
 /* Built once per range so the charts see the same functions on every render
@@ -301,6 +304,7 @@ export const useServerUsage = ({
     size = 'default',
     source = 'client',
 }: Options): UsageChart[] => {
+    const { t, i18n } = useLingui()
     const queries = usageQueries[source]
     const isLive = range === 'live'
     const statistics = useQuery({
@@ -328,18 +332,18 @@ export const useServerUsage = ({
 
     const series = useMemo(
         () => ({
-            cpu: [{ label: 'CPU', values: history.cpu }],
-            memory: [{ label: 'Memory', values: history.memory }],
+            cpu: [{ label: t`CPU`, values: history.cpu }],
+            memory: [{ label: t`Memory`, values: history.memory }],
             disk: [
-                { label: 'Read', values: history.read },
-                { label: 'Write', values: history.write },
+                { label: t`Read`, values: history.read },
+                { label: t`Write`, values: history.write },
             ],
             network: [
-                { label: 'In', values: history.in },
-                { label: 'Out', values: history.out },
+                { label: t`In`, values: history.in },
+                { label: t`Out`, values: history.out },
             ],
         }),
-        [history]
+        [history, t]
     )
 
     const memoryLimit = server?.memory ?? 0
@@ -362,12 +366,12 @@ export const useServerUsage = ({
     const message =
         range === 'live'
             ? liveUnknown && liveSamples.length === 0
-                ? "Couldn't load live usage"
+                ? t`Couldn't load live usage`
                 : undefined
             : statistics.isError
-              ? "Couldn't load usage history"
+              ? t`Couldn't load usage history`
               : !loading && history.timestamps.length < 2
-                ? `No usage recorded in ${rangeSpans[range]}`
+                ? i18n._(emptyMessages[range])
                 : undefined
 
     const shared = {
@@ -387,16 +391,23 @@ export const useServerUsage = ({
     const cpu = live ? formatPercent(live.cpuUsed * 100) : unknown
     const memory = live ? byteFigure(live.memoryUsed) : undefined
 
+    const diskSize =
+        resources.data?.totalBytes ?? (resources.isError ? server?.disk : null)
+    const cpuTotal = server?.cpu
+    const diskTotal = diskSize == null ? null : formatBytes(diskSize)
+    const memoryTotal = server && formatBytes(server.memory)
+    const bandwidthTotal = server && formatBytes(server.bandwidth.limit)
+
     const disk = resources.data
         ? {
               figure: byteFigure(resources.data.usedBytes),
-              of: `of ${formatBytes(resources.data.totalBytes)}`,
+              of: t`of ${diskTotal}`,
           }
         : resources.isError
           ? {
                 // No guest agent to ask, so how full it is can't be known.
                 figure: { value: '—', unit: '' },
-                of: server ? `of ${formatBytes(server.disk)}` : undefined,
+                of: diskTotal ? t`of ${diskTotal}` : undefined,
             }
           : undefined
 
@@ -405,9 +416,9 @@ export const useServerUsage = ({
     return [
         {
             key: 'cpu',
-            label: 'CPU',
+            label: t`CPU`,
             value: cpu,
-            capacity: server ? `of ${server.cpu} vCPU` : undefined,
+            capacity: server ? t`of ${cpuTotal} vCPU` : undefined,
             color: 'var(--chart-cpu)',
             series: series.cpu,
             axis: axes.cpu,
@@ -416,10 +427,10 @@ export const useServerUsage = ({
         },
         {
             key: 'memory',
-            label: 'Memory',
+            label: t`Memory`,
             value: memory?.value ?? unknown,
             unit: memory?.unit,
-            capacity: server ? `of ${formatBytes(server.memory)}` : undefined,
+            capacity: server ? t`of ${memoryTotal}` : undefined,
             color: 'var(--chart-memory)',
             series: series.memory,
             axis: axes.memory,
@@ -428,7 +439,7 @@ export const useServerUsage = ({
         },
         {
             key: 'disk',
-            label: 'Disk',
+            label: t`Disk`,
             value: disk?.figure.value,
             unit: disk?.figure.unit,
             capacity: disk?.of,
@@ -440,13 +451,13 @@ export const useServerUsage = ({
         },
         {
             key: 'bandwidth',
-            label: 'Bandwidth',
+            label: t`Bandwidth`,
             value: bandwidth?.value,
             unit: bandwidth?.unit,
             capacity: server
                 ? server.bandwidth.limit === -1
-                    ? 'Unmetered'
-                    : `of ${formatBytes(server.bandwidth.limit)}`
+                    ? t`Unmetered`
+                    : t`of ${bandwidthTotal}`
                 : undefined,
             color: 'var(--chart-bandwidth)',
             series: series.network,

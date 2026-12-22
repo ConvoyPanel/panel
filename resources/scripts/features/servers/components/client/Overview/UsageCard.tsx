@@ -9,6 +9,7 @@ import {
 } from '@/features/servers/components/client/Overview/usage.ts'
 import type { TimeRange } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import {
@@ -58,6 +59,7 @@ const UsageCard = ({
     columns = 2,
     source,
 }: Props) => {
+    const { t, i18n } = useLingui()
     const [range, setRange] = useState<UsageRange>(ranges[0])
 
     const held = useHeldValue(live)
@@ -77,18 +79,20 @@ const UsageCard = ({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Usage</CardTitle>
+                <CardTitle>
+                    <Trans>Usage</Trans>
+                </CardTitle>
                 {/* Proportional digits: the range labels are not counts. */}
                 <CardAction className={'normal-nums'}>
                     <SegmentedControl<UsageRange>
                         size={'sm'}
                         value={range}
                         onValueChange={setRange}
-                        aria-label={'Range'}
+                        aria-label={t`Range`}
                     >
                         {(['live', ...ranges] as UsageRange[]).map(option => (
                             <SegmentedControlItem key={option} value={option}>
-                                {rangeLabels[option]}
+                                {i18n._(rangeLabels[option])}
                             </SegmentedControlItem>
                         ))}
                     </SegmentedControl>

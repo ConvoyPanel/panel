@@ -12,6 +12,7 @@ import useBackupActions from '@/features/servers/components/client/Backups/use-b
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 
@@ -26,6 +27,7 @@ import { Heading } from '@/components/ui/Typography'
  * backup at all gets the empty state as the whole page instead (Empty board).
  */
 const BackupView = () => {
+    const { t } = useLingui()
     const { page, setPage } = usePagination()
     const { serverUuid } = useParams({ strict: false }) as {
         serverUuid: string
@@ -56,8 +58,8 @@ const BackupView = () => {
                 <SimpleEmptyState
                     page
                     illustration={'backup'}
-                    title='Backups aren’t enabled'
-                    description='Your administrator can add backup slots to this server.'
+                    title={t`Backups aren’t enabled`}
+                    description={t`Your administrator can add backup slots to this server.`}
                 />
             )
         }
@@ -67,8 +69,8 @@ const BackupView = () => {
                 <SimpleEmptyState
                     page
                     illustration={'backup'}
-                    title='Backups are unavailable'
-                    description='This server’s node has no backup storage. Your administrator can add one.'
+                    title={t`Backups are unavailable`}
+                    description={t`This server’s node has no backup storage. Your administrator can add one.`}
                 />
             )
         }
@@ -76,7 +78,9 @@ const BackupView = () => {
 
     return (
         <>
-            <Heading>Backups</Heading>
+            <Heading>
+                <Trans>Backups</Trans>
+            </Heading>
             <PageToolbar actions={quota && !quota.isUnavailable && create}>
                 <BackupQuota />
             </PageToolbar>
@@ -97,8 +101,8 @@ const BackupView = () => {
                         <CardContent>
                             <SimpleEmptyState
                                 illustration={'backup'}
-                                title='No backups'
-                                description='Create one now, or add a schedule to make them automatically.'
+                                title={t`No backups`}
+                                description={t`Create one now, or add a schedule to make them automatically.`}
                             />
                         </CardContent>
                     </Card>

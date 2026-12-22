@@ -5,6 +5,9 @@ import {
     useServerHostKeys,
 } from '@/features/servers/security/api.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconRefresh } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -34,72 +37,76 @@ const typeLabels: Record<App.Enums.Server.HostKeyType, string> = {
 }
 
 /** Leads the footer when the keys shown are from an earlier read. */
-const staleReasons: Record<Failure, string> = {
-    server_stopped: 'Server is off',
-    agent_unavailable: 'Guest agent not answering',
-    file_reads_blocked: 'Guest agent blocks file reads',
+const staleReasons: Record<Failure, MessageDescriptor> = {
+    server_stopped: msg`Server is off`,
+    agent_unavailable: msg`Guest agent not answering`,
+    file_reads_blocked: msg`Guest agent blocks file reads`,
 }
 
 /** Nothing read yet, by what stood in the way; `none` is a read that found no keys. */
 const emptyStates: Record<
     Failure | 'none',
-    { title: string; description: string }
+    { title: MessageDescriptor; description: MessageDescriptor }
 > = {
     server_stopped: {
-        title: 'Host keys not fetched yet',
-        description: 'Start the server, then try again.',
+        title: msg`Host keys not fetched yet`,
+        description: msg`Start the server, then try again.`,
     },
     agent_unavailable: {
-        title: 'Host keys not fetched yet',
-        description:
-            'Start qemu-guest-agent inside the server, then try again.',
+        title: msg`Host keys not fetched yet`,
+        description: msg`Start qemu-guest-agent inside the server, then try again.`,
     },
     file_reads_blocked: {
-        title: 'The guest agent blocks file reads',
-        description:
-            'Allow guest-file-open, guest-file-read and guest-file-close in /etc/sysconfig/qemu-ga, then restart the agent.',
+        title: msg`The guest agent blocks file reads`,
+        description: msg`Allow guest-file-open, guest-file-read and guest-file-close in /etc/sysconfig/qemu-ga, then restart the agent.`,
     },
     none: {
-        title: 'No host keys found',
-        description: 'Install and start an SSH server on this server.',
+        title: msg`No host keys found`,
+        description: msg`Install and start an SSH server on this server.`,
     },
 }
 
 const fetchedLabel = (fetchedAt: string): string => {
     const date = new Date(fetchedAt)
 
-    return Date.now() - date.getTime() < 60_000
-        ? 'Fetched just now'
-        : `Fetched ${formatDistanceToNow(date, { addSuffix: true })}`
+    if (Date.now() - date.getTime() < 60_000) return t`Fetched just now`
+
+    const when = formatDistanceToNow(date, { addSuffix: true })
+
+    return t`Fetched ${when}`
 }
 
 const columns: CardTableColumn<ServerHostKey>[] = [
     {
         key: 'type',
         className: 'whitespace-nowrap',
-        cell: key => (
+        cell: ({ type, bits }) => (
             <span className={'flex items-baseline gap-2'}>
                 <span className={'text-foreground font-medium'}>
-                    {typeLabels[key.type]}
+                    {typeLabels[type]}
                 </span>
                 <span className={'text-muted-foreground text-hint'}>
-                    {key.bits} bits
+                    <Trans>{bits} bits</Trans>
                 </span>
             </span>
         ),
     },
     {
         key: 'fingerprint',
-        header: 'SHA256 fingerprint',
+        header: <Trans>SHA256 fingerprint</Trans>,
         fill: true,
-        cell: key => (
-            // Wraps rather than scrolls on a phone: it is read, not skimmed.
-            <CopyValue
-                label={`${typeLabels[key.type]} fingerprint`}
-                value={key.fingerprint}
-                className={'text-foreground text-hint font-mono break-all'}
-            />
-        ),
+        cell: key => {
+            const type = typeLabels[key.type]
+
+            return (
+                // Wraps rather than scrolls on a phone: it is read, not skimmed.
+                <CopyValue
+                    label={t`${type} fingerprint`}
+                    value={key.fingerprint}
+                    className={'text-foreground text-hint font-mono break-all'}
+                />
+            )
+        },
     },
 ]
 
@@ -113,11 +120,12 @@ interface Props {
  * is guarding.
  */
 const HostKeysCard = ({ uuid }: Props) => {
+    const { i18n } = useLingui()
     const { data, isLoading, isError, isFetching, refetch } =
         useServerHostKeys(uuid)
     const { data: addresses } = useAddresses(uuid)
     const { copy } = useClipboard({
-        successMessage: 'Copied known_hosts lines',
+        successMessage: t`Copied known_hosts lines`,
     })
 
     const ips = addresses?.map(address => address.ip) ?? []
@@ -126,7 +134,9 @@ const HostKeysCard = ({ uuid }: Props) => {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Host keys</CardTitle>
+                    <CardTitle>
+                        <Trans>Host keys</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <CollectionErrorState onRetry={refetch} />
@@ -139,7 +149,9 @@ const HostKeysCard = ({ uuid }: Props) => {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Host keys</CardTitle>
+                    <CardTitle>
+                        <Trans>Host keys</Trans>
+                    </CardTitle>
                 </CardHeader>
                 {/* One row per key type, so the card holds still on load. */}
                 <CardContent variant={'rows'}>
@@ -163,7 +175,9 @@ const HostKeysCard = ({ uuid }: Props) => {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Host keys</CardTitle>
+                    <CardTitle>
+                        <Trans>Host keys</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <SimpleEmptyState
@@ -172,15 +186,15 @@ const HostKeysCard = ({ uuid }: Props) => {
                                 ? 'alert'
                                 : 'key'
                         }
-                        title={empty.title}
-                        description={empty.description}
+                        title={i18n._(empty.title)}
+                        description={i18n._(empty.description)}
                         action={
                             <Button
                                 variant={'outline'}
                                 onClick={() => refetch()}
                                 loading={isFetching}
                             >
-                                Try again
+                                <Trans>Try again</Trans>
                             </Button>
                         }
                     />
@@ -190,7 +204,7 @@ const HostKeysCard = ({ uuid }: Props) => {
     }
 
     const status = [
-        data.failure && staleReasons[data.failure],
+        data.failure && i18n._(staleReasons[data.failure]),
         data.fetchedAt && fetchedLabel(data.fetchedAt),
     ]
         .filter(Boolean)
@@ -199,8 +213,8 @@ const HostKeysCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardTable
-                title={'Host keys'}
-                caption={'SSH host keys of this server'}
+                title={t`Host keys`}
+                caption={t`SSH host keys of this server`}
                 rows={data.keys}
                 rowKey={key => key.type}
                 columns={columns}
@@ -211,7 +225,7 @@ const HostKeysCard = ({ uuid }: Props) => {
                     <Button
                         variant={'outline'}
                         size={'icon-sm'}
-                        aria-label={'Refresh host keys'}
+                        aria-label={t`Refresh host keys`}
                         icon={<IconRefresh />}
                         loading={isFetching}
                         onClick={() => refetch()}
@@ -221,7 +235,7 @@ const HostKeysCard = ({ uuid }: Props) => {
                         disabled={ips.length === 0}
                         onClick={() => copy(knownHostsLines(ips, data.keys))}
                     >
-                        Copy known_hosts lines
+                        <Trans>Copy known_hosts lines</Trans>
                     </Button>
                 </div>
             </CardFooter>

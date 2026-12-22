@@ -1,5 +1,6 @@
 import ImageCard from '@/features/servers/components/client/Rebuild/ImageCard'
 import { ImageGroup } from '@/types/image.ts'
+import { Trans } from '@lingui/react/macro'
 
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/Empty'
 import {
@@ -22,9 +23,13 @@ const ImageField = ({ group }: Props) => {
             <Empty>
                 <EmptyHeader>
                     <EmptyDescription>
-                        {group
-                            ? 'This operating system has no versions available.'
-                            : 'Choose an operating system first.'}
+                        {group ? (
+                            <Trans>
+                                This operating system has no versions available.
+                            </Trans>
+                        ) : (
+                            <Trans>Choose an operating system first.</Trans>
+                        )}
                     </EmptyDescription>
                 </EmptyHeader>
             </Empty>

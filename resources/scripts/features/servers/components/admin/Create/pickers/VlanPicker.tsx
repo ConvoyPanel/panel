@@ -1,4 +1,5 @@
 import { NetworkInterface } from '@/types/network-interface.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useFormContext } from 'react-hook-form'
 
 import {
@@ -38,6 +39,7 @@ interface Props {
  * matching server-side rule is `VlanIsDeclaredOnInterface`.
  */
 const VlanPicker = ({ networkInterface, keepTag }: Props) => {
+    const { t } = useLingui()
     const { control } = useFormContext()
 
     // Declared and allowed only. An undeclared VLAN is listed on the Network
@@ -56,15 +58,16 @@ const VlanPicker = ({ networkInterface, keepTag }: Props) => {
     const disabled = !isTrunk || (vlans.length === 0 && kept === null)
 
     // What the server gets when no VLAN is picked: the bridge's own tag.
-    const inheritLabel = networkInterface?.vlanTag
-        ? `Bridge default (VLAN ${networkInterface.vlanTag})`
-        : 'Untagged'
+    const bridgeTag = networkInterface?.vlanTag
+    const inheritLabel = bridgeTag
+        ? t`Bridge default (VLAN ${bridgeTag})`
+        : t`Untagged`
 
     // Shown in place of a choice when there is none to make.
     const placeholder = !networkInterface
-        ? 'No VLAN'
+        ? t`No VLAN`
         : isTrunk && vlans.length === 0
-          ? 'No VLANs declared'
+          ? t`No VLANs declared`
           : inheritLabel
 
     // Passed to `Select` as well as rendered: Base UI resolves the trigger's
@@ -82,7 +85,7 @@ const VlanPicker = ({ networkInterface, keepTag }: Props) => {
     const names = new Map<string, string | null>(
         vlans.map(vlan => [String(vlan.tag), vlan.name])
     )
-    if (kept !== null) names.set(String(kept), 'Not declared')
+    if (kept !== null) names.set(String(kept), t`Not declared`)
 
     return (
         <FormField
@@ -90,7 +93,9 @@ const VlanPicker = ({ networkInterface, keepTag }: Props) => {
             name={'vlanTag'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>VLAN</FormLabel>
+                    <FormLabel>
+                        <Trans>VLAN</Trans>
+                    </FormLabel>
                     <Select
                         items={items}
                         onValueChange={value =>
@@ -126,7 +131,7 @@ const VlanPicker = ({ networkInterface, keepTag }: Props) => {
                                                 }
                                             >
                                                 {names.get(item.value) ??
-                                                    'Unnamed'}
+                                                    t`Unnamed`}
                                             </span>
                                         )}
                                     </span>

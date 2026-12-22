@@ -1,4 +1,5 @@
 import PresetPicker from '@/features/servers/presets/components/PresetPicker.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 
@@ -22,43 +23,49 @@ const AdditionalDisks = ({
     fields: { id: string }[]
     remove: (index: number) => void
 }) => {
+    const { t } = useLingui()
     const nodeId = useWatch({ name: 'nodeId' })
 
-    return fields.map((field, index) => (
-        <div
-            key={field.id}
-            className={
-                'grid grid-cols-[minmax(0,1fr)_minmax(0,8.25rem)_auto] items-end gap-3'
-            }
-        >
-            <StoragePicker
-                nodeId={nodeId ? Number(nodeId) : null}
-                requiredContentTypes={['storesKvm']}
-                name={`disks.${index}.storageId`}
-                label={`Disk ${index + 2}`}
-            />
-            <InputForm
-                name={`disks.${index}.size`}
-                label={'Size'}
-                inputMode={'decimal'}
-                suffix={'GiB'}
-            />
-            <Button
-                type={'button'}
-                variant={'ghost'}
-                size={'icon'}
-                className={'mb-px'}
-                onClick={() => remove(index)}
-                aria-label={`Remove disk ${index + 2}`}
+    return fields.map((field, index) => {
+        const number = index + 2
+
+        return (
+            <div
+                key={field.id}
+                className={
+                    'grid grid-cols-[minmax(0,1fr)_minmax(0,8.25rem)_auto] items-end gap-3'
+                }
             >
-                <IconTrash className={'size-4'} />
-            </Button>
-        </div>
-    ))
+                <StoragePicker
+                    nodeId={nodeId ? Number(nodeId) : null}
+                    requiredContentTypes={['storesKvm']}
+                    name={`disks.${index}.storageId`}
+                    label={t`Disk ${number}`}
+                />
+                <InputForm
+                    name={`disks.${index}.size`}
+                    label={t`Size`}
+                    inputMode={'decimal'}
+                    suffix={'GiB'}
+                />
+                <Button
+                    type={'button'}
+                    variant={'ghost'}
+                    size={'icon'}
+                    className={'mb-px'}
+                    onClick={() => remove(index)}
+                    aria-label={t`Remove disk ${number}`}
+                >
+                    <IconTrash className={'size-4'} />
+                </Button>
+            </div>
+        )
+    })
 }
 
 /** Step 2: the build, from a preset or by hand, and its limits. */
 const SizeStep = () => {
+    const { t } = useLingui()
     const { control } = useFormContext()
     const nodeId = useWatch({ name: 'nodeId' })
     const { fields, append, remove } = useFieldArray({ control, name: 'disks' })
@@ -67,7 +74,9 @@ const SizeStep = () => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Size</CardTitle>
+                    <CardTitle>
+                        <Trans>Size</Trans>
+                    </CardTitle>
                     <CardAction>
                         <Button
                             type={'button'}
@@ -76,7 +85,8 @@ const SizeStep = () => {
                             disabled={!nodeId}
                             onClick={() => append({ storageId: '', size: 10 })}
                         >
-                            <IconPlus /> Add disk
+                            <IconPlus />
+                            <Trans>Add disk</Trans>
                         </Button>
                     </CardAction>
                 </CardHeader>
@@ -89,18 +99,18 @@ const SizeStep = () => {
                     >
                         <InputForm
                             name={'cpu'}
-                            label={'vCPU'}
+                            label={t`vCPU`}
                             inputMode={'numeric'}
                         />
                         <InputForm
                             name={'memory'}
-                            label={'Memory'}
+                            label={t`Memory`}
                             inputMode={'decimal'}
                             suffix={'GiB'}
                         />
                         <InputForm
                             name={'disk'}
-                            label={'Primary disk'}
+                            label={t`Primary disk`}
                             inputMode={'decimal'}
                             suffix={'GiB'}
                         />
@@ -110,34 +120,36 @@ const SizeStep = () => {
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle>Limits</CardTitle>
+                    <CardTitle>
+                        <Trans>Limits</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent variant={'flush'}>
                     <LimitField
                         name={'bandwidth'}
-                        label={'Bandwidth'}
+                        label={t`Bandwidth`}
                         suffix={'GiB'}
-                        offLabel={'Unmetered'}
+                        offLabel={t`Unmetered`}
                         inputMode={'decimal'}
                     />
                     <LimitField
                         name={'speedLimit'}
-                        label={'Speed limit'}
+                        label={t`Speed limit`}
                         suffix={'MB/s'}
-                        offLabel={'Uncapped'}
+                        offLabel={t`Uncapped`}
                         inputMode={'decimal'}
                     />
                     <LimitField
                         name={'backupCount'}
-                        label={'Backups'}
-                        offLabel={'Unlimited'}
+                        label={t`Backups`}
+                        offLabel={t`Unlimited`}
                         inputMode={'numeric'}
                     />
                     <LimitField
                         name={'backupSize'}
-                        label={'Backup storage'}
+                        label={t`Backup storage`}
                         suffix={'GiB'}
-                        offLabel={'Unlimited'}
+                        offLabel={t`Unlimited`}
                         inputMode={'decimal'}
                     />
                 </CardContent>

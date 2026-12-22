@@ -13,6 +13,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconBookmark } from '@tabler/icons-react'
 import { ReactElement, useState } from 'react'
 import { useForm, useFormContext } from 'react-hook-form'
@@ -42,6 +43,7 @@ import { toast } from '@/components/ui/Toast'
  * the shape of a build would defeat the point.
  */
 const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const { getValues } = useFormContext()
     const mutate = useQueryMutator<ServerPreset[]>(
@@ -70,7 +72,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
 
             await mutate(presets => [...(presets ?? []), preset], false)
 
-            toast.add({ title: 'Preset saved', type: 'success' })
+            toast.add({ title: t`Preset saved`, type: 'success' })
 
             afterClose(() => form.reset())
             setOpen(false)
@@ -80,7 +82,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
                 !handleFormErrors(e, form.setError) ||
                 hasFieldErrorsOutside(e, ['name', 'description'])
             ) {
-                toast.add({ title: "Couldn't save the preset", type: 'error' })
+                toast.add({ title: t`Couldn't save the preset`, type: 'error' })
             }
         }
     }
@@ -95,7 +97,8 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
                 render={
                     trigger ?? (
                         <Button type={'button'} variant={'outline'} size={'sm'}>
-                            <IconBookmark className={'size-4'} /> Save as preset
+                            <IconBookmark className={'size-4'} />
+                            <Trans>Save as preset</Trans>
                         </Button>
                     )
                 }
@@ -103,7 +106,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Save as preset
+                        <Trans>Save as preset</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -117,10 +120,10 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
                         }}
                     >
                         <ResponsiveDialogBody className={'space-y-3'}>
-                            <InputForm name={'name'} label={'Name'} />
+                            <InputForm name={'name'} label={t`Name`} />
                             <InputForm
                                 name={'description'}
-                                label={'Description'}
+                                label={t`Description`}
                             />
                             {settings && (
                                 <p
@@ -137,11 +140,13 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Save preset</FormButton>
+                            <FormButton>
+                                <Trans>Save preset</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

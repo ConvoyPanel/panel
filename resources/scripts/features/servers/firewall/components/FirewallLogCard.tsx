@@ -7,6 +7,8 @@ import {
     withLogging,
 } from '@/features/servers/firewall/api.ts'
 import useUpdateFirewallOptions from '@/features/servers/firewall/use-update-options.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     IconArrowDown,
     IconArrowUp,
@@ -106,9 +108,13 @@ const describeLoggedDirections = (options: FirewallOptions): string => {
     const inbound = isLogging(options.inboundLogLevel)
     const outbound = isLogging(options.outboundLogLevel)
 
-    if (inbound && outbound) return 'inbound and outbound'
+    if (inbound && outbound) {
+        return t`Logging unmatched inbound and outbound traffic`
+    }
 
-    return inbound ? 'inbound' : 'outbound'
+    return inbound
+        ? t`Logging unmatched inbound traffic`
+        : t`Logging unmatched outbound traffic`
 }
 
 interface Props {
@@ -153,7 +159,10 @@ const FirewallLogCard = ({ uuid }: Props) => {
         (isLogging(options.inboundLogLevel) ||
             isLogging(options.outboundLogLevel))
 
-    const hasEntries = Boolean(entries?.length)
+    const count = entries?.length ?? 0
+    const hasEntries = count > 0
+    const first = start + 1
+    const last = start + count
 
     // `options !== undefined` is part of the condition, not a null guard: the
     // two queries settle independently, and without it the card renders its
@@ -165,10 +174,10 @@ const FirewallLogCard = ({ uuid }: Props) => {
         !isLoggingUnmatched
 
     const status = isDormant
-        ? 'Nothing is being logged'
+        ? t`Nothing is being logged`
         : options && isLoggingUnmatched
-          ? `Logging unmatched ${describeLoggedDirections(options)} traffic`
-          : 'Logged by individual rules'
+          ? describeLoggedDirections(options)
+          : t`Logged by individual rules`
 
     return (
         <Card>
@@ -181,7 +190,9 @@ const FirewallLogCard = ({ uuid }: Props) => {
                         'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3'
                     }
                 >
-                    <h3 className={'font-medium'}>Recent activity</h3>
+                    <h3 className={'font-medium'}>
+                        <Trans>Recent activity</Trans>
+                    </h3>
                     <span className={'text-muted-foreground text-xs'}>
                         {status}
                     </span>
@@ -197,7 +208,7 @@ const FirewallLogCard = ({ uuid }: Props) => {
                                 saveOptions(withLogging(options, 'in', true))
                             }
                         >
-                            Log dropped inbound traffic
+                            <Trans>Log dropped inbound traffic</Trans>
                         </Button>
                     ) : (
                         <>
@@ -206,7 +217,7 @@ const FirewallLogCard = ({ uuid }: Props) => {
                                     'text-muted-foreground flex items-center gap-2 text-xs'
                                 }
                             >
-                                Live
+                                <Trans>Live</Trans>
                                 <Switch
                                     checked={autoRefresh}
                                     onCheckedChange={setAutoRefresh}
@@ -220,7 +231,7 @@ const FirewallLogCard = ({ uuid }: Props) => {
                                 loading={isFetching}
                                 icon={<IconRefresh className={'size-4'} />}
                             >
-                                Refresh
+                                <Trans>Refresh</Trans>
                             </Button>
                         </>
                     )}
@@ -244,10 +255,8 @@ const FirewallLogCard = ({ uuid }: Props) => {
                                 <SimpleEmptyState
                                     icon={IconLogs}
                                     illustration={'shield'}
-                                    title={'Nothing logged yet'}
-                                    description={
-                                        'Packets will appear here as the firewall logs them.'
-                                    }
+                                    title={t`Nothing logged yet`}
+                                    description={t`Packets will appear here as the firewall logs them.`}
                                 />
                             )}
                         </div>
@@ -260,8 +269,11 @@ const FirewallLogCard = ({ uuid }: Props) => {
                             >
                                 <span>
                                     {isLive
-                                        ? `Latest ${entries?.length ?? 0} entries`
-                                        : `Entries ${start + 1}–${start + (entries?.length ?? 0)}`}
+                                        ? plural(count, {
+                                              one: 'Latest # entry',
+                                              other: 'Latest # entries',
+                                          })
+                                        : t`Entries ${first}–${last}`}
                                 </span>
                                 <span className={'flex-1'} />
                                 <Button
@@ -272,17 +284,15 @@ const FirewallLogCard = ({ uuid }: Props) => {
                                         setStart(Math.max(start - PAGE_SIZE, 0))
                                     }
                                 >
-                                    Newer
+                                    <Trans>Newer</Trans>
                                 </Button>
                                 <Button
                                     variant={'outline'}
                                     size={'sm'}
-                                    disabled={
-                                        (entries?.length ?? 0) < PAGE_SIZE
-                                    }
+                                    disabled={count < PAGE_SIZE}
                                     onClick={() => setStart(start + PAGE_SIZE)}
                                 >
-                                    Older
+                                    <Trans>Older</Trans>
                                 </Button>
                             </div>
                         )}

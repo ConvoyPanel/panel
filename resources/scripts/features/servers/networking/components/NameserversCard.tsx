@@ -3,6 +3,7 @@ import {
     updateNameservers,
     useNameservers,
 } from '@/features/servers/networking/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
@@ -30,6 +31,7 @@ interface Props {
 }
 
 const NameserversCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { data: nameservers, isLoading } = useNameservers(uuid)
 
@@ -59,11 +61,11 @@ const NameserversCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: nameserverQueries.all(uuid),
             })
-            toast.add({ title: 'Nameservers updated', type: 'success' })
+            toast.add({ title: t`Nameservers updated`, type: 'success' })
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, "Couldn't update the nameservers"),
+                title: errorMessage(e, t`Couldn't update the nameservers`),
                 type: 'error',
             }),
     })
@@ -71,51 +73,61 @@ const NameserversCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>DNS nameservers</CardTitle>
+                <CardTitle>
+                    <Trans>DNS nameservers</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent className={'space-y-2'}>
                 {isLoading ? (
                     <Skeleton className={'h-24 w-full'} />
                 ) : (
                     <>
-                        {values.map((value, index) => (
-                            <div
-                                key={index}
-                                className={'flex items-center gap-2'}
-                            >
-                                <Input
-                                    value={value}
-                                    placeholder={'e.g. 1.1.1.1'}
-                                    className={'font-mono'}
-                                    onChange={e =>
-                                        setValues(prev =>
-                                            prev.map((v, i) =>
-                                                i === index ? e.target.value : v
-                                            )
-                                        )
-                                    }
-                                />
-                                <Button
-                                    variant={'ghost'}
-                                    size={'icon'}
-                                    aria-label={`Remove nameserver ${index + 1}`}
-                                    className={'shrink-0'}
-                                    onClick={() =>
-                                        setValues(prev =>
-                                            prev.filter((_, i) => i !== index)
-                                        )
-                                    }
+                        {values.map((value, index) => {
+                            const number = index + 1
+
+                            return (
+                                <div
+                                    key={index}
+                                    className={'flex items-center gap-2'}
                                 >
-                                    <IconTrash className={'h-4 w-4'} />
-                                </Button>
-                            </div>
-                        ))}
+                                    <Input
+                                        value={value}
+                                        placeholder={t`e.g. 1.1.1.1`}
+                                        className={'font-mono'}
+                                        onChange={e =>
+                                            setValues(prev =>
+                                                prev.map((v, i) =>
+                                                    i === index
+                                                        ? e.target.value
+                                                        : v
+                                                )
+                                            )
+                                        }
+                                    />
+                                    <Button
+                                        variant={'ghost'}
+                                        size={'icon'}
+                                        aria-label={t`Remove nameserver ${number}`}
+                                        className={'shrink-0'}
+                                        onClick={() =>
+                                            setValues(prev =>
+                                                prev.filter(
+                                                    (_, i) => i !== index
+                                                )
+                                            )
+                                        }
+                                    >
+                                        <IconTrash className={'h-4 w-4'} />
+                                    </Button>
+                                </div>
+                            )
+                        })}
                         <Button
                             variant={'outline'}
                             onClick={() => setValues(prev => [...prev, ''])}
                         >
                             <IconPlus className={'size-4'} />
-                            Add nameserver
+                            <Trans>Add nameserver</Trans>
                         </Button>
                     </>
                 )}
@@ -123,7 +135,9 @@ const NameserversCard = ({ uuid }: Props) => {
             {dirty && (
                 <CardFooter>
                     {/* When the change lands, beside the save that makes it. */}
-                    <span>Applied on the next boot via cloud-init</span>
+                    <span>
+                        <Trans>Applied on the next boot via cloud-init</Trans>
+                    </span>
                     <div className={'flex items-center gap-2'}>
                         <Button
                             variant={'outline'}
@@ -132,14 +146,14 @@ const NameserversCard = ({ uuid }: Props) => {
                             }
                             disabled={isPending}
                         >
-                            Reset
+                            <Trans>Reset</Trans>
                         </Button>
                         <Button
                             onClick={() => save()}
                             loading={isPending}
                             disabled={!canSave}
                         >
-                            Save changes
+                            <Trans>Save changes</Trans>
                         </Button>
                     </div>
                 </CardFooter>

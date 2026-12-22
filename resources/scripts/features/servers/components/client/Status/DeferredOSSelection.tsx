@@ -1,6 +1,7 @@
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import OSSelectionForm from '@/features/servers/components/client/Rebuild/OSSelectionForm'
 import { Server } from '@/types/server'
+import { Trans } from '@lingui/react/macro'
 
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -21,12 +22,16 @@ const DeferredOSSelection = ({ server }: DeferredOSSelectionProps) => {
                 state={undefined}
                 hideState
                 conditions={
-                    <Badge variant={'neutral'}>Awaiting OS selection</Badge>
+                    <Badge variant={'neutral'}>
+                        <Trans>Awaiting OS selection</Trans>
+                    </Badge>
                 }
             />
             <Card className={'max-w-2xl'}>
                 <CardHeader>
-                    <CardTitle>Install an operating system</CardTitle>
+                    <CardTitle>
+                        <Trans>Install an operating system</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <OSSelectionForm server={server} />

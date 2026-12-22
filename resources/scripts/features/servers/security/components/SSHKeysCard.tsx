@@ -6,6 +6,7 @@ import {
     useServerSSHKeys,
 } from '@/features/servers/security/api.ts'
 import PasteKeyDialog from '@/features/servers/security/components/PasteKeyDialog.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconClipboard,
     IconKey,
@@ -62,6 +63,7 @@ interface Props {
 }
 
 const SSHKeysCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const {
         data: serverKeys,
@@ -97,7 +99,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
             const additions = incoming.filter(k => !present.has(k.trim()))
             if (additions.length === 0) {
                 toast.add({
-                    title: 'That key is already on this server',
+                    title: t`That key is already on this server`,
                     type: 'info',
                 })
                 return prev
@@ -111,11 +113,11 @@ const SSHKeysCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: serverSSHKeyQueries.all(uuid),
             })
-            toast.add({ title: 'SSH keys updated', type: 'success' })
+            toast.add({ title: t`SSH keys updated`, type: 'success' })
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, "Couldn't update the SSH keys"),
+                title: errorMessage(e, t`Couldn't update the SSH keys`),
                 type: 'error',
             }),
     })
@@ -124,7 +126,9 @@ const SSHKeysCard = ({ uuid }: Props) => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>SSH keys</CardTitle>
+                    <CardTitle>
+                        <Trans>SSH keys</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     {isError && !serverKeys ? (
@@ -134,7 +138,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     ) : keys.length > 0 ? (
                         <OverflowItemGroup
                             max={4}
-                            title={'SSH keys'}
+                            title={t`SSH keys`}
                             rows={keys.map(key => {
                                 const { algorithm, comment } =
                                     describeSSHKey(key)
@@ -156,7 +160,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                                             <ItemTitle className={'truncate'}>
                                                 {named?.name ??
                                                     comment ??
-                                                    'One-off key'}
+                                                    t`One-off key`}
                                             </ItemTitle>
                                             <Badge
                                                 variant={'secondary'}
@@ -169,7 +173,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                                             <Button
                                                 variant={'ghost'}
                                                 size={'icon'}
-                                                aria-label={'Remove SSH key'}
+                                                aria-label={t`Remove SSH key`}
                                                 onClick={() =>
                                                     setKeys(prev =>
                                                         prev.filter(
@@ -191,10 +195,8 @@ const SSHKeysCard = ({ uuid }: Props) => {
                         <SimpleEmptyState
                             icon={IconKey}
                             illustration={'key'}
-                            title={'No SSH keys'}
-                            description={
-                                'This server has no authorized SSH keys.'
-                            }
+                            title={t`No SSH keys`}
+                            description={t`This server has no authorized SSH keys.`}
                         />
                     )}
 
@@ -209,13 +211,13 @@ const SSHKeysCard = ({ uuid }: Props) => {
                                     disabled={available.length === 0}
                                 >
                                     <IconPlus className={'size-4'} />
-                                    Add from keychain
+                                    <Trans>Add from keychain</Trans>
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align={'start'}>
                                 <DropdownMenuGroup>
                                     <DropdownMenuLabel>
-                                        Your keychain
+                                        <Trans>Your keychain</Trans>
                                     </DropdownMenuLabel>
                                     {available.map(k => (
                                         <DropdownMenuItem
@@ -236,7 +238,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                             onClick={() => setPasteOpen(true)}
                         >
                             <IconClipboard className={'size-4'} />
-                            Paste a key
+                            <Trans>Paste a key</Trans>
                         </Button>
                     </div>
                 </CardContent>
@@ -247,10 +249,10 @@ const SSHKeysCard = ({ uuid }: Props) => {
                             onClick={() => serverKeys && setKeys(serverKeys)}
                             disabled={isPending}
                         >
-                            Reset
+                            <Trans>Reset</Trans>
                         </Button>
                         <Button onClick={() => save()} loading={isPending}>
-                            Save changes
+                            <Trans>Save changes</Trans>
                         </Button>
                     </CardFooter>
                 )}

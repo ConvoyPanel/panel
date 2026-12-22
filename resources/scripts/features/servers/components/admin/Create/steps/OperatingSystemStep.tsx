@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -15,6 +16,7 @@ import ImagePicker from '../pickers/ImagePicker'
  * moving the box that was just clicked.
  */
 const OperatingSystemStep = () => {
+    const { t } = useLingui()
     const { setValue } = useFormContext()
     const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
     const wasDeferred = useRef(deferredOsSelection)
@@ -34,17 +36,19 @@ const OperatingSystemStep = () => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Install</CardTitle>
+                    <CardTitle>
+                        <Trans>Install</Trans>
+                    </CardTitle>
                 </CardHeader>
                 <CardContent className={'flex flex-col gap-2'}>
                     <CheckboxForm
                         name={'deferredOsSelection'}
-                        label={'Let the owner choose the OS'}
+                        label={t`Let the owner choose the OS`}
                     />
                     {builds && (
                         <CheckboxForm
                             name={'shouldStartOnCompletion'}
-                            label={'Start once the install finishes'}
+                            label={t`Start once the install finishes`}
                         />
                     )}
                 </CardContent>
@@ -52,13 +56,15 @@ const OperatingSystemStep = () => {
             {builds && (
                 <Card>
                     <CardHeader>
-                        <CardTitle>Operating system</CardTitle>
+                        <CardTitle>
+                            <Trans>Operating system</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent className={'flex flex-col gap-4'}>
                         <ImagePicker />
                         <InputForm
                             name={'accountPassword'}
-                            label={'Root password'}
+                            label={t`Root password`}
                             type={'password'}
                             autoComplete={'new-password'}
                         />

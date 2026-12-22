@@ -1,4 +1,5 @@
 import { DeploymentStep } from '@/features/servers/types'
+import { Trans } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 const StepFailure = ({ step, children }: Props) => (
     <>
         <p>
-            {step?.errorReason ?? 'The node reported an error.'}
+            {step?.errorReason ?? <Trans>The node reported an error.</Trans>}
             {children && <> {children}</>}
         </p>
         {step?.errorMessage && (

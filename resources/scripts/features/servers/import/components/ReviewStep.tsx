@@ -1,5 +1,6 @@
 import { formatGib } from '@/features/servers/components/admin/Create/form.ts'
 import { useUser } from '@/features/users/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 
@@ -46,7 +47,7 @@ const ReviewCard = ({
                     size={'sm'}
                     onClick={() => onEdit(step)}
                 >
-                    Edit
+                    <Trans>Edit</Trans>
                 </Button>
             </CardAction>
         </CardHeader>
@@ -100,6 +101,7 @@ const ReviewStep = ({
     decisions: Decisions
     onEdit: (step: number) => void
 }) => {
+    const { t } = useLingui()
     const values = useWatch() as ImportFormInput
     const { data: owner } = useUser(
         values.userId ? Number(values.userId) : null
@@ -111,14 +113,14 @@ const ReviewStep = ({
 
     return (
         <>
-            <ReviewCard title={'Guest'} step={GUEST} onEdit={onEdit}>
-                <CardDetail label={'Guest'}>{guestName(preview)}</CardDetail>
-                <CardDetail label={'Node'}>{preview.nodeName}</CardDetail>
+            <ReviewCard title={t`Guest`} step={GUEST} onEdit={onEdit}>
+                <CardDetail label={t`Guest`}>{guestName(preview)}</CardDetail>
+                <CardDetail label={t`Node`}>{preview.nodeName}</CardDetail>
                 <CardDetail label={'VMID'}>{preview.vmid}</CardDetail>
             </ReviewCard>
 
-            <ReviewCard title={'Details'} step={DETAILS} onEdit={onEdit}>
-                <CardDetail label={'Owner'}>
+            <ReviewCard title={t`Details`} step={DETAILS} onEdit={onEdit}>
+                <CardDetail label={t`Owner`}>
                     {owner && (
                         <>
                             {owner.name}
@@ -131,43 +133,43 @@ const ReviewStep = ({
                         </>
                     )}
                 </CardDetail>
-                <CardDetail label={'Name'}>{values.name}</CardDetail>
-                <CardDetail label={'Hostname'}>{values.hostname}</CardDetail>
-                <CardDetail label={'Bandwidth'}>
-                    {limit(values.bandwidth, 'Unmetered', formatGib)}
+                <CardDetail label={t`Name`}>{values.name}</CardDetail>
+                <CardDetail label={t`Hostname`}>{values.hostname}</CardDetail>
+                <CardDetail label={t`Bandwidth`}>
+                    {limit(values.bandwidth, t`Unmetered`, formatGib)}
                 </CardDetail>
-                <CardDetail label={'Speed limit'}>
-                    {limit(values.speedLimit, 'Uncapped', n => `${n} MB/s`)}
+                <CardDetail label={t`Speed limit`}>
+                    {limit(values.speedLimit, t`Uncapped`, n => `${n} MB/s`)}
                 </CardDetail>
-                <CardDetail label={'Backups'}>
-                    {limit(values.backupCount, 'Unlimited', String)}
+                <CardDetail label={t`Backups`}>
+                    {limit(values.backupCount, t`Unlimited`, String)}
                 </CardDetail>
-                <CardDetail label={'Backup storage'}>
-                    {limit(values.backupSize, 'Unlimited', formatGib)}
+                <CardDetail label={t`Backup storage`}>
+                    {limit(values.backupSize, t`Unlimited`, formatGib)}
                 </CardDetail>
                 <GuestResources preview={preview} />
             </ReviewCard>
 
-            <ReviewCard title={'Network'} step={NETWORK} onEdit={onEdit}>
-                <CardDetail label={'Bridge'}>{preview.bridge}</CardDetail>
+            <ReviewCard title={t`Network`} step={NETWORK} onEdit={onEdit}>
+                <CardDetail label={t`Bridge`}>{preview.bridge}</CardDetail>
                 <CardDetail label={'VLAN'}>
-                    {preview.vlanTag ?? 'None'}
+                    {preview.vlanTag ?? t`None`}
                 </CardDetail>
                 {removedInterfaces.length > 0 && (
-                    <CardDetail label={'Removed'}>
+                    <CardDetail label={t`Removed`}>
                         {removedInterfaces.join(', ')}
                     </CardDetail>
                 )}
             </ReviewCard>
 
-            <ReviewCard title={'Addresses'} step={NETWORK} onEdit={onEdit}>
+            <ReviewCard title={t`Addresses`} step={NETWORK} onEdit={onEdit}>
                 {groups.map(([block, ips]) => (
                     <CardDetail key={block} label={block}>
                         <Lines items={ips} />
                     </CardDetail>
                 ))}
                 {removed.length > 0 && (
-                    <CardDetail label={'Removed'}>
+                    <CardDetail label={t`Removed`}>
                         <Lines items={removed} />
                     </CardDetail>
                 )}

@@ -6,6 +6,7 @@ import {
 } from '@/features/servers/networking/address-labels.ts'
 import AddressList from '@/features/servers/networking/components/AddressList.tsx'
 import { AddressVersion } from '@/types/address.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import {
@@ -29,6 +30,7 @@ interface Props {
 }
 
 const AddressesCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const { data: addresses, isLoading, isError, refetch } = useAddresses(uuid)
     const [filter, setFilter] = useState<VersionFilter>('all')
 
@@ -38,14 +40,16 @@ const AddressesCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>IP addresses</CardTitle>
+                <CardTitle>
+                    <Trans>IP addresses</Trans>
+                </CardTitle>
                 {/* The count line the list used to draw above itself. A card
                     header states what the card holds; it does not repeat the
                     title in a sentence. */}
                 <CardDescription>
                     {addresses?.length
                         ? summarizeAddresses(addresses)
-                        : 'Addresses allocated to this server.'}
+                        : t`Addresses allocated to this server.`}
                 </CardDescription>
                 {isMixed && (
                     <CardAction>
@@ -53,10 +57,10 @@ const AddressesCard = ({ uuid }: Props) => {
                             size={'sm'}
                             value={filter}
                             onValueChange={setFilter}
-                            aria-label={'Filter addresses by IP version'}
+                            aria-label={t`Filter addresses by IP version`}
                         >
                             <SegmentedControlItem value={'all'}>
-                                All
+                                <Trans>All</Trans>
                             </SegmentedControlItem>
                             <SegmentedControlItem value={AddressVersion.IPv4}>
                                 IPv4

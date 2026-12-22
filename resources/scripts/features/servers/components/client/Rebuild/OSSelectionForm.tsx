@@ -16,6 +16,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server, ServerLifecycle } from '@/types/server'
 import { handleFormErrors } from '@/utils/http'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
@@ -47,6 +48,7 @@ const defaultValues: ReinstallServerInput = {
  * live server goes through <RebuildForm /> instead.
  */
 const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
+    const { t } = useLingui()
     const navigate = useNavigate()
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.uuid).queryKey
@@ -100,7 +102,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             }),
         onSuccess: () => {
             toast.add({
-                title: 'The installation started successfully.',
+                title: t`The installation started successfully.`,
                 type: 'success',
             })
             // Patch the record rather than only invalidating it: the layout
@@ -127,7 +129,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             if (handleFormErrors(e, form.setError, mapping)) return
 
             toast.add({
-                title: "Couldn't start the installation.",
+                title: t`Couldn't start the installation.`,
                 type: 'error',
             })
         },
@@ -145,7 +147,9 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
             >
                 <FieldGroup>
                     <Field>
-                        <FieldTitle>Operating system</FieldTitle>
+                        <FieldTitle>
+                            <Trans>Operating system</Trans>
+                        </FieldTitle>
                         <ImageGroupField
                             groups={imageGroups}
                             failed={imageGroupsFailed}
@@ -154,14 +158,18 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                     </Field>
 
                     <Field>
-                        <FieldTitle>Version</FieldTitle>
+                        <FieldTitle>
+                            <Trans>Version</Trans>
+                        </FieldTitle>
                         <ImageField group={selectedGroup} />
                         <BuildField image={selectedImage} />
                     </Field>
 
                     {provisionerFields.length > 0 && (
                         <Field>
-                            <FieldTitle>Setup</FieldTitle>
+                            <FieldTitle>
+                                <Trans>Setup</Trans>
+                            </FieldTitle>
                             <ProvisionerFieldInputs
                                 fields={provisionerFields}
                             />
@@ -170,27 +178,25 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
 
                     <InputForm
                         name={'accountPassword'}
-                        label={'Password'}
+                        label={t`Password`}
                         type={'password'}
                         autoComplete={'new-password'}
                     />
                     <InputForm
                         name={'accountPasswordConfirmation'}
-                        label={'Confirm password'}
+                        label={t`Confirm password`}
                         type={'password'}
                         autoComplete={'new-password'}
                     />
                     <CheckboxForm
                         name={'shouldStartOnCompletion'}
-                        label={'Start the server when the install finishes'}
-                        description={
-                            'Leave it off to attach an ISO or change settings before the first boot.'
-                        }
+                        label={t`Start the server when the install finishes`}
+                        description={t`Leave it off to attach an ISO or change settings before the first boot.`}
                     />
                 </FieldGroup>
 
                 <FormButton className={'self-end'}>
-                    Install operating system
+                    <Trans>Install operating system</Trans>
                 </FormButton>
             </form>
         </Form>

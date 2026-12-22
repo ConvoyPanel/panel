@@ -11,6 +11,7 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -30,9 +31,7 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
-const protocolItems = (
-    Object.keys(protocolLabels) as (keyof typeof protocolLabels)[]
-).map(value => ({ value, label: protocolLabels[value] }))
+const protocols = Object.keys(protocolLabels) as (keyof typeof protocolLabels)[]
 
 const emptyValues = {
     protocol: 'tcp' as const,
@@ -57,6 +56,7 @@ const PortForwardDialog = ({
     onOpenChange,
     forward,
 }: Props) => {
+    const { t, i18n } = useLingui()
     const mutate = useQueryMutator<PortForwardSettings>(
         portForwardQueries.all(uuid)
     )
@@ -109,15 +109,15 @@ const PortForwardDialog = ({
 
             close()
             toast.add({
-                title: forward ? 'Port forward saved' : 'Port forward added',
+                title: forward ? t`Port forward saved` : t`Port forward added`,
                 type: 'success',
             })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
                     title: forward
-                        ? 'Couldn’t save the port forward.'
-                        : 'Couldn’t add the port forward.',
+                        ? t`Couldn’t save the port forward.`
+                        : t`Couldn’t add the port forward.`,
                     type: 'error',
                 })
             }
@@ -133,7 +133,7 @@ const PortForwardDialog = ({
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        {forward ? 'Edit port forward' : 'Add port forward'}
+                        {forward ? t`Edit port forward` : t`Add port forward`}
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -142,8 +142,11 @@ const PortForwardDialog = ({
                             <FieldGroup>
                                 <SelectForm
                                     name={'protocol'}
-                                    label={'Protocol'}
-                                    items={protocolItems}
+                                    label={t`Protocol`}
+                                    items={protocols.map(value => ({
+                                        value,
+                                        label: i18n._(protocolLabels[value]),
+                                    }))}
                                 />
                                 <div
                                     className={
@@ -152,12 +155,12 @@ const PortForwardDialog = ({
                                 >
                                     <InputForm
                                         name={'publicPort'}
-                                        label={'Public port'}
+                                        label={t`Public port`}
                                         type={'number'}
                                         min={settings.rangeStart ?? 1}
                                         max={settings.rangeEnd ?? 65535}
                                         placeholder={
-                                            forward ? undefined : 'Next free'
+                                            forward ? undefined : t`Next free`
                                         }
                                         description={
                                             settings.rangeStart !== null
@@ -167,7 +170,7 @@ const PortForwardDialog = ({
                                     />
                                     <InputForm
                                         name={'privatePort'}
-                                        label={'Server port'}
+                                        label={t`Server port`}
                                         type={'number'}
                                         min={1}
                                         max={65535}
@@ -176,7 +179,7 @@ const PortForwardDialog = ({
                                 </div>
                                 <InputForm
                                     name={'description'}
-                                    label={'Description'}
+                                    label={t`Description`}
                                     autoComplete={'off'}
                                 />
                             </FieldGroup>
@@ -185,12 +188,12 @@ const PortForwardDialog = ({
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton>
-                                {forward ? 'Save' : 'Add port forward'}
+                                {forward ? t`Save` : t`Add port forward`}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

@@ -1,4 +1,5 @@
 import type { FirewallRef } from '@/features/servers/firewall/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconChevronDown } from '@tabler/icons-react'
 
 import {
@@ -40,90 +41,94 @@ interface Props {
  * offering nothing is worse than no control. The field stays typeable either
  * way, since it also takes plain addresses, CIDRs and ranges.
  */
-const SourceField = ({ name, label, groups }: Props) => (
-    <FormField
-        name={name}
-        render={({ field, formState }) => (
-            <FormItem>
-                <FormLabel>{label}</FormLabel>
-                <FormControl>
-                    {groups.length === 0 ? (
-                        <Input
-                            {...field}
-                            placeholder={'Anywhere'}
-                            readOnly={formState.isSubmitting}
-                        />
-                    ) : (
-                        <InputGroup>
-                            <InputGroupInput
+const SourceField = ({ name, label, groups }: Props) => {
+    const { t } = useLingui()
+
+    return (
+        <FormField
+            name={name}
+            render={({ field, formState }) => (
+                <FormItem>
+                    <FormLabel>{label}</FormLabel>
+                    <FormControl>
+                        {groups.length === 0 ? (
+                            <Input
                                 {...field}
-                                placeholder={'Anywhere'}
+                                placeholder={t`Anywhere`}
                                 readOnly={formState.isSubmitting}
                             />
-                            <InputGroupAddon align={'inline-end'}>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <InputGroupButton>
-                                            Groups
-                                            <IconChevronDown />
-                                        </InputGroupButton>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent
-                                        align={'end'}
-                                        className={'max-w-72'}
-                                    >
-                                        <DropdownMenuLabel>
-                                            Datacenter groups
-                                        </DropdownMenuLabel>
-                                        {groups.map(group => (
-                                            <DropdownMenuItem
-                                                key={group.reference}
-                                                onClick={() =>
-                                                    field.onChange(
-                                                        group.reference
-                                                    )
-                                                }
-                                                className={
-                                                    'flex-col items-start gap-0.5'
-                                                }
-                                            >
-                                                <span
+                        ) : (
+                            <InputGroup>
+                                <InputGroupInput
+                                    {...field}
+                                    placeholder={t`Anywhere`}
+                                    readOnly={formState.isSubmitting}
+                                />
+                                <InputGroupAddon align={'inline-end'}>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <InputGroupButton>
+                                                <Trans>Groups</Trans>
+                                                <IconChevronDown />
+                                            </InputGroupButton>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align={'end'}
+                                            className={'max-w-72'}
+                                        >
+                                            <DropdownMenuLabel>
+                                                <Trans>Datacenter groups</Trans>
+                                            </DropdownMenuLabel>
+                                            {groups.map(group => (
+                                                <DropdownMenuItem
+                                                    key={group.reference}
+                                                    onClick={() =>
+                                                        field.onChange(
+                                                            group.reference
+                                                        )
+                                                    }
                                                     className={
-                                                        'font-mono text-xs'
+                                                        'flex-col items-start gap-0.5'
                                                     }
                                                 >
-                                                    {group.reference}
-                                                </span>
-                                                {/* The operator's own note on
+                                                    <span
+                                                        className={
+                                                            'font-mono text-xs'
+                                                        }
+                                                    >
+                                                        {group.reference}
+                                                    </span>
+                                                    {/* The operator's own note on
                                                     what the group contains --
                                                     without it the name alone
                                                     asks you to guess. */}
-                                                {group.comment && (
-                                                    <span
-                                                        className={
-                                                            'text-muted-foreground text-xs'
-                                                        }
-                                                    >
-                                                        {group.comment}
-                                                    </span>
-                                                )}
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </InputGroupAddon>
-                        </InputGroup>
-                    )}
-                </FormControl>
-                <FormDescription>
-                    {groups.length === 0
-                        ? 'An address or range, like 10.0.0.0/8. Leave blank for any.'
-                        : 'An address or range, or a group your host has defined.'}
-                </FormDescription>
-                <FormMessage />
-            </FormItem>
-        )}
-    />
-)
+                                                    {group.comment && (
+                                                        <span
+                                                            className={
+                                                                'text-muted-foreground text-xs'
+                                                            }
+                                                        >
+                                                            {group.comment}
+                                                        </span>
+                                                    )}
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </InputGroupAddon>
+                            </InputGroup>
+                        )}
+                    </FormControl>
+                    <FormDescription>
+                        {groups.length === 0
+                            ? t`An address or range, like 10.0.0.0/8. Leave blank for any.`
+                            : t`An address or range, or a group your host has defined.`}
+                    </FormDescription>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    )
+}
 
 export default SourceField

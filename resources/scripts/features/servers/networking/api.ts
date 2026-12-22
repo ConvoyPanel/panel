@@ -1,7 +1,7 @@
+import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { apiFetch, type DataResponse } from '@/lib/api'
-import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 /** The server's configured DNS nameservers (pushed to cloud-init). */
 export const getNameservers = async (uuid: string): Promise<string[]> => {

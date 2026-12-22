@@ -1,4 +1,5 @@
 import { useUser } from '@/features/auth/api.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconDownload } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 
@@ -19,7 +20,7 @@ const ImportServerButton = () => {
             className={buttonVariants({ variant: 'outline' })}
         >
             <IconDownload className={'size-4'} />
-            Import
+            <Trans>Import</Trans>
         </Link>
     )
 }

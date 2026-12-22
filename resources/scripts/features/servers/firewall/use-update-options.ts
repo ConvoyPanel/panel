@@ -4,6 +4,7 @@ import {
     updateOptions,
 } from '@/features/servers/firewall/api.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { toast } from '@/components/ui/Toast'
@@ -24,6 +25,7 @@ import { toast } from '@/components/ui/Toast'
  * caught up too, keeping the controls disabled across the whole window.
  */
 const useUpdateFirewallOptions = (uuid: string) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
 
     return useMutation({
@@ -50,7 +52,7 @@ const useUpdateFirewallOptions = (uuid: string) => {
         },
         onError: e => {
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't update the firewall"),
+                title: getApiErrorMessage(e, t`Couldn't update the firewall`),
                 type: 'error',
             })
 

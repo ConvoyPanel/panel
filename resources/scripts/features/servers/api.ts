@@ -1,8 +1,8 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
-
-import { apiFetch, type PaginatedResponse } from '@/lib/api'
 import type { PaginatedResult } from '@/utils/http.ts'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
+import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+
+import { type PaginatedResponse, apiFetch } from '@/lib/api'
 
 export type ServerData = App.Data.Server.ServerData
 
@@ -13,12 +13,14 @@ export type ServerListParams = {
 }
 
 const buildListParams = (params: ServerListParams = {}) => ({
-    page: params.page,
+    'page': params.page,
     'filter[name]': params.filter?.name,
-    per_page: params.perPage,
+    'per_page': params.perPage,
 })
 
-const toPaginatedResult = <T>(res: PaginatedResponse<T>): PaginatedResult<T> => ({
+const toPaginatedResult = <T>(
+    res: PaginatedResponse<T>
+): PaginatedResult<T> => ({
     items: res.items,
     pagination: res.pagination,
 })

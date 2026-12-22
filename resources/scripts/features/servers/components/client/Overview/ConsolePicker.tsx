@@ -10,6 +10,9 @@ import {
 import useConsoleType from '@/features/servers/console/use-console-type.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { Server } from '@/types/server'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDeviceDesktop, IconTerminal2 } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -38,23 +41,21 @@ import { toast } from '@/components/ui/Toast'
 const consoles = [
     {
         type: 'novnc',
-        label: 'Display',
+        label: msg`Display`,
         icon: IconDeviceDesktop,
-        description:
-            'Graphical output with mouse and keyboard. Use this for installers and boot screens.',
+        description: msg`Graphical output with mouse and keyboard. Use this for installers and boot screens.`,
     },
     {
         type: 'xtermjs',
-        label: 'Serial terminal',
+        label: msg`Serial terminal`,
         icon: IconTerminal2,
-        description:
-            'Text only, with copy and paste. Holds up over a slow connection.',
+        description: msg`Text only, with copy and paste. Holds up over a slow connection.`,
     },
 ] satisfies {
     type: ConsoleType
-    label: string
+    label: MessageDescriptor
     icon: typeof IconTerminal2
-    description: string
+    description: MessageDescriptor
 }[]
 
 export const consoleLink = (uuid: string, type: ConsoleType) => ({
@@ -106,6 +107,7 @@ export const ConsolePicker = ({
     lastUsed,
     launched,
 }: ConsolePickerProps) => {
+    const { i18n } = useLingui()
     const [newWindow, setNewWindow] = useState(false)
 
     return (
@@ -113,7 +115,9 @@ export const ConsolePicker = ({
             {/* Grows out of Open console; from the menu it opens centred. */}
             <ResponsiveDialogContent placement={'trigger'}>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Open console</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Open console</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'flex flex-col gap-2'}>
                     {consoles.map(
@@ -145,15 +149,15 @@ export const ConsolePicker = ({
                                         </ItemMedia>
                                         <ItemContent>
                                             <ItemTitle>
-                                                {label}
+                                                {i18n._(label)}
                                                 {lastUsed === type && (
                                                     <Badge variant={'neutral'}>
-                                                        Last used
+                                                        <Trans>Last used</Trans>
                                                     </Badge>
                                                 )}
                                             </ItemTitle>
                                             <ItemDescription>
-                                                {description}
+                                                {i18n._(description)}
                                             </ItemDescription>
                                         </ItemContent>
                                     </Link>
@@ -178,7 +182,7 @@ export const ConsolePicker = ({
                             checked={newWindow}
                             onCheckedChange={checked => setNewWindow(checked)}
                         />
-                        Open in a new window
+                        <Trans>Open in a new window</Trans>
                     </Label>
                 </ResponsiveDialogBody>
             </ResponsiveDialogContent>
@@ -200,6 +204,7 @@ const SerialDeviceNotice = ({
     server: Server
     open: boolean
 }) => {
+    const { t } = useLingui()
     // Reaches the node, so it is only asked for once the dialog is actually up.
     const { data: serial, isPending } = useSerialConsole(server.uuid, open)
     const refresh = useQueryMutator<SerialConsole>([
@@ -213,12 +218,14 @@ const SerialDeviceNotice = ({
         onSuccess: status => refresh(() => status),
         onError: () =>
             toast.add({
-                title: 'Could not add the serial device',
+                title: t`Could not add the serial device`,
                 type: 'error',
             }),
     })
 
     if (isPending || !serial || serial.enabled) return null
+
+    const { name } = server
 
     return (
         <div
@@ -228,15 +235,19 @@ const SerialDeviceNotice = ({
         >
             {serial.restartRequired ? (
                 <p>
-                    The serial device is added but only appears once the server
-                    boots. Restart <bdi>{server.name}</bdi> to finish enabling
-                    it.
+                    <Trans>
+                        The serial device is added but only appears once the
+                        server boots. Restart <bdi>{name}</bdi> to finish
+                        enabling it.
+                    </Trans>
                 </p>
             ) : (
                 <>
                     <p>
-                        This server has no serial device, so the terminal will
-                        connect to nothing. Adding one takes a restart.
+                        <Trans>
+                            This server has no serial device, so the terminal
+                            will connect to nothing. Adding one takes a restart.
+                        </Trans>
                     </p>
                     <Button
                         variant={'outline'}
@@ -245,7 +256,7 @@ const SerialDeviceNotice = ({
                         loading={enabling}
                         onClick={() => mutate()}
                     >
-                        Add serial device
+                        <Trans>Add serial device</Trans>
                     </Button>
                 </>
             )}
@@ -269,6 +280,7 @@ const DisplayOutputNotice = ({
     server: Server
     open: boolean
 }) => {
+    const { t } = useLingui()
     const { data: display, isPending } = useDisplayConsole(server.uuid, open)
     const refresh = useQueryMutator<DisplayConsole>([
         'servers',
@@ -281,12 +293,15 @@ const DisplayOutputNotice = ({
         onSuccess: status => refresh(() => status),
         onError: () =>
             toast.add({
-                title: 'Could not change the display',
+                title: t`Could not change the display`,
                 type: 'error',
             }),
     })
 
     if (isPending || !display || display.enabled) return null
+
+    const { name } = server
+    const displayType = display.display
 
     return (
         <div
@@ -296,17 +311,20 @@ const DisplayOutputNotice = ({
         >
             {display.restartRequired ? (
                 <p>
-                    The display is set but only takes effect once the server
-                    boots. Restart <bdi>{server.name}</bdi> to finish enabling
-                    it.
+                    <Trans>
+                        The display is set but only takes effect once the server
+                        boots. Restart <bdi>{name}</bdi> to finish enabling it.
+                    </Trans>
                 </p>
             ) : (
                 <>
                     <p>
-                        This server's display is set to{' '}
-                        <code>{display.display}</code>, so it has no screen for
-                        the display console to show. Giving it one takes a
-                        restart, and does not affect the serial console.
+                        <Trans>
+                            This server's display is set to{' '}
+                            <code>{displayType}</code>, so it has no screen for
+                            the display console to show. Giving it one takes a
+                            restart, and does not affect the serial console.
+                        </Trans>
                     </p>
                     <Button
                         variant={'outline'}
@@ -315,7 +333,7 @@ const DisplayOutputNotice = ({
                         loading={enabling}
                         onClick={() => mutate()}
                     >
-                        Enable display output
+                        <Trans>Enable display output</Trans>
                     </Button>
                 </>
             )}

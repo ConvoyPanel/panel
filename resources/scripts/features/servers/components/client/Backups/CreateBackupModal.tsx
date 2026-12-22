@@ -9,6 +9,8 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { AxiosError } from 'axios'
 import { type ReactElement, useState } from 'react'
@@ -43,16 +45,16 @@ import {
 // Mode decides what happens to a running server, so each label says so:
 // "Kill" stops the VM for the duration of the backup.
 const modeItems = [
-    { value: 'snapshot', label: 'Snapshot (no downtime)' },
-    { value: 'suspend', label: 'Suspend (pauses the server)' },
-    { value: 'kill', label: 'Kill (stops the server)' },
+    { value: 'snapshot', label: msg`Snapshot (no downtime)` },
+    { value: 'suspend', label: msg`Suspend (pauses the server)` },
+    { value: 'kill', label: msg`Kill (stops the server)` },
 ]
 
 const compressionItems = [
-    { value: 'zstd', label: 'ZSTD (fast, recommended)' },
-    { value: 'gzip', label: 'GZIP (slower, smaller)' },
-    { value: 'lzo', label: 'LZO (fastest, larger)' },
-    { value: 'none', label: 'None' },
+    { value: 'zstd', label: msg`ZSTD (fast, recommended)` },
+    { value: 'gzip', label: msg`GZIP (slower, smaller)` },
+    { value: 'lzo', label: msg`LZO (fastest, larger)` },
+    { value: 'none', label: msg`None` },
 ]
 
 // The backend's backup failures are curated and actionable — the throttle names
@@ -83,6 +85,7 @@ const CreateBackupModal = ({
     trigger,
     blockedReason,
 }: Props) => {
+    const { t, i18n } = useLingui()
     const [open, setOpen] = useState(false)
 
     const form = useForm<CreateBackupPayload>({
@@ -109,11 +112,11 @@ const CreateBackupModal = ({
 
             afterClose(() => form.reset(createBackupDefaults))
             setOpen(false)
-            toast.add({ title: 'Backup started', type: 'success' })
+            toast.add({ title: t`Backup started`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: errorMessage(e, 'Couldn’t create the backup.'),
+                    title: errorMessage(e, t`Couldn’t create the backup.`),
                     type: 'error',
                 })
             }
@@ -138,7 +141,8 @@ const CreateBackupModal = ({
                         }
                         onClick={event => event.preventDefault()}
                     >
-                        <IconPlus className={'size-4'} /> Create backup
+                        <IconPlus className={'size-4'} />
+                        <Trans>Create backup</Trans>
                     </Button>
                 </TooltipTrigger>
                 <TooltipContent>{blockedReason}</TooltipContent>
@@ -156,14 +160,17 @@ const CreateBackupModal = ({
                 render={
                     (trigger as ReactElement) ?? (
                         <Button>
-                            <IconPlus className={'size-4'} /> Create backup
+                            <IconPlus className={'size-4'} />
+                            <Trans>Create backup</Trans>
                         </Button>
                     )
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Create backup</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Create backup</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
@@ -181,7 +188,7 @@ const CreateBackupModal = ({
                                 stop it — the vendor opt-outs do. */}
                             <InputForm
                                 name={'name'}
-                                label={'Name'}
+                                label={t`Name`}
                                 autoComplete={'off'}
                                 data-1p-ignore
                                 data-lpignore={'true'}
@@ -192,26 +199,34 @@ const CreateBackupModal = ({
                                 the rest stays out of the way until asked for. */}
                             <Collapsible>
                                 <CollapsibleTrigger>
-                                    Advanced
+                                    <Trans>Advanced</Trans>
                                 </CollapsibleTrigger>
                                 <CollapsiblePanel>
                                     <div className={'space-y-4 pt-3'}>
                                         <SelectForm
                                             name={'mode'}
-                                            label={'Mode'}
-                                            items={modeItems}
+                                            label={t`Mode`}
+                                            items={modeItems.map(
+                                                ({ value, label }) => ({
+                                                    value,
+                                                    label: i18n._(label),
+                                                })
+                                            )}
                                         />
                                         <SelectForm
                                             name={'compressionType'}
-                                            label={'Compression'}
-                                            items={compressionItems}
+                                            label={t`Compression`}
+                                            items={compressionItems.map(
+                                                ({ value, label }) => ({
+                                                    value,
+                                                    label: i18n._(label),
+                                                })
+                                            )}
                                         />
                                         <CheckboxForm
                                             name={'isLocked'}
-                                            label={'Lock this backup'}
-                                            description={
-                                                'Automatic cleanup won’t delete it.'
-                                            }
+                                            label={t`Lock this backup`}
+                                            description={t`Automatic cleanup won’t delete it.`}
                                         />
                                     </div>
                                 </CollapsiblePanel>
@@ -221,12 +236,12 @@ const CreateBackupModal = ({
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={Boolean(blockedReason)}>
-                                Create backup
+                                <Trans>Create backup</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

@@ -1,6 +1,7 @@
 import { useNodes } from '@/features/nodes/api.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { Node } from '@/types/node.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { ReactNode, useCallback, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -84,64 +85,79 @@ export const NodeList = ({
     value,
     onPick,
     before,
-}: NodeListProps) => (
-    <Command>
-        <CommandInput placeholder={'Search nodes'} />
-        <CommandList className={'max-h-[244px]'}>
-            {!isLoading && <CommandEmpty>No nodes found</CommandEmpty>}
-            {before}
-            {nodes.map(node => (
-                <CommandItem
-                    key={node.id}
-                    value={String(node.id)}
-                    keywords={[
-                        node.displayName,
-                        node.name,
-                        node.fqdn,
-                        ...node.tags,
-                    ]}
-                    onSelect={() => onPick(node)}
-                >
-                    <NodeMark />
-                    <span className={'truncate font-medium'}>
-                        {node.displayName}
-                    </span>
-                    <NodeTags tags={node.tags} max={2} />
-                    <span className={'flex-1'} />
-                    {node.status === 'unreachable' ? (
-                        <StatusDot tone={'danger'} className={'text-hint'}>
-                            Unreachable
-                        </StatusDot>
-                    ) : !node.isAcceptingServers ? (
-                        <span
-                            className={
-                                'text-hint text-muted-foreground shrink-0'
-                            }
+}: NodeListProps) => {
+    const { t } = useLingui()
+
+    return (
+        <Command>
+            <CommandInput placeholder={t`Search nodes`} />
+            <CommandList className={'max-h-[244px]'}>
+                {!isLoading && (
+                    <CommandEmpty>
+                        <Trans>No nodes found</Trans>
+                    </CommandEmpty>
+                )}
+                {before}
+                {nodes.map(node => {
+                    const percent = allocatedPercent(node)
+
+                    return (
+                        <CommandItem
+                            key={node.id}
+                            value={String(node.id)}
+                            keywords={[
+                                node.displayName,
+                                node.name,
+                                node.fqdn,
+                                ...node.tags,
+                            ]}
+                            onSelect={() => onPick(node)}
                         >
-                            Not taking servers
-                        </span>
-                    ) : (
-                        <span
-                            className={
-                                'text-hint text-muted-foreground shrink-0 tabular-nums'
-                            }
-                        >
-                            {allocatedPercent(node)}% allocated
-                        </span>
-                    )}
-                    <IconCheck
-                        aria-hidden
-                        className={
-                            value === String(node.id)
-                                ? 'opacity-100'
-                                : 'opacity-0'
-                        }
-                    />
-                </CommandItem>
-            ))}
-        </CommandList>
-    </Command>
-)
+                            <NodeMark />
+                            <span className={'truncate font-medium'}>
+                                {node.displayName}
+                            </span>
+                            <NodeTags tags={node.tags} max={2} />
+                            <span className={'flex-1'} />
+                            {node.status === 'unreachable' ? (
+                                <StatusDot
+                                    tone={'danger'}
+                                    className={'text-hint'}
+                                >
+                                    <Trans>Unreachable</Trans>
+                                </StatusDot>
+                            ) : !node.isAcceptingServers ? (
+                                <span
+                                    className={
+                                        'text-hint text-muted-foreground shrink-0'
+                                    }
+                                >
+                                    <Trans>Not taking servers</Trans>
+                                </span>
+                            ) : (
+                                <span
+                                    className={
+                                        'text-hint text-muted-foreground shrink-0 tabular-nums'
+                                    }
+                                >
+                                    <Trans>{percent}% allocated</Trans>
+                                </span>
+                            )}
+                            <IconCheck
+                                aria-hidden
+                                className={
+                                    value === String(node.id)
+                                        ? 'opacity-100'
+                                        : 'opacity-0'
+                                }
+                            />
+                        </CommandItem>
+                    )
+                })}
+            </CommandList>
+        </Command>
+    )
+}
 
 /**
  * Point the form at another node. The storage, bridge, VLAN and extra disks
@@ -176,6 +192,7 @@ export const useChangeNode = () => {
 
 /** The node as a field, on the stepped page. */
 const NodePicker = () => {
+    const { t } = useLingui()
     const nodeId = useWatch({ name: 'nodeId' })
     const { data, isLoading } = useNodeOptions()
     const nodes = data?.items ?? []
@@ -190,7 +207,9 @@ const NodePicker = () => {
             name={'nodeId'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Node</FormLabel>
+                    <FormLabel>
+                        <Trans>Node</Trans>
+                    </FormLabel>
                     <Popover open={open} onOpenChange={setOpen}>
                         <FormControl>
                             <PopoverTrigger
@@ -220,7 +239,7 @@ const NodePicker = () => {
                                                 </span>
                                             ) : undefined
                                         }
-                                        placeholder={'Select a node'}
+                                        placeholder={t`Select a node`}
                                     />
                                 }
                             />

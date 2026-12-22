@@ -7,6 +7,7 @@ import {
     useRemoveServerDisk,
     useServerDisks,
 } from '@/features/servers/disks/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDatabaseOff, IconPlus } from '@tabler/icons-react'
 import { ColumnDef } from '@tanstack/react-table'
 import { AxiosError } from 'axios'
@@ -47,6 +48,7 @@ const formatBytes = (bytes: number) => {
 }
 
 const ServerDisksPanel = ({ serverId }: Props) => {
+    const { t } = useLingui()
     const { data: server } = useServer(serverId)
     const {
         data: disks,
@@ -62,18 +64,21 @@ const ServerDisksPanel = ({ serverId }: Props) => {
     const [moveDisk, setMoveDisk] = useState<ServerDisk | null>(null)
 
     const handleRemove = async (disk: ServerDisk) => {
+        const name = disk.interface
         const confirmed = await confirm({
-            title: 'Remove disk',
-            description: `This detaches ${disk.interface ?? 'the disk'} and permanently destroys its data on Proxmox. This cannot be undone.`,
+            title: t`Remove disk`,
+            description: name
+                ? t`This detaches ${name} and permanently destroys its data on Proxmox. This cannot be undone.`
+                : t`This detaches the disk and permanently destroys its data on Proxmox. This cannot be undone.`,
         })
         if (!confirmed) return
 
         try {
             await remove.mutateAsync(disk.id)
-            toast.add({ title: 'Disk removed', type: 'success' })
+            toast.add({ title: t`Disk removed`, type: 'success' })
         } catch (e) {
             toast.add({
-                title: errorMessage(e, "Couldn't remove the disk"),
+                title: errorMessage(e, t`Couldn't remove the disk`),
                 type: 'error',
             })
         }
@@ -87,7 +92,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                 disabled={!!disk.movingToStorageName}
                 onClick={() => setMoveDisk(disk)}
             >
-                Move
+                <Trans>Move</Trans>
             </DropdownMenuItem>
             {!disk.isPrimary && (
                 <>
@@ -95,13 +100,13 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                         disabled={!!disk.movingToStorageName}
                         onClick={() => setResizeDisk(disk)}
                     >
-                        Resize
+                        <Trans>Resize</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => void handleRemove(disk)}
                     >
-                        Remove
+                        <Trans>Remove</Trans>
                     </DropdownMenuItem>
                 </>
             )}
@@ -110,41 +115,49 @@ const ServerDisksPanel = ({ serverId }: Props) => {
 
     const columns: ColumnDef<ServerDisk>[] = [
         {
-            header: 'Interface',
+            header: () => <Trans>Interface</Trans>,
             accessorKey: 'interface',
             cell: ({ row }) => (
                 <span className='font-mono text-xs'>
                     {row.original.interface ?? (
-                        <span className='text-muted-foreground'>pending</span>
-                    )}
-                </span>
-            ),
-        },
-        {
-            header: 'Type',
-            accessorKey: 'isPrimary',
-            cell: ({ row }) => (
-                <Badge variant={row.original.isPrimary ? 'default' : 'outline'}>
-                    {row.original.isPrimary ? 'Primary' : 'Data'}
-                </Badge>
-            ),
-        },
-        {
-            header: 'Storage',
-            accessorKey: 'storageName',
-            cell: ({ row }) => (
-                <span className={'flex flex-col'}>
-                    <span>{row.original.storageName ?? '—'}</span>
-                    {row.original.movingToStorageName && (
-                        <span className={'text-hint text-muted-foreground'}>
-                            Moving to {row.original.movingToStorageName}
+                        <span className='text-muted-foreground'>
+                            <Trans>pending</Trans>
                         </span>
                     )}
                 </span>
             ),
         },
         {
-            header: 'Size',
+            header: () => <Trans>Type</Trans>,
+            accessorKey: 'isPrimary',
+            cell: ({ row }) => (
+                <Badge variant={row.original.isPrimary ? 'default' : 'outline'}>
+                    {row.original.isPrimary ? t`Primary` : t`Data`}
+                </Badge>
+            ),
+        },
+        {
+            header: () => <Trans>Storage</Trans>,
+            accessorKey: 'storageName',
+            cell: ({ row }) => {
+                const target = row.original.movingToStorageName
+
+                return (
+                    <span className={'flex flex-col'}>
+                        <span>{row.original.storageName ?? '—'}</span>
+                        {target && (
+                            <span className={'text-hint text-muted-foreground'}>
+                                <Trans>
+                                    Moving to <bdi>{target}</bdi>
+                                </Trans>
+                            </span>
+                        )}
+                    </span>
+                )
+            },
+        },
+        {
+            header: () => <Trans>Size</Trans>,
             accessorKey: 'size',
             cell: ({ row }) => formatBytes(row.original.size),
         },
@@ -158,13 +171,15 @@ const ServerDisksPanel = ({ serverId }: Props) => {
     const addButton = (
         <Button onClick={() => setAddOpen(true)} disabled={!server}>
             <IconPlus className='size-4' />
-            Add disk
+            <Trans>Add disk</Trans>
         </Button>
     )
 
     return (
         <>
-            <Heading>Disks</Heading>
+            <Heading>
+                <Trans>Disks</Trans>
+            </Heading>
 
             <DataTable
                 toolbar
@@ -181,8 +196,8 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                             <SimpleEmptyState
                                 icon={IconDatabaseOff}
                                 illustration={'storage'}
-                                title='No attached disks'
-                                description='Add a disk to expand this server’s storage.'
+                                title={t`No attached disks`}
+                                description={t`Add a disk to expand this server’s storage.`}
                                 action={addButton}
                             />
                         </CardContent>
@@ -190,23 +205,23 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                 }
                 mobileRow={row => {
                     const disk = row.original
+                    const target = disk.movingToStorageName
 
                     return (
                         <Item variant='muted' size='sm'>
                             <ItemContent className='min-w-0'>
                                 <ItemTitle className='font-mono text-xs'>
-                                    {disk.interface ?? 'Pending'}
+                                    {disk.interface ?? t`Pending`}
                                 </ItemTitle>
                                 <ItemDescription>
-                                    {disk.storageName ?? 'Unknown storage'} ·{' '}
+                                    {disk.storageName ?? t`Unknown storage`} ·{' '}
                                     {formatBytes(disk.size)}
-                                    {disk.movingToStorageName && (
+                                    {target && (
                                         <>
-                                            {' '}
-                                            · Moving to{' '}
-                                            <bdi>
-                                                {disk.movingToStorageName}
-                                            </bdi>
+                                            {' · '}
+                                            <Trans>
+                                                Moving to <bdi>{target}</bdi>
+                                            </Trans>
                                         </>
                                     )}
                                 </ItemDescription>
@@ -216,7 +231,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                                     }
                                     className='w-fit'
                                 >
-                                    {disk.isPrimary ? 'Primary' : 'Data'}
+                                    {disk.isPrimary ? t`Primary` : t`Data`}
                                 </Badge>
                             </ItemContent>
                             <ItemActions>

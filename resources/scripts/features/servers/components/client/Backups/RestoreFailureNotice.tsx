@@ -1,6 +1,7 @@
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
 import { useServerDeployment } from '@/features/servers/detail/api.ts'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
+import { Trans } from '@lingui/react/macro'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 
@@ -29,7 +30,9 @@ const RestoreFailureNotice = () => {
 
     return (
         <Alert variant={'destructive'}>
-            <AlertTitle>Restore failed</AlertTitle>
+            <AlertTitle>
+                <Trans>Restore failed</Trans>
+            </AlertTitle>
             <AlertDescription>
                 <StepFailure step={step} />
             </AlertDescription>

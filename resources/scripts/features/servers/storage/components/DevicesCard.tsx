@@ -10,6 +10,7 @@ import DeviceRow, {
     DeviceRowOverlay,
     deviceRowId,
 } from '@/features/servers/storage/components/DeviceRow.tsx'
+import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import {
     type CollisionDetection,
@@ -28,6 +29,7 @@ import {
     sortableKeyboardCoordinates,
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconDatabase } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -90,6 +92,8 @@ interface Props {
 }
 
 const DevicesCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
+    const dragAccessibility = useDragAccessibility()
     const queryClient = useQueryClient()
     const { data, isLoading, isError, refetch } = useStorage(uuid)
 
@@ -141,11 +145,11 @@ const DevicesCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: storageQueries.all(uuid),
             })
-            toast.add({ title: 'Boot order updated', type: 'success' })
+            toast.add({ title: t`Boot order updated`, type: 'success' })
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't update the boot order"),
+                title: getApiErrorMessage(e, t`Couldn't update the boot order`),
                 type: 'error',
             }),
     })
@@ -215,7 +219,9 @@ const DevicesCard = ({ uuid }: Props) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Devices</CardTitle>
+                <CardTitle>
+                    <Trans>Devices</Trans>
+                </CardTitle>
             </CardHeader>
 
             <CardContent className={'flex-1 px-0'}>
@@ -229,10 +235,8 @@ const DevicesCard = ({ uuid }: Props) => {
                     <SimpleEmptyState
                         icon={IconDatabase}
                         illustration={'storage'}
-                        title={'No devices attached'}
-                        description={
-                            'This server has no disks or drives on it yet.'
-                        }
+                        title={t`No devices attached`}
+                        description={t`This server has no disks or drives on it yet.`}
                     />
                 ) : (
                     <div className={'flex flex-col gap-3'}>
@@ -243,9 +247,11 @@ const DevicesCard = ({ uuid }: Props) => {
                             >
                                 <IconAlertTriangle className={'size-4'} />
                                 <AlertDescription>
-                                    Nothing is switched on, so this server has
-                                    nothing to boot from and will stop at its
-                                    firmware.
+                                    <Trans>
+                                        Nothing is switched on, so this server
+                                        has nothing to boot from and will stop
+                                        at its firmware.
+                                    </Trans>
                                 </AlertDescription>
                             </Alert>
                         )}
@@ -257,10 +263,12 @@ const DevicesCard = ({ uuid }: Props) => {
                             >
                                 <IconAlertTriangle className={'size-4'} />
                                 <AlertDescription>
-                                    Only the cloud-init drive is switched on. It
-                                    holds no operating system, so this server
-                                    will stop at its firmware. Switch on a disk
-                                    to boot from.
+                                    <Trans>
+                                        Only the cloud-init drive is switched
+                                        on. It holds no operating system, so
+                                        this server will stop at its firmware.
+                                        Switch on a disk to boot from.
+                                    </Trans>
                                 </AlertDescription>
                             </Alert>
                         )}
@@ -269,14 +277,18 @@ const DevicesCard = ({ uuid }: Props) => {
                             <Alert className={'mx-4 w-auto'}>
                                 <IconAlertTriangle className={'size-4'} />
                                 <AlertDescription>
-                                    The boot order changed elsewhere while you
-                                    were editing. Your unsaved order is still
-                                    below; saving replaces the newer one.
+                                    <Trans>
+                                        The boot order changed elsewhere while
+                                        you were editing. Your unsaved order is
+                                        still below; saving replaces the newer
+                                        one.
+                                    </Trans>
                                 </AlertDescription>
                             </Alert>
                         )}
 
                         <DndContext
+                            accessibility={dragAccessibility}
                             sensors={sensors}
                             collisionDetection={collisionDetection}
                             // The page may scroll if the row is dragged past
@@ -321,26 +333,28 @@ const DevicesCard = ({ uuid }: Props) => {
                                     <TableRow>
                                         <TableHead className={'w-9 pl-4'}>
                                             <span className={'sr-only'}>
-                                                Reorder
+                                                <Trans>Reorder</Trans>
                                             </span>
                                         </TableHead>
                                         <TableHead className={'w-8'}>
                                             #
                                         </TableHead>
                                         <TableHead className={'w-12'}>
-                                            Boot
+                                            <Trans>Boot</Trans>
                                         </TableHead>
                                         <TableHead className={'w-44'}>
-                                            Device
+                                            <Trans>Device</Trans>
                                         </TableHead>
-                                        <TableHead>Backing</TableHead>
+                                        <TableHead>
+                                            <Trans>Backing</Trans>
+                                        </TableHead>
                                         <TableHead
                                             className={'w-24 text-right'}
                                         >
-                                            Size
+                                            <Trans>Size</Trans>
                                         </TableHead>
                                         <TableHead className={'w-56'}>
-                                            Options
+                                            <Trans>Options</Trans>
                                         </TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -441,8 +455,8 @@ const DevicesCard = ({ uuid }: Props) => {
             <CardFooter>
                 <span>
                     {isDirty
-                        ? 'Takes effect the next time this server powers on.'
-                        : 'Boots from the switched-on devices, top first. Drag to change the order.'}
+                        ? t`Takes effect the next time this server powers on.`
+                        : t`Boots from the switched-on devices, top first. Drag to change the order.`}
                 </span>
                 <div className={'flex items-center gap-2'}>
                     <Button
@@ -451,7 +465,7 @@ const DevicesCard = ({ uuid }: Props) => {
                         disabled={!isDirty || isPending}
                         onClick={() => setDraft(null)}
                     >
-                        Reset
+                        <Trans>Reset</Trans>
                     </Button>
                     <Button
                         size={'sm'}
@@ -459,7 +473,7 @@ const DevicesCard = ({ uuid }: Props) => {
                         loading={isPending}
                         onClick={() => save()}
                     >
-                        Save changes
+                        <Trans>Save changes</Trans>
                     </Button>
                 </div>
             </CardFooter>

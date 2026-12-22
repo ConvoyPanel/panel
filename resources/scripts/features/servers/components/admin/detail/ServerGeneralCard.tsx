@@ -10,6 +10,7 @@ import { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
@@ -37,6 +38,7 @@ type GeneralInput = z.infer<typeof serverGeneralSchema>
  * locks out the current owner and everyone the server is shared with.
  */
 const ServerGeneralCard = ({ server }: { server: Server }) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     const mutateServer = useQueryMutator<Server>(
         serverQueries.detail(server.id).queryKey
@@ -72,10 +74,16 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
         const ownerChanged = data.userId !== ownerId
 
         if (ownerChanged) {
+            const name = isolate(server.name)
+            const newOwner = isolate(picked?.name ?? '')
+            const currentOwner = isolate(owner?.name ?? '')
             const ok = await confirm({
-                title: `Change the owner of ${isolate(server.name)}?`,
-                description: `${isolate(picked?.name ?? 'The new owner')} gets the server and its backups. ${isolate(owner?.name ?? 'The current owner')} and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled.`,
-                confirmText: 'Change owner',
+                title: t`Change the owner of ${name}?`,
+                description:
+                    newOwner && currentOwner
+                        ? t`${newOwner} gets the server and its backups. ${currentOwner} and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled.`
+                        : t`The new owner gets the server and its backups. The current owner and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled.`,
+                confirmText: t`Change owner`,
                 confirmButton: { variant: 'destructive' },
             })
             if (!ok) return
@@ -96,13 +104,13 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                 )
             }
             toast.add({
-                title: ownerChanged ? 'Owner changed' : 'Server updated',
+                title: ownerChanged ? t`Owner changed` : t`Server updated`,
                 type: 'success',
             })
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
-                    title: "Couldn't update the server",
+                    title: t`Couldn't update the server`,
                     type: 'error',
                 })
             }
@@ -112,7 +120,9 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>General</CardTitle>
+                <CardTitle>
+                    <Trans>General</Trans>
+                </CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
@@ -121,7 +131,7 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                     >
                         <InputForm
                             name={'name'}
-                            label={'Name'}
+                            label={t`Name`}
                             autoComplete={'off'}
                             data-1p-ignore
                             data-lpignore={'true'}
@@ -130,13 +140,13 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                         />
                         <InputForm
                             name={'hostname'}
-                            label={'Hostname'}
+                            label={t`Hostname`}
                             autoComplete={'off'}
                         />
                         <UserPicker />
                         <InputForm
                             name={'externalId'}
-                            label={'External ID'}
+                            label={t`External ID`}
                             autoComplete={'off'}
                         />
                     </CardContent>
@@ -145,7 +155,8 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                             className={'flex'}
                             disabled={!form.formState.isDirty}
                         >
-                            Save changes <IconCheck className={'size-4'} />
+                            <Trans>Save changes</Trans>
+                            <IconCheck className={'size-4'} />
                         </FormButton>
                     </CardFooter>
                 </form>

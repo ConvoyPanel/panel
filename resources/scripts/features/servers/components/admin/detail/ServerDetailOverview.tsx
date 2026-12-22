@@ -14,6 +14,9 @@ import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -40,16 +43,20 @@ type Tone = 'neutral' | 'info' | 'danger'
 
 /* Every stage but Ready is a condition worth a pill: work in progress is info,
    a failure is danger. */
-const lifecycles: Partial<Record<ServerLifecycle, [string, Tone]>> = {
-    [ServerLifecycle.DeferredOsSelection]: ['Awaiting OS selection', 'neutral'],
-    [ServerLifecycle.Installing]: ['Installing', 'info'],
-    [ServerLifecycle.InstallFailed]: ['Install failed', 'danger'],
-    [ServerLifecycle.RestoringBackup]: ['Restoring backup', 'info'],
-    [ServerLifecycle.Migrating]: ['Migrating', 'info'],
-    [ServerLifecycle.MigrationFailed]: ['Migration failed', 'danger'],
-    [ServerLifecycle.Deleting]: ['Deleting', 'info'],
-    [ServerLifecycle.DeletionFailed]: ['Deletion failed', 'danger'],
-}
+const lifecycles: Partial<Record<ServerLifecycle, [MessageDescriptor, Tone]>> =
+    {
+        [ServerLifecycle.DeferredOsSelection]: [
+            msg`Awaiting OS selection`,
+            'neutral',
+        ],
+        [ServerLifecycle.Installing]: [msg`Installing`, 'info'],
+        [ServerLifecycle.InstallFailed]: [msg`Install failed`, 'danger'],
+        [ServerLifecycle.RestoringBackup]: [msg`Restoring backup`, 'info'],
+        [ServerLifecycle.Migrating]: [msg`Migrating`, 'info'],
+        [ServerLifecycle.MigrationFailed]: [msg`Migration failed`, 'danger'],
+        [ServerLifecycle.Deleting]: [msg`Deleting`, 'info'],
+        [ServerLifecycle.DeletionFailed]: [msg`Deletion failed`, 'danger'],
+    }
 
 const linkClass =
     'text-foreground underline-offset-4 hover:underline focus-visible:shadow-focus rounded-sm outline-none'
@@ -68,7 +75,7 @@ const Owner = ({ userId }: { userId: number }) => {
                 src={user?.avatarUrl}
                 className={'size-5 text-[11px]'}
             />
-            {user?.name ?? `User ${userId}`}
+            {user?.name ?? t`User ${userId}`}
         </Link>
     )
 }
@@ -76,21 +83,23 @@ const Owner = ({ userId }: { userId: number }) => {
 /* The allocations. Node sits with Details (where it runs, who owns it) so the
    two trays side by side hold five rows each and keep their 44px rows. */
 const specifications = (server: Server): Specification[] => [
-    { label: 'CPU', value: `${server.cpu} vCPU` },
-    { label: 'Memory', value: formatBytes(server.memory) },
-    { label: 'Disk', value: formatBytes(server.disk) },
+    { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
+    { id: 'memory', label: t`Memory`, value: formatBytes(server.memory) },
+    { id: 'disk', label: t`Disk`, value: formatBytes(server.disk) },
     {
-        label: 'Bandwidth',
+        id: 'bandwidth',
+        label: t`Bandwidth`,
         value:
             server.bandwidth.limit === -1
-                ? 'Unmetered'
+                ? t`Unmetered`
                 : formatBytes(server.bandwidth.limit),
     },
     {
-        label: 'Backups',
+        id: 'backups',
+        label: t`Backups`,
         value:
             server.backup.countLimit === -1
-                ? 'Unlimited'
+                ? t`Unlimited`
                 : String(server.backup.countLimit),
     },
 ]
@@ -106,6 +115,7 @@ const specifications = (server: Server): Specification[] => [
  * stays out rather than showing an error.
  */
 const ServerDetailOverview = ({ serverId }: Props) => {
+    const { i18n } = useLingui()
     const { data: server } = useServer(serverId)
     const isReady =
         server?.lifecycle === ServerLifecycle.Ready && !server.suspendedAt
@@ -121,17 +131,24 @@ const ServerDetailOverview = ({ serverId }: Props) => {
         enabled: !!server?.uuid && isReady,
     })
 
+    const nodeId = String(server?.nodeId ?? '')
     const lifecycle = server ? lifecycles[server.lifecycle] : undefined
     const conditions = server &&
         (lifecycle || server.suspendedAt || server.flaggedAt) && (
             <>
                 {lifecycle && (
-                    <Badge variant={lifecycle[1]}>{lifecycle[0]}</Badge>
+                    <Badge variant={lifecycle[1]}>{i18n._(lifecycle[0])}</Badge>
                 )}
                 {server.suspendedAt && (
-                    <Badge variant={'warning'}>Suspended</Badge>
+                    <Badge variant={'warning'}>
+                        <Trans>Suspended</Trans>
+                    </Badge>
                 )}
-                {server.flaggedAt && <Badge variant={'danger'}>Flagged</Badge>}
+                {server.flaggedAt && (
+                    <Badge variant={'danger'}>
+                        <Trans>Flagged</Trans>
+                    </Badge>
+                )}
             </>
         )
 
@@ -178,7 +195,9 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                         server?.flagReason && (
                             <CardContent>
                                 <Alert variant={'warning'}>
-                                    <AlertTitle>Flagged</AlertTitle>
+                                    <AlertTitle>
+                                        <Trans>Flagged</Trans>
+                                    </AlertTitle>
                                     <AlertDescription>
                                         {describeServerFlag(
                                             server.flagReason,
@@ -192,58 +211,58 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 />
                 <Card>
                     <CardHeader>
-                        <CardTitle>Details</CardTitle>
+                        <CardTitle>
+                            <Trans>Details</Trans>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent variant={'rows'} as={'dl'}>
                         {server && (
                             <>
-                                <CardDetail label={'Node'}>
+                                <CardDetail label={t`Node`}>
                                     <Link
                                         to={'/admin/nodes/$nodeId'}
-                                        params={{
-                                            nodeId: String(server.nodeId),
-                                        }}
+                                        params={{ nodeId }}
                                         className={linkClass}
                                     >
                                         {server.node?.displayName ??
-                                            `Node ${server.nodeId}`}
+                                            t`Node ${nodeId}`}
                                     </Link>
                                 </CardDetail>
-                                <CardDetail label={'Owner'}>
+                                <CardDetail label={t`Owner`}>
                                     <Owner userId={server.userId} />
                                 </CardDetail>
-                                <CardDetail label={'VMID'}>
+                                <CardDetail label={t`VMID`}>
                                     <CopyValue
-                                        label={'VMID'}
+                                        label={t`VMID`}
                                         value={String(server.vmid)}
                                     />
                                 </CardDetail>
                                 <CardDetail
-                                    label={'UUID'}
+                                    label={t`UUID`}
                                     valueClassName={'truncate'}
                                 >
                                     <CopyValue
-                                        label={'UUID'}
+                                        label={t`UUID`}
                                         value={server.uuid}
                                     />
                                 </CardDetail>
                                 {server.externalId && (
                                     <CardDetail
-                                        label={'External ID'}
+                                        label={t`External ID`}
                                         valueClassName={'truncate'}
                                     >
                                         <CopyValue
-                                            label={'external ID'}
+                                            label={t`external ID`}
                                             value={server.externalId}
                                         />
                                     </CardDetail>
                                 )}
-                                <CardDetail label={'Created'}>
-                                    {format(server.createdAt, 'MMM d, yyyy')}
+                                <CardDetail label={t`Created`}>
+                                    {format(server.createdAt, 'PP')}
                                 </CardDetail>
                                 {server.description && (
                                     <CardDetail
-                                        label={'Description'}
+                                        label={t`Description`}
                                         valueClassName={'truncate font-normal'}
                                     >
                                         {server.description}

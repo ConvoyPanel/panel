@@ -4,6 +4,8 @@ import {
     serverLimitFields,
 } from '@/features/servers/admin/api.ts'
 import { limitToBytes } from '@/features/servers/components/admin/Create/form.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { z } from 'zod'
 
 import {
@@ -33,10 +35,10 @@ export const importFormDefaults: ImportFormInput = {
 }
 
 export const importSteps = [
-    { id: 'guest', label: 'Guest', fields: [] },
+    { id: 'guest', label: msg`Guest`, fields: [] },
     {
         id: 'details',
-        label: 'Details',
+        label: msg`Details`,
         fields: [
             'userId',
             'name',
@@ -47,11 +49,11 @@ export const importSteps = [
             'backupSize',
         ],
     },
-    { id: 'network', label: 'Network', fields: [] },
-    { id: 'review', label: 'Review', fields: [] },
+    { id: 'network', label: msg`Network`, fields: [] },
+    { id: 'review', label: msg`Review`, fields: [] },
 ] as const satisfies {
     id: string
-    label: string
+    label: MessageDescriptor
     fields: (keyof ImportFormInput)[]
 }[]
 

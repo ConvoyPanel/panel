@@ -1,5 +1,7 @@
 import FirewallController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/FirewallController'
 import FirewallPolicyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/FirewallPolicyController'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, select, t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -199,7 +201,7 @@ export const ruleFormSchema = z
         {
             // A custom rule matching nothing in particular is almost always a
             // mistake, and Proxmox accepts it silently.
-            message: 'Set a protocol or a port, or choose a service above',
+            error: () => t`Set a protocol or a port, or choose a service above`,
             path: ['destinationPort'],
         }
     )
@@ -427,9 +429,9 @@ export const updateOptions = async (
  * every write.
  */
 
-export const directionLabels: Record<RuleDirection, string> = {
-    in: 'Inbound',
-    out: 'Outbound',
+export const directionLabels: Record<RuleDirection, MessageDescriptor> = {
+    in: msg`Inbound`,
+    out: msg`Outbound`,
 }
 
 export const rulesInChain = (
@@ -486,24 +488,23 @@ export const appendPosition = (
 
 // ─── display helpers ────────────────────────────────────────────────────────
 
-const plural = (count: number, noun: string): string =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`
-
-export const policyAdjectives: Record<FirewallPolicy, string> = {
-    ACCEPT: 'Accepted',
-    DROP: 'Dropped',
-    REJECT: 'Rejected',
+export const policyAdjectives: Record<FirewallPolicy, MessageDescriptor> = {
+    ACCEPT: msg`Accepted`,
+    DROP: msg`Dropped`,
+    REJECT: msg`Rejected`,
 }
 
 /** The count line beside a chain's name: `4 rules · 1 off`. */
 export const describeChain = (rules: FirewallRule[]): string => {
-    if (rules.length === 0) return 'No rules'
+    const count = rules.length
+
+    if (count === 0) return t`No rules`
 
     const off = rules.filter(rule => !rule.isEnabled).length
 
     return off === 0
-        ? plural(rules.length, 'rule')
-        : `${plural(rules.length, 'rule')} · ${off} off`
+        ? plural(count, { one: '# rule', other: '# rules' })
+        : t`${plural(count, { one: '# rule', other: '# rules' })} · ${plural(off, { one: '# off', other: '# off' })}`
 }
 
 /**
@@ -513,10 +514,17 @@ export const describeChain = (rules: FirewallRule[]): string => {
 export const describePolicyRow = (
     direction: RuleDirection,
     hasRules: boolean
-): string =>
-    hasRules
-        ? `Unmatched ${directionLabels[direction].toLowerCase()} traffic is`
-        : `All ${directionLabels[direction].toLowerCase()} traffic is`
+): string => {
+    if (direction === 'in') {
+        return hasRules
+            ? t`Unmatched inbound traffic is`
+            : t`All inbound traffic is`
+    }
+
+    return hasRules
+        ? t`Unmatched outbound traffic is`
+        : t`All outbound traffic is`
+}
 
 /**
  * The aliases and IP sets worth offering in a rule.
@@ -535,20 +543,25 @@ export const datacenterRefs = (
 
 const trimmed = (value: string): string => value.trim()
 
-/** What a half-filled form currently matches, for {@see describeRuleIntent}. */
-const describeFormTraffic = (values: RuleFormValues): string => {
+/**
+ * What a half-filled form currently matches, for {@see describeRuleIntent}: a
+ * service or protocol, a port on its own, or neither for all traffic.
+ */
+const formTraffic = (
+    values: RuleFormValues
+): { match: string | null; port: string | null } => {
     if (values.macro !== CUSTOM_MACRO && trimmed(values.macro) !== '') {
-        return trimmed(values.macro)
+        return { match: trimmed(values.macro), port: null }
     }
 
     const protocol = trimmed(values.protocol).toLowerCase()
     const port = trimmed(values.destinationPort)
 
-    if (protocol && port) return `${protocol}/${port}`
-    if (protocol) return protocol
-    if (port) return `port ${port}`
+    if (protocol) {
+        return { match: port ? `${protocol}/${port}` : protocol, port: null }
+    }
 
-    return 'all traffic'
+    return { match: null, port: port || null }
 }
 
 /**
@@ -559,20 +572,94 @@ const describeFormTraffic = (values: RuleFormValues): string => {
  * is about to be written is the one thing the form could never do.
  */
 export const describeRuleIntent = (values: RuleFormValues): string => {
-    const verbs: Record<RuleAction, string> = {
-        ACCEPT: 'Accepts',
-        DROP: 'Drops',
-        REJECT: 'Rejects',
-    }
-
+    const { action } = values
+    const { match, port } = formTraffic(values)
     const isInbound = values.direction === 'in'
     const peer = trimmed(
         isInbound ? values.sourceAddress : values.destinationAddress
     )
 
-    return `${verbs[values.action]} ${describeFormTraffic(values)} ${
-        isInbound ? 'from' : 'to'
-    } ${peer === '' ? 'anywhere' : peer}.`
+    if (isInbound && peer === '') {
+        if (port)
+            return select(action, {
+                ACCEPT: `Accepts port ${port} from anywhere.`,
+                DROP: `Drops port ${port} from anywhere.`,
+                other: `Rejects port ${port} from anywhere.`,
+            })
+
+        return match
+            ? select(action, {
+                  ACCEPT: `Accepts ${match} from anywhere.`,
+                  DROP: `Drops ${match} from anywhere.`,
+                  other: `Rejects ${match} from anywhere.`,
+              })
+            : select(action, {
+                  ACCEPT: `Accepts all traffic from anywhere.`,
+                  DROP: `Drops all traffic from anywhere.`,
+                  other: `Rejects all traffic from anywhere.`,
+              })
+    }
+
+    if (isInbound) {
+        if (port)
+            return select(action, {
+                ACCEPT: `Accepts port ${port} from ${peer}.`,
+                DROP: `Drops port ${port} from ${peer}.`,
+                other: `Rejects port ${port} from ${peer}.`,
+            })
+
+        return match
+            ? select(action, {
+                  ACCEPT: `Accepts ${match} from ${peer}.`,
+                  DROP: `Drops ${match} from ${peer}.`,
+                  other: `Rejects ${match} from ${peer}.`,
+              })
+            : select(action, {
+                  ACCEPT: `Accepts all traffic from ${peer}.`,
+                  DROP: `Drops all traffic from ${peer}.`,
+                  other: `Rejects all traffic from ${peer}.`,
+              })
+    }
+
+    if (peer === '') {
+        if (port)
+            return select(action, {
+                ACCEPT: `Accepts port ${port} to anywhere.`,
+                DROP: `Drops port ${port} to anywhere.`,
+                other: `Rejects port ${port} to anywhere.`,
+            })
+
+        return match
+            ? select(action, {
+                  ACCEPT: `Accepts ${match} to anywhere.`,
+                  DROP: `Drops ${match} to anywhere.`,
+                  other: `Rejects ${match} to anywhere.`,
+              })
+            : select(action, {
+                  ACCEPT: `Accepts all traffic to anywhere.`,
+                  DROP: `Drops all traffic to anywhere.`,
+                  other: `Rejects all traffic to anywhere.`,
+              })
+    }
+
+    if (port)
+        return select(action, {
+            ACCEPT: `Accepts port ${port} to ${peer}.`,
+            DROP: `Drops port ${port} to ${peer}.`,
+            other: `Rejects port ${port} to ${peer}.`,
+        })
+
+    return match
+        ? select(action, {
+              ACCEPT: `Accepts ${match} to ${peer}.`,
+              DROP: `Drops ${match} to ${peer}.`,
+              other: `Rejects ${match} to ${peer}.`,
+          })
+        : select(action, {
+              ACCEPT: `Accepts all traffic to ${peer}.`,
+              DROP: `Drops all traffic to ${peer}.`,
+              other: `Rejects all traffic to ${peer}.`,
+          })
 }
 
 /**
@@ -583,11 +670,11 @@ export const describeRuleTraffic = (rule: FirewallRule): string | null => {
     if (rule.macro) return rule.macro
 
     const protocol = rule.protocol?.toLowerCase()
+    const port = rule.destinationPort
 
-    if (protocol && rule.destinationPort)
-        return `${protocol}/${rule.destinationPort}`
+    if (protocol && port) return `${protocol}/${port}`
     if (protocol) return protocol
-    if (rule.destinationPort) return `port ${rule.destinationPort}`
+    if (port) return t`port ${port}`
 
     return null
 }

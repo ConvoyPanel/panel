@@ -22,7 +22,9 @@ import {
 } from '@/features/servers/firewall/api.ts'
 import ChainSection from '@/features/servers/firewall/components/ChainSection.tsx'
 import useUpdateFirewallOptions from '@/features/servers/firewall/use-update-options.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -47,6 +49,7 @@ interface Props {
  * goes to the two chain headings, which do carry information.
  */
 const FirewallLedger = ({ uuid }: Props) => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
     const { data: serverRules, isLoading } = useFirewallRules(uuid)
@@ -77,7 +80,7 @@ const FirewallLedger = ({ uuid }: Props) => {
                 toast.add({
                     title: getApiErrorMessage(
                         error,
-                        "Couldn't change the policy."
+                        t`Couldn't change the policy.`
                     ),
                     type: 'error',
                 }),
@@ -126,7 +129,7 @@ const FirewallLedger = ({ uuid }: Props) => {
             setOptimisticRules(null)
 
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't reorder the rules"),
+                title: getApiErrorMessage(e, t`Couldn't reorder the rules`),
                 type: 'error',
             })
         },
@@ -196,7 +199,7 @@ const FirewallLedger = ({ uuid }: Props) => {
             }
 
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't update the rule"),
+                title: getApiErrorMessage(e, t`Couldn't update the rule`),
                 type: 'error',
             })
         },
@@ -207,11 +210,11 @@ const FirewallLedger = ({ uuid }: Props) => {
         mutationFn: (rule: FirewallRule) =>
             deleteRule(uuid, rule.position!, rule.digest),
         onSuccess: () => {
-            toast.add({ title: 'Rule deleted', type: 'success' })
+            toast.add({ title: t`Rule deleted`, type: 'success' })
         },
         onError: e =>
             toast.add({
-                title: getApiErrorMessage(e, "Couldn't delete the rule"),
+                title: getApiErrorMessage(e, t`Couldn't delete the rule`),
                 type: 'error',
             }),
         onSettled: refreshConfig,
@@ -233,10 +236,9 @@ const FirewallLedger = ({ uuid }: Props) => {
 
         if (direction === 'in' && willBlockSsh(policy, rules ?? [])) {
             const confirmed = await confirm({
-                title: 'This will cut off SSH',
-                description:
-                    'No enabled rule allows inbound traffic on port 22, so once the default policy changes you will not be able to reach this server over SSH. The console will still work.',
-                confirmText: 'Apply anyway',
+                title: t`This will cut off SSH`,
+                description: t`No enabled rule allows inbound traffic on port 22, so once the default policy changes you will not be able to reach this server over SSH. The console will still work.`,
+                confirmText: t`Apply anyway`,
                 confirmButton: { variant: 'destructive' },
             })
 
@@ -253,12 +255,13 @@ const FirewallLedger = ({ uuid }: Props) => {
     }
 
     const onDelete = async (rule: FirewallRule) => {
+        const comment = rule.comment && isolate(rule.comment)
         const confirmed = await confirm({
-            title: 'Delete rule',
-            description: rule.comment
-                ? `"${rule.comment}" will stop being enforced immediately.`
-                : 'This rule will stop being enforced immediately.',
-            confirmText: 'Delete',
+            title: t`Delete rule`,
+            description: comment
+                ? t`"${comment}" will stop being enforced immediately.`
+                : t`This rule will stop being enforced immediately.`,
+            confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
         })
 
@@ -314,10 +317,15 @@ const FirewallLedger = ({ uuid }: Props) => {
         <>
             {options?.isEnforced === false && (
                 <Alert variant={'warning'}>
-                    <AlertTitle>Firewall not enforced</AlertTitle>
+                    <AlertTitle>
+                        <Trans>Firewall not enforced</Trans>
+                    </AlertTitle>
                     <AlertDescription>
-                        These rules and policies don't apply until your provider
-                        turns on the firewall for this server's node.
+                        <Trans>
+                            These rules and policies don't apply until your
+                            provider turns on the firewall for this server's
+                            node.
+                        </Trans>
                     </AlertDescription>
                 </Alert>
             )}

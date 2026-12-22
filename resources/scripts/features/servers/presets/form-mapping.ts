@@ -1,5 +1,6 @@
 import type { PresetEditorValues } from '@/features/servers/presets/api.ts'
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
+import { plural, t } from '@lingui/core/macro'
 import type { UseFormSetValue } from 'react-hook-form'
 
 /**
@@ -219,25 +220,37 @@ export const describePresetSettings = (
     const parts: string[] = []
 
     if (settings.cpu != null) parts.push(`${settings.cpu} vCPU`)
-    if (settings.memory != null)
-        parts.push(`${Math.round((settings.memory / 1024) * 10) / 10} GiB RAM`)
-    if (settings.disk != null)
-        parts.push(`${Math.round((settings.disk / 1024) * 10) / 10} GiB disk`)
-    if (settings.disks?.length)
-        parts.push(
-            `${settings.disks.length} extra ${settings.disks.length === 1 ? 'disk' : 'disks'}`
-        )
+    if (settings.memory != null) {
+        const memory = Math.round((settings.memory / 1024) * 10) / 10
 
-    return parts.length > 0 ? parts.join(' · ') : 'No resource limits saved'
+        parts.push(t`${memory} GiB RAM`)
+    }
+    if (settings.disk != null) {
+        const disk = Math.round((settings.disk / 1024) * 10) / 10
+
+        parts.push(t`${disk} GiB disk`)
+    }
+    if (settings.disks?.length) {
+        const extra = settings.disks.length
+
+        parts.push(
+            plural(extra, { one: '# extra disk', other: '# extra disks' })
+        )
+    }
+
+    return parts.length > 0 ? parts.join(' · ') : t`No resource limits saved`
 }
 
 /** Where a preset puts a server, for the presets table. */
 export const describePresetPlacement = (settings: ServerPresetSettings) => {
-    if (settings.nodeId != null) return 'One node'
-    if (settings.nodeTags?.length)
-        return `Tagged ${settings.nodeTags.join(', ')}`
+    if (settings.nodeId != null) return t`One node`
+    if (settings.nodeTags?.length) {
+        const tags = settings.nodeTags.join(', ')
 
-    return 'Any node'
+        return t`Tagged ${tags}`
+    }
+
+    return t`Any node`
 }
 
 /** The preset editor's answers, read from a saved preset. */

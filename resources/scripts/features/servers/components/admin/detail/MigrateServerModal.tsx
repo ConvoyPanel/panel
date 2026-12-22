@@ -11,6 +11,9 @@ import {
 } from '@/features/servers/admin/migration.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconArrowRight,
     IconExclamationCircle,
@@ -54,14 +57,26 @@ interface Props {
 /** The verdict as a chip: the same three words every row uses. */
 const VerdictBadge = ({ candidate }: { candidate: MigrationCandidate }) => {
     if (candidate.disposition === 'preserve') {
-        return <Badge variant={'secondary'}>Keeps its addresses</Badge>
+        return (
+            <Badge variant={'secondary'}>
+                <Trans>Keeps its addresses</Trans>
+            </Badge>
+        )
     }
 
     if (candidate.disposition === 'reallocate') {
-        return <Badge variant={'outline'}>Gets new addresses</Badge>
+        return (
+            <Badge variant={'outline'}>
+                <Trans>Gets new addresses</Trans>
+            </Badge>
+        )
     }
 
-    return <Badge variant={'outline'}>Unavailable</Badge>
+    return (
+        <Badge variant={'outline'}>
+            <Trans>Unavailable</Trans>
+        </Badge>
+    )
 }
 
 const AddressList = ({ addresses }: { addresses: MigrationAddress[] }) => (
@@ -91,21 +106,22 @@ const cost = (candidate: MigrationCandidate): string => {
             candidate.estimatedTransferBytes ?? 0,
             { units: 'iec', precision: 0 }
         )
+        const size = `${value} ${unit}`
 
         return candidate.estimatedTransferBytes
-            ? `Stopped and copied across, up to ${value} ${unit}`
-            : 'Stopped and copied across'
+            ? t`Stopped and copied across, up to ${size}`
+            : t`Stopped and copied across`
     }
 
     return candidate.canMigrateOnline
-        ? 'Moves without stopping'
-        : 'Stops and restarts'
+        ? t`Moves without stopping`
+        : t`Stops and restarts`
 }
 
 /** Named only on a node listed once per transport, where the rows need telling apart. */
-const transportLabels: Record<MigrationTransport, string> = {
-    cluster: 'Proxmox migration',
-    anchor: 'Anchor copy',
+const transportLabels: Record<MigrationTransport, MessageDescriptor> = {
+    cluster: msg`Proxmox migration`,
+    anchor: msg`Anchor copy`,
 }
 
 const NodeChoice = ({
@@ -115,10 +131,11 @@ const NodeChoice = ({
     candidate: MigrationCandidate
     showTransport: boolean
 }) => {
+    const { i18n } = useLingui()
     const id = useId()
     const blocked = candidate.disposition === 'blocked'
     const transport = showTransport
-        ? transportLabels[candidate.transport]
+        ? i18n._(transportLabels[candidate.transport])
         : null
 
     return (
@@ -204,6 +221,10 @@ const MigrateServerModal = ({ server }: Props) => {
     // covers is gone the moment the destination changes.
     useEffect(() => setAcknowledged(false), [picked])
 
+    const serverName = server.name
+    const nodeName = candidate?.nodeName
+    const devices = plan?.localResources.join(', ')
+
     const short = reallocates && preview?.isShortOnAddresses === true
     const ready =
         candidate !== undefined &&
@@ -224,16 +245,16 @@ const MigrateServerModal = ({ server }: Props) => {
                 queryKey: migrationQueries.all(),
             })
 
-            toast.add({ title: 'Migration started', type: 'success' })
+            toast.add({ title: t`Migration started`, type: 'success' })
             setOpen(false)
             setPicked(null)
         } catch (e) {
             toast.add({
-                title: 'Could not start the migration',
+                title: t`Could not start the migration`,
                 description:
                     e instanceof Error
                         ? e.message
-                        : 'Proxmox refused the move.',
+                        : t`Proxmox refused the move.`,
                 type: 'error',
             })
             throw e
@@ -252,14 +273,16 @@ const MigrateServerModal = ({ server }: Props) => {
                 render={
                     <Button variant={'outline'} disabled={busy}>
                         <IconArrowRight className={'size-4'} />
-                        Migrate
+                        <Trans>Migrate</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Migrate <bdi>{server.name}</bdi>
+                        <Trans>
+                            Migrate <bdi>{serverName}</bdi>
+                        </Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody className={'space-y-4'}>
@@ -274,8 +297,11 @@ const MigrateServerModal = ({ server }: Props) => {
                         <Alert variant={'destructive'}>
                             <IconExclamationCircle className={'size-4'} />
                             <AlertDescription>
-                                Proxmox could not be asked where this server can
-                                go. Check the node is reachable and try again.
+                                <Trans>
+                                    Proxmox could not be asked where this server
+                                    can go. Check the node is reachable and try
+                                    again.
+                                </Trans>
                             </AlertDescription>
                         </Alert>
                     )}
@@ -285,7 +311,7 @@ const MigrateServerModal = ({ server }: Props) => {
                             className={'py-6'}
                             icon={IconServer2}
                             illustration={'migrate'}
-                            title={'Nowhere to migrate to'}
+                            title={t`Nowhere to migrate to`}
                             description={plan.emptyReason}
                         />
                     )}
@@ -294,9 +320,10 @@ const MigrateServerModal = ({ server }: Props) => {
                         <Alert variant={'destructive'}>
                             <IconExclamationCircle className={'size-4'} />
                             <AlertDescription>
-                                Proxmox will not move this guest while{' '}
-                                {plan.localResources.join(', ')} is passed
-                                through to it.
+                                <Trans>
+                                    Proxmox will not move this guest while{' '}
+                                    {devices} is passed through to it.
+                                </Trans>
                             </AlertDescription>
                         </Alert>
                     )}
@@ -329,8 +356,10 @@ const MigrateServerModal = ({ server }: Props) => {
                         >
                             {short ? (
                                 <p className={'text-destructive'}>
-                                    {candidate?.nodeName} no longer has enough
-                                    free addresses to replace this server's.
+                                    <Trans>
+                                        {nodeName} no longer has enough free
+                                        addresses to replace this server's.
+                                    </Trans>
                                 </p>
                             ) : (
                                 <>
@@ -340,7 +369,7 @@ const MigrateServerModal = ({ server }: Props) => {
                                                 'text-muted-foreground text-xs'
                                             }
                                         >
-                                            Releases
+                                            <Trans>Releases</Trans>
                                         </dt>
                                         <dd>
                                             <AddressList
@@ -352,7 +381,7 @@ const MigrateServerModal = ({ server }: Props) => {
                                                 'text-muted-foreground text-xs'
                                             }
                                         >
-                                            Gets
+                                            <Trans>Gets</Trans>
                                         </dt>
                                         <dd>
                                             <AddressList
@@ -370,13 +399,19 @@ const MigrateServerModal = ({ server }: Props) => {
                                         />
                                         <FieldContent>
                                             <FieldLabel htmlFor={acknowledgeId}>
-                                                The guest's IP address changes
+                                                <Trans>
+                                                    The guest's IP address
+                                                    changes
+                                                </Trans>
                                             </FieldLabel>
                                             <FieldDescription>
-                                                It is stopped, moved, and
-                                                started again on the new
-                                                address. Anything pointing at
-                                                the old one stops working.
+                                                <Trans>
+                                                    It is stopped, moved, and
+                                                    started again on the new
+                                                    address. Anything pointing
+                                                    at the old one stops
+                                                    working.
+                                                </Trans>
                                             </FieldDescription>
                                         </FieldContent>
                                     </Field>
@@ -389,7 +424,7 @@ const MigrateServerModal = ({ server }: Props) => {
                     <ResponsiveDialogClose
                         render={
                             <Button variant={'ghost'} type={'button'}>
-                                Cancel
+                                <Trans>Cancel</Trans>
                             </Button>
                         }
                     />
@@ -398,7 +433,7 @@ const MigrateServerModal = ({ server }: Props) => {
                         loading={state.loading}
                         onClick={() => submit()}
                     >
-                        Migrate
+                        <Trans>Migrate</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>
