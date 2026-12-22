@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/providers/theme-provider.tsx'
 import '@fontsource/geist-sans/400.css'
 import '@fontsource/geist-sans/500.css'
 import '@fontsource/geist-sans/600.css'
-import { i18n } from '@lingui/core'
+import { type MessageDescriptor, i18n } from '@lingui/core'
 import { I18nProvider } from '@lingui/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
@@ -47,7 +47,7 @@ declare module '@tanstack/react-router' {
     }
 
     interface StaticDataRouteOption {
-        title?: string
+        title?: MessageDescriptor
     }
 }
 

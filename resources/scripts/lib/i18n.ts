@@ -1,6 +1,7 @@
 import { type Messages, i18n } from '@lingui/core'
 import { type Locale as DateLocale, setDefaultOptions } from 'date-fns'
 import { z } from 'zod'
+import englishZod from 'zod/v4/locales/en.js'
 
 import { messages as sourceMessages } from '../../locales/en/messages.po'
 
@@ -43,7 +44,9 @@ export const activateLocale = async (requested: string): Promise<string> => {
     ])
 
     if (dateLocale) setDefaultOptions({ locale: dateLocale })
-    if (zodLocale) z.config(zodLocale())
+    // Zod sets its English messages on import, but a production build drops that call and every
+    // error without its own message reads "Invalid input".
+    z.config((zodLocale ?? englishZod)())
 
     i18n.loadAndActivate({ locale, messages })
 

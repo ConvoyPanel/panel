@@ -1,4 +1,5 @@
 import ProfileCard from '@/features/account/components/ProfileCard.tsx'
+import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Heading } from '@/components/ui/Typography'
@@ -7,7 +8,9 @@ import { Heading } from '@/components/ui/Typography'
 // control stay near each other on a wide screen.
 const Profile = () => (
     <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-        <Heading>Profile</Heading>
+        <Heading>
+            <Trans>Profile</Trans>
+        </Heading>
         <ProfileCard />
     </div>
 )

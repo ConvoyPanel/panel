@@ -2,6 +2,7 @@ import {
     passwordResetsEnabled,
     resetLinkQuery,
 } from '@/features/auth/password-reset.ts'
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 
@@ -27,6 +28,6 @@ export const Route = createFileRoute(
             .ensureQueryData(resetLinkQuery(params.token, deps.email))
             .catch(() => null),
     staticData: {
-        title: 'Reset password',
+        title: msg`Reset password`,
     },
 })

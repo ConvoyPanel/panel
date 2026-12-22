@@ -2,6 +2,7 @@ import {
     getPasskeyAuthenticationOptions,
     verifyPasskeyAuthentication,
 } from '@/features/auth/api.ts'
+import { useLingui } from '@lingui/react/macro'
 import {
     WebAuthnAbortService,
     browserSupportsWebAuthnAutofill,
@@ -50,6 +51,7 @@ const redirectPath = (redirectTo?: string) =>
  * plugged in, a credential the autofill list didn't surface).
  */
 export const usePasskeyLogin = (redirectTo?: string) => {
+    const { t } = useLingui()
     const navigate = useNavigate()
 
     const { mutate: signIn, isPending } = useMutation({
@@ -67,7 +69,7 @@ export const usePasskeyLogin = (redirectTo?: string) => {
         onError: e => {
             if (isPasskeyDismissal(e)) return
 
-            toast.add({ title: 'That passkey did not work', type: 'error' })
+            toast.add({ title: t`That passkey did not work`, type: 'error' })
         },
     })
 

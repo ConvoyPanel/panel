@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ComponentProps } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -12,23 +13,30 @@ interface Props extends ComponentProps<'div'> {
 
 const CollectionErrorState = ({
     onRetry,
-    title = 'Couldn’t load this content',
-    description = 'Try again. If the problem continues, check your connection.',
+    title,
+    description,
     ...props
-}: Props) => (
-    <SimpleEmptyState
-        {...props}
-        illustration={'alert'}
-        title={title}
-        description={description}
-        action={
-            onRetry ? (
-                <Button variant={'outline'} onClick={() => onRetry()}>
-                    Try again
-                </Button>
-            ) : undefined
-        }
-    />
-)
+}: Props) => {
+    const { t } = useLingui()
+
+    return (
+        <SimpleEmptyState
+            {...props}
+            illustration={'alert'}
+            title={title ?? t`Couldn’t load this content`}
+            description={
+                description ??
+                t`Try again. If the problem continues, check your connection.`
+            }
+            action={
+                onRetry ? (
+                    <Button variant={'outline'} onClick={() => onRetry()}>
+                        <Trans>Try again</Trans>
+                    </Button>
+                ) : undefined
+            }
+        />
+    )
+}
 
 export default CollectionErrorState

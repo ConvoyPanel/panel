@@ -1,4 +1,5 @@
 import { DataTableFilterField } from '@/types/data-table.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import { Column, Table } from '@tanstack/react-table'
 import { ReactNode } from 'react'
@@ -54,7 +55,7 @@ const SegmentedFilter = <TData,>({
                 className='max-w-none'
             >
                 <SegmentedControlItem value={ALL} count={field.count}>
-                    All
+                    <Trans>All</Trans>
                 </SegmentedControlItem>
                 {(field.options ?? []).map(option => (
                     <SegmentedControlItem
@@ -131,7 +132,7 @@ const DataTableToolbar = <TData,>({
                 })}
                 {isFiltered && (
                     <Button variant='ghost' onClick={reset}>
-                        Reset
+                        <Trans>Reset</Trans>
                         <IconX className={'size-4'} />
                     </Button>
                 )}

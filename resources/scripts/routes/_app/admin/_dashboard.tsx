@@ -1,5 +1,7 @@
 import { useUser } from '@/features/auth/api.ts'
 import useTitle from '@/hooks/use-title.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import {
     IconAdjustmentsHorizontal,
     IconArrowsRightLeft,
@@ -44,7 +46,7 @@ interface GatedItem extends NavRoute {
 }
 
 interface GatedGroup {
-    label?: string
+    label?: MessageDescriptor
     items: GatedItem[]
 }
 
@@ -53,7 +55,7 @@ const sections: GatedGroup[] = [
         items: [
             {
                 icon: IconLayoutGrid,
-                label: 'Dashboard',
+                label: msg`Dashboard`,
                 path: '/admin',
                 activeOptions: { exact: true },
                 permission: 'overview.read',
@@ -61,99 +63,99 @@ const sections: GatedGroup[] = [
         ],
     },
     {
-        label: 'Infrastructure',
+        label: msg`Infrastructure`,
         items: [
             {
                 icon: IconBox,
-                label: 'Nodes',
+                label: msg`Nodes`,
                 path: '/admin/nodes',
                 permission: 'nodes.read',
             },
             {
                 icon: IconArrowsRightLeft,
-                label: 'Relays',
+                label: msg`Relays`,
                 path: '/admin/relays',
                 permission: 'anchors.read',
             },
             {
                 icon: IconServer,
-                label: 'Servers',
+                label: msg`Servers`,
                 path: '/admin/servers',
                 permission: 'servers.read',
             },
         ],
     },
     {
-        label: 'Provisioning',
+        label: msg`Provisioning`,
         items: [
             {
                 icon: IconWorld,
-                label: 'IPAM',
+                label: msg`IPAM`,
                 path: '/admin/ipam',
                 permission: 'address-block-groups.read',
             },
             {
                 icon: IconDatabase,
-                label: 'Storage',
+                label: msg`Storage`,
                 path: '/admin/storage',
                 permission: 'nodes.read',
             },
             {
                 icon: IconDisc,
-                label: 'Images',
+                label: msg`Images`,
                 path: '/admin/images',
                 permission: 'image-groups.read',
             },
             {
                 icon: IconTerminal2,
-                label: 'Provisioners',
+                label: msg`Provisioners`,
                 path: '/admin/provisioners',
                 permission: 'image-groups.read',
             },
             {
                 icon: IconCirclePlus,
-                label: 'ISOs',
+                label: msg`ISOs`,
                 path: '/admin/isos',
                 permission: 'isos.read',
             },
             {
                 icon: IconCopy,
-                label: 'Server presets',
+                label: msg`Server presets`,
                 path: '/admin/server-presets',
                 permission: 'servers.read',
             },
             {
                 icon: IconShieldCheck,
-                label: 'Policies',
+                label: msg`Policies`,
                 path: '/admin/policies',
                 permission: 'servers.read',
             },
         ],
     },
     {
-        label: 'Administration',
+        label: msg`Administration`,
         items: [
             {
                 icon: IconUsers,
-                label: 'Users',
+                label: msg`Users`,
                 path: '/admin/users',
                 permission: 'users.read',
             },
             {
                 icon: IconShield,
-                label: 'Roles',
+                label: msg`Roles`,
                 path: '/admin/roles',
                 permission: 'users.read',
             },
             {
                 icon: IconKey,
-                label: 'API tokens',
+                label: msg`API tokens`,
                 path: '/admin/tokens',
                 permission: 'tokens.manage',
             },
             {
                 icon: IconBolt,
-                label: 'Webhooks',
+                label: msg`Webhooks`,
                 path: '/admin/webhooks',
                 // Webhooks are panel configuration: the API gates them on the
                 // `settings` resource, reads on `.read` and changes on `.manage`.
@@ -161,13 +163,13 @@ const sections: GatedGroup[] = [
             },
             {
                 icon: IconList,
-                label: 'Audit log',
+                label: msg`Audit log`,
                 path: '/admin/audit-log',
                 permission: 'audit-logs.read',
             },
             {
                 icon: IconAdjustmentsHorizontal,
-                label: 'Settings',
+                label: msg`Settings`,
                 path: '/admin/settings',
                 permission: 'settings.read',
             },
@@ -218,6 +220,6 @@ const AdminDashboardLayout = () => {
 export const Route = createFileRoute('/_app/admin/_dashboard')({
     component: AdminDashboardLayout,
     staticData: {
-        title: 'Dashboard',
+        title: msg`Dashboard`,
     },
 })

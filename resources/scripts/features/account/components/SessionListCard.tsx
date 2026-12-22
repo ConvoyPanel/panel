@@ -6,6 +6,8 @@ import {
     useSessions,
 } from '@/features/account/sessions/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { plural, t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDeviceLaptop } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
@@ -55,10 +57,14 @@ const DeviceGlyph = () => (
 )
 
 /** "Active 5 minutes ago". */
-const lastActive = (session: Session) =>
-    `Active ${formatDistanceToNow(session.lastActiveAt, { addSuffix: true })}`
+const lastActive = (session: Session) => {
+    const when = formatDistanceToNow(session.lastActiveAt, { addSuffix: true })
+
+    return t`Active ${when}`
+}
 
 const SessionListCard = () => {
+    const { i18n } = useLingui()
     const mutate = useQueryMutator<Session[]>(sessionQueries.all())
 
     const { data: sessions, isLoading, isError, refetch } = useSessions()
@@ -79,25 +85,26 @@ const SessionListCard = () => {
         mutationFn: (session: Session) => revokeSession(session.id),
         onSuccess: (_, session) => {
             mutate(list => list?.filter(s => s.id !== session.id))
-            toast.add({ title: 'Session revoked', type: 'success' })
+            toast.add({ title: t`Session revoked`, type: 'success' })
         },
         onError: () =>
-            toast.add({ title: "Couldn't revoke the session", type: 'error' }),
+            toast.add({ title: t`Couldn't revoke the session`, type: 'error' }),
     })
 
     const { mutateAsync: revokeOthers } = useMutation({
         mutationFn: revokeOtherSessions,
         onSuccess: () => {
             mutate(list => list?.filter(s => s.isCurrent))
-            toast.add({ title: 'Other sessions revoked', type: 'success' })
+            toast.add({ title: t`Other sessions revoked`, type: 'success' })
         },
         onError: () =>
             toast.add({
-                title: "Couldn't revoke the other sessions",
+                title: t`Couldn't revoke the other sessions`,
                 type: 'error',
             }),
     })
 
+    const total = i18n.number(sessions?.length ?? 0)
     const others = sessions?.filter(session => !session.isCurrent).length ?? 0
 
     // No column labels: a device, an address and "Active 5 minutes ago" each
@@ -116,7 +123,11 @@ const SessionListCard = () => {
                             <span className={'truncate font-medium'}>
                                 {session.device}
                             </span>
-                            {session.isCurrent && <Tag>This device</Tag>}
+                            {session.isCurrent && (
+                                <Tag>
+                                    <Trans>This device</Trans>
+                                </Tag>
+                            )}
                         </span>
                         {/* On a phone the address and activity columns
                             fold into a second line. */}
@@ -135,7 +146,7 @@ const SessionListCard = () => {
             key: 'ip',
             className:
                 'text-muted-foreground whitespace-nowrap tabular-nums max-sm:hidden',
-            cell: session => session.ipAddress ?? 'Unknown address',
+            cell: session => session.ipAddress ?? t`Unknown address`,
         },
         {
             key: 'active',
@@ -154,7 +165,7 @@ const SessionListCard = () => {
                             variant={'destructive'}
                             onClick={() => setSessionToRevoke(session)}
                         >
-                            Revoke
+                            <Trans>Revoke</Trans>
                         </DropdownMenuItem>
                     </Actions>
                 ),
@@ -165,14 +176,16 @@ const SessionListCard = () => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Sessions</CardTitle>
+                    <CardTitle>
+                        <Trans>Sessions</Trans>
+                    </CardTitle>
                     {others > 0 && (
                         <CardAction>
                             <Button
                                 variant={'outline'}
                                 onClick={() => setOthersToRevoke(others)}
                             >
-                                Revoke other sessions
+                                <Trans>Revoke other sessions</Trans>
                             </Button>
                         </CardAction>
                     )}
@@ -190,7 +203,7 @@ const SessionListCard = () => {
                 ) : (
                     <>
                         <CardTable
-                            caption={'Sessions'}
+                            caption={t`Sessions`}
                             rows={ordered.slice(0, MAX_VISIBLE)}
                             rowKey={session => session.id}
                             columns={columns}
@@ -198,21 +211,22 @@ const SessionListCard = () => {
                                 <SimpleEmptyState
                                     illustration={'none'}
                                     icon={IconDeviceLaptop}
-                                    title={'No sessions'}
+                                    title={t`No sessions`}
                                 />
                             }
                         />
                         {ordered.length > MAX_VISIBLE && (
                             <CardFooter>
                                 <span>
-                                    {MAX_VISIBLE} of{' '}
-                                    {ordered.length.toLocaleString('en-US')}
+                                    <Trans>
+                                        {MAX_VISIBLE} of {total}
+                                    </Trans>
                                 </span>
                                 <Button
                                     variant={'outline'}
                                     onClick={() => setShowAll(true)}
                                 >
-                                    Show all
+                                    <Trans>Show all</Trans>
                                 </Button>
                             </CardFooter>
                         )}
@@ -225,7 +239,9 @@ const SessionListCard = () => {
                         className={'flex w-full flex-col sm:max-w-2xl'}
                     >
                         <SheetHeader>
-                            <SheetTitle>Sessions</SheetTitle>
+                            <SheetTitle>
+                                <Trans>Sessions</Trans>
+                            </SheetTitle>
                         </SheetHeader>
                         <div
                             className={
@@ -234,7 +250,7 @@ const SessionListCard = () => {
                         >
                             <Card>
                                 <CardTable
-                                    caption={'Sessions'}
+                                    caption={t`Sessions`}
                                     rows={ordered ?? []}
                                     rowKey={session => session.id}
                                     columns={columns}
@@ -250,23 +266,24 @@ const SessionListCard = () => {
             <ConfirmWithAuthDialog
                 subject={sessionToRevoke}
                 onClose={() => setSessionToRevoke(null)}
-                title={'Revoke this session?'}
-                description={session =>
-                    `${session.device} would be signed out immediately.`
+                title={t`Revoke this session?`}
+                description={({ device }) =>
+                    t`${device} would be signed out immediately.`
                 }
-                confirmText={'Revoke'}
+                confirmText={t`Revoke`}
                 onConfirm={revoke}
             />
             <ConfirmWithAuthDialog
                 subject={othersToRevoke}
                 onClose={() => setOthersToRevoke(null)}
-                title={'Revoke all other sessions?'}
+                title={t`Revoke all other sessions?`}
                 description={count =>
-                    count === 1
-                        ? '1 other session would be signed out immediately.'
-                        : `${count.toLocaleString('en-US')} other sessions would be signed out immediately.`
+                    plural(count, {
+                        one: '# other session would be signed out immediately.',
+                        other: '# other sessions would be signed out immediately.',
+                    })
                 }
-                confirmText={'Revoke all'}
+                confirmText={t`Revoke all`}
                 onConfirm={() => revokeOthers()}
             />
         </>

@@ -2,8 +2,10 @@ import { ServerQueryParams, useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
+import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
@@ -29,9 +31,13 @@ const sizeOf = (server: Server) =>
  * server with neither reads Ready, quietly. The same rule as the admin
  * Servers list.
  */
-const ServerStatus = ({ server }: { server: Server }) =>
-    server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
-        <span className='text-faint'>Ready</span>
+const ServerStatus = ({ server }: { server: Server }) => {
+    const { i18n } = useLingui()
+
+    return server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
+        <span className='text-faint'>
+            <Trans>Ready</Trans>
+        </span>
     ) : (
         <span className='flex items-center gap-1.5'>
             {server.lifecycle !== ServerLifecycle.Ready && (
@@ -39,14 +45,18 @@ const ServerStatus = ({ server }: { server: Server }) =>
                     variant={
                         server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
                     }
-                    className='capitalize'
                 >
-                    {server.lifecycle.replace(/_/g, ' ')}
+                    {i18n._(lifecycleLabels[server.lifecycle])}
                 </Badge>
             )}
-            {server.suspendedAt && <Badge variant='warning'>Suspended</Badge>}
+            {server.suspendedAt && (
+                <Badge variant='warning'>
+                    <Trans>Suspended</Trans>
+                </Badge>
+            )}
         </span>
     )
+}
 
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>

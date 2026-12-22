@@ -1,6 +1,7 @@
 import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCompassOff } from '@tabler/icons-react'
 import { Link, Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import { ReactNode } from 'react'
@@ -50,26 +51,30 @@ const AuthLayout = () => {
     )
 }
 
-const NotFound = () => (
-    <AuthColumn>
-        <CardContent>
-            <SimpleEmptyState
-                illustration={'none'}
-                icon={IconCompassOff}
-                title={'Page not found'}
-                headingLevel={1}
-                action={
-                    <Link
-                        to={'/auth/login'}
-                        className={buttonVariants({ variant: 'outline' })}
-                    >
-                        Back to sign in
-                    </Link>
-                }
-            />
-        </CardContent>
-    </AuthColumn>
-)
+const NotFound = () => {
+    const { t } = useLingui()
+
+    return (
+        <AuthColumn>
+            <CardContent>
+                <SimpleEmptyState
+                    illustration={'none'}
+                    icon={IconCompassOff}
+                    title={t`Page not found`}
+                    headingLevel={1}
+                    action={
+                        <Link
+                            to={'/auth/login'}
+                            className={buttonVariants({ variant: 'outline' })}
+                        >
+                            <Trans>Back to sign in</Trans>
+                        </Link>
+                    }
+                />
+            </CardContent>
+        </AuthColumn>
+    )
+}
 
 export const Route = createFileRoute('/auth')({
     beforeLoad: async () => {

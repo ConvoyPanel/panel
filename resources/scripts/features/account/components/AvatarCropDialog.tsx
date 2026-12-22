@@ -1,5 +1,6 @@
 import { AvatarCrop } from '@/features/account/profile/api.ts'
 import { cn } from '@/utils'
+import { Trans } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -131,7 +132,9 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
         >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Crop picture</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Crop picture</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody
                     className={'flex flex-col items-center gap-4'}
@@ -192,7 +195,7 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
                         style={{ maxWidth: VIEWPORT }}
                     >
                         <span className={'text-muted-foreground text-sm'}>
-                            Zoom
+                            <Trans>Zoom</Trans>
                         </span>
                         <input
                             type={'range'}
@@ -214,14 +217,14 @@ const AvatarCropDialog = ({ file, onCancel, onConfirm, busy }: Props) => {
                         type={'button'}
                         onClick={onCancel}
                     >
-                        Cancel
+                        <Trans>Cancel</Trans>
                     </Button>
                     <Button
                         loading={busy}
                         disabled={!natural || busy}
                         onClick={confirm}
                     >
-                        Save picture
+                        <Trans>Save picture</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

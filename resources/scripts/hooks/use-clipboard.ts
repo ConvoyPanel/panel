@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { toast } from '@/components/ui/Toast'
@@ -23,6 +24,7 @@ interface UseClipboardReturnValue {
 const useClipboard = (
     options?: UseClipboardOptions
 ): UseClipboardReturnValue => {
+    const { t } = useLingui()
     const [copied, setCopied] = useState(false)
     const timeoutRef = useRef<number | null>(null)
 
@@ -48,7 +50,7 @@ const useClipboard = (
                 })
                 .catch(err => {
                     toast.add({
-                        title: "Couldn't copy to the clipboard",
+                        title: t`Couldn't copy to the clipboard`,
                         type: 'error',
                     })
                     throw err

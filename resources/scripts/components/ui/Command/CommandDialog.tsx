@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/Dialog'
@@ -29,7 +30,9 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
                 }
                 className={'overflow-hidden'}
             >
-                <DialogTitle className='sr-only'>Command menu</DialogTitle>
+                <DialogTitle className='sr-only'>
+                    <Trans>Command menu</Trans>
+                </DialogTitle>
                 <Command
                     className={
                         '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 [&_[data-slot=command-list]]:p-0'

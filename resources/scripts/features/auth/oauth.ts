@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 // OAuth/OIDC federated login helpers. The provider list is injected into `window.SiteConfiguration`
 // by the server (IndexController) and only ever contains enabled + configured providers.
 // `OAuthProvider` is a global type declared in globals.d.ts.
@@ -22,18 +24,18 @@ export const oauthRedirectUrl = (
 export const oauthErrorMessage = (code: string): string => {
     switch (code) {
         case 'oauth_account_not_provisioned':
-            return 'No Convoy account is linked to that identity. Ask an administrator to create your account, or sign in and connect the provider from your account settings.'
+            return t`No Convoy account is linked to that identity. Ask an administrator to create your account, or sign in and connect the provider from your account settings.`
         case 'oauth_identity_already_linked':
-            return 'That account is already linked to a different Convoy user.'
+            return t`That account is already linked to a different Convoy user.`
         case 'oauth_invalid_state':
-            return 'The single sign-on request expired or was invalid. Try again.'
+            return t`The single sign-on request expired or was invalid. Try again.`
         case 'oauth_provider_not_enabled':
-            return 'That single sign-on provider is not available.'
+            return t`That single sign-on provider is not available.`
         case 'account_suspended':
-            return 'This account is suspended.'
+            return t`This account is suspended.`
         case 'identity_not_confirmed':
-            return "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
+            return t`The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again.`
         default:
-            return 'Single sign-on failed. Try again.'
+            return t`Single sign-on failed. Try again.`
     }
 }

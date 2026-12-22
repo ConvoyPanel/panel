@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { IconDots } from '@tabler/icons-react'
 import { CellContext, ColumnDef } from '@tanstack/react-table'
 import { ReactNode } from 'react'
@@ -22,6 +23,8 @@ interface Props {
 }
 
 const Actions = ({ children, disabledReason }: Props) => {
+    const { t } = useLingui()
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -29,7 +32,7 @@ const Actions = ({ children, disabledReason }: Props) => {
                     8px into the row's 16px end inset so it sits 8px from the
                     card's edge, as on the boards. */}
                 <Button
-                    aria-label={disabledReason ?? 'Open menu'}
+                    aria-label={disabledReason ?? t`Open menu`}
                     title={disabledReason}
                     disabled={!!disabledReason}
                     variant='ghost'

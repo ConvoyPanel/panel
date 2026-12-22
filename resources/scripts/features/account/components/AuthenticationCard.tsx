@@ -3,6 +3,7 @@ import PasskeysContainer from '@/features/account/components/PasskeysContainer.t
 import PasswordChangeDialog from '@/features/account/components/PasswordChangeDialog.tsx'
 import RecoveryCodesContainer from '@/features/account/components/RecoveryCodesContainer.tsx'
 import { useUser } from '@/features/auth/api.ts'
+import { Trans } from '@lingui/react/macro'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 
@@ -19,7 +20,9 @@ const AuthenticationCard = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Sign-in</CardTitle>
+                <CardTitle>
+                    <Trans>Sign-in</Trans>
+                </CardTitle>
             </CardHeader>
             <CardContent variant={'rows'}>
                 {canChangePassword && <PasswordChangeDialog />}

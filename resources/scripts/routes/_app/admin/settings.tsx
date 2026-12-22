@@ -1,4 +1,6 @@
 import useTitle from '@/hooks/use-title.ts'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import {
     IconAdjustmentsHorizontal,
     IconAnchor,
@@ -21,9 +23,9 @@ import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 // client server tabs ended up declared-but-missing.
 const nav: SidebarNav = {
     key: 'admin-settings',
-    back: { label: 'Admin', to: '/admin' },
+    back: { label: msg`Admin`, to: '/admin' },
     context: {
-        title: 'Settings',
+        title: msg`Settings`,
         icon: IconAdjustmentsHorizontal,
         to: '/admin/settings',
     },
@@ -32,42 +34,42 @@ const nav: SidebarNav = {
             items: [
                 {
                     icon: IconGauge,
-                    label: 'Bandwidth',
+                    label: msg`Bandwidth`,
                     path: '/admin/settings/bandwidth',
                 },
                 {
                     icon: IconAnchor,
-                    label: 'Anchor',
+                    label: msg`Anchor`,
                     path: '/admin/settings/anchor',
                 },
                 {
                     icon: IconUserCog,
-                    label: 'Accounts',
+                    label: msg`Accounts`,
                     path: '/admin/settings/account',
                 },
                 {
                     icon: IconUsersGroup,
-                    label: 'Sharing',
+                    label: msg`Sharing`,
                     path: '/admin/settings/permissions',
                 },
                 {
                     icon: IconKey,
-                    label: 'Single sign-on',
+                    label: msg`Single sign-on`,
                     path: '/admin/settings/sign-in',
                 },
                 {
                     icon: IconMail,
-                    label: 'Mail',
+                    label: msg`Mail`,
                     path: '/admin/settings/mail',
                 },
                 {
                     icon: IconRefresh,
-                    label: 'Updates',
+                    label: msg`Updates`,
                     path: '/admin/settings/updates',
                 },
                 {
                     icon: IconChartBar,
-                    label: 'Telemetry',
+                    label: msg`Telemetry`,
                     path: '/admin/settings/telemetry',
                 },
             ],
@@ -76,7 +78,8 @@ const nav: SidebarNav = {
 }
 
 const SettingsLayout = () => {
-    useTitle('Settings')
+    const { t } = useLingui()
+    useTitle(t`Settings`)
 
     return (
         <AppLayout routes={nav}>
@@ -88,6 +91,6 @@ const SettingsLayout = () => {
 export const Route = createFileRoute('/_app/admin/settings')({
     component: SettingsLayout,
     staticData: {
-        title: 'Settings',
+        title: msg`Settings`,
     },
 })

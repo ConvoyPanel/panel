@@ -1,4 +1,5 @@
 import { useIsAuthenticatorEnabled } from '@/features/account/authenticator/api.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAsteriskSimple, IconDeviceMobile } from '@tabler/icons-react'
 
 import { Badge } from '@/components/ui/Badge'
@@ -18,6 +19,7 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
  * shape a passkey renders as one dialog over.
  */
 const AuthenticatorStatus = () => {
+    const { t } = useLingui()
     const { data: isEnabled, isLoading } = useIsAuthenticatorEnabled()
 
     if (isLoading) {
@@ -29,7 +31,7 @@ const AuthenticatorStatus = () => {
             <SimpleEmptyState
                 illustration={'none'}
                 icon={IconAsteriskSimple}
-                title={'Not set up'}
+                title={t`Not set up`}
             />
         )
     }
@@ -47,10 +49,12 @@ const AuthenticatorStatus = () => {
                         <IconDeviceMobile className={'size-4'} stroke={1.75} />
                     </span>
                     <span className={'text-foreground font-medium'}>
-                        Authenticator app
+                        <Trans>Authenticator app</Trans>
                     </span>
                 </span>
-                <Badge variant={'success'}>On</Badge>
+                <Badge variant={'success'}>
+                    <Trans>On</Trans>
+                </Badge>
             </CardRow>
         </CardContent>
     )

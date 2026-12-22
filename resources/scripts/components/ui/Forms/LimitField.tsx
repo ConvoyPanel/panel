@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { ReactNode, useEffect, useRef } from 'react'
 import { ControllerRenderProps } from 'react-hook-form'
 
@@ -61,7 +62,7 @@ const LimitFieldRow = ({
     label,
     description,
     suffix,
-    offLabel = 'Unlimited',
+    offLabel,
     offValue = -1,
     className,
     fieldClassName,
@@ -69,6 +70,7 @@ const LimitFieldRow = ({
     type = 'number',
     ...props
 }: RowProps) => {
+    const { t } = useLingui()
     const off = isOffValue(field.value, offValue)
     const inputRef = useRef<HTMLInputElement | null>(null)
     // The last value the limit had, so off and on again restores it.
@@ -141,7 +143,7 @@ const LimitFieldRow = ({
                             {...(off
                                 ? {
                                       type: 'text',
-                                      value: offLabel,
+                                      value: offLabel ?? t`Unlimited`,
                                       readOnly: true,
                                       disabled: true,
                                   }

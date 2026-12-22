@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { IconChevronRight } from '@tabler/icons-react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Fragment } from 'react'
@@ -10,7 +11,10 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/Breadcrumb'
-import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
+import {
+    SidebarNav,
+    navText,
+} from '@/components/ui/Navigation/Navigation.types.ts'
 import { useCrumbTitles } from '@/components/ui/Navigation/use-crumb-title.ts'
 
 interface Props {
@@ -39,6 +43,7 @@ const trim = (path: string) =>
  * crumb is isolated, since a name is whatever someone typed.
  */
 const Breadcrumbs = ({ nav }: Props) => {
+    const { i18n } = useLingui()
     const matches = useRouterState({ select: s => s.matches })
     const named = useCrumbTitles(s => s.titles)
 
@@ -51,7 +56,7 @@ const Breadcrumbs = ({ nav }: Props) => {
         // An index route repeats its parent's path; keep the first title.
         if (titled.at(-1)?.path === path) continue
 
-        titled.push({ title: title as string, path })
+        titled.push({ title: navText(i18n, title), path })
     }
 
     let crumbs: Crumb[]
@@ -60,13 +65,9 @@ const Breadcrumbs = ({ nav }: Props) => {
     if (context?.to) {
         const root = trim(context.to)
         crumbs = [
-            ...(back ? [{ title: back.label, path: back.to }] : []),
-            { title: context.title, path: root },
-            ...titled.filter(
-                crumb =>
-                    crumb.path.startsWith(`${root}/`) &&
-                    crumb.title !== 'Overview'
-            ),
+            ...(back ? [{ title: i18n._(back.label), path: back.to }] : []),
+            { title: navText(i18n, context.title), path: root },
+            ...titled.filter(crumb => crumb.path.startsWith(`${root}/`)),
         ]
     } else {
         crumbs = titled.length > 1 ? titled.slice(1) : titled

@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { Trans } from '@lingui/react/macro'
 import { IconDots } from '@tabler/icons-react'
 import { ComponentProps } from 'react'
 
@@ -13,7 +14,9 @@ const BreadcrumbEllipsis = ({
         {...props}
     >
         <IconDots className='size-4' />
-        <span className='sr-only'>More</span>
+        <span className='sr-only'>
+            <Trans>More</Trans>
+        </span>
     </span>
 )
 BreadcrumbEllipsis.displayName = 'BreadcrumbEllipsis'

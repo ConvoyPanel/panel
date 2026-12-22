@@ -1,5 +1,6 @@
 import { Option } from '@/types/data-table.ts'
 import { cn } from '@/utils'
+import { Trans } from '@lingui/react/macro'
 import { IconCheck, IconChevronDown } from '@tabler/icons-react'
 import { Column } from '@tanstack/react-table'
 
@@ -53,7 +54,9 @@ const DataTableFacetedFilter = <TData, TValue>({
                 <Command>
                     <CommandInput placeholder={title} />
                     <CommandList>
-                        <CommandEmpty>No results found.</CommandEmpty>
+                        <CommandEmpty>
+                            <Trans>No results found.</Trans>
+                        </CommandEmpty>
                         <CommandGroup>
                             {options.map(option => {
                                 const isSelected = selectedValues.has(
@@ -112,7 +115,7 @@ const DataTableFacetedFilter = <TData, TValue>({
                                         }
                                         className='justify-center text-center'
                                     >
-                                        Clear filters
+                                        <Trans>Clear filters</Trans>
                                     </CommandItem>
                                 </CommandGroup>
                             </>

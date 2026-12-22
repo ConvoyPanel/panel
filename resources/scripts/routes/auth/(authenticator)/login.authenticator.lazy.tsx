@@ -7,6 +7,8 @@ import {
 import { isPasskeyDismissal } from '@/features/auth/passkeys.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     WebAuthnAbortService,
     startAuthentication,
@@ -46,12 +48,14 @@ import { toast } from '@/components/ui/Toast'
 
 const otpSchema = z.object({
     type: z.literal('code'),
-    code: z.string().length(6, 'Invalid code'),
+    code: z.string().length(6, { error: () => t`Invalid code` }),
 })
 
 const recoverySchema = z.object({
     type: z.literal('recovery'),
-    recoveryCode: z.string().length(21, 'Invalid recovery code'),
+    recoveryCode: z
+        .string()
+        .length(21, { error: () => t`Invalid recovery code` }),
 })
 
 const passkeySchema = z.object({ type: z.literal('passkey') })
@@ -106,7 +110,7 @@ const Authenticator = () => {
                 if (isPasskeyDismissal(e)) return
 
                 toast.add({
-                    title: "Couldn't verify the passkey",
+                    title: t`Couldn't verify the passkey`,
                     type: 'error',
                 })
             },
@@ -131,7 +135,7 @@ const Authenticator = () => {
         } catch (e) {
             if (handleFormErrors(e, form.setError)) return
 
-            toast.add({ title: "Couldn't verify the code", type: 'error' })
+            toast.add({ title: t`Couldn't verify the code`, type: 'error' })
         }
     }
 
@@ -174,7 +178,9 @@ const Authenticator = () => {
     return (
         <>
             <CardHeader>
-                <CardTitle as={'h1'}>Two-factor authentication</CardTitle>
+                <CardTitle as={'h1'}>
+                    <Trans>Two-factor authentication</Trans>
+                </CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
@@ -189,7 +195,10 @@ const Authenticator = () => {
                                     return (
                                         <FormItem>
                                             <FormLabel>
-                                                Code from your authenticator app
+                                                <Trans>
+                                                    Code from your authenticator
+                                                    app
+                                                </Trans>
                                             </FormLabel>
                                             <FormControl>
                                                 <InputOTP
@@ -233,7 +242,7 @@ const Authenticator = () => {
                         ) : type === 'recovery' ? (
                             <InputForm
                                 name={'recoveryCode'}
-                                label={'Recovery code'}
+                                label={t`Recovery code`}
                                 autoComplete={'one-time-code'}
                                 autoFocus
                             />
@@ -253,8 +262,8 @@ const Authenticator = () => {
                                 </span>
                                 <p className={'text-foreground'}>
                                     {isPasskeyPending
-                                        ? 'Waiting for your passkey'
-                                        : 'Confirm with your passkey'}
+                                        ? t`Waiting for your passkey`
+                                        : t`Confirm with your passkey`}
                                 </p>
                             </div>
                         )}
@@ -263,7 +272,7 @@ const Authenticator = () => {
                             none. */}
                         {type === 'recovery' && (
                             <FormButton className={'w-full'}>
-                                Continue
+                                <Trans>Continue</Trans>
                             </FormButton>
                         )}
                         {type === 'passkey' && (
@@ -273,7 +282,7 @@ const Authenticator = () => {
                                 loading={isPasskeyPending}
                                 onClick={() => authenticateWithPasskey()}
                             >
-                                Try again
+                                <Trans>Try again</Trans>
                             </Button>
                         )}
                     </CardContent>
@@ -291,7 +300,7 @@ const Authenticator = () => {
                                         form.setValue('type', 'recovery')
                                     }
                                 >
-                                    Use a recovery code
+                                    <Trans>Use a recovery code</Trans>
                                 </Button>
                             )}
                             {alternatives.code && (
@@ -302,7 +311,7 @@ const Authenticator = () => {
                                         form.setValue('type', 'code')
                                     }
                                 >
-                                    Use a code
+                                    <Trans>Use a code</Trans>
                                 </Button>
                             )}
                             {alternatives.passkey && (
@@ -313,7 +322,7 @@ const Authenticator = () => {
                                         form.setValue('type', 'passkey')
                                     }
                                 >
-                                    Use a passkey
+                                    <Trans>Use a passkey</Trans>
                                 </Button>
                             )}
                         </CardFooter>

@@ -1,5 +1,6 @@
 import { cn } from '@/utils'
 import { PaginatedResult } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { CommandLoading } from 'cmdk'
@@ -64,6 +65,7 @@ const ResourceComboboxForm = <T,>({
     nothingFoundMessage,
     description,
 }: ResourceComboBoxFormProps<T>) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
 
@@ -138,10 +140,10 @@ const ResourceComboboxForm = <T,>({
                                     value={query}
                                     onValueChange={setQuery}
                                     placeholder={
-                                        searchPlaceholder ?? 'Search...'
+                                        searchPlaceholder ?? t`Search...`
                                     }
                                     aria-label={
-                                        searchPlaceholder ?? `Search ${label}`
+                                        searchPlaceholder ?? t`Search ${label}`
                                     }
                                 />
                                 <CommandList>
@@ -162,7 +164,7 @@ const ResourceComboboxForm = <T,>({
                                             isEmpty && (
                                                 <CommandEmpty>
                                                     {nothingFoundMessage ??
-                                                        'No results found'}
+                                                        t`No results found`}
                                                 </CommandEmpty>
                                             )
                                         )}

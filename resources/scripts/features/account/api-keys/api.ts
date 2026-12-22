@@ -3,6 +3,7 @@ import {
     tokenExpirySchema,
 } from '@/features/tokens/expiry.ts'
 import ApiKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/ApiKeyController'
+import { msg, t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -21,18 +22,18 @@ export interface ApiKey {
 export const apiKeyScopes = [
     {
         value: '*',
-        label: 'Full access',
-        description: 'Full access to your account’s resources.',
+        label: msg`Full access`,
+        description: msg`Full access to your account’s resources.`,
     },
     {
         value: 'servers:*',
-        label: 'Servers, read and write',
-        description: 'View and manage your servers.',
+        label: msg`Servers, read and write`,
+        description: msg`View and manage your servers.`,
     },
     {
         value: 'servers:read',
-        label: 'Servers, read only',
-        description: 'View your servers without making changes.',
+        label: msg`Servers, read only`,
+        description: msg`View your servers without making changes.`,
     },
 ] as const
 
@@ -44,15 +45,15 @@ export type ApiKeyScope = (typeof apiKeyScopes)[number]['value']
  * `servers:*`, so this reads the set, not the first entry.
  */
 export const apiKeyScopeLabel = (abilities: string[]): string => {
-    if (abilities.length === 0 || abilities.includes('*')) return 'Full access'
+    if (abilities.length === 0 || abilities.includes('*')) return t`Full access`
 
     const servers = abilities.filter(ability => ability.startsWith('servers:'))
     const other = abilities.filter(ability => !ability.startsWith('servers:'))
 
     if (other.length > 0) return abilities.join(', ')
     if (servers.some(a => a === 'servers:*' || a === 'servers:write'))
-        return 'Servers, read and write'
-    if (servers.includes('servers:read')) return 'Servers, read only'
+        return t`Servers, read and write`
+    if (servers.includes('servers:read')) return t`Servers, read only`
 
     return abilities.join(', ')
 }

@@ -1,4 +1,5 @@
 import { searchSchema } from '@/routes/auth/(login)/login.tsx'
+import { msg } from '@lingui/core/macro'
 import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute(
@@ -6,6 +7,6 @@ export const Route = createFileRoute(
 )({
     validateSearch: searchSchema,
     staticData: {
-        title: 'Two-factor authentication',
+        title: msg`Two-factor authentication`,
     },
 })

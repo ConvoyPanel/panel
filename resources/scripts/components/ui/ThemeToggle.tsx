@@ -1,4 +1,5 @@
 import { useTheme } from '@/providers/theme-provider'
+import { Trans } from '@lingui/react/macro'
 import { IconMoon, IconSun } from '@tabler/icons-react'
 
 import { Button, ButtonProps } from '@/components/ui/Button'
@@ -32,7 +33,9 @@ const ThemeToggle = ({
                 <Button variant={variant} size={size} className={className}>
                     <IconSun className='size-4 scale-100 rotate-0 transition-transform motion-reduce:transition-none dark:scale-0 dark:-rotate-90' />
                     <IconMoon className='absolute size-4 scale-0 rotate-90 transition-transform motion-reduce:transition-none dark:scale-100 dark:rotate-0' />
-                    <span className='sr-only'>Theme</span>
+                    <span className='sr-only'>
+                        <Trans>Theme</Trans>
+                    </span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='min-w-36'>

@@ -1,4 +1,5 @@
 import useTitle from '@/hooks/use-title.ts'
+import { msg } from '@lingui/core/macro'
 import { IconServer, IconShieldLock, IconUser } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_app/_dashboard')({
     staticData: {
         // The client home is the server list, so that is what the breadcrumb
         // and the document title call it.
-        title: 'Servers',
+        title: msg`Servers`,
     },
 })
 
@@ -30,7 +31,7 @@ const nav: SidebarNav = {
             items: [
                 {
                     icon: IconServer,
-                    label: 'Servers',
+                    label: msg`Servers`,
                     path: '/',
                     activeOptions: { exact: true },
                 },
@@ -47,17 +48,17 @@ const nav: SidebarNav = {
          * which is the one control both workspaces share.
          */
         {
-            label: 'Account',
+            label: msg`Account`,
             items: [
                 {
                     icon: IconUser,
-                    label: 'Profile',
+                    label: msg`Profile`,
                     path: '/account',
                     activeOptions: { exact: true },
                 },
                 {
                     icon: IconShieldLock,
-                    label: 'Security',
+                    label: msg`Security`,
                     path: '/account/security',
                 },
             ],

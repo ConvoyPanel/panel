@@ -5,6 +5,7 @@ import {
 import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
+import { msg } from '@lingui/core/macro'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
 import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
@@ -30,6 +31,6 @@ export const Route = createFileRoute(
         ).catch(processAxiosError),
     component: AddressBlockLayout,
     staticData: {
-        title: 'Block',
+        title: msg`Block`,
     },
 })

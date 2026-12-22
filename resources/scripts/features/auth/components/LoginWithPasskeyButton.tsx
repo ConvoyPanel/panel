@@ -1,4 +1,5 @@
 import { usePasskeyLogin } from '@/features/auth/passkeys.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
 
 import { Button } from '@/components/ui/Button'
@@ -30,7 +31,7 @@ const LoginWithPasskeyButton = ({ redirectTo }: Props) => {
             loading={isPending}
             icon={<IconKey className='size-4' />}
         >
-            Use a passkey
+            <Trans>Use a passkey</Trans>
         </Button>
     )
 }

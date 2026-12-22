@@ -4,6 +4,7 @@ import {
 } from '@/features/ipam/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
+import { msg } from '@lingui/core/macro'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
 import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
@@ -27,6 +28,6 @@ export const Route = createFileRoute(
         ),
     component: BlockGroupLayout,
     staticData: {
-        title: 'Block group',
+        title: msg`Block group`,
     },
 })

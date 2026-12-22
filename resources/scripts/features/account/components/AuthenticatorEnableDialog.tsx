@@ -15,6 +15,8 @@ import {
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -49,7 +51,9 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
 const schema = z.object({
-    code: z.string().length(6, 'Enter the 6-digit code from your app'),
+    code: z
+        .string()
+        .length(6, { error: () => t`Enter the 6-digit code from your app` }),
 })
 
 interface Props {
@@ -120,7 +124,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                 }
 
                 toast.add({
-                    title: getApiErrorMessage(e, "Couldn't start the setup"),
+                    title: getApiErrorMessage(e, t`Couldn't start the setup`),
                     type: 'error',
                 })
             }
@@ -151,7 +155,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                 queryKey: recoveryCodeQueries.all(),
             })
 
-            toast.add({ title: 'Authenticator app set up', type: 'success' })
+            toast.add({ title: t`Authenticator app set up`, type: 'success' })
 
             // Reveal the codes only if this flow is what created them; an
             // account that already had a passkey already has (and has saved)
@@ -171,7 +175,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
             toast.add({
                 title: getApiErrorMessage(
                     e,
-                    "Couldn't check that code. Try again."
+                    t`Couldn't check that code. Try again.`
                 ),
                 type: 'error',
             })
@@ -185,6 +189,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
         if (!next) close()
     }
 
+    const secretKey = setup?.secretKey
     const isSetupVisible = setup !== null
 
     return (
@@ -192,11 +197,13 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Set up authenticator app
+                        <Trans>Set up authenticator app</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Scan the QR code with the app, then enter the 6-digit
-                        code it shows.
+                        <Trans>
+                            Scan the QR code with the app, then enter the
+                            6-digit code it shows.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -236,14 +243,16 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                                             'text-hint text-muted-foreground text-center'
                                         }
                                     >
-                                        Setup key{' '}
-                                        <span
-                                            className={
-                                                'text-foreground font-medium break-all tabular-nums select-all'
-                                            }
-                                        >
-                                            {setup!.secretKey}
-                                        </span>
+                                        <Trans>
+                                            Setup key{' '}
+                                            <span
+                                                className={
+                                                    'text-foreground font-medium break-all tabular-nums select-all'
+                                                }
+                                            >
+                                                {secretKey}
+                                            </span>
+                                        </Trans>
                                     </p>
                                     <FormField
                                         control={form.control}
@@ -257,9 +266,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                                                 >
                                                     <FormControl>
                                                         <InputOTP
-                                                            aria-label={
-                                                                'Authenticator code'
-                                                            }
+                                                            aria-label={t`Authenticator code`}
                                                             {...field}
                                                             onChange={value =>
                                                                 form.setValue(
@@ -328,12 +335,12 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
                             <FormButton disabled={!isSetupVisible}>
-                                Verify
+                                <Trans>Verify</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

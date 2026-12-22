@@ -8,6 +8,7 @@ import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
     type Icon,
     IconBrandGithub,
@@ -44,6 +45,7 @@ const startLink = (providerId: string) => {
 }
 
 const OAuthConnectionsCard = () => {
+    const { t } = useLingui()
     const providers = oauthProviders()
     const mutate = useQueryMutator<OAuthConnection[]>(
         oauthConnectionQueries.all()
@@ -75,14 +77,15 @@ const OAuthConnectionsCard = () => {
             unlinkOAuthConnection(connection.id),
         onSuccess: (_, connection) => {
             mutate(list => list?.filter(c => c.id !== connection.id))
+            const name = isolate(connection.label)
             toast.add({
-                title: `Disconnected ${isolate(connection.label)}`,
+                title: t`Disconnected ${name}`,
                 type: 'success',
             })
         },
         onError: () =>
             toast.add({
-                title: "Couldn't disconnect the account",
+                title: t`Couldn't disconnect the account`,
                 type: 'error',
             }),
     })
@@ -98,7 +101,9 @@ const OAuthConnectionsCard = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Connected accounts</CardTitle>
+                <CardTitle>
+                    <Trans>Connected accounts</Trans>
+                </CardTitle>
             </CardHeader>
             {isError && !connections ? (
                 <CardContent>
@@ -158,7 +163,7 @@ const OAuthConnectionsCard = () => {
                                             setDisconnecting(connection)
                                         }
                                     >
-                                        Disconnect
+                                        <Trans>Disconnect</Trans>
                                     </Button>
                                 ) : (
                                     <Button
@@ -169,7 +174,7 @@ const OAuthConnectionsCard = () => {
                                             setConnecting(provider.id)
                                         }
                                     >
-                                        Connect
+                                        <Trans>Connect</Trans>
                                     </Button>
                                 )}
                             </CardRow>
@@ -187,11 +192,15 @@ const OAuthConnectionsCard = () => {
             <ConfirmWithAuthDialog
                 subject={disconnecting}
                 onClose={() => setDisconnecting(null)}
-                title={connection => `Disconnect ${isolate(connection.label)}?`}
+                title={connection => {
+                    const name = isolate(connection.label)
+
+                    return t`Disconnect ${name}?`
+                }}
                 description={() =>
-                    'Check that you can sign in another way first.'
+                    t`Check that you can sign in another way first.`
                 }
-                confirmText={'Disconnect'}
+                confirmText={t`Disconnect`}
                 onConfirm={unlink}
             />
         </Card>

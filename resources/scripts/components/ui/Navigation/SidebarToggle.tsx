@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { IconMenu2 } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -16,6 +17,7 @@ interface Props {
  * desktop sidebar's padding.
  */
 const SidebarToggle = ({ nav }: Props) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
 
     return (
@@ -24,7 +26,7 @@ const SidebarToggle = ({ nav }: Props) => {
                 render={
                     <button
                         type='button'
-                        aria-label={'Open menu'}
+                        aria-label={t`Open menu`}
                         className='text-muted-foreground hover:text-foreground focus-visible:shadow-focus -ml-1.5 grid size-8 shrink-0 place-items-center rounded-[7px] outline-none sm:hidden'
                     >
                         <IconMenu2
@@ -41,7 +43,7 @@ const SidebarToggle = ({ nav }: Props) => {
             >
                 <BrandLink />
                 <nav
-                    aria-label={'Main'}
+                    aria-label={t`Main`}
                     className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1'
                 >
                     <SidebarContent

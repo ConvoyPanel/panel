@@ -1,6 +1,7 @@
 import { usePasskeysModalStore } from '@/features/account/components/PasskeysContainer.tsx'
 import { Passkey as PasskeyType } from '@/features/account/types.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
 import { format } from 'date-fns'
 
@@ -29,6 +30,7 @@ export const KeyGlyph = () => (
 
 const Passkey = ({ passkey }: Props) => {
     const openModal = useOpenModal(usePasskeysModalStore)
+    const addedOn = format(passkey.createdAt, 'PP')
 
     return (
         <CardRow role={'listitem'}>
@@ -43,20 +45,20 @@ const Passkey = ({ passkey }: Props) => {
                             'text-hint text-muted-foreground tabular-nums'
                         }
                     >
-                        Added {format(passkey.createdAt, 'MMM d, yyyy')}
+                        <Trans>Added {addedOn}</Trans>
                     </span>
                 </span>
             </span>
             <Actions>
                 <DropdownMenuItem onClick={() => openModal('rename', passkey)}>
-                    Rename
+                    <Trans>Rename</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                     variant={'destructive'}
                     onClick={() => openModal('delete', passkey)}
                 >
-                    Delete
+                    <Trans>Delete</Trans>
                 </DropdownMenuItem>
             </Actions>
         </CardRow>

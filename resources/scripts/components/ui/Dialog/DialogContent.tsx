@@ -1,6 +1,7 @@
 import { cn } from '@/utils'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { Trans } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import {
     CSSProperties,
@@ -211,7 +212,9 @@ const DialogContent = ({
                         }
                     >
                         <IconX className={'size-4'} />
-                        <span className={'sr-only'}>Close</span>
+                        <span className={'sr-only'}>
+                            <Trans>Close</Trans>
+                        </span>
                     </DialogPrimitive.Close>
                 )}
             </DialogLayer>

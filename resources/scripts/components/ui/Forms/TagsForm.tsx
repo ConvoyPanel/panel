@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import { KeyboardEvent, ReactNode, useId, useState } from 'react'
 
@@ -42,6 +43,7 @@ const TagsForm = ({
     suggestions = [],
     disabled,
 }: Props) => {
+    const { t } = useLingui()
     const [draft, setDraft] = useState('')
     const listId = useId()
 
@@ -111,7 +113,7 @@ const TagsForm = ({
                                     {!isDisabled && (
                                         <button
                                             type={'button'}
-                                            aria-label={`Remove ${tag}`}
+                                            aria-label={t`Remove ${tag}`}
                                             className={
                                                 'text-faint hover:text-foreground focus-visible:shadow-focus rounded-sm outline-none'
                                             }

@@ -7,6 +7,10 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-XA\n"
 
+#: resources/scripts/components/ui/Chart/MetricChart.tsx
+msgid " "
+msgstr ""
+
 #. placeholder {0}: policy.serverCount
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "{0, plural, one {# server} other {# servers}}"
@@ -22,17 +26,99 @@ msgstr ""
 msgid "{0} off"
 msgstr ""
 
+#: resources/scripts/features/account/sessions/api.ts
+msgid "{browser} on {os}"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "{count, plural, one {# other session would be signed out immediately.} other {# other sessions would be signed out immediately.}}"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "{count} nodes have these tags"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "{device} would be signed out immediately."
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/PaginationFooter.tsx
+msgid "{first} to {last} of {count}"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "{MAX_VISIBLE} of {total}"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+msgid "{selectedCount} selected"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "1 node has these tags"
 msgstr ""
 
+#: resources/scripts/features/tokens/expiry.ts
+msgid "1 year"
+msgstr ""
+
+#: resources/scripts/features/tokens/expiry.ts
+msgid "30 days"
+msgstr ""
+
+#: resources/scripts/features/tokens/expiry.ts
+msgid "90 days"
+msgstr ""
+
+#: resources/scripts/features/account/profile/api.ts
+msgid "A display name is required"
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.tsx
+msgid "Accept invitation"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+msgid "Access"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/_dashboard.tsx
+msgid "Account"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Account settings"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/account.tsx
+msgid "Accounts"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Action of rule {0}"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Actions"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Active {when}"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/activity.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/activity.tsx
+msgid "Activity"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Add a key to use it on a server."
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
@@ -43,6 +129,10 @@ msgstr ""
 msgid "Add firewall rules to servers that clients can’t remove."
 msgstr ""
 
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+msgid "Add passkey"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Add rule"
 msgstr ""
@@ -51,9 +141,57 @@ msgstr ""
 msgid "Add server"
 msgstr ""
 
+#: resources/scripts/features/account/components/KeychainCard.tsx
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
+msgid "Add SSH key"
+msgstr ""
+
+#: resources/scripts/features/account/components/Passkey.tsx
+msgid "Added {addedOn}"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Added {date}"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Admin"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Admin action"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Admin console"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Admin servers"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+msgid "Administration"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableToolbar.tsx
+msgid "All"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "All nodes"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "An unexpected error occurred"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/anchor.tsx
+msgid "Anchor"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
@@ -68,17 +206,179 @@ msgstr ""
 msgid "Any source"
 msgstr ""
 
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Anything using this token loses access to the API immediately. This can't be undone."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/api-keys.tsx
+msgid "API keys"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.tsx
+msgid "API tokens"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Applies to"
 msgstr ""
 
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Ask an administrator for a new one."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/audit-log.tsx
+msgid "Audit log"
+msgstr ""
+
+#: resources/scripts/hooks/use-passkey-confirmation.ts
+msgid "Authentication failed"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorStatus.tsx
+msgid "Authenticator app"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Authenticator app set up"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
+msgid "Authenticator app turned off"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Authenticator code"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Authorization required"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Back to {parent}"
+msgstr ""
+
+#: resources/scripts/routes/auth.tsx
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "Back to sign in"
+msgstr ""
+
 #: resources/scripts/features/policies/components/PolicyTabs.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/policies/backups.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/policies/backups.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/backups.tsx
 msgid "Backups"
 msgstr ""
 
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/bandwidth.tsx
+msgid "Bandwidth"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId.tsx
+msgid "Block"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx
+msgid "Block group"
+msgstr ""
+
+#: resources/scripts/components/ui/Breadcrumb/Breadcrumb.tsx
+msgid "Breadcrumb"
+msgstr ""
+
+#: resources/scripts/features/account/sessions/api.ts
+msgid "Browser"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId/settings.tsx
+msgid "Build & limits"
+msgstr ""
+
+#: resources/scripts/components/ui/AlertDialog/ConfirmDialog.tsx
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+#: resources/scripts/components/ui/Dialog/ConfirmWithAuthDialog.tsx
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AvatarCropDialog.tsx
+#: resources/scripts/features/account/components/EmailChangeDialog.tsx
+#: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
+#: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Cancel"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Change"
+msgstr ""
+
+#: resources/scripts/features/account/components/EmailChangeDialog.tsx
+msgid "Change email"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+msgid "Change password"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableFilteredEmpty.tsx
+msgid "Change the search or clear the filters."
+msgstr ""
+
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Check that you can sign in another way first."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx
+msgid "Check the address and try again."
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "Check your email"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Choose a new password"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableFacetedFilter.tsx
+#: resources/scripts/components/ui/DataTable/DataTableFilteredEmpty.tsx
+msgid "Clear filters"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+msgid "Clear selection"
+msgstr ""
+
+#: resources/scripts/components/ui/CopyValue.tsx
+msgid "Click to copy {label} {value}"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+msgid "Client"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Client area"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+msgid "Client dashboard"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
@@ -86,34 +386,279 @@ msgstr ""
 msgid "Clients can"
 msgstr ""
 
+#: resources/scripts/components/ui/Dialog/DialogContent.tsx
+#: resources/scripts/components/ui/Sheet/SheetContent.tsx
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+msgid "Close"
+msgstr ""
+
+#: resources/scripts/components/ui/Toast/ToastClose.tsx
+msgid "Close toast"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Code from your authenticator app"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/Sidebar/Sidebar.tsx
+msgid "Collapse sidebar"
+msgstr ""
+
+#: resources/scripts/components/ui/Command/CommandDialog.tsx
+msgid "Command menu"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Configuration"
+msgstr ""
+
+#: resources/scripts/components/ui/AlertDialog/ConfirmDialog.tsx
+#: resources/scripts/components/ui/AlertDialog/TriggerConfirm.tsx
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Confirm"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+msgid "Confirm new password"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Confirm with your passkey"
+msgstr ""
+
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Connect"
+msgstr ""
+
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Connected accounts"
+msgstr ""
+
+#: resources/scripts/routes/_app/(fullscreen)/servers.$serverUuid.console.tsx
+msgid "Console"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Context"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Continue"
+msgstr ""
+
+#: resources/scripts/features/auth/components/OAuthProviderButtons.tsx
+msgid "Continue with {name}"
+msgstr ""
+
+#: resources/scripts/components/ui/CopyValue.tsx
+msgid "Copied"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
+msgid "Copied recovery codes to clipboard"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Copied the public key"
+msgstr ""
+
+#: resources/scripts/components/ui/CopyValue.tsx
+msgid "Copied to clipboard"
+msgstr ""
+
+#: resources/scripts/components/ui/CopyValue.tsx
+msgid "Copy {label}"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
+msgid "Copy codes"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Copy public key"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+msgid "Copy the token now. It isn't shown again."
+msgstr ""
+
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
+msgid "Couldn't add the key"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Couldn't add the passkey"
+msgstr ""
+
+#: resources/scripts/features/account/components/EmailChangeDialog.tsx
+msgid "Couldn't change the email"
+msgstr ""
+
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Couldn't change the language"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+msgid "Couldn't change the password"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Couldn't check that code. Try again."
+msgstr ""
+
+#: resources/scripts/hooks/use-clipboard.ts
+msgid "Couldn't copy to the clipboard"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Couldn’t create the policy."
 msgstr ""
 
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+msgid "Couldn't create the token"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
+msgid "Couldn't delete the passkey"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t delete the policy."
+msgstr ""
+
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Couldn't disconnect the account"
+msgstr ""
+
+#: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+msgid "Couldn’t load this content"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t pause the policy."
 msgstr ""
 
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Couldn't remove the key"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Couldn't remove the picture"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+msgid "Couldn't reset the recovery codes"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t resume the policy."
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Couldn't revoke the other sessions"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Couldn't revoke the session"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Couldn't revoke the token"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Couldn’t save the policy."
 msgstr ""
 
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Couldn't save the profile"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "Couldn't send a reset link. Try again in a minute."
+msgstr ""
+
+#: resources/scripts/hooks/use-passkey-confirmation.ts
+msgid "Couldn't start the passkey check"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Couldn't start the setup"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
+msgid "Couldn't turn off the authenticator app"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Couldn't upload the picture"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Couldn't verify the code"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Couldn't verify the passkey"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Create a token to use the API."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Create node"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Create policy"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Create server"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Create token"
+msgstr ""
+
+#: resources/scripts/features/account/components/AvatarCropDialog.tsx
+msgid "Crop picture"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Current"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+msgid "Current password"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Current view"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Dark"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Dashboard"
+msgstr ""
+
+#: resources/scripts/features/account/components/Passkey.tsx
+#: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Delete"
 msgstr ""
@@ -123,12 +668,32 @@ msgstr ""
 msgid "Delete {0}?"
 msgstr ""
 
+#: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
+msgid "Delete <0>{name}</0>?"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Delete policy"
 msgstr ""
 
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Deleting"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
+msgid "Deleting this passkey means it can no longer be used to sign in. This can't be undone."
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Deleting this policy takes its rules off {servers}."
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Deletion failed"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+msgid "Deploy CLI"
 msgstr ""
 
 #. placeholder {0}: index + 1
@@ -141,6 +706,40 @@ msgstr ""
 msgid "Direction of rule {0}"
 msgstr ""
 
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Disconnect"
+msgstr ""
+
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Disconnect {name}?"
+msgstr ""
+
+#: resources/scripts/features/account/components/OAuthConnectionsCard.tsx
+msgid "Disconnected {name}"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId/disks.tsx
+msgid "Disks"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Display name"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+msgid "Done"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+msgid "Each code signs you in once if you lose your authenticator app or passkeys."
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
+msgid "Each code signs you in once if you lose your other ways of signing in. They aren't shown again."
+msgstr ""
+
+#: resources/scripts/components/ui/Forms/FieldFold.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Edit"
 msgstr ""
@@ -149,11 +748,68 @@ msgstr ""
 msgid "Edit policy"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Edit your profile"
+msgstr ""
+
+#: resources/scripts/features/account/components/EmailChangeDialog.tsx
+#: resources/scripts/features/account/components/ProfileCard.tsx
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "Email"
+msgstr ""
+
+#: resources/scripts/features/account/components/EmailChangeDialog.tsx
+msgid "Email updated"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.tsx
+msgid "Enroll"
+msgstr ""
+
+#: resources/scripts/features/account/profile/api.ts
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "Enter a valid email address"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Enter the 6-digit code from your app"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Enter your credentials to continue."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
+msgid "Error"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
 msgid "Exempt servers"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/Sidebar/Sidebar.tsx
+msgid "Expand sidebar"
+msgstr ""
+
+#: resources/scripts/features/tokens/expiry.ts
+msgid "Expired"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+msgid "Expires"
+msgstr ""
+
+#: resources/scripts/features/tokens/expiry.ts
+msgid "Expires {when}"
+msgstr ""
+
 #: resources/scripts/features/policies/components/PolicyTabs.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/policies/firewall.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/policies/firewall.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/firewall.tsx
 msgid "Firewall"
 msgstr ""
 
@@ -171,18 +827,234 @@ msgstr ""
 msgid "Firewall policies"
 msgstr ""
 
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.tsx
+msgid "Forgot password"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Forgot password?"
+msgstr ""
+
+#: resources/scripts/features/account/api-keys/api.ts
+msgid "Full access"
+msgstr ""
+
+#: resources/scripts/features/account/api-keys/api.ts
+msgid "Full access to your account’s resources."
+msgstr ""
+
+#: resources/scripts/components/layouts/FullscreenLayout.tsx
+#: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
+#: resources/scripts/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx
+msgid "Go back"
+msgstr ""
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/graphs.tsx
+msgid "Graphs"
+msgstr ""
+
+#: resources/scripts/components/ui/Forms/FieldFold.tsx
+msgid "Hide"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+msgid "History"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
+#: resources/scripts/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx
+msgid "Home"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Hostname"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
+msgid "I saved them"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "If {sentTo} has an account, you'll get an email with a reset link."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/images.tsx
+msgid "Images"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.import.tsx
+msgid "Import server"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Inbound"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+msgid "Infrastructure"
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Install failed"
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Installing"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Invalid code"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Invalid email or password"
+msgstr ""
+
+#: resources/scripts/utils/validation.ts
+msgid "Invalid hostname"
+msgstr ""
+
+#: resources/scripts/hooks/use-passkey-confirmation.ts
+msgid "Invalid passkey. Try again."
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Invalid recovery code"
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Invitation no longer valid"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId/addresses.tsx
+msgid "IP addresses"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/ipam.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.tsx
+msgid "IPAM"
+msgstr ""
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/iso-library.tsx
+msgid "ISO library"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/isos.tsx
+msgid "ISOs"
 msgstr ""
 
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Language"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Light"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/mail.tsx
+msgid "Mail"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/Sidebar/Sidebar.tsx
+#: resources/scripts/components/ui/Navigation/SidebarToggle.tsx
+msgid "Main"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+msgid "Manage"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Manage account security"
+msgstr ""
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Manage in admin"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Managed by an administrator."
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Migrating"
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Migration failed"
+msgstr ""
+
+#: resources/scripts/components/ui/Breadcrumb/BreadcrumbEllipsis.tsx
+msgid "More"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Must be at least {PASSWORD_MIN_LENGTH} characters"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Must be at most {PASSWORD_MAX_BYTES} bytes"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "My servers"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+#: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 msgid "Name"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Navigation"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/network.tsx
+msgid "Network"
+msgstr ""
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/networking.tsx
+msgid "Networking"
+msgstr ""
+
+#: resources/scripts/features/tokens/expiry.ts
+msgid "Never"
+msgstr ""
+
+#: resources/scripts/features/tokens/expiry.ts
+msgid "Never expires"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Never used"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "New password"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
@@ -190,16 +1062,88 @@ msgstr ""
 msgid "New policy"
 msgstr ""
 
+#: resources/scripts/routes/_app/admin/_dashboard/server-presets.create.tsx
+msgid "New preset"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.create.tsx
+msgid "New server"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/PaginationFooter.tsx
+msgid "Next"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "No API tokens"
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "No Convoy account is linked to that identity. Ask an administrator to create your account, or sign in and connect the provider from your account settings."
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
 msgid "No firewall policies"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableFilteredEmpty.tsx
+msgid "No matching results"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "No node has these tags"
 msgstr ""
 
+#: resources/scripts/features/account/components/PasskeyList.tsx
+msgid "No passkeys"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "No results"
+msgstr ""
+
+#: resources/scripts/components/ui/Forms/ResourceComboboxForm.tsx
+msgid "No results found"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableFacetedFilter.tsx
+msgid "No results found."
+msgstr ""
+
+#: resources/scripts/components/ui/Chart/MetricChart.tsx
+msgid "No sample"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "No servers"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
 msgid "No servers found"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "No sessions"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "No SSH keys"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+msgid "Node"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+msgid "Nodes"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorStatus.tsx
+msgid "Not set up"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
@@ -210,14 +1154,105 @@ msgstr ""
 msgid "Nothing"
 msgstr ""
 
+#: resources/scripts/components/ui/Toast/ToastViewport.tsx
+msgid "Notifications"
+msgstr ""
+
+#: resources/scripts/components/ui/Password/PasswordStrengthIndicator.tsx
+msgid "Numbers and symbols aren't required. Passwords that have appeared in a data leak aren't allowed."
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
+msgid "Off"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorStatus.tsx
+msgid "On"
+msgstr ""
+
 #. placeholder {0}: policy.name
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Open {0} in Policies"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Open account menu"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/SidebarToggle.tsx
+#: resources/scripts/components/ui/Table/Actions.tsx
+msgid "Open menu"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "or"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Other sessions revoked"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Outbound"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/index.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/index.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Overview"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx
+#: resources/scripts/routes/auth.tsx
+msgid "Page not found"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Passkey"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+msgid "Passkey added"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
+msgid "Passkey deleted"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
+msgid "Passkey renamed"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+msgid "Passkeys"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+msgid "Passkeys need HTTPS. Open the panel over HTTPS to add one."
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Password"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Password reset"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+msgid "Password updated"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+msgid "Passwords don't match"
 msgstr ""
 
 #. placeholder {0}: policy.name
@@ -229,8 +1264,28 @@ msgstr ""
 msgid "Paused"
 msgstr ""
 
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Picture"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Picture removed"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Picture updated"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Pictures must be under 10 MB"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/policies.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/policies.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/policies.lazy.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/policies.tsx
 msgid "Policies"
 msgstr ""
 
@@ -263,9 +1318,80 @@ msgstr ""
 msgid "Ports of rule {0}"
 msgstr ""
 
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Power"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/PaginationFooter.tsx
+msgid "Previous"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard.tsx
+#: resources/scripts/routes/_app/_dashboard/account/index.lazy.tsx
+#: resources/scripts/routes/_app/_dashboard/account/index.tsx
+msgid "Profile"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Profile updated"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Protocol of rule {0}"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/account/security.lazy.tsx
+msgid "Provider connected"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/provisioners.tsx
+msgid "Provisioners"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+msgid "Provisioning"
+msgstr ""
+
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
+msgid "Public key"
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.lazy.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
+msgid "Ready"
+msgstr ""
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/rebuild.tsx
+msgid "Rebuild"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Recovery code"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+msgid "Recovery codes"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+msgid "Recovery codes reset"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/relays.tsx
+msgid "Relays"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Remove"
 msgstr ""
 
 #. placeholder {0}: server.name
@@ -273,9 +1399,74 @@ msgstr ""
 msgid "Remove {0}"
 msgstr ""
 
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Remove {removingName}?"
+msgstr ""
+
+#: resources/scripts/components/ui/Forms/TagsForm.tsx
+msgid "Remove {tag}"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Remove rule {0}"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "Removing this key takes it off this list. Servers it was already added to keep it."
+msgstr ""
+
+#: resources/scripts/features/account/components/Passkey.tsx
+#: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
+msgid "Rename"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeyRenameDialog.tsx
+msgid "Rename <0>{name}</0>"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Request a new link"
+msgstr ""
+
+#: resources/scripts/features/account/components/PasswordChangeDialog.tsx
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Required"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableToolbar.tsx
+#: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+msgid "Reset"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+msgid "Reset codes"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+msgid "Reset link no longer valid"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/reset-password.$token.tsx
+msgid "Reset password"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+msgid "Reset recovery codes?"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
+msgid "Resetting replaces all eight codes with new ones. The codes you saved stop working."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+msgid "Resources"
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Restoring backup"
 msgstr ""
 
 #. placeholder {0}: policy.name
@@ -283,8 +1474,50 @@ msgstr ""
 msgid "Resume {0}"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
+msgid "Retry"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Return to the parent view"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
 msgid "Review"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Revoke"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Revoke {revokingName}?"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Revoke all"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Revoke all other sessions?"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Revoke other sessions"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Revoke this session?"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/roles.tsx
+msgid "Roles"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTablePagination.tsx
+msgid "Rows per page"
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
@@ -292,20 +1525,197 @@ msgstr ""
 msgid "Rules"
 msgstr ""
 
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
+msgid "Running"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Save"
 msgstr ""
 
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Save changes"
+msgstr ""
+
+#: resources/scripts/features/account/components/AvatarCropDialog.tsx
+msgid "Save picture"
+msgstr ""
+
+#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
+msgid "Save these recovery codes"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Scan the QR code with the app, then enter the 6-digit code it shows."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearch.tsx
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Search"
+msgstr ""
+
+#: resources/scripts/components/ui/Forms/ResourceComboboxForm.tsx
+msgid "Search {label}"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Search pages, servers and nodes"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 msgid "Search servers"
 msgstr ""
 
+#: resources/scripts/components/ui/Forms/ResourceComboboxForm.tsx
+msgid "Search..."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Searching…"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard.tsx
+#: resources/scripts/routes/_app/_dashboard/account/security.lazy.tsx
+#: resources/scripts/routes/_app/_dashboard/account/security.tsx
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/security.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/security.tsx
+msgid "Security"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+msgid "Select all"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+msgid "Select row"
+msgstr ""
+
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "Send reset link"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Server"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/server-presets.tsx
+msgid "Server presets"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/routes/_app/_dashboard.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/servers.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "Servers"
+msgstr ""
+
+#: resources/scripts/features/account/api-keys/api.ts
+msgid "Servers, read and write"
+msgstr ""
+
+#: resources/scripts/features/account/api-keys/api.ts
+msgid "Servers, read only"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Session revoked"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Sessions"
 msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
 msgid "Set by your provider"
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Set password and sign in"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
+msgid "Set up"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Set up authenticator app"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/settings.tsx
+#: resources/scripts/routes/_app/admin/settings.tsx
+msgid "Settings"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Setup key <0>{secretKey}</0>"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/permissions.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/sharing.tsx
+msgid "Sharing"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Show all"
+msgstr ""
+
+#: resources/scripts/components/ui/Item/OverflowItemGroup.tsx
+msgid "Show all {total} →"
+msgstr ""
+
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
+msgid "Shutting down"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+#: resources/scripts/routes/auth/(login)/login.tsx
+msgid "Sign in"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Sign out"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticationCard.tsx
+msgid "Sign-in"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
+msgid "Signing in with a password will no longer ask for a code from the app."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/sign-in.tsx
+msgid "Single sign-on"
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "Single sign-on failed. Try again."
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Size"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
+msgid "Something went wrong"
 msgstr ""
 
 #. placeholder {0}: index + 1
@@ -313,14 +1723,165 @@ msgstr ""
 msgid "Source of rule {0}"
 msgstr ""
 
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "SSH key"
+msgstr ""
+
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
+msgid "SSH key added"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "SSH key removed"
+msgstr ""
+
+#: resources/scripts/features/account/components/KeychainCard.tsx
+msgid "SSH keys"
+msgstr ""
+
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
+msgid "ssh-ed25519 AAAA… user@host"
+msgstr ""
+
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
+msgid "Starting"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Status"
+msgstr ""
+
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
+msgid "Stopped"
+msgstr ""
+
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
+msgid "Stopping"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/storage.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+#: resources/scripts/routes/_app/servers.$serverUuid/storage.tsx
+msgid "Storage"
+msgstr ""
+
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Storage and network"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.tsx
+msgid "Storages"
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.lazy.tsx
+#: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
+msgid "Suspended"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Switch to admin console"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Switch to client area"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "System"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Tagged nodes"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/telemetry.tsx
+msgid "Telemetry"
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "That account is already linked to a different Convoy user."
+msgstr ""
+
+#: resources/scripts/features/auth/passkeys.ts
+msgid "That passkey did not work"
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "That single sign-on provider is not available."
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "The single sign-on request expired or was invalid. Try again."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+#: resources/scripts/components/ui/ThemeToggle.tsx
+msgid "Theme"
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "This account is suspended."
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "This authenticator is already registered"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "This device"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "This email already has a Convoy account. Sign in to link {providerName} to it."
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "This invitation is no longer valid"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableViewOptions.tsx
+msgid "Toggle columns"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "token"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+msgid "Token created"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Token revoked"
+msgstr ""
+
+#: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Try again"
+msgstr ""
+
+#: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+msgid "Try again. If the problem continues, check your connection."
 msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Turn it off"
 msgstr ""
 
+#: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Turn off"
 msgstr ""
@@ -330,7 +1891,140 @@ msgstr ""
 msgid "Turn off {0}"
 msgstr ""
 
+#: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
+msgid "Turn off the authenticator app?"
+msgstr ""
+
 #. placeholder {0}: policy.name
 #: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
 msgid "Turn on {0}"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.tsx
+msgid "Two-factor authentication"
+msgstr ""
+
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
+msgid "Unknown"
+msgstr ""
+
+#: resources/scripts/features/account/components/SessionListCard.tsx
+msgid "Unknown address"
+msgstr ""
+
+#: resources/scripts/features/account/sessions/api.ts
+msgid "Unknown device"
+msgstr ""
+
+#: resources/scripts/components/ui/Forms/LimitField.tsx
+msgid "Unlimited"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/settings.tsx
+#: resources/scripts/routes/_app/admin/settings/updates.tsx
+msgid "Updates"
+msgstr ""
+
+#: resources/scripts/features/account/components/ProfileCard.tsx
+msgid "Upload"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Use a code"
+msgstr ""
+
+#: resources/scripts/features/auth/components/LoginWithPasskeyButton.tsx
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Use a passkey"
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Use a passkey instead"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Use a recovery code"
+msgstr ""
+
+#: resources/scripts/features/account/components/ApiKeysCard.tsx
+msgid "Used {when}"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+msgid "User"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/users.tsx
+#: resources/scripts/routes/_app/admin/users.$userId.tsx
+msgid "Users"
+msgstr ""
+
+#: resources/scripts/utils/password.ts
+msgid "Uses at least {PASSWORD_MIN_LENGTH} characters"
+msgstr ""
+
+#: resources/scripts/utils/password.ts
+msgid "Uses at most {PASSWORD_MAX_BYTES} bytes"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+msgid "Verify"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableViewOptions.tsx
+#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
+msgid "View"
+msgstr ""
+
+#: resources/scripts/features/account/api-keys/api.ts
+msgid "View and manage your servers."
+msgstr ""
+
+#: resources/scripts/features/account/api-keys/api.ts
+msgid "View your servers without making changes."
+msgstr ""
+
+#: resources/scripts/features/servers/lifecycle.ts
+msgid "Waiting for an OS"
+msgstr ""
+
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "Waiting for your passkey"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Waiting for your passkey…"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/webhooks.tsx
+msgid "Webhooks"
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Welcome, <0>{name}</0>"
+msgstr ""
+
+#: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
+msgid "Work laptop"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Workspace"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+#: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
+msgid "you@example.com"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Your browser will ask for your fingerprint, face, or security key. Select Confirm to try again."
+msgstr ""
+
+#: resources/scripts/features/account/components/AvatarCropDialog.tsx
+msgid "Zoom"
 msgstr ""

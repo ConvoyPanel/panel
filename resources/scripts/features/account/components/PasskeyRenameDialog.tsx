@@ -5,6 +5,7 @@ import {
 } from '@/features/account/passkeys/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -29,6 +30,7 @@ const schema = z.object({
 })
 
 const PasskeyRenameDialog = () => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const {
         open: isRenameDialogOpen,
@@ -52,12 +54,14 @@ const PasskeyRenameDialog = () => {
 
         await renamePasskey(passkey.id, data.name)
 
-        toast.add({ title: 'Passkey renamed', type: 'success' })
+        toast.add({ title: t`Passkey renamed`, type: 'success' })
 
         await queryClient.invalidateQueries({ queryKey: passkeyQueries.all() })
 
         close()
     }
+
+    const name = passkey?.name
 
     return (
         <ResponsiveDialog
@@ -67,24 +71,28 @@ const PasskeyRenameDialog = () => {
             <ResponsiveDialogContent className={'max-h-[50vh]'}>
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
-                        Rename <bdi>{passkey?.name}</bdi>
+                        <Trans>
+                            Rename <bdi>{name}</bdi>
+                        </Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
-                            <InputForm name={'name'} label={'Name'} />
+                            <InputForm name={'name'} label={t`Name`} />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Rename</FormButton>
+                            <FormButton>
+                                <Trans>Rename</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

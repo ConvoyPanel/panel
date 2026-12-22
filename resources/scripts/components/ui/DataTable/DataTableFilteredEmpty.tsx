@@ -1,3 +1,5 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+
 import { Button } from '@/components/ui/Button'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 
@@ -11,17 +13,21 @@ interface Props {
  * `emptyState`, which means "nothing has been created yet" and carries the
  * create action instead.
  */
-const DataTableFilteredEmpty = ({ onClear }: Props) => (
-    <SimpleEmptyState
-        illustration={'search'}
-        title={'No matching results'}
-        description={'Change the search or clear the filters.'}
-        action={
-            <Button variant={'outline'} onClick={onClear}>
-                Clear filters
-            </Button>
-        }
-    />
-)
+const DataTableFilteredEmpty = ({ onClear }: Props) => {
+    const { t } = useLingui()
+
+    return (
+        <SimpleEmptyState
+            illustration={'search'}
+            title={t`No matching results`}
+            description={t`Change the search or clear the filters.`}
+            action={
+                <Button variant={'outline'} onClick={onClear}>
+                    <Trans>Clear filters</Trans>
+                </Button>
+            }
+        />
+    )
+}
 
 export default DataTableFilteredEmpty

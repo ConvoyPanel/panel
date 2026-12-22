@@ -1,5 +1,6 @@
 import { cn } from '@/utils'
 import { evaluatePassword } from '@/utils/password.ts'
+import { Trans } from '@lingui/react/macro'
 import { IconCheck, IconX } from '@tabler/icons-react'
 import { useMemo } from 'react'
 
@@ -45,8 +46,10 @@ const PasswordStrengthIndicator = ({ password }: Props) => {
                 ))}
             </ul>
             <p className={'text-muted-foreground'}>
-                Numbers and symbols aren't required. Passwords that have
-                appeared in a data leak aren't allowed.
+                <Trans>
+                    Numbers and symbols aren't required. Passwords that have
+                    appeared in a data leak aren't allowed.
+                </Trans>
             </p>
         </div>
     )

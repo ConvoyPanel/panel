@@ -1,6 +1,7 @@
 import { preloadNode, useNode } from '@/features/nodes/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
+import { msg } from '@lingui/core/macro'
 import {
     IconAdjustmentsHorizontal,
     IconDatabase,
@@ -23,9 +24,9 @@ const NodeLayout = () => {
 
     const nav: SidebarNav = {
         key: `admin-node:${nodeId}`,
-        back: { label: 'Nodes', to: '/admin/nodes' },
+        back: { label: msg`Nodes`, to: '/admin/nodes' },
         context: {
-            title: node?.displayName ?? 'Node',
+            title: node?.displayName ?? msg`Node`,
             subtitle: node?.fqdn,
             icon: IconServer,
             to: `/admin/nodes/${nodeId}`,
@@ -35,7 +36,7 @@ const NodeLayout = () => {
                 items: [
                     {
                         icon: IconLayoutGrid,
-                        label: 'Overview',
+                        label: msg`Overview`,
                         path: `/admin/nodes/${nodeId}`,
                         activeOptions: {
                             exact: true,
@@ -43,42 +44,42 @@ const NodeLayout = () => {
                     },
                     {
                         icon: IconServer,
-                        label: 'Servers',
+                        label: msg`Servers`,
                         path: `/admin/nodes/${nodeId}/servers`,
                     },
                 ],
             },
             {
-                label: 'Resources',
+                label: msg`Resources`,
                 items: [
                     {
                         icon: IconDatabase,
-                        label: 'Storages',
+                        label: msg`Storages`,
                         path: `/admin/nodes/${nodeId}/storages`,
                     },
                     {
                         icon: IconNetwork,
-                        label: 'Network',
+                        label: msg`Network`,
                         path: `/admin/nodes/${nodeId}/network`,
                     },
                     {
                         icon: IconWorld,
-                        label: 'IPAM',
+                        label: msg`IPAM`,
                         path: `/admin/nodes/${nodeId}/ipam`,
                     },
                 ],
             },
             {
-                label: 'Configuration',
+                label: msg`Configuration`,
                 items: [
                     {
                         icon: IconShieldCheck,
-                        label: 'Policies',
+                        label: msg`Policies`,
                         path: `/admin/nodes/${nodeId}/policies`,
                     },
                     {
                         icon: IconAdjustmentsHorizontal,
-                        label: 'Settings',
+                        label: msg`Settings`,
                         path: `/admin/nodes/${nodeId}/settings`,
                     },
                 ],
@@ -99,6 +100,6 @@ export const Route = createFileRoute('/_app/admin/nodes/$nodeId')({
         preloadNode(Number(nodeId)).catch(processAxiosError),
     component: NodeLayout,
     staticData: {
-        title: 'Dashboard',
+        title: msg`Dashboard`,
     },
 })

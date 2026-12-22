@@ -9,6 +9,7 @@ import {
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -41,11 +42,12 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
  * dialogs keep only the one-time reveal of what their own flow just minted.
  */
 const RecoveryCodesMainDialog = () => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const { data: hasCodes } = useHasRecoveryCodes()
     const openModal = useOpenModal(useRecoveryCodesModalStore)
     const { copy } = useClipboard({
-        successMessage: 'Copied recovery codes to clipboard',
+        successMessage: t`Copied recovery codes to clipboard`,
     })
 
     // Two gates, both required: the endpoint is behind
@@ -73,12 +75,12 @@ const RecoveryCodesMainDialog = () => {
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <AuthSetting
-                title={'Recovery codes'}
+                title={t`Recovery codes`}
                 action={
                     <ResponsiveDialogTrigger
                         render={
                             <Button variant={'outline'} size={'sm'}>
-                                View
+                                <Trans>View</Trans>
                             </Button>
                         }
                     />
@@ -87,11 +89,13 @@ const RecoveryCodesMainDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Recovery codes
+                        <Trans>Recovery codes</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Each code signs you in once if you lose your
-                        authenticator app or passkeys.
+                        <Trans>
+                            Each code signs you in once if you lose your
+                            authenticator app or passkeys.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -113,18 +117,22 @@ const RecoveryCodesMainDialog = () => {
                             variant={'destructiveOutline'}
                             onClick={() => openModal('reset')}
                         >
-                            Reset codes
+                            <Trans>Reset codes</Trans>
                         </Button>
                     }
                 >
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Close</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Close</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         disabled={!codes}
                         onClick={() => codes && copy(codes.join('\n'))}
                     >
-                        Copy codes
+                        <Trans>Copy codes</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
 

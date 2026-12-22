@@ -1,4 +1,5 @@
 import { adminAuditQueries } from '@/features/audit/api.ts'
+import { msg } from '@lingui/core/macro'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { isBareList, prefetch } from '@/lib/prefetch.ts'
@@ -8,6 +9,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/audit-log')({
         if (isBareList(location)) prefetch(adminAuditQueries.list({ page: 1 }))
     },
     staticData: {
-        title: 'Audit log',
+        title: msg`Audit log`,
     },
 })

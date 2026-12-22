@@ -8,6 +8,8 @@ import {
 } from '@/features/auth/passkeys.ts'
 import { passwordResetsEnabled } from '@/features/auth/password-reset.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -26,8 +28,8 @@ import { InputForm } from '@/components/ui/Forms'
 import { toast } from '@/components/ui/Toast'
 
 const schema = z.object({
-    email: z.string().email(),
-    password: z.string().min(1, 'Password is required'),
+    email: z.string().email({ error: () => t`Enter a valid email address` }),
+    password: z.string().min(1, { error: () => t`Required` }),
 })
 
 const Login = () => {
@@ -49,6 +51,7 @@ const Login = () => {
     const linkingProvider = oauthLink
         ? providers.find(provider => provider.id === oauthLink)
         : undefined
+    const providerName = linkingProvider?.label
 
     useEffect(() => {
         if (oauthError) {
@@ -90,10 +93,10 @@ const Login = () => {
             })
         } catch {
             form.setError('email', {
-                message: 'Invalid email or password',
+                message: t`Invalid email or password`,
             })
             form.setError('password', {
-                message: 'Invalid email or password',
+                message: t`Invalid email or password`,
             })
         }
     }
@@ -101,11 +104,15 @@ const Login = () => {
     return (
         <>
             <CardHeader>
-                <CardTitle as={'h1'}>Sign in</CardTitle>
+                <CardTitle as={'h1'}>
+                    <Trans>Sign in</Trans>
+                </CardTitle>
                 {linkingProvider && (
                     <CardDescription>
-                        This email already has a Convoy account. Sign in to link{' '}
-                        {linkingProvider.label} to it.
+                        <Trans>
+                            This email already has a Convoy account. Sign in to
+                            link {providerName} to it.
+                        </Trans>
                     </CardDescription>
                 )}
             </CardHeader>
@@ -127,7 +134,7 @@ const Login = () => {
                                         className={'bg-hairline h-px flex-1'}
                                         aria-hidden
                                     />
-                                    or
+                                    <Trans>or</Trans>
                                     <span
                                         className={'bg-hairline h-px flex-1'}
                                         aria-hidden
@@ -138,14 +145,14 @@ const Login = () => {
                         <FieldGroup>
                             <InputForm
                                 name={'email'}
-                                label={'Email'}
+                                label={t`Email`}
                                 type={'email'}
-                                placeholder={'you@example.com'}
+                                placeholder={t`you@example.com`}
                                 autoComplete={PASSKEY_AUTOFILL_AUTOCOMPLETE}
                             />
                             <InputForm
                                 name={'password'}
-                                label={'Password'}
+                                label={t`Password`}
                                 type={'password'}
                                 autoComplete={'current-password'}
                                 labelAction={
@@ -156,7 +163,7 @@ const Login = () => {
                                                 'text-hint text-muted-foreground hover:text-foreground underline-offset-4 hover:underline'
                                             }
                                         >
-                                            Forgot password?
+                                            <Trans>Forgot password?</Trans>
                                         </Link>
                                     )
                                 }
@@ -165,7 +172,9 @@ const Login = () => {
                         {/* In the white card, not the tray footer: the footer
                             sizes its buttons for a tray (28px), and this is the
                             page's one primary, at 34px. */}
-                        <FormButton className={'w-full'}>Sign in</FormButton>
+                        <FormButton className={'w-full'}>
+                            <Trans>Sign in</Trans>
+                        </FormButton>
                     </CardContent>
                     {/* The repair path for passkeys, which the email field
                         already offers through autofill. */}

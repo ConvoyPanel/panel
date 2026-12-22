@@ -52,7 +52,7 @@ import UserAvatar from '@/components/ui/UserAvatar.tsx'
  * the administrator is and why: the panel knows the switch is off, not what
  * upstream system it was turned off for.
  */
-const MANAGED_NOTE = 'Managed by an administrator.'
+const MANAGED_NOTE = <Trans>Managed by an administrator.</Trans>
 
 /**
  * A row of the profile card, in the settings rows' shape (Settings board): the
@@ -142,6 +142,7 @@ const LanguageRow = () => {
 }
 
 const ProfileCard = () => {
+    const { t } = useLingui()
     const { data: user } = useUser()
     const mutate = useQueryMutator<AuthenticatedUser>(currentUserQueries.all())
     const input = useRef<HTMLInputElement>(null)
@@ -166,7 +167,7 @@ const ProfileCard = () => {
         mutationFn: updateProfile,
         onSuccess: async updated => {
             await mutate(() => updated)
-            toast.add({ title: 'Profile updated', type: 'success' })
+            toast.add({ title: t`Profile updated`, type: 'success' })
         },
     })
 
@@ -176,20 +177,20 @@ const ProfileCard = () => {
         onSuccess: async updated => {
             await mutate(() => updated)
             setCropping(null)
-            toast.add({ title: 'Picture updated', type: 'success' })
+            toast.add({ title: t`Picture updated`, type: 'success' })
         },
         onError: () =>
-            toast.add({ title: "Couldn't upload the picture", type: 'error' }),
+            toast.add({ title: t`Couldn't upload the picture`, type: 'error' }),
     })
 
     const { mutateAsync: remove, isPending: removing } = useMutation({
         mutationFn: removeAvatar,
         onSuccess: async updated => {
             await mutate(() => updated)
-            toast.add({ title: 'Picture removed', type: 'success' })
+            toast.add({ title: t`Picture removed`, type: 'success' })
         },
         onError: () =>
-            toast.add({ title: "Couldn't remove the picture", type: 'error' }),
+            toast.add({ title: t`Couldn't remove the picture`, type: 'error' }),
     })
 
     const choose = (file?: File) => {
@@ -198,7 +199,7 @@ const ProfileCard = () => {
         // Checked here as well as on the server so a photo that is never going
         // to be accepted doesn't have to upload first to find out.
         if (file.size > AVATAR_MAX_BYTES) {
-            toast.add({ title: 'Pictures must be under 10 MB', type: 'error' })
+            toast.add({ title: t`Pictures must be under 10 MB`, type: 'error' })
 
             return
         }
@@ -211,7 +212,10 @@ const ProfileCard = () => {
             await save(data)
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't save the profile", type: 'error' })
+                toast.add({
+                    title: t`Couldn't save the profile`,
+                    type: 'error',
+                })
             }
         }
     }
@@ -228,7 +232,7 @@ const ProfileCard = () => {
                                 <RowLabel
                                     note={!canChangeAvatar && MANAGED_NOTE}
                                 >
-                                    Picture
+                                    <Trans>Picture</Trans>
                                 </RowLabel>
                                 {/* The picture stays whether or not it can be
                                     changed: a locked field still says what it
@@ -265,7 +269,7 @@ const ProfileCard = () => {
                                                     input.current?.click()
                                                 }
                                             >
-                                                Upload
+                                                <Trans>Upload</Trans>
                                             </Button>
                                             {user?.avatarUrl ? (
                                                 <Button
@@ -282,7 +286,7 @@ const ProfileCard = () => {
                                                         )
                                                     }
                                                 >
-                                                    Remove
+                                                    <Trans>Remove</Trans>
                                                 </Button>
                                             ) : null}
                                         </>
@@ -308,7 +312,7 @@ const ProfileCard = () => {
                                             }
                                         >
                                             <FormLabel className={'text-sm'}>
-                                                Display name
+                                                <Trans>Display name</Trans>
                                             </FormLabel>
                                             {!canChangeName && (
                                                 <span
@@ -350,7 +354,7 @@ const ProfileCard = () => {
                                 <RowLabel
                                     note={!canChangeEmail && MANAGED_NOTE}
                                 >
-                                    Email
+                                    <Trans>Email</Trans>
                                 </RowLabel>
                                 <div
                                     className={
@@ -373,7 +377,7 @@ const ProfileCard = () => {
                                                     type={'button'}
                                                     className={'shrink-0'}
                                                 >
-                                                    Change
+                                                    <Trans>Change</Trans>
                                                 </Button>
                                             }
                                         />
@@ -387,7 +391,7 @@ const ProfileCard = () => {
                         {canChangeName && (
                             <CardFooter>
                                 <FormButton disabled={!form.formState.isDirty}>
-                                    Save changes
+                                    <Trans>Save changes</Trans>
                                 </FormButton>
                             </CardFooter>
                         )}

@@ -1,4 +1,5 @@
 import useAsyncFunction from '@/hooks/use-async-function.ts'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useRef } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -79,7 +80,11 @@ const ConfirmWithAuthDialog = <T,>({
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         loading={state.loading}

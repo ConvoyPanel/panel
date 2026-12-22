@@ -6,6 +6,7 @@ import { useAuthenticatorModalStore } from '@/features/account/components/Authen
 import { recoveryCodeQueries } from '@/features/account/recovery-codes/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/Button'
@@ -21,6 +22,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const AuthenticatorDisableDialog = () => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { open, close } = useModal(useAuthenticatorModalStore, 'disable')
 
@@ -38,14 +40,14 @@ const AuthenticatorDisableDialog = () => {
             })
 
             toast.add({
-                title: 'Authenticator app turned off',
+                title: t`Authenticator app turned off`,
                 type: 'success',
             })
 
             close()
         } catch (e) {
             toast.add({
-                title: "Couldn't turn off the authenticator app",
+                title: t`Couldn't turn off the authenticator app`,
                 type: 'error',
             })
             throw e
@@ -57,23 +59,29 @@ const AuthenticatorDisableDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Turn off the authenticator app?
+                        <Trans>Turn off the authenticator app?</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Signing in with a password will no longer ask for a code
-                        from the app.
+                        <Trans>
+                            Signing in with a password will no longer ask for a
+                            code from the app.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         loading={state.loading}
                         variant={'destructive'}
                         onClick={disable}
                     >
-                        Turn off
+                        <Trans>Turn off</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

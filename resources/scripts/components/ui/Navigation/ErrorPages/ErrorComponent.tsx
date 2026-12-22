@@ -1,5 +1,6 @@
 import { Route as ClientDashboardRoute } from '@/routes/_app/_dashboard.tsx'
 import { Route as AdminDashboardRoute } from '@/routes/_app/admin/_dashboard.tsx'
+import { Trans } from '@lingui/react/macro'
 import {
     ErrorComponentProps,
     Link,
@@ -26,11 +27,17 @@ const ErrorComponent = ({ error, reset }: ErrorComponentProps) => {
 
     return (
         <ErrorPageLayout>
-            <ErrorCode>Error</ErrorCode>
-            <ErrorTitle>Something went wrong</ErrorTitle>
+            <ErrorCode>
+                <Trans>Error</Trans>
+            </ErrorCode>
+            <ErrorTitle>
+                <Trans>Something went wrong</Trans>
+            </ErrorTitle>
             <ErrorDescription>{error.message}</ErrorDescription>
             <ErrorFooter>
-                <Button onClick={() => router.history.back()}>Go back</Button>
+                <Button onClick={() => router.history.back()}>
+                    <Trans>Go back</Trans>
+                </Button>
                 <Link
                     to={
                         isAdmin
@@ -41,10 +48,10 @@ const ErrorComponent = ({ error, reset }: ErrorComponentProps) => {
                         variant: 'ghost',
                     })}
                 >
-                    Home
+                    <Trans>Home</Trans>
                 </Link>
                 <Button onClick={reset} variant={'ghost'}>
-                    Retry
+                    <Trans>Retry</Trans>
                 </Button>
             </ErrorFooter>
         </ErrorPageLayout>

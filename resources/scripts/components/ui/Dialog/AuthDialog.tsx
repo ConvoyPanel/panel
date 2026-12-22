@@ -9,6 +9,7 @@ import useIdentityConfirmationStore, {
 } from '@/stores/identity-confirmation-store.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconFingerprint } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -56,6 +57,7 @@ interface Props {
  * flash.
  */
 const AuthDialog = ({ onCancel }: Props) => {
+    const { t } = useLingui()
     const [confirmationType, setConfirmationType] =
         useIdentityConfirmationStore(
             useShallow(state => [
@@ -143,7 +145,7 @@ const AuthDialog = ({ onCancel }: Props) => {
             if (handleFormErrors(e, form.setError)) return
 
             const message =
-                e instanceof Error ? e.message : 'An unexpected error occurred'
+                e instanceof Error ? e.message : t`An unexpected error occurred`
 
             toast.add({ title: message, type: 'error' })
         }
@@ -157,10 +159,10 @@ const AuthDialog = ({ onCancel }: Props) => {
             <ResponsiveDialogContent className={'max-h-[50vh]'}>
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
-                        Authorization required
+                        <Trans>Authorization required</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Enter your credentials to continue.
+                        <Trans>Enter your credentials to continue.</Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
@@ -194,19 +196,19 @@ const AuthDialog = ({ onCancel }: Props) => {
                                         <TabsTrigger
                                             value={ConfirmationType.Password}
                                         >
-                                            Password
+                                            <Trans>Password</Trans>
                                         </TabsTrigger>
                                         <TabsTrigger
                                             value={ConfirmationType.Passkey}
                                         >
-                                            Passkey
+                                            <Trans>Passkey</Trans>
                                         </TabsTrigger>
                                     </TabsList>
                                 </div>
                                 <TabsContent value={ConfirmationType.Password}>
                                     <InputForm
                                         name={'password'}
-                                        label={'Password'}
+                                        label={t`Password`}
                                         type={'password'}
                                     />
                                 </TabsContent>
@@ -232,8 +234,8 @@ const AuthDialog = ({ onCancel }: Props) => {
                                             }
                                         >
                                             {form.formState.isSubmitting
-                                                ? 'Waiting for your passkey…'
-                                                : 'Your browser will ask for your fingerprint, face, or security key. Select Confirm to try again.'}
+                                                ? t`Waiting for your passkey…`
+                                                : t`Your browser will ask for your fingerprint, face, or security key. Select Confirm to try again.`}
                                         </p>
                                     </div>
                                 </TabsContent>
@@ -243,11 +245,13 @@ const AuthDialog = ({ onCancel }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Confirm</FormButton>
+                            <FormButton>
+                                <Trans>Confirm</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

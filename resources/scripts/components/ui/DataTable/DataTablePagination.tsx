@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Table } from '@tanstack/react-table'
 
 import {
@@ -25,6 +26,7 @@ const DataTablePagination = <TData,>({
     perPageOptions = [10, 20, 30, 40, 50],
     showPerPageOptions,
 }: DataTablePaginationProps<TData>) => {
+    const { t } = useLingui()
     const { pageIndex, pageSize } = table.getState().pagination
     const perPageItems = perPageOptions.map(size => ({
         value: `${size}`,
@@ -51,7 +53,7 @@ const DataTablePagination = <TData,>({
                 >
                     <SelectTrigger
                         className={'h-7 w-[70px]'}
-                        aria-label={'Rows per page'}
+                        aria-label={t`Rows per page`}
                     >
                         <SelectValue placeholder={pageSize} />
                     </SelectTrigger>

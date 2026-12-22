@@ -1,4 +1,6 @@
 import { cn } from '@/utils'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
     type CSSProperties,
     type PointerEvent,
@@ -429,7 +431,9 @@ const MetricChart = ({
                                 </span>
                             ))
                         ) : (
-                            <span>&nbsp;</span>
+                            <span>
+                                <Trans>&nbsp;</Trans>
+                            </span>
                         )}
                     </div>
                 </div>
@@ -529,7 +533,7 @@ const Readout = ({
                     <span className={'text-foreground font-medium'}>
                         {Number.isFinite(row.value)
                             ? formatValue(row.value)
-                            : 'No sample'}
+                            : t`No sample`}
                     </span>
                 </span>
             ))}

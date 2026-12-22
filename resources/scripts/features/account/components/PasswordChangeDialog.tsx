@@ -4,6 +4,8 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -27,22 +29,22 @@ import { toast } from '@/components/ui/Toast'
 
 const schema = z
     .object({
-        currentPassword: z.string().min(1, 'Required'),
+        currentPassword: z.string().min(1, { error: () => t`Required` }),
         password: z
             .string()
-            .min(
-                PASSWORD_MIN_LENGTH,
-                `Must be at least ${PASSWORD_MIN_LENGTH} characters`
-            )
+            .min(PASSWORD_MIN_LENGTH, {
+                error: () =>
+                    t`Must be at least ${PASSWORD_MIN_LENGTH} characters`,
+            })
             .refine(
                 pwd =>
                     new TextEncoder().encode(pwd).length <= PASSWORD_MAX_BYTES,
-                `Must be at most ${PASSWORD_MAX_BYTES} bytes`
+                { error: () => t`Must be at most ${PASSWORD_MAX_BYTES} bytes` }
             ),
-        passwordConfirmation: z.string().min(1, 'Required'),
+        passwordConfirmation: z.string().min(1, { error: () => t`Required` }),
     })
     .refine(data => data.password === data.passwordConfirmation, {
-        message: "Passwords don't match",
+        error: () => t`Passwords don't match`,
         path: ['passwordConfirmation'],
     })
 
@@ -67,11 +69,11 @@ const PasswordChangeDialog = () => {
             await updatePassword(data)
             afterClose(() => form.reset())
             setOpen(false)
-            toast.add({ title: 'Password updated', type: 'success' })
+            toast.add({ title: t`Password updated`, type: 'success' })
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
-                    title: "Couldn't change the password",
+                    title: t`Couldn't change the password`,
                     type: 'error',
                 })
             }
@@ -85,12 +87,12 @@ const PasswordChangeDialog = () => {
             onOpenChangeComplete={onOpenChangeComplete}
         >
             <AuthSetting
-                title={'Password'}
+                title={t`Password`}
                 action={
                     <ResponsiveDialogTrigger
                         render={
                             <Button variant={'outline'} size={'sm'}>
-                                Change
+                                <Trans>Change</Trans>
                             </Button>
                         }
                     />
@@ -99,7 +101,7 @@ const PasswordChangeDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Change password
+                        <Trans>Change password</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -107,13 +109,13 @@ const PasswordChangeDialog = () => {
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm
-                                    label={'Current password'}
+                                    label={t`Current password`}
                                     name={'currentPassword'}
                                     autoComplete='current-password'
                                     type={'password'}
                                 />
                                 <InputForm
-                                    label={'New password'}
+                                    label={t`New password`}
                                     name={'password'}
                                     autoComplete={'new-password'}
                                     type={'password'}
@@ -126,7 +128,7 @@ const PasswordChangeDialog = () => {
                                     />
                                 )}
                                 <InputForm
-                                    label={'Confirm new password'}
+                                    label={t`Confirm new password`}
                                     name={'passwordConfirmation'}
                                     autoComplete={'new-password'}
                                     type={'password'}
@@ -137,11 +139,13 @@ const PasswordChangeDialog = () => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Change password</FormButton>
+                            <FormButton>
+                                <Trans>Change password</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

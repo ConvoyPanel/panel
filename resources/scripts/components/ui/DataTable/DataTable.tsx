@@ -3,6 +3,8 @@ import useRowTransition from '@/hooks/use-row-transition.ts'
 import { DataTableProps } from '@/types/data-table.ts'
 import { cn } from '@/utils'
 import { getCommonPinningStyles } from '@/utils/data-table.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import {
     ColumnDef,
@@ -58,7 +60,7 @@ const selectionColumn = <TData,>(): ColumnDef<TData> => ({
             checked={table.getIsAllPageRowsSelected()}
             indeterminate={table.getIsSomePageRowsSelected()}
             onCheckedChange={value => table.toggleAllPageRowsSelected(!!value)}
-            aria-label='Select all'
+            aria-label={t`Select all`}
             className='translate-y-[2px]'
         />
     ),
@@ -66,7 +68,7 @@ const selectionColumn = <TData,>(): ColumnDef<TData> => ({
         <Checkbox
             checked={row.getIsSelected()}
             onCheckedChange={value => row.toggleSelected(!!value)}
-            aria-label='Select row'
+            aria-label={t`Select row`}
             className='translate-y-[2px]'
         />
     ),
@@ -275,6 +277,7 @@ const DataTable = <TData,>({
     })
 
     const selectedRows = table.getSelectedRowModel().rows
+    const selectedCount = selectedRows.length
     const showBulkBar =
         enableRowSelection && !!bulkActions && selectedRows.length > 0
 
@@ -365,7 +368,7 @@ const DataTable = <TData,>({
                         )}
                     >
                         <span className='text-foreground mr-2 font-medium whitespace-nowrap tabular-nums'>
-                            {selectedRows.length} selected
+                            <Trans>{selectedCount} selected</Trans>
                         </span>
                         <span
                             aria-hidden
@@ -379,7 +382,7 @@ const DataTable = <TData,>({
                             size='icon'
                             className='size-8 shrink-0'
                             onClick={() => table.resetRowSelection()}
-                            aria-label='Clear selection'
+                            aria-label={t`Clear selection`}
                         >
                             <IconX className='size-3.5' />
                         </Button>
@@ -473,7 +476,7 @@ const DataTable = <TData,>({
                                         >
                                             {noRowsContent ?? (
                                                 <div className='text-muted-foreground flex h-24 items-center justify-center text-center'>
-                                                    No results
+                                                    <Trans>No results</Trans>
                                                 </div>
                                             )}
                                         </TableCell>
@@ -540,7 +543,7 @@ const DataTable = <TData,>({
                                         size={'sm'}
                                         className='text-muted-foreground justify-center'
                                     >
-                                        No results
+                                        <Trans>No results</Trans>
                                     </Item>
                                 )
                             ) : (

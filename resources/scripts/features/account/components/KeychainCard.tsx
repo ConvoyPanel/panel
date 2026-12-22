@@ -10,6 +10,8 @@ import { SSHKey } from '@/features/account/types.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
@@ -39,7 +41,11 @@ import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
 /** "Added Nov 20, 2026". */
-const addedOn = (key: SSHKey) => `Added ${format(key.createdAt, 'MMM d, yyyy')}`
+const addedOn = (key: SSHKey) => {
+    const date = format(key.createdAt, 'PP')
+
+    return t`Added ${date}`
+}
 
 const KeychainCard = () => {
     const mutate = useQueryMutator<SSHKey[]>(sshKeyQueries.all())
@@ -48,7 +54,8 @@ const KeychainCard = () => {
     // Kept past close so the title doesn't blank during the exit transition.
     const removing = useRef<SSHKey | null>(null)
     if (keyToRemove) removing.current = keyToRemove
-    const { copy } = useClipboard({ successMessage: 'Copied the public key' })
+    const removingName = isolate(removing.current?.name ?? t`SSH key`)
+    const { copy } = useClipboard({ successMessage: t`Copied the public key` })
 
     const { data: keys, isLoading, isError, refetch } = useSSHKeys()
 
@@ -56,10 +63,10 @@ const KeychainCard = () => {
         mutationFn: (key: SSHKey) => deleteSSHKey(key.id),
         onSuccess: (_, key) => {
             mutate(keys => keys?.filter(k => k.id !== key.id))
-            toast.add({ title: 'SSH key removed', type: 'success' })
+            toast.add({ title: t`SSH key removed`, type: 'success' })
         },
         onError: () =>
-            toast.add({ title: "Couldn't remove the key", type: 'error' }),
+            toast.add({ title: t`Couldn't remove the key`, type: 'error' }),
     })
 
     // No column labels: the title says what the rows are and each value
@@ -106,14 +113,14 @@ const KeychainCard = () => {
             cell: key => (
                 <Actions>
                     <DropdownMenuItem onClick={() => copy(key.publicKey)}>
-                        Copy public key
+                        <Trans>Copy public key</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         variant={'destructive'}
                         onClick={() => setKeyToRemove(key)}
                     >
-                        Remove
+                        <Trans>Remove</Trans>
                     </DropdownMenuItem>
                 </Actions>
             ),
@@ -124,13 +131,15 @@ const KeychainCard = () => {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>SSH keys</CardTitle>
+                    <CardTitle>
+                        <Trans>SSH keys</Trans>
+                    </CardTitle>
                     <CardAction>
                         <Button
                             variant={'outline'}
                             onClick={() => setCreateOpen(true)}
                         >
-                            Add SSH key
+                            <Trans>Add SSH key</Trans>
                         </Button>
                     </CardAction>
                 </CardHeader>
@@ -146,7 +155,7 @@ const KeychainCard = () => {
                     </CardContent>
                 ) : (
                     <CardTable
-                        caption={'SSH keys'}
+                        caption={t`SSH keys`}
                         rows={keys}
                         rowKey={key => key.id}
                         columns={columns}
@@ -154,8 +163,8 @@ const KeychainCard = () => {
                             <SimpleEmptyState
                                 illustration={'none'}
                                 icon={IconKey}
-                                title={'No SSH keys'}
-                                description={'Add a key to use it on a server.'}
+                                title={t`No SSH keys`}
+                                description={t`Add a key to use it on a server.`}
                             />
                         }
                     />
@@ -172,11 +181,11 @@ const KeychainCard = () => {
             <ConfirmWithAuthDialog
                 subject={keyToRemove}
                 onClose={() => setKeyToRemove(null)}
-                title={`Remove ${isolate(removing.current?.name ?? 'SSH key')}?`}
+                title={t`Remove ${removingName}?`}
                 description={() =>
-                    'Removing this key takes it off this list. Servers it was already added to keep it.'
+                    t`Removing this key takes it off this list. Servers it was already added to keep it.`
                 }
-                confirmText={'Remove'}
+                confirmText={t`Remove`}
                 onConfirm={remove}
             />
         </>

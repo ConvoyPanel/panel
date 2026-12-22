@@ -9,9 +9,11 @@ import ServerPowerActions from '@/features/servers/components/admin/ServerPowerA
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import ImportServerButton from '@/features/servers/import/components/ImportServerButton.tsx'
+import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
@@ -92,9 +94,13 @@ const statusFilter = (counts: StatusCounts): DataTableFilterField<Server> => ({
  * in red, work in progress in blue, a suspension in amber. A server with no
  * condition reads Ready, quietly (Servers board).
  */
-const ServerStatus = ({ server }: { server: Server }) =>
-    server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
-        <span className='text-faint'>Ready</span>
+const ServerStatus = ({ server }: { server: Server }) => {
+    const { i18n } = useLingui()
+
+    return server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
+        <span className='text-faint'>
+            <Trans>Ready</Trans>
+        </span>
     ) : (
         <span className='flex items-center gap-1.5'>
             {server.lifecycle !== ServerLifecycle.Ready && (
@@ -102,14 +108,18 @@ const ServerStatus = ({ server }: { server: Server }) =>
                     variant={
                         server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
                     }
-                    className='capitalize'
                 >
-                    {server.lifecycle.replace(/_/g, ' ')}
+                    {i18n._(lifecycleLabels[server.lifecycle])}
                 </Badge>
             )}
-            {server.suspendedAt && <Badge variant='warning'>Suspended</Badge>}
+            {server.suspendedAt && (
+                <Badge variant='warning'>
+                    <Trans>Suspended</Trans>
+                </Badge>
+            )}
         </span>
     )
+}
 
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>

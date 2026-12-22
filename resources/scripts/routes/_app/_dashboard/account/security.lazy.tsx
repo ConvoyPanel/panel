@@ -4,6 +4,7 @@ import KeychainCard from '@/features/account/components/KeychainCard.tsx'
 import OAuthConnectionsCard from '@/features/account/components/OAuthConnectionsCard.tsx'
 import SessionListCard from '@/features/account/components/SessionListCard.tsx'
 import { oauthErrorMessage } from '@/features/auth/oauth.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
@@ -11,6 +12,7 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 const Security = () => {
+    const { t } = useLingui()
     const { oauth_linked: oauthLinked, oauth_error: oauthError } =
         Route.useSearch()
     const navigate = Route.useNavigate()
@@ -21,7 +23,7 @@ const Security = () => {
         if (oauthError) {
             toast.add({ title: oauthErrorMessage(oauthError), type: 'error' })
         } else if (oauthLinked) {
-            toast.add({ title: 'Provider connected', type: 'success' })
+            toast.add({ title: t`Provider connected`, type: 'success' })
         }
 
         // Strip the one-shot params so a refresh doesn't re-toast.
@@ -33,7 +35,9 @@ const Security = () => {
         // One column at the settings width (Settings board): how this
         // account signs in first, then what it has handed out.
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
-            <Heading>Security</Heading>
+            <Heading>
+                <Trans>Security</Trans>
+            </Heading>
             <AuthenticationCard />
             <OAuthConnectionsCard />
             <SessionListCard />

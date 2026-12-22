@@ -13,6 +13,7 @@ import {
 import type { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -57,6 +58,7 @@ interface Props {
 }
 
 const CreateTokenModal = ({ mutate }: Props) => {
+    const { i18n } = useLingui()
     const [open, setOpen] = useState(false)
     const [created, setCreated] = useState<ApiKey | null>(null)
 
@@ -175,7 +177,12 @@ const CreateTokenModal = ({ mutate }: Props) => {
                                     <SelectForm
                                         name={'expiresIn'}
                                         label={'Expiration'}
-                                        items={[...tokenExpiryOptions]}
+                                        items={tokenExpiryOptions.map(
+                                            option => ({
+                                                value: option.value,
+                                                label: i18n._(option.label),
+                                            })
+                                        )}
                                     />
                                     <CheckboxForm
                                         name={'fullAccess'}

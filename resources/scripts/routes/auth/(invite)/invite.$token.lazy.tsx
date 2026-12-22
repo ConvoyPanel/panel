@@ -8,6 +8,8 @@ import { isPasskeyDismissal } from '@/features/auth/passkeys.ts'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
 import { IconKey, IconMailOff } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -38,14 +40,13 @@ import { toast } from '@/components/ui/Toast'
 const schema = z.object({
     password: z
         .string()
-        .min(
-            PASSWORD_MIN_LENGTH,
-            `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
-        )
+        .min(PASSWORD_MIN_LENGTH, {
+            error: () => t`Must be at least ${PASSWORD_MIN_LENGTH} characters`,
+        })
         .refine(
             value =>
                 new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
-            `Password must be at most ${PASSWORD_MAX_BYTES} bytes`
+            { error: () => t`Must be at most ${PASSWORD_MAX_BYTES} bytes` }
         ),
 })
 
@@ -86,8 +87,8 @@ const AcceptInvite = () => {
             toast.add({
                 title:
                     e instanceof Error && e.name === 'InvalidStateError'
-                        ? 'This authenticator is already registered'
-                        : getApiErrorMessage(e, "Couldn't add the passkey"),
+                        ? t`This authenticator is already registered`
+                        : getApiErrorMessage(e, t`Couldn't add the passkey`),
                 type: 'error',
             })
         },
@@ -111,7 +112,7 @@ const AcceptInvite = () => {
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
-                    title: 'This invitation is no longer valid',
+                    title: t`This invitation is no longer valid`,
                     type: 'error',
                 })
             }
@@ -129,15 +130,15 @@ const AcceptInvite = () => {
                 <SimpleEmptyState
                     illustration={'none'}
                     icon={IconMailOff}
-                    title={'Invitation no longer valid'}
+                    title={t`Invitation no longer valid`}
                     headingLevel={1}
-                    description={'Ask an administrator for a new one.'}
+                    description={t`Ask an administrator for a new one.`}
                     action={
                         <Button
                             variant={'outline'}
                             onClick={() => navigate({ to: '/auth/login' })}
                         >
-                            Back to sign in
+                            <Trans>Back to sign in</Trans>
                         </Button>
                     }
                 />
@@ -145,12 +146,16 @@ const AcceptInvite = () => {
         )
     }
 
+    const { name } = invite
+
     return (
         <>
             {/* The address is the account's identity line, under its name. */}
             <CardHeader>
                 <CardTitle as={'h1'}>
-                    Welcome, <bdi>{invite.name}</bdi>
+                    <Trans>
+                        Welcome, <bdi>{name}</bdi>
+                    </Trans>
                 </CardTitle>
                 <CardDescription>{invite.email}</CardDescription>
             </CardHeader>
@@ -170,7 +175,7 @@ const AcceptInvite = () => {
                         <FieldGroup>
                             <InputForm
                                 name={'password'}
-                                label={'Password'}
+                                label={t`Password`}
                                 type={'password'}
                                 autoComplete={'new-password'}
                                 autoFocus
@@ -187,7 +192,7 @@ const AcceptInvite = () => {
                         {/* Same layout as the sign-in page: the primary full
                             width in the card, the passkey option in the tray. */}
                         <FormButton className={'w-full'}>
-                            Set password and sign in
+                            <Trans>Set password and sign in</Trans>
                         </FormButton>
                     </CardContent>
                     {canUsePasskey && (
@@ -199,7 +204,7 @@ const AcceptInvite = () => {
                                 loading={isRegistering}
                                 icon={<IconKey className='size-4' />}
                             >
-                                Use a passkey instead
+                                <Trans>Use a passkey instead</Trans>
                             </Button>
                         </CardFooter>
                     )}

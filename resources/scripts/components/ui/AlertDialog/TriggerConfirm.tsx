@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import {
     KeyboardEvent,
     ReactNode,
@@ -50,11 +51,12 @@ const TriggerConfirm = ({
     open,
     title,
     description,
-    confirmText = 'Confirm',
+    confirmText,
     confirmButton,
     onConfirm,
     onCancel,
 }: TriggerConfirmProps) => {
+    const { t } = useLingui()
     const titleId = useId()
     const descriptionId = useId()
     const confirmRef = useRef<HTMLButtonElement>(null)
@@ -214,7 +216,7 @@ const TriggerConfirm = ({
                         )}
                         onClick={onConfirm}
                     >
-                        {confirmText}
+                        {confirmText ?? t`Confirm`}
                     </Button>
                 </div>
             </div>

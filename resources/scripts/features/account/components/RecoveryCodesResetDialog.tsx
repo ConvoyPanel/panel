@@ -5,6 +5,7 @@ import {
 } from '@/features/account/recovery-codes/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/Button'
@@ -20,6 +21,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const RecoveryCodesResetDialog = () => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const { open, close } = useModal(useRecoveryCodesModalStore, 'reset')
 
@@ -31,14 +33,14 @@ const RecoveryCodesResetDialog = () => {
                 queryKey: recoveryCodeQueries.codes().queryKey,
             })
 
-            toast.add({ title: 'Recovery codes reset', type: 'success' })
+            toast.add({ title: t`Recovery codes reset`, type: 'success' })
 
             // Closing this step reveals the parent, which is already showing the
             // codes, now the fresh ones. No separate reveal to queue up.
             close()
         } catch (e) {
             toast.add({
-                title: "Couldn't reset the recovery codes",
+                title: t`Couldn't reset the recovery codes`,
                 type: 'error',
             })
             throw e
@@ -50,23 +52,29 @@ const RecoveryCodesResetDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Reset recovery codes?
+                        <Trans>Reset recovery codes?</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Resetting replaces all eight codes with new ones. The
-                        codes you saved stop working.
+                        <Trans>
+                            Resetting replaces all eight codes with new ones.
+                            The codes you saved stop working.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Cancel</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Cancel</Trans>
+                            </Button>
+                        }
                     />
                     <Button
                         loading={state.loading}
                         variant={'destructive'}
                         onClick={reset}
                     >
-                        Reset
+                        <Trans>Reset</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

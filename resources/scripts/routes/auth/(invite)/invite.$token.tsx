@@ -1,4 +1,5 @@
 import { inviteQuery } from '@/features/auth/invites.ts'
+import { msg } from '@lingui/core/macro'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -16,6 +17,6 @@ export const Route = createFileRoute('/auth/(invite)/invite/$token')({
             .ensureQueryData(inviteQuery(params.token))
             .catch(() => null),
     staticData: {
-        title: 'Accept invitation',
+        title: msg`Accept invitation`,
     },
 })

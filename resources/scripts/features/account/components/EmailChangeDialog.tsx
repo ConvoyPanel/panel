@@ -4,6 +4,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactElement, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -29,6 +30,7 @@ interface Props {
 }
 
 const EmailChangeDialog = ({ trigger }: Props) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const { data: user } = useUser()
     const mutate = useQueryMutator<AuthenticatedUser>(currentUserQueries.all())
@@ -44,10 +46,13 @@ const EmailChangeDialog = ({ trigger }: Props) => {
 
             await mutate(() => updated)
             setOpen(false)
-            toast.add({ title: 'Email updated', type: 'success' })
+            toast.add({ title: t`Email updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't change the email", type: 'error' })
+                toast.add({
+                    title: t`Couldn't change the email`,
+                    type: 'error',
+                })
             }
         }
     }
@@ -63,7 +68,9 @@ const EmailChangeDialog = ({ trigger }: Props) => {
             <ResponsiveDialogTrigger render={trigger} />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Change email</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Change email</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     {/* The dialog renders in a portal, but React still bubbles
@@ -76,7 +83,7 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                     >
                         <ResponsiveDialogBody>
                             <InputForm
-                                label={'Email'}
+                                label={t`Email`}
                                 name={'email'}
                                 type={'email'}
                                 autoComplete={'email'}
@@ -86,11 +93,13 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Change email</FormButton>
+                            <FormButton>
+                                <Trans>Change email</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

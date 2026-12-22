@@ -6,6 +6,7 @@ import AuthenticatorEnableDialog from '@/features/account/components/Authenticat
 import AuthenticatorStatus from '@/features/account/components/AuthenticatorStatus.tsx'
 import RecoveryCodesRevealDialog from '@/features/account/components/RecoveryCodesRevealDialog.tsx'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 
 const AuthenticatorMainDialog = () => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     // The codes the enable flow just minted, if any. Held here rather than
     // fetched by the reveal dialog: this is the one-time "save these", and
@@ -38,15 +40,15 @@ const AuthenticatorMainDialog = () => {
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <AuthSetting
-                title={'Authenticator app'}
+                title={t`Authenticator app`}
                 status={
-                    isEnabled === undefined ? null : isEnabled ? 'On' : 'Off'
+                    isEnabled === undefined ? null : isEnabled ? t`On` : t`Off`
                 }
                 action={
                     <ResponsiveDialogTrigger
                         render={
                             <Button variant={'outline'} size={'sm'}>
-                                {isEnabled ? 'Manage' : 'Set up'}
+                                {isEnabled ? t`Manage` : t`Set up`}
                             </Button>
                         }
                     />
@@ -55,7 +57,7 @@ const AuthenticatorMainDialog = () => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Authenticator app
+                        <Trans>Authenticator app</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 
@@ -68,18 +70,22 @@ const AuthenticatorMainDialog = () => {
                     with hand-rolled spacing. */}
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Close</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Close</Trans>
+                            </Button>
+                        }
                     />
                     {isEnabled ? (
                         <Button
                             variant={'destructiveOutline'}
                             onClick={() => openModal('disable')}
                         >
-                            Turn off
+                            <Trans>Turn off</Trans>
                         </Button>
                     ) : (
                         <Button onClick={() => openModal('enable')}>
-                            Set up
+                            <Trans>Set up</Trans>
                         </Button>
                     )}
                 </ResponsiveDialogFooter>

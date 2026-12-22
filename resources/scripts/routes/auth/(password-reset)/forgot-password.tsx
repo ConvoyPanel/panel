@@ -1,4 +1,5 @@
 import { passwordResetsEnabled } from '@/features/auth/password-reset.ts'
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/auth/(password-reset)/forgot-password')({
@@ -7,6 +8,6 @@ export const Route = createFileRoute('/auth/(password-reset)/forgot-password')({
         if (!passwordResetsEnabled()) throw notFound()
     },
     staticData: {
-        title: 'Forgot password',
+        title: msg`Forgot password`,
     },
 })

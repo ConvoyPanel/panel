@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { Trans } from '@lingui/react/macro'
 import { ReactNode, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -29,6 +30,7 @@ interface Props {
  */
 const OverflowItemGroup = ({ rows, max = 3, title, className }: Props) => {
     const [open, setOpen] = useState(false)
+    const total = rows.length
     const visible = rows.slice(0, max)
     const hasOverflow = rows.length > max
 
@@ -52,7 +54,7 @@ const OverflowItemGroup = ({ rows, max = 3, title, className }: Props) => {
                         className='mt-auto w-full'
                         onClick={() => setOpen(true)}
                     >
-                        Show all {rows.length} &rarr;
+                        <Trans>Show all {total} →</Trans>
                     </Button>
                 )}
             </div>

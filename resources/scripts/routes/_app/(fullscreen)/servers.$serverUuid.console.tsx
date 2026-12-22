@@ -1,5 +1,6 @@
 import { preloadServer } from '@/features/servers/detail/api.ts'
 import { processAxiosError } from '@/utils/http.ts'
+import { msg } from '@lingui/core/macro'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
@@ -11,5 +12,5 @@ export const Route = createFileRoute(
     }),
     loader: ({ params: { serverUuid } }) =>
         preloadServer(serverUuid).catch(processAxiosError),
-    staticData: { title: 'Console' },
+    staticData: { title: msg`Console` },
 })

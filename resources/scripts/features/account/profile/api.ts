@@ -3,17 +3,24 @@ import { AuthenticatedUser } from '@/types/user.ts'
 import AvatarController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/AvatarController'
 import LocaleController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/LocaleController'
 import ProfileController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/ProfileController'
+import { t } from '@lingui/core/macro'
 import axios from 'axios'
 import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
 
 export const profileSchema = z.object({
-    name: z.string().min(1, 'A display name is required').max(191),
+    name: z
+        .string()
+        .min(1, { error: () => t`A display name is required` })
+        .max(191),
 })
 
 export const emailSchema = z.object({
-    email: z.string().email('Enter a valid email address').max(191),
+    email: z
+        .string()
+        .email({ error: () => t`Enter a valid email address` })
+        .max(191),
 })
 
 /** Kept in step with the `mimes` rule the upload endpoint validates against. */

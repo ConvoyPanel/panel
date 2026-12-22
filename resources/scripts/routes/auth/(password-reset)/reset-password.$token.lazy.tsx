@@ -5,6 +5,8 @@ import {
 import { handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconLinkOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
@@ -29,14 +31,13 @@ import { toast } from '@/components/ui/Toast'
 const schema = z.object({
     password: z
         .string()
-        .min(
-            PASSWORD_MIN_LENGTH,
-            `Must be at least ${PASSWORD_MIN_LENGTH} characters`
-        )
+        .min(PASSWORD_MIN_LENGTH, {
+            error: () => t`Must be at least ${PASSWORD_MIN_LENGTH} characters`,
+        })
         .refine(
             value =>
                 new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
-            `Must be at most ${PASSWORD_MAX_BYTES} bytes`
+            { error: () => t`Must be at most ${PASSWORD_MAX_BYTES} bytes` }
         ),
 })
 
@@ -61,7 +62,7 @@ const ResetPassword = () => {
         try {
             await resetPassword(token, email, data.password)
 
-            toast.add({ title: 'Password reset', type: 'success' })
+            toast.add({ title: t`Password reset`, type: 'success' })
 
             // Don't sign them in here. The reset link only proves they can
             // read the email, so two-factor still has to happen at sign-in.
@@ -81,7 +82,7 @@ const ResetPassword = () => {
                 <SimpleEmptyState
                     illustration={'none'}
                     icon={IconLinkOff}
-                    title={'Reset link no longer valid'}
+                    title={t`Reset link no longer valid`}
                     headingLevel={1}
                     action={
                         <Button
@@ -90,7 +91,7 @@ const ResetPassword = () => {
                                 navigate({ to: '/auth/forgot-password' })
                             }
                         >
-                            Request a new link
+                            <Trans>Request a new link</Trans>
                         </Button>
                     }
                 />
@@ -102,7 +103,9 @@ const ResetPassword = () => {
         <>
             {/* The address is the account's identity line. */}
             <CardHeader>
-                <CardTitle as={'h1'}>Choose a new password</CardTitle>
+                <CardTitle as={'h1'}>
+                    <Trans>Choose a new password</Trans>
+                </CardTitle>
                 <CardDescription>{email}</CardDescription>
             </CardHeader>
             <Form {...form}>
@@ -121,7 +124,7 @@ const ResetPassword = () => {
                         <FieldGroup>
                             <InputForm
                                 name={'password'}
-                                label={'New password'}
+                                label={t`New password`}
                                 type={'password'}
                                 autoComplete={'new-password'}
                                 autoFocus
@@ -133,7 +136,7 @@ const ResetPassword = () => {
                             )}
                         </FieldGroup>
                         <FormButton className={'w-full'}>
-                            Reset password
+                            <Trans>Reset password</Trans>
                         </FormButton>
                     </CardContent>
                 </form>

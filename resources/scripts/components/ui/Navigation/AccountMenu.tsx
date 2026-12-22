@@ -3,6 +3,8 @@ import { currentUserQueries, useUser } from '@/features/auth/api.ts'
 import { identityQueries } from '@/features/auth/identity/api.ts'
 import { useTheme } from '@/providers/theme-provider.tsx'
 import { cn } from '@/utils'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 
@@ -28,7 +30,14 @@ import UserAvatar from '@/components/ui/UserAvatar.tsx'
  */
 const currentWorkspace = 'bg-foreground/7'
 
+const themeLabels = {
+    light: msg`Light`,
+    dark: msg`Dark`,
+    system: msg`System`,
+}
+
 const AccountMenu = () => {
+    const { t, i18n } = useLingui()
     const { theme, setTheme } = useTheme()
     const { data: user } = useUser()
     const queryClient = useQueryClient()
@@ -54,7 +63,7 @@ const AccountMenu = () => {
                 <button
                     type='button'
                     className='focus-visible:shadow-focus rounded-full outline-none'
-                    aria-label={'Open account menu'}
+                    aria-label={t`Open account menu`}
                 >
                     <UserAvatar
                         name={user?.name}
@@ -84,13 +93,17 @@ const AccountMenu = () => {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                    <Link to='/account'>Account settings</Link>
+                    <Link to='/account'>
+                        <Trans>Account settings</Trans>
+                    </Link>
                 </DropdownMenuItem>
                 {(user?.adminPermissions?.length ?? 0) > 0 ? (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>
-                            <DropdownMenuLabel>Workspace</DropdownMenuLabel>
+                            <DropdownMenuLabel>
+                                <Trans>Workspace</Trans>
+                            </DropdownMenuLabel>
                             <DropdownMenuItem
                                 asChild
                                 className={cn(!isAdminArea && currentWorkspace)}
@@ -102,11 +115,11 @@ const AccountMenu = () => {
                                     }
                                 >
                                     <span className='min-w-0 flex-1 truncate'>
-                                        Client area
+                                        <Trans>Client area</Trans>
                                     </span>
                                     {!isAdminArea ? (
                                         <span className='text-meta text-muted-foreground ml-auto'>
-                                            Current
+                                            <Trans>Current</Trans>
                                         </span>
                                     ) : null}
                                 </Link>
@@ -122,11 +135,11 @@ const AccountMenu = () => {
                                     }
                                 >
                                     <span className='min-w-0 flex-1 truncate'>
-                                        Admin console
+                                        <Trans>Admin console</Trans>
                                     </span>
                                     {isAdminArea ? (
                                         <span className='text-meta text-muted-foreground ml-auto'>
-                                            Current
+                                            <Trans>Current</Trans>
                                         </span>
                                     ) : null}
                                 </Link>
@@ -137,13 +150,11 @@ const AccountMenu = () => {
                 <DropdownMenuSeparator />
                 <DropdownMenuSub>
                     <DropdownMenuSubTrigger>
-                        <span className={'flex-1'}>Theme</span>
-                        <span
-                            className={
-                                'text-meta text-muted-foreground capitalize'
-                            }
-                        >
-                            {theme}
+                        <span className={'flex-1'}>
+                            <Trans>Theme</Trans>
+                        </span>
+                        <span className={'text-meta text-muted-foreground'}>
+                            {i18n._(themeLabels[theme])}
                         </span>
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent>
@@ -152,19 +163,21 @@ const AccountMenu = () => {
                             onValueChange={setTheme}
                         >
                             <DropdownMenuRadioItem value={'light'}>
-                                Light
+                                <Trans>Light</Trans>
                             </DropdownMenuRadioItem>
                             <DropdownMenuRadioItem value={'dark'}>
-                                Dark
+                                <Trans>Dark</Trans>
                             </DropdownMenuRadioItem>
                             <DropdownMenuRadioItem value={'system'}>
-                                System
+                                <Trans>System</Trans>
                             </DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={signout}>Sign out</DropdownMenuItem>
+                <DropdownMenuItem onClick={signout}>
+                    <Trans>Sign out</Trans>
+                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     )

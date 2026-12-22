@@ -1,4 +1,5 @@
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
+import { Trans } from '@lingui/react/macro'
 import {
     type Icon,
     IconBrandGithub,
@@ -12,8 +13,6 @@ import { Button } from '@/components/ui/Button'
 interface Props {
     // The SPA path to return to after a successful login (from the login page's `redirect` search).
     redirectTo?: string
-    // Overrides the button copy — e.g. "Connect with" on the account page instead of "Continue with".
-    verb?: string
 }
 
 const ICONS: Record<string, Icon> = {
@@ -22,10 +21,7 @@ const ICONS: Record<string, Icon> = {
     gitlab: IconBrandGitlab,
 }
 
-const OAuthProviderButtons = ({
-    redirectTo,
-    verb = 'Continue with',
-}: Props) => {
+const OAuthProviderButtons = ({ redirectTo }: Props) => {
     const providers = oauthProviders()
 
     if (providers.length === 0) {
@@ -36,6 +32,7 @@ const OAuthProviderButtons = ({
         <div className='flex w-full flex-col gap-2'>
             {providers.map(provider => {
                 const ProviderIcon = ICONS[provider.id] ?? IconLogin2
+                const name = provider.label
 
                 return (
                     <Button
@@ -51,7 +48,7 @@ const OAuthProviderButtons = ({
                         }}
                     >
                         <ProviderIcon className='size-4' />
-                        {verb} {provider.label}
+                        <Trans>Continue with {name}</Trans>
                     </Button>
                 )
             })}

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -16,8 +17,6 @@ interface PaginationFooterProps {
     children?: ReactNode
 }
 
-const number = new Intl.NumberFormat()
-
 /**
  * Paging as a tray footer: "1 to 12 of 128" on the left, Previous and Next as
  * 28px secondary buttons on the right. Goes last inside the `Card` that holds
@@ -32,6 +31,7 @@ const PaginationFooter = ({
     onPageChange,
     children,
 }: PaginationFooterProps) => {
+    const { t, i18n } = useLingui()
     const pages = pageCount ?? Math.max(1, Math.ceil(total / perPage))
     const from = total === 0 ? 0 : (page - 1) * perPage + 1
     const to = Math.min(page * perPage, total)
@@ -42,12 +42,13 @@ const PaginationFooter = ({
         return null
     }
 
+    const first = i18n.number(from)
+    const last = i18n.number(to)
+    const count = i18n.number(total)
+
     return (
         <CardFooter>
-            <span>
-                {total > 0 &&
-                    `${number.format(from)} to ${number.format(to)} of ${number.format(total)}`}
-            </span>
+            <span>{total > 0 && t`${first} to ${last} of ${count}`}</span>
             <div className={'flex items-center gap-2'}>
                 {children}
                 <Button
@@ -55,14 +56,14 @@ const PaginationFooter = ({
                     onClick={() => onPageChange(page - 1)}
                     disabled={page <= 1}
                 >
-                    Previous
+                    <Trans>Previous</Trans>
                 </Button>
                 <Button
                     variant={'outline'}
                     onClick={() => onPageChange(page + 1)}
                     disabled={page >= pages}
                 >
-                    Next
+                    <Trans>Next</Trans>
                 </Button>
             </div>
         </CardFooter>

@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
@@ -11,6 +12,6 @@ export const searchSchema = z.object({
 export const Route = createFileRoute('/_app/_dashboard/account/security')({
     validateSearch: searchSchema,
     staticData: {
-        title: 'Security',
+        title: msg`Security`,
     },
 })

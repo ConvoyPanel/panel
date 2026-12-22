@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { ReactNode, useState } from 'react'
 import { useFormState } from 'react-hook-form'
 
@@ -84,7 +85,7 @@ const FieldFold = ({ fields, summary, children }: Props) => {
                     {summary}
                 </p>
                 <CollapsibleTrigger className={'w-auto shrink-0'}>
-                    {open ? 'Hide' : 'Edit'}
+                    {open ? <Trans>Hide</Trans> : <Trans>Edit</Trans>}
                 </CollapsibleTrigger>
             </div>
             <CollapsiblePanel>

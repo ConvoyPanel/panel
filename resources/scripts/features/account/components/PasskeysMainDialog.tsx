@@ -13,6 +13,7 @@ import { recoveryCodeQueries } from '@/features/account/recovery-codes/api.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { startRegistration } from '@simplewebauthn/browser'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -33,6 +34,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 const PasskeysMainDialog = () => {
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const [isMainDialogOpen, setMainDialogOpen] = useState(false)
     const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
@@ -67,7 +69,7 @@ const PasskeysMainDialog = () => {
                 openModal('rename', result.passkey)
             }
 
-            toast.add({ title: 'Passkey added', type: 'success' })
+            toast.add({ title: t`Passkey added`, type: 'success' })
         } catch (e) {
             // The authenticator's own failures never reach the API, so they keep
             // a local message; everything else defers to what the server said —
@@ -75,8 +77,8 @@ const PasskeysMainDialog = () => {
             // "Registration failed" left the user with nothing to act on.
             const message =
                 e instanceof Error && e.name === 'InvalidStateError'
-                    ? 'This authenticator is already registered'
-                    : getApiErrorMessage(e, 'Registration failed')
+                    ? t`This authenticator is already registered`
+                    : getApiErrorMessage(e, t`Couldn't add the passkey`)
 
             toast.add({ title: message, type: 'error' })
             throw e
@@ -98,12 +100,12 @@ const PasskeysMainDialog = () => {
             onOpenChange={setMainDialogOpen}
         >
             <AuthSetting
-                title={'Passkeys'}
+                title={t`Passkeys`}
                 action={
                     <ResponsiveDialogTrigger
                         render={
                             <Button variant={'outline'} size={'sm'}>
-                                Manage
+                                <Trans>Manage</Trans>
                             </Button>
                         }
                     />
@@ -111,7 +113,9 @@ const PasskeysMainDialog = () => {
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Passkeys</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Passkeys</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
@@ -120,8 +124,10 @@ const PasskeysMainDialog = () => {
                     {!window.isSecureContext && (
                         <Alert variant={'warning'}>
                             <AlertDescription>
-                                Passkeys need HTTPS. Open the panel over HTTPS
-                                to add one.
+                                <Trans>
+                                    Passkeys need HTTPS. Open the panel over
+                                    HTTPS to add one.
+                                </Trans>
                             </AlertDescription>
                         </Alert>
                     )}
@@ -129,7 +135,11 @@ const PasskeysMainDialog = () => {
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
-                        render={<Button variant={'ghost'}>Close</Button>}
+                        render={
+                            <Button variant={'ghost'}>
+                                <Trans>Close</Trans>
+                            </Button>
+                        }
                     />
 
                     {/* No "Recovery codes" button here any more: they are not a
@@ -141,7 +151,7 @@ const PasskeysMainDialog = () => {
                         onClick={register}
                         disabled={!window.isSecureContext}
                     >
-                        Add passkey
+                        <Trans>Add passkey</Trans>
                     </Button>
                 </ResponsiveDialogFooter>
                 {/* Nested inside the parent's content: Base UI gives these no

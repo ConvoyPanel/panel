@@ -1,8 +1,10 @@
 import { isolate } from '@/utils/bidi.ts'
+import { useLingui } from '@lingui/react'
 import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
 const useTitle = (middleText?: string) => {
+    const { i18n } = useLingui()
     const matches = useRouterState({
         select: state => {
             return state.matches
@@ -10,8 +12,9 @@ const useTitle = (middleText?: string) => {
     })
 
     const titles = matches
-        .filter(match => match.staticData?.title)
-        .map(match => match.staticData.title as string)
+        .map(match => match.staticData?.title)
+        .filter(title => title !== undefined)
+        .map(title => i18n._(title))
         .reverse()
 
     if (titles.length > 1) {

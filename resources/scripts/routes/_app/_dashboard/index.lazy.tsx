@@ -1,7 +1,9 @@
 import { serverQueries } from '@/features/servers/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
+import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -36,9 +38,13 @@ const describeSize = (server: Server) =>
  * server with no condition reads Ready, quietly. Same reading as the admin
  * list (Servers board).
  */
-const ServerStatus = ({ server }: { server: Server }) =>
-    server.lifecycle === 'ready' && !server.suspendedAt ? (
-        <span className='text-faint'>Ready</span>
+const ServerStatus = ({ server }: { server: Server }) => {
+    const { i18n } = useLingui()
+
+    return server.lifecycle === 'ready' && !server.suspendedAt ? (
+        <span className='text-faint'>
+            <Trans>Ready</Trans>
+        </span>
     ) : (
         <span className='flex items-center gap-1.5'>
             {server.lifecycle !== 'ready' && (
@@ -46,14 +52,18 @@ const ServerStatus = ({ server }: { server: Server }) =>
                     variant={
                         server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
                     }
-                    className='capitalize'
                 >
-                    {server.lifecycle.replace(/_/g, ' ')}
+                    {i18n._(lifecycleLabels[server.lifecycle])}
                 </Badge>
             )}
-            {server.suspendedAt && <Badge variant='warning'>Suspended</Badge>}
+            {server.suspendedAt && (
+                <Badge variant='warning'>
+                    <Trans>Suspended</Trans>
+                </Badge>
+            )}
         </span>
     )
+}
 
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>
@@ -70,13 +80,13 @@ const ServerName = ({ server }: { server: Server }) => (
 
 const columns: ColumnDef<Server>[] = [
     {
-        header: 'Name',
+        header: () => <Trans>Name</Trans>,
         accessorKey: 'name',
         meta: { skeletonWidth: '5rem' },
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: 'Hostname',
+        header: () => <Trans>Hostname</Trans>,
         accessorKey: 'hostname',
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
@@ -87,7 +97,7 @@ const columns: ColumnDef<Server>[] = [
     },
     {
         id: 'size',
-        header: 'Size',
+        header: () => <Trans>Size</Trans>,
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
             <span className='text-muted-foreground whitespace-nowrap tabular-nums'>
@@ -96,7 +106,7 @@ const columns: ColumnDef<Server>[] = [
         ),
     },
     {
-        header: 'Power',
+        header: () => <Trans>Power</Trans>,
         accessorKey: 'powerState',
         // The Servers board's 104px column plus the cell's 16px of padding.
         size: 120,
@@ -110,7 +120,7 @@ const columns: ColumnDef<Server>[] = [
     },
     {
         id: 'status',
-        header: 'Status',
+        header: () => <Trans>Status</Trans>,
         size: 126,
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) => <ServerStatus server={row.original} />,
@@ -118,6 +128,7 @@ const columns: ColumnDef<Server>[] = [
 ]
 
 const Dashboard = () => {
+    const { t } = useLingui()
     // The client endpoint filters on the name alone, so that is the column the
     // search box maps to.
     const { queryParams, tableProps } = useDataTable({ searchKey: 'name' })
@@ -134,17 +145,23 @@ const Dashboard = () => {
     // (Empty board). A client cannot create one, so there is no next action.
     if (data && data.pagination.total === 0 && !tableProps.query) {
         return (
-            <SimpleEmptyState page illustration={'server'} title='No servers' />
+            <SimpleEmptyState
+                page
+                illustration={'server'}
+                title={t`No servers`}
+            />
         )
     }
 
     return (
         <>
-            <Heading>Servers</Heading>
+            <Heading>
+                <Trans>Servers</Trans>
+            </Heading>
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder='Search servers'
+                searchPlaceholder={t`Search servers`}
                 toolbar
                 data={data}
                 columns={columns}

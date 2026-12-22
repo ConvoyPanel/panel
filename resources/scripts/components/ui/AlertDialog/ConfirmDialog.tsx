@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import * as React from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -22,8 +23,8 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         description,
         cancelButton,
         confirmButton,
-        confirmText = 'Confirm',
-        cancelText = 'Cancel',
+        confirmText,
+        cancelText,
         icon,
         customActions,
         alertDialog,
@@ -36,6 +37,8 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     onConfirm,
     onCancel,
 }) => {
+    const { t } = useLingui()
+
     return (
         <AlertDialog open={isOpen} onOpenChange={onOpenChange} {...alertDialog}>
             <AlertDialogContent {...alertDialogContent}>
@@ -62,12 +65,12 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                                     onClick={onCancel}
                                     {...cancelButton}
                                 >
-                                    {cancelText}
+                                    {cancelText ?? t`Cancel`}
                                 </Button>
                             </AlertDialogCancel>
                             <AlertDialogAction asChild>
                                 <Button onClick={onConfirm} {...confirmButton}>
-                                    {confirmText}
+                                    {confirmText ?? t`Confirm`}
                                 </Button>
                             </AlertDialogAction>
                         </>

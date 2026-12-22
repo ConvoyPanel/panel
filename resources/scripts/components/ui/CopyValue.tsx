@@ -1,5 +1,6 @@
 import useClipboard from '@/hooks/use-clipboard.ts'
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconCheck, IconCopy } from '@tabler/icons-react'
 import { KeyboardEvent, ReactNode } from 'react'
 
@@ -51,12 +52,13 @@ const CopyButton = ({
     tone = 'outline',
     className,
 }: CopyButtonProps) => {
+    const { t } = useLingui()
     const { copy, copied } = useClipboard({ timeout: 1400 })
 
     return (
         <button
             type={'button'}
-            aria-label={`Copy ${label}`}
+            aria-label={t`Copy ${label}`}
             onClick={() => copy(value)}
             className={cn(
                 'rounded-tile text-muted-foreground relative grid size-7 shrink-0 place-items-center outline-none',
@@ -86,7 +88,7 @@ const CopyButton = ({
                 )}
             />
             <span className={'sr-only'} aria-live={'polite'}>
-                {copied ? 'Copied' : ''}
+                {copied ? t`Copied` : ''}
             </span>
         </button>
     )
@@ -111,7 +113,8 @@ const CopyValue = ({
     children,
     variant = 'inline',
 }: Props) => {
-    const { copy } = useClipboard({ successMessage: 'Copied to clipboard' })
+    const { t } = useLingui()
+    const { copy } = useClipboard({ successMessage: t`Copied to clipboard` })
 
     if (variant === 'field') {
         return (
@@ -146,7 +149,7 @@ const CopyValue = ({
         <span
             role={'button'}
             tabIndex={0}
-            aria-label={`Click to copy ${label} ${value}`}
+            aria-label={t`Click to copy ${label} ${value}`}
             onClick={() => copy(value)}
             onKeyDown={handleKeyDown}
             className={cn(

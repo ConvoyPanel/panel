@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ComponentPropsWithoutRef, ReactNode, forwardRef } from 'react'
 
 const Breadcrumb = forwardRef<
@@ -5,7 +6,11 @@ const Breadcrumb = forwardRef<
     ComponentPropsWithoutRef<'nav'> & {
         separator?: ReactNode
     }
->(({ ...props }, ref) => <nav ref={ref} aria-label='breadcrumb' {...props} />)
+>(({ ...props }, ref) => {
+    const { t } = useLingui()
+
+    return <nav ref={ref} aria-label={t`Breadcrumb`} {...props} />
+})
 Breadcrumb.displayName = 'Breadcrumb'
 
 export default Breadcrumb

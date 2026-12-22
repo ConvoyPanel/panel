@@ -1,12 +1,13 @@
+import { msg, t } from '@lingui/core/macro'
 import { addDays, addYears, formatDistanceToNow, isPast } from 'date-fns'
 import { z } from 'zod'
 
 /** The lifetimes offered when minting a token, application or personal. */
 export const tokenExpiryOptions = [
-    { value: 'never', label: 'Never' },
-    { value: '30d', label: '30 days' },
-    { value: '90d', label: '90 days' },
-    { value: '1y', label: '1 year' },
+    { value: 'never', label: msg`Never` },
+    { value: '30d', label: msg`30 days` },
+    { value: '90d', label: msg`90 days` },
+    { value: '1y', label: msg`1 year` },
 ] as const
 
 export type TokenExpiry = (typeof tokenExpiryOptions)[number]['value']
@@ -39,8 +40,8 @@ export const isTokenExpired = (expiresAt: string | Date | null) =>
 
 /** `in 3 months`, `Never` or `Expired`, worded like the lists' last-used column. */
 export const formatTokenExpiry = (expiresAt: string | Date | null): string => {
-    if (expiresAt === null) return 'Never'
-    if (isTokenExpired(expiresAt)) return 'Expired'
+    if (expiresAt === null) return t`Never`
+    if (isTokenExpired(expiresAt)) return t`Expired`
 
     return formatDistanceToNow(new Date(expiresAt), { addSuffix: true })
 }
@@ -49,8 +50,10 @@ export const formatTokenExpiry = (expiresAt: string | Date | null): string => {
 export const describeTokenExpiry = (
     expiresAt: string | Date | null
 ): string => {
-    if (expiresAt === null) return 'Never expires'
-    if (isTokenExpired(expiresAt)) return 'Expired'
+    if (expiresAt === null) return t`Never expires`
+    if (isTokenExpired(expiresAt)) return t`Expired`
 
-    return `Expires ${formatTokenExpiry(expiresAt)}`
+    const when = formatTokenExpiry(expiresAt)
+
+    return t`Expires ${when}`
 }

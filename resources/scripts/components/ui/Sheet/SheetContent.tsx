@@ -1,5 +1,6 @@
 import { cn } from '@/utils'
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
+import { Trans } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import type { VariantProps } from 'class-variance-authority'
 
@@ -36,7 +37,9 @@ const SheetContent = ({
                 }
             >
                 <IconX className={'size-4'} />
-                <span className={'sr-only'}>Close</span>
+                <span className={'sr-only'}>
+                    <Trans>Close</Trans>
+                </span>
             </SheetPrimitive.Close>
         </SheetPrimitive.Popup>
     </SheetPortal>

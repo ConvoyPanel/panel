@@ -1,10 +1,14 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react'
 import { IconChevronLeft } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { clsx } from 'clsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
+import {
+    SidebarNav,
+    navText,
+} from '@/components/ui/Navigation/Navigation.types.ts'
 import SidebarLink from '@/components/ui/Navigation/Sidebar/SidebarLink.tsx'
 import useSidebarStore from '@/components/ui/Navigation/Sidebar/use-sidebar-store.ts'
 
@@ -32,6 +36,7 @@ let navHasRendered = false
  * going deeper, from the left going back.
  */
 const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
+    const { i18n } = useLingui()
     const depth = nav.back ? 1 : 0
     const [exitingNav, setExitingNav] = useState<ExitingNav | null>(null)
 
@@ -101,7 +106,9 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                             to={contentNav.back.to}
                             onClick={onNavigate}
                             title={
-                                collapsed ? contentNav.back.label : undefined
+                                collapsed
+                                    ? i18n._(contentNav.back.label)
+                                    : undefined
                             }
                             className={clsx(
                                 'text-hint text-muted-foreground hover:text-foreground ease-drawer focus-visible:shadow-focus flex h-[26px] items-center gap-1.5 self-start rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none',
@@ -116,7 +123,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                                 stroke={2}
                             />
                             <span className={fade}>
-                                {contentNav.back.label}
+                                {i18n._(contentNav.back.label)}
                             </span>
                         </Link>
                     ) : null}
@@ -141,7 +148,12 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                                 )}
                             >
                                 <span className='text-foreground truncate font-medium'>
-                                    <bdi>{contentNav.context.title}</bdi>
+                                    <bdi>
+                                        {navText(
+                                            i18n,
+                                            contentNav.context.title
+                                        )}
+                                    </bdi>
                                 </span>
                                 {contentNav.context.subtitle ? (
                                     <span className='text-hint text-muted-foreground truncate tabular-nums'>
@@ -156,9 +168,9 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
 
             {contentNav.groups.map((group, index) => (
                 <div
-                    key={group.label ?? `group-${index}`}
+                    key={group.label?.id ?? `group-${index}`}
                     role={group.label ? 'group' : undefined}
-                    aria-label={group.label}
+                    aria-label={group.label && i18n._(group.label)}
                     className='flex flex-col gap-px'
                 >
                     {/*
@@ -183,7 +195,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                                         fade
                                     )}
                                 >
-                                    {group.label}
+                                    {i18n._(group.label)}
                                 </span>
                                 <span
                                     aria-hidden
@@ -200,8 +212,8 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                             key={item.path}
                             to={item.path}
                             icon={item.icon}
-                            label={item.label}
-                            badge={item.badge}
+                            label={i18n._(item.label)}
+                            badge={item.badge && i18n._(item.badge)}
                             drilldown={item.drilldown}
                             collapsed={collapsed}
                             activeOptions={item.activeOptions}

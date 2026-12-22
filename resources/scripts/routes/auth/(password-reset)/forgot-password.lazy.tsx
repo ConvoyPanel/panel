@@ -1,6 +1,8 @@
 import { requestPasswordReset } from '@/features/auth/password-reset.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconMail } from '@tabler/icons-react'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -20,7 +22,7 @@ import { InputForm } from '@/components/ui/Forms'
 import { toast } from '@/components/ui/Toast'
 
 const schema = z.object({
-    email: z.string().email('Must be an email address'),
+    email: z.string().email({ error: () => t`Enter a valid email address` }),
 })
 
 const ForgotPassword = () => {
@@ -39,7 +41,7 @@ const ForgotPassword = () => {
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
-                    title: "Couldn't send a reset link. Try again in a minute.",
+                    title: t`Couldn't send a reset link. Try again in a minute.`,
                     type: 'error',
                 })
             }
@@ -54,15 +56,15 @@ const ForgotPassword = () => {
                 <SimpleEmptyState
                     illustration={'none'}
                     icon={IconMail}
-                    title={'Check your email'}
+                    title={t`Check your email`}
                     headingLevel={1}
-                    description={`If ${sentTo} has an account, you'll get an email with a reset link.`}
+                    description={t`If ${sentTo} has an account, you'll get an email with a reset link.`}
                     action={
                         <Button
                             variant={'outline'}
                             onClick={() => navigate({ to: '/auth/login' })}
                         >
-                            Back to sign in
+                            <Trans>Back to sign in</Trans>
                         </Button>
                     }
                 />
@@ -73,21 +75,23 @@ const ForgotPassword = () => {
     return (
         <>
             <CardHeader>
-                <CardTitle as={'h1'}>Reset password</CardTitle>
+                <CardTitle as={'h1'}>
+                    <Trans>Reset password</Trans>
+                </CardTitle>
             </CardHeader>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(submit)}>
                     <CardContent className={'flex flex-col gap-5'}>
                         <InputForm
                             name={'email'}
-                            label={'Email'}
+                            label={t`Email`}
                             type={'email'}
-                            placeholder={'you@example.com'}
+                            placeholder={t`you@example.com`}
                             autoComplete={'username'}
                             autoFocus
                         />
                         <FormButton className={'w-full'}>
-                            Send reset link
+                            <Trans>Send reset link</Trans>
                         </FormButton>
                     </CardContent>
                     <CardFooter>
@@ -96,7 +100,7 @@ const ForgotPassword = () => {
                             variant={'ghost'}
                             onClick={() => navigate({ to: '/auth/login' })}
                         >
-                            Back to sign in
+                            <Trans>Back to sign in</Trans>
                         </Button>
                     </CardFooter>
                 </form>

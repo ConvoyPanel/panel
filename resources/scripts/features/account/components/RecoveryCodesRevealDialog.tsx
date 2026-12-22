@@ -1,5 +1,6 @@
 import RecoveryCodeList from '@/features/account/components/RecoveryCodeList.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -33,8 +34,9 @@ interface Props {
  * RecoveryCodesMainDialog.
  */
 const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => {
+    const { t } = useLingui()
     const { copy } = useClipboard({
-        successMessage: 'Copied recovery codes to clipboard',
+        successMessage: t`Copied recovery codes to clipboard`,
     })
 
     return (
@@ -45,11 +47,13 @@ const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        Save these recovery codes
+                        <Trans>Save these recovery codes</Trans>
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
-                        Each code signs you in once if you lose your other ways
-                        of signing in. They aren't shown again.
+                        <Trans>
+                            Each code signs you in once if you lose your other
+                            ways of signing in. They aren't shown again.
+                        </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogBody>
@@ -60,10 +64,14 @@ const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => {
                         variant={'ghost'}
                         onClick={() => codes && copy(codes.join('\n'))}
                     >
-                        Copy codes
+                        <Trans>Copy codes</Trans>
                     </Button>
                     <ResponsiveDialogClose
-                        render={<Button>I saved them</Button>}
+                        render={
+                            <Button>
+                                <Trans>I saved them</Trans>
+                            </Button>
+                        }
                     />
                 </ResponsiveDialogFooter>
             </ResponsiveDialogContent>

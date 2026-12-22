@@ -8,6 +8,7 @@ import {
 import useTitle from '@/hooks/use-title.ts'
 import { AddressVersion } from '@/types/address.ts'
 import { processAxiosError } from '@/utils/http.ts'
+import { msg } from '@lingui/core/macro'
 import {
     IconActivity,
     IconArrowUpRight,
@@ -79,9 +80,9 @@ const ServerLayout = () => {
 
     const nav: SidebarNav = {
         key: `server:${serverUuid}`,
-        back: { label: 'Servers', to: '/' },
+        back: { label: msg`Servers`, to: '/' },
         context: {
-            title: server?.name ?? 'Server',
+            title: server?.name ?? msg`Server`,
             subtitle: primaryIp ?? server?.hostname,
             icon: IconServer,
             // The OS logo of the image it was installed from, when that has one.
@@ -92,74 +93,74 @@ const ServerLayout = () => {
         },
         groups: [
             {
-                label: 'Server',
+                label: msg`Server`,
                 items: [
                     {
                         icon: IconLayoutGrid,
-                        label: 'Overview',
+                        label: msg`Overview`,
                         path: `/servers/${serverUuid}`,
                         activeOptions: { exact: true },
                     },
                     ...only(can('statistics.read'), {
                         icon: IconChartLine,
-                        label: 'Graphs',
+                        label: msg`Graphs`,
                         path: `/servers/${serverUuid}/graphs`,
                     }),
                     ...only(can('activity.read'), {
                         icon: IconActivity,
-                        label: 'Activity',
+                        label: msg`Activity`,
                         path: `/servers/${serverUuid}/activity`,
                     }),
                 ],
             },
             {
-                label: 'Storage and network',
+                label: msg`Storage and network`,
                 items: [
                     ...only(can('backup.read'), {
                         icon: IconHistory,
-                        label: 'Backups',
+                        label: msg`Backups`,
                         path: `/servers/${serverUuid}/backups`,
                     }),
                     ...only(can('settings.media'), {
                         icon: IconDisc,
-                        label: 'ISO library',
+                        label: msg`ISO library`,
                         path: `/servers/${serverUuid}/iso-library`,
                     }),
                     ...only(can('settings.boot-order', 'settings.reinstall'), {
                         icon: IconDatabase,
-                        label: 'Storage',
+                        label: msg`Storage`,
                         path: `/servers/${serverUuid}/storage`,
                     }),
                     ...only(can('settings.network'), {
                         icon: IconWorld,
-                        label: 'Networking',
+                        label: msg`Networking`,
                         path: `/servers/${serverUuid}/networking`,
                     }),
                     ...only(can('firewall.read'), {
                         icon: IconShield,
-                        label: 'Firewall',
+                        label: msg`Firewall`,
                         path: `/servers/${serverUuid}/firewall`,
                     }),
                 ],
             },
             {
-                label: 'Configuration',
+                label: msg`Configuration`,
                 items: [
                     ...only(can('settings.auth'), {
                         icon: IconLock,
-                        label: 'Security',
+                        label: msg`Security`,
                         path: `/servers/${serverUuid}/security`,
                     }),
                     ...only(can('settings.reinstall'), {
                         icon: IconRefresh,
-                        label: 'Rebuild',
+                        label: msg`Rebuild`,
                         path: `/servers/${serverUuid}/rebuild`,
                     }),
                     // Owner only, and not delegable: a permission to grant permissions would be
                     // a permission to grant every permission.
                     ...only(server?.isOwner !== false, {
                         icon: IconUsers,
-                        label: 'Sharing',
+                        label: msg`Sharing`,
                         path: `/servers/${serverUuid}/sharing`,
                     }),
                 ],
@@ -171,11 +172,11 @@ const ServerLayout = () => {
             ...(user?.adminPermissions?.includes('servers.read') && server
                 ? [
                       {
-                          label: 'Admin',
+                          label: msg`Admin`,
                           items: [
                               {
                                   icon: IconArrowUpRight,
-                                  label: 'Manage in admin',
+                                  label: msg`Manage in admin`,
                                   path: `/admin/servers/${server.id}`,
                               },
                           ],
@@ -227,6 +228,6 @@ export const Route = createFileRoute('/_app/servers/$serverUuid')({
         preloadServer(serverUuid).catch(processAxiosError),
     component: ServerLayout,
     staticData: {
-        title: 'Dashboard',
+        title: msg`Dashboard`,
     },
 })

@@ -8,6 +8,7 @@ import { SSHKey } from '@/features/account/types.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 
@@ -35,6 +36,7 @@ interface Props {
 }
 
 const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
+    const { t } = useLingui()
     const mutate = useQueryMutator<SSHKey[]>(sshKeyQueries.all())
 
     const form = useForm<SSHKeyCreateInput>({
@@ -46,12 +48,12 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
         mutationFn: createSSHKey,
         onSuccess: async key => {
             await mutate(keys => (keys ? [key, ...keys] : keys), false)
-            toast.add({ title: 'SSH key added', type: 'success' })
+            toast.add({ title: t`SSH key added`, type: 'success' })
             onOpenChange(false)
         },
         onError: e => {
             if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: "Couldn't add the key", type: 'error' })
+                toast.add({ title: t`Couldn't add the key`, type: 'error' })
             }
         },
     })
@@ -69,7 +71,9 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
         >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Add SSH key</ResponsiveDialogTitle>
+                    <ResponsiveDialogTitle>
+                        <Trans>Add SSH key</Trans>
+                    </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
@@ -83,13 +87,13 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                             <FieldGroup>
                                 <InputForm
                                     name={'name'}
-                                    label={'Name'}
-                                    placeholder={'Work laptop'}
+                                    label={t`Name`}
+                                    placeholder={t`Work laptop`}
                                 />
                                 <TextareaForm
                                     name={'publicKey'}
-                                    label={'Public key'}
-                                    placeholder={'ssh-ed25519 AAAA… user@host'}
+                                    label={t`Public key`}
+                                    placeholder={t`ssh-ed25519 AAAA… user@host`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>
@@ -97,11 +101,13 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                             <ResponsiveDialogClose
                                 render={
                                     <Button variant={'ghost'} type={'button'}>
-                                        Cancel
+                                        <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton>Add SSH key</FormButton>
+                            <FormButton>
+                                <Trans>Add SSH key</Trans>
+                            </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
                 </Form>

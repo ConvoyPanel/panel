@@ -1,6 +1,7 @@
 import { preloadUser, useUser } from '@/features/users/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
+import { msg } from '@lingui/core/macro'
 import {
     IconHistory,
     IconKey,
@@ -22,9 +23,9 @@ const UserLayout = () => {
 
     const nav: SidebarNav = {
         key: `admin-user:${userId}`,
-        back: { label: 'Users', to: '/admin/users' },
+        back: { label: msg`Users`, to: '/admin/users' },
         context: {
-            title: user?.name ?? 'User',
+            title: user?.name ?? msg`User`,
             subtitle: user?.email,
             mark: (
                 <UserAvatar
@@ -40,7 +41,7 @@ const UserLayout = () => {
                 items: [
                     {
                         icon: IconLayoutGrid,
-                        label: 'Overview',
+                        label: msg`Overview`,
                         path: `/admin/users/${userId}`,
                         activeOptions: {
                             exact: true,
@@ -48,32 +49,32 @@ const UserLayout = () => {
                     },
                     {
                         icon: IconServer,
-                        label: 'Servers',
+                        label: msg`Servers`,
                         path: `/admin/users/${userId}/servers`,
                     },
                 ],
             },
             {
-                label: 'Access',
+                label: msg`Access`,
                 items: [
                     {
                         icon: IconShieldLock,
-                        label: 'Security',
+                        label: msg`Security`,
                         path: `/admin/users/${userId}/security`,
                     },
                     {
                         icon: IconKey,
-                        label: 'API keys',
+                        label: msg`API keys`,
                         path: `/admin/users/${userId}/api-keys`,
                     },
                 ],
             },
             {
-                label: 'History',
+                label: msg`History`,
                 items: [
                     {
                         icon: IconHistory,
-                        label: 'Activity',
+                        label: msg`Activity`,
                         path: `/admin/users/${userId}/activity`,
                     },
                 ],
@@ -96,6 +97,6 @@ export const Route = createFileRoute('/_app/admin/users/$userId')({
     staticData: {
         // Names the section, not the row: the breadcrumb then reads "Users > Overview", and the
         // account's own name is already the sidebar's context header.
-        title: 'Users',
+        title: msg`Users`,
     },
 })

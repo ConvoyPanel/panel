@@ -3,6 +3,9 @@ import { nodeQueries } from '@/features/nodes/api.ts'
 import { serverQueries as adminServerQueries } from '@/features/servers/admin/api.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/api.ts'
 import { cn } from '@/utils'
+import type { I18n } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
     IconBoxMargin,
@@ -30,10 +33,11 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/Command'
-import type {
-    NavGroup,
-    Route,
-    SidebarNav,
+import {
+    type NavGroup,
+    type Route,
+    type SidebarNav,
+    navText,
 } from '@/components/ui/Navigation/Navigation.types.ts'
 
 interface CommandEntry {
@@ -58,11 +62,11 @@ interface Props {
 
 const clientGroups: NavGroup[] = [
     {
-        label: 'Client',
+        label: msg`Client`,
         items: [
             {
                 icon: IconServer,
-                label: 'Servers',
+                label: msg`Servers`,
                 path: '/',
                 activeOptions: { exact: true },
             },
@@ -72,42 +76,42 @@ const clientGroups: NavGroup[] = [
 
 const adminGroups: NavGroup[] = [
     {
-        label: 'Admin',
+        label: msg`Admin`,
         items: [
             {
                 icon: IconHome,
-                label: 'Dashboard',
+                label: msg`Dashboard`,
                 path: '/admin',
                 activeOptions: { exact: true },
             },
             {
                 icon: IconServer,
-                label: 'Nodes',
+                label: msg`Nodes`,
                 path: '/admin/nodes',
             },
             {
                 icon: IconBroadcast,
-                label: 'Relays',
+                label: msg`Relays`,
                 path: '/admin/relays',
             },
             {
                 icon: IconServer,
-                label: 'Servers',
+                label: msg`Servers`,
                 path: '/admin/servers',
             },
             {
                 icon: IconMapPins,
-                label: 'IPAM',
+                label: msg`IPAM`,
                 path: '/admin/ipam',
             },
             {
                 icon: IconBoxMargin,
-                label: 'Images',
+                label: msg`Images`,
                 path: '/admin/images',
             },
             {
                 icon: IconKey,
-                label: 'API tokens',
+                label: msg`API tokens`,
                 path: '/admin/tokens',
             },
         ],
@@ -142,15 +146,20 @@ const uniqueEntries = (items: CommandEntry[]) => {
     })
 }
 
-const routeToEntry = (item: Route, prefix: string): CommandEntry => ({
+const routeToEntry = (
+    i18n: I18n,
+    item: Route,
+    prefix: string
+): CommandEntry => ({
     id: `${prefix}:${item.path}`,
     icon: item.icon,
-    label: item.label,
+    label: i18n._(item.label),
     path: item.path,
     detail: item.path,
 })
 
 const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
+    const { t, i18n } = useLingui()
     const [search, setSearch] = useState('')
     const [debouncedSearch] = useDebouncedValue(search.trim(), 200)
     const router = useRouter()
@@ -221,13 +230,17 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             }))
             .filter(group => group.items.length > 0)
 
+        const parent = nav.back ? i18n._(nav.back.label) : ''
+
         const routeGroups: CommandEntryGroup[] = [
             ...(currentItems.length > 0
                 ? [
                       {
-                          label: nav.context?.title ?? 'Current view',
+                          label: nav.context
+                              ? navText(i18n, nav.context.title)
+                              : t`Current view`,
                           items: uniqueItems(currentItems).map(item =>
-                              routeToEntry(item, 'current')
+                              routeToEntry(i18n, item, 'current')
                           ),
                       },
                   ]
@@ -235,14 +248,14 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             ...(nav.back
                 ? [
                       {
-                          label: 'Context',
+                          label: t`Context`,
                           items: [
                               {
                                   id: `back:${nav.back.to}`,
                                   icon: IconChevronLeft,
-                                  label: `Back to ${nav.back.label}`,
+                                  label: t`Back to ${parent}`,
                                   path: nav.back.to,
-                                  detail: 'Return to the parent view',
+                                  detail: t`Return to the parent view`,
                                   keywords: ['back', 'parent'],
                               },
                           ],
@@ -250,9 +263,9 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                   ]
                 : []),
             ...secondaryGroups.map((group, index) => ({
-                label: group.label ?? 'Navigation',
+                label: group.label ? i18n._(group.label) : t`Navigation`,
                 items: uniqueItems(group.items).map(item =>
-                    routeToEntry(item, `global-${index}`)
+                    routeToEntry(i18n, item, `global-${index}`)
                 ),
             })),
         ]
@@ -263,33 +276,33 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                       {
                           id: 'action:create-server',
                           icon: IconPlus,
-                          label: 'Create server',
+                          label: t`Create server`,
                           path: '/admin/servers/create',
-                          detail: 'Admin action',
+                          detail: t`Admin action`,
                           keywords: ['add', 'new', 'provision'],
                       },
                       {
                           id: 'action:import-server',
                           icon: IconDownload,
-                          label: 'Import server',
+                          label: t`Import server`,
                           path: '/admin/servers/import',
-                          detail: 'Admin action',
+                          detail: t`Admin action`,
                           keywords: ['existing', 'vm', 'guest', 'adopt'],
                       },
                       {
                           id: 'action:create-node',
                           icon: IconPlus,
-                          label: 'Create node',
+                          label: t`Create node`,
                           path: '/admin/nodes/create',
-                          detail: 'Admin action',
+                          detail: t`Admin action`,
                           keywords: ['add', 'new', 'infrastructure'],
                       },
                       {
                           id: 'action:switch-admin',
                           icon: IconHome,
-                          label: 'Switch to admin console',
+                          label: t`Switch to admin console`,
                           path: '/admin',
-                          detail: 'Workspace',
+                          detail: t`Workspace`,
                           keywords: ['workspace', 'console'],
                       },
                   ]
@@ -297,17 +310,17 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             {
                 id: 'action:switch-client',
                 icon: IconServer,
-                label: 'Switch to client area',
+                label: t`Switch to client area`,
                 path: '/',
-                detail: 'Workspace',
+                detail: t`Workspace`,
                 keywords: ['workspace', 'servers'],
             },
             {
                 id: 'action:profile',
                 icon: IconUser,
-                label: 'Edit your profile',
+                label: t`Edit your profile`,
                 path: '/account',
-                detail: 'Account',
+                detail: t`Account`,
                 keywords: [
                     'account',
                     'profile',
@@ -320,9 +333,9 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             {
                 id: 'action:security',
                 icon: IconLock,
-                label: 'Manage account security',
+                label: t`Manage account security`,
                 path: '/account/security',
-                detail: 'Account',
+                detail: t`Account`,
                 keywords: ['account', 'passkeys', 'sessions', 'tokens'],
             },
         ].filter(item => item.path !== pathname)
@@ -330,7 +343,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
         return [
             ...routeGroups,
             ...(actionItems.length > 0
-                ? [{ label: 'Actions', items: uniqueEntries(actionItems) }]
+                ? [{ label: t`Actions`, items: uniqueEntries(actionItems) }]
                 : []),
         ].filter(group => group.items.length > 0)
     }, [
@@ -340,6 +353,8 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
         nav.groups,
         pathname,
         user?.adminPermissions,
+        i18n,
+        t,
     ])
 
     const entityGroups = useMemo<CommandEntryGroup[]>(() => {
@@ -351,7 +366,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
 
         if (clientServers.data?.items.length) {
             result.push({
-                label: 'My servers',
+                label: t`My servers`,
                 items: clientServers.data.items.map(server => ({
                     id: `client-server:${server.uuid}`,
                     icon: IconServer,
@@ -370,7 +385,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
 
         if (adminServers.data?.items.length) {
             result.push({
-                label: 'Admin servers',
+                label: t`Admin servers`,
                 items: adminServers.data.items.map(server => ({
                     id: `admin-server:${server.id}`,
                     icon: IconServer,
@@ -389,7 +404,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
 
         if (nodes.data?.items.length) {
             result.push({
-                label: 'Nodes',
+                label: t`Nodes`,
                 items: nodes.data.items.map(node => ({
                     id: `node:${node.id}`,
                     icon: IconServer,
@@ -407,6 +422,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
         clientServers.data?.items,
         entitySearchEnabled,
         nodes.data?.items,
+        t,
     ])
 
     const isSearchingEntities =
@@ -433,7 +449,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             <CommandInput
                 value={search}
                 onValueChange={setSearch}
-                placeholder='Search pages, servers and nodes'
+                placeholder={t`Search pages, servers and nodes`}
                 trailing={
                     <kbd className='text-meta text-muted-foreground ring-edge/70 rounded-[5px] px-1.5 py-px font-sans ring-1 max-sm:hidden'>
                         esc
@@ -441,11 +457,13 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                 }
             />
             <CommandList className='max-h-[min(420px,60dvh)]'>
-                <CommandEmpty>No results</CommandEmpty>
+                <CommandEmpty>
+                    <Trans>No results</Trans>
+                </CommandEmpty>
                 {[...entityGroups, ...groups].map((group, index) => (
                     <CommandGroup
-                        key={group.label ?? `group-${index}`}
-                        heading={group.label ?? 'Navigation'}
+                        key={`${index}-${group.label}`}
+                        heading={group.label}
                     >
                         {group.items.map(item => (
                             <CommandItem
@@ -475,11 +493,11 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                     </CommandGroup>
                 ))}
                 {isSearchingEntities ? (
-                    <CommandGroup heading='Search'>
+                    <CommandGroup heading={t`Search`}>
                         <CommandItem disabled value='searching entities'>
                             <EntryTile icon={IconSearch} />
                             <span className='text-muted-foreground'>
-                                Searching…
+                                <Trans>Searching…</Trans>
                             </span>
                         </CommandItem>
                     </CommandGroup>

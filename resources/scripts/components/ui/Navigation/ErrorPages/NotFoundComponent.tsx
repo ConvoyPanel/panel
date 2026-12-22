@@ -1,5 +1,6 @@
 import { Route as ClientDashboardRoute } from '@/routes/_app/_dashboard.tsx'
 import { Route as AdminDashboardRoute } from '@/routes/_app/admin/_dashboard.tsx'
+import { Trans } from '@lingui/react/macro'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 
 import ErrorPageLayout, {
@@ -20,12 +21,16 @@ const NotFoundComponent = () => {
     return (
         <ErrorPageLayout>
             <ErrorCode>404</ErrorCode>
-            <ErrorTitle>Page not found</ErrorTitle>
+            <ErrorTitle>
+                <Trans>Page not found</Trans>
+            </ErrorTitle>
             <ErrorDescription>
-                Sorry, we couldn’t find the page you’re looking for.
+                <Trans>Check the address and try again.</Trans>
             </ErrorDescription>
             <ErrorFooter>
-                <Button onClick={() => router.history.back()}>Go back</Button>
+                <Button onClick={() => router.history.back()}>
+                    <Trans>Go back</Trans>
+                </Button>
                 <Link
                     to={
                         isAdmin
@@ -36,7 +41,7 @@ const NotFoundComponent = () => {
                         variant: 'ghost',
                     })}
                 >
-                    Home
+                    <Trans>Home</Trans>
                 </Link>
             </ErrorFooter>
         </ErrorPageLayout>

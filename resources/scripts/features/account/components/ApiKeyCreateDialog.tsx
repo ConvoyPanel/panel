@@ -10,6 +10,7 @@ import { tokenExpiryOptions } from '@/features/tokens/expiry.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -45,6 +46,7 @@ interface Props {
 }
 
 const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
+    const { t, i18n } = useLingui()
     const mutate = useQueryMutator<ApiKey[]>(apiKeyQueries.all())
     const [plainTextToken, setPlainTextToken] = useState<string | null>(null)
 
@@ -58,7 +60,7 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
         onSuccess: async ({ key, plainTextToken }) => {
             await mutate(keys => (keys ? [key, ...keys] : keys), false)
             setPlainTextToken(plainTextToken)
-            toast.add({ title: 'Token created', type: 'success' })
+            toast.add({ title: t`Token created`, type: 'success' })
         },
         onError: e => {
             if (
@@ -68,7 +70,10 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                     'expires_at': 'expiresIn',
                 })
             ) {
-                toast.add({ title: "Couldn't create the token", type: 'error' })
+                toast.add({
+                    title: t`Couldn't create the token`,
+                    type: 'error',
+                })
             }
         },
     })
@@ -96,24 +101,30 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Token created
+                                <Trans>Token created</Trans>
                             </ResponsiveDialogTitle>
                             <ResponsiveDialogDescription>
-                                Copy the token now. It isn't shown again.
+                                <Trans>
+                                    Copy the token now. It isn't shown again.
+                                </Trans>
                             </ResponsiveDialogDescription>
                         </ResponsiveDialogHeader>
 
                         <ResponsiveDialogBody>
                             <CopyValue
                                 variant={'field'}
-                                label={'token'}
+                                label={t`token`}
                                 value={plainTextToken}
                             />
                         </ResponsiveDialogBody>
 
                         <ResponsiveDialogFooter>
                             <ResponsiveDialogClose
-                                render={<Button>Done</Button>}
+                                render={
+                                    <Button>
+                                        <Trans>Done</Trans>
+                                    </Button>
+                                }
                             />
                         </ResponsiveDialogFooter>
                     </>
@@ -121,7 +132,7 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                     <>
                         <ResponsiveDialogHeader>
                             <ResponsiveDialogTitle>
-                                Create token
+                                <Trans>Create token</Trans>
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
 
@@ -136,8 +147,8 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                                     <FieldGroup>
                                         <InputForm
                                             name={'name'}
-                                            label={'Name'}
-                                            placeholder={'Deploy CLI'}
+                                            label={t`Name`}
+                                            placeholder={t`Deploy CLI`}
                                         />
                                         <div
                                             className={
@@ -146,18 +157,27 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                                         >
                                             <SelectForm
                                                 name={'scope'}
-                                                label={'Access'}
+                                                label={t`Access`}
                                                 items={apiKeyScopes.map(
                                                     scope => ({
                                                         value: scope.value,
-                                                        label: scope.label,
+                                                        label: i18n._(
+                                                            scope.label
+                                                        ),
                                                     })
                                                 )}
                                             />
                                             <SelectForm
                                                 name={'expiresIn'}
-                                                label={'Expires'}
-                                                items={[...tokenExpiryOptions]}
+                                                label={t`Expires`}
+                                                items={tokenExpiryOptions.map(
+                                                    option => ({
+                                                        value: option.value,
+                                                        label: i18n._(
+                                                            option.label
+                                                        ),
+                                                    })
+                                                )}
                                             />
                                         </div>
                                     </FieldGroup>
@@ -169,11 +189,13 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
                                                 variant={'ghost'}
                                                 type={'button'}
                                             >
-                                                Cancel
+                                                <Trans>Cancel</Trans>
                                             </Button>
                                         }
                                     />
-                                    <FormButton>Create token</FormButton>
+                                    <FormButton>
+                                        <Trans>Create token</Trans>
+                                    </FormButton>
                                 </ResponsiveDialogFooter>
                             </form>
                         </Form>

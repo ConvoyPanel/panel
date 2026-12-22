@@ -1,5 +1,6 @@
 import Passkey from '@/features/account/components/Passkey.tsx'
 import { usePasskeys } from '@/features/account/passkeys/api.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
 
 import { CardContent } from '@/components/ui/Card'
@@ -10,6 +11,7 @@ import {
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 const PasskeyList = () => {
+    const { t } = useLingui()
     const { data, isPending, isError, refetch } = usePasskeys()
 
     // isPending, not isLoading: the query is disabled until identity is
@@ -30,7 +32,7 @@ const PasskeyList = () => {
             <SimpleEmptyState
                 illustration={'none'}
                 icon={IconKey}
-                title={'No passkeys'}
+                title={t`No passkeys`}
             />
         )
     }

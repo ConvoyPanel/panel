@@ -13,6 +13,8 @@ import {
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconApi } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
@@ -40,10 +42,13 @@ import { toast } from '@/components/ui/Toast'
 
 const scopeLabel = apiKeyScopeLabel
 
-const lastUsed = (key: ApiKey) =>
-    key.lastUsedAt
-        ? `Used ${formatDistanceToNow(key.lastUsedAt, { addSuffix: true })}`
-        : 'Never used'
+const lastUsed = (key: ApiKey) => {
+    if (!key.lastUsedAt) return t`Never used`
+
+    const when = formatDistanceToNow(key.lastUsedAt, { addSuffix: true })
+
+    return t`Used ${when}`
+}
 
 // No column labels: the title says what the rows are, and each value says
 // what it is ("Never used", "Expires in 3 months").
@@ -111,7 +116,7 @@ const columns = (
                     variant={'destructive'}
                     onClick={() => onRevoke(key)}
                 >
-                    Revoke
+                    <Trans>Revoke</Trans>
                 </DropdownMenuItem>
             </Actions>
         ),
@@ -125,6 +130,7 @@ const ApiKeysCard = () => {
     // Kept past close so the title doesn't blank during the exit transition.
     const revoking = useRef<ApiKey | null>(null)
     if (keyToRevoke) revoking.current = keyToRevoke
+    const revokingName = isolate(revoking.current?.name ?? t`token`)
 
     const { data: keys, isLoading, isError, refetch } = useApiKeys()
 
@@ -132,23 +138,25 @@ const ApiKeysCard = () => {
         mutationFn: (apiKey: ApiKey) => deleteApiKey(apiKey.id),
         onSuccess: (_, apiKey) => {
             mutate(keys => keys?.filter(k => k.id !== apiKey.id))
-            toast.add({ title: 'Token revoked', type: 'success' })
+            toast.add({ title: t`Token revoked`, type: 'success' })
         },
         onError: () =>
-            toast.add({ title: "Couldn't revoke the token", type: 'error' }),
+            toast.add({ title: t`Couldn't revoke the token`, type: 'error' }),
     })
 
     return (
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>API tokens</CardTitle>
+                    <CardTitle>
+                        <Trans>API tokens</Trans>
+                    </CardTitle>
                     <CardAction>
                         <Button
                             variant={'outline'}
                             onClick={() => setCreateOpen(true)}
                         >
-                            Create token
+                            <Trans>Create token</Trans>
                         </Button>
                     </CardAction>
                 </CardHeader>
@@ -164,7 +172,7 @@ const ApiKeysCard = () => {
                     </CardContent>
                 ) : (
                     <CardTable
-                        caption={'API tokens'}
+                        caption={t`API tokens`}
                         rows={keys}
                         rowKey={key => key.id}
                         columns={columns(setKeyToRevoke)}
@@ -172,8 +180,8 @@ const ApiKeysCard = () => {
                             <SimpleEmptyState
                                 illustration={'none'}
                                 icon={IconApi}
-                                title={'No API tokens'}
-                                description={'Create a token to use the API.'}
+                                title={t`No API tokens`}
+                                description={t`Create a token to use the API.`}
                             />
                         }
                     />
@@ -190,11 +198,11 @@ const ApiKeysCard = () => {
             <ConfirmWithAuthDialog
                 subject={keyToRevoke}
                 onClose={() => setKeyToRevoke(null)}
-                title={`Revoke ${isolate(revoking.current?.name ?? 'token')}?`}
+                title={t`Revoke ${revokingName}?`}
                 description={() =>
-                    "Anything using this token loses access to the API immediately. This can't be undone."
+                    t`Anything using this token loses access to the API immediately. This can't be undone.`
                 }
-                confirmText={'Revoke'}
+                confirmText={t`Revoke`}
                 onConfirm={revoke}
             />
         </>

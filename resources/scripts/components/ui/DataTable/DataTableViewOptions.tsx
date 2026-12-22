@@ -1,5 +1,4 @@
-'use client'
-
+import { Trans } from '@lingui/react/macro'
 import { IconSettings } from '@tabler/icons-react'
 import { Table } from '@tanstack/react-table'
 
@@ -24,17 +23,16 @@ const DataTableViewOptions = <TData,>({
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button
-                    variant='outline'
-                    className='hidden lg:flex'
-                >
+                <Button variant='outline' className='hidden lg:flex'>
                     <IconSettings className={'size-4'} />
-                    View
+                    <Trans>View</Trans>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-[150px]'>
                 <DropdownMenuGroup>
-                    <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                    <DropdownMenuLabel>
+                        <Trans>Toggle columns</Trans>
+                    </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {table
                         .getAllColumns()

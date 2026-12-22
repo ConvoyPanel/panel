@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
 import { IconLayoutSidebar } from '@tabler/icons-react'
 
 import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
@@ -20,6 +21,7 @@ interface Props {
  * (the Motion board); both drop to nothing under prefers-reduced-motion.
  */
 const Sidebar = ({ nav }: Props) => {
+    const { t } = useLingui()
     const collapsed = useSidebarStore(state => state.collapsed)
     const toggleCollapsed = useSidebarStore(state => state.toggleCollapsed)
     const railHovered = useSidebarStore(state => state.railHovered)
@@ -61,7 +63,7 @@ const Sidebar = ({ nav }: Props) => {
                  * halo of an edge link is not clipped by it.
                  */}
                 <nav
-                    aria-label={'Main'}
+                    aria-label={t`Main`}
                     className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-2.5 py-1'
                 >
                     <SidebarContent nav={nav} collapsed={!expanded} />
@@ -71,10 +73,10 @@ const Sidebar = ({ nav }: Props) => {
                     type='button'
                     onClick={toggleCollapsed}
                     aria-label={
-                        collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+                        collapsed ? t`Expand sidebar` : t`Collapse sidebar`
                     }
                     aria-expanded={!collapsed}
-                    title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    title={collapsed ? t`Expand sidebar` : t`Collapse sidebar`}
                     className='text-muted-foreground hover:text-foreground focus-visible:shadow-focus grid size-8 shrink-0 place-items-center rounded-[7px] outline-none'
                 >
                     <IconLayoutSidebar

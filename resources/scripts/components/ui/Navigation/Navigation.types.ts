@@ -1,15 +1,22 @@
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { LinkOptions } from '@tanstack/react-router'
 import { ReactNode } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
+/** A message to translate, or a name to show as it was typed. */
+export type NavText = MessageDescriptor | string
+
+export const navText = (i18n: I18n, text: NavText): string =>
+    typeof text === 'string' ? text : i18n._(text)
+
 export interface Route {
     icon: TablerIcon
-    label: string
+    label: MessageDescriptor
     path: string
     activeOptions?: LinkOptions['activeOptions']
     /** Small pill next to the label, e.g. "Beta" / "New". */
-    badge?: string
+    badge?: MessageDescriptor
     /** Render a trailing chevron to signal this item drills into a deeper nav. */
     drilldown?: boolean
 }
@@ -17,14 +24,14 @@ export interface Route {
 /** A titled (or untitled) block of nav links. */
 export interface NavGroup {
     /** Sentence-case group label. Omit it and the group takes no height for one. */
-    label?: string
+    label?: MessageDescriptor
     items: Route[]
 }
 
 /** A "back" affordance rendered at the top of a drilled-in nav (Vercel style). */
 export interface SidebarBack {
     /** e.g. "Servers" → renders "‹ Servers". */
-    label: string
+    label: MessageDescriptor
     to: string
 }
 
@@ -34,7 +41,8 @@ export interface SidebarBack {
  * FQDN, an email).
  */
 export interface SidebarContext {
-    title: string
+    /** The resource's name, or a message for a section that has no name. */
+    title: NavText
     subtitle?: string
     /** Drawn at 21px on a 32px neutral tile. */
     icon?: TablerIcon

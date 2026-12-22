@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCommand, IconSearch } from '@tabler/icons-react'
 import { Suspense, lazy, useEffect, useState } from 'react'
 
@@ -23,6 +24,7 @@ const isEditableTarget = (target: EventTarget | null) => {
 }
 
 const NavSearch = ({ nav }: Props) => {
+    const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const [activated, setActivated] = useState(false)
 
@@ -63,7 +65,7 @@ const NavSearch = ({ nav }: Props) => {
              */}
             <button
                 type='button'
-                aria-label='Search'
+                aria-label={t`Search`}
                 aria-keyshortcuts='Meta+K Control+K'
                 onClick={openSearch}
                 className='bg-background text-faint shadow-card focus-visible:shadow-focus hidden h-8 w-44 items-center gap-2 rounded-[7px] px-2.5 text-left outline-none md:flex lg:w-[220px]'
@@ -74,7 +76,7 @@ const NavSearch = ({ nav }: Props) => {
                     stroke={2}
                 />
                 <span className='text-muted-foreground min-w-0 flex-1 truncate'>
-                    Search
+                    <Trans>Search</Trans>
                 </span>
                 <kbd className='text-hint flex items-center font-sans'>
                     <IconCommand aria-hidden className='size-3' stroke={2} />K
