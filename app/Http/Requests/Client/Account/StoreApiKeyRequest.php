@@ -19,7 +19,7 @@ class StoreApiKeyRequest extends FormRequest
             'abilities' => 'sometimes|array|min:1',
             'abilities.*' => ['string', Rule::in(AccountTokenAbilities::all())],
             // Omit, or send null, for a token that never expires.
-            'expires_at' => ['sometimes', 'nullable', 'date', 'after:now'],
+            'expires_at' => ['bail', 'sometimes', 'nullable', 'string', 'date', 'after:now'],
         ];
     }
 

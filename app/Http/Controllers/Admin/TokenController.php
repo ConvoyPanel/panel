@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\Tokens\StoreTokenRequest;
 use App\Http\Requests\Admin\Tokens\UpdateTokenRequest;
 use App\Models\PersonalAccessToken;
 use App\Services\Api\CreateApplicationTokenService;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use LogicException;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -27,7 +28,7 @@ class TokenController
             ->with('createdBy.adminRole')
             ->defaultSort('-id')
             ->where('personal_access_tokens.type', ApiKeyType::APPLICATION->value)
-            ->paginate(min($request->query('per_page', 50), 100))->appends(
+            ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
 

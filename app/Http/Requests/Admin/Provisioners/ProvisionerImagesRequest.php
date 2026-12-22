@@ -17,7 +17,7 @@ class ProvisionerImagesRequest extends BaseApiRequest
     {
         return [
             'image_uuids' => 'present|array',
-            'image_uuids.*' => 'string|distinct|exists:image_definitions,uuid',
+            'image_uuids.*' => 'uuid|distinct|exists:image_definitions,uuid',
         ];
     }
 

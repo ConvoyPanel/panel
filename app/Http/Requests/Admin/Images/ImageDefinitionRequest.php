@@ -28,7 +28,7 @@ class ImageDefinitionRequest extends BaseApiRequest
 
         // In the order they run.
         $rules['provisioner_uuids'] = 'sometimes|array|max:10';
-        $rules['provisioner_uuids.*'] = 'string|distinct|exists:provisioners,uuid';
+        $rules['provisioner_uuids.*'] = 'uuid|distinct|exists:provisioners,uuid';
 
         return $rules;
     }

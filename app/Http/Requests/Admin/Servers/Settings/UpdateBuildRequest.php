@@ -57,6 +57,11 @@ class UpdateBuildRequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
+                // These look records up by the ids sent, so they wait for those to be valid.
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
                 $server = $this->parameter('server', Server::class);
 
                 if ($this->has('address_ids')) {

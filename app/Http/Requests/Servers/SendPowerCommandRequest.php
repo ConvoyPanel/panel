@@ -18,9 +18,11 @@ class SendPowerCommandRequest extends BaseApiRequest
     {
         // The command is part of the question: starting a server and pulling its power are
         // separate permissions on one endpoint, so the gate has to see which was asked for.
+        $command = $this->input('command');
+
         return $this->user()->can('sendPowerCommand', [
             $this->parameter('server', Server::class),
-            PowerCommand::tryFrom((string) $this->input('command')),
+            is_string($command) ? PowerCommand::tryFrom($command) : null,
         ]);
     }
 

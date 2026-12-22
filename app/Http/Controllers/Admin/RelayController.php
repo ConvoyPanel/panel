@@ -9,6 +9,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\RelayFormRequest;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorEnrollmentService;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -22,7 +23,7 @@ class RelayController
             ->withCount('nodes')
             ->defaultSort('name')
             ->allowedFilters(['name'])
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($relays, RelayData::class);

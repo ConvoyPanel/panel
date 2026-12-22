@@ -21,6 +21,7 @@ use App\Services\Mail\MailConfigurator;
 use App\Services\Users\UserDeletionService;
 use App\Services\Users\UserInviteService;
 use App\Services\Users\UserSuspensionService;
+use App\Support\PerPage;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +82,7 @@ class UserController
                 AllowedSort::field('createdAt', 'created_at'),
             ])
             ->defaultSort('name')
-            ->paginate(min($request->query('per_page', 50), 100))->appends(
+            ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
 

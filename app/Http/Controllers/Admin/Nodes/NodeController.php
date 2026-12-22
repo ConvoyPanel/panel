@@ -15,6 +15,7 @@ use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Nodes\NodeDeletionService;
 use App\Services\Servers\FirewallPolicyService;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -54,7 +55,7 @@ class NodeController
                         : $query->whereNotNull('agent_uuid'),
                 ),
             ])
-            ->paginate(min($request->query('per_page', 50), 100))->appends(
+            ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
 

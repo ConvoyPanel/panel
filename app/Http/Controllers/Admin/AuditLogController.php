@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersTimestampBound;
 use App\Models\Filters\SearchTerm;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -43,7 +44,7 @@ class AuditLogController
             ])
             ->defaultSort('-created_at')
             ->allowedSorts(['created_at'])
-            ->paginate(min($request->integer('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($logs, AuditLogData::class);

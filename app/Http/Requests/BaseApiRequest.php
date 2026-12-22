@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Webmozart\Assert\Assert;
 
@@ -81,6 +83,41 @@ abstract class BaseApiRequest extends FormRequest
         }
 
         return true;
+    }
+
+    /**
+     * Stops at the first failure on any field that has to be an integer or a uuid. The rules
+     * after those look the value up, and Postgres refuses to compare a bigint or uuid column
+     * with anything else, which would be a 500 rather than a validation error.
+     *
+     * @return array<string, mixed>
+     */
+    protected function validationRules()
+    {
+        return array_map(function (mixed $rules) {
+            $list = is_string($rules) ? explode('|', $rules) : $rules;
+
+            if (! is_array($list) || in_array('bail', $list, true)) {
+                return $rules;
+            }
+
+            return in_array('integer', $list, true) || in_array('uuid', $list, true)
+                ? ['bail', ...$list]
+                : $rules;
+        }, parent::validationRules());
+    }
+
+    /**
+     * Checks these fields before anything else. For a request whose other rules, or the code that
+     * builds them, look records up by the ids in it: those run whether or not the ids are valid.
+     *
+     * @param  array<string, mixed>  $rules
+     *
+     * @throws ValidationException
+     */
+    protected function validateFirst(array $rules): void
+    {
+        Validator::make($this->all(), $rules)->validate();
     }
 
     public function requiredToOptional(array $rules): array

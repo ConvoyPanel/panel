@@ -4,6 +4,7 @@ use App\Models\ImageUpload;
 use App\Models\User;
 use App\Services\Images\ChunkedUploadService;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * A qcow2 whose header declares `$virtualSize`, padded out to `$bytes`.
@@ -252,4 +253,23 @@ it('is closed to anyone who is not an admin', function () {
     $this->actingAs(User::factory()->create())
         ->postJson('/api/admin/images/uploads', ['file_name' => 'disk.qcow2', 'size' => 1])
         ->assertForbidden();
+});
+
+it('refuses more bytes than the upload was started with, however they are sent', function () {
+    $admin = admin();
+    $state = beginUpload($admin, str_repeat('a', 1024));
+    $stream = fopen('php://temp', 'w+b');
+    fwrite($stream, str_repeat('b', 4 * 1024 * 1024));
+    rewind($stream);
+    $upload = ImageUpload::query()->sole();
+
+    // No length, as with a chunked request body.
+    expect(fn () => app(ChunkedUploadService::class)->append($upload, 0, $stream, null))
+        ->toThrow(UnprocessableEntityHttpException::class);
+
+    Storage::disk('local')->assertExists($upload->partialPath());
+    expect(Storage::disk('local')->size($upload->partialPath()))->toBe(0)
+        ->and($upload->fresh()->received_bytes)->toBe(0);
+
+    sendChunk($admin, $state['uuid'], str_repeat('a', 1024), 0)->assertOk();
 });

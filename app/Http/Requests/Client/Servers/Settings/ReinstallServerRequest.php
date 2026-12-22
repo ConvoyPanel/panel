@@ -58,7 +58,7 @@ class ReinstallServerRequest extends BaseApiRequest
         return [
             'image_uuid' => [
                 'required',
-                'string',
+                'uuid',
                 'exists:image_definitions,uuid',
                 new ImageIsAvailable,
                 new ImageFitsStorage,
@@ -66,7 +66,7 @@ class ReinstallServerRequest extends BaseApiRequest
             ],
             // Left out, the server gets the newest build. Picking an older
             // one is an advanced option on the rebuild form.
-            'image_version_uuid' => ['sometimes', 'nullable', 'string'],
+            'image_version_uuid' => ['sometimes', 'nullable', 'uuid'],
             // Either a password or SSH keys gets the rebuilt server a way in.
             'account_password' => [
                 'required_without:ssh_keys', 'nullable', 'string', 'min:8', 'max:191',
@@ -117,6 +117,11 @@ class ReinstallServerRequest extends BaseApiRequest
     protected function prepareForValidation(): void
     {
         parent::prepareForValidation();
+
+        $this->validateFirst([
+            'image_uuid' => 'nullable|uuid',
+            'image_version_uuid' => 'nullable|uuid',
+        ]);
 
         $server = $this->parameter('server', Server::class);
 

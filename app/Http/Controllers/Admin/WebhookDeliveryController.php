@@ -8,6 +8,7 @@ use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Jobs\Webhooks\DeliverWebhookJob;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -22,7 +23,7 @@ class WebhookDeliveryController
                 AllowedFilter::exact('event'),
             ])
             ->defaultSort('-id')
-            ->paginate(min($request->integer('per_page', 25), 100))
+            ->paginate(PerPage::from($request, 25))
             ->appends($request->query());
 
         return PaginationMeta::paginate($deliveries, WebhookDeliveryData::class);

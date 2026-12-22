@@ -107,7 +107,8 @@ class TypedAddressService
     /** The address in the form Postgres prints it, so it compares equal to a stored one. */
     private function normalize(string $ip): string
     {
-        $packed = @inet_pton(trim($ip));
+        // inet_pton() throws on a NUL byte instead of answering false.
+        $packed = str_contains($ip, "\0") ? false : @inet_pton(trim($ip));
 
         if ($packed === false) {
             $this->fail("{$ip} isn't a valid address.");

@@ -25,6 +25,8 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  */
 class ChunkedUploadService
 {
+    private const CHUNK_TOO_LONG = 'That chunk would take the upload past the size it was started with.';
+
     /** Extensions a disk image may arrive under, and the format each means. */
     private const FORMATS = ['qcow2' => 'qcow2', 'img' => 'raw', 'raw' => 'raw'];
 
@@ -124,9 +126,7 @@ class ChunkedUploadService
         }
 
         if (filled($length) && $offset + $length > $upload->expected_size) {
-            throw new UnprocessableEntityHttpException(
-                'That chunk would take the upload past the size it was started with.',
-            );
+            throw new UnprocessableEntityHttpException(self::CHUNK_TOO_LONG);
         }
 
         $path = $this->local()->path($upload->partialPath());
@@ -139,9 +139,17 @@ class ChunkedUploadService
         try {
             // Copied stream to stream: a chunk is tens of megabytes and the
             // file it joins is gigabytes, and neither belongs in memory.
-            $written = (int) stream_copy_to_stream($stream, $handle);
+            // One byte past what is left is enough to tell that a chunk sent without a length
+            // is too long, without writing the rest of it.
+            $written = (int) stream_copy_to_stream($stream, $handle, $upload->expected_size - $offset + 1);
         } finally {
             fclose($handle);
+        }
+
+        if ($offset + $written > $upload->expected_size) {
+            $this->truncateTo($path, $offset);
+
+            throw new UnprocessableEntityHttpException(self::CHUNK_TOO_LONG);
         }
 
         // A dropped connection mid-chunk leaves a short write. Rolling it back

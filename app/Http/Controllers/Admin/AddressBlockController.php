@@ -16,6 +16,7 @@ use App\Models\Filters\FiltersAddressBlockWildcard;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Sorts\SortsAddressBlocks;
 use App\Support\IpAddress;
+use App\Support\PerPage;
 use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class AddressBlockController
                 AllowedFilter::custom('prefix_length_to', FiltersExactTyped::integer()),
                 AllowedFilter::custom('prefix_length_from', FiltersExactTyped::integer()),
             )
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($blocks, AddressBlockData::class);

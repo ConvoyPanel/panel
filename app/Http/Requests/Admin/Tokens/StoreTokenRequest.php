@@ -20,7 +20,7 @@ class StoreTokenRequest extends FormRequest
             'abilities' => 'sometimes|array|min:1',
             'abilities.*' => ['string', Rule::in(TokenAbilities::all())],
             // Omit, or send null, for a token that never expires.
-            'expires_at' => ['sometimes', 'nullable', 'date', 'after:now'],
+            'expires_at' => ['bail', 'sometimes', 'nullable', 'string', 'date', 'after:now'],
             'allowed_networks' => ['sometimes', 'array', 'max:100'],
             'allowed_networks.*' => ['required', 'string', 'max:191', new IpAddressOrCidr],
         ];

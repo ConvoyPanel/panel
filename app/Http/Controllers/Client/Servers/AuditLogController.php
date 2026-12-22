@@ -6,6 +6,7 @@ use App\Data\Audit\AuditLogData;
 use App\Data\PaginationMeta;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Server;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -40,7 +41,7 @@ class AuditLogController
         }
 
         $logs = $query
-            ->paginate(min($request->integer('per_page', 25), 100))
+            ->paginate(PerPage::from($request, 25))
             ->appends($request->query());
 
         return PaginationMeta::paginate($logs, AuditLogData::class);

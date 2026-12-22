@@ -15,6 +15,7 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Services\ISOs\ISOService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class ISOController
         $isos = QueryBuilder::for(ISO::query())
             ->allowedFilters(['name'])
             ->defaultSort('name')
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($isos, ISOEloquentData::class);

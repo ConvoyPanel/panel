@@ -83,7 +83,7 @@ class StoreServerRequest extends BaseApiRequest
                 new StorageAllows(StorageContentType::KVM),
             ],
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
-            'vmid' => ['nullable', 'numeric', 'min:100', 'max:999999999', new VMIDIsAvailable($this->input('node_id'))],
+            'vmid' => ['nullable', 'integer', 'min:100', 'max:999999999', new VMIDIsAvailable($this->input('node_id'))],
             'hostname' => [...$rules['hostname'], new NoBidiControls],
 
             // Resource limits
@@ -246,6 +246,20 @@ class StoreServerRequest extends BaseApiRequest
 
     protected function prepareForValidation(): void
     {
+        parent::prepareForValidation();
+
+        $this->validateFirst([
+            'server_preset_uuid' => 'nullable|uuid',
+            'node_id' => 'nullable|integer',
+            'storage_id' => 'nullable|integer',
+            'image_uuid' => 'nullable|uuid',
+            'limits' => 'nullable|array',
+            'limits.network_interface_id' => 'nullable|integer',
+            'limits.disks' => 'nullable|array',
+            'limits.disks.*' => 'array',
+            'limits.disks.*.storage_id' => 'nullable|integer',
+        ]);
+
         if ($this->has('node_tags')) {
             $this->merge(['node_tags' => NodeTags::normalize($this->input('node_tags'))]);
         }

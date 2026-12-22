@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\StoreAnchorEnrollmentKeyRequest;
 use App\Http\Requests\Admin\UpdateAnchorEnrollmentKeyRequest;
 use App\Models\AnchorEnrollmentKey;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
+use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -39,7 +40,7 @@ class AnchorEnrollmentKeyController
                         : $query->whereNot(fn ($query) => $query->usable()),
                 ),
             ])
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($keys, AnchorEnrollmentKeyData::class);

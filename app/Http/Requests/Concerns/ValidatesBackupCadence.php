@@ -28,7 +28,7 @@ trait ValidatesBackupCadence
             'weekdays' => ['exclude_unless:frequency,weekly', 'required', 'array', 'min:1', 'max:7'],
             'weekdays.*' => ['integer', 'between:1,7', 'distinct'],
             'day_of_month' => ['exclude_unless:frequency,monthly', 'required', 'integer', 'between:1,28'],
-            'time' => [...$time, 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'time' => [...$time, 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/D'],
         ];
     }
 

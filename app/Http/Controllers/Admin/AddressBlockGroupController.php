@@ -23,6 +23,7 @@ use App\Models\Filters\SearchTerm;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
@@ -54,7 +55,7 @@ class AddressBlockGroupController
                 'name',
                 'description',
             )
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($groups, AddressBlockGroupData::class);
@@ -222,7 +223,7 @@ class AddressBlockGroupController
                 }),
                 AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
             ])
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($interfaces, NetworkInterfaceData::class);
@@ -286,7 +287,7 @@ class AddressBlockGroupController
                 AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
                 'name',
             ])
-            ->paginate(min($request->query('per_page', 50), 100))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($servers, ServerData::class);
