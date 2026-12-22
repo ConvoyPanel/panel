@@ -23,6 +23,7 @@ use Illuminate\Support\Collection;
  * @property ?int $actor_id
  * @property ?string $actor_type
  * @property ?string $actor_label
+ * @property bool $is_staff_actor Whether the actor was staff when they acted
  * @property ?int $api_token_id
  * @property ?string $api_token_name
  * @property ?int $subject_id
@@ -47,6 +48,7 @@ class AuditLog extends Model
             'event' => AuditEvent::class,
             'properties' => 'collection',
             'created_at' => 'immutable_datetime',
+            'is_staff_actor' => 'boolean',
         ];
     }
 

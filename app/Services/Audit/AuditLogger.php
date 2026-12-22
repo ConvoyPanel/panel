@@ -5,6 +5,7 @@ namespace App\Services\Audit;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Models\AuditLog;
+use App\Models\User;
 use App\Providers\AuditServiceProvider;
 use App\Services\Webhooks\WebhookDispatcher;
 use Closure;
@@ -121,6 +122,8 @@ class AuditLogger
         if ($actor instanceof Model) {
             $log->actor()->associate($actor);
             $log->actor_label = $this->labelFor($actor);
+            // Kept with the label, because the account can lose its role or be deleted later.
+            $log->is_staff_actor = $actor instanceof User && $actor->isAdmin();
         }
 
         if ($subject !== null) {

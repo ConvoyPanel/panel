@@ -269,7 +269,7 @@ Route::prefix('/servers/{server}')->middleware(
      */
     Route::prefix('/subusers')->middleware('can:manageSubusers,server')->group(function () {
         Route::get('/', [Client\Servers\SubuserController::class, 'index']);
-        Route::post('/', [Client\Servers\SubuserController::class, 'store']);
+        Route::post('/', [Client\Servers\SubuserController::class, 'store'])->middleware('throttle:sharing');
         Route::patch('/{subuser}', [Client\Servers\SubuserController::class, 'update']);
         Route::delete('/{subuser}', [Client\Servers\SubuserController::class, 'destroy']);
     });

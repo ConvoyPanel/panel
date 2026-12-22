@@ -199,3 +199,15 @@ it('drops every grant when a server is deleted', function () {
     expect(User::query()->whereKey($invitee->id)->exists())->toBeTrue()
         ->and($invitee->serverShares()->count())->toBe(0);
 });
+
+it('limits how often a server can be shared, which says whether an email has an account', function () {
+    app(PermissionSettings::class)->fill(['allow_guest_accounts' => false])->save();
+    $share = fn (int $i) => $this->actingAs($this->owner)
+        ->postJson($this->endpoint, ['email' => "nobody{$i}@example.test", 'permissions' => []]);
+
+    foreach (range(1, 5) as $i) {
+        $share($i)->assertUnprocessable();
+    }
+
+    $share(6)->assertTooManyRequests();
+});

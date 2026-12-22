@@ -166,6 +166,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function bootRateLimits(): void
     {
+        // Sharing a server says whether an email has an account, and can send an invite to one that
+        // doesn't, so it's held to what a person would do by hand.
+        RateLimiter::for('sharing', function (Request $request) {
+            $user = 'sharing:'.$request->user()?->getAuthIdentifier();
+
+            return [
+                Limit::perMinute(5)->by("{$user}:minute"),
+                Limit::perHour(30)->by("{$user}:hour"),
+            ];
+        });
+
         RateLimiter::for('api-tokens', function (Request $request) {
             $token = $request->user()?->currentAccessToken();
             $perMinute = (int) config('convoy.api.rate_limit', 240);
