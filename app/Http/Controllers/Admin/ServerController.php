@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class ServerController
@@ -215,6 +216,8 @@ class ServerController
 
     public function unsuspend(Server $server)
     {
+        $this->refuseWhileMigrating($server, 'unsuspending it');
+
         $this->suspensionService->toggle($server, SuspensionAction::UNSUSPEND);
 
         Audit::record(AuditEvent::ADMIN_SERVER_UNSUSPENDED, subject: $server);
@@ -233,6 +236,8 @@ class ServerController
 
     public function sendPowerCommand(SendPowerCommandRequest $request, Server $server)
     {
+        $this->refuseWhileMigrating($server, 'changing its power state');
+
         $command = $request->enum('command', PowerCommand::class);
 
         $this->powerCommand->handle($server, $command);
@@ -259,6 +264,10 @@ class ServerController
                 throw new ServerUnavailableException($server);
             }
 
+            // Its queued steps would go on without the server they are moving, and leave the
+            // guest behind on one node or both.
+            $this->refuseWhileMigrating($locked, 'deleting it');
+
             $server->update(['lifecycle' => ServerLifecycle::DELETING->value]);
 
             $properties = [
@@ -279,5 +288,16 @@ class ServerController
         });
 
         return response()->noContent();
+    }
+
+    /**
+     * A migration stops the guest, copies it and starts the copy. Anything that starts, stops
+     * or removes the guest in between works against it.
+     */
+    private function refuseWhileMigrating(Server $server, string $action): void
+    {
+        if ($server->lifecycle === ServerLifecycle::MIGRATING) {
+            throw new ConflictHttpException("This server is being migrated. Wait for the migration to finish before {$action}.");
+        }
     }
 }

@@ -218,8 +218,8 @@ const deriveAttention = (
             id: 'failed-servers',
             tone: 'danger',
             icon: IconAlertTriangle,
-            title: `${plural(summary.failedServers, 'server')} failed to install`,
-            detail: 'Review provisioning logs on the affected nodes.',
+            title: `${plural(summary.failedServers, 'server')} with a failed operation`,
+            detail: "An install, migration or deletion that didn't finish.",
             action: { label: 'Review', link: serversWith('failed') },
         })
     }

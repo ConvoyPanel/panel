@@ -53,8 +53,8 @@ class UserResourcesData extends Data
             ->selectRaw('COUNT(DISTINCT node_id) AS nodes_count')
             ->selectRaw('SUM(CASE WHEN suspended_at IS NOT NULL THEN 1 ELSE 0 END) AS suspended_count')
             ->selectRaw(
-                'SUM(CASE WHEN lifecycle <> ? THEN 1 ELSE 0 END) AS unbuilt_count',
-                [ServerLifecycle::READY->value],
+                'SUM(CASE WHEN lifecycle NOT IN (?, ?) THEN 1 ELSE 0 END) AS unbuilt_count',
+                array_column(ServerLifecycle::usable(), 'value'),
             )
             // -1 is the "unlimited" sentinel, which would take a byte off each total.
             ->selectRaw('SUM(CASE WHEN cpu >= 0 THEN cpu ELSE 0 END) AS cpu_total')

@@ -4,7 +4,8 @@ import {
     updateServerHardware,
     useServerHardware,
 } from '@/features/servers/admin/hardware.ts'
-import { Server, ServerLifecycle } from '@/types/server.ts'
+import { isUsable } from '@/features/servers/lifecycle.ts'
+import { Server } from '@/types/server.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
@@ -49,7 +50,7 @@ type Values = z.infer<typeof schema>
  */
 const ServerHardwareCard = ({ server }: { server: Server }) => {
     // The routes behind this need a built guest (RequireReadyServer).
-    const isBuilt = server.lifecycle === ServerLifecycle.Ready
+    const isBuilt = isUsable(server.lifecycle)
     const { data, isLoading, isError } = useServerHardware(server.uuid, isBuilt)
 
     const form = useForm<Values>({ resolver: zodResolver(schema) })

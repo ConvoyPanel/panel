@@ -132,7 +132,7 @@ class ServerData extends Data
             hostname: $server->hostname,
             name: $server->name,
             description: $server->description,
-            lifecycle: $server->lifecycle,
+            lifecycle: self::lifecycleFor($server),
             suspendedAt: $server->suspended_at,
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
@@ -187,6 +187,17 @@ class ServerData extends Data
      * Fields the customer has no business seeing are gated on staff, not on ownership. An
      * application token is staff: it is the panel's own credential, minted by an administrator.
      */
+    /**
+     * A failed migration is for an admin to look at, and leaves the server
+     * working where it was. In the client area it is a server like any other.
+     */
+    private static function lifecycleFor(Server $server): ServerLifecycle
+    {
+        return $server->lifecycle === ServerLifecycle::MIGRATION_FAILED && request()->is('api/client', 'api/client/*')
+            ? ServerLifecycle::READY
+            : $server->lifecycle;
+    }
+
     private static function viewerIsStaff(): bool
     {
         return self::viewerIsSystem() || self::viewer()?->isAdmin() === true;

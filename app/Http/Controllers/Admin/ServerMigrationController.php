@@ -8,6 +8,7 @@ use App\Data\Server\Migration\MigrationPlanData;
 use App\Data\Server\Migration\MigrationPreviewData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\MigrationTransport;
+use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Facades\Audit;
@@ -16,6 +17,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Servers\ServerMigrationService;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -89,6 +91,21 @@ class ServerMigrationController
         );
 
         return DeploymentData::from($deployment->load('steps'))->include('steps');
+    }
+
+    /**
+     * Clear a failed migration an admin has dealt with. The server is usable
+     * either way; this takes it out of the failed servers.
+     */
+    public function dismissFailure(Server $server): Response
+    {
+        if ($server->lifecycle !== ServerLifecycle::MIGRATION_FAILED) {
+            throw new ConflictHttpException('This server has no failed migration to dismiss.');
+        }
+
+        $server->update(['lifecycle' => ServerLifecycle::READY]);
+
+        return response()->noContent();
     }
 
     /**
