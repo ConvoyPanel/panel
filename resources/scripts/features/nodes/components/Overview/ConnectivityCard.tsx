@@ -14,6 +14,7 @@ import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -559,6 +560,7 @@ const AddressDialog = ({
     connectivity: NodeConnectivity
     onClose: () => void
 }) => {
+    const { t } = useLingui()
     const update = useUpdateNodeConnectivity(nodeId)
     const isAgent = editor === 'agent_url'
     const name = isAgent ? 'agentPublicUrl' : 'agentPanelUrlOverride'
@@ -592,7 +594,7 @@ const AddressDialog = ({
                 </ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
                     {isAgent
-                        ? 'Where the panel and relays reach this node’s agent. Leave blank to use the node’s FQDN on port 2115.'
+                        ? t`Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings.`
                         : 'Where this node’s agent reaches the panel. Leave blank to use the panel URL from Anchor settings.'}
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
