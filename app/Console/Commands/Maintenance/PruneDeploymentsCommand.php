@@ -53,7 +53,7 @@ class PruneDeploymentsCommand extends Command
         foreach ($servers as $server) {
             $deployment = $server->deployments()->where('type', DeploymentType::MIGRATE)->latest('id')->first();
 
-            if ($deployment !== null && ($deployment->started_at ?? $deployment->requested_at)->gt(now()->subMinutes($stuckAge))) {
+            if ($deployment !== null && now()->subMinutes($stuckAge)->lt($deployment->started_at ?? $deployment->requested_at)) {
                 continue;
             }
 
