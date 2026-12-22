@@ -333,3 +333,23 @@ it('manages a server\'s forwards with an application token', function () {
 
     expect(PortForward::query()->count())->toBe(0);
 });
+
+it('shows customers the node\'s address only when they can reach it', function (string $fqdn, ?string $shown) {
+    $this->node->update(['fqdn' => $fqdn]);
+
+    $this->actingAs($this->owner)
+        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->assertJsonPath('data.publicAddress', $shown);
+
+    // One an admin entered always wins.
+    $this->interface->update(['public_address' => '203.0.113.9']);
+    $this->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->assertJsonPath('data.publicAddress', '203.0.113.9');
+})->with([
+    'a public name' => ['pve-02.example.com', 'pve-02.example.com'],
+    'a public address' => ['8.8.8.8', '8.8.8.8'],
+    'a Tailscale address' => ['100.101.102.103', null],
+    'a Tailscale name' => ['pve.tail1234.ts.net', null],
+    'a private address' => ['10.0.0.4', null],
+    'a single-label name' => ['pve', null],
+]);
