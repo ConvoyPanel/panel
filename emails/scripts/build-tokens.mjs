@@ -46,7 +46,10 @@ const deref = (vars, value, depth = 0) => {
 
     const ref = value.match(/^var\((--[\w-]+)\)$/)
 
-    return ref ? deref(vars, vars[ref[1]], depth + 1) : value
+    if (!ref) return value
+    if (!vars[ref[1]]) throw new Error(`Missing token ${ref[1]}`)
+
+    return deref(vars, vars[ref[1]], depth + 1)
 }
 
 /**
@@ -83,19 +86,30 @@ const buildTheme = (vars, trayRing) => {
         return parsed
     }
 
-    const background = get('--background')
+    // `formatHex` drops alpha without a word, so a token that turns translucent
+    // in app.css has to fail here rather than arrive at full strength.
+    const opaque = name => {
+        const colour = get(name)
+
+        if ((colour.alpha ?? 1) < 1) {
+            throw new Error(`${name} is translucent; composite it with over()`)
+        }
+
+        return formatHex(colour)
+    }
+
     const tray = get('--tray')
     const card = get('--card')
 
     return {
         // Opaque in app.css.
-        '--color-canvas': formatHex(background),
-        '--color-foreground': formatHex(get('--foreground')),
-        '--color-muted-foreground': formatHex(get('--muted-foreground')),
-        '--color-tray': formatHex(tray),
-        '--color-card': formatHex(card),
-        '--color-primary': formatHex(get('--primary')),
-        '--color-primary-foreground': formatHex(get('--primary-foreground')),
+        '--color-canvas': opaque('--background'),
+        '--color-foreground': opaque('--foreground'),
+        '--color-muted-foreground': opaque('--muted-foreground'),
+        '--color-tray': opaque('--tray'),
+        '--color-card': opaque('--card'),
+        '--color-primary': opaque('--primary'),
+        '--color-primary-foreground': opaque('--primary-foreground'),
 
         // Translucent lines in app.css, composited over what they sit on.
         // The card's ring falls on the tray around it, a row's divider on the

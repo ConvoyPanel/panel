@@ -21,6 +21,31 @@ const here = dirname(fileURLToPath(import.meta.url))
 const views = resolve(here, '../../resources/views/mail')
 const OUT = resolve(here, '../preview/index.html')
 
+/** The generated email palette, so the page always wears the one it reviews. */
+const tokens = Object.fromEntries(
+    [
+        ...readFileSync(resolve(here, '../css/tokens.css'), 'utf8').matchAll(
+            /--color-([\w-]+): (#[0-9a-f]{6});/g
+        ),
+    ].map(([, name, value]) => [name, value])
+)
+
+/** The review page's own variables for one palette ('' or '-dark'). */
+const pagePalette = suffix =>
+    Object.entries({
+        'bg': 'canvas',
+        'card': 'card',
+        'fg': 'foreground',
+        'muted': 'tray',
+        'muted-fg': 'muted-foreground',
+        'border': 'border',
+        'ring': 'card-ring',
+        'primary': 'primary',
+        'canvas': 'canvas',
+    })
+        .map(([name, token]) => `--${name}: ${tokens[token + suffix]};`)
+        .join('\n    ')
+
 /** What MailLogoComposer passes to every mail view, as data URIs instead of attachments. */
 const logo = name =>
     'data:image/png;base64,' +
@@ -185,20 +210,11 @@ const page = `<title>Convoy emails</title>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /*
-   * The review page wears the same palette it is reviewing — these are the
-   * panel's own tokens from resources/scripts/app.css, resolved to hex the same
-   * way the email build resolves them.
+   * The review page wears the same palette it is reviewing, read from
+   * css/tokens.css.
    */
   :root {
-    --bg: #ffffff;
-    --card: #ffffff;
-    --fg: #1c2024;
-    --muted: #f3f4f6;
-    --muted-fg: #60646c;
-    --border: #e6e6ea;
-    --ring: #cccdd5;
-    --primary: #1d6fb8;
-    --canvas: #ffffff;
+    ${pagePalette('')}
     --radius: 12px;
     --sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -206,28 +222,12 @@ const page = `<title>Convoy emails</title>
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #1b1c20;
-      --card: #2c2e34;
-      --fg: #edeef0;
-      --muted: #1a1b1f;
-      --muted-fg: #bcc0c7;
-      --border: #34363b;
-      --ring: #4d4e51;
-      --primary: #4b98e0;
-      --canvas: #1b1c20;
+      ${pagePalette('-dark')}
     }
   }
 
   :root[data-theme="dark"] {
-    --bg: #1b1c20;
-    --card: #2c2e34;
-    --fg: #edeef0;
-    --muted: #1a1b1f;
-    --muted-fg: #bcc0c7;
-    --border: #34363b;
-    --ring: #4d4e51;
-    --primary: #4b98e0;
-    --canvas: #1b1c20;
+    ${pagePalette('-dark')}
   }
 
   * { box-sizing: border-box; }
@@ -425,6 +425,7 @@ ${previews.map(section).join('\n')}
 </script>
 `
 
+// The folder is gitignored, so a clean checkout does not have it.
 mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, page)
 
