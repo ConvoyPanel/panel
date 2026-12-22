@@ -72,8 +72,6 @@ interface Props {
     providerPolicies: ServerFirewallPolicy[]
     policy: FirewallPolicy
     isLoggingUnmatched: boolean
-    /** Options have not loaded, so the policy controls have nothing to show. */
-    isPending: boolean
     /** A policy or logging write is in flight. */
     isSaving: boolean
     isMutating: boolean
@@ -105,7 +103,6 @@ const ChainSection = ({
     providerPolicies,
     policy,
     isLoggingUnmatched,
-    isPending,
     isSaving,
     isMutating,
     onAdd,
@@ -379,7 +376,7 @@ const ChainSection = ({
                 <Select
                     items={policyItems}
                     value={draftPolicy ?? policy}
-                    disabled={isPending || isSaving}
+                    disabled={isSaving}
                     onValueChange={value => {
                         setDraftPolicy(value as FirewallPolicy)
                         onPolicyChange(value as FirewallPolicy)
@@ -413,7 +410,7 @@ const ChainSection = ({
                     Log unmatched traffic
                     <Switch
                         checked={draftLogging ?? isLoggingUnmatched}
-                        disabled={isPending || isSaving}
+                        disabled={isSaving}
                         onCheckedChange={enabled => {
                             setDraftLogging(enabled)
                             onLoggingChange(enabled)

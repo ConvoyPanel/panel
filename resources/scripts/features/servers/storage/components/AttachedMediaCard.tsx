@@ -39,7 +39,7 @@ interface Props {
  */
 const AttachedMediaCard = ({ uuid }: Props) => {
     const queryClient = useQueryClient()
-    const { data: media, isLoading, isError, refetch } = useMedia(uuid)
+    const { data: media, isLoading, isError, error, refetch } = useMedia(uuid)
 
     const mounted = media?.find(iso => iso.mounted)
 
@@ -66,7 +66,7 @@ const AttachedMediaCard = ({ uuid }: Props) => {
             </CardHeader>
             <CardContent className={'flex-1'}>
                 {isError && !media ? (
-                    <CollectionErrorState onRetry={refetch} />
+                    <CollectionErrorState error={error} onRetry={refetch} />
                 ) : isLoading ? (
                     <Skeleton className={'h-20 w-full'} />
                 ) : mounted ? (

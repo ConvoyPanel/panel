@@ -81,7 +81,7 @@ interface Props {
  * what the administrator allowed on it.
  */
 const ScheduleTray = ({ serverUuid }: Props) => {
-    const { data, isLoading, isError, refetch } = useQuery(
+    const { data, isLoading, isError, error, refetch } = useQuery(
         scheduleQueries.list(serverUuid)
     )
     const [target, setTarget] = useState<ScheduleDialogTarget | null>(null)
@@ -257,7 +257,7 @@ const ScheduleTray = ({ serverUuid }: Props) => {
         return (
             <Card>
                 <CardContent>
-                    <CollectionErrorState onRetry={refetch} />
+                    <CollectionErrorState error={error} onRetry={refetch} />
                 </CardContent>
             </Card>
         )

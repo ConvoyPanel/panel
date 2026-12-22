@@ -34,7 +34,7 @@ interface Props {
 
 const ISOLibraryCard = ({ uuid }: Props) => {
     const queryClient = useQueryClient()
-    const { data: media, isLoading, isError, refetch } = useMedia(uuid)
+    const { data: media, isLoading, isError, error, refetch } = useMedia(uuid)
 
     const { mutate: toggle, isPending } = useMutation({
         mutationFn: (iso: ServerMedia) =>
@@ -63,7 +63,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
         <Card>
             <CardContent>
                 {isError && !media ? (
-                    <CollectionErrorState onRetry={refetch} />
+                    <CollectionErrorState error={error} onRetry={refetch} />
                 ) : isLoading || !media ? (
                     <Skeleton className={'h-32 w-full'} />
                 ) : media.length > 0 ? (

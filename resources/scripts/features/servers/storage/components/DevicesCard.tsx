@@ -91,7 +91,7 @@ interface Props {
 
 const DevicesCard = ({ uuid }: Props) => {
     const queryClient = useQueryClient()
-    const { data, isLoading, isError, refetch } = useStorage(uuid)
+    const { data, isLoading, isError, error, refetch } = useStorage(uuid)
 
     const [draft, setDraft] = useState<Draft | null>(null)
     const [dragging, setDragging] = useState<{
@@ -221,7 +221,7 @@ const DevicesCard = ({ uuid }: Props) => {
             <CardContent className={'flex-1 px-0'}>
                 {isError && !data ? (
                     <div className={'px-4'}>
-                        <CollectionErrorState onRetry={refetch} />
+                        <CollectionErrorState error={error} onRetry={refetch} />
                     </div>
                 ) : isLoading ? (
                     <Skeleton className={'mx-4 h-40'} />
