@@ -1,5 +1,6 @@
 import { useServer } from '@/features/servers/admin/api.ts'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
+import MigrationProgressCard from '@/features/servers/components/admin/detail/MigrationProgressCard.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
@@ -155,6 +156,9 @@ const ServerDetailOverview = ({ serverId }: Props) => {
             )}
 
             {server && <DeploymentFailureNotice server={server} />}
+            {server?.lifecycle === ServerLifecycle.Migrating && (
+                <MigrationProgressCard server={server} />
+            )}
 
             {server && isReady && (
                 <UsageCard
