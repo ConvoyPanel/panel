@@ -7,10 +7,12 @@ import {
     usePasskeyAutofill,
 } from '@/features/auth/passkeys.ts'
 import { passwordResetsEnabled } from '@/features/auth/password-reset.ts'
+import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
+import { AxiosError } from 'axios'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -91,12 +93,17 @@ const Login = () => {
             await navigate({
                 to: redirect ? `/${redirect.slice(1)}` : '/',
             })
-        } catch {
-            form.setError('email', {
-                message: t`Invalid email or password`,
-            })
-            form.setError('password', {
-                message: t`Invalid email or password`,
+        } catch (e) {
+            // The server's own message, on the email field: a wrong password, or an account that
+            // is suspended or can't sign in, which it says only once the password was right.
+            if (handleFormErrors(e, form.setError)) return
+
+            toast.add({
+                title:
+                    e instanceof AxiosError && e.response?.status === 429
+                        ? t`Too many attempts. Try again in a minute.`
+                        : t`Couldn't sign in`,
+                type: 'error',
             })
         }
     }

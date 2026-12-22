@@ -155,7 +155,9 @@ return [
             // `two_factor_confirmed_at` null and is simply inert.
             'confirm' => true,
             'confirmPassword' => true,
-            'window' => 30,
+            // Steps of 30 seconds accepted either side of the current one, for a phone whose
+            // clock is a little off.
+            'window' => 1,
         ]),
     ],
 

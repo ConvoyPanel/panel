@@ -98,6 +98,21 @@ it('turns a suspended account away from the API and the login form', function ()
     $this->withToken($token)->getJson('/api/client/servers')->assertForbidden();
 });
 
+it('says an account is suspended only once the password was right', function () {
+    $user = User::factory()->create(['password' => 'Sup3rSecret!', 'suspended_at' => now()]);
+    secondFactorPasskey($user);
+
+    $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'wrong'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.email.0', 'Invalid email or password.');
+
+    // Before the second factor rather than after it.
+    $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'Sup3rSecret!'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.email.0', 'This account is suspended.')
+        ->assertSessionMissing('login.id');
+});
+
 it('will not give a server to a suspended account', function () {
     fakeProxmox();
     $other = User::factory()->create(['suspended_at' => now()]);

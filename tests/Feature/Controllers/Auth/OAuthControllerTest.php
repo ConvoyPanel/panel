@@ -113,11 +113,45 @@ it('logs in through an existing connection', function () {
     $this->assertAuthenticatedAs($user);
 });
 
+it('asks an account with a second factor for it after the provider', function () {
+    enableProvider();
+    [$user, $secret] = userWithAuthenticator();
+    $user->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1001']);
+
+    fakeSocialiteCallback(socialiteUser());
+
+    $this->withSession(['oauth.intended' => '/servers/abc?tab=1'])
+        ->get('/api/auth/oauth/google/callback')
+        ->assertRedirect('/auth/login/authenticator?redirect=%2Fservers%2Fabc%3Ftab%3D1')
+        ->assertSessionHas('login.id', $user->id);
+    $this->assertGuest();
+
+    $this->postJson('/api/auth/authenticator/verify-challenge', ['code' => '000000'])->assertUnprocessable();
+    $this->assertGuest();
+
+    $this->postJson('/api/auth/authenticator/verify-challenge', [
+        'code' => app(Google2FA::class)->getCurrentOtp($secret),
+    ])->assertNoContent();
+    $this->assertAuthenticatedAs($user);
+});
+
+it('asks an account with a passkey for it after a provider trusted by email', function () {
+    enableProvider();
+    oauthSettings(['google_trust_email' => true]);
+    $user = User::factory()->create(['email' => 'jane@example.com']);
+    secondFactorPasskey($user);
+
+    fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: true));
+
+    $this->get('/api/auth/oauth/google/callback')->assertRedirect('/auth/login/authenticator');
+    $this->assertGuest();
+});
+
 it('signs in and links by verified email when the provider\'s email addresses are trusted', function () {
     enableProvider();
     oauthSettings(['google_trust_email' => true]);
     // No exception for admins: trusting a provider's email addresses covers every account.
-    [$user] = userWithAuthenticator(['email' => 'jane@example.com', 'is_root_admin' => true]);
+    $user = User::factory()->create(['email' => 'jane@example.com', 'is_root_admin' => true]);
 
     fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: true));
 
@@ -371,10 +405,10 @@ describe('an identity whose email matches an account it is not linked to', funct
             ->and(AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OAUTH_CONNECTION_CREATED)->sole()->properties)
             ->toMatchArray(['provider' => 'google', 'method' => 'sign-in']);
 
-        // From now on the identity signs in on its own.
+        // From now on the identity stands in for the password.
         auth()->logout();
-        $this->get('/api/auth/oauth/google/callback')->assertRedirect('/');
-        $this->assertAuthenticatedAs($user);
+        $this->get('/api/auth/oauth/google/callback')->assertRedirect('/auth/login/authenticator');
+        $this->assertGuest();
     });
 
     it('is linked by a password sign-in on an account with no second factor', function () {

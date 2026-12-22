@@ -47,7 +47,7 @@ test('a guest cannot sign in while guest accounts are off', async ({
     await guest.getByRole('button', { name: 'Sign in', exact: true }).click()
 
     await expect(
-        guest.getByText('Invalid email or password').first()
+        guest.getByText('This account cannot sign in.').first()
     ).toBeVisible()
     await expect(guest).toHaveURL(/\/auth\/login/)
 })

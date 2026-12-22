@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Auth\GeneratePasskeyRegisterOptionsAction;
 use App\Actions\Auth\StorePasskeyAction;
 use App\Auth\AccountSuspension;
+use App\Auth\SecondFactorChallenge;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
 use App\Facades\Audit;
@@ -15,7 +16,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
-use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Fortify;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -80,10 +80,7 @@ class InviteController
         );
 
         if ($user->hasEnabledSecondFactor()) {
-            // What RedirectIfSecondFactorAuthenticatable leaves for the challenge to pick up.
-            $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => false]);
-
-            TwoFactorAuthenticationChallenged::dispatch($user);
+            SecondFactorChallenge::start($request->session(), $user);
 
             return response()->json(['two_factor' => true]);
         }

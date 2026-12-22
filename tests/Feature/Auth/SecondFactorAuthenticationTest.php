@@ -2,7 +2,9 @@
 
 use App\Actions\Auth\StorePasskeyAction;
 use App\Models\User;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
+use PragmaRX\Google2FA\Google2FA;
 use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
 
 it('challenges a password login when the account has a passkey', function () {
@@ -139,4 +141,53 @@ it('issues recovery codes with the first passkey', function () {
 
     expect($response->json('recovery_codes'))->each->toBeString()
         ->and($user->fresh()->two_factor_recovery_codes)->not->toBeNull();
+});
+
+/** The code an authenticator app shows `$steps` half-minutes from now. */
+function authenticatorCode(string $secret, int $steps = 0): string
+{
+    $engine = app(Google2FA::class);
+
+    return $engine->oathTotp($secret, $engine->getTimestamp() + $steps);
+}
+
+it('accepts authenticator codes one step either side and no further', function (int $steps, bool $accepted) {
+    $codes = app(TwoFactorAuthenticationProvider::class);
+    $secret = $codes->generateSecretKey();
+
+    // The step may turn over between making the code and checking it, so an edge case gets a retry
+    // from the new step.
+    $before = app(Google2FA::class)->getTimestamp();
+    $result = $codes->verify($secret, authenticatorCode($secret, $steps));
+    if (app(Google2FA::class)->getTimestamp() !== $before) {
+        $secret = $codes->generateSecretKey();
+        $result = $codes->verify($secret, authenticatorCode($secret, $steps));
+    }
+
+    expect($result)->toBe($accepted);
+})->with([
+    'two steps old' => [-2, false],
+    'one step old' => [-1, true],
+    'current' => [0, true],
+    'one step early' => [1, true],
+    'two steps early' => [2, false],
+    'ten minutes old' => [-20, false],
+]);
+
+it('accepts an authenticator code once for as long as it could be valid', function () {
+    $codes = app(TwoFactorAuthenticationProvider::class);
+    $secret = $codes->generateSecretKey();
+    $code = authenticatorCode($secret, 1);
+
+    expect($codes->verify($secret, $code))->toBeTrue()
+        ->and($codes->verify($secret, $code))->toBeFalse();
+
+    // Fortify forgot a code after a minute, while one used early is good for a minute and a half.
+    // Only the cache follows the test clock, so the code itself is still valid here.
+    $this->travel(85)->seconds();
+    expect($codes->verify($secret, $code))->toBeFalse();
+});
+
+it('answers a malformed sign-in with a validation error', function () {
+    $this->postJson('/api/auth/login', ['email' => ['a' => 1], 'password' => 'x'])->assertUnprocessable();
 });
