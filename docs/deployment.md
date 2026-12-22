@@ -207,6 +207,52 @@ the relay off, set `CONVOY_RELAY_TOKEN=` (empty), run `convoy up`, and pick
 another default relay, or none, in Anchor settings. An empty token stays empty
 across upgrades.
 
+### Install Anchor on a node
+
+Each Proxmox VE node (version 8 or 9, amd64 or arm64) runs Anchor, from
+Convoy's apt repository. Run this on the node as root. It also updates an
+Anchor that's already there:
+
+```bash
+install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://apt.convoypanel.com/convoy.asc -o /etc/apt/keyrings/convoy.asc
+cat >/etc/apt/sources.list.d/convoy.sources <<'EOF'
+Types: deb
+URIs: https://apt.convoypanel.com
+Suites: testing
+Components: main
+Signed-By: /etc/apt/keyrings/convoy.asc
+EOF
+apt update
+apt install -y anchor
+```
+
+The `testing` suite has every release, prereleases included. `stable` has
+nothing until Anchor has a stable release. The repository's signing key is
+`9904 1AF0 5D59 8C0E FD8C  1734 7011 1B76 57E2 2048`, and `gpg --show-keys
+/etc/apt/keyrings/convoy.asc` prints the one you downloaded. If `apt update`
+reports `401 Unauthorized` for `enterprise.proxmox.com`, the node has no
+Proxmox subscription. Anchor still installs.
+
+Then enroll the node:
+
+1. In the panel, open **Nodes** and select **Add node**. For a node that's
+   already in the panel, such as one from 5.x, open its **Settings** and select
+   **Install and enroll Anchor** instead.
+2. Copy the enrollment command and run it on the node as root. It works once,
+   and expires after 15 minutes.
+
+The command creates a Proxmox API token for Anchor, starts Anchor and adds the
+node to the panel. The panel, and any relay that serves the node's consoles,
+has to reach port 2115 on the node, and the node has to reach the panel's
+address. If the panel can't reach the node, the command lists the addresses it
+tried and why each one failed.
+
+Anchor updates arrive with the node's other packages. To update only Anchor,
+run `apt update && apt install --only-upgrade anchor`. [Anchor's own
+guide](https://github.com/ConvoyPanel/anchor/blob/main/docs/DEPLOYMENT.md)
+covers its configuration and external relays.
+
 ### Node agents
 
 Anchor on a node serves HTTPS on port 2115 with the node's own Proxmox
@@ -221,7 +267,7 @@ one to the node's own API on `127.0.0.1:8006` with an API token it created at
 enrollment, which stays on the node. The panel stores no Proxmox credentials
 and needs no route to port 8006, so that port can be closed to everything but
 the node itself. A node without Anchor, or with an older build that can't carry these calls, can't
-be managed: its Settings page has the command to install or update it.
+be managed: see [Install Anchor on a node](#install-anchor-on-a-node).
 
 Proxmox applies server firewall rules, policies and address filtering only
 while its datacenter firewall is on, and a fresh Proxmox install has it off.
