@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Api\ApiKeyType;
 use App\Models\SessionRecord;
 use App\Models\User;
 use App\Notifications\PasswordChanged;
@@ -139,4 +140,64 @@ it('still requires the current password, and a failed attempt has no side effect
 
     expect(SessionRecord::query()->whereKey($other->id)->exists())->toBeTrue();
     Notification::assertNothingSent();
+});
+
+it('keeps the tab signed in on its next page load', function () {
+    $this->withoutVite();
+    Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
+
+    // A real sign-in: actingAs() leaves nothing in the session to compare the password with.
+    $this->postJson('/api/auth/login', ['email' => $this->user->email, 'password' => 'Password123!'])
+        ->assertSuccessful();
+    $this->get('/')->assertOk();
+
+    $this->putJson('/api/client/account/password', [
+        'current_password' => 'Password123!',
+        'password' => NEW_PASSPHRASE,
+        'password_confirmation' => NEW_PASSPHRASE,
+    ])->assertNoContent();
+
+    $this->app['auth']->forgetGuards();
+    $this->get('/')->assertOk();
+    $this->getJson('/api/client/user')->assertOk();
+});
+
+it('sends a page load whose password changed elsewhere to the sign-in page', function () {
+    $this->withoutVite();
+    $this->postJson('/api/auth/login', ['email' => $this->user->email, 'password' => 'Password123!'])
+        ->assertSuccessful();
+    $this->get('/')->assertOk();
+
+    $this->user->forceFill(['password' => NEW_PASSPHRASE])->save();
+
+    $this->app['auth']->forgetGuards();
+    $this->get('/')->assertRedirect('/auth/login');
+    $this->assertGuest();
+});
+
+it('keeps API keys, which a reset deletes', function () {
+    $key = $this->user->createToken('cli', ApiKeyType::ACCOUNT);
+
+    changePassword($this->user)->assertNoContent();
+
+    expect($key->accessToken->fresh())->not->toBeNull();
+});
+
+it('refuses a current password that is not a string', function () {
+    changePassword($this->user, ['current_password' => ['a' => 1]])->assertJsonValidationErrorFor('current_password');
+});
+
+it('limits password guesses from a signed-in session across both places that check one', function () {
+    foreach (range(1, 5) as $_) {
+        changePassword($this->user, ['current_password' => 'wrong'])->assertUnprocessable();
+        $this->postJson('/api/auth/identity/confirm', ['password' => 'wrong'])->assertUnprocessable();
+    }
+
+    changePassword($this->user)->assertTooManyRequests();
+    $this->postJson('/api/auth/identity/confirm', ['password' => 'Password123!'])->assertTooManyRequests();
+
+    // The limit is the account's own.
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/auth/identity/confirm', ['password' => 'password'])
+        ->assertOk();
 });

@@ -180,6 +180,7 @@ it('resets another account password when one is supplied', function () {
 it('signs the account out everywhere when an admin resets its password', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['remember_token' => 'old-token']);
+    $target->createToken('cli', ApiKeyType::ACCOUNT);
     allowBreachCheck();
 
     SessionRecord::query()->create([
@@ -201,7 +202,22 @@ it('signs the account out everywhere when an admin resets its password', functio
 
     expect(SessionRecord::query()->where('user_id', $target->id)->exists())->toBeFalse()
         ->and($handler->read('target-device'))->toBe('')
-        ->and($target->fresh()->remember_token)->not->toBe('old-token');
+        ->and($target->fresh()->remember_token)->not->toBe('old-token')
+        ->and($target->apiKeys()->count())->toBe(0);
+});
+
+it('keeps the API keys of an admin changing their own password', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $admin->createToken('cli', ApiKeyType::ACCOUNT);
+    allowBreachCheck();
+
+    $this->actingAs($admin)->putJson("/api/admin/users/{$admin->id}", [
+        'name' => $admin->name,
+        'email' => $admin->email,
+        'password' => ADMIN_SET_PASSPHRASE,
+    ])->assertOk();
+
+    expect($admin->apiKeys()->count())->toBe(1);
 });
 
 it('leaves sessions alone when an update does not touch the password', function () {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Api\ApiKeyType;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -172,6 +173,15 @@ it('sets the new password and signs every session out', function () {
     Notification::assertSentTo($user, PasswordChanged::class);
 
     expect(AuditLog::query()->where('event', AuditEvent::AUTH_PASSWORD_RESET_COMPLETED)->count())->toBe(1);
+});
+
+it('deletes the account\'s API keys', function () {
+    $this->user->createToken('cli', ApiKeyType::ACCOUNT);
+    $token = Password::broker()->createToken($this->user);
+
+    $this->postJson("/api/auth/password-reset/{$token}", resetBody())->assertNoContent();
+
+    expect($this->user->apiKeys()->count())->toBe(0);
 });
 
 it('works only once', function () {

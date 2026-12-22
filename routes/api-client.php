@@ -21,7 +21,8 @@ Route::post('/telemetry/page-views', Client\PageViewController::class)
 // The whole account/security surface is session-only: an end-user API token must never be able to
 // change the account it belongs to (password, 2FA, passkeys) or mint/revoke further tokens.
 Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function () {
-    Route::put('/password', [Client\PasswordController::class, 'update']);
+    Route::put('/password', [Client\PasswordController::class, 'update'])
+        ->middleware('throttle:identity');
 
     // A display name and a picture are cosmetic and reversible, so they are not
     // gated. An email address is not: it is where a password reset lands, so

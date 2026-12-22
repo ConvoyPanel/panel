@@ -125,6 +125,7 @@ const ResetPassword = () => {
                             <InputForm
                                 name={'password'}
                                 label={t`New password`}
+                                description={t`Resetting it signs you out everywhere and deletes your API keys.`}
                                 type={'password'}
                                 autoComplete={'new-password'}
                                 autoFocus

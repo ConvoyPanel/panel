@@ -34,6 +34,40 @@ it('records the current web session on an authenticated request', function () {
     expect(SessionRecord::query()->where('user_id', $user->id)->count())->toBe(1);
 });
 
+it('records a session whose requests carry a bearer header', function () {
+    $user = User::factory()->create();
+
+    $this->withCredentials()
+        ->withUnencryptedCookie(config('session.cookie'), 'browser')
+        ->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'], ['Authorization' => 'Bearer junk'])
+        ->assertSuccessful();
+
+    expect(SessionRecord::query()->where('user_id', $user->id)->count())->toBe(1);
+});
+
+it('does not record the throwaway session of a cookieless request with a bearer header', function () {
+    $user = User::factory()->create();
+
+    $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'], ['Authorization' => 'Bearer junk']);
+
+    expect(SessionRecord::query()->count())->toBe(0);
+});
+
+it('makes remember-me cookies useless when one session is revoked', function () {
+    $user = User::factory()->create(['remember_token' => 'stale-remember-token']);
+    $record = seedSession($user, 'other-device');
+
+    $this->actingAs($user)->withSession(confirmedSession())
+        ->deleteJson("/api/client/account/sessions/{$record->id}")
+        ->assertNoContent();
+
+    expect($user->fresh()->remember_token)->not->toBe('stale-remember-token');
+});
+
+it('answers a signed-out request with a 401 whatever it accepts', function (string $path) {
+    $this->get($path)->assertUnauthorized()->assertJsonPath('message', 'Unauthenticated.');
+})->with(['/api/client/user', '/api/admin/users', '/api/auth/identity', '/api/application/users']);
+
 it('marks the account active on a session request, without touching updated_at', function () {
     $user = User::factory()->create(['updated_at' => now()->subWeek()]);
 

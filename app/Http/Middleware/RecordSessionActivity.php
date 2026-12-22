@@ -30,9 +30,15 @@ class RecordSessionActivity
         $user = $request->user();
 
         // Skip unauthenticated requests and Sanctum bearer-token callers (the client API accepts
-        // both; only real web sessions belong in the list). A bearer token is the reliable signal —
-        // a session request never carries one.
-        if ($user === null || $request->bearerToken() !== null || ! $request->hasSession()) {
+        // both; only real web sessions belong in the list). What signed the request in decides,
+        // not whether it has an `Authorization` header: a session request can carry one too, and
+        // skipping those would leave a session that nobody can see or revoke.
+        if (
+            ! $user instanceof User
+            || $user->currentAccessToken() !== null
+            || ! $request->hasSession()
+            || $request->attributes->getBoolean(StatelessTokenRequests::ATTRIBUTE)
+        ) {
             return $response;
         }
 

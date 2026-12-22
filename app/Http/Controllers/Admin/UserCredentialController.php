@@ -21,7 +21,6 @@ use App\Models\User;
 use App\Policies\UserPolicy;
 use App\Services\Auth\SessionRevocationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -207,8 +206,6 @@ class UserCredentialController
     public function destroySessions(Request $request, User $user)
     {
         $this->denySelf($request, $user);
-
-        User::query()->whereKey($user->getKey())->toBase()->update(['remember_token' => Str::random(60)]);
 
         $count = $user->sessionRecords()->count();
         $this->revocation->revokeAllForUser($user);

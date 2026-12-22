@@ -78,7 +78,7 @@ exist`.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SESSION_DRIVER` | `redis` | |
-| `SESSION_LIFETIME` | `525600` | Minutes — one year. Laravel's own default of 120 signs operators out of the panel far more aggressively than the way it is actually used warrants. |
+| `SESSION_LIFETIME` | `20160` | Minutes a session may go unused before it ends: two weeks. Every request restarts the count. Older installs have `525600` (a year) in `.env`, and keep it until you change it. |
 
 ## Logging
 

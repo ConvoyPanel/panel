@@ -242,7 +242,6 @@ class UserController
                 ...(is_null($request->password) ? [] : ['password' => $request->password]),
             ]);
 
-            // Read before the remember token is cycled below: that save resets wasChanged().
             $changed = array_filter([
                 'email' => $user->wasChanged('email') ? $user->email : null,
                 'name' => $user->wasChanged('name') ? $user->name : null,
@@ -250,16 +249,19 @@ class UserController
             ], fn ($value) => $value !== null);
 
             // A reset is often done because the account is thought compromised, so it signs the
-            // account out everywhere, the way the user's own password change does. The remember
-            // token goes too: a "remember me" cookie signs in on its own.
+            // account out everywhere and deletes its API keys: whoever had the password could
+            // have made one.
             if (isset($changed['password_changed'])) {
-                $user->forceFill(['remember_token' => Str::random(60)])->save();
-
-                // An admin resetting their own password keeps the tab they did it in. Through an
-                // application token there is no such tab.
-                $request->user()->is($user) && $request->hasSession()
-                    ? $this->sessions->revokeOtherSessionsForUser($user, $request->session()->getId())
-                    : $this->sessions->revokeAllForUser($user);
+                if ($request->user()->is($user) && $request->hasSession()) {
+                    // An admin changing their own password, which keeps the tab they did it in
+                    // and their keys, as it does on the account page. Through an application
+                    // token there is no such tab.
+                    $this->sessions->revokeOtherSessionsForUser($user, $request->session()->getId());
+                    $this->sessions->keepAfterPasswordChange($user, $request->session());
+                } else {
+                    $this->sessions->revokeAllForUser($user);
+                    $user->apiKeys()->delete();
+                }
             }
 
             $user->unsetRelation('adminRole');

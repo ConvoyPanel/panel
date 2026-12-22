@@ -14,6 +14,7 @@ use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
 use App\Support\Api\AccountTokenAbilities;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -106,6 +107,10 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // The panel has no route named `login`, which is where Laravel sends a page load whose
+        // session has ended.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth/login');
+
         // The client API is served under the web group but also accepts Sanctum bearer tokens;
         // our CSRF middleware exempts genuine token requests (which browsers can't forge) while
         // keeping full CSRF protection for the session-cookie SPA. CSRF verification lives in the
@@ -132,6 +137,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(HandlePrecognitiveRequests::class, SignAnchorResponse::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // An API request without a session is a 401 whatever it says it accepts: there is no page
+        // to send it to.
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            return $request->is('api/*')
+                ? response()->json(['message' => $e->getMessage()], 401)
+                : null;
+        });
+
         // Surface a stable, machine-readable `code` for exceptions that opt in
         // via HasErrorCode. Nothing is auto-derived from the class name, so a
         // fork never leaks an exception it didn't explicitly code.
