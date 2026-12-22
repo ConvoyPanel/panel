@@ -9,6 +9,7 @@ import updateSummary, {
 } from '@/features/updates/status.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import { IconExternalLink } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 
@@ -31,6 +32,7 @@ import { toast } from '@/components/ui/Toast'
  * up-to-date panel says so quietly.
  */
 const UpdateStatusCard = () => {
+    const { t } = useLingui()
     const { data: status, isLoading } = useUpdateStatus()
     const mutateStatus = useQueryMutator(updateQueries.status().queryKey)
 
@@ -87,7 +89,12 @@ const UpdateStatusCard = () => {
                             {releaseLine(status)}
                         </CardDetail>
                     )}
-                <CardDetail label={'Channel'}>Stable</CardDetail>
+                <CardDetail label={'Channel'}>
+                    {/* 6.0.0-alpha.7 */}
+                    {status.currentVersion.includes('-')
+                        ? t`Prerelease`
+                        : t`Stable`}
+                </CardDetail>
                 <CardDetail label={'Source'}>{status.repository}</CardDetail>
             </CardContent>
             <CardFooter>

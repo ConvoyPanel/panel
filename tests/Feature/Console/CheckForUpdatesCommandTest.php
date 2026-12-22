@@ -9,20 +9,27 @@ beforeEach(function () {
     Cache::flush();
 });
 
-/** @param array<string, mixed> $overrides */
-function fakeRelease(array $overrides = []): void
+/** @return array<string, mixed> */
+function githubRelease(string $tag, array $overrides = []): array
 {
-    Http::fake(['api.github.com/*' => Http::response([
-        'tag_name' => 'v4.7.0',
-        'html_url' => 'https://github.com/ConvoyPanel/panel/releases/tag/v4.7.0',
+    return [
+        'tag_name' => $tag,
+        'html_url' => "https://github.com/ConvoyPanel/panel/releases/tag/{$tag}",
         'published_at' => '2026-08-01T12:00:00Z',
+        'draft' => false,
+        'prerelease' => false,
         ...$overrides,
-    ])]);
+    ];
+}
+
+function fakeReleases(array ...$releases): void
+{
+    Http::fake(['api.github.com/*' => Http::response($releases ?: [githubRelease('v4.7.0')])]);
 }
 
 it('reports an update when the latest release is newer than the running version', function () {
     config()->set('app.version', '4.6.1');
-    fakeRelease();
+    fakeReleases();
 
     $this->artisan('updates:check')->assertSuccessful();
 
@@ -39,7 +46,7 @@ it('reports an update when the latest release is newer than the running version'
 
 it('reports up to date when the running version matches the latest release', function () {
     config()->set('app.version', '4.7.0');
-    fakeRelease();
+    fakeReleases();
 
     $this->artisan('updates:check')->assertSuccessful();
 
@@ -51,7 +58,7 @@ it('reports up to date when the running version matches the latest release', fun
 
 it('offers the stable release to a panel running a release candidate', function () {
     config()->set('app.version', '4.7.0-rc.1');
-    fakeRelease();
+    fakeReleases();
 
     $status = app(UpdateCheckService::class)->check();
 
@@ -61,7 +68,7 @@ it('offers the stable release to a panel running a release candidate', function 
 it('cannot compare a source checkout, but still records the latest release', function () {
     // `canary` is what a git tree reports; only the release workflow rewrites it.
     config()->set('app.version', 'canary');
-    fakeRelease();
+    fakeReleases();
 
     $this->artisan('updates:check')->assertSuccessful();
 
@@ -78,11 +85,7 @@ it('keeps the last known release when a check fails', function () {
     // A sequence, not two `Http::fake()` calls: stubs accumulate and the first
     // match wins, so a second fake for the same URL would never be reached.
     Http::fakeSequence('api.github.com/*')
-        ->push([
-            'tag_name' => 'v4.7.0',
-            'html_url' => 'https://github.com/ConvoyPanel/panel/releases/tag/v4.7.0',
-            'published_at' => '2026-08-01T12:00:00Z',
-        ])
+        ->push([githubRelease('v4.7.0')])
         ->pushStatus(503);
 
     $this->artisan('updates:check')->assertSuccessful();
@@ -113,9 +116,59 @@ it('names the repository it watches', function () {
 
 it('checks the repository named in configuration', function () {
     config()->set('convoy.updates.repository', 'ExampleFork/panel');
-    fakeRelease();
+    fakeReleases();
 
     $this->artisan('updates:check')->assertSuccessful();
 
-    Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/ExampleFork/panel/releases/latest');
+    Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/ExampleFork/panel/releases?per_page=100');
+});
+
+it('offers a prerelease panel the newest release of any kind', function () {
+    config()->set('app.version', '6.0.0-alpha.7');
+    fakeReleases(
+        // Published after the prereleases, for the older major version.
+        githubRelease('v5.0.3'),
+        githubRelease('v6.0.0-alpha.10', ['prerelease' => true]),
+        githubRelease('v6.0.0-alpha.9', ['prerelease' => true]),
+        githubRelease('v6.0.0-alpha.11', ['prerelease' => true, 'draft' => true]),
+    );
+
+    $status = app(UpdateCheckService::class)->check();
+
+    expect($status->status)->toBe(UpdateStatus::UPDATE_AVAILABLE)
+        ->and($status->latestVersion)->toBe('6.0.0-alpha.10');
+});
+
+it('does not call an older stable release the latest on a prerelease panel', function () {
+    config()->set('app.version', '6.0.0-alpha.7');
+    fakeReleases(githubRelease('v5.0.2'));
+
+    $status = app(UpdateCheckService::class)->check();
+
+    expect($status->status)->toBe(UpdateStatus::UP_TO_DATE)
+        ->and($status->latestVersion)->toBeNull()
+        ->and($status->releaseUrl)->toBeNull()
+        ->and($status->checkedAt)->not->toBeNull();
+});
+
+it('keeps prereleases from a stable panel', function () {
+    config()->set('app.version', '5.0.2');
+    fakeReleases(
+        githubRelease('v6.0.0-alpha.7', ['prerelease' => true]),
+        githubRelease('v6.0.0-beta.1'),
+        githubRelease('v5.0.2'),
+        githubRelease('v4.9.9'),
+    );
+
+    $status = app(UpdateCheckService::class)->check();
+
+    expect($status->status)->toBe(UpdateStatus::UP_TO_DATE)
+        ->and($status->latestVersion)->toBe('5.0.2');
+});
+
+it('fails the check when nothing can be compared', function () {
+    config()->set('app.version', '5.0.2');
+    fakeReleases(githubRelease('v6.0.0-alpha.7', ['prerelease' => true]));
+
+    $this->artisan('updates:check')->assertFailed();
 });

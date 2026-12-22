@@ -9,11 +9,11 @@ beforeEach(function () {
     config()->set('app.version', '4.6.1');
 });
 
-$release = fn () => Http::fake(['api.github.com/*' => Http::response([
+$release = fn () => Http::fake(['api.github.com/*' => Http::response([[
     'tag_name' => 'v4.7.0',
     'html_url' => 'https://github.com/ConvoyPanel/panel/releases/tag/v4.7.0',
     'published_at' => '2026-08-01T12:00:00Z',
-])]);
+]])]);
 
 it('serves the last completed check without touching GitHub', function () use ($release) {
     $admin = User::factory()->create(['is_root_admin' => true]);
