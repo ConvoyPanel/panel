@@ -540,3 +540,30 @@ it('moves the day a server\'s bandwidth quota resets', function () {
         ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['bandwidth_reset_day' => 32]))
         ->assertJsonValidationErrorFor('bandwidth_reset_day');
 });
+
+// Two people on the settings page: each save carries only its own edit, so it doesn't put back
+// what the other page had loaded.
+it('leaves the limits a build update does not send as they are', function () {
+    fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []], 200)]);
+    [, , $server] = createServerModel();
+    $server->update([
+        'backup_count_limit' => 3,
+        'backup_size_limit' => 5 * 1024 ** 3,
+        'bandwidth_limit' => 7 * 1024 ** 3,
+        'speed_limit' => 25_000_000,
+        'overage_penalty' => ['action' => 'disconnect', 'rate' => null],
+    ]);
+    $before = $server->refresh()->only(['memory', 'disk', 'backup_count_limit', 'backup_size_limit', 'bandwidth_limit', 'speed_limit']);
+
+    $this->actingAs(admin())
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", ['cpu' => $server->cpu + 1])
+        ->assertOk();
+
+    expect($server->refresh()->only(array_keys($before)))->toBe($before)
+        ->and($server->overage_penalty)->not->toBeNull()
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_BUILD_UPDATED)->sole()->properties['changed'])->toBe(['cpu']);
+
+    $this->actingAs(admin())
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", ['cpu' => null, 'bandwidth_limit' => null])
+        ->assertJsonValidationErrors(['cpu', 'bandwidth_limit']);
+});

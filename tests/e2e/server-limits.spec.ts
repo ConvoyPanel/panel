@@ -15,13 +15,16 @@ const openLimits = async (page: Page) => {
     const response = await api(page).get(url)
 
     if (!response.ok()) {
-        throw new Error(`GET ${url} answered ${response.status()}: ${await response.text()}`)
+        throw new Error(
+            `GET ${url} answered ${response.status()}: ${await response.text()}`
+        )
     }
 
     const { items } = await response.json()
     const [server] = Array.isArray(items) ? items : items.data
 
-    if (!server) throw new Error(`No ${LIMITS_SERVER} server; did the E2eSeeder run?`)
+    if (!server)
+        throw new Error(`No ${LIMITS_SERVER} server; did the E2eSeeder run?`)
 
     await page.goto(`/admin/servers/${server.id}/settings`)
 }
@@ -30,7 +33,9 @@ const openLimits = async (page: Page) => {
 // coerce to 0: no backups, or a bandwidth quota of nothing, which throttles the
 // server.
 for (const label of ['Backups', 'Backup storage', 'Monthly quota']) {
-    test(`asks for a number when ${label} is turned on and left blank`, async ({ page }) => {
+    test(`asks for a number when ${label} is turned on and left blank`, async ({
+        page,
+    }) => {
         await openLimits(page)
 
         let sent: unknown
@@ -93,10 +98,13 @@ test('sends usage in bytes when it is edited', async ({ page }) => {
 })
 
 // The API takes limits in bytes, so one needn't be a whole MiB. The form took
-// whole MiB only, so a limit like that stopped the page saving anything. The
+// whole MiB only, so a limit like that stopped the page saving anything. Only
+// the edit is sent: the rest may have been changed in another tab since. The
 // limits are put in the server's response here: saving them through the API
 // would reach for a Proxmox node the suite doesn't have.
-test('saves limits that are not whole MiB, to the byte', async ({ page }) => {
+test('saves an edit beside limits that are not whole MiB, and sends only that', async ({
+    page,
+}) => {
     const limit = 1_500_000_000
 
     await page.route(
@@ -123,10 +131,10 @@ test('saves limits that are not whole MiB, to the byte', async ({ page }) => {
     await expect(form.locator('input[name=bandwidthLimit]')).toHaveValue(
         String(limit / 1024 / 1024)
     )
-    await cpu.fill(String(Number(await cpu.inputValue()) + 1))
+    const wanted = Number(await cpu.inputValue()) + 1
+    await cpu.fill(String(wanted))
     await form.getByRole('button', { name: 'Save changes' }).click()
 
     await expect.poll(() => sent).toBeDefined()
-    expect(sent?.backup_size_limit).toBe(limit)
-    expect(sent?.bandwidth_limit).toBe(limit)
+    expect(sent).toEqual({ cpu: wanted })
 })

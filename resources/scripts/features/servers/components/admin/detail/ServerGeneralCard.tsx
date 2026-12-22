@@ -8,10 +8,12 @@ import { useUser, userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { keepEdits, pickDirty } from '@/utils/forms.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -31,6 +33,13 @@ import { toast } from '@/components/ui/Toast'
 
 type GeneralInput = z.infer<typeof serverGeneralSchema>
 
+const valuesOf = (server: Server): GeneralInput => ({
+    name: server.name,
+    hostname: server.hostname,
+    userId: String(server.userId),
+    externalId: server.externalId ?? '',
+})
+
 /**
  * The name, hostname, owner and external ID. They save through the
  * general-info endpoint, apart from the build form below. A new owner is confirmed first, since it
@@ -45,13 +54,13 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
 
     const form = useForm<GeneralInput>({
         resolver: zodResolver(serverGeneralSchema),
-        values: {
-            name: server.name,
-            hostname: server.hostname,
-            userId: String(server.userId),
-            externalId: server.externalId ?? '',
-        },
+        defaultValues: valuesOf(server),
     })
+    const { isDirty, dirtyFields } = form.formState
+
+    useEffect(() => {
+        form.reset(valuesOf(server), keepEdits)
+    }, [form, server])
 
     const ownerId = String(server.userId)
     const pickedId = useWatch({ control: form.control, name: 'userId' })
@@ -62,14 +71,11 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
 
     const { mutateAsync: save } = useMutation({
         mutationFn: (data: GeneralInput) =>
-            updateServerGeneral(server.id, {
-                ...data,
-                userId: data.userId !== ownerId ? data.userId : undefined,
-            }),
+            updateServerGeneral(server.id, pickDirty(data, dirtyFields)),
     })
 
     const submit = async (data: GeneralInput) => {
-        const ownerChanged = data.userId !== ownerId
+        const ownerChanged = !!dirtyFields.userId && data.userId !== ownerId
 
         if (ownerChanged) {
             const ok = await confirm({
@@ -85,6 +91,7 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
             const updatedServer = await save(data)
             await mutateServer(() => updatedServer, false)
             await mutateServerLists()
+            form.reset(valuesOf(updatedServer))
             if (ownerChanged) {
                 // Both accounts' server counts changed.
                 await Promise.all(
@@ -141,10 +148,7 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                         />
                     </CardContent>
                     <CardFooter className={'justify-end'}>
-                        <FormButton
-                            className={'flex'}
-                            disabled={!form.formState.isDirty}
-                        >
+                        <FormButton className={'flex'} disabled={!isDirty}>
                             Save changes <IconCheck className={'size-4'} />
                         </FormButton>
                     </CardFooter>

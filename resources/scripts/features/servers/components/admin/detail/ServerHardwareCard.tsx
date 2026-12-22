@@ -1,10 +1,12 @@
 import {
     CPU_TYPES,
+    type ServerHardware,
     serverHardwareQuery,
     updateServerHardware,
     useServerHardware,
 } from '@/features/servers/admin/hardware.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
+import { keepEdits, pickDirty } from '@/utils/forms.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
@@ -43,6 +45,12 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>
 
+const valuesOf = (hardware: ServerHardware): Values => ({
+    cpuType: hardware.cpuType,
+    startOnBoot: hardware.startOnBoot,
+    qemuAgent: hardware.qemuAgent,
+})
+
 /**
  * The guest's CPU type, start on boot and guest agent, read from Proxmox. A
  * rebuild keeps what is set here.
@@ -55,22 +63,23 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
     const form = useForm<Values>({ resolver: zodResolver(schema) })
     const cpuType = useWatch({ control: form.control, name: 'cpuType' })
 
+    const { isDirty, dirtyFields } = form.formState
+
     useEffect(() => {
-        if (data)
-            form.reset({
-                cpuType: data.cpuType,
-                startOnBoot: data.startOnBoot,
-                qemuAgent: data.qemuAgent,
-            })
+        if (data) form.reset(valuesOf(data), keepEdits)
     }, [form, data])
 
     const submit = async (values: Values) => {
         try {
-            const saved = await updateServerHardware(server.uuid, values)
+            const saved = await updateServerHardware(
+                server.uuid,
+                pickDirty(values, dirtyFields)
+            )
             queryClient.setQueryData(
                 serverHardwareQuery(server.uuid).queryKey,
                 saved
             )
+            form.reset(valuesOf(saved))
             toast.add({
                 title: 'Hardware settings saved',
                 description: saved.hasPendingChanges
@@ -189,9 +198,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                                     ? 'Changes wait for the server to start from off.'
                                     : 'CPU type and agent changes take effect when the server next starts from off.'}
                             </span>
-                            <FormButton disabled={!form.formState.isDirty}>
-                                Save
-                            </FormButton>
+                            <FormButton disabled={!isDirty}>Save</FormButton>
                         </CardContent>
                     </form>
                 </Form>

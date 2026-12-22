@@ -62,7 +62,11 @@ export const useServerHardware = (serverUuid: string, enabled = true) =>
 
 export const updateServerHardware = async (
     serverUuid: string,
-    payload: { cpuType: string; startOnBoot: boolean; qemuAgent: boolean }
+    payload: Partial<{
+        cpuType: string
+        startOnBoot: boolean
+        qemuAgent: boolean
+    }>
 ): Promise<ServerHardware> =>
     (
         await apiFetch<DataResponse<ServerHardware>>(updateRoute(serverUuid), {

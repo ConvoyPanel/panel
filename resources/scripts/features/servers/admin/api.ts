@@ -564,9 +564,7 @@ export const updateServerGeneral = async (
         hostname,
         userId,
         externalId,
-    }: Omit<z.infer<typeof serverGeneralSchema>, 'userId'> & {
-        userId?: string
-    }
+    }: Partial<z.infer<typeof serverGeneralSchema>>
 ): Promise<Server> =>
     rawDataToServer(
         (
@@ -586,15 +584,30 @@ export const updateServerGeneral = async (
 
 const MEBIBYTE = 1024 * 1024
 
-/** Usage is left out when it wasn't edited, so the stored count is kept. */
-export type ServerBuildUpdate = Omit<
-    z.infer<typeof serverBuildSchema>,
-    'bandwidthUsage' | 'networkInterfaceId' | 'vlanTag'
+/** Only what was edited. Anything left out keeps the value the server has. */
+export type ServerBuildUpdate = Partial<
+    Pick<
+        z.infer<typeof serverBuildSchema>,
+        | 'cpu'
+        | 'memory'
+        | 'disk'
+        | 'backupCountLimit'
+        | 'backupSizeLimit'
+        | 'bandwidthLimit'
+        | 'bandwidthUsage'
+        | 'bandwidthResetDay'
+        | 'speedLimit'
+    >
 > & {
-    bandwidthUsage?: number
     /** Sent only to move the server: the request checks its addresses fit. */
     network?: { networkInterfaceId: number; vlanTag: number | null }
+    /** Null clears the server's own penalty, back to the node's or global one. */
+    overagePenalty?: ReturnType<typeof overagePenaltyPayload>
 }
+
+/** MiB as bytes, passing through "not sent" and -1, "no limit". */
+const mibToBytes = (mib: number | undefined) =>
+    mib === undefined || mib === -1 ? mib : Math.round(mib * MEBIBYTE)
 
 export const updateServerBuild = async (
     serverId: number,
@@ -604,40 +617,24 @@ export const updateServerBuild = async (
         updateBuildRoute(String(serverId)),
         {
             body: {
+                // JSON drops what is undefined, so only edits are sent.
                 cpu: payload.cpu,
-                memory: payload.memory * MEBIBYTE,
-                disk: payload.disk * MEBIBYTE,
+                memory: mibToBytes(payload.memory),
+                disk: mibToBytes(payload.disk),
                 backup_count_limit: payload.backupCountLimit,
-                backup_size_limit:
-                    payload.backupSizeLimit === -1
-                        ? -1
-                        : Math.round(payload.backupSizeLimit * MEBIBYTE),
-                bandwidth_limit:
-                    payload.bandwidthLimit === -1
-                        ? -1
-                        : Math.round(payload.bandwidthLimit * MEBIBYTE),
-                ...(payload.bandwidthUsage === undefined
-                    ? {}
-                    : {
-                          bandwidth_usage: Math.round(
-                              payload.bandwidthUsage * MEBIBYTE
-                          ),
-                      }),
+                backup_size_limit: mibToBytes(payload.backupSizeLimit),
+                bandwidth_limit: mibToBytes(payload.bandwidthLimit),
+                bandwidth_usage: mibToBytes(payload.bandwidthUsage),
                 bandwidth_reset_day: payload.bandwidthResetDay,
-                ...(payload.network === undefined
-                    ? {}
-                    : {
-                          network_interface_id:
-                              payload.network.networkInterfaceId,
-                          vlan_tag: payload.network.vlanTag,
-                      }),
+                network_interface_id: payload.network?.networkInterfaceId,
+                vlan_tag: payload.network?.vlanTag,
                 speed_limit:
-                    payload.speedLimit === -1
-                        ? null
-                        : Math.round(payload.speedLimit * BYTES_PER_MB),
-                // Always send this field: null explicitly clears the server-level
-                // override and returns it to the node -> global cascade.
-                overage_penalty: overagePenaltyPayload(payload),
+                    payload.speedLimit === undefined
+                        ? undefined
+                        : payload.speedLimit === -1
+                          ? null
+                          : Math.round(payload.speedLimit * BYTES_PER_MB),
+                overage_penalty: payload.overagePenalty,
             },
         }
     )

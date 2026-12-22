@@ -11,20 +11,34 @@ use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Nodes\StorageCapacityService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Validator;
 
 class UpdateBuildRequest extends BaseApiRequest
 {
+    /**
+     * What the request leaves out keeps the server's value. Filled in here because the capacity
+     * checks below read these three whether or not they were sent.
+     */
+    protected function prepareForValidation(): void
+    {
+        parent::prepareForValidation();
+
+        $this->mergeIfMissing($this->parameter('server', Server::class)->only(['cpu', 'memory', 'disk']));
+    }
+
     public function rules(): array
     {
         $server = $this->parameter('server', Server::class);
         $rules = Server::getRulesForUpdate($server);
 
         return [
-            'cpu' => $rules['cpu'],
-            'memory' => $rules['memory'],
-            'disk' => $rules['disk'],
+            ...$this->requiredToOptional(Arr::only($rules, [
+                'cpu', 'memory', 'disk', 'backup_count_limit', 'backup_size_limit',
+            ])),
+            // Its rule says "present" rather than "required".
+            'bandwidth_limit' => 'sometimes|integer|min:-1',
             'network_interface_id' => [
                 'nullable',
                 'integer',
@@ -37,13 +51,10 @@ class UpdateBuildRequest extends BaseApiRequest
             // NOTE: a dead 'backup_limit' => $rules['backup_limit'] line was removed
             // here — that rule key never existed (the column is backup_count_limit),
             // so it emitted an undefined-key warning and mapped to a phantom column.
-            'bandwidth_limit' => $rules['bandwidth_limit'],
             'bandwidth_usage' => $rules['bandwidth_usage'],
             // The day of the month the quota starts over; 29 to 31 fall on the last day of a
             // shorter month.
             'bandwidth_reset_day' => 'sometimes|integer|min:1|max:31',
-            'backup_count_limit' => $rules['backup_count_limit'],
-            'backup_size_limit' => $rules['backup_size_limit'],
             // Persistent NIC speed cap (bytes/s, null = unlimited) and the
             // per-server overage-penalty override (null = inherit node/global).
             'speed_limit' => $rules['speed_limit'],
