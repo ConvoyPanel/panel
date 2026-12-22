@@ -1,7 +1,7 @@
 <?php
 
-use App\Enums\Network\AddressState;
 use App\Enums\Cluster\ClusterFlagReason;
+use App\Enums\Network\AddressState;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Models\Address;
