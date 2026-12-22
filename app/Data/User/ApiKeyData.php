@@ -25,6 +25,11 @@ class ApiKeyData extends Data
         public ?CarbonImmutable $lastUsedAt,
         /** Null for a token that never expires. Sanctum refuses it from this moment on. */
         public ?CarbonImmutable $expiresAt,
+        /**
+         * Whether the panel refuses it because the admin who created it is suspended or can no
+         * longer manage tokens. Always false for a personal key.
+         */
+        public bool $isCreatorBlocked,
         public Optional|string $plainTextToken,
         // The admin who minted the token (audit). Null once that admin is deleted — the token lives on.
         #[LoadRelation]
@@ -45,6 +50,7 @@ class ApiKeyData extends Data
             expiresAt: $token->expires_at
                 ? CarbonImmutable::parse($token->expires_at)
                 : null,
+            isCreatorBlocked: $token->isCreatorBlocked(),
             plainTextToken: $plainTextToken ?? Optional::create(),
             createdBy: Lazy::whenLoaded(
                 'createdBy',

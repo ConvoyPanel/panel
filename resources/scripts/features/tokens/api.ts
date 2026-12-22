@@ -13,6 +13,7 @@ import {
     withQueryBuilderParams,
 } from '@/utils/http.ts'
 import TokenController from '@/wayfinder/actions/App/Http/Controllers/Admin/TokenController'
+import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -59,6 +60,13 @@ export const allowedNetworksSchema = z.string().superRefine((value, ctx) => {
         ctx.addIssue({
             code: 'custom',
             message: `Line ${invalid + 1} must be a valid IPv4 or IPv6 address or CIDR range.`,
+        })
+    }
+
+    if (rules.some(rule => /\/0+$/.test(rule))) {
+        ctx.addIssue({
+            code: 'custom',
+            message: t`A /0 range allows every address. Leave the list empty to do that.`,
         })
     }
 })

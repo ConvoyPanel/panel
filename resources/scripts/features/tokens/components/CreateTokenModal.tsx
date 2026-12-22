@@ -21,6 +21,7 @@ import { useForm } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
 import CopyValue from '@/components/ui/CopyValue.tsx'
+import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm, TextareaForm } from '@/components/ui/Forms'
 import SelectForm from '@/components/ui/Forms/SelectForm'
@@ -237,6 +238,11 @@ const CreateTokenModal = ({ mutate }: Props) => {
                             </form>
                         </Form>
                     </>
+                )}
+                {/* Not while the new token is showing: a confirmation that
+                    lapses then would close over the only copy of it. */}
+                {!created && (
+                    <AuthDialog onCancel={() => onOpenChange(false)} />
                 )}
             </ResponsiveDialogContent>
         </ResponsiveDialog>

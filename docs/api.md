@@ -82,12 +82,21 @@ Both kinds of token can be given an expiry (`expires_at` when you create one). O
 ### Restricting a token to your servers
 
 An application token can be limited to the IP addresses it's used from (`allowed_networks`, or `--allow` on the
-command line). A request from anywhere else is refused with 403 and the code `token_ip_not_allowed`.
+command line). A request from anywhere else is refused with 403 and the code `token_ip_not_allowed`. `0.0.0.0/0` and
+`::/0` aren't accepted: leave the list empty to allow every address.
+
+### When the admin who created it leaves
+
+An application token acts as the panel, not as the admin who created it. While that admin is suspended, or their role
+no longer has `tokens.manage`, the token is refused with 403 and the code `token_creator_blocked`. It works again if
+they get the access back. Deleting an admin who could still manage tokens keeps their tokens. Deleting one who couldn't
+deletes them too. A token created on the command line belongs to nobody, so none of this applies to it.
 
 ### Identity confirmation
 
-In the panel, rebuilding a server and setting a root password ask the user to confirm who they are first. Tokens skip
-this step, because creating one already required it.
+Creating, changing or revoking an application token in the panel asks you to confirm who you are first. Rebuilding a
+server and setting a root password ask the same of the user, but tokens skip those, because creating one already
+required it.
 
 ### Seeing what a token did
 

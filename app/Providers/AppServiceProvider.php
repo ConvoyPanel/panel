@@ -174,7 +174,7 @@ class AppServiceProvider extends ServiceProvider
                 return Limit::none();
             }
 
-            if ($token->type === ApiKeyType::APPLICATION && ! empty($token->allowed_networks)) {
+            if ($token->type === ApiKeyType::APPLICATION && $token->isNetworkRestricted()) {
                 return Limit::none();
             }
 

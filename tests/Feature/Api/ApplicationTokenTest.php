@@ -30,6 +30,7 @@ it('mints an application token owned by the system actor, not the admin', functi
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $response = $this->actingAs($admin)
+        ->withSession(confirmedSession())
         ->postJson('/api/admin/tokens', ['name' => 'deploy-bot'])
         ->assertSuccessful();
 
@@ -184,7 +185,71 @@ it('keeps an application token out of the client server API', function () {
 
     $this->withToken($token)
         ->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'start'])
-        ->assertNotFound();
+        ->assertForbidden();
 
     Http::assertNothingSent();
+});
+
+it('needs a confirmed identity to create, change or revoke a token', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci', allowedNetworks: ['198.51.100.10'])->accessToken;
+
+    $this->actingAs($admin);
+    $this->getJson('/api/admin/tokens')->assertOk();
+    $this->postJson('/api/admin/tokens', ['name' => 'x'])->assertForbidden();
+    $this->putJson("/api/admin/tokens/{$token->id}", ['allowed_networks' => []])->assertForbidden();
+    $this->deleteJson("/api/admin/tokens/{$token->id}")->assertForbidden();
+
+    expect(PersonalAccessToken::query()->sole()->allowed_networks)->toBe(['198.51.100.10']);
+});
+
+it('refuses an empty list of abilities instead of giving full access', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)->withSession(confirmedSession());
+    $this->postJson('/api/admin/tokens', ['name' => 'x', 'abilities' => []])->assertJsonValidationErrorFor('abilities');
+    $this->postJson('/api/client/account/api-keys', ['name' => 'x', 'abilities' => []])
+        ->assertJsonValidationErrorFor('abilities');
+});
+
+it('refuses a token while its creator is suspended or can\'t manage tokens', function () {
+    $creator = operator([AdminPermission::TOKENS_MANAGE]);
+    $roleId = $creator->admin_role_id;
+    $token = app(CreateApplicationTokenService::class)->handle($creator, 'ci')->plainTextToken;
+    $call = function () use ($token) {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withToken($token)->getJson('/api/application/isos');
+    };
+
+    $call()->assertOk();
+
+    $creator->forceFill(['admin_role_id' => null])->save();
+    $call()->assertForbidden()->assertJsonPath('code', 'token_creator_blocked');
+
+    $creator->forceFill(['admin_role_id' => $roleId, 'suspended_at' => now()])->save();
+    $call()->assertForbidden();
+
+    $creator->forceFill(['suspended_at' => null])->save();
+    $call()->assertOk();
+});
+
+it('keeps a deleted admin\'s tokens only if they still worked', function () {
+    $service = app(CreateApplicationTokenService::class);
+    $current = operator([AdminPermission::TOKENS_MANAGE]);
+    $former = User::factory()->create();
+    $service->handle($current, 'kept');
+    $service->handle($former, 'deleted');
+
+    app(UserDeletionService::class)->delete($current);
+    app(UserDeletionService::class)->delete($former);
+
+    expect(PersonalAccessToken::query()->pluck('name')->all())->toBe(['kept']);
+});
+
+it('turns an application token away from the client API', function () {
+    $token = app(CreateApplicationTokenService::class)->handle(null, 'ci')->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/client/user')->assertForbidden();
+    $this->withToken($token)->getJson('/api/client/servers')->assertForbidden();
 });

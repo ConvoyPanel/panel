@@ -6,10 +6,12 @@ use App\Http\Middleware\EnforceAccountSuspension;
 use App\Http\Middleware\EnforceAdminPermissions;
 use App\Http\Middleware\EnforceGuestAccess;
 use App\Http\Middleware\EnforceTokenAbilities;
+use App\Http\Middleware\EnforceTokenCreator;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
+use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
@@ -43,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 Route::middleware([
                     'auth:web,sanctum',
                     'throttle:api-tokens',
+                    RequireUserAccount::class,
                     EnforceGuestAccess::class,
                     EnforceAccountSuspension::class,
                     EnforceTokenAbilities::class.':'.AccountTokenAbilities::class,
@@ -75,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     'auth:sanctum',
                     EnforceAccountSuspension::class,
                     AdminAuthenticate::class,
+                    EnforceTokenCreator::class,
                     EnforceTokenNetworkRestrictions::class,
                     // After the allowlist: a token with one is not limited (see
                     // AppServiceProvider::bootRateLimits), so only an allowed address may count

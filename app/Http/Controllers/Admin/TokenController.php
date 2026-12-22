@@ -24,7 +24,7 @@ class TokenController
     public function index(Request $request)
     {
         $tokens = QueryBuilder::for(PersonalAccessToken::query())
-            ->with('createdBy')
+            ->with('createdBy.adminRole')
             ->defaultSort('-id')
             ->where('personal_access_tokens.type', ApiKeyType::APPLICATION->value)
             ->paginate(min($request->query('per_page', 50), 100))->appends(

@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Middleware\Admin\Server\RequireReadyServer;
 use App\Http\Middleware\Admin\Server\ValidateServerLifecycleMiddleware;
 use App\Http\Middleware\DenyApiTokenAccess;
+use App\Http\Middleware\RequireIdentityConfirmation;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -771,7 +772,14 @@ Route::prefix('/webhooks')->group(function () {
 | with an API token itself, so this is gated behind DenyApiTokenAccess even
 | though the rest of this file is also served to the token API.
 |
+| Changing one needs a confirmed identity as well, like an account's own API
+| keys: a token outlives the session that made it, and taking an allowlist off
+| one opens it up.
+|
 */
-Route::resource('tokens', Admin\TokenController::class)
-    ->only(['index', 'store', 'update', 'destroy'])
-    ->middleware(DenyApiTokenAccess::class);
+Route::middleware(DenyApiTokenAccess::class)->group(function () {
+    Route::resource('tokens', Admin\TokenController::class)->only(['index']);
+    Route::resource('tokens', Admin\TokenController::class)
+        ->only(['store', 'update', 'destroy'])
+        ->middleware(RequireIdentityConfirmation::class);
+});

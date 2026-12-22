@@ -228,6 +228,12 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         return (bool) $this->adminRole?->grants($permission);
     }
 
+    /** Whether the application tokens this account made still work. */
+    public function mayManageTokens(): bool
+    {
+        return ! $this->isSuspended() && $this->hasAdminPermission(AdminPermission::TOKENS_MANAGE);
+    }
+
     /** @return list<AdminPermission> */
     public function adminPermissions(): array
     {

@@ -77,7 +77,7 @@ it('uses the forwarded client address when the immediate proxy is trusted', func
 it('stores normalized network restrictions when creating a token', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
-    $this->actingAs($admin)->postJson('/api/admin/tokens', [
+    $this->actingAs($admin)->withSession(confirmedSession())->postJson('/api/admin/tokens', [
         'name' => 'deploy-bot',
         'allowed_networks' => [' 198.51.100.10 ', '2001:db8::/48', '198.51.100.10'],
     ])->assertSuccessful()
@@ -90,7 +90,7 @@ it('stores normalized network restrictions when creating a token', function () {
 it('rejects invalid addresses and CIDR ranges when creating a token', function (string $rule) {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
-    $this->actingAs($admin)->postJson('/api/admin/tokens', [
+    $this->actingAs($admin)->withSession(confirmedSession())->postJson('/api/admin/tokens', [
         'name' => 'bad-network',
         'allowed_networks' => [$rule],
     ])->assertUnprocessable()
@@ -112,7 +112,7 @@ it('applies edited restrictions immediately and can clear them', function () {
     expect($token)->toBeInstanceOf(PersonalAccessToken::class);
     callApplicationFrom($newToken->plainTextToken, '198.51.100.10')->assertOk();
 
-    $this->actingAs($admin)->putJson("/api/admin/tokens/{$token->id}", [
+    $this->actingAs($admin)->withSession(confirmedSession())->putJson("/api/admin/tokens/{$token->id}", [
         'allowed_networks' => ['203.0.113.0/24'],
     ])->assertOk()
         ->assertJsonPath('data.allowedNetworks', ['203.0.113.0/24']);
@@ -123,7 +123,7 @@ it('applies edited restrictions immediately and can clear them', function () {
     callApplicationFrom($newToken->plainTextToken, '198.51.100.10')->assertForbidden();
     callApplicationFrom($newToken->plainTextToken, '203.0.113.42')->assertOk();
 
-    $this->actingAs($admin)->putJson("/api/admin/tokens/{$token->id}", [
+    $this->actingAs($admin)->withSession(confirmedSession())->putJson("/api/admin/tokens/{$token->id}", [
         'allowed_networks' => [],
     ])->assertOk()
         ->assertJsonPath('data.allowedNetworks', []);
@@ -141,7 +141,7 @@ it('does not allow the admin token endpoint to edit an account PAT', function ()
         ->toBeInstanceOf(PersonalAccessToken::class)
         ->type->toBe(ApiKeyType::ACCOUNT);
 
-    $this->actingAs($admin)->putJson("/api/admin/tokens/{$accountToken->accessToken->id}", [
+    $this->actingAs($admin)->withSession(confirmedSession())->putJson("/api/admin/tokens/{$accountToken->accessToken->id}", [
         'allowed_networks' => ['198.51.100.10'],
     ])->assertNotFound();
 });
@@ -156,4 +156,23 @@ it('does not apply application-token network restrictions to account PATs', func
         ->withHeader('Authorization', "Bearer {$accountToken->plainTextToken}")
         ->getJson('/api/client/servers')
         ->assertOk();
+});
+
+it('refuses a range that allows every address', function (string $network) {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+
+    $this->actingAs($admin)->withSession(confirmedSession())
+        ->postJson('/api/admin/tokens', ['name' => 'ci', 'allowed_networks' => ['198.51.100.10', $network]])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', [
+            'allowed_networks.1' => ['A /0 range allows every address. Leave the list empty to do that.'],
+        ]);
+})->with(['0.0.0.0/0', '::/0', '10.0.0.0/0', '0.0.0.0/00']);
+
+it('keeps the rate limit on a token saved with a range that allows every address', function () {
+    config(['convoy.api.rate_limit' => 1]);
+    $token = networkRestrictedToken(['198.51.100.10', '0.0.0.0/0']);
+
+    callApplicationFrom($token, '203.0.113.10')->assertOk();
+    callApplicationFrom($token, '203.0.113.10')->assertTooManyRequests();
 });
