@@ -133,6 +133,10 @@ ENV APP_ENV=production \
     # pick their own IP with a header and skip the login rate limit. Proxies
     # are trusted in Laravel instead, through TRUSTED_PROXIES.
     TRUSTED_PROXY=off \
+    # The port the request came in on, which a client can't influence the way it
+    # can SERVER_PORT (that follows the Host header). The bundled relay's token
+    # is accepted on the internal listener alone. See BundledRelayService.
+    CADDY_PHP_SERVER_OPTIONS="env CONVOY_LISTENER_PORT {http.request.local.port}" \
     # Laravel's health route (bootstrap/app.php, health: '/up'). The image default
     # is /healthcheck, which Caddy answers itself without ever touching PHP -- a
     # container that reports healthy while the app is broken is worse than none.

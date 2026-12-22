@@ -308,6 +308,23 @@ describe('bundled relay', function () {
         expect(Relay::count())->toBe(0);
     });
 
+    it('refuses the token on the public site', function (string $port) {
+        $this->withServerVariables(['CONVOY_LISTENER_PORT' => $port]);
+
+        enrollBundled()->assertUnprocessable();
+        expect(Relay::count())->toBe(0);
+
+        $this->withServerVariables(['CONVOY_LISTENER_PORT' => '8081']);
+        enrollBundled()->assertOk();
+    })->with(['8080', '8443']);
+
+    it('takes the token anywhere once the relay is pointed at another address', function () {
+        config(['convoy.relay.panel_url' => 'https://panel.example.com']);
+        $this->withServerVariables(['CONVOY_LISTENER_PORT' => '8443']);
+
+        enrollBundled()->assertOk();
+    });
+
     it('is not a way in when no token is configured', function () {
         config(['convoy.relay.token' => null]);
 

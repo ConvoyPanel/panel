@@ -196,7 +196,8 @@ configure.
 It reaches the panel on `http://web:8081`, a listener inside the Compose network
 that is never published on the host. The public site can't serve that role: on
 an IP install its certificate is self-signed, and behind your own proxy it may
-not be reachable from inside the stack at all. That link never leaves the host,
+not be reachable from inside the stack at all. `CONVOY_RELAY_TOKEN` is accepted
+only on that listener, so it's no use to anyone outside the stack. That link never leaves the host,
 so the relay pins the [panel key](#the-panel-key) the first time it sees it, and
 checks every reply against it from then on. A bundled relay enrolled before the
 panel had a key pins it the next time it starts. It needs Anchor 0.1.0-alpha.4,
