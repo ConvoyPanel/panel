@@ -17,6 +17,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
 import { Input } from '@/components/ui/Input'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
@@ -36,7 +37,12 @@ interface Props {
 const NameserversCard = ({ uuid }: Props) => {
     const { t } = useLingui()
     const queryClient = useQueryClient()
-    const { data: nameservers, isLoading } = useNameservers(uuid)
+    const {
+        data: nameservers,
+        isLoading,
+        isError,
+        refetch,
+    } = useNameservers(uuid)
 
     const [values, setValues] = useState<string[]>([])
 
@@ -85,7 +91,9 @@ const NameserversCard = ({ uuid }: Props) => {
                 </CardTitle>
             </CardHeader>
             <CardContent className={'space-y-2'}>
-                {isLoading ? (
+                {isError && !nameservers ? (
+                    <CollectionErrorState onRetry={refetch} />
+                ) : isLoading ? (
                     <Skeleton className={'h-24 w-full'} />
                 ) : (
                     <>

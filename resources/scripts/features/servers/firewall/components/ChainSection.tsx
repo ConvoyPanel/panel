@@ -72,6 +72,7 @@ interface Props {
     providerPolicies: ServerFirewallPolicy[]
     policy: FirewallPolicy
     isLoggingUnmatched: boolean
+    canEdit: boolean
     /** A policy or logging write is in flight. */
     isSaving: boolean
     isMutating: boolean
@@ -103,6 +104,7 @@ const ChainSection = ({
     providerPolicies,
     policy,
     isLoggingUnmatched,
+    canEdit,
     isSaving,
     isMutating,
     onAdd,
@@ -223,10 +225,12 @@ const ChainSection = ({
                     </span>
                 )}
                 <span className={'flex-1'} />
-                <Button variant={'outline'} size={'sm'} onClick={onAdd}>
-                    <IconPlus className={'size-4'} />
-                    Add rule
-                </Button>
+                {canEdit && (
+                    <Button variant={'outline'} size={'sm'} onClick={onAdd}>
+                        <IconPlus className={'size-4'} />
+                        Add rule
+                    </Button>
+                )}
             </div>
 
             {(rules.length > 0 || lockedRows.length > 0) && (
@@ -301,6 +305,7 @@ const ChainSection = ({
                                         policy={provider}
                                         rule={rule}
                                         isFirst={isFirst}
+                                        canEdit={canEdit}
                                         isMutating={isMutating}
                                         onToggle={isOn =>
                                             onProviderPolicyToggle(
@@ -320,6 +325,7 @@ const ChainSection = ({
                                         key={rule.position}
                                         rule={rule}
                                         ordinal={ordinalOf(rule)}
+                                        canEdit={canEdit}
                                         isMutating={isMutating}
                                         onEdit={() => onEdit(rule)}
                                         onDelete={() => onDelete(rule)}
@@ -353,6 +359,7 @@ const ChainSection = ({
                                     <LedgerRuleRowOverlay
                                         rule={activeRule}
                                         ordinal={ordinalOf(activeRule)}
+                                        canEdit={canEdit}
                                         isMutating={isMutating}
                                         onEdit={() => {}}
                                         onDelete={() => {}}
@@ -376,7 +383,7 @@ const ChainSection = ({
                 <Select
                     items={policyItems}
                     value={draftPolicy ?? policy}
-                    disabled={isSaving}
+                    disabled={isSaving || !canEdit}
                     onValueChange={value => {
                         setDraftPolicy(value as FirewallPolicy)
                         onPolicyChange(value as FirewallPolicy)
@@ -410,7 +417,7 @@ const ChainSection = ({
                     Log unmatched traffic
                     <Switch
                         checked={draftLogging ?? isLoggingUnmatched}
-                        disabled={isSaving}
+                        disabled={isSaving || !canEdit}
                         onCheckedChange={enabled => {
                             setDraftLogging(enabled)
                             onLoggingChange(enabled)

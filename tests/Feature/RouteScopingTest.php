@@ -64,12 +64,12 @@ it('scopes every nested client route to its parent', function () use ($deliberat
 });
 
 it('resolves a backup through its server', function () {
-    // The client, admin and application APIs each nest restore and delete under the server.
+    // The client, admin and application APIs each nest lock, restore and delete under the server.
     // The admin API's other backup delete, `backups/{backup}`, has no parent to scope to.
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_contains($route->uri(), 'servers/{server}/backups/{backup}'));
 
-    expect($routes)->toHaveCount(6);
+    expect($routes)->toHaveCount(9);
 
     $unscoped = $routes
         ->reject(fn ($route) => $route->enforcesScopedBindings())

@@ -37,6 +37,8 @@ import RuleFormDialog from './RuleFormDialog.tsx'
 
 interface Props {
     uuid: string
+    /** False for a shared user who may only look. */
+    canEdit: boolean
 }
 
 /**
@@ -47,7 +49,7 @@ interface Props {
  * a third "Firewall" between the nav item and the H1 said nothing -- the space
  * goes to the two chain headings, which do carry information.
  */
-const FirewallLedger = ({ uuid }: Props) => {
+const FirewallLedger = ({ uuid, canEdit }: Props) => {
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
     const rulesQuery = useFirewallRules(uuid)
@@ -314,6 +316,7 @@ const FirewallLedger = ({ uuid }: Props) => {
                 ? options.inboundLogLevel
                 : options.outboundLogLevel
         ),
+        canEdit,
         isSaving: isSavingOptions,
         isMutating: isReordering || isToggling || isTogglingPolicy,
         onAdd: () => openCreate(direction),

@@ -57,6 +57,7 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\Servers\FirewallController@macros' => 'Application API',
     'Admin\Servers\FirewallController@log' => 'Application API',
     'Admin\Servers\SubuserController@index' => 'Application API',
+    'Admin\Servers\BackupController@update' => 'Application API',
     'Admin\Servers\SubuserController@store' => 'Application API',
     'Admin\Servers\SubuserController@update' => 'Application API',
     'Admin\Servers\SubuserController@destroy' => 'Application API',

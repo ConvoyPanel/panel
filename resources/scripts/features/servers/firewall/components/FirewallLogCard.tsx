@@ -116,6 +116,8 @@ const describeLoggedDirections = (options: FirewallOptions): string => {
 
 interface Props {
     uuid: string
+    /** False for a shared user who may only look. */
+    canEdit: boolean
 }
 
 /**
@@ -126,7 +128,7 @@ interface Props {
  * of the page telling the reader to go and find a control in a different card
  * at the top of the screen.
  */
-const FirewallLogCard = ({ uuid }: Props) => {
+const FirewallLogCard = ({ uuid, canEdit }: Props) => {
     const [start, setStart] = useState(0)
     const [autoRefresh, setAutoRefresh] = useState(false)
 
@@ -196,17 +198,21 @@ const FirewallLogCard = ({ uuid }: Props) => {
                     <span className={'flex-1'} />
 
                     {isDormant ? (
-                        <Button
-                            variant={'outline'}
-                            size={'sm'}
-                            loading={isSavingOptions}
-                            onClick={() =>
-                                options &&
-                                saveOptions(withLogging(options, 'in', true))
-                            }
-                        >
-                            Log dropped inbound traffic
-                        </Button>
+                        canEdit && (
+                            <Button
+                                variant={'outline'}
+                                size={'sm'}
+                                loading={isSavingOptions}
+                                onClick={() =>
+                                    options &&
+                                    saveOptions(
+                                        withLogging(options, 'in', true)
+                                    )
+                                }
+                            >
+                                Log dropped inbound traffic
+                            </Button>
+                        )
                     ) : (
                         <>
                             <label

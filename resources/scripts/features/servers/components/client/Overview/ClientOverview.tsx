@@ -41,7 +41,7 @@ const Usage = ({ server }: { server: Server | undefined }) => {
         isUnknown,
     } = useServerState(server?.uuid)
 
-    if (!server) return null
+    if (!server?.permissions.includes('statistics.read')) return null
 
     return (
         <UsageCard

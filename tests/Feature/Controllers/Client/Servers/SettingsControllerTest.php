@@ -114,7 +114,7 @@ it('accepts ssh keys separated by either kind of line break', function () {
     $this->actingAs($user)->putJson(
         "/api/client/servers/{$server->uuid}/settings/auth",
         ['type' => 'ssh_keys', 'ssh_keys' => $keys."\n\n"],
-    )->assertNoContent();
+    )->assertOk();
 });
 
 it('rejects anything that is not a list of OpenSSH public keys', function (mixed $keys) {

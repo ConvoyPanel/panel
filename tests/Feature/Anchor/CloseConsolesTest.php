@@ -53,13 +53,13 @@ function closed(): array
         ->all();
 }
 
-function tokenClaims(string $token): array
+function consoleTokenClaims(string $token): array
 {
     return json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true);
 }
 
 it('names the sign-in in the console token, without its session id', function () {
-    $create = fn (?string $session) => tokenClaims(app(AnchorSessionService::class)
+    $create = fn (?string $session) => consoleTokenClaims(app(AnchorSessionService::class)
         ->create($this->server->fresh(), $this->owner, ConsoleType::NOVNC, $session)->token);
 
     expect($create('abc'))
@@ -132,7 +132,7 @@ it('asks the agent, with what to close in the token', function () {
         ->handle(app(AnchorConsoleClient::class));
 
     Http::assertSent(function (Request $request) {
-        $claims = tokenClaims(Str::after($request->header('Authorization')[0], 'Bearer '));
+        $claims = consoleTokenClaims(Str::after($request->header('Authorization')[0], 'Bearer '));
 
         return $request->method() === 'POST'
             && $request->url() === 'https://anchor.example.com/api/v1/console/close'

@@ -56,6 +56,7 @@ interface CellProps {
      * exists to stop implying.
      */
     ordinal: number
+    canEdit: boolean
     onEdit: () => void
     onDelete: () => void
     onToggle: (enabled: boolean) => void
@@ -72,6 +73,7 @@ export const ruleRowId = (position: number) => `rule-row-${position}`
 const RuleCells = ({
     rule,
     ordinal,
+    canEdit,
     onEdit,
     onDelete,
     onToggle,
@@ -104,7 +106,7 @@ const RuleCells = ({
             <TableCell className={'w-12'}>
                 <Switch
                     checked={rule.isEnabled}
-                    disabled={isMutating}
+                    disabled={isMutating || !canEdit}
                     onCheckedChange={onToggle}
                     aria-label={
                         rule.isEnabled ? 'Turn rule off' : 'Turn rule on'
@@ -141,28 +143,30 @@ const RuleCells = ({
             </TableCell>
 
             <TableCell className={'w-10 text-right'}>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant={'ghost'}
-                            size={'icon'}
-                            aria-label={`Actions for rule ${ordinal}`}
-                        >
-                            <IconDots className={'size-4'} />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align={'end'}>
-                        <DropdownMenuItem onClick={onEdit}>
-                            Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            variant={'destructive'}
-                            onClick={onDelete}
-                        >
-                            Delete
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                {canEdit && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant={'ghost'}
+                                size={'icon'}
+                                aria-label={`Actions for rule ${ordinal}`}
+                            >
+                                <IconDots className={'size-4'} />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align={'end'}>
+                            <DropdownMenuItem onClick={onEdit}>
+                                Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                variant={'destructive'}
+                                onClick={onDelete}
+                            >
+                                Delete
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
             </TableCell>
         </>
     )
@@ -185,7 +189,7 @@ const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
         // pre-move positions, and a second drag would send one of them as the
         // rule to move.
         id: rule.position!,
-        disabled: cells.isMutating,
+        disabled: cells.isMutating || !cells.canEdit,
         // The rule is already where it was dropped by the time the pointer is
         // released. dnd-kit's default is to FLIP it there anyway -- inverse
         // transforms on every row it displaced, animated to zero over ~180ms --
@@ -218,18 +222,20 @@ const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
                 ordinal={ordinal}
                 {...cells}
                 handle={
-                    // Listeners live on the handle, not the row: on the row
-                    // every pointerdown starts a drag, which makes the switch
-                    // and the menu unclickable.
-                    <button
-                        type={'button'}
-                        className={gripClasses}
-                        aria-label={`Reorder rule ${ordinal}`}
-                        {...attributes}
-                        {...listeners}
-                    >
-                        <IconGripVertical className={'size-4'} />
-                    </button>
+                    cells.canEdit && (
+                        // Listeners live on the handle, not the row: on the row
+                        // every pointerdown starts a drag, which makes the switch
+                        // and the menu unclickable.
+                        <button
+                            type={'button'}
+                            className={gripClasses}
+                            aria-label={`Reorder rule ${ordinal}`}
+                            {...attributes}
+                            {...listeners}
+                        >
+                            <IconGripVertical className={'size-4'} />
+                        </button>
+                    )
                 }
             />
         </TableRow>
@@ -271,6 +277,7 @@ interface PolicyRowProps {
     rule: ServerFirewallPolicyRule
     /** The policy's switch sits on its first row only. */
     isFirst: boolean
+    canEdit: boolean
     isMutating: boolean
     onToggle: (isOn: boolean) => void
 }
@@ -284,6 +291,7 @@ export const PolicyRuleRow = ({
     policy,
     rule,
     isFirst,
+    canEdit,
     isMutating,
     onToggle,
 }: PolicyRowProps) => {
@@ -324,7 +332,7 @@ export const PolicyRuleRow = ({
                 {isFirst && policy.canTurnOff && (
                     <Switch
                         checked={policy.isOn}
-                        disabled={isMutating}
+                        disabled={isMutating || !canEdit}
                         onCheckedChange={onToggle}
                         aria-label={
                             policy.isOn
