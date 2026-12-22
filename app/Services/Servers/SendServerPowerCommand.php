@@ -3,6 +3,7 @@
 namespace App\Services\Servers;
 
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ProvisioningRun;
@@ -10,6 +11,7 @@ use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
 /**
@@ -34,6 +36,13 @@ class SendServerPowerCommand
      */
     public function handle(Server $server, PowerCommand $command): void
     {
+        if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE
+            && in_array($command, [PowerCommand::START, PowerCommand::RESTART, PowerCommand::RESET], true)) {
+            throw new ConflictHttpException(
+                "This server's network and firewall settings couldn't be applied after its last restore, so it can't be started. An administrator can apply them again.",
+            );
+        }
+
         // Claim the per-server lock before touching Proxmox so two concurrent
         // requests can't enqueue conflicting tasks. Throws 409 if held.
         $this->lock->acquire($server, $command);

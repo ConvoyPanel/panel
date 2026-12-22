@@ -56,6 +56,9 @@ return [
     'App\\Jobs\\Provisioner\\CleanUpProvisioningRunJob' => [
         ['name' => 'runId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\ApplyRestoredSettingsJob' => [
+        ['name' => 'deployment', 'type' => 'App\\Models\\Deployment', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\BatchSyncNetworkSettingsJob' => [
         ['name' => 'addressBlock', 'type' => 'App\\Models\\AddressBlock', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

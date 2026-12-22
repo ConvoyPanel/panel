@@ -3,6 +3,7 @@
 namespace App\Services\Backups;
 
 use App\Enums\Server\Backup\BackupErrorCode;
+use App\Exceptions\Service\Backup\BackupStorageFullException;
 use App\Exceptions\Service\Backup\TooManyBackupsException;
 use App\Models\Backup;
 use App\Models\Server;
@@ -48,7 +49,9 @@ class ScheduledBackupService
                 $scheduledFor,
                 $storage->id,
                 BackupErrorCode::LIMIT_REACHED,
-                sprintf('The server already holds its limit of %d backups.', $server->backup_count_limit),
+                $this->isFull($server)
+                    ? 'The server has used its backup storage allowance.'
+                    : sprintf('The server already holds its limit of %d backups.', $server->backup_count_limit),
             );
         }
 
@@ -62,7 +65,7 @@ class ScheduledBackupService
                 throttle: false,
                 attributes: $source->attributes($scheduledFor),
             );
-        } catch (TooManyBackupsException $exception) {
+        } catch (TooManyBackupsException|BackupStorageFullException $exception) {
             // Another backup started between makeRoom() and here.
             return $this->fail(
                 $server,
@@ -87,7 +90,7 @@ class ScheduledBackupService
     }
 
     /**
-     * Free a slot when the server is at its backup limit.
+     * Free a slot when the server is at its backup count or storage limit.
      *
      * Only by rotating this source's own oldest backup, and only once it holds
      * its full count: retention would delete that one as soon as the new backup
@@ -96,9 +99,7 @@ class ScheduledBackupService
      */
     private function makeRoom(Server $server, ScheduledBackupSource $source): bool
     {
-        $limit = $server->backup_count_limit;
-
-        if ($limit < 0 || $server->backups()->nonFailed()->count() < $limit) {
+        if ($this->hasRoom($server)) {
             return true;
         }
 
@@ -123,7 +124,19 @@ class ScheduledBackupService
             return false;
         }
 
-        return $server->backups()->nonFailed()->count() < $limit;
+        return $this->hasRoom($server);
+    }
+
+    private function hasRoom(Server $server): bool
+    {
+        $limit = $server->backup_count_limit;
+
+        return ($limit < 0 || $server->backups()->nonFailed()->count() < $limit) && ! $this->isFull($server);
+    }
+
+    private function isFull(Server $server): bool
+    {
+        return $server->backup_size_limit >= 0 && $server->nonFailedBackupSize() >= $server->backup_size_limit;
     }
 
     private function fail(

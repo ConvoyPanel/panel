@@ -4,31 +4,57 @@ namespace App\Services\Backups;
 
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Models\Backup;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxBackupClient;
+use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\FirewallSnapshotService;
+use App\Support\Backups\BackupContents;
+use App\Support\Backups\RestorePlan;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Throwable;
 
+/**
+ * Restores a backup over a server. The backup decides the data; the panel decides the plan,
+ * the network and the firewall. Everything that could refuse the restore is checked before the
+ * guest is touched.
+ */
 class RestoreFromBackupService
 {
     public function __construct(
         private ConnectionInterface $connection,
         private ProxmoxServerClient $serverClient,
         private ProxmoxBackupClient $proxmoxClient,
+        private ProxmoxConfigClient $configClient,
+        private RestorePlanner $planner,
+        private RestoredGuestService $guest,
+        private FirewallSnapshotService $firewall,
     ) {}
 
-    public function handle(Server $server, Backup $backup)
+    public function handle(Server $server, Backup $backup): void
     {
-        if ($server->isSuspended() || ! $server->lifecycle->isReady()) {
+        $this->assertRestorable($server);
+
+        if ($backup->error_code !== null || $backup->completed_at === null) {
             throw new BadRequestHttpException(
-                'This server is not currently in a state that allows for a backup to be restored.',
+                'This backup cannot be restored at this time: not completed or failed.',
             );
+        }
+
+        if (! $server->node->storages()->whereKey($backup->storage_id)->exists()) {
+            throw $this->backupElsewhere();
         }
 
         $stateData = $this->serverClient->setServer($server)->getState();
@@ -38,13 +64,24 @@ class RestoreFromBackupService
             );
         }
 
-        if ($backup->error_code !== null || $backup->completed_at === null) {
-            throw new BadRequestHttpException(
-                'This backup cannot be restored at this time: not completed or failed.',
-            );
-        }
+        $contents = $this->contents($server, $backup);
+        $unfinished = $this->unfinished($server);
+        $plan = $this->planner->plan(
+            $server,
+            $backup,
+            $contents,
+            $this->configClient->setServer($server)->getRawConfig(),
+            $unfinished,
+        );
+        $this->planner->assertFits($server, $plan);
+        // After an unfinished restore the guest can have a backup's firewall, so the one saved
+        // before it is the server's.
+        $plan = $plan->withFirewall($unfinished->firewall ?? $this->firewall->capture($server));
 
-        $this->connection->transaction(function () use ($server, $backup) {
+        $this->connection->transaction(function () use ($server, $backup, $plan) {
+            // Two requests can both have come this far.
+            $this->assertRestorable(Server::query()->lockForUpdate()->findOrFail($server->id));
+
             // The restored disk has the host keys it had when the backup was taken.
             $server->update([
                 'lifecycle' => ServerLifecycle::RESTORING_BACKUP->value,
@@ -58,19 +95,138 @@ class RestoreFromBackupService
                 'type' => DeploymentType::RESTORE,
                 'status' => DeploymentStatus::RUNNING,
                 'should_start_on_completion' => false,
+                'context' => ['restore' => $plan->toArray()],
                 'requested_at' => now(),
                 'started_at' => now(),
             ]);
 
-            $step = $deployment->addSteps([[
-                'name' => 'restore-backup',
-                'status' => DeploymentStatus::PENDING,
-                'progress_mode' => ProgressMode::INDETERMINATE,
-            ]])->first();
+            $step = $deployment->addSteps([
+                [
+                    'name' => 'restore-backup',
+                    'status' => DeploymentStatus::PENDING,
+                    'progress_mode' => ProgressMode::INDETERMINATE,
+                ],
+                [
+                    'name' => 'apply-settings',
+                    'status' => DeploymentStatus::PENDING,
+                    'progress_mode' => ProgressMode::INDETERMINATE,
+                ],
+            ])->first();
 
-            $step->kickOnce(fn () => $this->proxmoxClient->setServer($server)->restore($backup));
+            $step->kickOnce(fn () => $this->start($server, $backup, $plan));
 
-            MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id);
+            MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id)->afterCommit();
         });
+    }
+
+    /**
+     * Applies the settings of a restore that finished without them. The guest is as the
+     * restore left it, and so is the plan kept with it.
+     */
+    public function applySettingsAgain(Server $server): void
+    {
+        $this->connection->transaction(function () use ($server) {
+            $locked = Server::query()->lockForUpdate()->findOrFail($server->id);
+            $deployment = $locked->deployments()->latest('id')->first();
+
+            if ($locked->flag_reason !== ServerFlagReason::RESTORE_INCOMPLETE
+                || ! $locked->lifecycle->isReady()
+                || ! isset($deployment?->context['restore'])) {
+                throw new ConflictHttpException("This server has no restore whose settings weren't applied.");
+            }
+
+            $deployment->steps()->where('name', 'apply-settings')->update([
+                'status' => DeploymentStatus::PENDING,
+                'started_at' => null,
+                'completed_at' => null,
+                'error_code' => null,
+                'error_message' => null,
+            ]);
+            $deployment->update(['status' => DeploymentStatus::RUNNING, 'started_at' => now(), 'completed_at' => null]);
+            $server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+
+            ApplyRestoredSettingsJob::dispatch($deployment)->afterCommit();
+        });
+    }
+
+    private function assertRestorable(Server $server): void
+    {
+        if ($server->isSuspended() || ! $server->lifecycle->isReady()) {
+            throw new BadRequestHttpException(
+                'This server is not currently in a state that allows for a backup to be restored.',
+            );
+        }
+    }
+
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function contents(Server $server, Backup $backup): BackupContents
+    {
+        try {
+            $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($backup));
+        } catch (RequestException $e) {
+            // Members of a cluster share a storage's name, not what a local one holds, so a
+            // backup taken before a migration can be on the node the server left.
+            if (FailureCause::classify($e->getMessage()) === FailureCause::VolumeMissing
+                || preg_match('/no such (volume|file)|unable to (open|find)|does not exist/i', $e->getMessage()) === 1) {
+                throw $this->backupElsewhere();
+            }
+
+            throw $e;
+        }
+
+        if ($contents->disks === [] || $contents->bootSlot === null) {
+            throw new ConflictHttpException("This backup has no disks to restore. The server wasn't changed.");
+        }
+
+        return $contents;
+    }
+
+    private function backupElsewhere(): ConflictHttpException
+    {
+        return new ConflictHttpException(
+            "This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup.",
+        );
+    }
+
+    /**
+     * Detaches what the restore would delete, then starts it. If it doesn't start, the disks go
+     * straight back.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function start(Server $server, Backup $backup, RestorePlan $plan): string
+    {
+        try {
+            $this->guest->detach($server, $plan);
+
+            return $this->proxmoxClient->setServer($server)->restore($backup);
+        } catch (Throwable $e) {
+            if ($plan->slotsToDetach() !== []) {
+                try {
+                    $this->guest->reattach($server, $plan);
+                } catch (Throwable $reattach) {
+                    report($reattach);
+                }
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * The plan of the last restore, when what it had to do afterwards wasn't done. A rebuild
+     * since then makes it moot.
+     */
+    private function unfinished(Server $server): ?RestorePlan
+    {
+        $last = $server->deployments()->latest('id')->first();
+
+        return $last?->type === DeploymentType::RESTORE && isset($last->context['restore'])
+            ? RestorePlan::fromArray($last->context['restore'])
+            : null;
     }
 }

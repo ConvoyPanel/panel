@@ -330,6 +330,8 @@ Route::prefix('/servers')->group(function () {
                     Route::get('/', [Admin\Servers\BackupController::class, 'index']);
                     Route::post('/', [Admin\Servers\BackupController::class, 'store']);
                     Route::post('/{backup}/restore', [Admin\Servers\BackupController::class, 'restore']);
+                    Route::post('/apply-settings', [Admin\Servers\BackupController::class, 'applySettings']);
+                    Route::patch('/{backup}', [Admin\Servers\BackupController::class, 'update']);
                     Route::delete('/{backup}', [Admin\Servers\BackupController::class, 'destroy']);
                 });
 

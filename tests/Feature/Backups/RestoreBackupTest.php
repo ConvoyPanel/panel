@@ -55,6 +55,7 @@ function fakeRestoreNode(array $overrides = []): void
             200,
         ),
         '*/api2/json/nodes/*/qemu' => Http::response(['data' => 'UPID:node:restore'], 200),
+        ...fakeRestorePreflight(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
 }
@@ -148,8 +149,8 @@ describe('asking for a restore', function () {
         expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
             ->and($deployment->type)->toBe(DeploymentType::RESTORE)
             ->and($deployment->status)->toBe(DeploymentStatus::RUNNING)
-            ->and($deployment->steps()->sole())
-            ->name->toBe('restore-backup')
+            ->and($deployment->steps()->orderBy('sequence')->pluck('name')->all())->toBe(['restore-backup', 'apply-settings'])
+            ->and($deployment->steps()->where('name', 'restore-backup')->sole())
             ->status->toBe(DeploymentStatus::RUNNING)
             ->task_upid->toBe('UPID:node:restore');
 

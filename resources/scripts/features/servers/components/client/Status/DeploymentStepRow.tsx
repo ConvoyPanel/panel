@@ -36,6 +36,7 @@ const STEP_MAPPINGS: Record<string, { label: string; isBytes?: boolean }> = {
     'delete-vm': { label: 'Deleting VM' },
     'start-vm': { label: 'Starting VM' },
     'restore-backup': { label: 'Restoring backup' },
+    'apply-settings': { label: 'Applying plan, network and firewall' },
     // A migration's, shown to admins.
     'migrate-vm': { label: 'Migrating VM' },
     'export-guest': { label: 'Exporting VM', isBytes: true },

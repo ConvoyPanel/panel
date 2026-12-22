@@ -14,8 +14,10 @@ use App\Models\Backup;
 use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Models\SystemActor;
+use App\Services\Backups\RestoredGuestService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Support\Backups\RestorePlan;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -29,9 +31,10 @@ use Throwable;
 
 /**
  * Follows a restore's Proxmox task to its end, and reports how it ended: the
- * restore deployment's step completes or fails with the task's reason, and
- * the server is ready again either way, so it can be restored again or
- * rebuilt. A failed restore is also an entry in the server's activity.
+ * restore deployment's step completes or fails with the task's reason. After a
+ * restore that worked, {@see ApplyRestoredSettingsJob} gives the guest its own
+ * settings back. After one that failed the server is ready again, so it can be
+ * restored again or rebuilt, and its activity has an entry.
  */
 class MonitorBackupRestorationJob implements ShouldQueue
 {
@@ -65,7 +68,7 @@ class MonitorBackupRestorationJob implements ShouldQueue
         return [new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout)];
     }
 
-    public function handle(ProxmoxActivityClient $client, ProvisioningService $provisioning): void
+    public function handle(ProxmoxActivityClient $client, ProvisioningService $provisioning, RestoredGuestService $guest): void
     {
         $task = $client->setServer($this->server)->getStatus($this->upid);
 
@@ -97,6 +100,34 @@ class MonitorBackupRestorationJob implements ShouldQueue
                 ->where('type', DeploymentType::RESTORE))
             ->first();
 
+        $context = $step?->deployment->context['restore'] ?? null;
+        $plan = is_array($context) ? RestorePlan::fromArray($context) : null;
+
+        // Proxmox is done, and the guest now has the backup's plan and network.
+        // The server isn't ready until it has its own again.
+        if ($failure === null && $plan !== null) {
+            $step->markCompleted();
+
+            ApplyRestoredSettingsJob::dispatch($step->deployment);
+
+            return;
+        }
+
+        // The disks added since the backup were taken off for the restore, and
+        // go back on whether it worked or not.
+        if ($plan !== null) {
+            try {
+                $guest->revert($this->server, $plan);
+                $step->deployment->update(['context' => null]);
+            } catch (Throwable $e) {
+                // Kept on the deployment, so the next restore can still find
+                // the disks and the firewall rules.
+                report($e);
+            }
+
+            $this->skipSettings($step);
+        }
+
         DB::transaction(function () use ($step, $failure) {
             if ($step !== null) {
                 $failure === null ? $step->markCompleted() : $step->markFailed($failure);
@@ -124,6 +155,15 @@ class MonitorBackupRestorationJob implements ShouldQueue
                 actor: SystemActor::instance(),
             );
         }
+    }
+
+    /** The step that never runs because the restore before it failed. */
+    private function skipSettings(DeploymentStep $step): void
+    {
+        $step->deployment->steps()
+            ->where('name', 'apply-settings')
+            ->where('status', DeploymentStatus::PENDING)
+            ->delete();
     }
 
     /**

@@ -187,6 +187,8 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'server.backup.created': { verb: 'created a backup' },
     'server.backup.deleted': { verb: 'deleted a backup' },
+    'server.backup.locked': { verb: 'locked a backup' },
+    'server.backup.unlocked': { verb: 'unlocked a backup' },
     // Recorded when the restore is asked for, and the restore can still fail.
     'server.backup.restored': { verb: 'started restoring a backup' },
     'server.backup.restore-failed': { verb: "couldn't restore a backup" },
@@ -361,6 +363,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         },
     },
     'admin.server.disk-deleted': { verb: 'removed a disk', detail: () => null },
+    'admin.server.restore-settings-applied': {
+        verb: 'retried applying settings after a restore',
+        detail: () => null,
+    },
     'admin.server.addresses-added': {
         verb: 'added IP addresses',
         detail: p => {

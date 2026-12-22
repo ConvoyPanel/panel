@@ -11,6 +11,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Client\Servers\Backups\DeleteBackupRequest;
 use App\Http\Requests\Client\Servers\Backups\RestoreBackupRequest;
 use App\Http\Requests\Client\Servers\Backups\StoreBackupRequest;
+use App\Http\Requests\Client\Servers\Backups\UpdateBackupRequest;
 use App\Models\Backup;
 use App\Models\Server;
 use App\Services\Backups\BackupCreationService;
@@ -24,7 +25,7 @@ class BackupController
     public function __construct(
         private BackupCreationService $backupCreationService,
         private BackupDeletionService $backupDeletionService,
-        private RestoreFromBackupService $restoreFromBackupService,
+        protected RestoreFromBackupService $restoreFromBackupService,
     ) {}
 
     public function index(Request $request, Server $server)
@@ -88,6 +89,24 @@ class BackupController
         );
 
         return response()->noContent();
+    }
+
+    /** Locks a backup against deletion, or unlocks it. */
+    public function update(UpdateBackupRequest $request, Server $server, Backup $backup)
+    {
+        $backup->is_locked = $request->boolean('is_locked');
+
+        if ($backup->isDirty('is_locked')) {
+            $backup->save();
+
+            Audit::record(
+                $backup->is_locked ? AuditEvent::SERVER_BACKUP_LOCKED : AuditEvent::SERVER_BACKUP_UNLOCKED,
+                subject: $server,
+                properties: ['backup' => $backup->name, 'backup_uuid' => $backup->uuid],
+            );
+        }
+
+        return BackupEloquentData::from($backup);
     }
 
     public function destroy(DeleteBackupRequest $request, Server $server, Backup $backup)

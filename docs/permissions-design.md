@@ -88,7 +88,7 @@ support, because a screen that cannot read its own state is not a usable grant.
 | `backup.read` | `viewBackups` | `GET /backups`, `GET /backup-schedules` |
 | `backup.create` | `createBackup` | `POST /backups` |
 | `backup.restore` | `restoreBackup` | `POST /backups/{backup}/restore` |
-| `backup.delete` | `deleteBackup` | `DELETE /backups/{backup}` |
+| `backup.delete` | `deleteBackup` | `DELETE /backups/{backup}`, `PATCH /backups/{backup}` (lock and unlock) |
 | `backup.schedule` | `manageBackupSchedules` | `POST /backup-schedules`, `PUT`/`DELETE /backup-schedules/{schedule}`, `PUT /backup-policies/{policy}`, `POST /backup-policies/{policy}/reset` |
 | `firewall.read` | `viewFirewall` | `GET /firewall/options`, `/rules`, `/refs`, `/macros`, `/log`; `GET /port-forwards` |
 | `firewall.update` | `manageFirewall` | `PUT /firewall/options`, `POST /firewall/rules`, `PUT /firewall/rules/{position}`, `PUT /firewall/rules/{position}/move`, `DELETE /firewall/rules/{position}`; `POST /port-forwards`, `PUT /port-forwards/{port_forward}`, `DELETE /port-forwards/{port_forward}` |

@@ -4,6 +4,7 @@ namespace App\Services\Backups;
 
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
+use App\Exceptions\Service\Backup\BackupStorageFullException;
 use App\Exceptions\Service\Backup\TooManyBackupsException;
 use App\Jobs\Server\MonitorBackupJob;
 use App\Models\Backup;
@@ -32,6 +33,42 @@ class BackupCreationService
         // Extra columns for the row, such as which schedule took it.
         array $attributes = [],
     ): ?Backup {
+        // The server's row is locked while the limits are checked and the backup is recorded.
+        // Requests sent at once would otherwise all count the same backups.
+        return $this->connection->transaction(function () use ($server, $name, $mode, $compressionType, $isLocked, $throttle, $attributes) {
+            $limits = Server::query()->lockForUpdate()->findOrFail($server->id);
+
+            $this->assertAllowed($limits, $throttle);
+
+            $storage = $server->node->backupStorage();
+            if (is_null($storage)) {
+                throw new ConflictHttpException('No backup-capable storage is configured for this node.');
+            }
+
+            $backup = Backup::create([
+                ...$attributes,
+                'uuid' => Uuid::uuid4()->toString(),
+                'server_id' => $server->id,
+                'storage_id' => $storage->id,
+                'name' => $name,
+                'is_locked' => $isLocked,
+                'size' => 0,
+            ]);
+
+            $upid = $this->proxmoxClient->setServer($server)->backup(
+                $mode,
+                $compressionType,
+                $storage->name,
+            );
+
+            MonitorBackupJob::dispatch($backup, $upid)->afterCommit();
+
+            return $backup;
+        });
+    }
+
+    private function assertAllowed(Server $server, bool $throttle): void
+    {
         // The throttle stops a person from hammering the button. A schedule
         // firing on time is not that, and two of them sharing a minute would
         // otherwise trip it on their own.
@@ -63,33 +100,9 @@ class BackupCreationService
             throw new TooManyBackupsException($server->backup_count_limit);
         }
 
-        $storage = $server->node->backupStorage();
-        if (is_null($storage)) {
-            throw new ConflictHttpException('No backup-capable storage is configured for this node.');
+        // A backup's size is only known once it is written, so the last one may go over.
+        if ($server->backup_size_limit >= 0 && $server->nonFailedBackupSize() >= $server->backup_size_limit) {
+            throw new BackupStorageFullException($server->backup_size_limit);
         }
-
-        return $this->connection->transaction(
-            function () use ($server, $name, $mode, $compressionType, $isLocked, $storage, $attributes) {
-                $backup = Backup::create([
-                    ...$attributes,
-                    'uuid' => Uuid::uuid4()->toString(),
-                    'server_id' => $server->id,
-                    'storage_id' => $storage->id,
-                    'name' => $name,
-                    'is_locked' => $isLocked,
-                    'size' => 0,
-                ]);
-
-                $upid = $this->proxmoxClient->setServer($server)->backup(
-                    $mode,
-                    $compressionType,
-                    $storage->name,
-                );
-
-                MonitorBackupJob::dispatch($backup, $upid);
-
-                return $backup;
-            },
-        );
     }
 }

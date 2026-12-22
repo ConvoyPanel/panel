@@ -1,0 +1,469 @@
+<?php
+
+use App\Enums\Network\AddressState;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\ApplyRestoredSettingsJob;
+use App\Jobs\Server\MonitorBackupRestorationJob;
+use App\Models\Address;
+use App\Models\Backup;
+use App\Models\NetworkInterface;
+use App\Models\Server;
+use App\Models\ServerDisk;
+use App\Support\Backups\BackupContents;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
+use Tests\Support\FakeGuest;
+
+/*
+ * What is left of a server after a restore. The backup decides the data; the panel decides the
+ * plan, the network and the firewall. FakeGuest does what Proxmox VE 9.3 was seen to do.
+ */
+
+const GIB = 1024 ** 3;
+
+beforeEach(function () {
+    Sleep::fake();
+    Queue::fake();
+
+    [$this->user, $this->node, $this->server] = createServerModel();
+    $this->server->storage->update(['name' => 'local-lvm', 'overallocate' => null]);
+
+    $bridge = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
+    $this->server->update([
+        'network_interface_id' => $bridge->id,
+        'vmid' => 100,
+        'cpu' => 2,
+        'memory' => 2 * GIB,
+        'disk' => 20 * GIB,
+    ]);
+
+    // From before the panel kept the time a disk was added.
+    $this->server->disks()->create(['storage_id' => $this->server->storage_id, 'size' => 20 * GIB, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0])
+        ->forceFill(['created_at' => null])->save();
+
+    $this->backup = Backup::factory()->for($this->server)->create([
+        'storage_id' => $this->server->storage_id,
+        'is_locked' => false,
+        'created_at' => now()->subDay(),
+    ]);
+});
+
+afterEach(fn () => Sleep::fake(false));
+
+function secondaryDisk(Server $server, string $slot, int $gib, mixed $createdAt): ServerDisk
+{
+    $disk = $server->disks()->create([
+        'storage_id' => $server->storage_id,
+        'size' => $gib * GIB,
+        'interface' => $slot,
+        'is_primary' => false,
+        'disk_index' => $server->disks()->count(),
+    ]);
+    $disk->forceFill(['created_at' => $createdAt])->save();
+
+    return $disk;
+}
+
+function requestRestore()
+{
+    return test()->actingAs(test()->user)
+        ->postJson('/api/client/servers/'.test()->server->uuid.'/backups/'.test()->backup->uuid.'/restore');
+}
+
+/** Asks for the restore and runs the jobs behind it to the end. */
+function restoreToTheEnd(): void
+{
+    requestRestore()->assertNoContent();
+    app()->call([Queue::pushed(MonitorBackupRestorationJob::class)->last(), 'handle']);
+
+    foreach (Queue::pushed(ApplyRestoredSettingsJob::class) as $job) {
+        app()->call([$job, 'handle']);
+    }
+
+    test()->server->refresh();
+}
+
+describe('disks', function () {
+    it('keeps a disk added after the backup, in its old slot', function () {
+        $added = secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,discard=on,size=10G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        expect($guest->deleted)->toBe(['local-lvm:vm-100-disk-0'])
+            ->and($guest->disks())->toBe([
+                'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
+                'scsi1' => 'local-lvm:vm-100-disk-1,discard=on,size=10G',
+            ])
+            ->and($this->server->disks()->count())->toBe(2)
+            ->and($added->fresh())->interface->toBe('scsi1')->size->toBe(10 * GIB)
+            ->and($this->server->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->server->deployments()->sole())
+            ->status->toBe(DeploymentStatus::COMPLETED)
+            ->context->toBeNull();
+    });
+
+    it('moves a newer disk to the next slot when the backup has another one in its slot', function () {
+        // The first one was deleted after the backup, and a new one took its slot and,
+        // on LVM, its volume name.
+        $added = secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-5,size=5G'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        expect($guest->deleted)->toBe(['local-lvm:vm-100-disk-0'])
+            ->and($guest->disks())->toBe([
+                'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
+                'scsi1' => 'local-lvm:vm-100-disk-5,size=5G',
+                'scsi2' => 'local-lvm:vm-100-disk-1,size=10G',
+            ])
+            ->and($added->fresh()->interface)->toBe('scsi2')
+            ->and($this->server->disks()->where('interface', 'scsi1')->sole()->size)->toBe(5 * GIB);
+    });
+
+    it('lists a disk that was deleted after the backup again', function () {
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=5G'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        $returned = $this->server->disks()->where('interface', 'scsi1')->sole();
+
+        expect($returned)
+            ->size->toBe(5 * GIB)
+            ->is_primary->toBeFalse()
+            ->storage_id->toBe($this->server->storage_id)
+            // Older than the backup, so restoring it a second time replaces the disk
+            // instead of keeping two.
+            ->and($returned->created_at->lessThan($this->backup->created_at))->toBeTrue();
+
+        Queue::fake();
+        restoreToTheEnd();
+
+        expect($guest->disks())->toHaveCount(2)
+            ->and($this->server->disks()->count())->toBe(2);
+    });
+
+    it('grows a disk that was resized after the backup back to its current size', function () {
+        $data = secondaryDisk($this->server, 'scsi1', 30, now()->subWeek());
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=30G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=15G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        expect($guest->disks())->toBe([
+            'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
+            'scsi1' => 'local-lvm:vm-100-disk-1,size=30G',
+        ])
+            ->and($data->fresh()->size)->toBe(30 * GIB)
+            ->and($this->server->disk)->toBe(20 * GIB);
+    });
+
+    it('records a system disk that was larger in the backup, and deletes the one it replaced elsewhere', function () {
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['virtio0' => 'local-lvm:vm-100-disk-9,size=40G', 'boot' => 'order=virtio0'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        expect($guest->disks())->toBe(['virtio0' => 'local-lvm:vm-100-disk-9,size=40G'])
+            ->and($guest->deleted)->toBe(['local-lvm:vm-100-disk-0'])
+            ->and($this->server->disk)->toBe(40 * GIB)
+            ->and($this->server->disks()->sole())
+            ->interface->toBe('virtio0')
+            ->is_primary->toBeTrue()
+            ->size->toBe(40 * GIB);
+    });
+
+    it('takes an older disk for the backup\'s only when the volume is the same', function () {
+        secondaryDisk($this->server, 'scsi1', 5, null);
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-2,size=5G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=5G'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        expect($guest->deleted)->toBe(['local-lvm:vm-100-disk-0'])
+            ->and($guest->disks()['scsi2'])->toBe('local-lvm:vm-100-disk-2,size=5G');
+    });
+});
+
+describe('plan, network and firewall', function () {
+    it('gives the server its own back', function () {
+        $address = Address::factory()->create(['server_id' => $this->server->id, 'state' => AddressState::Assigned]);
+        $this->server->update(['primary_ipv4_address_id' => $address->id]);
+
+        $rules = [
+            ['type' => 'group', 'action' => 'convoy-policy', 'enable' => 1],
+            ['type' => 'in', 'action' => 'ACCEPT', 'proto' => 'tcp', 'dport' => '22', 'enable' => 1],
+            ['type' => 'in', 'action' => 'DROP', 'enable' => 1],
+        ];
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: [
+                'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
+                'cores' => 8,
+                'memory' => '8192',
+                'net0' => 'virtio=BC:24:11:00:00:01,bridge=vmbr9,tag=40',
+                'ipconfig0' => 'ip=203.0.113.9/24,gw=203.0.113.1',
+                'name' => 'before',
+            ],
+        ))->fake();
+        $guest->firewall = [
+            'rules' => $rules,
+            'aliases' => [['name' => 'office', 'cidr' => '198.51.100.0/24']],
+            'options' => ['enable' => 1, 'ipfilter' => 1, 'policy_in' => 'DROP', 'policy_out' => 'ACCEPT'],
+        ];
+        $guest->backupFirewall = [
+            'rules' => [['type' => 'in', 'action' => 'ACCEPT', 'enable' => 1]],
+            'aliases' => [['name' => 'old', 'cidr' => '192.0.2.0/24']],
+            'options' => ['enable' => 0, 'policy_in' => 'ACCEPT', 'dhcp' => 1],
+        ];
+
+        restoreToTheEnd();
+
+        expect($guest->config)
+            ->cores->toBe(2)
+            ->memory->toEqual(2048)
+            ->name->toBe($this->server->hostname)
+            ->net0->toContain('bridge=vmbr0')
+            ->ipconfig0->toContain("ip={$address->ip}/")
+            ->and($guest->firewall['rules'])->toBe($rules)
+            ->and($guest->firewall['aliases'])->toBe([['name' => 'office', 'cidr' => '198.51.100.0/24']])
+            ->and($guest->firewall['options'])->toEqual(['enable' => 1, 'ipfilter' => 1, 'policy_in' => 'DROP', 'policy_out' => 'ACCEPT']);
+    });
+
+    it('puts hardware settings an administrator changed back', function () {
+        $this->server->update(['hardware_overrides' => ['cpu' => 'host']]);
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cpu' => 'host'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cpu' => 'kvm64'],
+        ))->fake();
+
+        restoreToTheEnd();
+
+        expect($guest->config['cpu'])->toBe('host');
+    });
+});
+
+describe('refusals', function () {
+    it('refuses a restore whose disks would not fit, before touching the server', function () {
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=50G'],
+        ))->fake();
+        $guest->free = 40 * GIB;
+
+        requestRestore()
+            ->assertConflict()
+            ->assertJsonPath('message', "The server's disks wouldn't fit on its node's storage after this restore, so it wasn't started. The server wasn't changed.");
+
+        expect($guest->calls)->toBe([])
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->server->deployments()->count())->toBe(0);
+    });
+
+    it('refuses a backup with a disk on a storage the node does not have', function () {
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['scsi0' => 'gone:vm-100-disk-0,size=20G'],
+        ))->fake();
+
+        requestRestore()->assertConflict();
+
+        expect($guest->calls)->toBe([]);
+    });
+
+    it('says when the backup was left on the node the server moved from', function () {
+        $this->node->storages()->detach($this->backup->storage_id);
+        $guest = (new FakeGuest(['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'], ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G']))->fake();
+
+        requestRestore()
+            ->assertConflict()
+            ->assertJsonPath('message', "This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup.");
+
+        expect($guest->calls)->toBe([]);
+    });
+
+    it('says the same when both nodes have a storage by that name', function () {
+        $guest = (new FakeGuest(['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'], ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G']))->fake();
+        $guest->refuse = ['GET /vzdump/extractconfig' => "no such volume 'local:backup/x.vma.zst'"];
+
+        requestRestore()->assertConflict();
+
+        expect($guest->calls)->toBe([]);
+    });
+
+    it('puts a detached disk back when the restore does not start', function () {
+        secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
+        $guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-5,size=5G'],
+        ))->fake();
+        $guest->refuse = ['POST /qemu' => 'storage offline'];
+
+        requestRestore()->assertServerError();
+
+        expect($guest->disks())->toBe([
+            'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
+            'scsi1' => 'local-lvm:vm-100-disk-1,size=10G',
+        ])
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    });
+});
+
+describe('when the settings cannot be applied', function () {
+    beforeEach(function () {
+        $this->guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cores' => 8],
+        ))->fake();
+        $this->guest->firewall['rules'] = [['type' => 'in', 'action' => 'DROP', 'enable' => 1]];
+
+        requestRestore()->assertNoContent();
+        app()->call([Queue::pushed(MonitorBackupRestorationJob::class)->sole(), 'handle']);
+
+        $this->guest->refuse = ['PUT /firewall/options' => 'node is down'];
+        $this->job = Queue::pushed(ApplyRestoredSettingsJob::class)->sole();
+        $this->error = null;
+
+        try {
+            app()->call([$this->job, 'handle']);
+        } catch (Throwable $e) {
+            $this->error = $e;
+        }
+    });
+
+    it('keeps the server restoring while it retries', function () {
+        expect($this->error)->not->toBeNull()
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+            ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::RUNNING);
+
+        $this->guest->refuse = [];
+        app()->call([$this->job, 'handle']);
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull();
+    });
+
+    it('fails the deployment, flags the server and will not start it', function () {
+        $this->job->failed($this->error);
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBe(ServerFlagReason::RESTORE_INCOMPLETE)
+            ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED);
+
+        $steps = $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.status', 'failed')
+            ->json('data.steps.data');
+
+        expect($steps[0]['status'])->toBe('completed')
+            ->and($steps[1]['errorReason'])->toContain("The backup was restored, but the server's plan, network and firewall settings weren't applied");
+
+        $this->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertConflict();
+
+        expect(collect($this->guest->calls)->filter(fn (string $call) => str_contains($call, 'status/start')))->toBeEmpty();
+    });
+
+    it('applies them when an administrator asks again', function () {
+        $this->job->failed($this->error);
+        $this->guest->refuse = [];
+        Queue::fake();
+
+        $this->actingAs(admin())
+            ->postJson("/api/admin/servers/{$this->server->uuid}/backups/apply-settings")
+            ->assertNoContent();
+
+        app()->call([Queue::pushed(ApplyRestoredSettingsJob::class)->sole(), 'handle']);
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull()
+            ->and($this->guest->config['cores'])->toBe(2)
+            ->and($this->guest->firewall['rules'])->toBe([['type' => 'in', 'action' => 'DROP', 'enable' => 1]])
+            ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::COMPLETED);
+
+        $this->postJson("/api/admin/servers/{$this->server->uuid}/backups/apply-settings")->assertConflict();
+    });
+
+    it('keeps the server\'s own firewall when it is restored again', function () {
+        $this->job->failed($this->error);
+        $this->guest->refuse = [];
+        $this->guest->firewall['rules'] = [];
+        Queue::fake();
+
+        restoreToTheEnd();
+
+        expect($this->guest->firewall['rules'])->toBe([['type' => 'in', 'action' => 'DROP', 'enable' => 1]])
+            ->and($this->server->flag_reason)->toBeNull();
+    });
+
+    it('flags a server whose follow-up job was lost', function () {
+        $this->server->deployments()->sole()->update(['started_at' => now()->subDays(2)]);
+
+        $this->artisan('maintenance:prune-deployments', ['--stuck-age' => 1440, '--retention-period' => 0])->assertSuccessful();
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBe(ServerFlagReason::RESTORE_INCOMPLETE);
+    });
+});
+
+it('puts newer disks and the firewall back after a restore that failed', function () {
+    $added = secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
+    $guest = (new FakeGuest(
+        config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
+        backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-5,size=5G'],
+    ))->fake();
+    $guest->firewall['rules'] = [['type' => 'in', 'action' => 'DROP', 'enable' => 1]];
+    $guest->restoreExit = 'command failed: exit code 133';
+
+    restoreToTheEnd();
+
+    expect($guest->disks()['scsi2'])->toBe('local-lvm:vm-100-disk-1,size=10G')
+        ->and($guest->firewall['rules'])->toHaveCount(1)
+        ->and($added->fresh()->interface)->toBe('scsi2')
+        ->and($this->server->lifecycle)->toBe(ServerLifecycle::READY)
+        ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED);
+
+    Queue::assertNotPushed(ApplyRestoredSettingsJob::class);
+});
+
+describe('reading a backup\'s config', function () {
+    it('lists only the disks the archive holds, with the storage they came from', function () {
+        $contents = BackupContents::fromConfig(<<<'CONFIG'
+            #a note
+            boot: order=ide2;virtio0
+            efidisk0: local-lvm:vm-100-disk-3,size=4M
+            ide0: local-lvm:vm-100-cloudinit,media=cdrom,size=4M
+            ide2: none,media=cdrom
+            scsi1: local-lvm:vm-100-disk-1,backup=0,size=8G
+            sata1: /dev/sdb,size=100G
+            virtio0: local:100/vm-100-disk-0.qcow2,discard=on,size=2252M
+            #qmdump#map:efidisk0:drive-efidisk0:local-lvm:raw:
+            #qmdump#map:virtio0:drive-virtio0:local:qcow2:
+            [snapshot]
+            scsi5: local-lvm:vm-100-disk-9,size=1G
+            CONFIG);
+
+        expect($contents->disks)->toBe([
+            'virtio0' => ['storage' => 'local', 'volume' => 'local:100/vm-100-disk-0.qcow2', 'size' => 2252 * 1024 ** 2],
+        ])->and($contents->bootSlot)->toBe('virtio0');
+    });
+});

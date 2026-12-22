@@ -65,6 +65,29 @@ class ProxmoxBackupClient extends ProxmoxClient
     }
 
     /**
+     * The guest config inside a backup, as Proxmox stored it. Read from the start of the
+     * archive, so it doesn't unpack the disks.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getArchivedConfig(Backup $backup): string
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/vzdump/extractconfig', [
+                'volume' => $this->archive($backup),
+            ])
+            ->json();
+
+        return (string) $this->getData($response);
+    }
+
+    private function archive(Backup $backup): string
+    {
+        return "{$backup->storage->name}:backup/{$backup->file_name}";
+    }
+
+    /**
      * @return string UPID
      *
      * @throws RequestException
@@ -75,7 +98,7 @@ class ProxmoxBackupClient extends ProxmoxClient
         $params = [
             'vmid' => $this->getServer()->vmid,
             'force' => true,
-            'archive' => "{$backup->storage->name}:backup/{$backup->file_name}",
+            'archive' => $this->archive($backup),
             // A rebuild deletes the guest and creates it again, and Proxmox VE
             // 9.3 gives the new one a new uid. Without this it refuses every
             // backup taken before the rebuild as another guest's.
@@ -107,7 +130,7 @@ class ProxmoxBackupClient extends ProxmoxClient
     {
         $response = $this->getHttpClientWithParams([
             'storage' => $backup->storage->name,
-            'backup' => "{$backup->storage->name}:backup/{$backup->file_name}",
+            'backup' => $this->archive($backup),
         ])
             ->delete('/api2/json/nodes/{node}/storage/{storage}/content/{backup}')
             ->json();

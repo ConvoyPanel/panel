@@ -35,12 +35,20 @@ enum ServerFlagReason: string
     case MIGRATION_SOURCE_UNCONFIRMED = 'migration_source_unconfirmed';
 
     /**
+     * A backup was restored, but the server's plan, network and firewall
+     * couldn't be written back. The guest has the backup's, which can include
+     * an address another server has now, so it can't be started. Cleared by
+     * applying them again, or by another restore or a rebuild.
+     */
+    case RESTORE_INCOMPLETE = 'restore_incomplete';
+
+    /**
      * Whether the flag puts the server's recorded node or bridge in doubt.
      * Network changes and migrations wait for those, because they act on
      * that record. A leftover copy elsewhere doesn't make the record wrong.
      */
     public function doubtsPlacement(): bool
     {
-        return $this !== self::MIGRATION_SOURCE_UNCONFIRMED;
+        return ! in_array($this, [self::MIGRATION_SOURCE_UNCONFIRMED, self::RESTORE_INCOMPLETE], true);
     }
 }

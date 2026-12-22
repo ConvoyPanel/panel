@@ -21,7 +21,10 @@ class BackupDeletionService
         }
 
         $this->connection->transaction(function () use ($backup) {
-            $this->proxmoxClient->setServer($backup->server)->delete($backup);
+            // One that failed before Proxmox wrote anything has no file.
+            if ($backup->file_name !== null) {
+                $this->proxmoxClient->setServer($backup->server)->delete($backup);
+            }
 
             $backup->delete();
         });

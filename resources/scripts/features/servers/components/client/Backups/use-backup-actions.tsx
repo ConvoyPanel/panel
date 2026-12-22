@@ -2,6 +2,7 @@ import {
     backupQueries,
     deleteBackup,
     restoreBackup,
+    setBackupLock,
 } from '@/features/servers/backups/api.ts'
 import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
@@ -77,6 +78,28 @@ const useBackupActions = () => {
             }),
     })
 
+    const lock = useMutation({
+        mutationFn: (backup: Backup) =>
+            setBackupLock(serverUuid, backup.uuid, !backup.isLocked),
+        onSuccess: async (_, backup) => {
+            toast.add({
+                title: backup.isLocked ? 'Backup unlocked' : 'Backup locked',
+                type: 'success',
+            })
+            await refresh()
+        },
+        onError: (e, backup) =>
+            toast.add({
+                title: getApiErrorMessage(
+                    e,
+                    backup.isLocked
+                        ? "Couldn't unlock the backup"
+                        : "Couldn't lock the backup"
+                ),
+                type: 'error',
+            }),
+    })
+
     if (!server) return undefined
 
     const canRestore = server.permissions.includes('backup.restore')
@@ -96,7 +119,7 @@ const useBackupActions = () => {
             stopped
                 ? {
                       title: `Restore ${isolate(server.name)} from ${isolate(backup.name)}?`,
-                      description: `Restoring replaces everything on the server's disks with this backup from ${format(backup.createdAt, 'PPp')}. Anything saved since then is lost.`,
+                      description: `Restoring replaces everything on the server's disks with this backup from ${format(backup.createdAt, 'PPp')}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
                       confirmText: 'Restore',
                       confirmButton: { variant: 'destructive' },
                   }
@@ -121,7 +144,8 @@ const useBackupActions = () => {
             locked
                 ? {
                       title: `${isolate(backup.name)} is locked`,
-                      description: "A locked backup can't be deleted.",
+                      description:
+                          "A locked backup can't be deleted. Unlock it first.",
                       confirmText: 'Delete',
                       cancelText: 'Close',
                       confirmButton: { variant: 'destructive', disabled: true },
@@ -149,6 +173,14 @@ const useBackupActions = () => {
                     onClick={() => confirmRestore(backup)}
                 >
                     Restore
+                </DropdownMenuItem>
+            )}
+            {canDelete && backup.errorCode === null && (
+                <DropdownMenuItem
+                    disabled={lock.isPending}
+                    onClick={() => lock.mutate(backup)}
+                >
+                    {backup.isLocked ? 'Unlock' : 'Lock'}
                 </DropdownMenuItem>
             )}
             {canDelete && (

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $interface
  * @property bool $is_primary
  * @property int $disk_index
+ * @property ?CarbonImmutable $created_at Null for a disk from before the column.
  * @property Server $server
  * @property Storage $storage
  */
@@ -46,7 +48,15 @@ class ServerDisk extends Model
         return [
             'size' => 'integer',
             'is_primary' => 'boolean',
+            'created_at' => 'immutable_datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $disk) {
+            $disk->created_at ??= CarbonImmutable::now();
+        });
     }
 
     /**

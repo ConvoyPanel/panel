@@ -4,6 +4,7 @@ namespace App\Console\Commands\Maintenance;
 
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\FailureCause;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
@@ -76,6 +77,22 @@ class PruneDeploymentsCommand extends Command
                     ->update([
                         'lifecycle' => ServerLifecycle::INSTALL_FAILED,
                     ]);
+
+                // One whose backup was restored but whose settings weren't
+                // applied has the backup's network, and must not start.
+                Server::query()
+                    ->whereIn('id', $serverIds)
+                    ->where('lifecycle', ServerLifecycle::RESTORING_BACKUP)
+                    ->whereHas('deployments', fn ($query) => $query
+                        ->whereIn('id', $deploymentIds)
+                        ->whereHas('steps', fn ($steps) => $steps
+                            ->where('name', 'restore-backup')
+                            ->where('status', DeploymentStatus::COMPLETED))
+                        ->whereHas('steps', fn ($steps) => $steps
+                            ->where('name', 'apply-settings')
+                            ->where('status', '!=', DeploymentStatus::COMPLETED)))
+                    ->get()
+                    ->each(fn (Server $server) => $server->raiseFlag(ServerFlagReason::RESTORE_INCOMPLETE, []));
 
                 // A restore that never reported back has failed like any
                 // other, and the server is ready to be restored again.

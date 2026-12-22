@@ -1,10 +1,14 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\ServerPermission;
 use App\Jobs\Server\MonitorBackupJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
+use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Models\Server;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -16,6 +20,7 @@ function fakeStoppedServer(): void
                 base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json'),
             ), 200,
         ),
+        ...fakeRestorePreflight(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
 }
@@ -79,6 +84,7 @@ function testRestoreBackups(
         $backup = Backup::factory()->create([
             'is_locked' => false,
             'server_id' => $server->id,
+            'storage_id' => $server->storage_id,
         ]);
 
         $response = $this->actingAs($user)->postJson(
@@ -320,4 +326,104 @@ describe('index quota totals', function () {
             ->assertJsonPath('backupCount', 2)
             ->assertJsonPath('backupSize', 8 * 1024 * 1024);
     });
+});
+
+describe('limits', function () {
+    $store = fn () => test()->actingAs(test()->user)->postJson(
+        '/api/client/servers/'.test()->server->uuid.'/backups',
+        ['name' => 'One more', 'mode' => 'snapshot', 'compression_type' => 'zstd', 'is_locked' => false],
+    );
+
+    beforeEach(function () {
+        Http::fake(['*' => Http::response(['data' => 'upid'], 200)]);
+        [$this->user, , $this->server] = createServerModel();
+    });
+
+    it('refuses a backup once the storage allowance is used', function () use ($store) {
+        $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
+        Backup::factory()->for($this->server)->create(['size' => 10 * 1024 ** 3]);
+
+        $store()->assertBadRequest()->assertJsonPath('code', 'backup_storage_full');
+
+        Http::assertNothingSent();
+    });
+
+    it('allows one while there is room, and without a limit', function () use ($store) {
+        Backup::factory()->for($this->server)->create(['size' => 9 * 1024 ** 3, 'created_at' => now()->subDay()]);
+
+        $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
+        $store()->assertCreated();
+
+        $this->server->update(['backup_size_limit' => -1]);
+        $store()->assertCreated();
+    });
+
+    it('does not count a failed backup', function () use ($store) {
+        $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
+        Backup::factory()->for($this->server)->create(['size' => 10 * 1024 ** 3, 'error_code' => 'other']);
+
+        $store()->assertCreated();
+    });
+
+    it('checks the limits with the server locked, so parallel requests are counted one by one', function () use ($store) {
+        DB::enableQueryLog();
+
+        $store()->assertCreated();
+
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        $lock = $queries->search(fn (string $sql) => str_contains($sql, '"servers"') && str_ends_with($sql, 'for update'));
+        $count = $queries->search(fn (string $sql) => str_contains($sql, 'count(*)') && str_contains($sql, '"backups"'));
+
+        expect($lock)->not->toBeFalse()
+            ->and($count)->toBeGreaterThan($lock);
+    });
+});
+
+describe('locking', function () {
+    beforeEach(function () {
+        Http::fake(['*' => Http::response(['data' => 'upid'], 200)]);
+        [$this->user, , $this->server] = createServerModel();
+        $this->backup = Backup::factory()->for($this->server)->create(['is_locked' => true]);
+        $this->url = "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
+    });
+
+    it('unlocks a locked backup, which can then be deleted', function () {
+        $this->actingAs($this->user)->deleteJson($this->url)->assertBadRequest();
+
+        $this->patchJson($this->url, ['is_locked' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isLocked', false);
+
+        $this->deleteJson($this->url)->assertNoContent();
+
+        expect(AuditLog::query()->pluck('event')->all())
+            ->toBe([AuditEvent::SERVER_BACKUP_UNLOCKED, AuditEvent::SERVER_BACKUP_DELETED]);
+    });
+
+    it('locks one again', function () {
+        $this->backup->update(['is_locked' => false]);
+
+        $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])->assertOk();
+
+        expect($this->backup->fresh()->is_locked)->toBeTrue();
+    });
+
+    it('needs the permission to delete backups', function () {
+        $this->actingAs(subuser($this->server, [ServerPermission::BACKUP_READ, ServerPermission::BACKUP_CREATE]))
+            ->patchJson($this->url, ['is_locked' => false])
+            ->assertForbidden();
+    });
+});
+
+it('deletes a failed backup that never got a file, without asking Proxmox', function () {
+    Http::fake();
+    [$user, , $server] = createServerModel();
+    $backup = Backup::factory()->for($server)->create(['file_name' => null, 'error_code' => 'other', 'is_locked' => false]);
+
+    $this->actingAs($user)
+        ->deleteJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}")
+        ->assertNoContent();
+
+    Http::assertNothingSent();
+    $this->assertDatabaseMissing('backups', ['id' => $backup->id]);
 });

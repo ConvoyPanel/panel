@@ -176,6 +176,40 @@ class ProxmoxFirewallClient extends ProxmoxClient
     }
 
     /**
+     * The server's own aliases, which its rules can name.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws RequestException
+     */
+    public function getAliases(): array
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/qemu/{server}/firewall/aliases')
+            ->json();
+
+        return array_values(array_filter($this->getDataList($response), 'is_array'));
+    }
+
+    /**
+     * @throws RequestException
+     */
+    public function createAlias(array $payload): void
+    {
+        $this->getHttpClientWithParams()
+            ->post('/api2/json/nodes/{node}/qemu/{server}/firewall/aliases', $payload);
+    }
+
+    /**
+     * @throws RequestException
+     */
+    public function deleteAlias(string $name): void
+    {
+        $this->getHttpClientWithParams(['name' => $name])
+            ->delete('/api2/json/nodes/{node}/qemu/{server}/firewall/aliases/{name}');
+    }
+
+    /**
      * Aliases and IP sets nameable in a rule's source or destination, merged
      * across this server's own config and the datacenter's.
      *

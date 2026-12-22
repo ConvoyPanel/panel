@@ -3,6 +3,7 @@
 namespace App\Services\Servers;
 
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\SuspensionAction;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -39,6 +40,11 @@ class ServerSuspensionService
             'suspended_at' => $isSuspending ? now() : null,
             ...($isSuspending ? [] : ['is_suspended_with_owner' => false]),
         ]);
+
+        // It has the backup's network settings until they are applied.
+        if (! $isSuspending && $server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
+            return;
+        }
 
         try {
             $this->powerClient->setServer($server)->send($isSuspending ? PowerCommand::KILL : PowerCommand::START);

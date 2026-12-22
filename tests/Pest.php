@@ -10,6 +10,7 @@ use App\Models\Node;
 use App\Models\Passkey;
 use App\Models\Server;
 use App\Models\ServerSubuser;
+use App\Models\Storage;
 use App\Models\User;
 use App\Services\Anchor\PanelIdentity;
 use App\Services\Servers\ServerCreationService;
@@ -237,6 +238,26 @@ function fakeProxmox(array $overrides = []): void
         '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
+}
+
+/**
+ * What a restore reads before it starts: the guest's config and firewall, and the config in the
+ * backup, which holds the same disk.
+ *
+ * @return array<string, mixed>
+ */
+function fakeRestorePreflight(): array
+{
+    $disk = fn () => Storage::query()->orderBy('id')->value('name').':vm-100-disk-0,size=20G';
+
+    return [
+        '*/vzdump/extractconfig*' => fn () => Http::response(['data' => "boot: order=scsi0\nscsi0: {$disk()}\n"]),
+        '*/config' => fn () => Http::response(['data' => ['boot' => 'order=scsi0', 'scsi0' => $disk(), 'digest' => 'abc']]),
+        '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
+        '*/firewall/rules' => Http::response(['data' => []]),
+        '*/firewall/aliases' => Http::response(['data' => []]),
+        '*/firewall/options' => Http::response(['data' => []]),
+    ];
 }
 
 /**

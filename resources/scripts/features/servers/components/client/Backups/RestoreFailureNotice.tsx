@@ -29,7 +29,11 @@ const RestoreFailureNotice = () => {
 
     return (
         <Alert variant={'destructive'}>
-            <AlertTitle>Restore failed</AlertTitle>
+            <AlertTitle>
+                {step?.name === 'apply-settings'
+                    ? 'Restore not finished'
+                    : 'Restore failed'}
+            </AlertTitle>
             <AlertDescription>
                 <StepFailure step={step} />
             </AlertDescription>

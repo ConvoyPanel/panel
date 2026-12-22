@@ -8,6 +8,7 @@ use App\Data\Server\Migration\MigrationPlanData;
 use App\Data\Server\Migration\MigrationPreviewData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\MigrationTransport;
+use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Facades\Audit;
@@ -109,7 +110,8 @@ class ServerMigrationController
             );
         }
 
-        if ($server->placementInDoubt()) {
+        // A restore that isn't finished still has disks and settings to put back on this node.
+        if ($server->placementInDoubt() || $server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
             throw new ServerFlaggedException($server);
         }
 

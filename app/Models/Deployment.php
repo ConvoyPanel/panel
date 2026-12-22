@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property DeploymentType $type
  * @property DeploymentStatus $status
  * @property bool $should_start_on_completion
+ * @property ?array<string, mixed> $context What its jobs have to remember between them.
  * @property Server $server
  * @property ?ImageDefinition $imageDefinition
  * @property ?ImageVersion $imageVersion
@@ -57,6 +58,7 @@ class Deployment extends Model
             'type' => DeploymentType::class,
             'status' => DeploymentStatus::class,
             'should_start_on_completion' => 'boolean',
+            'context' => 'array',
             'requested_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',

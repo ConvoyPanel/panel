@@ -182,6 +182,10 @@ Route::prefix('/servers/{server}')->middleware(
             '/{backup}/restore',
             [Client\Servers\BackupController::class, 'restore'],
         );
+        Route::patch(
+            '/{backup}',
+            [Client\Servers\BackupController::class, 'update'],
+        );
         Route::delete(
             '/{backup}',
             [Client\Servers\BackupController::class, 'destroy'],
