@@ -10,6 +10,12 @@ import type {
     ServerStateData,
     ServerTimepointData,
 } from '@/types/server'
+import {
+    NODE_UNREACHABLE,
+    getApiErrorCode,
+    isConflictError,
+    isNotFoundError,
+} from '@/utils/http.ts'
 import AddressController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ResourceController'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
@@ -276,7 +282,13 @@ export const useServer = (
  * something that is never going to arrive.
  *
  * So the failure is latched. It clears on the first success, so a node that
- * comes back repaints on its own.
+ * comes back repaints on its own. A node known to be unreachable is unknown
+ * even with an earlier reading, which would otherwise stay on screen as if the
+ * server were still in it.
+ *
+ * A 409 means the server was suspended or left Ready, and a 404 that it's gone
+ * or no longer shared. The page is chosen from the server record, so it is
+ * read again then rather than at its next poll.
  */
 export const useServerState = (uuid?: string) => {
     const params = useParams({ strict: false }) as { serverUuid: string }
@@ -290,7 +302,24 @@ export const useServerState = (uuid?: string) => {
         if (query.isSuccess) setHasFailed(false)
     }, [query.isError, query.isSuccess])
 
-    return { ...query, isUnknown: hasFailed && query.data === undefined }
+    const isUnavailable =
+        isNotFoundError(query.error) || isConflictError(query.error)
+
+    useEffect(() => {
+        if (!isUnavailable) return
+
+        void queryClient.invalidateQueries({
+            queryKey: serverQueries.detail(serverUuid).queryKey,
+            exact: true,
+        })
+    }, [isUnavailable, serverUuid])
+
+    return {
+        ...query,
+        isUnknown:
+            (hasFailed && query.data === undefined) ||
+            getApiErrorCode(query.error) === NODE_UNREACHABLE,
+    }
 }
 
 export const useServerResources = (uuid?: string) => {

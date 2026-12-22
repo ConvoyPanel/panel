@@ -18,6 +18,7 @@ import {
 } from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import {
     IconDots,
     IconExternalLink,
@@ -78,8 +79,11 @@ const Toolbar = () => {
         setSending(action)
         try {
             await sendPowerCommand(server.uuid, action)
-        } catch {
-            toast.add({ title: 'Power action failed', type: 'error' })
+        } catch (error) {
+            toast.add({
+                title: getApiErrorMessage(error, 'Power action failed'),
+                type: 'error',
+            })
         } finally {
             setSending(null)
         }

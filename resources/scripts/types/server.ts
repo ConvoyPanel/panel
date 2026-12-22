@@ -79,6 +79,8 @@ export interface Server {
     flaggedAt: string | null
     flagReason: App.Enums.Server.ServerFlagReason | null
     flagProperties: Record<string, unknown> | null
+    /** Whether the server's node failed its last check, so nothing live can be read or done. */
+    isNodeUnreachable: boolean
     /** The guest's live power state per the last poll, or null for "we cannot say". */
     powerState: App.Enums.Server.PowerState | null
     cpu: number

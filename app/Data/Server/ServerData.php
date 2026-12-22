@@ -3,6 +3,7 @@
 namespace App\Data\Server;
 
 use App\Data\Node\NodeData;
+use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
@@ -70,6 +71,12 @@ class ServerData extends Data
          * nothing to draw.
          */
         public ?PowerState $powerState,
+        /**
+         * Whether the server's node failed its last check. Live state, the console, power and
+         * the firewall all go through the node, so none of them work until it answers again.
+         * From the poller's record, like `$powerState`; "not checked lately" is false.
+         */
+        public bool $isNodeUnreachable,
         public int $cpu,
         public int $memory,
         public int $disk,
@@ -138,6 +145,7 @@ class ServerData extends Data
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
             powerState: app(GuestStateCache::class)->stateFor($server),
+            isNodeUnreachable: $server->node->currentStatus() === NodeStatus::UNREACHABLE,
             cpu: $server->cpu,
             memory: (int) $server->memory,
             disk: (int) $server->disk,

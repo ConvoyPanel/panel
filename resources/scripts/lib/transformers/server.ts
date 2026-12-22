@@ -24,6 +24,7 @@ export const rawDataToServer = (data: any): Server => ({
     flaggedAt: data.flaggedAt ?? null,
     flagReason: data.flagReason ?? null,
     flagProperties: data.flagProperties ?? null,
+    isNodeUnreachable: data.isNodeUnreachable ?? false,
     powerState: data.powerState ?? null,
     cpu: data.cpu,
     memory: data.memory,

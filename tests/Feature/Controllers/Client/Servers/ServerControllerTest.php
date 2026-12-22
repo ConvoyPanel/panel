@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Node\NodeStatus;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Services\Api\JWTService;
 use App\Services\Nodes\GuestStateCache;
 use App\Support\Anchor\AnchorProtocol;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -317,4 +319,35 @@ it('answers no content when the server has never been deployed', function () {
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}/deployment")
         ->assertNoContent();
+});
+
+it('says when the server\'s node can\'t be reached', function () {
+    [$owner, $node, $server] = createServerModel();
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.isNodeUnreachable', false);
+
+    $node->forceFill(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()])->save();
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.isNodeUnreachable', true);
+});
+
+it('answers 503 without the node\'s address when the node does not respond', function () {
+    [$owner, $node, $server] = createServerModel();
+    Http::fake(fn () => throw new ConnectionException("cURL error 7: Failed to connect to {$node->fqdn}"));
+
+    $response = $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->assertServiceUnavailable()
+        ->assertExactJson([
+            'message' => "Convoy couldn't reach the server's node.",
+            'code' => 'node_unreachable',
+        ]);
+
+    expect($response->getContent())->not->toContain($node->fqdn);
 });

@@ -1,5 +1,6 @@
 import { useUser } from '@/features/auth/api.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
+import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import {
     preloadServer,
     useAddresses,
@@ -7,8 +8,9 @@ import {
 } from '@/features/servers/detail/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { AddressVersion } from '@/types/address.ts'
-import { processAxiosError } from '@/utils/http.ts'
+import { isNotFoundError, processAxiosError } from '@/utils/http.ts'
 import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconActivity,
     IconArrowUpRight,
@@ -24,11 +26,20 @@ import {
     IconUsers,
     IconWorld,
 } from '@tabler/icons-react'
-import { Outlet, createFileRoute } from '@tanstack/react-router'
+import {
+    Link,
+    Outlet,
+    createFileRoute,
+    useLocation,
+} from '@tanstack/react-router'
 import { Suspense, lazy } from 'react'
+
+import { pollUntilNotFound } from '@/lib/query-client.ts'
 
 import AppLayout from '@/components/layouts/AppLayout.tsx'
 
+import { Button } from '@/components/ui/Button'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import {
     type Route as NavRoute,
     SidebarNav,
@@ -48,10 +59,38 @@ const DeferredOSSelection = lazy(
         import('@/features/servers/components/client/Status/DeferredOSSelection.tsx')
 )
 
+/** What opens each page under a server, any one of them being enough. */
+const pagePermissions = {
+    'graphs': ['statistics.read'],
+    'activity': ['activity.read'],
+    'backups': ['backup.read'],
+    'iso-library': ['settings.media'],
+    'storage': ['settings.boot-order', 'settings.reinstall'],
+    'networking': ['settings.network'],
+    'firewall': ['firewall.read'],
+    'security': ['settings.auth'],
+    'rebuild': ['settings.reinstall'],
+} satisfies Record<string, App.Enums.Server.ServerPermission[]>
+
+type Page = keyof typeof pagePermissions
+
+const isPage = (name: string | undefined): name is Page =>
+    name !== undefined && name in pagePermissions
+
 const ServerLayout = () => {
+    const { t } = useLingui()
     const { serverUuid } = Route.useParams()
-    const { data: server } = useServer(serverUuid)
+    // Polled, because staff can suspend, move or delete the server while this
+    // is open, and which screen shows is read from here.
+    const { data: server, error } = useServer(serverUuid, {
+        refetchInterval: pollUntilNotFound(10_000),
+        refetchOnWindowFocus: true,
+    })
     const { data: user } = useUser()
+    // `/servers/<uuid>/<page>`; undefined on the overview.
+    const page = useLocation({
+        select: location => location.pathname.split('/')[3],
+    })
     // The overview's address card reads the same query, so on the overview this
     // costs nothing; elsewhere it is one cached request per server.
     const { data: addresses } = useAddresses(serverUuid)
@@ -71,9 +110,11 @@ const ServerLayout = () => {
      *
      * While the payload is still loading there is nothing to filter against, so everything shows.
      */
-    const can = (...permissions: App.Enums.Server.ServerPermission[]) =>
+    const can = (page: Page) =>
         server === undefined ||
-        permissions.some(permission => server.permissions.includes(permission))
+        pagePermissions[page].some(permission =>
+            server.permissions.includes(permission)
+        )
 
     const only = (allowed: boolean, ...items: NavRoute[]): NavRoute[] =>
         allowed ? items : []
@@ -101,12 +142,12 @@ const ServerLayout = () => {
                         path: `/servers/${serverUuid}`,
                         activeOptions: { exact: true },
                     },
-                    ...only(can('statistics.read'), {
+                    ...only(can('graphs'), {
                         icon: IconChartLine,
                         label: msg`Graphs`,
                         path: `/servers/${serverUuid}/graphs`,
                     }),
-                    ...only(can('activity.read'), {
+                    ...only(can('activity'), {
                         icon: IconActivity,
                         label: msg`Activity`,
                         path: `/servers/${serverUuid}/activity`,
@@ -116,27 +157,27 @@ const ServerLayout = () => {
             {
                 label: msg`Storage and network`,
                 items: [
-                    ...only(can('backup.read'), {
+                    ...only(can('backups'), {
                         icon: IconHistory,
                         label: msg`Backups`,
                         path: `/servers/${serverUuid}/backups`,
                     }),
-                    ...only(can('settings.media'), {
+                    ...only(can('iso-library'), {
                         icon: IconDisc,
                         label: msg`ISO library`,
                         path: `/servers/${serverUuid}/iso-library`,
                     }),
-                    ...only(can('settings.boot-order', 'settings.reinstall'), {
+                    ...only(can('storage'), {
                         icon: IconDatabase,
                         label: msg`Storage`,
                         path: `/servers/${serverUuid}/storage`,
                     }),
-                    ...only(can('settings.network'), {
+                    ...only(can('networking'), {
                         icon: IconWorld,
                         label: msg`Networking`,
                         path: `/servers/${serverUuid}/networking`,
                     }),
-                    ...only(can('firewall.read'), {
+                    ...only(can('firewall'), {
                         icon: IconShield,
                         label: msg`Firewall`,
                         path: `/servers/${serverUuid}/firewall`,
@@ -146,12 +187,12 @@ const ServerLayout = () => {
             {
                 label: msg`Configuration`,
                 items: [
-                    ...only(can('settings.auth'), {
+                    ...only(can('security'), {
                         icon: IconLock,
                         label: msg`Security`,
                         path: `/servers/${serverUuid}/security`,
                     }),
-                    ...only(can('settings.reinstall'), {
+                    ...only(can('rebuild'), {
                         icon: IconRefresh,
                         label: msg`Rebuild`,
                         path: `/servers/${serverUuid}/rebuild`,
@@ -183,18 +224,31 @@ const ServerLayout = () => {
                       },
                   ]
                 : []),
-        ],
+        ].filter(group => group.items.length > 0),
     }
 
+    // Every stage with a progress or failure screen in place of the pages. A
+    // failed migration isn't one: the server still runs where it was.
     const isInstalling =
         server?.lifecycle === 'installing' ||
         server?.lifecycle === 'install_failed' ||
         server?.lifecycle === 'restoring_backup' ||
+        server?.lifecycle === 'migrating' ||
         server?.lifecycle === 'deleting'
     const isDeferred = server?.lifecycle === 'deferred_os_selection'
     // Its own axis, read from its own field -- a suspended server also has a
     // lifecycle, and the two can be true at once.
     const isSuspended = server?.suspendedAt != null
+    // The last record stays in the cache after a 404, so the error says it.
+    const isGone = isNotFoundError(error)
+    // A page the nav leaves out, opened by its link. Sharing isn't delegable,
+    // but an operator who manages servers can open it.
+    const isDenied =
+        page === 'sharing'
+            ? server !== undefined &&
+              !server.isOwner &&
+              !user?.adminPermissions?.includes('servers.manage')
+            : isPage(page) && !can(page)
 
     return (
         <AppLayout routes={nav}>
@@ -209,14 +263,38 @@ const ServerLayout = () => {
                     API: a suspended server refuses every request regardless of
                     the stage it is in, so showing install progress it cannot
                     act on would just be a dead end. */}
-                {isSuspended ? (
+                {isGone ? (
+                    <SimpleEmptyState
+                        page
+                        illustration={'server'}
+                        title={t`Server not found`}
+                        description={t`It was deleted, or you no longer have access to it.`}
+                        action={
+                            <Button asChild>
+                                <Link to={'/'}>
+                                    <Trans>Go to servers</Trans>
+                                </Link>
+                            </Button>
+                        }
+                    />
+                ) : isSuspended ? (
                     <SuspendedServer />
                 ) : isDeferred ? (
                     <DeferredOSSelection server={server} />
                 ) : isInstalling ? (
                     <InstallingServer server={server} />
+                ) : isDenied ? (
+                    <SimpleEmptyState
+                        page
+                        illustration={'shield'}
+                        title={t`You don't have access to this page`}
+                        description={t`The server's owner can give you access.`}
+                    />
                 ) : (
-                    <Outlet />
+                    <>
+                        {server?.isNodeUnreachable && <NodeUnreachableNotice />}
+                        <Outlet />
+                    </>
                 )}
             </Suspense>
         </AppLayout>
