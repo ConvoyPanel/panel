@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use phpseclib3\Crypt\EC;
 
 it('can rename servers', function () {
     fakeProxmox();
@@ -101,6 +102,38 @@ it('does not gate ssh keys behind identity confirmation', function () {
 
     $response->assertNoContent();
 });
+
+it('accepts ssh keys separated by either kind of line break', function () {
+    fakeProxmox();
+
+    [$user, $_, $server] = createServerModel();
+    $keys = collect([1, 2])
+        ->map(fn () => EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH'))
+        ->implode("\r\n");
+
+    $this->actingAs($user)->putJson(
+        "/api/client/servers/{$server->uuid}/settings/auth",
+        ['type' => 'ssh_keys', 'ssh_keys' => $keys."\n\n"],
+    )->assertNoContent();
+});
+
+it('rejects anything that is not a list of OpenSSH public keys', function (mixed $keys) {
+    fakeProxmox();
+
+    [$user, $_, $server] = createServerModel();
+
+    $this->actingAs($user)->putJson(
+        "/api/client/servers/{$server->uuid}/settings/auth",
+        ['type' => 'ssh_keys', 'ssh_keys' => $keys],
+    )->assertUnprocessable()->assertJsonValidationErrorFor('ssh_keys');
+})->with([
+    'not a key' => ['not a key'],
+    'a valid key and a bad one' => [fn () => EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH')."\nnot a key"],
+    // OpenSSH doesn't read a bare DER key.
+    'a DER key' => [fn () => preg_replace('/-----.*?-----|\s/', '', EC::createKey('Ed25519')->getPublicKey()->toString('PKCS8'))],
+    'too long' => [fn () => str_repeat('a', 65537)],
+    'a list' => [['not a string']],
+]);
 
 it('rejects passwords the guest OS policy would not accept', function () {
     fakeProxmox();

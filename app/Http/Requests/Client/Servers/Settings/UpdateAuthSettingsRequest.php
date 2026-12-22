@@ -7,13 +7,13 @@ use App\Enums\Server\AuthenticationType;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\Password;
+use App\Rules\SshPublicKey;
 use App\Rules\USKeyboardCharacters;
 use App\Rules\WindowsPassword;
 use App\Services\Servers\ServerOsResolver;
-use Exception;
+use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
-use phpseclib3\Crypt\PublicKeyLoader;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class UpdateAuthSettingsRequest extends BaseApiRequest
@@ -38,7 +38,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
     {
         return [
             'type' => [new Enum(AuthenticationType::class), 'required'],
-            'ssh_keys' => ['nullable', 'string', 'exclude_unless:type,ssh_keys'],
+            'ssh_keys' => ['nullable', 'string', 'max:65536', 'exclude_unless:type,ssh_keys'],
             'password' => [
                 'string', 'min:8', 'max:191', new Password, new USKeyboardCharacters,
                 ...($this->setsWindowsPassword() ? [new WindowsPassword] : []),
@@ -58,19 +58,25 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
-                $type = $this->request->get('type');
-                $sshKeys = explode(PHP_EOL, $this->request->get('ssh_keys'));
+                $sshKeys = $this->input('ssh_keys');
 
-                if ($type === AuthenticationType::KEY->value) {
-                    try {
-                        foreach ($sshKeys as $key) {
-                            if (strlen($key) > 0) {
-                                PublicKeyLoader::load($key);
-                            }
-                        }
-                    } catch (Exception $e) {
-                        $validator->errors()->add('ssh_keys', 'The SSH key(s) are invalid.');
-                    }
+                if ($this->input('type') !== AuthenticationType::KEY->value || ! is_string($sshKeys)) {
+                    return;
+                }
+
+                // One newline-separated string, as cloud-init stores it, so each line is a key.
+                $lines = array_filter(
+                    preg_split('/\R/', $sshKeys) ?: [],
+                    fn (string $line) => trim($line) !== '',
+                );
+
+                $keys = ValidatorFacade::make(
+                    ['ssh_keys' => $lines],
+                    ['ssh_keys.*' => [new SshPublicKey]],
+                );
+
+                if ($keys->fails()) {
+                    $validator->errors()->add('ssh_keys', 'The SSH key(s) are invalid.');
                 }
             },
         ];
