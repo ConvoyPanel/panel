@@ -236,8 +236,15 @@ load_db_settings() {
 
 # True when the bundled Postgres container is part of this project rather than
 # an external database being used.
+#
+# The list is read whole before it's searched. Piped into grep -q, which stops
+# reading at the first match, Compose died of SIGPIPE, and with pipefail that
+# made the bundled database an external one on most runs.
 bundled_postgres() {
-    compose config --services 2>/dev/null | grep -qx postgres
+    local services
+    services="$(compose config --services 2>&1)" \
+        || die "Docker Compose couldn't read this install's configuration: $(printf '%s\n' "$services" | tail -1)"
+    grep -qx postgres <<<"$services"
 }
 
 cmd_backup() {
