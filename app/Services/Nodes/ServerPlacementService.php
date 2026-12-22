@@ -16,6 +16,7 @@ use App\Models\SystemActor;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\PortForwardService;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,6 +69,7 @@ class ServerPlacementService
         private AuditLogger $audit,
         private ConnectionInterface $connection,
         private AddressReachabilityService $reachability,
+        private PortForwardService $forwards,
     ) {}
 
     /**
@@ -324,6 +326,8 @@ class ServerPlacementService
 
         $server->setRelation('node', $target);
         $server->setRelation('networkInterface', $interface);
+
+        $this->forwards->relocate($server, $previous);
 
         $this->settleNetwork($server, $target, $bridge, $interface);
     }

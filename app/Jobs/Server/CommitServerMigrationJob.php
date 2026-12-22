@@ -8,10 +8,13 @@ use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\MigrationDisposition;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
+use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\Address;
 use App\Models\DeploymentStep;
 use App\Models\Node;
 use App\Models\SystemActor;
+use App\Services\Provisioners\ProvisioningService;
+use App\Services\Servers\PortForwardService;
 use App\Services\Servers\ServerNetworkService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
@@ -22,6 +25,7 @@ use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,13 +46,20 @@ use Illuminate\Support\Facades\DB;
  */
 class CommitServerMigrationJob implements ShouldQueue
 {
-    use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use FailsWithStep {
+        failed as private failStep;
+    }
 
-    public int $tries = 3;
+    /** Past the window below, so that decides when to stop and keeps the reason. */
+    public function retryUntil(): Carbon
+    {
+        return now()->addMinutes(15);
+    }
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -80,7 +91,7 @@ class CommitServerMigrationJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ServerNetworkService $network): void
+    public function handle(ServerNetworkService $network, PortForwardService $forwards, ProvisioningService $provisioning): void
     {
         $this->step->markRunning();
 
@@ -108,6 +119,7 @@ class CommitServerMigrationJob implements ShouldQueue
                         'server_id' => $server->id,
                         'state' => AddressState::Assigned,
                         'state_reason' => null,
+                        'migration_deployment_id' => null,
                     ]);
             }
 
@@ -128,8 +140,8 @@ class CommitServerMigrationJob implements ShouldQueue
                 'vmid' => $this->destinationVmid ?? $server->vmid,
                 'storage_id' => $this->destinationStorageId ?? $server->storage_id,
                 // A released address may have been this server's primary; the
-                // FK is nullOnDelete, not nullOnRelease, so clear it here and
-                // let ServerNetworkService pick a primary from what is left.
+                // FK is nullOnDelete, not nullOnRelease, so clear it here. A
+                // replacement is picked once the new ones are assigned.
                 'primary_ipv4_address_id' => $this->stillHeld($server->primary_ipv4_address_id),
                 'primary_ipv6_address_id' => $this->stillHeld($server->primary_ipv6_address_id),
                 ...($clearsFlag ? ['flagged_at' => null, 'flag_reason' => null, 'flag_properties' => null] : []),
@@ -138,6 +150,18 @@ class CommitServerMigrationJob implements ShouldQueue
             // The operator's own request was audited when they made it; this
             // records that the guest actually landed, from a queue worker with
             // nobody logged in -- the same actor the placement reconciler uses.
+            // The Anchor transport restores every disk onto one storage.
+            // `qm migrate` keeps each one's storage name, and inside a cluster
+            // that is the same row.
+            if ($this->destinationStorageId !== null) {
+                $server->disks()->update(['storage_id' => $this->destinationStorageId]);
+            }
+
+            // Once: a retry of the sync below runs this again.
+            if ($previous->is($target)) {
+                return;
+            }
+
             Audit::record(
                 AuditEvent::ADMIN_SERVER_REHOMED,
                 $server,
@@ -155,8 +179,20 @@ class CommitServerMigrationJob implements ShouldQueue
         // rather than the ones this job started with.
         $server->refresh();
 
+        if ($this->releasedAddressIds !== []) {
+            $network->keepPrimaryAddressesHeld($server);
+        }
+
+        $forwards->relocate($server, $previous);
+
         if ($this->disposition === MigrationDisposition::Reallocate) {
             $network->syncSettings($server);
+
+            $deployment = $this->step->deployment;
+            $provisioning->keepFirstBootSetup(
+                $deployment,
+                isStarting: $deployment->steps()->where('name', 'start-vm')->exists(),
+            );
         }
 
         $this->step->markCompleted();
@@ -180,11 +216,8 @@ class CommitServerMigrationJob implements ShouldQueue
      */
     public function failed(?\Throwable $exception): void
     {
-        Address::query()
-            ->whereIn('id', $this->reservedAddressIds)
-            ->where('state_reason', AddressStateReason::Migration)
-            ->update(['state' => AddressState::Available, 'state_reason' => null, 'server_id' => null]);
+        Address::releaseMigrationReservation($this->reservedAddressIds);
 
-        $this->step->markFailed($exception);
+        $this->failStep($exception);
     }
 }

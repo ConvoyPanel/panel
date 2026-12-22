@@ -26,7 +26,7 @@ function diskToGrow(): DiskData
 /** A task status reporting the resize still in flight. */
 function resizeRunning(): array
 {
-    return ['status' => 'running', 'exitstatus' => null, 'endtime' => null];
+    return ['status' => 'running', 'exitstatus' => null];
 }
 
 /** A task status reporting the resize finished with $error. */

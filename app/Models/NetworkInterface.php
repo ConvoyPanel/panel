@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
  * @property ?string $allowed_vlan_tags
  * @property ?string $sdn_zone
  * @property bool $is_placement_target Whether automatic placement may pick it.
+ * @property bool $is_missing A NAT network Convoy made that Proxmox no longer has.
  * @property ?int $port_forward_start
  * @property ?int $port_forward_end
  * @property ?int $port_forward_limit
@@ -53,6 +54,7 @@ class NetworkInterface extends Model
     protected $attributes = [
         'is_vlan_aware' => false,
         'is_placement_target' => true,
+        'is_missing' => false,
     ];
 
     public static array $validationRules = [
@@ -90,6 +92,7 @@ class NetworkInterface extends Model
         return [
             'is_vlan_aware' => 'boolean',
             'is_placement_target' => 'boolean',
+            'is_missing' => 'boolean',
             'vlan_tag' => 'integer',
             'port_forward_start' => 'integer',
             'port_forward_end' => 'integer',

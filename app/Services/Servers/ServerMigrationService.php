@@ -16,9 +16,13 @@ use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Services\Addresses\AddressAllocationService;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Images\OsProfiles;
+use App\Services\Nodes\StorageCapacityService;
+use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
@@ -67,6 +71,7 @@ class ServerMigrationService
         private AddressReachabilityService $reachability,
         private AddressAllocationService $allocator,
         private ConnectionInterface $connection,
+        private StorageCapacityService $capacity,
     ) {}
 
     /**
@@ -318,6 +323,10 @@ class ServerMigrationService
                 return $blocked($refusal);
             }
         } else {
+            if ($server->node->cluster?->flagged_at !== null) {
+                return $blocked("This cluster's members don't match the ones Convoy recorded, so {$target->name} may be in another cluster. Confirm the members on the node's page first.");
+            }
+
             // `allowed_nodes` and `not_allowed_nodes` are `qm migrate`'s
             // verdict on the source cluster's own members. A node outside it
             // is absent from both lists, and the Anchor transport doesn't go
@@ -334,6 +343,12 @@ class ServerMigrationService
             }
         }
 
+        $full = $this->storageRefusal($server, $target, $transport);
+
+        if ($full !== null) {
+            return $blocked($full);
+        }
+
         $held = $server->addresses()->with('addressBlock')->get();
         $sourceBridge = $server->networkInterface?->name;
 
@@ -347,6 +362,19 @@ class ServerMigrationService
         }
 
         if ($bridge !== null) {
+            // The NIC keeps its tag when the bridge name does, and Proxmox
+            // won't start a tagged guest on a bridge that can't carry it.
+            $tag = $server->networkInterface->effectiveVlanTag($server->vlan_tag) ?? $server->vlan_tag;
+
+            if ($tag !== null && ! $bridge->carriesVlan($tag)) {
+                return $blocked(sprintf(
+                    '"%s" on %s doesn\'t carry VLAN %d, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.',
+                    $sourceBridge,
+                    $target->name,
+                    $tag,
+                ));
+            }
+
             $stranded = $this->reachability->unreachableGroupsFor($server, $bridge);
 
             if ($stranded->isEmpty()) {
@@ -374,12 +402,31 @@ class ServerMigrationService
 
         $replacement = $this->reallocationInterface($server, $target, $held);
 
+        if ($replacement === null && $server->vlan_tag !== null) {
+            return $blocked(sprintf(
+                '%s has no bridge named "%s", and no bridge there that carries VLAN %d has enough free addresses to replace this server\'s.',
+                $target->name,
+                $sourceBridge,
+                $server->vlan_tag,
+            ));
+        }
+
         if ($replacement === null) {
             return $blocked(sprintf(
                 '%s has no bridge named "%s", and no bridge there has enough free addresses to replace this server\'s.',
                 $target->name,
                 $sourceBridge,
             ));
+        }
+
+        // New addresses make cloud-init set the guest up again unless Convoy
+        // can leave a snippet for it. See ProvisioningService::keepFirstBootSetup().
+        $refusal = OsProfiles::isWindows($server->imageDefinition->ostype ?? '')
+            ? null
+            : ProvisioningService::snippetRefusal($target);
+
+        if ($refusal !== null) {
+            return $blocked($refusal.' Without it, new addresses would reset the server\'s password and SSH host keys.');
         }
 
         return new MigrationCandidateData(
@@ -496,6 +543,40 @@ class ServerMigrationService
             ->first();
     }
 
+    /**
+     * Why the target's storage can't take the guest's disks, or null when it
+     * can. The same limits as a new server or disk there.
+     *
+     * An Anchor copy restores every disk onto one storage. `qm migrate` moves
+     * each local disk to the storage of the same name, and leaves the shared
+     * ones where they are.
+     */
+    private function storageRefusal(Server $server, Node $target, MigrationTransport $transport): ?string
+    {
+        $disks = $server->disks()->with('storage')->get();
+
+        if ($transport === MigrationTransport::Anchor) {
+            $storage = $this->destinationStorage($server, $target);
+
+            return $storage === null
+                ? null
+                : $this->capacity->rejects($target, $storage, (int) $disks->sum('size'));
+        }
+
+        foreach ($disks->reject(fn (ServerDisk $disk) => (bool) $disk->storage->is_pve_shared)->groupBy('storage_id') as $onStorage) {
+            $storage = $target->storages()->where('storages.name', $onStorage->first()->storage->name)->first();
+            $refusal = $storage === null
+                ? null
+                : $this->capacity->rejects($target, $storage, (int) $onStorage->sum('size'));
+
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+
+        return null;
+    }
+
     private function advertises(Node $node, string $capability): bool
     {
         return in_array($capability, $node->agent_capabilities ?? [], true);
@@ -506,6 +587,7 @@ class ServerMigrationService
         $name = $server->networkInterface?->name;
 
         return $name === null ? null : NetworkInterface::query()
+            ->where('is_missing', false)
             ->where('node_id', $target->id)
             ->where('name', $name)
             ->first();
@@ -513,7 +595,8 @@ class ServerMigrationService
 
     /**
      * The first bridge on $target that could supply replacements for everything
-     * the server holds. Ordered by id so the answer is stable between the
+     * the server holds, and that carries the server's VLAN when it has one of
+     * its own. Ordered by id so the answer is stable between the
      * preview and the commit.
      *
      * @param  Collection<int, Address>  $held
@@ -523,9 +606,15 @@ class ServerMigrationService
         [$ipv4, $ipv6] = $this->versionCounts($held);
 
         return NetworkInterface::query()
+            ->where('is_missing', false)
             ->where('node_id', $target->id)
             ->orderBy('id')
             ->get()
+            ->filter(function (NetworkInterface $interface) use ($server) {
+                $tag = $server->vlan_tag ?? $interface->vlan_tag;
+
+                return $tag === null || $interface->carriesVlan($tag);
+            })
             ->first(fn (NetworkInterface $interface) => $this->previewAllocation($interface->id, $ipv4, $ipv6, $server->vlan_tag) !== null);
     }
 

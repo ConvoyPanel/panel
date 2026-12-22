@@ -103,7 +103,8 @@ class StorageEloquentData extends Data
         $backupUsage = (int) ($storage->backup_usage ?? 0);
         $isoUsage = (int) ($storage->iso_usage ?? 0);
         $committed = $serverUsage + $backupUsage + $isoUsage;
-        $reserved = (int) ($storage->reserved_bytes ?? 0);
+        $settings = $storage->settingsOn($viewedFrom);
+        $reserved = (int) $settings['reserved_bytes'];
         $isThin = StorageBackends::isThin($storage->pve_type);
 
         // Live if we have it, otherwise whatever the poll last wrote -- the
@@ -133,9 +134,9 @@ class StorageEloquentData extends Data
             description: $storage->description,
             name: $storage->name,
             size: (int) $storage->size,
-            reservedBytes: $storage->reserved_bytes,
-            overallocate: $storage->overallocate,
-            isPlacementTarget: $storage->is_placement_target ?? true,
+            reservedBytes: $settings['reserved_bytes'],
+            overallocate: $settings['overallocate'],
+            isPlacementTarget: $settings['is_placement_target'],
             storesKvm: (bool) $storage->stores_kvm,
             storesLxc: (bool) $storage->stores_lxc,
             storesLxcTemplates: (bool) $storage->stores_lxc_templates,

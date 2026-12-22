@@ -1,6 +1,13 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 
+/**
+ * Whether a server can be used. One whose migration failed can: its guest is
+ * still there, and only an admin has anything to do about the failure.
+ */
+export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
+    lifecycle === 'ready' || lifecycle === 'migration_failed'
+
 /** What each lifecycle stage is called in the server lists. */
 export const lifecycleLabels: Record<
     App.Enums.Server.ServerLifecycle,

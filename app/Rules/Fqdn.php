@@ -25,6 +25,7 @@ SOFTWARE.
 
 namespace App\Rules;
 
+use App\Support\HostnameResolver;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -62,19 +63,13 @@ class Fqdn implements DataAwareRule, ValidationRule
             }
         }
 
-        // Lookup A and AAAA DNS records for the FQDN. Note, this function will also resolve CNAMEs
-        // for us automatically, there is no need to manually resolve them here.
-        //
-        // The error suppression is intentional, see https://bugs.php.net/bug.php?id=73149
-        $records = @dns_get_record($value, DNS_A + DNS_AAAA);
-        // If no records were returned fall back to trying to resolve the value using the hosts DNS
-        // resolution. This will not work for IPv6 which is why we prefer to use `dns_get_record`
-        // first.
-        if (! empty($records) || filter_var(gethostbyname($value), FILTER_VALIDATE_IP)) {
+        if (app(HostnameResolver::class)->resolves((string) $value)) {
             return;
         }
 
-        $fail(__('validation.fqdn.unresolvable'));
+        $fail(__(str_ends_with(rtrim((string) $value, '.'), '.ts.net')
+            ? 'validation.fqdn.tailscale'
+            : 'validation.fqdn.unresolvable'));
     }
 
     /**

@@ -202,7 +202,9 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     variant={'destructive'}
                                     disabled={
                                         server.lifecycle ===
-                                        ServerLifecycle.Deleting
+                                            ServerLifecycle.Deleting ||
+                                        server.lifecycle ===
+                                            ServerLifecycle.Migrating
                                     }
                                     onClick={() =>
                                         deletion.requestDelete(server)

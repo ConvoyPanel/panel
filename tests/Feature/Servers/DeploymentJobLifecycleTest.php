@@ -126,7 +126,6 @@ function stopTask(?string $exitStatus = null): ProxmoxActivityClient
     $activity->shouldReceive('getStatus')->andReturn(TaskData::fromRaw(taskStatusFixture([
         'type' => 'qmshutdown',
         'status' => $exitStatus === null ? 'running' : 'stopped',
-        'endtime' => $exitStatus === null ? null : 1700000001,
         'exitstatus' => $exitStatus,
     ])['data']));
 

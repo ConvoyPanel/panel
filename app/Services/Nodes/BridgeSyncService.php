@@ -57,7 +57,35 @@ class BridgeSyncService
             if ($bridge instanceof NodeBridgeData) {
                 $this->fill($interface, $bridge);
             }
+
+            // Only the networks Convoy made. Proxmox leaves a bridge defined in
+            // a file /etc/network/interfaces sources out of this list, and that
+            // one works.
+            if ($interface->isManagedNat()) {
+                $interface->update(['is_missing' => $bridge === null]);
+            }
         });
+    }
+
+    /**
+     * Note NAT networks the node has lost, which joining a cluster does to all
+     * of them. A node without any isn't asked, and one that can't be read keeps
+     * what was last seen.
+     */
+    public function checkNatNetworks(Node $node): void
+    {
+        if (! $node->networkInterfaces()->whereNotNull('sdn_zone')->exists()) {
+            return;
+        }
+
+        try {
+            $this->sync($node);
+        } catch (Throwable $e) {
+            Log::warning('Could not read the bridges on a node to check its NAT networks.', [
+                'node_id' => $node->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

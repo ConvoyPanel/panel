@@ -285,7 +285,8 @@ function fakeNodeBridges(array $bridges, array $overrides = []): void
  * The catch-all above answers every non-config call with a UPID, and anything
  * that then waits on that task -- a disk resize, for one -- reads it back here.
  * Without this the wait would be handed the UPID string where it expects a task
- * object and would sit out its whole polling window on every such test.
+ * object and would sit out its whole polling window on every such test. Proxmox's answer has no
+ * `endtime`: only the task list does.
  *
  * @param  array<string, mixed>  $extra
  * @return array<string, mixed>
@@ -298,7 +299,6 @@ function taskStatusFixture(array $extra = []): array
         'pid' => 1234,
         'pstart' => 1234,
         'starttime' => 1700000000,
-        'endtime' => 1700000001,
         'type' => 'resize',
         'id' => '100',
         'user' => 'root@pam',

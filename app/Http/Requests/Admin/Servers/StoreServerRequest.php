@@ -16,6 +16,7 @@ use App\Rules\HasSufficientMemory;
 use App\Rules\ImageFitsStorage;
 use App\Rules\ImageIsAvailable;
 use App\Rules\NetworkInterfaceBelongsToNode;
+use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Rules\NoBidiControls;
 use App\Rules\NodeAcceptsServers;
 use App\Rules\OwnerIsNotAGuest;
@@ -122,6 +123,7 @@ class StoreServerRequest extends BaseApiRequest
                 'integer',
                 'exists:network_interfaces,id',
                 new NetworkInterfaceBelongsToNode($this->input('node_id')),
+                new NetworkInterfaceExistsOnNode,
                 new HasSufficientAddresses($addressAvailabilityService),
             ],
             'limits.vlan_tag' => [

@@ -1,7 +1,9 @@
+import { serverQueries } from '@/features/servers/admin/api.ts'
 import ServerMigrationController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerMigrationController'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
+import { queryClient } from '@/lib/query-client.ts'
 
 export type MigrationPlan = App.Data.Server.Migration.MigrationPlanData
 export type MigrationCandidate =
@@ -19,6 +21,10 @@ const planRoute =
 const previewRoute =
     ServerMigrationController.show[
         '/api/admin/servers/{server}/migration/{destination}'
+    ]
+const dismissFailureRoute =
+    ServerMigrationController.dismissFailure[
+        '/api/admin/servers/{server}/migration/failure'
     ]
 const migrateRoute =
     ServerMigrationController.store['/api/admin/servers/{server}/migration']
@@ -126,3 +132,11 @@ export const migrateServer = async (
         },
     })
 }
+
+/** Takes a server out of the failed ones once an admin has seen why it didn't move. */
+export const useDismissMigrationFailure = () =>
+    useMutation({
+        mutationFn: (uuid: string) => apiFetch(dismissFailureRoute(uuid)),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })

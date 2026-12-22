@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\GuestCreationFailedException;
+use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Models\ImageVersion;
 use App\Models\Server;
@@ -58,7 +59,7 @@ class ImportVmJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

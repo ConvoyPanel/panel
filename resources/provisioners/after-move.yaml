@@ -1,0 +1,21 @@
+#cloud-config
+# Written by Convoy. This server got new IP addresses in a move, and cloud-init
+# treats changed network settings as a new machine: it would set the password
+# it was installed with again, make new SSH host keys and run first-boot
+# scripts a second time. By the time this runs the network is set up, so it
+# copies the record of what the previous instance had done, and only the
+# network changes.
+bootcmd:
+  - - sh
+    - -c
+    - |
+      cd /var/lib/cloud || exit 0
+      for records in $(ls -td instances/*/sem 2>/dev/null); do
+        [ "$(readlink -f "$records")" != "$(readlink -f instance/sem)" ] || continue
+        for record in "$records"/config_*; do
+          copy=instance/sem/${record##*/}
+          [ ! -e "$record" ] || [ -e "$copy" ] || cp "$record" "$copy"
+        done
+        break
+      done
+      exit 0

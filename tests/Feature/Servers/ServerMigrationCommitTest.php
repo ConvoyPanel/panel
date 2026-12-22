@@ -3,14 +3,16 @@
 use App\Actions\Server\MigrateServerAction;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
+use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationRefusedException;
+use App\Jobs\Node\SyncPortForwardsJob;
 use App\Jobs\Server\CommitServerMigrationJob;
 use App\Jobs\Server\MigrateVmJob;
-use App\Jobs\Server\SendPowerCommandJob;
+use App\Jobs\Server\StartMigratedGuestJob;
 use App\Jobs\Server\StopVmJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -18,13 +20,22 @@ use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Provisioners\ProvisioningService;
+use App\Services\Servers\PortForwardService;
 use App\Services\Servers\ServerNetworkService;
+use App\Support\Anchor\AnchorProtocol;
+use App\Support\Anchor\AnchorSnippetProtocol;
+use Illuminate\Http\Client\Request;
 use Illuminate\Queue\CallQueuedClosure;
+use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
@@ -82,6 +93,18 @@ function reallocatingDestination(Node $target): array
 
     $bridge = NetworkInterface::create(['node_id' => $target->id, 'name' => 'vmbr1']);
     $bridge->addressBlockGroups()->attach($pool->id);
+
+    // New addresses need a cloud-init snippet there, which Anchor writes.
+    $target->forceFill([
+        'agent_uuid' => (string) Str::uuid(),
+        'agent_secret' => str_repeat('k', 32),
+        'agent_public_url' => 'https://anchor.example.com',
+        'agent_enrolled_at' => now(),
+        'agent_last_seen_at' => now(),
+        'agent_protocol_min' => 1,
+        'agent_protocol_max' => 1,
+        'agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY, AnchorSnippetProtocol::CAPABILITY],
+    ])->save();
 
     return [$bridge, $free];
 }
@@ -146,7 +169,7 @@ it('stops and restarts a running guest whose addresses cannot follow', function 
         fn (StopVmJob $job) => $job->graceful,
         MigrateVmJob::class,
         CommitServerMigrationJob::class,
-        SendPowerCommandJob::class,
+        StartMigratedGuestJob::class,
         CallQueuedClosure::class,
     ]);
 });
@@ -159,7 +182,7 @@ it('commits the rebind only once the guest has landed', function () {
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
@@ -188,7 +211,7 @@ it('swaps the addresses over on a reallocating commit', function () {
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class));
+    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($free->fresh())
         ->server_id->toBe($this->server->id)
@@ -203,6 +226,44 @@ it('swaps the addresses over on a reallocating commit', function () {
     // address it no longer holds.
     expect($this->server->fresh()->primary_ipv4_address_id)->not->toBe($this->held->id);
 });
+
+it('keeps cloud-init from setting the guest up again when its addresses change', function (array $config, bool $isWritten) {
+    fakeProxmox([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/config' => Http::response(serverConfigFixture($config), 200),
+    ]);
+
+    [$bridge, $free] = reallocatingDestination($this->target);
+    $deployment = $this->action->execute($this->server, $this->target, true);
+    $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
+
+    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]))
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+
+    if (! $isWritten) {
+        expect(ProvisioningRun::count())->toBe(0);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/api/v1/snippets/'));
+
+        return;
+    }
+
+    // On the node the guest is on now, and removed with the provisioners' once
+    // the guest has had time to start.
+    $run = ProvisioningRun::sole();
+    expect($run->node_id)->toBe($this->target->id)
+        ->and($run->deadline_at)->not->toBeNull();
+
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), "/api/v1/snippets/{$run->snippet}")
+        && str_contains($request->body(), 'bootcmd:'));
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/nodes/pve2/')
+        && ($request->data()['cicustom'] ?? null) === 'vendor='.$run->volume());
+})->with([
+    'a Linux guest' => [['ostype' => 'l26'], true],
+    // cloudbase-init has no equivalent.
+    'a Windows guest' => [['ostype' => 'win11'], false],
+    'a guest with cloud-init data of its own' => [['cicustom' => 'user=local:snippets/mine.yaml'], false],
+]);
 
 it('frees the reservation when the rebind fails for good', function () {
     Bus::fake();
@@ -278,7 +339,7 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class));
+    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
 
     expect($this->server->fresh())
         ->flagged_at->toBeNull()
@@ -303,4 +364,182 @@ it('serves the plan and the preview over the admin API', function () {
         ->getJson("/api/admin/servers/{$this->server->uuid}/migration/{$this->target->id}")
         ->assertOk()
         ->assertJsonPath('data.preserved.data.0.ip', '192.0.2.10');
+});
+
+/** Run queued chains inline, so a failure reaches the chain's catch. */
+function runQueueInline(): void
+{
+    app()->register(QueueServiceProvider::class, true);
+    Queue::clearResolvedInstance('queue');
+    config()->set('queue.default', 'sync');
+}
+
+it('gives the addresses back and starts the guest again when Proxmox refuses the move', function () {
+    runQueueInline();
+    $stopped = false;
+    Http::fake([
+        '*/qemu/*/migrate' => fn (Request $request) => $request->method() === 'POST'
+            ? Http::response(['data' => null, 'message' => 'no such cluster node'], 500)
+            : Http::response(migratePreconditions(['running' => true]), 200),
+        '*/status/shutdown' => function () use (&$stopped) {
+            $stopped = true;
+
+            return Http::response(['data' => 'dummy-upid'], 200);
+        },
+        '*/status/current' => Http::response(['data' => [
+            'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
+        ]], 200),
+        '*' => Http::response(['data' => 'dummy-upid'], 200),
+    ]);
+    [, $free] = reallocatingDestination($this->target);
+
+    try {
+        $this->action->execute($this->server, $this->target, true);
+        $this->fail('The migration should not have finished.');
+    } catch (Throwable $exception) {
+        expect($exception->getMessage())->toContain('no such cluster node');
+    }
+
+    expect($stopped)->toBeTrue();
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/nodes/pve1/qemu/150/status/start'));
+
+    expect($free->fresh())
+        ->state->toBe(AddressState::Available)
+        ->migration_deployment_id->toBeNull();
+
+    expect($this->server->fresh())
+        ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)
+        ->isReady()->toBeTrue()
+        ->and($this->server->deployments()->sole()->steps()->where('name', 'migrate-vm')->sole()->error_message)
+        ->toContain('no such cluster node');
+});
+
+it('refuses to delete, start or unsuspend a server while it is being migrated', function () {
+    Http::fake();
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING, 'suspended_at' => now()]);
+    $this->actingAs(admin());
+
+    $this->deleteJson("/api/admin/servers/{$this->server->uuid}", ['no_purge' => true])
+        ->assertStatus(409)
+        ->assertJsonPath('message', 'This server is being migrated. Wait for the migration to finish before deleting it.');
+    $this->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertStatus(409);
+    $this->postJson("/api/admin/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertStatus(409);
+    $this->postJson("/api/admin/servers/{$this->server->uuid}/settings/unsuspend")->assertStatus(409);
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATING);
+    Http::assertNothingSent();
+});
+
+it('keeps a server usable after a failed migration, and lets an admin dismiss it', function () {
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+
+    // In the client area it is a server like any other, for its owner and for staff.
+    foreach ([$this->server->user, admin()] as $viewer) {
+        $this->actingAs($viewer)
+            ->getJson("/api/client/servers/{$this->server->uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.lifecycle', 'ready');
+    }
+
+    $this->actingAs($this->server->user)
+        ->getJson("/api/client/servers/{$this->server->uuid}/backups")
+        ->assertOk();
+
+    $this->actingAs(admin());
+    $this->getJson("/api/admin/servers/{$this->server->id}")->assertJsonPath('data.lifecycle', 'migration_failed');
+    $this->getJson('/api/admin/servers?filter[status]=failed')->assertJsonPath('items.0.id', $this->server->id);
+
+    $this->deleteJson("/api/admin/servers/{$this->server->uuid}/migration/failure")->assertNoContent();
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+
+    $this->deleteJson("/api/admin/servers/{$this->server->uuid}/migration/failure")->assertStatus(409);
+});
+
+it('releases addresses left reserved by a migration that is over, and only those', function () {
+    $address = fn (string $ip, ?int $deployment) => Address::factory()->for($this->block)->create([
+        'ip' => $ip,
+        'server_id' => null,
+        'state' => AddressState::Reserved,
+        'state_reason' => AddressStateReason::Migration,
+        'migration_deployment_id' => $deployment,
+    ]);
+    $deployment = fn (DeploymentStatus $status) => $this->server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => $status,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+        'started_at' => now(),
+    ]);
+
+    $running = $deployment(DeploymentStatus::RUNNING);
+    $held = $address('192.0.2.30', $running->id);
+    $leaked = $address('192.0.2.31', $deployment(DeploymentStatus::FAILED)->id);
+    // From before the link, or after its server was deleted. Kept while a
+    // migration that might own it is running.
+    $unlinked = $address('192.0.2.32', null);
+
+    $this->artisan('maintenance:prune-deployments')->assertSuccessful();
+
+    expect($held->fresh()->state)->toBe(AddressState::Reserved)
+        ->and($leaked->fresh()->state)->toBe(AddressState::Available)
+        ->and($unlinked->fresh()->state)->toBe(AddressState::Reserved);
+
+    $running->update(['status' => DeploymentStatus::COMPLETED]);
+    $this->artisan('maintenance:prune-deployments')->assertSuccessful();
+
+    expect($unlinked->fresh()->state)->toBe(AddressState::Available);
+});
+
+it('gives up on a migration whose jobs are gone', function (DeploymentStatus $status) {
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+    $deployment = $this->server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => $status,
+        'should_start_on_completion' => false,
+        'requested_at' => now()->subDays(2),
+        'started_at' => $status === DeploymentStatus::PENDING ? null : now()->subDays(2),
+    ]);
+
+    $this->artisan('maintenance:prune-deployments')->assertSuccessful();
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED)
+        ->and($deployment->fresh()->status)->toBe(DeploymentStatus::FAILED);
+})->with([DeploymentStatus::PENDING, DeploymentStatus::RUNNING]);
+
+it('gives a moved server a free public port when its own is out of range or taken', function () {
+    Queue::fake();
+    $bridge = NetworkInterface::create([
+        'node_id' => $this->target->id,
+        'name' => 'vmbr0',
+        'port_forward_start' => 30000,
+        'port_forward_end' => 30003,
+    ]);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+
+    $neighbor = Server::factory()->create(['node_id' => $this->target->id, 'network_interface_id' => $bridge->id]);
+    $neighbor->portForwards()->create(['protocol' => 'tcp', 'public_port' => 30001, 'private_port' => 22]);
+
+    $forward = fn (int $public, int $private) => $this->server->portForwards()
+        ->create(['protocol' => 'tcp', 'public_port' => $public, 'private_port' => $private]);
+    $outOfRange = $forward(20000, 22);
+    $taken = $forward(30001, 80);
+    $fits = $forward(30002, 443);
+    $noRoom = $forward(40000, 25);
+
+    fakeMigrationPreflight();
+    $deployment = $this->action->execute($this->server, $this->target, false);
+    $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
+
+    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+
+    expect($outOfRange->fresh()->public_port)->toBe(30000)
+        ->and($taken->fresh()->public_port)->toBe(30003)
+        ->and($fits->fresh()->public_port)->toBe(30002)
+        // Four ports, and the neighbor has one.
+        ->and($noRoom->fresh())->toBeNull();
+
+    foreach ([$this->source, $this->target] as $node) {
+        Queue::assertPushed(SyncPortForwardsJob::class, fn (SyncPortForwardsJob $job) => (fn () => $this->nodeId)->call($job) === $node->id);
+    }
 });

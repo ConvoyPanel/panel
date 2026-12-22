@@ -15,6 +15,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Models\User;
+use App\Support\HostnameResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -24,6 +25,10 @@ beforeEach(function () {
         'is_root_admin' => true,
     ]);
     $this->node = Node::factory()->create();
+
+    // No DNS in tests.
+    $this->mock(HostnameResolver::class)->shouldReceive('resolves')
+        ->andReturnUsing(fn (string $host) => ! str_contains($host, 'nowhere'));
 });
 
 function nodePayload(array $overrides = []): array
@@ -227,6 +232,23 @@ it('can update a node', function () {
 
     $response->assertOk();
 });
+
+it('refuses an address the panel cannot resolve', function (string $fqdn, string $message) {
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['fqdn' => $fqdn]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['fqdn' => $message]);
+
+    // Saved before the check, or since then gone from DNS: other settings still save.
+    $this->node->update(['fqdn' => $fqdn]);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['fqdn' => $fqdn]))
+        ->assertOk();
+})->with([
+    'a MagicDNS name' => ['pve-nowhere.tail1234.ts.net', 'which starts with 100.'],
+    'any other name' => ['nowhere.example.com', 'or a name in public DNS.'],
+]);
 
 it('stores tags lowercased, de-duplicated and sorted', function () {
     $this->actingAs($this->user)

@@ -53,7 +53,8 @@ return [
     'filled' => 'The :attribute field must have a value.',
     'fqdn' => [
         'https_and_ip' => 'The :attribute must not be an IP address when HTTPS is enabled.',
-        'unresolvable' => 'The :attribute could not be resolved to a valid IP address.',
+        'unresolvable' => "The panel can't resolve this name. Enter the node's IP address, or a name in public DNS.",
+        'tailscale' => "The panel can't resolve this Tailscale name. Enter the node's Tailscale IP address, which starts with 100.",
     ],
     'gt' => [
         'array' => 'The :attribute must have more than :value items.',

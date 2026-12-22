@@ -20,9 +20,11 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
+use App\Models\DeploymentStep;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\ServerMigrationTransfer;
 use App\Models\Storage;
 use App\Models\User;
@@ -32,6 +34,7 @@ use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
+use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
@@ -136,6 +139,7 @@ function anchorColumns(string $name): array
             AnchorProtocol::PVE_PROXY_CAPABILITY,
             AnchorMigrationProtocol::EXPORT_CAPABILITY,
             AnchorMigrationProtocol::INSTALL_CAPABILITY,
+            AnchorSnippetProtocol::CAPABILITY,
         ],
     ];
 }
@@ -191,6 +195,7 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
                 : Http::response(['data' => 900], 200);
         },
         'https://anchor-pve2.example.com/api/v1/pve/*/qemu/*/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
+        '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
         // The guest's power state, which the stop and start steps poll.
         '*/status/current*' => Http::response(['data' => [
             'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
@@ -1297,4 +1302,102 @@ it('keeps network changes going for a server flagged only for a copy left behind
     $this->server->raiseFlag(ServerFlagReason::MISSING_BRIDGE, ['node' => 'pve1', 'bridge' => 'vmbr0']);
 
     expect($this->server->fresh()->placementInDoubt())->toBeTrue();
+});
+
+it('exports again when Anchor restarted and lost the export', function () {
+    $polls = 0;
+    fakeAnchorMigration(['*/api/v1/templates/jobs/*' => function () use (&$polls) {
+        return ++$polls === 1
+            ? Http::response(['error' => 'no such template job'], 404)
+            : Http::response(finishedExport(), 200);
+    }]);
+
+    [$step, $transfer] = exportStep($this);
+    $job = new ExportGuestJob($step, $transfer->id);
+
+    $job->handle(app(AnchorMigrationClient::class));
+    expect($step->fresh()->task_upid)->toBeNull();
+
+    $job->handle(app(AnchorMigrationClient::class));
+
+    expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($transfer->fresh()->export_attempts)->toBe(2);
+});
+
+/** @return array{DeploymentStep, ServerMigrationTransfer} an export step that hasn't run yet */
+function exportStep(object $test): array
+{
+    $deployment = $test->server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+
+    $transfer = ServerMigrationTransfer::create([
+        'deployment_id' => $deployment->id,
+        'server_id' => $test->server->id,
+        'source_node_id' => $test->source->id,
+        'destination_node_id' => $test->target->id,
+        'source_vmid' => 150,
+        'destination_vmid' => 900,
+        'destination_storage' => 'local-lvm',
+        'was_running' => true,
+    ]);
+
+    return [$deployment->addSteps([[
+        'name' => 'export-guest',
+        'status' => DeploymentStatus::PENDING,
+        'progress_mode' => ProgressMode::DETERMINATE,
+    ]])[0], $transfer];
+}
+
+it('says the migration failed when Proxmox could not start the guest on its new node', function () {
+    fakeAnchorMigration([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/tasks/*/status' => Http::response(
+            taskStatusFixture(['exitstatus' => 'no physical interface on bridge vmbr0']),
+            200,
+        ),
+    ]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toContain('no physical interface on bridge');
+    }
+
+    $deployment = $this->server->deployments()->sole();
+
+    expect($deployment->status)->toBe(DeploymentStatus::FAILED)
+        ->and($deployment->steps()->where('name', 'start-vm')->sole()->error_message)
+        ->toBe('The guest was moved to pve2, but Proxmox could not start it there: no physical interface on bridge vmbr0')
+        // It did move, so the record follows it.
+        ->and($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED);
+});
+
+it('moves the disk rows to the storage the copy was restored onto', function () {
+    fakeAnchorMigration(['*/storage' => Http::response(['data' => []], 200)]);
+
+    $second = Storage::factory()->create(['name' => 'nvme', 'cluster_id' => $this->sourceCluster->id]);
+    ServerDisk::factory()->create(['server_id' => $this->server->id, 'storage_id' => $this->sourceStorage->id]);
+    ServerDisk::factory()->secondary()->create(['server_id' => $this->server->id, 'storage_id' => $second->id]);
+
+    $this->action->execute($this->server, $this->target, false);
+
+    expect($this->server->disks()->pluck('storage_id')->unique()->all())->toBe([$this->destinationStorage->id]);
+});
+
+it('refuses a destination whose storage is over its limit for the disks', function () {
+    fakeAnchorMigration(['*/storage' => Http::response(['data' => []], 200)]);
+
+    ServerDisk::factory()->create(['server_id' => $this->server->id, 'storage_id' => $this->sourceStorage->id, 'size' => 30 * 1024 ** 3]);
+    $this->destinationStorage->update(['size' => 25 * 1024 ** 3, 'overallocate' => 0]);
+
+    expect(fn () => $this->action->execute($this->server, $this->target, false))
+        ->toThrow(MigrationRefusedException::class, 'has handed out all the disk its overallocation allows');
+
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/templates/exports'));
 });

@@ -4,13 +4,16 @@ namespace App\Services\Servers;
 
 use App\Data\Server\PortForward\PortForwardData;
 use App\Data\Server\PortForward\PortForwardSettingsData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\PortForwardProtocol;
 use App\Enums\Network\PortForwardUnavailableReason;
+use App\Facades\Audit;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Models\Address;
 use App\Models\Node;
 use App\Models\PortForward;
 use App\Models\Server;
+use App\Models\SystemActor;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Str;
@@ -158,6 +161,65 @@ class PortForwardService
         $forward->delete();
 
         dispatch(new SyncPortForwardsJob($nodeId))->afterCommit();
+    }
+
+    /**
+     * Fit a server's forwards to the node it has moved to. Ports belong to a
+     * node, so one the new bridge doesn't hand out, or that another server
+     * there has, is replaced with a free one. A forward goes only when the
+     * range has none left.
+     *
+     * On a bridge without port forwarding they are kept, unused, for when the
+     * server is moved to one that has it.
+     */
+    public function relocate(Server $server, Node $previous): void
+    {
+        if (! $server->portForwards()->exists()) {
+            return;
+        }
+
+        if ($server->networkInterface?->forwardsPorts()) {
+            $this->connection->transaction(function () use ($server) {
+                $this->lockNode($server);
+
+                $server->portForwards()->orderBy('public_port')->get()
+                    ->each(fn (PortForward $forward) => $this->fitToNode($server, $forward));
+            });
+        }
+
+        foreach (array_unique([$previous->id, $server->node_id]) as $nodeId) {
+            dispatch(new SyncPortForwardsJob($nodeId))->afterCommit();
+        }
+    }
+
+    private function fitToNode(Server $server, PortForward $forward): void
+    {
+        $previous = $forward->public_port;
+
+        try {
+            $this->assertPortFree($server, $forward->protocol, $previous, ignore: $forward);
+
+            return;
+        } catch (ValidationException) {
+        }
+
+        try {
+            $forward->update(['public_port' => $this->firstFreePort($server, $forward->protocol)]);
+        } catch (ValidationException) {
+            $forward->delete();
+        }
+
+        Audit::record(
+            $forward->exists ? AuditEvent::SERVER_PORT_FORWARD_UPDATED : AuditEvent::SERVER_PORT_FORWARD_DELETED,
+            $server,
+            [
+                'protocol' => $forward->protocol->value,
+                'public_port' => $forward->public_port,
+                'private_port' => $forward->private_port,
+                'previous_public_port' => $previous,
+            ],
+            SystemActor::instance(),
+        );
     }
 
     private function privateAddress(Server $server): ?Address

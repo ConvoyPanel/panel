@@ -34,7 +34,7 @@ class StorageController extends Controller
     {
         return $this->mapWithLiveData(
             $node,
-            $node->storages()->withUsageSums()->orderBy('id', 'desc')->get(),
+            $node->storages()->withUsageSums($node)->orderBy('id', 'desc')->get(),
         );
     }
 
@@ -95,6 +95,12 @@ class StorageController extends Controller
                 'node_id' => $node->id,
             ]);
 
+            // A local storage another node registered first: the definition is
+            // shared, but this node's disk and the limits given for it aren't.
+            if (! $storage->wasRecentlyCreated && ($storage->isLocal() || $reported?->isSharable === false)) {
+                $storage->setSettingsOn($node, $request->safe()->only(StorageToNode::SETTINGS));
+            }
+
             return $storage;
         });
 
@@ -105,7 +111,7 @@ class StorageController extends Controller
         );
 
         return StorageEloquentData::fromModel(
-            $node->storages()->withUsageSums()->find($storage->id) ?? $storage,
+            $node->storages()->withUsageSums($node)->find($storage->id) ?? $storage,
             $this->liveStorage->get($node, $storage->name),
             $node,
         );
@@ -117,7 +123,19 @@ class StorageController extends Controller
     public function update(StorageRequest $request, Node $node, Storage $storage)
     {
         $this->connection->transaction(function () use ($request, $node, $storage) {
-            $storage->update($request->validated());
+            // The page is one node's. On a local storage that other nodes have
+            // too, its limits are for this node's disk.
+            $isPerNode = $storage->isLocal() && ($storage->nodes()->count() > 1 || $storage->nodes()->wherePivot('has_own_settings', true)->exists());
+
+            $storage->update($isPerNode
+                ? $request->safe()->except(StorageToNode::SETTINGS)
+                : $request->validated());
+
+            $changed = $storage->getChangedAttributeNames();
+
+            if ($isPerNode) {
+                $changed = [...$changed, ...$storage->setSettingsOn($node, $request->safe()->only(StorageToNode::SETTINGS))];
+            }
 
             // Nothing here assigns a backup order any more. It used to be
             // granted when the operator first ticked "stores backups", but that
@@ -128,13 +146,14 @@ class StorageController extends Controller
             Audit::record(
                 AuditEvent::ADMIN_NODE_STORAGE_UPDATED,
                 subject: $node,
-                properties: ['name' => $storage->name, 'changed' => $storage->getChangedAttributeNames()],
+                properties: ['name' => $storage->name, 'changed' => $changed],
             );
         });
 
         return StorageEloquentData::fromModel(
-            $storage,
+            $node->storages()->withUsageSums($node)->find($storage->id) ?? $storage,
             $this->liveStorage->get($node, $storage->name),
+            $node,
         );
     }
 
@@ -163,7 +182,7 @@ class StorageController extends Controller
 
         return $this->mapWithLiveData(
             $node,
-            $node->storages()->withUsageSums()->orderBy('id', 'desc')->get(),
+            $node->storages()->withUsageSums($node)->orderBy('id', 'desc')->get(),
         );
     }
 

@@ -290,6 +290,7 @@ Route::prefix('/servers')->group(function () {
                 Route::get('/{destination}', [Admin\ServerMigrationController::class, 'show'])
                     ->whereNumber('destination');
                 Route::post('/', [Admin\ServerMigrationController::class, 'store']);
+                Route::delete('/failure', [Admin\ServerMigrationController::class, 'dismissFailure']);
             });
 
             Route::prefix('/settings')->group(function () {

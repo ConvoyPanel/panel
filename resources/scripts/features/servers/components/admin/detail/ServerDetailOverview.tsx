@@ -14,6 +14,7 @@ import UsageCard from '@/features/servers/components/client/Overview/UsageCard.t
 import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
+import { isUsable } from '@/features/servers/lifecycle.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
@@ -142,7 +143,7 @@ const specifications = (server: Server): Specification[] => [
 const ServerDetailOverview = ({ serverId }: Props) => {
     const { data: server } = useServer(serverId)
     const isReady =
-        server?.lifecycle === ServerLifecycle.Ready && !server.suspendedAt
+        !!server && isUsable(server.lifecycle) && !server.suspendedAt
 
     const state = useQuery({
         ...serverStateQueries.detail(server?.uuid ?? ''),

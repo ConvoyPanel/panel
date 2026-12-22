@@ -32,12 +32,24 @@ enum ServerLifecycle: string
      */
     public static function failed(): array
     {
-        return [self::INSTALL_FAILED, self::DELETION_FAILED];
+        return [self::INSTALL_FAILED, self::DELETION_FAILED, self::MIGRATION_FAILED];
+    }
+
+    /**
+     * The stages a server can be used in. A migration that failed is one: the
+     * guest is still there, on one node or the other, and only an admin has
+     * anything to do about it.
+     *
+     * @return list<self>
+     */
+    public static function usable(): array
+    {
+        return [self::READY, self::MIGRATION_FAILED];
     }
 
     public function isReady(): bool
     {
-        return $this === self::READY;
+        return in_array($this, self::usable(), true);
     }
 
     public function isInstalling(): bool

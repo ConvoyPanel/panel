@@ -49,10 +49,13 @@ it('searches a node\'s addresses by their block\'s MAC in any form', function ()
 it('searches a node\'s addresses by ID', function () {
     [$node, $first] = nodeWithAddresses();
 
-    $this->actingAs(admin())
+    // Its digits can also be part of the other address's MAC.
+    $ids = $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[*]={$first->id}")
         ->assertOk()
-        ->assertJsonPath('items.0.id', $first->id);
+        ->json('items.*.id');
+
+    expect($ids)->toContain($first->id);
 });
 
 it('finds nothing, rather than failing, for text that is none of those', function () {

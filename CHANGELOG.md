@@ -7,6 +7,47 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Security
+
+- **A session opened with an `Authorization: Bearer` header wasn't recorded.** It never appeared under Sessions and
+  survived every sign-out. Every session is recorded now, and revoking one also ends the "remember me" sign-ins that
+  could open it again. Revoking a single session does that for all of the account's devices: they stay signed in until
+  their session ends, then ask for the password.
+- **An authenticator code worked for 15 minutes before and after its time.** It's now accepted for 30 seconds either
+  side, and only once.
+- **Signing in with OAuth or OIDC skipped the account's second factor.** An account that has an authenticator or a
+  passkey is now asked for it after the provider signs it in.
+- **Webhooks and ISO links could reach the panel's own networks.** Convoy refuses a URL that leads to a loopback,
+  private, link-local, Tailscale or cloud metadata address. A webhook is checked again at every delivery and connects
+  to the address that was checked, and its redirects aren't followed. **If your billing system or ISO mirror is on a
+  private network, list it in `OUTBOUND_ALLOWED_HOSTS` before you upgrade**, or webhooks to it stop. See
+  [docs/configuration.md](docs/configuration.md#private-destinations-for-webhooks-and-iso-links).
+- **An application token kept working after its creator was suspended or demoted.** It's now refused with
+  `token_creator_blocked` until that admin can manage tokens again. Tokens whose creator already lost that access stop
+  working when you upgrade, and the API tokens page marks them Blocked. Tokens created with the CLI aren't affected.
+- **API tokens could be created, changed and revoked without confirming your identity.** The panel now asks first, as
+  it does for an account's own API keys.
+- **An empty `abilities` list gave a token full access.** It's refused now, for application tokens and API keys. Leave
+  `abilities` out for full access.
+- **`0.0.0.0/0` and `::/0` counted as an IP allowlist.** They took the rate limit off a token without restricting it.
+  They're refused now, and a saved token that has one is rate limited.
+- **API keys survived a password reset.** A reset by email, by an admin or through a new invite now deletes the
+  account's API keys and signs it out everywhere. Changing your own password still keeps them.
+- **The bundled relay's token worked from the internet.** `CONVOY_RELAY_TOKEN` is now accepted only inside the panel's
+  Docker network.
+- **The mail test could send the saved SMTP password to another host.** Changing the host now needs the password
+  again, for a test and for a save.
+- **Deleting an ISO could delete another file.** An ISO added over the API could name any hosted file, such as an
+  image's disk, and deleting the ISO deleted it. The path now has to come from an ISO upload, and the file stays while
+  another ISO uses it.
+- **Customers could see the node behind their server.** The client API returned the node's address, capacity and agent
+  details. It leaves `node` out now, except for staff.
+- **A staff member's name appeared in customers' activity once they lost their role.** It stays "Staff" now, also
+  after the account is deleted. Actions of people who had already lost their role before the upgrade still show their
+  name.
+- Confirming your identity and changing your password allow 10 tries a minute, and sharing a server 5 a minute and 30
+  an hour. Only a full administrator can delete a role. An SSH key has to be a single line.
+
 ### Added
 
 - **Groundwork for translating the panel.** The panel can now be served in more than one language, though English is
@@ -25,11 +66,88 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   using the block is on a network the new pool isn't attached to, and for the block of a NAT network's pool. The admin
   API takes it as `POST /api/admin/address-block-groups/{group}/address-blocks/{block}/move` with
   `address_block_group_id`. ([#295](https://github.com/ConvoyPanel/panel/issues/295))
+- **How to install Anchor on a node.** Add node and a node's Settings page now show the commands that install or
+  update Anchor above the enrollment command, with a link to the docs. `docs/deployment.md` has a new section, Install
+  Anchor on a node.
+- **The panel names the account a password goes to.** The password fields on a new server, on Rebuild and on the
+  Security page said "root password", but cloud-init gives it to the image's login user, such as `ubuntu` or `debian`.
+  They now name that account. `GET /servers/{server}/settings/auth` returns it as `username`, or null when the image
+  leaves it to its distribution.
+- **A running migration shows its steps.** The admin's server page lists the steps with their progress and time while
+  a server is migrating, and moves on when it's done. The owner sees a progress screen instead of a server that looks
+  fine while every action on it is refused.
+- A locked backup can be unlocked from its menu, and an unlocked one locked. It takes the permission to delete
+  backups.
 
 ### Changed
 
 - **Emails match the panel's new design.** They now use the sign-in page's layout, colours and button, in light and
   dark. The email sent after a password change also links to the password reset page, when the account can use it.
+- **Restoring a backup brings back only its data.** Proxmox also restores the backup's CPU, memory, network and
+  firewall, which left the server different from what the panel shows, and could give it an address another server has
+  now. The panel now applies the server's current plan, network and firewall rules again after the restore. Disks
+  added after the backup are kept, disks deleted since come back and are listed again, and a disk that was resized
+  since is grown back to its current size. A newer disk moves to the next free slot when the backup has a different
+  disk in its slot.
+- **A restore that won't work is refused before it touches the server**: when the disks wouldn't fit on the node's
+  storage, when the backup needs a storage the node doesn't have, and when the backup's file was left on the node the
+  server moved from. That last one was a server error.
+- **The backup storage limit is enforced.** It was shown and never checked. A backup is refused once the server's
+  backups use up the limit. A backup's size isn't known in advance, so the last one can go over it.
+- **An open console closes when the access behind it ends**: on sign-out, when a session is revoked, when an account
+  is suspended or deleted or its password is reset, when a server is suspended or changes owner, and when someone the
+  server is shared with loses it. It used to stay open for up to 12 hours. Needs the next Anchor release on the node.
+- **A port forward the node can't use says so.** Anchor now refuses ports the node itself needs, and the forward is
+  shown as not working instead of looking fine. Forwards also answer only on the bridge's public address when it is an
+  IP address the node has. Needs the next Anchor release.
+- **A server that's suspended stays off.** The panel stops a suspended server again whenever a check of its node finds
+  it running, so a backup, an install or a start in Proxmox no longer brings it back. A server that finishes
+  installing while it's suspended starts when the suspension is lifted. The API refuses to start or restart a
+  suspended server with `server_suspended`.
+- **Unsuspending no longer starts a server that was off.** The panel remembers whether the server was running when it
+  was suspended, and starts it again only then.
+- **Changing a server's SSH keys returns `200` with `isRemovedFromGuest` instead of `204`.** It's true when a removed
+  key is gone from the running server, false when it still works there, and null when no key was removed.
+- **A rebuild keeps the server's SSH keys and nameservers.** Both were dropped. Leaving `ssh_keys` out of the API call
+  keeps the server's keys, and an empty list clears them.
+- **Port forwards no longer show customers a private or Tailscale address.** When the panel reaches the node at one,
+  customers see only the port until an admin fills in the network's public address.
+- **Sessions last two weeks without activity instead of a year.** Set `SESSION_LIFETIME`, in minutes, for another
+  limit. Installs made before this already have `SESSION_LIFETIME=525600`, a year, in `.env` and keep it. Change it to
+  `20160` for the new default.
+- **Checking an ISO link is a `POST` and needs `isos.manage`.** `/isos/query-remote-file` was a `GET` that any admin
+  with `isos.read` could use to make a node fetch a URL.
+- **The build settings endpoint takes only what changes.** `PATCH /api/admin/servers/{server}/settings/build` no
+  longer requires the vCPU, memory, disk, backup and bandwidth limits. What a request leaves out keeps its value.
+- **An unreachable node has its own error code.** A request about a server whose node doesn't answer gets a 503 with
+  the code `node_unreachable` instead of a 500. Servers in the API have `isNodeUnreachable`, from the last node check.
+- **A server can't be deleted, started, stopped or unsuspended while it's being migrated.** Deleting one left its
+  migration running and its reserved addresses taken. The API answers these with a 409.
+- **A migration that needs new addresses needs Anchor on the destination node to write cloud-init snippets, and a
+  storage there with the Snippets content type.** Without them the server's password and SSH host keys would be reset,
+  so the destination is refused and says why. Windows servers don't need either.
+- **The client API reports a server as `ready` after a failed migration.** The admin API still reports
+  `migration_failed`, until an admin dismisses it with `DELETE /api/admin/servers/{server}/migration/failure` or the
+  new Dismiss button.
+- **In a cluster, a local storage has its limits per node.** Its reserve, overallocation and automatic placement are
+  saved for the node they're edited on. A shared storage still has one set.
+- **The installer checks its answers.** It refuses a URL, a port, a path or a broken address as the hostname, and an
+  address that isn't an email, before it installs anything, and asks again when there's a terminal. When the first
+  administrator can't be created, it shows the reason.
+- **The installer says when the panel has no certificate yet.** For a domain, it waits up to a minute for one. If none
+  comes, it says that the URL doesn't open yet, what the domain resolves to and what to fix, instead of reporting a
+  finished install.
+- **`convoy upgrade` says what it waits for before a new major.** It lists the queued jobs by name each minute, and
+  when it gives up it adds the command that deletes them.
+- **Documentation.** The deployment guide now covers restoring a backup, on the same machine and on a new one, putting
+  your own proxy in front, moving to an external database, and a firewall for port 2115 and for what guests can reach
+  on their node. The configuration reference says that SMTP is set in Settings → Mail and that `MAIL_*` is read only
+  once.
+- When a backup is restored but the settings can't be applied, the restore is shown as not finished. The panel retries
+  for about 15 minutes. After that the server is flagged under **Needs attention** and can't be started until an
+  administrator chooses **Apply settings again**.
+- Clearing a server's nameservers sets its IP pool's or node's again, instead of leaving it with the node's own
+  resolvers. A server takes at most three.
 
 ### Fixed
 
@@ -49,6 +167,128 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   hardware profile can set `ciuser`. Images imported before this keep the old profile: delete them and import them
   again from the image catalogue, then rebuild any server whose root login fails. Deleting an image also deletes the
   provisioners on it, so note them first and add them again. ([#297](https://github.com/ConvoyPanel/panel/issues/297))
+- **A new server could come up without its IP address.** The panel sent several changes to the VM at once and never
+  read whether Proxmox took them, so one could be lost without an error. It now waits for each change, and a build
+  fails with Proxmox's reason when one is refused.
+- **Build & limits said it was saved when Proxmox refused the change.** Nothing is saved now, and the message says
+  why. Limits only the panel reads, such as bandwidth and backups, still save while the node is offline.
+- **A failed image download sat at 100% for three hours.** The build now fails right away with the reason Proxmox
+  gives.
+- **A slow create could leave a second VM on the node.** When Proxmox took longer than the request to create a VM, the
+  panel built it again under another VMID. It now recognizes its own VM and waits for it.
+- **SSH keys and nameservers always read as empty, so saving one replaced the rest.** Both cards now show what the
+  server has.
+- **An SSH key removed in the panel kept working on the server.** The panel now takes it out of the running server
+  through the guest agent. When it can't, it says the key still works and where to remove it.
+- **Bandwidth missed a minute in every sync.** A minute Proxmox recorded just after a sync was never counted. Traffic
+  of an earlier VM with the same VMID isn't counted either.
+- **Creating a server didn't count the memory its node had already given out.** It does now. On a node that's over its
+  limit, Build & limits saves again as long as the server's memory doesn't go up.
+- **Adding a disk to a server with no VM failed but still added the disk.** The disk is saved and created with the
+  server's next build. When Proxmox refuses a disk, the panel no longer keeps a record of it.
+- **Changing one disk while another was moving could lose the change.** The panel now asks you to wait until the move
+  finishes.
+- **Start, stop and restart said nothing when Proxmox refused them.** They now show why, such as a backup holding the
+  server.
+- **A suspended account was told its password was wrong.** With the right password, the sign-in page now says the
+  account is suspended.
+- **RSA keys of 3072 bits and up were refused.** That includes the RSA key `ssh-keygen` makes by default.
+- **Changing your password could end in a server error.** The page showed `Route [login] not defined` and signed you
+  out.
+- **Values of the wrong type returned a server error.** Creating or changing servers, presets, webhooks, ISOs, API
+  keys, boot order, firewall rules and rebuilds now answer 422 and name the field. A firewall rule that Proxmox
+  refuses shows Proxmox's reason on the field.
+- **`per_page=-1` returned the whole table.** A page has at least one item.
+- **A server page opened by its short ID stayed on the install, restore or failed screen until it was reloaded.** The
+  screen polled the server under its full ID while the page read it under the short one. Both now share one copy.
+- **An open server page didn't notice a suspension or a deletion.** It now moves to the suspended screen, or says that
+  the server wasn't found, within 10 seconds.
+- **The firewall page showed "Accepted" when it couldn't read the rules.** It now says that the rules couldn't be
+  loaded and offers to try again.
+- **A server whose node can't be reached had blank pages.** They now say that the node can't be reached and what
+  doesn't work until it's back, above what Convoy knows by itself.
+- **Pages a shared account can't use said "check your connection".** Opened by a link, they now say that the account
+  has no access, and headings with no pages under them are gone from the sidebar.
+- **Two tabs open on a server's settings undid each other's changes.** Each save sent every field. General, hardware
+  and limits now send only what was edited.
+- **A pasted SSH key was lost when leaving the Security page before saving.** The page now asks first.
+- **The `known_hosts` lines of a server behind port forwarding named its private address.** They now name the public
+  address and port forwarded to port 22.
+- **Prerelease panels were told that the last stable release was the newest.** 6.0.0-alpha.7 compared itself with
+  5.0.2 and said it was up to date. A prerelease panel now checks prereleases too, a stable one still doesn't, and the
+  highest version counts instead of the one published last.
+- **The new server forms ignored parts of a preset.** The stepped form warns when the chosen node lacks the preset's
+  tags, and the quick form no longer asks for an image and password when the preset leaves the OS to the owner. The
+  storage list shows a storage's name when it has no display name.
+- **Smaller fixes.** The port forwards table fits a phone. A node without any storage in Convoy, as after it leaves a
+  cluster, says to add its storages instead of asking for a content type. A node that can't be deleted because of a
+  running migration says so.
+- **A migration kept retrying for hours when a node was out of reach.** The server was off the whole time and nothing
+  said so. The panel now waits between attempts, stops at once when the node refuses, and gives up after 10 minutes
+  without an answer. It records the reason, starts the server again on its old node, and lists it in Needs attention.
+- **A failed migration locked the customer out of a server that worked.** The server stays usable and keeps its
+  console, power and backups.
+- **A migration that changed a server's addresses reset its password and SSH host keys.** cloud-init took the new
+  addresses for a new machine. The server now keeps both. Windows servers aren't covered.
+- **A migration said it completed when the server couldn't start.** It now fails with Proxmox's reason. A server on a
+  VLAN is refused a node whose bridge doesn't carry that VLAN.
+- **Port forwards kept their old public ports after a migration.** A port outside the new node's range, or one another
+  server there uses, is now replaced with a free one.
+- **Migrations ignored the destination storage's overallocation limit, and left the server's disks listed on the old
+  storage.** The limit is checked before the migration starts, and the disks follow the server.
+- **Addresses reserved by a migration that ended could stay taken.** They're released every hour, and a migration
+  whose jobs are gone is ended.
+- **Joining a cluster dropped a node's storage limits and could make its empty storage read as full.** A node keeps
+  the limits its local storages had, and only its own servers count against them.
+- **A node that left a cluster had to have all its storages added again.** Its local storages now go with it, with
+  their limits and its servers' disks.
+- **A node taken out of a cluster and put in a new one could show up in the old cluster.** It keeps the old cluster's
+  certificate authority, which is all the panel compared. The panel now compares members too, and Confirm members
+  separates two clusters that ended up as one. Migrations inside a cluster are blocked until its members are
+  confirmed.
+- **`sudo convoy` was "command not found" on AlmaLinux and Rocky Linux.** Neither sudo nor root's login shell looks in
+  `/usr/local/bin` there. The installer now links `/usr/bin/convoy` to the command, and `convoy upgrade` adds the link
+  to an existing install. Until then, run `sudo /usr/local/bin/convoy upgrade`.
+- **`convoy upgrade --help` upgraded the panel.** `up`, `down`, `upgrade`, `backup` and `horizon` ignored their
+  arguments. They now print help for `--help` and refuse anything else without doing anything. `convoy down -v` says
+  how to delete the volumes.
+- **`convoy up` reported success while another program held port 80 or 443.** After a reboot in which apache2 or nginx
+  started first, the panel's container ran without ports and nothing could reach it. `convoy up` now fails and names
+  the port and the program, and creates the container again once the port is free. `convoy upgrade` checks this before
+  it stops anything.
+- **An edited `compose.yml` kept the bundled relay on an old Anchor.** Every install with its own database has an
+  edited file, and the relay's version is part of it. `convoy upgrade` now moves that version with each release and
+  leaves the rest of the file alone. A relay image you chose yourself is kept.
+- **Installing again after deleting `/opt/convoy` hung for five minutes and failed.** The old database volume was
+  still there with a password nobody had. The installer now stops at once and prints how to erase or keep the old
+  install.
+- **The installer failed on a new server that was still upgrading its packages,** and said to install Docker by hand.
+  It now waits up to 10 minutes for the other package manager.
+- **The installer let Podman pass for Docker** and then failed halfway. It now refuses it before writing anything.
+  When Docker has no Compose plugin, it names the package the system has: `docker-compose-v2` on Ubuntu,
+  `docker-compose` on Debian 13.
+- **A password with a `$` in `.env` lost part of its value.** Docker Compose reads `$name` as a variable. `convoy up`
+  and `convoy upgrade` now name the setting and say to put it in single quotes.
+- **The panel answered other names with a blank page over HTTP** when automatic HTTPS was off. It now redirects to
+  HTTPS.
+- **An install on an IPv6 address got an invalid panel URL** and a new certificate at every start. The address is now
+  in brackets in `APP_URL`, and the certificate is kept.
+- **The advice for a node Convoy can't reach pointed at the wrong setting.** For a node on a VPN such as Tailscale,
+  `anchor enroll` now says to set the node's FQDN to its VPN address. The dialog for the agent address says that it's
+  for a proxy with a public certificate.
+- Several backups requested at the same moment no longer get past the backup limit or the throttle.
+- A backup that failed before Proxmox wrote a file can be deleted.
+- Creating a server and adding a disk refuse a storage from another node.
+- A server with a one-word hostname no longer gets it twice, as in `web1.web1`.
+- Adding a node with tags no longer sends the same change over and over.
+- The panel says that a new hostname, password, SSH key or address needs a restart to reach the server, and that a new
+  hostname, password or SSH key also gives it new SSH host keys.
+- Memory in use is labeled as including the page cache, which is what Proxmox reports. Networks with NAT say they're
+  IPv4 only, and a node with no nameservers says its servers copy its own.
+- An application token on the client API gets a 403, and can upload images. An image upload stops at the size it was
+  started with. An `Idempotency-Key` sent again with a different query string is refused.
+- A NAT network Proxmox removed when its node joined a cluster is no longer offered for new servers or migrations.
+- Changing a node's address to a name the panel can't resolve, such as a Tailscale one, is refused with a message.
 
 ## v6.0.0-alpha.7
 

@@ -257,9 +257,12 @@ const ServersIndex = () => {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                     variant={'destructive'}
-                    // The API refuses a server already being deleted. One
-                    // whose deletion failed can be deleted again.
-                    disabled={server.lifecycle === ServerLifecycle.Deleting}
+                    // The API refuses a server being migrated or already being
+                    // deleted. One whose deletion failed can be deleted again.
+                    disabled={
+                        server.lifecycle === ServerLifecycle.Deleting ||
+                        server.lifecycle === ServerLifecycle.Migrating
+                    }
                     onClick={() => requestDelete(server)}
                 >
                     Delete

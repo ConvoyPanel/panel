@@ -2,14 +2,11 @@
 
 namespace App\Services\Servers;
 
-use App\Enums\Network\AddressState;
-use App\Enums\Network\AddressStateReason;
-use App\Enums\Server\PowerCommand;
+use App\Jobs\Server\RestartSourceGuestJob;
 use App\Models\Address;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
-use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -39,7 +36,6 @@ class AnchorMigrationRollbackService
     public function __construct(
         private AnchorMigrationClient $anchor,
         private ProxmoxMigrationClient $proxmox,
-        private ProxmoxPowerClient $power,
     ) {}
 
     /**
@@ -62,7 +58,7 @@ class AnchorMigrationRollbackService
         $this->cancelRemoteJobs($transfer);
         $this->removeDestinationGuest($transfer);
         $this->discardArtifact($transfer);
-        $this->releaseReservation($reservedAddressIds);
+        Address::releaseMigrationReservation($reservedAddressIds);
         $this->restartSource($transfer);
 
         $transfer->forceFill(['rolled_back_at' => now()])->save();
@@ -131,32 +127,6 @@ class AnchorMigrationRollbackService
     }
 
     /**
-     * Hand the destination addresses back.
-     *
-     * Scoped to the migration reason so a rollback can never free an address
-     * some other operation reserved in the meantime, and unconditional because
-     * an address held out of the pool by a migration that is over is a leak
-     * nothing else detects.
-     *
-     * @param  array<int, int>  $ids
-     */
-    private function releaseReservation(array $ids): void
-    {
-        if ($ids === []) {
-            return;
-        }
-
-        Address::query()
-            ->whereIn('id', $ids)
-            ->where('state_reason', AddressStateReason::Migration)
-            ->update([
-                'server_id' => null,
-                'state' => AddressState::Available,
-                'state_reason' => null,
-            ]);
-    }
-
-    /**
      * Put the guest back the way it was found, which means leaving a guest
      * that was already stopped alone.
      */
@@ -166,10 +136,8 @@ class AnchorMigrationRollbackService
             return;
         }
 
-        $server = $transfer->server;
-
         $this->attempt(
-            fn () => $this->power->setServer($server)->setNode($transfer->sourceNode)->send(PowerCommand::START),
+            fn () => RestartSourceGuestJob::dispatch($transfer->deployment_id, $transfer->source_node_id),
             'restart the source guest',
             $transfer,
         );

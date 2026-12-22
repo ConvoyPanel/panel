@@ -260,7 +260,7 @@ describe('when the restore task ends', function () {
     });
 
     it('waits while the task runs', function () {
-        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null, 'endtime' => null]), 200)]);
+        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null]), 200)]);
         [$server, $deployment, $job] = restoringServer();
 
         app()->call([$job, 'handle']);

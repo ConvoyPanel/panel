@@ -15,7 +15,9 @@ use App\Services\Proxmox\Cluster\ProxmoxClusterStatusClient;
 use App\Services\Proxmox\Node\ProxmoxCertificateClient;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Resolves which storage scope a node is in, and moves it when the host says
@@ -129,18 +131,102 @@ class ClusterIdentityService
             return $current;
         }
 
-        $cluster = Cluster::query()->firstOrCreate(
-            ['fingerprint' => $fingerprint],
-            ['name' => $clusterName, 'member_names' => $memberNames],
-        );
+        // Two members polled at once must not each make a row for the cluster.
+        return Cache::lock("cluster-ca:{$fingerprint}", 30)->block(10, function () use ($node, $current, $fingerprint, $clusterName, $memberNames) {
+            $cluster = $this->clusterReporting($node, $fingerprint, $clusterName, $memberNames);
 
-        if (! $cluster->wasRecentlyCreated) {
-            $this->adoptReport($cluster, $clusterName, $memberNames);
-        }
+            // Its own row, with not one member in common. That is for an admin
+            // to look at, so it stays where it is and the row is flagged.
+            if ($cluster === null && $current?->fingerprint === $fingerprint
+                && $this->isDisjoint($current->member_names, $memberNames)) {
+                $cluster = $current;
+            }
 
-        return $node->cluster_id === $cluster->id
-            ? $cluster
-            : $this->rehome($node, $cluster);
+            if ($cluster === null) {
+                $cluster = Cluster::create([
+                    'fingerprint' => $fingerprint,
+                    'name' => $clusterName,
+                    'member_names' => $memberNames,
+                ]);
+            } else {
+                $this->adoptReport($cluster, $clusterName, $memberNames);
+            }
+
+            return $node->cluster_id === $cluster->id
+                ? $cluster
+                : $this->rehome($node, $cluster);
+        });
+    }
+
+    /**
+     * The recorded cluster a report is about, or null when it is a new one.
+     *
+     * The CA says which clusters it can be, and not which of them it is: a
+     * node separated from a cluster without a reinstall founds its next one on
+     * the same CA. So the members have to match too. A cluster that changed
+     * its name counts only when it still has another node of the row in it, or
+     * the row has no other: a separated node lists itself, which its old row
+     * does as well.
+     *
+     * @param  array<int, string>  $memberNames
+     */
+    private function clusterReporting(Node $node, string $fingerprint, string $clusterName, array $memberNames): ?Cluster
+    {
+        return Cluster::query()
+            ->where('fingerprint', $fingerprint)
+            ->orderBy('id')
+            ->get()
+            ->sortByDesc(fn (Cluster $cluster) => $cluster->name === $clusterName)
+            ->first(function (Cluster $cluster) use ($node, $clusterName, $memberNames) {
+                if ($this->isDisjoint($cluster->member_names, $memberNames)) {
+                    return false;
+                }
+
+                $peers = $cluster->nodes()->whereKeyNot($node->id)->pluck('name');
+
+                return $cluster->name === $clusterName
+                    || $peers->isEmpty()
+                    || $peers->intersect($memberNames)->isNotEmpty();
+            });
+    }
+
+    /**
+     * Settle a flagged cluster after an admin confirmed the members it reports.
+     *
+     * When every node Convoy has in it is one of them, they are the recorded
+     * members from here on. When some aren't, two clusters ended up in one
+     * row, so the nodes that reported get a row of their own and the rest keep
+     * this one.
+     *
+     * Clearing the flag alone would not last: the next poll would compare the
+     * same sets and raise it again.
+     */
+    public function confirmMembers(Cluster $cluster): void
+    {
+        $reported = array_values($cluster->flag_properties['reported'] ?? []);
+
+        $this->connection->transaction(function () use ($cluster, $reported) {
+            [$confirmed, $others] = $cluster->nodes()->get()
+                ->partition(fn (Node $node) => in_array($node->name, $reported, true));
+
+            $isSplit = $confirmed->isNotEmpty() && $others->isNotEmpty();
+            $name = $cluster->flag_properties['reported_name'] ?? $cluster->name;
+
+            if ($isSplit) {
+                $separate = Cluster::create([
+                    'fingerprint' => $cluster->fingerprint,
+                    'name' => $name,
+                    'member_names' => $reported,
+                ]);
+
+                $confirmed->each(fn (Node $node) => $this->rehome($node, $separate));
+            } elseif ($reported !== []) {
+                $cluster->forceFill(['name' => $name, 'member_names' => $reported]);
+            }
+
+            $cluster->clearFlag();
+            $cluster->save();
+        });
     }
 
     /**
@@ -156,6 +242,7 @@ class ClusterIdentityService
         if ($this->isDisjoint($cluster->member_names, $memberNames)) {
             $cluster->raiseFlag(ClusterFlagReason::DISJOINT_MEMBERS, [
                 'reported' => $memberNames,
+                'reported_name' => $clusterName,
                 'recorded' => $cluster->member_names ?? [],
             ]);
 
@@ -188,9 +275,9 @@ class ClusterIdentityService
      * A singleton's storages come along and merge by name -- the node was the
      * scope, so its registrations are its own to carry (this is what folds
      * v4's per-node rows into one definition per cluster on the first poll
-     * after upgrading). Leaving a *cluster* carries nothing: those pools
-     * belong to the cluster, so the node's links to them are severed and its
-     * new scope starts empty. An emptied singleton row is deleted.
+     * after upgrading). Leaving a *cluster* carries its local storages, which
+     * are the node's own disks. The shared ones belong to the cluster, so the
+     * node's links to them are severed. An emptied singleton row is deleted.
      */
     private function rehome(Node $node, Cluster $cluster): Cluster
     {
@@ -208,6 +295,12 @@ class ClusterIdentityService
                     ->get()
                     ->each(fn (Storage $storage) => $this->mergeIntoScope($storage, $cluster));
             } else {
+                $previous->storages()
+                    ->where('is_pve_shared', false)
+                    ->whereHas('nodes', fn (Builder $query) => $query->whereKey($node->id))
+                    ->get()
+                    ->each(fn (Storage $storage) => $this->takeLocalStorage($storage, $node, $cluster));
+
                 StorageToNode::query()
                     ->where('node_id', $node->id)
                     ->whereIn('storage_id', $previous->storages()->select('id'))
@@ -227,11 +320,56 @@ class ClusterIdentityService
     }
 
     /**
+     * Give a node that left its cluster its own copy of a local storage: the
+     * settings it had there, the last reading of it, and everything on it that
+     * belongs to the node's servers.
+     */
+    private function takeLocalStorage(Storage $storage, Node $node, Cluster $cluster): void
+    {
+        $settings = $storage->settingsOn($node);
+
+        $own = $cluster->storages()->where('name', $storage->name)->first();
+
+        if ($own === null) {
+            $own = $storage->replicate()->forceFill(['cluster_id' => $cluster->id, ...$settings]);
+            $own->save();
+        }
+
+        $servers = $node->servers()->select('id');
+
+        ServerDisk::query()->where('storage_id', $storage->id)->whereIn('server_id', $servers)->update(['storage_id' => $own->id]);
+        Backup::query()->where('storage_id', $storage->id)->whereIn('server_id', $servers)->update(['storage_id' => $own->id]);
+        $node->servers()->where('storage_id', $storage->id)->update(['storage_id' => $own->id]);
+
+        $link = StorageToNode::query()->where('node_id', $node->id);
+
+        if ((clone $link)->where('storage_id', $own->id)->exists()) {
+            (clone $link)->where('storage_id', $storage->id)->delete();
+        } else {
+            (clone $link)->where('storage_id', $storage->id)->update(['storage_id' => $own->id]);
+        }
+
+        $own->setSettingsOn($node, $settings);
+
+        // The cluster has no other node with it, so there is nothing it is a
+        // definition of any more.
+        if (
+            ! $storage->nodes()->exists()
+            && ! $storage->servers()->exists()
+            && ! $storage->serverDisks()->exists()
+            && ! $storage->backups()->exists()
+        ) {
+            $storage->delete();
+        }
+    }
+
+    /**
      * Move one storage definition into a scope, folding it into the scope's
      * same-named definition when one exists: everything referencing the
      * arriving row is re-pointed at the established one, links move without
      * ever duplicating a (storage, node) pair, and the arriving row is
-     * deleted.
+     * deleted. A local storage is a different disk on every node, so the
+     * arriving nodes keep the settings theirs had.
      */
     private function mergeIntoScope(Storage $arriving, Cluster $cluster): void
     {
@@ -253,6 +391,9 @@ class ClusterIdentityService
                 ->update(['storage_id' => $established->id]);
         }
 
+        $isLocal = $arriving->isLocal() || $established->isLocal();
+        $settings = $arriving->nodes()->get()->map(fn (Node $node) => [$node, $arriving->settingsOn($node)]);
+
         $establishedNodeIds = StorageToNode::query()
             ->where('storage_id', $established->id)
             ->pluck('node_id');
@@ -267,5 +408,9 @@ class ClusterIdentityService
             ->update(['storage_id' => $established->id]);
 
         $arriving->delete();
+
+        if ($isLocal) {
+            $settings->each(fn (array $own) => $established->setSettingsOn(...$own));
+        }
     }
 }

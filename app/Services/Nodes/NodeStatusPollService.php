@@ -48,6 +48,7 @@ class NodeStatusPollService
         private StorageDiscoveryService $storageDiscovery,
         private StorageLinkSyncService $storageLinkSync,
         private SuspensionEnforcer $suspensions,
+        private BridgeSyncService $bridges,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -96,6 +97,8 @@ class NodeStatusPollService
         // this node's, so one poll is enough to keep every link matched to
         // where Proxmox says each pool is actually available.
         $this->storageLinkSync->handle($node, $cluster, $resources);
+
+        $this->bridges->checkNatNetworks($node);
 
         return $status;
     }

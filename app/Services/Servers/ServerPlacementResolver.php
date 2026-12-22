@@ -136,8 +136,8 @@ class ServerPlacementResolver
         // Only storages the operator leaves to the panel; one switched off can still be picked
         // by hand.
         $storages = $node->storages()->stores(StorageContentType::KVM)
-            ->where('storages.is_placement_target', true)
             ->orderBy('storages.id')->get()
+            ->filter(fn (Storage $storage) => $storage->settingsOn($node)['is_placement_target'])
             ->filter(fn (Storage $storage) => $this->capacity->rejects($node, $storage, $disk) === null)
             ->map(fn (Storage $storage) => [
                 'id' => $storage->id,
@@ -156,6 +156,7 @@ class ServerPlacementResolver
     private function interfaceFor(Node $node, ?int $networkInterfaceId, int $ipv4Count, int $ipv6Count, ?int $vlanTag): ?int
     {
         $interfaces = $node->networkInterfaces()
+            ->where('is_missing', false)
             ->when(
                 $networkInterfaceId !== null,
                 fn ($query) => $query->whereKey($networkInterfaceId),

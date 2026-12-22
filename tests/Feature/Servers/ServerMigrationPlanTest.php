@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Network\AddressState;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
@@ -13,6 +14,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Servers\ServerMigrationService;
+use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -20,7 +22,11 @@ beforeEach(function () {
     $this->source = Node::factory()
         ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
     $this->target = Node::factory()
-        ->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
+        ->create([
+            'name' => 'pve2',
+            'cluster_id' => $this->cluster->id,
+            'agent_capabilities' => [AnchorSnippetProtocol::CAPABILITY],
+        ]);
 
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')
@@ -244,4 +250,74 @@ it('says so plainly when no other node is registered at all', function () {
 
     // Nothing was asked of PVE: there was no question to ask.
     Http::assertNothingSent();
+});
+
+it('blocks a server on a VLAN when the bridge there does not carry it', function () {
+    fakeMigrationPreflight();
+    $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
+    $this->server->update(['vlan_tag' => 100]);
+
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+
+    $candidate = fn () => $this->service->plan($this->server->fresh())->candidates[0];
+
+    expect($candidate())
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toBe('"vmbr0" on pve2 doesn\'t carry VLAN 100, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.');
+
+    $bridge->forceFill(['is_vlan_aware' => true])->save();
+
+    expect($candidate()->disposition)->toBe(MigrationDisposition::Preserve);
+});
+
+it('only moves a server on a VLAN onto another bridge that carries it', function () {
+    fakeMigrationPreflight();
+    $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
+    $this->server->update(['vlan_tag' => 100]);
+
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Rack B']);
+    $block = AddressBlock::factory()->for($pool, 'addressBlockGroup')
+        ->create(['base_ip' => '198.51.100.0', 'gateway' => '198.51.100.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
+    Address::factory()->for($block)->create(['ip' => '198.51.100.20', 'server_id' => null]);
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr1']);
+    $bridge->addressBlockGroups()->attach($pool->id);
+
+    $candidate = fn () => $this->service->plan($this->server->fresh())->candidates[0];
+
+    expect($candidate())
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain('no bridge there that carries VLAN 100');
+
+    $bridge->forceFill(['is_vlan_aware' => true])->save();
+
+    expect($candidate())
+        ->disposition->toBe(MigrationDisposition::Reallocate)
+        ->bridgeName->toBe('vmbr1');
+});
+
+it('refuses new addresses on a node that cannot keep cloud-init from resetting the guest', function () {
+    fakeMigrationPreflight();
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Rack B']);
+    $block = AddressBlock::factory()->for($pool, 'addressBlockGroup')
+        ->create(['base_ip' => '198.51.100.0', 'gateway' => '198.51.100.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
+    Address::factory()->for($block)->create(['ip' => '198.51.100.20', 'server_id' => null]);
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr1']);
+    $bridge->addressBlockGroups()->attach($pool->id);
+    $this->target->storages()->update(['pve_content' => 'images']);
+
+    expect($this->service->plan($this->server)->candidates[0])
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain('pve2 has no storage with the Snippets content type');
+});
+
+it('does not offer qm migrate inside a cluster whose members are in doubt', function () {
+    fakeMigrationPreflight();
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
+    $bridge->addressBlockGroups()->attach($this->pool->id);
+    $this->cluster->raiseFlag(ClusterFlagReason::DISJOINT_MEMBERS, ['reported' => ['pve2'], 'recorded' => ['pve1']]);
+
+    expect($this->service->plan($this->server->fresh())->candidates[0])
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain('pve2 may be in another cluster');
 });

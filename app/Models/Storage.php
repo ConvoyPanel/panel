@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -97,7 +98,7 @@ class Storage extends Model
             'node_id',
         )
             ->using(StorageToNode::class)
-            ->withPivot('backup_order', 'discovered_total', 'discovered_used', 'discovered_at');
+            ->withPivot(StorageToNode::PIVOT_COLUMNS);
     }
 
     /**
@@ -153,6 +154,57 @@ class Storage extends Model
     }
 
     /**
+     * The limits and placement setting that apply to this storage on a node:
+     * the node's own when it has them, the storage's otherwise.
+     *
+     * @return array{reserved_bytes: ?int, overallocate: ?int, is_placement_target: bool}
+     */
+    public function settingsOn(?Node $node): array
+    {
+        /** @var ?StorageToNode $link */
+        $link = $node === null ? null : $this->observedLinks()->firstWhere('node_id', $node->id);
+        $source = $link?->has_own_settings && ! $this->is_pve_shared ? $link : $this;
+
+        return [
+            'reserved_bytes' => $source->reserved_bytes,
+            'overallocate' => $source->overallocate,
+            'is_placement_target' => $source->is_placement_target ?? true,
+        ];
+    }
+
+    /**
+     * Give a node its own limits for this storage, or drop them again when
+     * they are the storage's.
+     *
+     * @param  array{reserved_bytes?: ?int, overallocate?: ?int, is_placement_target?: bool}  $settings
+     * @return list<string> the ones that changed
+     */
+    public function setSettingsOn(Node $node, array $settings): array
+    {
+        $before = $this->settingsOn($node);
+        $settings = [...$before, ...Arr::only($settings, StorageToNode::SETTINGS)];
+        $isOwn = $settings !== $this->settingsOn(null);
+
+        StorageToNode::query()
+            ->where('storage_id', $this->id)
+            ->where('node_id', $node->id)
+            ->update(['has_own_settings' => $isOwn, ...$settings]);
+
+        $this->unsetRelation('nodes');
+
+        return array_keys(array_filter($settings, fn ($value, $key) => $value != $before[$key], ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
+     * Whether Proxmox says this is a different disk on every node. False until
+     * a poll has said either way.
+     */
+    public function isLocal(): bool
+    {
+        return $this->is_pve_shared === false;
+    }
+
+    /**
      * This storage's links, from the loaded relation when the caller eager
      * loaded it (one query for a whole listing) and from a query when not.
      *
@@ -199,12 +251,20 @@ class Storage extends Model
      *
      * Call this like: Storage::withUsageSums()->find(1);
      *
+     * Given a node, a local storage counts only that node's servers: the other
+     * nodes' disks are on their own copy of it. A shared one always counts all.
+     *
      * @param  Builder  $query  The Eloquent query builder.
      */
-    public function scopeWithUsageSums(Builder $query): void
+    public function scopeWithUsageSums(Builder $query, ?Node $node = null): void
     {
-        $query->withSum('serverDisks as servers_sum_disk', 'size')
-            ->withSum('backups as backups_sum_size', 'size');
+        $onNode = fn (string $table) => fn (Builder $related) => $related->when($node, fn (Builder $related) => $related->whereRaw(
+            "(storages.is_pve_shared is distinct from false or {$table}.server_id in (select id from servers where node_id = ?))",
+            [$node->id],
+        ));
+
+        $query->withSum(['serverDisks as servers_sum_disk' => $onNode('server_disks')], 'size')
+            ->withSum(['backups as backups_sum_size' => $onNode('backups')], 'size');
     }
 
     /**
