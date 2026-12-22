@@ -47,11 +47,13 @@ final readonly class AgentAddressCheck
 
         foreach ($this->attempts as $attempt) {
             if ($attempt->code === ConnectionErrorCode::TLS_ERROR) {
-                return "Check the certificate Proxmox serves on port 8006, or set the node's FQDN on its Settings page in Convoy.";
+                return "Check the certificate Proxmox serves on port 8006, or set FQDN on the node's Settings page in Convoy to another of its addresses.";
             }
         }
 
-        return 'Allow port '.Node::AGENT_PORT." from Convoy to this node. If Convoy reaches it over Tailscale or a private network, set the node's FQDN on its Settings page to that IP address.";
+        // FQDN and not the Connectivity card's agent address, which is for a
+        // proxy: it drops the cluster CA the agent's certificate is checked with.
+        return 'Allow port '.Node::AGENT_PORT." from Convoy to this node. If Convoy reaches this node over a VPN such as Tailscale, set FQDN on the node's Settings page in Convoy to its VPN address. Use the IP address if Convoy's host can't resolve the VPN name.";
     }
 
     /**

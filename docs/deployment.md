@@ -26,19 +26,29 @@ curl -fsSL https://install.convoypanel.com/6 | sudo bash -s -- \
   --domain panel.example.com --email you@example.com --yes
 ```
 
+Give the hostname alone, without `https://`. One machine runs one install. To
+start over on a machine that had one, delete its containers and volumes along
+with its directory: `cd /opt/convoy && docker compose down -v && rm -rf /opt/convoy`.
+The installer stops when it finds an earlier install's volumes, because their
+database opens only with the password in that install's `.env`.
+
 ### Requirements
 
 - Debian 12/13, Ubuntu 22.04/24.04, AlmaLinux 9/10 or Rocky Linux 9/10
 - 4 GB RAM minimum. Below that the host runs out of memory when the worker starts, so the installer stops.
 - 20 GB disk
-- Ports 80 and 443 free and reachable
+- Ports 80 and 443 free and reachable. Docker publishes them itself, past ufw and firewalld, so they are open even when those don't list them.
+- Docker Engine with its Compose plugin. The installer installs both when Docker is missing. Podman doesn't work.
 - `x86_64` or `arm64`
 
 ### TLS
 
 If the hostname you give the installer is a domain that resolves to the host, a
 certificate is obtained automatically over ACME and renewed without further
-action. Certificates are stored in a volume, so they survive upgrades.
+action. Certificates are stored in a volume, so they survive upgrades. If there
+is no certificate a minute after the panel starts, the installer says so: until
+the domain points at this machine and ports 80 and 443 are open, the URL gives a
+TLS error.
 
 If you give it an IP address, the panel serves a self-signed certificate and
 browsers will warn on first visit — certificate authorities do not issue for
@@ -53,14 +63,73 @@ to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run `convoy up`.
 Nodes don't need to enroll again. While they still call the IP address, the key
 vouches for the domain's certificate. The panel hands them the new address in
 a signed heartbeat reply, they move to it within a few minutes, and the notice
-clears.
+clears. Requests to the old address are redirected to the domain. Two settings
+keep the old address if you entered it there: the From address in Settings →
+Mail, and the panel URL in Settings → Anchor.
 
-To terminate TLS somewhere else instead, set `CONVOY_AUTO_HTTPS=off` and put your
-proxy in front, then set `TRUSTED_PROXIES` to its address (see
-[configuration.md](configuration.md#trusted-proxies)) — otherwise every client
-appears to Convoy as the proxy. If no certificate authority issued the proxy's
-certificate, list its SHA-256 in `ANCHOR_VOUCHED_CERTIFICATES` (see
-[configuration.md](configuration.md#anchor)) so Anchor accepts it.
+### Your own proxy
+
+To terminate TLS in a proxy of your own, set these in `/opt/convoy/.env` and run
+`convoy up`. This is for a proxy on the panel's own host:
+
+```dotenv
+CONVOY_AUTO_HTTPS=off
+CONVOY_HTTP_PORT=127.0.0.1:8080
+CONVOY_HTTPS_PORT=127.0.0.1:8443
+TRUSTED_PROXIES=172.16.0.0/12
+```
+
+- `CONVOY_HTTP_PORT` and `CONVOY_HTTPS_PORT` free ports 80 and 443 for the proxy.
+  With only a port number, such as `8443`, Docker publishes it on every address
+  and clients can go around the proxy.
+- `TRUSTED_PROXIES` is where the proxy's requests come from, as the container
+  sees them. For a proxy on the same host that is the gateway of the container's
+  network and not `127.0.0.1`. Docker picks that network from `172.16.0.0/12`
+  unless you changed its address pools. To see the one in use, run
+  `docker network inspect convoy_default -f '{{(index .IPAM.Config 0).Gateway}}'`.
+  Without this setting, every client appears to Convoy as the proxy.
+
+For a proxy on another machine, set `TRUSTED_PROXIES` to that machine's address,
+publish the ports on an address it can reach, and let only the proxy through to
+them.
+
+Point the proxy at the **HTTPS** port. The HTTP port answers every request with a
+redirect to HTTPS, whatever `X-Forwarded-Proto` says, so a proxy that forwards to
+it loops. That includes Cloudflare's "Flexible" mode: use "Full". The panel's
+certificate is self-signed, so don't have the proxy verify it. The proxy also has
+to pass the `Host` header and WebSocket upgrades, which consoles use. For nginx:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ""      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name panel.example.com;
+    ssl_certificate     /etc/ssl/panel.example.com.crt;
+    ssl_certificate_key /etc/ssl/panel.example.com.key;
+
+    location / {
+        proxy_pass https://127.0.0.1:8443;
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_ssl_name $host;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        client_max_body_size 0;
+    }
+}
+```
+
+If no certificate authority issued the proxy's certificate, list its SHA-256 in
+`ANCHOR_VOUCHED_CERTIFICATES` (see [configuration.md](configuration.md#anchor)) so
+Anchor accepts it.
 
 ### The panel key
 
@@ -105,6 +174,9 @@ or pin the new key with the command `convoy panel-key` prints.
 `convoy` wraps the underlying `docker compose` commands:
 
 ```
+convoy up                 start the stack, and apply changes to .env
+convoy down               stop the stack and keep its data
+convoy restart [service]  restart everything, or one service
 convoy ps                 status of every container
 convoy logs web           follow the panel's logs
 convoy upgrade            back up, pull new images, restart, verify
@@ -133,6 +205,11 @@ the worker finish its current jobs and takes a database backup. Then it starts
 the web container, which runs the migrations, waits for the panel to report
 healthy, and starts the worker and scheduler again.
 
+The version of the bundled relay is part of `compose.yml`. When you've edited
+that file, `convoy upgrade` still moves the relay to the version the release was
+made for, and changes nothing else in it. A relay image you chose yourself is
+left alone.
+
 ### Versions
 
 `CONVOY_VERSION` in `/opt/convoy/.env` sets which releases `convoy upgrade`
@@ -157,6 +234,17 @@ minutes, the upgrade stops with the panel still on the old release. Run
 `convoy upgrade` again once those jobs have finished. `CONVOY_UPGRADE_QUEUE_TIMEOUT`
 sets the wait in seconds.
 
+The panel stays online during the first wait, so customers can still queue work.
+Pick a quiet time. While it waits, and when it stops, `convoy upgrade` lists the
+jobs that are left. A job for a node that's gone never finishes. To delete
+everything that's queued, run
+`convoy artisan horizon:clear --queue=default --force`. A build or backup one of
+those jobs was following then stays unfinished in the panel.
+
+After an upgrade that stopped this way, the `convoy` command is already the new
+release's, and it works with the old panel. To go back to the old one, set
+`CONVOY_VERSION` back and run `convoy upgrade`.
+
 ### From 5.x
 
 5.x stays on 5.x releases until you change its `CONVOY_VERSION`. Read the
@@ -168,7 +256,10 @@ Coterm don't carry over. Then, on the 5.x host:
 
 5.x's `convoy upgrade` replaces itself with this release's command, which carries
 out the rest of the upgrade as above. Like any move to a new major, it first
-waits for the jobs 5.x has queued (see [Versions](#versions)). A v4 install
+waits for the jobs 5.x has queued (see [Versions](#versions)), and it takes a
+backup of the bundled database. To make one yourself before that, run
+`convoy backup`. Up to 5.0.2 that command often says the bundled database is an
+external one, by mistake: run it again until it prints the backup's path. A v4 install
 moves to 5.x first, with 5.x's `convoy import-v4`.
 
 ## What is actually running
@@ -277,6 +368,89 @@ and under Needs attention. It doesn't turn the firewall on by itself: Review
 on that notice lists the changes, and Turn on makes them for every node in the
 cluster.
 
+#### Firewall on the node
+
+Two things on a node are worth closing off:
+
+- **Port 2115.** The agent listens on every address of the node. It has to be
+  reachable from the panel, from external relays, and from the other nodes servers
+  migrate to, and from nowhere else. On a node the panel reaches over a VPN, an
+  Anchor newer than 0.1.0-alpha.5 can listen on the VPN address alone: pass
+  `--bind-address <address>` to `anchor enroll`, or set `bind_address` under
+  `[agent]` in `/etc/anchor/anchor.toml` and restart Anchor. Don't edit
+  `listen_addr` there, because the panel sets it. In other cases, and with an older
+  Anchor, limit the port with a firewall.
+- **The node's own services, from its guests.** A guest on a NAT or routed network
+  uses the node as its gateway, so it can reach SSH, the Proxmox web UI on 8006,
+  Anchor and anything else listening on the node, at any of the node's addresses.
+  That includes the NAT networks Convoy creates. Server firewalls don't cover it.
+
+Rules in an nftables table of their own work whether or not the Proxmox firewall
+is on, and Proxmox and Anchor leave them alone. Save this as
+`/etc/convoy-node.nft`, with your own interfaces:
+
+```
+table inet convoy_node
+delete table inet convoy_node
+table inet convoy_node {
+    chain input {
+        type filter hook input priority filter - 10; policy accept;
+        ct state established,related accept
+
+        # Guests can ping their gateway and use it as one, and nothing more.
+        # One line per NAT or routed guest network.
+        iifname "vmbr1" meta l4proto { tcp, udp } drop
+
+        # Anchor over the VPN only.
+        iifname != { "lo", "tailscale0" } tcp dport 2115 drop
+    }
+}
+```
+
+The guest interface is the one that has the guests' gateway address in
+`ip -br addr`: a bridge, a VLAN on one such as `vmbr1.10`, or the VNet of a NAT
+network created in Convoy. Don't list a bridge the node itself is managed
+through. If the panel reaches the node at its public address, replace the last
+rule with one that names who may connect:
+
+```
+        iifname != "lo" ip saddr != { 203.0.113.10, 203.0.113.20 } tcp dport 2115 drop
+```
+
+Load it at boot with `/etc/systemd/system/convoy-node-firewall.service`:
+
+```ini
+[Unit]
+Description=Firewall for Anchor and guest networks
+Before=anchor.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/convoy-node.nft
+ExecStop=/usr/sbin/nft delete table inet convoy_node
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then run `systemctl daemon-reload && systemctl enable --now convoy-node-firewall`,
+and use Test connection on the node's Settings page to check that the panel still
+reaches it. After changing the rules, run `systemctl restart convoy-node-firewall`.
+Guests that take DNS or DHCP from the node need UDP ports 53 and 67 accepted above
+the drop.
+
+#### Nodes on a VPN
+
+To reach a node over a VPN such as Tailscale, set FQDN on its Settings page to its
+VPN address. The panel's containers often can't resolve VPN names such as
+MagicDNS ones, so use the IP address if Test connection says the name doesn't
+resolve. Leave the agent address on the Connectivity card blank: it's for a proxy
+in front of Anchor, and the panel then checks the certificate against public
+certificate authorities instead of the cluster's.
+
+#### Settings the agent gets from the panel
+
 Nodes send the panel a heartbeat every minute, and the reply, signed with the
 [panel key](#the-panel-key), carries their settings. Change a node's addresses or relay from the Connectivity card on its
 page; the agent picks the change up on its next heartbeat.
@@ -288,6 +462,15 @@ rarely the answer to a slow panel — check the hypervisors first.
 
 ## Using your own database and Redis
 
+Convoy is developed on PostgreSQL 17 and Redis 8, the versions it bundles.
+PostgreSQL 16 and Redis 7.0 have been tested too. The containers reach your
+servers from Docker's network, so let `172.16.0.0/12` in (`listen_addresses` and
+`pg_hba.conf` for PostgreSQL, `bind` for Redis). `localhost` in `.env` means the
+container itself: use the host's own address for a server on the same machine.
+
+To move an existing install, run `convoy backup` first, while `compose.yml` still
+has the bundled database. After the edit below, `convoy backup` refuses.
+
 Point `DB_*` and `REDIS_*` at your own hosts in `/opt/convoy/.env`, then edit
 `/opt/convoy/compose.yml` and delete:
 
@@ -297,16 +480,37 @@ Point `DB_*` and `REDIS_*` at your own hosts in `/opt/convoy/.env`, then edit
   `scheduler` (leave `web:` there, so neither starts before the web container),
 - the `postgres:` and `redis:` entries under `volumes:`.
 
-Then apply it:
+Put a password with a `$` in it in single quotes (see
+[configuration.md](configuration.md#values-with-a-)).
+
+For an existing install, load the dump into the new, empty database before
+starting the panel on it:
 
 ```bash
 cd /opt/convoy
-docker compose up -d --remove-orphans
+docker compose stop web worker scheduler
+gunzip -c backups/convoy-<time>.sql.gz | psql -h <host> -U <user> -d <database>
+```
+
+An older PostgreSQL than 17 reports `unrecognized configuration parameter
+"transaction_timeout"`, which does no harm. The queue and sessions in Redis don't
+move: let running builds and backups finish first, and expect everyone to sign in
+again.
+
+Then apply it:
+
+```bash
+convoy up
 ```
 
 The image is identical either way. Your edits to `compose.yml` survive upgrades.
-When a release changes the file, `convoy upgrade` leaves yours alone and saves
-the new one as `compose.yml.new` for you to compare.
+When a release changes the file, `convoy upgrade` moves the relay's version in
+yours and otherwise leaves it alone, and saves the new one as `compose.yml.new`.
+Compare the two after each upgrade that says so, and bring over changes to `web`,
+`worker`, `scheduler` and `relay`.
+
+The bundled database's volumes stay. Once the panel works on the new one, delete
+them with `docker volume rm convoy_postgres convoy_redis`.
 
 Note that `convoy backup` only handles the bundled database; with an external
 one, back it up with your provider's tooling.
@@ -323,14 +527,60 @@ want that:
 0 3 * * * /usr/local/bin/convoy backup >/dev/null
 ```
 
-Keep the key files with the dump, and as private: they are readable by root
-alone. A panel restored without its key creates a new one, and every node and
-relay then has to enroll again. To put the key back, run this in
-`/opt/convoy/backups` once the panel is up, with the backup's time in place of
-`<time>`:
+Backups are never deleted. To keep a month of them, add:
 
 ```
-convoy shell web sh -c 'umask 077; cat > storage/anchor/identity.key' < convoy-<time>.identity.key
+30 3 * * * find /opt/convoy/backups -maxdepth 1 -name 'convoy-*' -mtime +30 -delete
+```
+
+Copy three things to another machine, and keep them private:
+
+- the dump, `convoy-<time>.sql.gz`;
+- the key files next to it. A panel restored without its key creates a new one,
+  and every node and relay then has to enroll again;
+- `/opt/convoy/.env`. The dump holds values encrypted with its `APP_KEY`, such as
+  node secrets, the SMTP password and single sign-on secrets, and nothing else
+  can read them.
+
+### Restoring a backup
+
+A dump restores into the release that made it or a newer one, which migrates it
+when it starts. This replaces everything in the panel's database. It doesn't
+change any server on the nodes, so anything created or deleted since the backup
+differs between the panel and Proxmox afterwards.
+
+Run this as root, with the backup's time in place of `<time>`:
+
+```bash
+cd /opt/convoy
+docker compose stop web worker scheduler
+convoy shell postgres dropdb -U convoy --force convoy
+convoy shell postgres createdb -U convoy convoy
+gunzip -c backups/convoy-<time>.sql.gz | convoy shell postgres psql -U convoy -q -v ON_ERROR_STOP=1 convoy
+convoy shell redis redis-cli FLUSHALL
+convoy up
+```
+
+Clearing Redis drops queued jobs, cached settings and sessions that belong to the
+replaced database, so everyone signs in again.
+
+#### On a new machine
+
+1. Run the installer with the old panel's address, and with its release in
+   `--version`.
+2. Copy `APP_KEY` from the old `.env` into the new `/opt/convoy/.env`, along with
+   any other setting you had changed. Leave `DB_PASSWORD` and
+   `CONVOY_RELAY_TOKEN` as the installer wrote them.
+3. Copy the dump and its key files into `/opt/convoy/backups`.
+4. Run the commands above, all but `convoy up`. Then run these, which put the
+   panel key back and have the bundled relay enroll again with the restored
+   panel:
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint sh web -c 'umask 077; cat > storage/anchor/identity.key' < backups/convoy-<time>.identity.key
+docker compose rm -s -f relay
+docker volume rm convoy_relay
+convoy up
 ```
 
 For a backup taken during a rotation, do the same with
@@ -346,6 +596,11 @@ them.
 purpose. `convoy logs web` will name the problem — a missing `APP_KEY`, an
 `APP_URL` still pointing at localhost, or a storage volume the container cannot
 write to.
+
+**The panel is down after a reboot, or `convoy up` says a port is in use.** Another
+service took port 80 or 443 before Docker started, often an apache2 or nginx that
+came with another package. `convoy up` names it. Stop it and keep it from starting
+at boot (`systemctl disable --now apache2`), then run `convoy up`.
 
 **Everything looks fine but nothing happens when I act on a server.** The worker
 is down. `convoy horizon` tells you; `convoy logs worker` tells you why.

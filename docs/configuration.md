@@ -14,6 +14,28 @@ A variable you do not set takes the default shown here. Setting a variable to
 its default has no effect, so prefer leaving it out — a short `.env` is easier to
 review than one where the meaningful lines are buried.
 
+### Values with a `$`
+
+On a container install, Docker Compose reads `$name` in `/opt/convoy/.env` as a
+variable and drops it when there is none by that name, so
+`DB_PASSWORD=Ext$Pg9-Pass` reaches the panel as `Ext-Pass`. Put the value in
+single quotes: `DB_PASSWORD='Ext$Pg9-Pass'`. `convoy up` and `convoy upgrade` warn
+about values this happens to.
+
+### Published ports
+
+These are read by `compose.yml`, not by the panel. Run `convoy up` after changing
+them.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `CONVOY_HTTP_PORT` | `80` | The host port for HTTP, which only redirects to HTTPS and answers certificate checks. |
+| `CONVOY_HTTPS_PORT` | `443` | The host port for HTTPS. |
+
+Both take an address too: `127.0.0.1:8443` publishes the port on loopback only.
+Automatic certificates need 80 and 443. Change them only behind
+[your own proxy](deployment.md#your-own-proxy).
+
 ## Required
 
 These have no useful default and must be set.
@@ -49,6 +71,12 @@ Leave `TRUSTED_PROXIES` unset when the panel faces the internet directly. When a
 load balancer or CDN sits in front of it, set it to that proxy's address —
 otherwise the audit log and the rate limiter both see the proxy as the client,
 which means one address for every customer.
+
+A proxy on the panel's own host doesn't arrive from `127.0.0.1`: the container
+sees the gateway of its Docker network, which is in `172.16.0.0/12` unless you
+changed Docker's address pools. Trust that range only while the panel's ports are
+published on loopback, as in
+[Your own proxy](deployment.md#your-own-proxy).
 
 Never use `*` on a public origin: it tells Convoy to believe whatever
 `X-Forwarded-For` a request arrives with, which lets anyone forge their apparent
@@ -89,10 +117,18 @@ exist`.
 
 ## Mail
 
-Standard Laravel mailer settings: `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`,
-`MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM_ADDRESS`,
-`MAIL_FROM_NAME`. When `MAIL_MAILER=mailgun`, set `MAILGUN_DOMAIN` and
-`MAILGUN_SECRET` (and `MAILGUN_ENDPOINT`, default `api.mailgun.net`, for the EU
+Set the SMTP server and the From address in **Settings → Mail**, which can also
+send a test message. The panel says mail isn't set up until a server is saved
+there.
+
+`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`
+and `MAIL_FROM_NAME` are read once, when the panel is installed or an upgrade
+creates those settings, so a panel that configured SMTP in `.env` keeps it.
+Setting them later changes nothing on that page.
+
+To send through Mailgun instead, leave the server on that page empty and set
+`MAIL_MAILER=mailgun`, `MAILGUN_DOMAIN`, `MAILGUN_SECRET`, `MAIL_FROM_ADDRESS` and
+`MAIL_FROM_NAME` (and `MAILGUN_ENDPOINT`, default `api.mailgun.net`, for the EU
 region).
 
 ## Queue dashboard
