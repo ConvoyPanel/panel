@@ -20,14 +20,14 @@ const NodeTagsNotice = ({ onChangeNode }: { onChangeNode?: () => void }) => {
     const [nodeId, nodeTags] = useWatch({ name: ['nodeId', 'nodeTags'] })
     const { data } = useNodeOptions()
     const node = data?.items.find(item => String(item.id) === nodeId)
-    const missing = ((nodeTags ?? []) as string[]).filter(
-        tag => !node?.tags.includes(tag)
-    )
+    const wanted: string[] = nodeTags ?? []
+    const missing = wanted.filter(tag => !node?.tags.includes(tag))
 
     if (!node || missing.length === 0) return null
 
     const name = node.displayName
     const tags = missing.join(', ')
+    const all = wanted.join(', ')
 
     return (
         <Alert variant={'warning'}>
@@ -37,7 +37,7 @@ const NodeTagsNotice = ({ onChangeNode }: { onChangeNode?: () => void }) => {
                 </Trans>
             </AlertTitle>
             <AlertDescription>
-                <Trans>The preset is for nodes with that tag.</Trans>
+                <Trans>The preset is for nodes tagged {all}.</Trans>
             </AlertDescription>
             {onChangeNode && (
                 <AlertAction>

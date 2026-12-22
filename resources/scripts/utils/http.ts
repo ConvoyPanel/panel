@@ -2,6 +2,7 @@ import { notFound } from '@tanstack/react-router'
 import { AxiosError } from 'axios'
 import type { FieldValues, UseFormSetError } from 'react-hook-form'
 
+
 export interface FractalResponseData {
     [k: string]: any
 }
@@ -57,8 +58,8 @@ export interface QueryBuilderParams<
     perPage?: number
     filters?: {
         [K in FilterKeys]?:
-            | QueryBuilderFilterValue
-            | Readonly<QueryBuilderFilterValue[]>
+        | QueryBuilderFilterValue
+        | Readonly<QueryBuilderFilterValue[]>
     }
     sorts?: {
         [K in SortKeys]?: -1 | 0 | 1 | 'asc' | 'desc' | null
@@ -81,7 +82,7 @@ export const withQueryBuilderParams = (
 
             return !value || value === ''
                 ? obj
-                : { ...obj, [`filter[${key}]`]: value }
+                : {...obj, [`filter[${key}]`]: value}
         },
         {} as NonNullable<QueryBuilderParams['filters']>
     )
@@ -169,10 +170,7 @@ interface ErrorWithResponse {
  * already says why a passkey was rejected, and a blanket "Registration failed"
  * throws that away and leaves the user with nothing to act on.
  */
-export const getApiErrorMessage = (
-    error: unknown,
-    fallback: string
-): string => {
+export const getApiErrorMessage = (error: unknown, fallback: string): string => {
     const data = (
         error as { response?: { data?: { message?: unknown; code?: unknown } } }
     )?.response?.data
@@ -227,13 +225,10 @@ export const handleFormErrors = <T extends FieldValues>(
         const responseData = (error as ErrorWithResponse).response.data
 
         if (responseData && responseData.errors) {
-            for (const [field, messages] of Object.entries(
-                responseData.errors
-            )) {
+            for (const [field, messages] of Object.entries(responseData.errors)) {
                 if (messages.length > 0) {
                     // Use custom mapping if available, otherwise convert to camelCase
-                    const mappedField =
-                        customMapping[field] || toCamelCase(field)
+                    const mappedField = customMapping[field] || toCamelCase(field)
 
                     // @ts-ignore
                     setError(mappedField as keyof T, {
