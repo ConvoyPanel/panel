@@ -11,6 +11,7 @@ use App\Enums\Node\NodeStatus;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\Node;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
+use App\Services\Servers\SuspensionEnforcer;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
@@ -46,6 +47,7 @@ class NodeStatusPollService
         private NodeResourceSnapshotCache $resourceSnapshots,
         private StorageDiscoveryService $storageDiscovery,
         private StorageLinkSyncService $storageLinkSync,
+        private SuspensionEnforcer $suspensions,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -80,6 +82,9 @@ class NodeStatusPollService
         // while the snapshot is in hand.
         $this->serverPlacement->reconcile($cluster, $resources->servers);
         $this->serverPlacement->settleMigrationSources($node, $resources->servers);
+
+        // After the placement is settled, so it stops the suspended server's own guest.
+        $this->suspensions->handle($node, $resources->servers);
 
         // What PVE says about the storages Convoy has registered, recorded next
         // to what the operator declared so the two can be compared.

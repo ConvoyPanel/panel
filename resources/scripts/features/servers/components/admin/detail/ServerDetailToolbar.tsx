@@ -14,6 +14,8 @@ import {
 } from '@/features/servers/state/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import {
     IconDots,
     IconLock,
@@ -55,6 +57,7 @@ interface Props {
  * in the ⋯ menu too, so the row fits.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
+    const { t } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
     const power = useSendPowerCommand(server.uuid)
     const suspension = useSetServerSuspension()
@@ -73,29 +76,32 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                 title: `${sent[action]} ${isolate(server.name)}`,
                 type: 'success',
             })
-        } catch {
-            toast.add({ title: 'Power action failed', type: 'error' })
+        } catch (e) {
+            toast.add({
+                title: t`Power action failed`,
+                description: getApiErrorMessage(e, '') || undefined,
+                type: 'error',
+            })
         }
     }
 
     const suspended = !!server.suspendedAt
+    const name = isolate(server.name)
 
-    // The API force-stops the guest on suspend and starts it on unsuspend,
-    // so the confirmation says so.
+    // The API force-stops the guest on suspend, and on unsuspend starts one
+    // that was running, so the confirmation says so.
     const toggleSuspension = async () => {
         const ok = await confirm(
             suspended
                 ? {
-                      title: `Unsuspend ${isolate(server.name)}?`,
-                      description:
-                          'The server starts and its owner can use it again.',
-                      confirmText: 'Unsuspend',
+                      title: t`Unsuspend ${name}?`,
+                      description: t`Its owner can use it again. It starts if it was running when it was suspended.`,
+                      confirmText: t`Unsuspend`,
                   }
                 : {
-                      title: `Suspend ${isolate(server.name)}?`,
-                      description:
-                          "The server is stopped without shutting down, and its owner can't use it until it's unsuspended. Anything on it that isn't saved is lost.",
-                      confirmText: 'Suspend',
+                      title: t`Suspend ${name}?`,
+                      description: t`The server is stopped without shutting down, and its owner can’t use it until it’s unsuspended. Anything on it that isn’t saved is lost.`,
+                      confirmText: t`Suspend`,
                       confirmButton: { variant: 'destructive' },
                   }
         )
@@ -107,14 +113,17 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                 suspended: !suspended,
             })
             toast.add({
-                title: `${suspended ? 'Unsuspended' : 'Suspended'} ${isolate(server.name)}`,
+                title: suspended
+                    ? t`Unsuspended ${name}`
+                    : t`Suspended ${name}`,
                 type: 'success',
             })
-        } catch {
+        } catch (e) {
             toast.add({
                 title: suspended
-                    ? "Couldn't unsuspend the server"
-                    : "Couldn't suspend the server",
+                    ? t`Couldn’t unsuspend the server`
+                    : t`Couldn’t suspend the server`,
+                description: getApiErrorMessage(e, '') || undefined,
                 type: 'error',
             })
         }

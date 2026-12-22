@@ -4,9 +4,12 @@ namespace App\Services\Servers;
 
 use App\Enums\Server\PowerCommand;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
+use App\Exceptions\Http\Server\PowerActionRefusedException;
+use App\Exceptions\Http\Server\ServerSuspendedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ProvisioningRun;
 use App\Models\Server;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
@@ -25,15 +28,37 @@ class SendServerPowerCommand
     public function __construct(
         private ProxmoxPowerClient $client,
         private ServerPowerLockService $lock,
+        private ProxmoxTaskWatcher $tasks,
     ) {}
+
+    /** The commands that bring a stopped guest up. */
+    private const STARTING_COMMANDS = [
+        PowerCommand::START,
+        PowerCommand::RESTART,
+        PowerCommand::RESET,
+        PowerCommand::RESUME,
+    ];
+
+    /**
+     * Seconds to watch the task for a refusal. Proxmox accepts a command for a locked guest and
+     * then fails its task at once, so without this the panel reports it as sent and nothing
+     * happens.
+     */
+    private const REFUSAL_WAIT_SECONDS = 1;
 
     /**
      * @throws PowerActionInProgressException if another power action is in flight
+     * @throws PowerActionRefusedException if Proxmox's task fails right away
+     * @throws ServerSuspendedException
      * @throws RequestException
      * @throws ConnectionException
      */
     public function handle(Server $server, PowerCommand $command): void
     {
+        if ($server->isSuspended() && in_array($command, self::STARTING_COMMANDS, true)) {
+            throw new ServerSuspendedException;
+        }
+
         // Claim the per-server lock before touching Proxmox so two concurrent
         // requests can't enqueue conflicting tasks. Throws 409 if held.
         $this->lock->acquire($server, $command);
@@ -50,7 +75,16 @@ class SendServerPowerCommand
 
         // Record the task the command spawned so the lock clears when Proxmox
         // reports it finished, rather than only when the TTL fires.
-        $this->lock->attachTask($server, is_string($upid) ? $upid : null);
+        $this->lock->attachTask($server, $upid);
+
+        $task = $upid === null ? null : $this->tasks->await($server->node, $upid, self::REFUSAL_WAIT_SECONDS);
+        $reason = $task === null ? null : $this->tasks->failureReason($task);
+
+        if ($reason !== null) {
+            $this->lock->release($server);
+
+            throw new PowerActionRefusedException($reason);
+        }
 
         // A server built without being started has not run its provisioner
         // scripts yet, so their timeout starts here rather than at the build.

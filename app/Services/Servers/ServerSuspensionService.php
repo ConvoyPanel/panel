@@ -3,14 +3,24 @@
 namespace App\Services\Servers;
 
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\SuspensionAction;
+use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Traits\HandlesProxmoxErrors;
 use Exception;
+use Illuminate\Http\Client\ConnectionException;
 
 class ServerSuspensionService
 {
-    public function __construct(private ProxmoxPowerClient $powerClient) {}
+    use HandlesProxmoxErrors;
+
+    public function __construct(
+        private ProxmoxPowerClient $powerClient,
+        private ProxmoxServerClient $serverClient,
+    ) {}
 
     /**
      * Suspend or unsuspend a server.
@@ -19,6 +29,10 @@ class ServerSuspensionService
      * install that was in flight when the suspension landed is still an install when it is
      * lifted -- the old single-column scheme had to overwrite the stage and guess `ready` on
      * the way back.
+     *
+     * Lifting a suspension starts the guest only if it was running when it was suspended, or if
+     * its install was going to start it. A stop Proxmox accepts can still fail, for a guest a
+     * backup has locked say, and {@see SuspensionEnforcer} stops the guest again after that.
      */
     public function toggle(Server $server, SuspensionAction $action = SuspensionAction::SUSPEND): void
     {
@@ -33,6 +47,7 @@ class ServerSuspensionService
         $previous = $server->suspended_at;
 
         $wasWithOwner = (bool) $server->is_suspended_with_owner;
+        $wasStartedOnUnsuspend = $server->is_started_on_unsuspend;
 
         // Lifted by hand or with the account, a server is no longer suspended for its owner.
         $server->update([
@@ -41,14 +56,66 @@ class ServerSuspensionService
         ]);
 
         try {
-            $this->powerClient->setServer($server)->send($isSuspending ? PowerCommand::KILL : PowerCommand::START);
+            $isSuspending ? $this->stop($server) : $this->start($server, $wasStartedOnUnsuspend);
         } catch (Exception $exception) {
             // Restore the timestamp we replaced rather than recomputing it: on a failed
             // unsuspend that puts the original suspension time back, instead of silently
             // resetting the clock to now.
-            $server->update(['suspended_at' => $previous, 'is_suspended_with_owner' => $wasWithOwner]);
+            $server->update([
+                'suspended_at' => $previous,
+                'is_suspended_with_owner' => $wasWithOwner,
+                'is_started_on_unsuspend' => $wasStartedOnUnsuspend,
+            ]);
 
             throw $exception;
         }
+    }
+
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function stop(Server $server): void
+    {
+        // Nothing on the node yet. The install's start step sees the suspension and leaves the
+        // guest off.
+        if (! $server->isInstalled()) {
+            $server->update(['is_started_on_unsuspend' => false]);
+
+            return;
+        }
+
+        try {
+            $isRunning = $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED;
+
+            $server->update(['is_started_on_unsuspend' => $isRunning]);
+
+            // Sent to a stopped guest too: one a backup has locked can read as stopped while it
+            // is being brought up, and stopping a stopped guest does nothing.
+            $this->powerClient->setServer($server)->send(PowerCommand::KILL);
+        } catch (RequestException $e) {
+            if (! $this->isNonexistentVMError($e)) {
+                throw $e;
+            }
+
+            $this->logSwallowedNonexistentVM($server, 'suspend');
+            $server->update(['is_started_on_unsuspend' => false]);
+        }
+    }
+
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function start(Server $server, ?bool $isStarted): void
+    {
+        $server->update(['is_started_on_unsuspend' => null]);
+
+        // An install still going starts the guest itself.
+        if ($isStarted === false || ! $server->isInstalled()) {
+            return;
+        }
+
+        $this->powerClient->setServer($server)->send(PowerCommand::START);
     }
 }

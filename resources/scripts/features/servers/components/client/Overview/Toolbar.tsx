@@ -18,6 +18,8 @@ import {
 } from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
+import { getApiErrorMessage } from '@/utils/http.ts'
+import { useLingui } from '@lingui/react/macro'
 import {
     IconDots,
     IconExternalLink,
@@ -59,6 +61,7 @@ const Toolbar = () => {
     // server; dismissed when the overview unmounts.
     usePowerActionToast()
 
+    const { t } = useLingui()
     const { data: server } = useServer()
     const { data: state, isUnknown } = useServerState()
     const confirm = useConfirmationStore(store => store.confirm)
@@ -78,8 +81,12 @@ const Toolbar = () => {
         setSending(action)
         try {
             await sendPowerCommand(server.uuid, action)
-        } catch {
-            toast.add({ title: 'Power action failed', type: 'error' })
+        } catch (e) {
+            toast.add({
+                title: t`Power action failed`,
+                description: getApiErrorMessage(e, '') || undefined,
+                type: 'error',
+            })
         } finally {
             setSending(null)
         }

@@ -44,13 +44,7 @@ class UserSuspensionService
 
         foreach ($user->servers()->whereNull('suspended_at')->get() as $server) {
             try {
-                // A server with no guest yet has nothing on its node to stop.
-                if ($server->isInstalled()) {
-                    $this->servers->toggle($server, SuspensionAction::SUSPEND);
-                } else {
-                    $server->forceFill(['suspended_at' => now()]);
-                }
-
+                $this->servers->toggle($server, SuspensionAction::SUSPEND);
                 $server->forceFill(['is_suspended_with_owner' => true])->save();
             } catch (Throwable) {
                 $failed[] = $server;
@@ -71,9 +65,7 @@ class UserSuspensionService
 
         foreach ($user->servers()->where('is_suspended_with_owner', true)->get() as $server) {
             try {
-                $server->isInstalled()
-                    ? $this->servers->toggle($server, SuspensionAction::UNSUSPEND)
-                    : $server->forceFill(['suspended_at' => null, 'is_suspended_with_owner' => false])->save();
+                $this->servers->toggle($server, SuspensionAction::UNSUSPEND);
             } catch (Throwable) {
                 $failed[] = $server;
             }

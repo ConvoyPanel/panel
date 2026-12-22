@@ -5,10 +5,13 @@ use App\Enums\Audit\AuditVisibility;
 use App\Models\AuditLog;
 use App\Models\Relay;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 
 it('records a suspension against the server so the owner can see it', function () {
     [, , $server] = createServerModel();
-    fakeProxmox();
+    fakeProxmox(['*/status/current' => Http::response(['data' => [
+        'status' => 'running', 'uptime' => 60, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
+    ]])]);
 
     $this->actingAs(admin())
         ->postJson("/api/admin/servers/{$server->id}/settings/suspend")
