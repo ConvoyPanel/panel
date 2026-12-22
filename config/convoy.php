@@ -129,6 +129,15 @@ return [
     ],
 
     /*
+    | URLs an admin or an integration gives the panel (webhooks, ISO links) may
+    | only lead to public addresses. `allowed_hosts` lists what else they may:
+    | host names, addresses and CIDR ranges, separated by commas.
+    */
+    'outbound' => [
+        'allowed_hosts' => env('OUTBOUND_ALLOWED_HOSTS', ''),
+    ],
+
+    /*
     | The relay that ships in compose.yml. It carries browser consoles for every
     | node that names no relay of its own, under `path` on the panel's domain.
     |

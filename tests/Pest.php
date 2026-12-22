@@ -16,6 +16,7 @@ use App\Services\Servers\ServerCreationService;
 use App\Settings\OAuthSettings;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\PanelKey;
+use App\Support\Outbound\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -410,4 +411,23 @@ function assertSignedBy(TestResponse $response, PanelKey $key, string $nonce = '
         ->and($key->verify(base64_decode(strtr($signature, '-_', '+/')), $message))->toBeTrue();
 
     return $keyId;
+}
+
+/**
+ * What host names resolve to: the addresses listed for a name, and one public address for any
+ * other.
+ *
+ * @param  array<string, list<string>>  $records
+ */
+function fakeDns(array $records = []): void
+{
+    app()->instance(HostResolver::class, new class($records) extends HostResolver
+    {
+        public function __construct(private array $records) {}
+
+        public function resolve(string $host): array
+        {
+            return $this->records[$host] ?? ['93.184.216.34'];
+        }
+    });
 }

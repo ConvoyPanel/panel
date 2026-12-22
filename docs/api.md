@@ -214,6 +214,13 @@ $valid = hash_equals(hash_hmac('sha256', $t.'.'.$body, $secret), $v1)
     && abs(time() - $t) < 300;
 ```
 
+### Where a webhook can point
+
+The URL has to lead to a public address. A private, loopback, link-local or Tailscale one is refused when you save the
+webhook, and again at every delivery, unless the panel's operator lists it in
+[`OUTBOUND_ALLOWED_HOSTS`](configuration.md#private-destinations-for-webhooks-and-iso-links). Redirects aren't followed:
+use the final URL.
+
 ### Retries
 
 A delivery counts as successful when your endpoint answers with a 2xx within 10 seconds. Otherwise the panel tries

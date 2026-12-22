@@ -149,6 +149,52 @@ describe('delivery', function () {
             ->and($delivery->response_status)->toBe(500)
             ->and($delivery->error)->toBe('The receiver answered 500.');
     });
+
+    it('connects to the address it checked', function (array $addresses, string $expected) {
+        fakeDns(['hooks.example.test' => $addresses]);
+        $options = null;
+        Http::fake(function (ClientRequest $request, array $sent) use (&$options) {
+            $options = $sent;
+
+            return Http::response('ok');
+        });
+        webhook();
+
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
+        deliverNow(WebhookDelivery::query()->sole());
+
+        expect($options['curl'][CURLOPT_CONNECT_TO])->toBe([$expected])
+            ->and($options['allow_redirects'])->toBeFalse();
+    })->with([
+        'IPv4' => [['93.184.216.34'], '::93.184.216.34:'],
+        'IPv6' => [['2606:2800:220:1::1'], '::[2606:2800:220:1::1]:'],
+        'the public one of two' => [['10.0.0.1', '93.184.216.34'], '::93.184.216.34:'],
+    ]);
+
+    it('sends nothing to a name that leads to a private address by then', function () {
+        Http::fake();
+        fakeDns(['hooks.example.test' => ['169.254.169.254']]);
+        webhook();
+
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
+        deliverNow(WebhookDelivery::query()->sole());
+
+        Http::assertNothingSent();
+        expect(WebhookDelivery::query()->sole())
+            ->status->toBe(WebhookDeliveryStatus::PENDING)
+            ->error->toContain("hooks.example.test isn't a public address.");
+    });
+
+    it('does not follow a redirect', function () {
+        Http::fake(['hooks.example.test/*' => Http::response('', 302, ['Location' => 'http://127.0.0.1/'])]);
+        webhook();
+
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
+        deliverNow(WebhookDelivery::query()->sole());
+
+        Http::assertSentCount(1);
+        expect(WebhookDelivery::query()->sole()->error)->toContain('a redirect');
+    });
 });
 
 describe('the admin api', function () {
@@ -172,6 +218,37 @@ describe('the admin api', function () {
             ->getJson('/api/application/webhooks/'.$created->json('data.uuid'))
             ->assertOk()
             ->assertJsonMissingPath('data.secret');
+    });
+
+    it('refuses a URL that leads to a private address', function () {
+        fakeDns(['billing.example.test' => ['10.20.0.7']]);
+        $hook = webhook();
+        $save = fn (string $url) => $this->withToken($this->token)
+            ->postJson('/api/application/webhooks', ['url' => $url, 'events' => ['*']]);
+
+        $save('https://billing.example.test/hooks')->assertJsonValidationErrorFor('url');
+        $save('http://127.0.0.1:8006/')->assertJsonValidationErrorFor('url');
+        $this->withToken($this->token)
+            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => 'http://[::1]/'])
+            ->assertJsonValidationErrorFor('url');
+
+        config(['convoy.outbound.allowed_hosts' => '10.20.0.0/16']);
+        $save('https://billing.example.test/hooks')->assertCreated();
+    });
+
+    it('keeps the other fields of a webhook with a private URL editable', function () {
+        $hook = webhook(['*'], ['url' => 'http://10.0.0.5/hooks']);
+
+        $this->withToken($this->token)
+            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => $hook->url, 'is_enabled' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isEnabled', false);
+    });
+
+    it('refuses events nested in a list', function () {
+        $this->withToken($this->token)
+            ->postJson('/api/application/webhooks', ['url' => 'https://billing.example.test/hooks', 'events' => [['*']]])
+            ->assertJsonValidationErrorFor('events.0');
     });
 
     it('rejects an event that does not exist', function () {

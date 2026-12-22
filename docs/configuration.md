@@ -176,6 +176,19 @@ See [`api.md`](api.md).
 | `API_IDEMPOTENCY_TTL_HOURS` | `24` | How long a write sent with an `Idempotency-Key` is remembered. |
 | `API_DOCS_PUBLIC` | `false` | Serve the API reference at `/api/docs` without signing in. |
 
+## Private destinations for webhooks and ISO links
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `OUTBOUND_ALLOWED_HOSTS` | unset | Host names, IP addresses and CIDR ranges that webhooks and ISO links may use although they aren't public, separated by commas: `billing.internal,10.20.0.0/16`. |
+
+Convoy refuses a webhook or an ISO link that leads to a loopback, private,
+link-local, carrier-NAT or Tailscale (`100.64.0.0/10`), IPv6 unique local or
+cloud metadata address, because both can otherwise reach services on the panel's
+and the nodes' own networks. If your billing system or ISO mirror is on a
+private network, list it here and restart the panel. A name in the list is
+allowed whatever address it has, so list one only if you control its DNS.
+
 ## SSO deep links (optional)
 
 Minted via `POST /api/application/users/{user}/generate-sso-token`.
