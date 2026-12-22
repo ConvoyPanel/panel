@@ -9,10 +9,12 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersNodeWildcard;
+use App\Models\FirewallPolicy;
 use App\Models\Node;
 use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Nodes\NodeDeletionService;
+use App\Services\Servers\FirewallPolicyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -80,10 +82,15 @@ class NodeController
         return NodeData::from($node);
     }
 
-    public function update(UpdateNodeRequest $request, Node $node)
+    public function update(UpdateNodeRequest $request, Node $node, FirewallPolicyService $policies)
     {
         $node->fill($request->validated());
         $node->save();
+
+        // Tags decide which firewall policies reach the node's servers.
+        if ($node->wasChanged('tags') && FirewallPolicy::query()->exists()) {
+            $policies->queueServers($node->servers()->whereNotNull('vmid')->pluck('id'));
+        }
 
         // Record which fields moved, never their values.
         Audit::record(

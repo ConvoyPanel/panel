@@ -250,8 +250,8 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             cell: policy =>
                 readOnly?.(policy) ? (
                     <Link
-                        to='/admin/backup-policies'
-                        aria-label={`Open ${policy.name} in Backup policies`}
+                        to='/admin/policies/backups'
+                        aria-label={`Open ${policy.name} in Policies`}
                         className='text-faint hover:text-foreground hover:bg-hover -mr-2 ml-auto grid size-7 place-items-center rounded-[7px]'
                     >
                         <IconChevronRight className='size-[15px]' stroke={2} />

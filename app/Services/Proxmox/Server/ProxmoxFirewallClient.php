@@ -9,6 +9,7 @@ use App\Data\Server\Proxmox\Firewall\FirewallRefData;
 use App\Data\Server\Proxmox\Firewall\FirewallRuleData;
 use App\Data\Server\Proxmox\Network\IpsetData;
 use App\Data\Server\Proxmox\Network\LockedIpData;
+use App\Enums\Server\Firewall\RuleDirection;
 use App\Exceptions\Proxmox\RequestException;
 use App\Services\Proxmox\ProxmoxClient;
 use Illuminate\Support\Arr;
@@ -86,14 +87,38 @@ class ProxmoxFirewallClient extends ProxmoxClient
      */
     public function getRules(): Collection
     {
+        // `group` rows point at a datacenter security group (a firewall policy,
+        // or one an operator made by hand) and are not the client's to edit,
+        // so they are left out. Every other rule keeps its real position.
+        $rules = array_filter(
+            $this->getRawRules(),
+            fn (array $rule) => RuleDirection::tryFrom($rule['type'] ?? '') !== null,
+        );
+
+        return FirewallRuleData::collect(
+            Arr::map(array_values($rules), fn (array $rule) => FirewallRuleData::fromRaw($rule)),
+            Collection::class,
+        );
+    }
+
+    /**
+     * The whole ruleset as Proxmox returns it, `group` rows included, in
+     * order.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws RequestException
+     */
+    public function getRawRules(): array
+    {
         $response = $this->getHttpClientWithParams()
             ->get('/api2/json/nodes/{node}/qemu/{server}/firewall/rules')
             ->json();
 
-        return FirewallRuleData::collect(
-            Arr::map($this->getDataList($response), fn (array $rule) => FirewallRuleData::fromRaw($rule)),
-            Collection::class,
-        );
+        $rules = array_values(array_filter($this->getDataList($response), 'is_array'));
+        usort($rules, fn (array $a, array $b) => ($a['pos'] ?? 0) <=> ($b['pos'] ?? 0));
+
+        return $rules;
     }
 
     /**

@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 /**
  * The policies that back up this node's servers: the panel-wide ones, shown
@@ -53,7 +52,6 @@ const NodeBackupPolicies = () => {
         return (
             <>
                 <SimpleEmptyState
-                    page
                     illustration='backup'
                     title='No backup policies'
                     description='Back up every server on this node on a schedule.'
@@ -72,7 +70,6 @@ const NodeBackupPolicies = () => {
 
     return (
         <>
-            <Heading>Backup policies</Heading>
             <PageToolbar actions={addButton} />
             {isError && !policies ? (
                 <Card>
@@ -97,7 +94,7 @@ const NodeBackupPolicies = () => {
 }
 
 export const Route = createLazyFileRoute(
-    '/_app/admin/nodes/$nodeId/backup-policies'
+    '/_app/admin/nodes/$nodeId/policies/backups'
 )({
     component: NodeBackupPolicies,
 })

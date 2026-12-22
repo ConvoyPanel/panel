@@ -144,8 +144,15 @@ return [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'graceful', 'type' => 'bool', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\SyncFirewallPolicyJob' => [
+        ['name' => 'policyId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'serverIds', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\SyncNetworkSettingsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\SyncServerFirewallPoliciesJob' => [
+        ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\SyncServerRateLimitJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],

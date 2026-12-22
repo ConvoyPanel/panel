@@ -253,7 +253,7 @@ const deriveAttention = (
             icon: IconArchive,
             title: `${plural(backups.failed, 'backup')} failed`,
             detail: "Backups that didn't complete.",
-            action: { label: 'View', link: { to: '/admin/backup-policies' } },
+            action: { label: 'View', link: { to: '/admin/policies/backups' } },
         })
     }
 

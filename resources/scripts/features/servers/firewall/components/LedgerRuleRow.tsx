@@ -1,11 +1,14 @@
 import {
     type FirewallRule,
+    type ServerFirewallPolicy,
+    type ServerFirewallPolicyRule,
     describeRuleTraffic,
 } from '@/features/servers/firewall/api.ts'
 import { cn } from '@/utils'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { IconDots, IconGripVertical } from '@tabler/icons-react'
+import { useLingui } from '@lingui/react/macro'
+import { IconDots, IconGripVertical, IconLock } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -17,6 +20,11 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { Switch } from '@/components/ui/Switch'
 import { TableCell, TableRow } from '@/components/ui/Table'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/Tooltip'
 
 /*
  * Action is semantic colour on the word itself, never a filled badge and no
@@ -257,5 +265,111 @@ export const LedgerRuleRowOverlay = ({ rule, ordinal, ...cells }: Props) => (
         />
     </TableRow>
 )
+
+interface PolicyRowProps {
+    policy: ServerFirewallPolicy
+    rule: ServerFirewallPolicyRule
+    /** The policy's switch sits on its first row only. */
+    isFirst: boolean
+    isMutating: boolean
+    onToggle: (isOn: boolean) => void
+}
+
+/**
+ * A rule a provider's firewall policy puts on this server. Proxmox checks it
+ * before the server's own rules, and the client can't move, edit or delete
+ * it: a lock where the grip would be, and no number or menu.
+ */
+export const PolicyRuleRow = ({
+    policy,
+    rule,
+    isFirst,
+    isMutating,
+    onToggle,
+}: PolicyRowProps) => {
+    const { t } = useLingui()
+    const isOn = policy.isOn && rule.isEnabled
+    const [peer, nearEnd] =
+        rule.direction === 'in'
+            ? [rule.sourceAddress, rule.destinationAddress]
+            : [rule.destinationAddress, rule.sourceAddress]
+
+    return (
+        <TableRow className={cn('font-mono text-xs', !isOn && 'opacity-60')}>
+            <TableCell className={'w-8 pl-5'}>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <button
+                            type={'button'}
+                            className={
+                                'text-muted-foreground hover:text-foreground focus-visible:outline-ring grid place-items-center focus-visible:outline-2'
+                            }
+                            aria-label={t`Set by your provider`}
+                        >
+                            <IconLock className={'size-4'} stroke={1.75} />
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent className={'max-w-64 font-sans'}>
+                        <p
+                            className={'font-medium'}
+                        >{t`Set by your provider`}</p>
+                        {policy.note && <p>{policy.note}</p>}
+                    </TooltipContent>
+                </Tooltip>
+            </TableCell>
+
+            <TableCell className={'w-10'} />
+
+            <TableCell className={'w-12'}>
+                {isFirst && policy.canTurnOff && (
+                    <Switch
+                        checked={policy.isOn}
+                        disabled={isMutating}
+                        onCheckedChange={onToggle}
+                        aria-label={
+                            policy.isOn
+                                ? t`Turn off ${policy.name}`
+                                : t`Turn on ${policy.name}`
+                        }
+                    />
+                )}
+            </TableCell>
+
+            <TableCell
+                className={cn(
+                    'w-24 font-semibold tracking-wide',
+                    isOn ? actionStyles[rule.action] : 'text-muted-foreground'
+                )}
+            >
+                {rule.action}
+            </TableCell>
+
+            <TableCell className={'w-40'}>
+                {describeRuleTraffic(rule as unknown as FirewallRule) ?? (
+                    <Any />
+                )}
+            </TableCell>
+
+            <TableCell className={'w-48'}>
+                {peer ?? <Any />}
+                {nearEnd && (
+                    <span className={'text-muted-foreground'}>
+                        {' '}
+                        → {nearEnd}
+                    </span>
+                )}
+            </TableCell>
+
+            <TableCell
+                className={'text-muted-foreground max-w-0 truncate font-sans'}
+                title={policy.name}
+            >
+                {policy.name}
+            </TableCell>
+
+            <TableCell className={'w-10'} />
+        </TableRow>
+    )
+}
 
 export default LedgerRuleRow

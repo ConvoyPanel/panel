@@ -7,10 +7,330 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: policy.serverCount
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "{0, plural, one {# server} other {# servers}}"
+msgstr "{0, plural, one {# server} other {# servers}}"
+
+#. placeholder {0}: policy.exemptServers.length
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "{0} exempt"
+msgstr "{0} exempt"
+
+#. placeholder {0}: policy.turnedOffCount
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "{0} off"
+msgstr "{0} off"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "{count} nodes have these tags"
+msgstr "{count} nodes have these tags"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "1 node has these tags"
+msgstr "1 node has these tags"
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Action of rule {0}"
+msgstr "Action of rule {0}"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
+msgid "Add firewall rules to every server on this node that clients can’t remove."
+msgstr "Add firewall rules to every server on this node that clients can’t remove."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
+msgid "Add firewall rules to servers that clients can’t remove."
+msgstr "Add firewall rules to servers that clients can’t remove."
+
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Add rule"
+msgstr "Add rule"
+
+#: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
+msgid "Add server"
+msgstr "Add server"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "All nodes"
+msgstr "All nodes"
+
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "any"
+msgstr "any"
+
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Any destination"
+msgstr "Any destination"
+
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Any source"
+msgstr "Any source"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Applies to"
+msgstr "Applies to"
+
+#: resources/scripts/features/policies/components/PolicyTabs.tsx
+msgid "Backups"
+msgstr "Backups"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Clients can"
+msgstr "Clients can"
+
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Couldn't change the language"
 msgstr "Couldn't change the language"
 
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Couldn’t create the policy."
+msgstr "Couldn’t create the policy."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Couldn’t delete the policy."
+msgstr "Couldn’t delete the policy."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Couldn’t pause the policy."
+msgstr "Couldn’t pause the policy."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Couldn’t resume the policy."
+msgstr "Couldn’t resume the policy."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Couldn’t save the policy."
+msgstr "Couldn’t save the policy."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Create policy"
+msgstr "Create policy"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Delete"
+msgstr "Delete"
+
+#. placeholder {0}: isolate(policy.name)
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Delete {0}?"
+msgstr "Delete {0}?"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Delete policy"
+msgstr "Delete policy"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Deleting this policy takes its rules off {servers}."
+msgstr "Deleting this policy takes its rules off {servers}."
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Destination of rule {0}"
+msgstr "Destination of rule {0}"
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Direction of rule {0}"
+msgstr "Direction of rule {0}"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Edit"
+msgstr "Edit"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Edit policy"
+msgstr "Edit policy"
+
+#: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
+msgid "Exempt servers"
+msgstr "Exempt servers"
+
+#: resources/scripts/features/policies/components/PolicyTabs.tsx
+msgid "Firewall"
+msgstr "Firewall"
+
+#. placeholder {0}: first.name
+#: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
+msgid "Firewall off in {0}"
+msgstr "Firewall off in {0}"
+
+#. placeholder {0}: clusters.length
+#: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
+msgid "Firewall off in {0} clusters"
+msgstr "Firewall off in {0} clusters"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Firewall policies"
+msgstr "Firewall policies"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Inbound"
+msgstr "Inbound"
+
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Language"
 msgstr "Language"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Name"
+msgstr "Name"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "New policy"
+msgstr "New policy"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
+msgid "No firewall policies"
+msgstr "No firewall policies"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "No node has these tags"
+msgstr "No node has these tags"
+
+#: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
+msgid "No servers found"
+msgstr "No servers found"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Note for clients"
+msgstr "Note for clients"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Nothing"
+msgstr "Nothing"
+
+#. placeholder {0}: policy.name
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Open {0} in Policies"
+msgstr "Open {0} in Policies"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Outbound"
+msgstr "Outbound"
+
+#. placeholder {0}: policy.name
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Pause {0}"
+msgstr "Pause {0}"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Paused"
+msgstr "Paused"
+
+#: resources/scripts/routes/_app/admin/_dashboard/policies.lazy.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/policies.lazy.tsx
+msgid "Policies"
+msgstr "Policies"
+
+#: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
+msgid "Policies don’t apply to {servers} servers until the Proxmox firewall is on."
+msgstr "Policies don’t apply to {servers} servers until the Proxmox firewall is on."
+
+#: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
+msgid "Policies don’t apply to 1 server until the Proxmox firewall is on."
+msgstr "Policies don’t apply to 1 server until the Proxmox firewall is on."
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Policy created"
+msgstr "Policy created"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Policy deleted"
+msgstr "Policy deleted"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Policy saved"
+msgstr "Policy saved"
+
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Ports"
+msgstr "Ports"
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Ports of rule {0}"
+msgstr "Ports of rule {0}"
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Protocol of rule {0}"
+msgstr "Protocol of rule {0}"
+
+#. placeholder {0}: server.name
+#: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
+msgid "Remove {0}"
+msgstr "Remove {0}"
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Remove rule {0}"
+msgstr "Remove rule {0}"
+
+#. placeholder {0}: policy.name
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Resume {0}"
+msgstr "Resume {0}"
+
+#: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
+msgid "Review"
+msgstr "Review"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Rules"
+msgstr "Rules"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Save"
+msgstr "Save"
+
+#: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
+msgid "Search servers"
+msgstr "Search servers"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Servers"
+msgstr "Servers"
+
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgid "Set by your provider"
+msgstr "Set by your provider"
+
+#. placeholder {0}: index + 1
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Source of rule {0}"
+msgstr "Source of rule {0}"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Tagged nodes"
+msgstr "Tagged nodes"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+msgid "Turn it off"
+msgstr "Turn it off"
+
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Turn off"
+msgstr "Turn off"
+
+#. placeholder {0}: policy.name
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgid "Turn off {0}"
+msgstr "Turn off {0}"
+
+#. placeholder {0}: policy.name
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgid "Turn on {0}"
+msgstr "Turn on {0}"

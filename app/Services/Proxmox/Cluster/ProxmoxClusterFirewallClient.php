@@ -58,6 +58,91 @@ class ProxmoxClusterFirewallClient extends ProxmoxClient
     }
 
     /**
+     * The names of the cluster's security groups.
+     *
+     * @return list<string>
+     *
+     * @throws RequestException
+     */
+    public function getGroups(): array
+    {
+        $response = $this->getHttpClient()->get('/api2/json/cluster/firewall/groups')->json();
+
+        return array_values(array_filter(array_map(
+            fn ($group) => is_array($group) ? ($group['group'] ?? null) : null,
+            $this->list($response),
+        )));
+    }
+
+    /**
+     * @throws RequestException
+     */
+    public function createGroup(string $group, string $comment): void
+    {
+        $this->getHttpClient()->post('/api2/json/cluster/firewall/groups', [
+            'group' => $group,
+            'comment' => $comment,
+        ]);
+    }
+
+    /**
+     * Proxmox refuses this while a rule anywhere still points at the group.
+     *
+     * @throws RequestException
+     */
+    public function deleteGroup(string $group): void
+    {
+        $this->getHttpClient()->delete('/api2/json/cluster/firewall/groups/'.rawurlencode($group));
+    }
+
+    /**
+     * A group's rules as Proxmox returns them, in order.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws RequestException
+     */
+    public function getGroupRules(string $group): array
+    {
+        $response = $this->getHttpClient()
+            ->get('/api2/json/cluster/firewall/groups/'.rawurlencode($group))
+            ->json();
+
+        $rules = array_values(array_filter($this->list($response), 'is_array'));
+        usort($rules, fn (array $a, array $b) => ($a['pos'] ?? 0) <=> ($b['pos'] ?? 0));
+
+        return $rules;
+    }
+
+    /**
+     * Like a server's rules, a new one goes at the top whatever `pos` says.
+     *
+     * @throws RequestException
+     */
+    public function createGroupRule(string $group, array $payload): void
+    {
+        $this->getHttpClient()->post('/api2/json/cluster/firewall/groups/'.rawurlencode($group), $payload);
+    }
+
+    /**
+     * @throws RequestException
+     */
+    public function deleteGroupRule(string $group, int $position): void
+    {
+        $this->getHttpClient()->delete('/api2/json/cluster/firewall/groups/'.rawurlencode($group).'/'.$position);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function list(mixed $response): array
+    {
+        $data = is_array($response) ? ($response['data'] ?? null) : null;
+
+        return is_array($data) ? array_values($data) : [];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function options(mixed $response): array

@@ -22,6 +22,7 @@ const ROUTES_WITHOUT_A_CALLER = [
     // A single record the list already returns in full, so no screen fetches it on its own.
     'Admin\AdminRoleController@show' => 'the role list carries it',
     'Admin\BackupPolicyController@show' => 'the policy list carries it',
+    'Admin\FirewallPolicyController@show' => 'the policy list carries it',
     'Admin\ISOs\ISOController@show' => 'the ISO list carries it',
     'Admin\Images\ImageGroupController@show' => 'the image group list carries it',
     'Admin\Images\ImageDefinitionController@show' => 'the image list carries it',

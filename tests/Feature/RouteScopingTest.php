@@ -28,7 +28,9 @@ use Illuminate\Support\Facades\Route;
  * The backup policy routes qualify the same way: a policy is the admin's and
  * belongs to no server, so there is no relationship to scope through. What
  * keeps a client to the policies that reach them is the coverage check in
- * BackupPolicyOverrideController, covered in BackupScheduleApiTest.
+ * BackupPolicyOverrideController, covered in BackupScheduleApiTest. Firewall
+ * policies are the same, checked in the client FirewallPolicyController and
+ * covered in FirewallPolicyTest.
  *
  * Adding an entry means a child resource is once again addressable through a
  * parent that has no claim to it, so it should be a deliberate decision with
@@ -39,6 +41,7 @@ $deliberateOptOuts = [
     'api/client/servers/{server}/settings/hardware/isos/{iso}/unmount',
     'api/client/servers/{server}/backup-policies/{backupPolicy}',
     'api/client/servers/{server}/backup-policies/{backupPolicy}/reset',
+    'api/client/servers/{server}/firewall/policies/{firewallPolicy}',
 ];
 
 it('scopes every nested client route to its parent', function () use ($deliberateOptOuts) {

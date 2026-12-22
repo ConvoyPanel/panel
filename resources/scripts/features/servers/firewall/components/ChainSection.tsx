@@ -2,6 +2,7 @@ import {
     type FirewallPolicy,
     type FirewallRule,
     type RuleDirection,
+    type ServerFirewallPolicy,
     describeChain,
     describePolicyRow,
     directionLabels,
@@ -9,6 +10,7 @@ import {
 } from '@/features/servers/firewall/api.ts'
 import LedgerRuleRow, {
     LedgerRuleRowOverlay,
+    PolicyRuleRow,
     ruleRowId,
 } from '@/features/servers/firewall/components/LedgerRuleRow.tsx'
 import {
@@ -66,6 +68,8 @@ interface Props {
     direction: RuleDirection
     /** This chain's rules, in evaluation order, keeping their global positions. */
     rules: FirewallRule[]
+    /** The provider's policies on this server, checked before its own rules. */
+    providerPolicies: ServerFirewallPolicy[]
     policy: FirewallPolicy
     isLoggingUnmatched: boolean
     /** Options have not loaded, so the policy controls have nothing to show. */
@@ -80,6 +84,10 @@ interface Props {
     onReorder: (from: number, to: number, digest: string | null) => void
     onPolicyChange: (policy: FirewallPolicy) => void
     onLoggingChange: (enabled: boolean) => void
+    onProviderPolicyToggle: (
+        policy: ServerFirewallPolicy,
+        isOn: boolean
+    ) => void
 }
 
 /**
@@ -94,6 +102,7 @@ interface Props {
 const ChainSection = ({
     direction,
     rules,
+    providerPolicies,
     policy,
     isLoggingUnmatched,
     isPending,
@@ -106,6 +115,7 @@ const ChainSection = ({
     onReorder,
     onPolicyChange,
     onLoggingChange,
+    onProviderPolicyToggle,
 }: Props) => {
     /*
      * Both controls below save the moment they change, and their displayed
@@ -189,6 +199,12 @@ const ChainSection = ({
 
     const DirectionIcon = direction === 'in' ? IconArrowDown : IconArrowUp
 
+    const lockedRows = providerPolicies.flatMap(provider =>
+        provider.rules
+            .filter(rule => rule.direction === direction)
+            .map((rule, index) => ({ provider, rule, isFirst: index === 0 }))
+    )
+
     return (
         <section>
             <div
@@ -203,9 +219,12 @@ const ChainSection = ({
                     />
                     {directionLabels[direction]}
                 </h3>
-                <span className={'text-muted-foreground text-xs'}>
-                    {describeChain(rules)}
-                </span>
+                {/* "No rules" would contradict the provider's rows below. */}
+                {(rules.length > 0 || lockedRows.length === 0) && (
+                    <span className={'text-muted-foreground text-xs'}>
+                        {describeChain(rules)}
+                    </span>
+                )}
                 <span className={'flex-1'} />
                 <Button variant={'outline'} size={'sm'} onClick={onAdd}>
                     <IconPlus className={'size-4'} />
@@ -213,7 +232,7 @@ const ChainSection = ({
                 </Button>
             </div>
 
-            {rules.length > 0 && (
+            {(rules.length > 0 || lockedRows.length > 0) && (
                 <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
@@ -278,6 +297,23 @@ const ChainSection = ({
                             </TableRow>
                         </TableHeader>
                         <TableBody>
+                            {lockedRows.map(
+                                ({ provider, rule, isFirst }, i) => (
+                                    <PolicyRuleRow
+                                        key={`${provider.uuid}-${i}`}
+                                        policy={provider}
+                                        rule={rule}
+                                        isFirst={isFirst}
+                                        isMutating={isMutating}
+                                        onToggle={isOn =>
+                                            onProviderPolicyToggle(
+                                                provider,
+                                                isOn
+                                            )
+                                        }
+                                    />
+                                )
+                            )}
                             <SortableContext
                                 items={rules.map(rule => rule.position!)}
                                 strategy={verticalListSortingStrategy}

@@ -233,6 +233,14 @@ Route::prefix('/servers/{server}')->middleware(
             [Client\Servers\FirewallController::class, 'destroy'],
         )->whereNumber('position');
 
+        // The admin's policies: read with the rules, turned off where the admin
+        // allowed it. A policy belongs to no server, so the controller checks
+        // it covers this one.
+        Route::get('/policies', [Client\Servers\FirewallPolicyController::class, 'index'])
+            ->middleware('can:viewFirewall,server');
+        Route::put('/policies/{firewallPolicy}', [Client\Servers\FirewallPolicyController::class, 'update'])
+            ->withoutScopedBindings();
+
         Route::middleware('can:viewFirewall,server')->group(function () {
             Route::get('/refs', [Client\Servers\FirewallController::class, 'refs']);
             Route::get('/macros', [Client\Servers\FirewallController::class, 'macros']);

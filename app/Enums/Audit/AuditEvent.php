@@ -90,6 +90,8 @@ enum AuditEvent: string
     case SERVER_FIREWALL_RULE_UPDATED = 'server.firewall.rule-updated';
     case SERVER_FIREWALL_RULE_DELETED = 'server.firewall.rule-deleted';
     case SERVER_FIREWALL_RULE_MOVED = 'server.firewall.rule-moved';
+    // A client turning an admin firewall policy off or back on for their own server.
+    case SERVER_FIREWALL_POLICY_UPDATED = 'server.firewall.policy-updated';
     case SERVER_PORT_FORWARD_CREATED = 'server.port-forward.created';
     case SERVER_PORT_FORWARD_UPDATED = 'server.port-forward.updated';
     case SERVER_PORT_FORWARD_DELETED = 'server.port-forward.deleted';
@@ -263,6 +265,9 @@ enum AuditEvent: string
     case ADMIN_BACKUP_POLICY_CREATED = 'admin.backup-policy.created';
     case ADMIN_BACKUP_POLICY_UPDATED = 'admin.backup-policy.updated';
     case ADMIN_BACKUP_POLICY_DELETED = 'admin.backup-policy.deleted';
+    case ADMIN_FIREWALL_POLICY_CREATED = 'admin.firewall-policy.created';
+    case ADMIN_FIREWALL_POLICY_UPDATED = 'admin.firewall-policy.updated';
+    case ADMIN_FIREWALL_POLICY_DELETED = 'admin.firewall-policy.deleted';
     case ADMIN_IMAGE_GROUP_CREATED = 'admin.image-group.created';
     case ADMIN_IMAGE_GROUP_UPDATED = 'admin.image-group.updated';
     case ADMIN_IMAGE_GROUP_DELETED = 'admin.image-group.deleted';

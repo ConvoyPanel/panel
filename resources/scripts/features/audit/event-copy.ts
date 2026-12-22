@@ -227,6 +227,17 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         verb: 'changed a firewall rule',
         detail: p => pick(p, 'macro', 'destination_port', 'protocol'),
     },
+    'server.firewall.policy-updated': {
+        verb: 'changed a provider firewall policy',
+        detail: p => {
+            const name = pick(p, 'policy')
+            const on = p.is_enabled
+
+            if (typeof on !== 'boolean') return name
+
+            return name ? `${name}: ${on ? 'on' : 'off'}` : on ? 'on' : 'off'
+        },
+    },
     'server.firewall.rule-deleted': {
         verb: 'deleted a firewall rule',
         detail: () => null,
@@ -594,6 +605,9 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.backup-policy.created': { verb: 'created a backup policy' },
     'admin.backup-policy.updated': { verb: 'updated a backup policy' },
     'admin.backup-policy.deleted': { verb: 'deleted a backup policy' },
+    'admin.firewall-policy.created': { verb: 'created a firewall policy' },
+    'admin.firewall-policy.updated': { verb: 'updated a firewall policy' },
+    'admin.firewall-policy.deleted': { verb: 'deleted a firewall policy' },
     'admin.webhook.created': { verb: 'created a webhook' },
     'admin.webhook.updated': { verb: 'updated a webhook' },
     'admin.webhook.deleted': { verb: 'deleted a webhook' },

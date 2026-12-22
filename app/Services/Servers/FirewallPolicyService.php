@@ -1,0 +1,245 @@
+<?php
+
+namespace App\Services\Servers;
+
+use App\Data\Server\Proxmox\Firewall\FirewallRuleData;
+use App\Enums\Node\NodeStatus;
+use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\SyncServerFirewallPoliciesJob;
+use App\Models\Cluster;
+use App\Models\FirewallPolicy;
+use App\Models\Node;
+use App\Models\Server;
+use App\Services\Proxmox\Cluster\ProxmoxClusterFirewallClient;
+use App\Services\Proxmox\Server\ProxmoxFirewallClient;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection;
+
+/**
+ * Puts firewall policies into Proxmox: each policy's security group in the
+ * clusters it reaches, and the `GROUP` rows at the top of each covered
+ * server's ruleset.
+ *
+ * Both writes compare what Proxmox has with what it should have and change
+ * nothing when they match, so a sync can run as often as anything changes.
+ */
+class FirewallPolicyService
+{
+    public function __construct(
+        private ProxmoxClusterFirewallClient $clusterClient,
+        private ProxmoxFirewallClient $serverClient,
+    ) {}
+
+    /**
+     * Gives a server's ruleset exactly the `GROUP` rows of the policies that
+     * apply to it, at the top and in order.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function syncServer(Server $server): void
+    {
+        $policies = FirewallPolicy::appliedTo($server)->get();
+
+        if ($policies->isNotEmpty()) {
+            $groups = $this->clusterClient->setNode($server->node)->getGroups();
+
+            $policies
+                ->reject(fn (FirewallPolicy $policy) => in_array($policy->groupName(), $groups, true))
+                ->each(fn (FirewallPolicy $policy) => $this->syncGroup($policy, $server->node));
+        }
+
+        $wanted = $policies->map(fn (FirewallPolicy $policy) => $policy->groupName())->values()->all();
+
+        $this->serverClient->setServer($server);
+        $rules = $this->serverClient->getRawRules();
+
+        if ($this->hasPolicyRows($rules, $wanted)) {
+            return;
+        }
+
+        // Highest first, so each delete leaves the positions below it as they were.
+        collect($rules)
+            ->filter(fn (array $rule) => self::isPolicyRow($rule))
+            ->sortByDesc('pos')
+            ->each(fn (array $rule) => $this->serverClient->deleteRule((int) $rule['pos']));
+
+        // A new rule always lands at the top, so the last one added ends up first.
+        foreach (array_reverse($policies->all()) as $policy) {
+            $this->serverClient->createRule([
+                'type' => 'group',
+                'action' => $policy->groupName(),
+                'enable' => 1,
+                'comment' => 'Convoy firewall policy',
+            ]);
+        }
+    }
+
+    /**
+     * Makes the policy's security group in a node's cluster, or puts its
+     * rules back when they differ from the policy's.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function syncGroup(FirewallPolicy $policy, Node $through): void
+    {
+        $this->clusterClient->setNode($through);
+        $group = $policy->groupName();
+
+        if (! in_array($group, $this->clusterClient->getGroups(), true)) {
+            $this->clusterClient->createGroup($group, 'Convoy: '.$policy->name);
+        }
+
+        $current = $this->clusterClient->getGroupRules($group);
+        $wanted = array_map(fn (FirewallRuleData $rule) => $rule->toPayload(), $policy->ruleData());
+
+        if ($this->sameRules($current, $wanted)) {
+            return;
+        }
+
+        foreach (array_reverse($current) as $rule) {
+            $this->clusterClient->deleteGroupRule($group, (int) $rule['pos']);
+        }
+
+        foreach (array_reverse($wanted) as $payload) {
+            $this->clusterClient->createGroupRule($group, $payload);
+        }
+    }
+
+    /**
+     * Removes a deleted policy's group from a cluster. Proxmox refuses while a
+     * server still points at it, so the servers go first.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function deleteGroup(string $group, Node $through): void
+    {
+        $this->clusterClient->setNode($through);
+
+        if (in_array($group, $this->clusterClient->getGroups(), true)) {
+            $this->clusterClient->deleteGroup($group);
+        }
+    }
+
+    /**
+     * Queues a sync for every built server in the list.
+     *
+     * @param  iterable<int>  $serverIds
+     */
+    public function queueServers(iterable $serverIds): void
+    {
+        foreach ($serverIds as $id) {
+            SyncServerFirewallPoliciesJob::dispatch($id);
+        }
+    }
+
+    /**
+     * The built servers a change to this policy can reach.
+     *
+     * @return list<int>
+     */
+    public function serverIdsInScope(FirewallPolicy $policy): array
+    {
+        return $policy->serversInScope()->whereNotNull('vmid')->pluck('id')->all();
+    }
+
+    /**
+     * One member of each cluster with a node this policy covers, to make or
+     * update its group through.
+     *
+     * @return Collection<int, Node>
+     */
+    public function nodesToReach(FirewallPolicy $policy): Collection
+    {
+        return Cluster::query()
+            ->with('nodes')
+            ->get()
+            ->filter(fn (Cluster $cluster) => $cluster->nodes->contains(fn (Node $node) => $policy->coversNode($node)))
+            ->map(fn (Cluster $cluster) => $this->reachableNode($cluster))
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * One reachable member of every cluster.
+     *
+     * @return Collection<int, Node>
+     */
+    public function nodesInEveryCluster(): Collection
+    {
+        return Cluster::query()
+            ->with('nodes')
+            ->get()
+            ->map(fn (Cluster $cluster) => $this->reachableNode($cluster))
+            ->filter()
+            ->values();
+    }
+
+    private function reachableNode(Cluster $cluster): ?Node
+    {
+        return $cluster->nodes->first(
+            fn (Node $node) => $node->currentStatus() === NodeStatus::ONLINE && $node->proxiesProxmox(),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule  a raw Proxmox rule
+     */
+    private static function isPolicyRow(array $rule): bool
+    {
+        return ($rule['type'] ?? null) === 'group' && FirewallPolicy::isGroupName($rule['action'] ?? null);
+    }
+
+    /**
+     * Whether the ruleset opens with exactly these policy rows, in this order,
+     * and has none anywhere else.
+     *
+     * @param  list<array<string, mixed>>  $rules
+     * @param  list<string>  $wanted
+     */
+    private function hasPolicyRows(array $rules, array $wanted): bool
+    {
+        $leading = array_slice($rules, 0, count($wanted));
+        $rows = array_filter($rules, fn (array $rule) => self::isPolicyRow($rule));
+
+        return count($rows) === count($wanted)
+            && array_column($leading, 'action') === $wanted
+            && collect($leading)->every(fn (array $rule) => self::isPolicyRow($rule) && (int) ($rule['enable'] ?? 1) === 1);
+    }
+
+    /**
+     * Whether a group's rules, as Proxmox returns them, are these payloads in
+     * this order. Only the keys Convoy writes are compared.
+     *
+     * @param  list<array<string, mixed>>  $current
+     * @param  list<array<string, mixed>>  $wanted
+     */
+    private function sameRules(array $current, array $wanted): bool
+    {
+        if (count($current) !== count($wanted)) {
+            return false;
+        }
+
+        $keys = ['type', 'action', 'enable', ...array_values(FirewallRuleData::OPTIONAL_KEYS)];
+
+        foreach ($wanted as $index => $payload) {
+            foreach ($keys as $key) {
+                $have = $current[$index][$key] ?? null;
+                $want = $payload[$key] ?? null;
+
+                if ($key === 'enable') {
+                    $have = (int) ($have ?? 1);
+                    $want = (int) ($want ?? 1);
+                }
+
+                if ((string) $have !== (string) $want) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+}

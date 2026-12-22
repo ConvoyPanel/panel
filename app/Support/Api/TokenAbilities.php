@@ -28,6 +28,7 @@ final class TokenAbilities extends ScopedTokenAbilities
         'server-presets',
         'backups',
         'backup-policies',
+        'firewall-policies',
         'address-block-groups',
         'images',
         'image-groups',

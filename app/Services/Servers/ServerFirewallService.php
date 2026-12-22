@@ -94,7 +94,12 @@ class ServerFirewallService
     {
         $this->firewallClient->setServer($server);
 
-        $desiredPosition = $position ?? $this->getRules($server)->count();
+        $rules = $this->firewallClient->getRawRules();
+        $pinned = $this->pinnedCount($rules);
+
+        // Never above the firewall policies: a rule there would be matched
+        // before them and could undo them.
+        $desiredPosition = max($position ?? count($rules), $pinned);
 
         /*
          * Proxmox ignores `pos` on create and always inserts at the top of the
@@ -111,6 +116,27 @@ class ServerFirewallService
         if ($desiredPosition > 0) {
             $this->firewallClient->moveRule(0, $this->toInsertIndex(0, $desiredPosition));
         }
+    }
+
+    /**
+     * How many `GROUP` rows sit at the top of a ruleset: the firewall policies
+     * Convoy pinned there, which the client's rules always go below.
+     *
+     * @param  list<array<string, mixed>>  $rules  as {@see ProxmoxFirewallClient::getRawRules()} returns them
+     */
+    private function pinnedCount(array $rules): int
+    {
+        $count = 0;
+
+        foreach ($rules as $rule) {
+            if (($rule['type'] ?? null) !== 'group') {
+                break;
+            }
+
+            $count++;
+        }
+
+        return $count;
     }
 
     /**
@@ -176,6 +202,9 @@ class ServerFirewallService
         $this->findRule($server, $position);
 
         $this->firewallClient->setServer($server);
+
+        // As with a new rule, nothing moves above the firewall policies.
+        $newPosition = max($newPosition, $this->pinnedCount($this->firewallClient->getRawRules()));
 
         $this->guardAgainstStaleWrite(
             fn () => $this->firewallClient->moveRule(

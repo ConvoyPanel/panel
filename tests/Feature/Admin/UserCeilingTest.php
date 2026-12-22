@@ -495,7 +495,7 @@ describe('an API token', function () {
         $narrow = operator([AdminPermission::USERS_READ, AdminPermission::SERVERS_READ]);
         $token = ceilingToken([
             'users:write', 'admin-roles:read',
-            'servers:read', 'server-presets:read', 'backups:read', 'backup-policies:read',
+            'servers:read', 'server-presets:read', 'backups:read', 'backup-policies:read', 'firewall-policies:read',
         ]);
         $customer = User::factory()->create();
 

@@ -2,6 +2,7 @@ import {
     type FirewallPolicy,
     type FirewallRule,
     type RuleDirection,
+    type ServerFirewallPolicy,
     appendPosition,
     deleteRule,
     firewallQueries,
@@ -10,8 +11,10 @@ import {
     reorderRules,
     ruleToFormValues,
     rulesInChain,
+    setPolicyOn,
     updateRule,
     useFirewallOptions,
+    useFirewallPolicies,
     useFirewallRules,
     willBlockSsh,
     withLogging,
@@ -55,6 +58,30 @@ const FirewallLedger = ({ uuid }: Props) => {
 
     const rules = optimisticRules ?? serverRules
     const { data: options } = useFirewallOptions(uuid)
+    const { data: providerPolicies } = useFirewallPolicies(uuid)
+
+    const { mutate: toggleProviderPolicy, isPending: isTogglingPolicy } =
+        useMutation({
+            mutationFn: ({
+                policy,
+                isOn,
+            }: {
+                policy: ServerFirewallPolicy
+                isOn: boolean
+            }) => setPolicyOn(uuid, policy.uuid, isOn),
+            onSuccess: () =>
+                queryClient.invalidateQueries({
+                    queryKey: firewallQueries.policies(uuid).queryKey,
+                }),
+            onError: error =>
+                toast.add({
+                    title: getApiErrorMessage(
+                        error,
+                        "Couldn't change the policy."
+                    ),
+                    type: 'error',
+                }),
+        })
 
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editing, setEditing] = useState<FirewallRule | undefined>()
@@ -256,6 +283,7 @@ const FirewallLedger = ({ uuid }: Props) => {
     const chainProps = (direction: RuleDirection) => ({
         direction,
         rules: rulesInChain(rules, direction),
+        providerPolicies: providerPolicies ?? [],
         policy:
             (direction === 'in'
                 ? options?.inboundPolicy
@@ -267,7 +295,7 @@ const FirewallLedger = ({ uuid }: Props) => {
         ),
         isPending: !options,
         isSaving: isSavingOptions,
-        isMutating: isReordering || isToggling,
+        isMutating: isReordering || isToggling || isTogglingPolicy,
         onAdd: () => openCreate(direction),
         onEdit: openEdit,
         onDelete,
@@ -278,6 +306,8 @@ const FirewallLedger = ({ uuid }: Props) => {
             onPolicyChange(direction, policy),
         onLoggingChange: (enabled: boolean) =>
             onLoggingChange(direction, enabled),
+        onProviderPolicyToggle: (policy: ServerFirewallPolicy, isOn: boolean) =>
+            toggleProviderPolicy({ policy, isOn }),
     })
 
     return (

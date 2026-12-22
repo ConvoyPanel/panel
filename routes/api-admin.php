@@ -190,6 +190,28 @@ Route::prefix('/backup-policies')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
+| Firewall Policy Routes
+|--------------------------------------------------------------------------
+|
+| Endpoint: /api/admin/firewall-policies
+|
+| Firewall rules above the client's own on every server on every node, or on
+| a few. A node's page lists the ones covering it with `filter[node]`.
+|
+*/
+Route::prefix('/firewall-policies')->group(function () {
+    Route::get('/', [Admin\FirewallPolicyController::class, 'index']);
+    Route::post('/', [Admin\FirewallPolicyController::class, 'store']);
+
+    Route::prefix('/{firewall_policy}')->group(function () {
+        Route::get('/', [Admin\FirewallPolicyController::class, 'show']);
+        Route::put('/', [Admin\FirewallPolicyController::class, 'update']);
+        Route::delete('/', [Admin\FirewallPolicyController::class, 'destroy']);
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
 | Server Controller Routes
 |--------------------------------------------------------------------------
 |

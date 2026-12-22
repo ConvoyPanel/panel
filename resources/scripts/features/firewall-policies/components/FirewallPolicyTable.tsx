@@ -1,0 +1,322 @@
+import { cn } from '@/utils'
+import { isolate } from '@/utils/bidi.ts'
+import { plural } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
+import {
+    IconArrowDown,
+    IconArrowUp,
+    IconChevronRight,
+    IconHexagon,
+    IconLock,
+    IconShieldCheck,
+} from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
+
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
+import { Tag } from '@/components/ui/Badge'
+import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/DropdownMenu'
+import { Switch } from '@/components/ui/Switch'
+import Actions from '@/components/ui/Table/Actions.tsx'
+import { toast } from '@/components/ui/Toast'
+
+import {
+    type FirewallPolicy,
+    deleteFirewallPolicy,
+    describePolicyRule,
+    refreshFirewallPolicies,
+    updateFirewallPolicy,
+} from '../api.ts'
+
+const actionStyles = {
+    ACCEPT: 'text-success',
+    DROP: 'text-destructive',
+    REJECT: 'text-destructive/80',
+} as const
+
+/** The first rule, and how many more. */
+const Rules = ({ policy }: { policy: FirewallPolicy }) => {
+    const { t } = useLingui()
+    const [first] = policy.rules
+    const more = policy.rules.length - 1
+
+    if (!first) return null
+
+    const Arrow = first.direction === 'in' ? IconArrowDown : IconArrowUp
+
+    return (
+        <span
+            className={cn(
+                'flex items-center gap-1.5 whitespace-nowrap',
+                !policy.isEnabled && 'text-faint'
+            )}
+        >
+            <Arrow
+                className='text-muted-foreground size-3.5'
+                stroke={2}
+                aria-label={first.direction === 'in' ? t`Inbound` : t`Outbound`}
+            />
+            <span
+                className={cn(
+                    'text-xs font-semibold tracking-wide',
+                    policy.isEnabled && actionStyles[first.action]
+                )}
+            >
+                {first.action}
+            </span>
+            <span className='font-mono text-xs'>
+                {describePolicyRule(first)}
+            </span>
+            {more > 0 && <span className='text-faint'>+{more}</span>}
+        </span>
+    )
+}
+
+const AppliesTo = ({ policy }: { policy: FirewallPolicy }) => {
+    const { t } = useLingui()
+
+    if (policy.appliesToAllNodes) {
+        return (
+            <span className='text-foreground flex items-center gap-2 whitespace-nowrap'>
+                <IconHexagon
+                    className='text-muted-foreground size-4'
+                    stroke={1.75}
+                    aria-hidden
+                />
+                {t`All nodes`}
+            </span>
+        )
+    }
+
+    const shown = policy.nodeTags.slice(0, 2)
+    const more = policy.nodeTags.length - shown.length
+
+    return (
+        <span className='flex min-w-0 items-center gap-1'>
+            {shown.map(tag => (
+                <Tag key={tag} className='text-muted-foreground'>
+                    {tag}
+                </Tag>
+            ))}
+            {more > 0 && (
+                <span className='text-hint text-muted-foreground pl-1 whitespace-nowrap'>
+                    +{more}
+                </span>
+            )}
+        </span>
+    )
+}
+
+const ClientsCan = ({ policy }: { policy: FirewallPolicy }) => {
+    const { t } = useLingui()
+
+    if (!policy.clientsCanDisable) {
+        return (
+            <span className='text-faint flex items-center gap-1.5 whitespace-nowrap'>
+                <IconLock className='size-3.5' stroke={2} aria-hidden />
+                {t`Nothing`}
+            </span>
+        )
+    }
+
+    return <Tag>{t`Turn off`}</Tag>
+}
+
+/** How many servers it covers, and how many of them it skips. */
+const Servers = ({ policy }: { policy: FirewallPolicy }) => {
+    const { t } = useLingui()
+
+    if (!policy.isEnabled) {
+        return <span className='text-faint'>{t`Paused`}</span>
+    }
+
+    const skipped = policy.exemptServers.length + policy.turnedOffCount
+    const detail = [
+        policy.exemptServers.length > 0 &&
+            t`${policy.exemptServers.length} exempt`,
+        policy.turnedOffCount > 0 && t`${policy.turnedOffCount} off`,
+    ]
+        .filter(Boolean)
+        .join(' · ')
+
+    return (
+        <span className='whitespace-nowrap tabular-nums'>
+            {Math.max(0, policy.serverCount - skipped)}
+            {detail && <span className='text-faint'> · {detail}</span>}
+        </span>
+    )
+}
+
+interface Props {
+    policies: FirewallPolicy[]
+    onEdit: (policy: FirewallPolicy) => void
+    /**
+     * On a node's page, panel-wide policies are only shown: they belong to
+     * Policies, and the row links there instead.
+     */
+    readOnly?: (policy: FirewallPolicy) => boolean
+}
+
+/** Firewall policies as a tray (Policies board, Firewall tab). */
+const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
+    const { t } = useLingui()
+    const confirm = useConfirmationStore(state => state.confirm)
+    const [pending, setPending] = useState<string | null>(null)
+
+    const toggle = async (policy: FirewallPolicy, isEnabled: boolean) => {
+        setPending(policy.uuid)
+
+        try {
+            await updateFirewallPolicy(policy.uuid, { is_enabled: isEnabled })
+            await refreshFirewallPolicies()
+        } catch {
+            toast.add({
+                title: isEnabled
+                    ? t`Couldn’t resume the policy.`
+                    : t`Couldn’t pause the policy.`,
+                type: 'error',
+            })
+        } finally {
+            setPending(null)
+        }
+    }
+
+    const remove = async (policy: FirewallPolicy) => {
+        const servers = plural(policy.serverCount, {
+            one: '# server',
+            other: '# servers',
+        })
+        const confirmed = await confirm({
+            title: t`Delete ${isolate(policy.name)}?`,
+            description: t`Deleting this policy takes its rules off ${servers}.`,
+            confirmText: t`Delete policy`,
+            confirmButton: { variant: 'destructive' },
+        })
+
+        if (!confirmed) return
+
+        try {
+            await deleteFirewallPolicy(policy.uuid)
+            await refreshFirewallPolicies()
+            toast.add({ title: t`Policy deleted`, type: 'success' })
+        } catch {
+            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
+        }
+    }
+
+    const columns: CardTableColumn<FirewallPolicy>[] = [
+        {
+            key: 'name',
+            header: t`Name`,
+            fill: true,
+            className: 'max-w-0 min-w-40',
+            cell: policy => (
+                <span className='flex min-w-0 items-center gap-2.5'>
+                    <span
+                        aria-hidden
+                        className={cn(
+                            'grid size-6 shrink-0 place-items-center rounded-[6px] [&_svg]:size-4',
+                            policy.isEnabled
+                                ? 'bg-info-tint text-info-text'
+                                : 'bg-hover text-muted-foreground'
+                        )}
+                    >
+                        <IconShieldCheck stroke={1.75} />
+                    </span>
+                    {readOnly?.(policy) ? (
+                        <span className='text-foreground truncate font-medium'>
+                            {policy.name}
+                        </span>
+                    ) : (
+                        <button
+                            type='button'
+                            className='text-foreground truncate text-left font-medium underline-offset-4 hover:underline'
+                            onClick={() => onEdit(policy)}
+                        >
+                            {policy.name}
+                        </button>
+                    )}
+                </span>
+            ),
+        },
+        {
+            key: 'rules',
+            header: t`Rules`,
+            cell: policy => <Rules policy={policy} />,
+        },
+        {
+            key: 'applies',
+            header: t`Applies to`,
+            cell: policy => <AppliesTo policy={policy} />,
+        },
+        {
+            key: 'clients',
+            header: t`Clients can`,
+            cell: policy => <ClientsCan policy={policy} />,
+        },
+        {
+            key: 'servers',
+            header: t`Servers`,
+            cell: policy => <Servers policy={policy} />,
+        },
+        {
+            key: 'switch',
+            cell: policy =>
+                readOnly?.(policy) ? null : (
+                    <Switch
+                        checked={policy.isEnabled}
+                        disabled={pending === policy.uuid}
+                        onCheckedChange={checked => toggle(policy, checked)}
+                        aria-label={
+                            policy.isEnabled
+                                ? t`Pause ${policy.name}`
+                                : t`Resume ${policy.name}`
+                        }
+                        className='align-middle'
+                    />
+                ),
+        },
+        {
+            key: 'actions',
+            align: 'right',
+            cell: policy =>
+                readOnly?.(policy) ? (
+                    <Link
+                        to='/admin/policies/firewall'
+                        aria-label={t`Open ${policy.name} in Policies`}
+                        className='text-faint hover:text-foreground hover:bg-hover -mr-2 ml-auto grid size-7 place-items-center rounded-[7px]'
+                    >
+                        <IconChevronRight className='size-[15px]' stroke={2} />
+                    </Link>
+                ) : (
+                    <Actions>
+                        <DropdownMenuItem onClick={() => onEdit(policy)}>
+                            {t`Edit`}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            variant='destructive'
+                            onClick={() => remove(policy)}
+                        >
+                            {t`Delete`}
+                        </DropdownMenuItem>
+                    </Actions>
+                ),
+        },
+    ]
+
+    return (
+        <CardTable
+            caption={t`Firewall policies`}
+            rows={policies}
+            rowKey={policy => policy.uuid}
+            columns={columns}
+        />
+    )
+}
+
+export default FirewallPolicyTable

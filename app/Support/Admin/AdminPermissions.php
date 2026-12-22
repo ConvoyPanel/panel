@@ -39,6 +39,7 @@ final class AdminPermissions
         'backups' => 'servers',
         // A policy decides what happens to servers, on every node it covers.
         'backup-policies' => 'servers',
+        'firewall-policies' => 'servers',
         'address-block-groups' => 'address-block-groups',
         'images' => 'image-groups',
         'image-groups' => 'image-groups',

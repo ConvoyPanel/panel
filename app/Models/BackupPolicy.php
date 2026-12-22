@@ -6,9 +6,9 @@ use App\Enums\Server\Backup\BackupFrequency;
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
 use App\Models\Concerns\HasBackupCadence;
+use App\Models\Concerns\TargetsNodeTags;
 use App\Support\Backups\EffectiveBackupPolicy;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -47,7 +47,7 @@ use Illuminate\Support\Str;
  */
 class BackupPolicy extends Model
 {
-    use HasBackupCadence, HasFactory;
+    use HasBackupCadence, HasFactory, TargetsNodeTags;
 
     protected $guarded = ['id', 'uuid', 'created_at', 'updated_at'];
 
@@ -117,54 +117,6 @@ class BackupPolicy extends Model
     public function backups(): HasMany
     {
         return $this->hasMany(Backup::class);
-    }
-
-    /**
-     * Policies that cover a node: every panel-wide one, and the tagged ones
-     * whose every tag the node carries.
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeCoveringNode(Builder $query, Node $node): void
-    {
-        $query->where(fn (Builder $query) => $query
-            ->where('applies_to_all_nodes', true)
-            ->orWhere(fn (Builder $query) => $query
-                ->whereRaw('jsonb_array_length(node_tags) > 0')
-                ->whereRaw('node_tags <@ ?::jsonb', [json_encode($node->tags ?? [])])));
-    }
-
-    /**
-     * The servers this policy backs up, before any client turned it off.
-     *
-     * @return Builder<Server>
-     */
-    public function serversInScope(): Builder
-    {
-        $query = Server::query();
-
-        if ($this->applies_to_all_nodes) {
-            return $query;
-        }
-
-        // A policy with no tags left covers nothing, not everything.
-        if ($this->node_tags === []) {
-            return $query->whereRaw('false');
-        }
-
-        return $query->whereIn('node_id', Node::query()
-            ->select('id')
-            ->whereJsonContains('tags', $this->node_tags));
-    }
-
-    public function covers(Server $server): bool
-    {
-        if ($this->applies_to_all_nodes) {
-            return true;
-        }
-
-        return $this->node_tags !== []
-            && array_diff($this->node_tags, $server->node->tags ?? []) === [];
     }
 
     /**

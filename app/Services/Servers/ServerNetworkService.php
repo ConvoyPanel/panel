@@ -9,7 +9,9 @@ use App\Enums\Network\AddressVersion;
 use App\Enums\Server\NetworkDeviceModel;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
+use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Address;
+use App\Models\FirewallPolicy;
 use App\Models\NetworkInterface;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
@@ -40,6 +42,13 @@ class ServerNetworkService
         }
 
         $this->firewallService->configureFirewall($server);
+
+        // A new, rebuilt or imported server gets the firewall policies that
+        // cover its node, and a moved one those of where it is now.
+        if (FirewallPolicy::query()->exists()) {
+            SyncServerFirewallPoliciesJob::dispatch($server->id)->afterCommit();
+        }
+
         $this->firewallService->clearIpsets($server);
         $this->lockServerAddresses($server);
 

@@ -19,7 +19,6 @@ import {
     SegmentedControl,
     SegmentedControlItem,
 } from '@/components/ui/ToggleGroup'
-import { Heading } from '@/components/ui/Typography'
 
 type Scope = 'all' | 'panel' | 'tagged'
 
@@ -38,12 +37,10 @@ const BackupPolicies = () => {
         <PolicyDialog target={target} close={() => setTarget(null)} />
     )
 
-    // None at all: the empty state is the page (Empty board).
     if (policies && policies.length === 0) {
         return (
             <>
                 <SimpleEmptyState
-                    page
                     illustration='backup'
                     title='No backup policies'
                     description='Back up every server on the panel, or on nodes with a tag.'
@@ -61,7 +58,6 @@ const BackupPolicies = () => {
 
     return (
         <>
-            <Heading>Backup policies</Heading>
             <PageToolbar actions={addButton}>
                 <SegmentedControl
                     value={scope}
@@ -104,7 +100,7 @@ const BackupPolicies = () => {
 }
 
 export const Route = createLazyFileRoute(
-    '/_app/admin/_dashboard/backup-policies'
+    '/_app/admin/_dashboard/policies/backups'
 )({
     component: BackupPolicies,
 })

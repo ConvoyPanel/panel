@@ -4,10 +4,10 @@ import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import {
     IconAdjustmentsHorizontal,
     IconDatabase,
-    IconHistory,
     IconLayoutGrid,
     IconNetwork,
     IconServer,
+    IconShieldCheck,
     IconWorld,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
@@ -72,9 +72,9 @@ const NodeLayout = () => {
                 label: 'Configuration',
                 items: [
                     {
-                        icon: IconHistory,
-                        label: 'Backup policies',
-                        path: `/admin/nodes/${nodeId}/backup-policies`,
+                        icon: IconShieldCheck,
+                        label: 'Policies',
+                        path: `/admin/nodes/${nodeId}/policies`,
                     },
                     {
                         icon: IconAdjustmentsHorizontal,

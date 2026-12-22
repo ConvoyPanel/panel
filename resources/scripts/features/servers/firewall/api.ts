@@ -1,4 +1,5 @@
 import FirewallController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/FirewallController'
+import FirewallPolicyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/FirewallPolicyController'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
@@ -11,6 +12,11 @@ export type FirewallRef = App.Data.Server.Proxmox.Firewall.FirewallRefData
 export type FirewallMacro = App.Data.Server.Proxmox.Firewall.FirewallMacroData
 export type FirewallLogEntry =
     App.Data.Server.Proxmox.Firewall.FirewallLogEntryData
+/** A provider's firewall policy on this server: rules the client can't change. */
+export type ServerFirewallPolicy =
+    App.Data.Server.Firewall.ServerFirewallPolicyData
+export type ServerFirewallPolicyRule =
+    App.Data.Server.Firewall.FirewallPolicyRuleData
 
 export type RuleDirection = App.Enums.Server.Firewall.RuleDirection
 export type RuleAction = App.Enums.Server.Firewall.RuleAction
@@ -43,6 +49,12 @@ export const firewallQueries = {
         queryOptions({
             queryKey: [...firewallQueries.all(uuid), 'rules'] as const,
             queryFn: () => getRules(uuid),
+        }),
+
+    policies: (uuid: string) =>
+        queryOptions({
+            queryKey: [...firewallQueries.all(uuid), 'policies'] as const,
+            queryFn: () => getPolicies(uuid),
         }),
 
     refs: (uuid: string) =>
@@ -87,6 +99,29 @@ export const getRules = async (uuid: string): Promise<FirewallRule[]> =>
         )
     ).data
 
+export const getPolicies = async (
+    uuid: string
+): Promise<ServerFirewallPolicy[]> =>
+    (
+        await apiFetch<DataResponse<ServerFirewallPolicy[]>>(
+            FirewallPolicyController.index(uuid)
+        )
+    ).data
+
+export const setPolicyOn = async (
+    uuid: string,
+    policy: string,
+    isOn: boolean
+): Promise<void> => {
+    await apiFetch(
+        FirewallPolicyController.update({
+            server: uuid,
+            firewallPolicy: policy,
+        }),
+        { body: { is_enabled: isOn } }
+    )
+}
+
 export const getRefs = async (uuid: string): Promise<FirewallRef[]> =>
     (await apiFetch<DataResponse<FirewallRef[]>>(FirewallController.refs(uuid)))
         .data
@@ -114,6 +149,8 @@ export const useFirewallOptions = (uuid: string) =>
     useQuery(firewallQueries.options(uuid))
 export const useFirewallRules = (uuid: string) =>
     useQuery(firewallQueries.rules(uuid))
+export const useFirewallPolicies = (uuid: string) =>
+    useQuery(firewallQueries.policies(uuid))
 export const useFirewallRefs = (uuid: string) =>
     useQuery(firewallQueries.refs(uuid))
 export const useFirewallMacros = (uuid: string) =>
