@@ -477,7 +477,7 @@ msgstr "{actor} 匯入了現有的 VM"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} imported an image from the catalog"
-msgstr ""
+msgstr "{actor} 從目錄匯入了映像檔"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} invited a user"
@@ -485,7 +485,7 @@ msgstr "{actor} 邀請了使用者"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} locked a backup"
-msgstr ""
+msgstr "{actor} 鎖定了備份"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} migrated the server"
@@ -597,7 +597,7 @@ msgstr "{actor} 淘汰了舊的面板金鑰"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} retried applying settings after a restore"
-msgstr ""
+msgstr "{actor} 在還原後重新套用了設定"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} retried the installation"
@@ -689,7 +689,7 @@ msgstr "{actor} 開啟了 Proxmox 防火牆"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} unlocked a backup"
-msgstr ""
+msgstr "{actor} 解除了備份的鎖定"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} unmounted an ISO"
@@ -1176,7 +1176,7 @@ msgstr "{failedBackups, plural, other {# 份備份失敗}}"
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{failedServers, plural, one {# server with a failed operation} other {# servers with a failed operation}}"
-msgstr ""
+msgstr "{failedServers, plural, other {# 台伺服器作業失敗}}"
 
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 msgid "{finished} of {total} done"
@@ -1622,7 +1622,7 @@ msgstr "<0>{name}</0> 包含：{permissionList}。"
 
 #: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
 msgid "<0>{name}</0> isn't tagged {tags}"
-msgstr ""
+msgstr "<0>{name}</0> 沒有標籤 {tags}"
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "<0>{name}</0> still has servers"
@@ -1687,7 +1687,7 @@ msgstr "90 天"
 
 #: resources/scripts/features/tokens/api.ts
 msgid "A /0 range allows every address. Leave the list empty to do that."
-msgstr ""
+msgstr "/0 範圍會允許所有位址。如要這麼做，請將清單留空。"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "A backup can only be restored while the server is stopped."
@@ -1695,7 +1695,7 @@ msgstr "伺服器停止時才能還原備份。"
 
 #: resources/scripts/features/servers/flag-copy.ts
 msgid "A backup was restored, but Convoy couldn't apply the server's plan, network and firewall settings afterwards. The VM has the backup's, so it can't be started. Apply the settings again once the node is healthy."
-msgstr ""
+msgstr "備份已還原，但 Convoy 之後無法套用伺服器的方案、網路和防火牆設定。VM 目前使用備份中的設定，因此無法開機。請在節點恢復正常後重新套用設定。"
 
 #: resources/scripts/features/nodes/components/Network/CreateNetworkModal.tsx
 msgid "A bridge Proxmox doesn’t list"
@@ -1735,7 +1735,7 @@ msgstr "訪客只能存取與其共用的伺服器，且不能擁有伺服器。
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "A locked backup can't be deleted. Unlock it first."
-msgstr ""
+msgstr "無法刪除已鎖定的備份。請先解除鎖定。"
 
 #: resources/scripts/features/roles/types.ts
 #: resources/scripts/features/users/types.ts
@@ -1752,7 +1752,7 @@ msgstr "網路共用。掛載它的每個節點都會看到相同的檔案。"
 
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "A new hostname applies inside the server the next time it restarts."
-msgstr ""
+msgstr "新主機名稱會在伺服器下次重新啟動後於系統內生效。"
 
 #: resources/scripts/features/nodes/api.ts
 msgid "A node can have up to 32 tags"
@@ -2492,7 +2492,7 @@ msgstr "新增的映像檔會在其他佈建程式之後執行此程式。可在
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "An install, migration or deletion that didn't finish."
-msgstr ""
+msgstr "未完成的安裝、遷移或刪除作業。"
 
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
 msgid "An unexpected error occurred"
@@ -2602,7 +2602,7 @@ msgstr "Anchor 釘選了已淘汰的面板金鑰"
 
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Anchor reached the Proxmox API, but Proxmox doesn’t recognize its token. Run the enrollment command from this page on the node again. It creates a new token."
-msgstr ""
+msgstr "Anchor 已連線到 Proxmox API，但 Proxmox 無法識別其權杖。請在節點上重新執行此頁面的註冊指令，以建立新權杖。"
 
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Anchor reached the Proxmox API, but Proxmox refused its token with a 401. Joining a cluster does this, because the cluster’s API tokens replace the node’s own. Run the enrollment command from this page on the node again. It creates a new token."
@@ -2717,7 +2717,7 @@ msgstr "會在下次開機時透過 cloud-init 套用"
 
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "Applied on the next boot, which also gives the server new host keys"
-msgstr ""
+msgstr "下次啟動時套用，伺服器也會同時取得新的主機金鑰"
 
 #: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
@@ -2733,15 +2733,15 @@ msgstr "仍要套用"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Apply settings again"
-msgstr ""
+msgstr "重新套用設定"
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Applying plan, network and firewall"
-msgstr ""
+msgstr "正在套用方案、網路和防火牆設定"
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Applying plan, network and firewall failed"
-msgstr ""
+msgstr "套用方案、網路和防火牆設定失敗"
 
 #: resources/scripts/features/nodes/components/Overview/ClusterCaNotice.tsx
 msgid "Approve"
@@ -2974,7 +2974,7 @@ msgstr "備份上限：{total} / {limit}"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Backup locked"
-msgstr ""
+msgstr "已鎖定備份"
 
 #: resources/scripts/features/nodes/components/Storages/LoadBalancerSidebar.tsx
 msgid "Backup order saved"
@@ -3017,7 +3017,7 @@ msgstr "備份儲存空間"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Backup unlocked"
-msgstr ""
+msgstr "已解除備份鎖定"
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "backups"
@@ -3186,7 +3186,7 @@ msgstr "已更新區塊"
 
 #: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
 msgid "Blocked"
-msgstr ""
+msgstr "已封鎖"
 
 #: resources/scripts/features/ipam/components/AddressPoolCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/index.lazy.tsx
@@ -3250,7 +3250,7 @@ msgstr "已解除附加橋接器"
 
 #: resources/scripts/routes/_app/admin/_dashboard/images.lazy.tsx
 msgid "Browse catalog"
-msgstr ""
+msgstr "瀏覽目錄"
 
 #: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
 msgid "Browse ISO library"
@@ -3324,7 +3324,7 @@ msgstr "可執行的操作"
 
 #: resources/scripts/features/servers/storage/components/StorageUsageCard.tsx
 msgid "Can't be read until the server's node is back."
-msgstr ""
+msgstr "伺服器所在節點恢復後才能讀取。"
 
 #: resources/scripts/components/ui/AlertDialog/ConfirmDialog.tsx
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
@@ -3470,7 +3470,7 @@ msgstr "變更防火牆規則"
 
 #: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
 msgid "Change node"
-msgstr ""
+msgstr "變更節點"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
 msgid "Change owner"
@@ -3701,11 +3701,11 @@ msgstr "Cloud-init"
 
 #: resources/scripts/features/servers/addresses/components/AddServerAddressesModal.tsx
 msgid "Cloud-init only sets up the primary address of each version. Add any other in the server’s operating system."
-msgstr ""
+msgstr "Cloud-init 只會設定每個 IP 版本的主要位址。其他位址請在伺服器的作業系統中新增。"
 
 #: resources/scripts/features/servers/networking/components/AddressesCard.tsx
 msgid "Cloud-init sets up the primary address of each version. Add the others in the server’s operating system."
-msgstr ""
+msgstr "Cloud-init 會設定每個 IP 版本的主要位址。其餘位址請在伺服器的作業系統中新增。"
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
@@ -3895,7 +3895,7 @@ msgstr "Convoy 與節點的資料可能不同步"
 
 #: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
 msgid "Convoy can't tell whether the server is running. Power actions, the console, usage and firewall changes don't work until the node is back."
-msgstr ""
+msgstr "Convoy 無法判斷伺服器是否執行中。節點恢復之前，電源操作、主控台、用量和防火牆變更都無法使用。"
 
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Convoy could not connect to this host"
@@ -4059,7 +4059,7 @@ msgstr "無法新增位址集區"
 
 #: resources/scripts/features/servers/components/admin/detail/AddServerDiskModal.tsx
 msgid "Couldn’t add the disk"
-msgstr ""
+msgstr "無法新增磁碟"
 
 #: resources/scripts/features/images/components/CreateImageCard.tsx
 msgid "Couldn’t add the image."
@@ -4096,7 +4096,7 @@ msgstr "無法新增儲存空間。"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Couldn't apply the settings"
-msgstr ""
+msgstr "無法套用設定"
 
 #: resources/scripts/features/nodes/components/Overview/ClusterCaNotice.tsx
 msgid "Couldn't approve the new CA"
@@ -4300,7 +4300,7 @@ msgstr "無法中斷帳號連結"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Couldn't dismiss the failure"
-msgstr ""
+msgstr "無法關閉此失敗通知"
 
 #: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
 msgid "Couldn't eject the ISO"
@@ -4356,7 +4356,7 @@ msgstr "無法載入用量紀錄"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Couldn't lock the backup"
-msgstr ""
+msgstr "無法鎖定備份"
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Couldn't make {bridge} VLAN-aware"
@@ -4372,7 +4372,7 @@ msgstr "無法移動區塊"
 
 #: resources/scripts/features/servers/components/admin/detail/MoveServerDiskModal.tsx
 msgid "Couldn’t move the disk"
-msgstr ""
+msgstr "無法移動磁碟"
 
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
@@ -4405,7 +4405,7 @@ msgstr "無法讀取 <0>{pickedName}</0>"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Couldn’t read the catalog"
-msgstr ""
+msgstr "無法讀取目錄"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 msgid "Couldn’t read the server’s settings from its node."
@@ -4417,7 +4417,7 @@ msgstr "無法重新傳送"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Couldn’t refresh the catalog."
-msgstr ""
+msgstr "無法重新整理目錄。"
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Couldn't release {ip}"
@@ -4449,7 +4449,7 @@ msgstr "無法移除圖片"
 
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "Couldn’t rename the server"
-msgstr ""
+msgstr "無法重新命名伺服器"
 
 #: resources/scripts/features/servers/firewall/components/FirewallLedger.tsx
 msgid "Couldn't reorder the rules"
@@ -4477,7 +4477,7 @@ msgstr "無法重設伺服器"
 
 #: resources/scripts/features/servers/components/admin/detail/ResizeServerDiskModal.tsx
 msgid "Couldn’t resize the disk"
-msgstr ""
+msgstr "無法調整磁碟大小"
 
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "Couldn't restart {name}"
@@ -4680,7 +4680,7 @@ msgstr "無法將伺服器關機"
 
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 msgid "Couldn't sign in"
-msgstr ""
+msgstr "無法登入"
 
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "Couldn't sign in as the user"
@@ -4721,7 +4721,7 @@ msgstr "無法暫停伺服器"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 msgid "Couldn’t suspend the server"
-msgstr ""
+msgstr "無法暫停伺服器"
 
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "Couldn't suspend the user"
@@ -4757,7 +4757,7 @@ msgstr "無法取消連結此登入方式"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Couldn't unlock the backup"
-msgstr ""
+msgstr "無法解除備份鎖定"
 
 #: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
 msgid "Couldn't unmount the ISO"
@@ -4769,7 +4769,7 @@ msgstr "無法取消保留 {ip}"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 msgid "Couldn’t unsuspend the server"
-msgstr ""
+msgstr "無法解除伺服器的暫停狀態"
 
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "Couldn't unsuspend the user"
@@ -4826,11 +4826,11 @@ msgstr "無法更新 ISO。"
 
 #: resources/scripts/features/servers/networking/components/NameserversCard.tsx
 msgid "Couldn’t update the nameservers"
-msgstr ""
+msgstr "無法更新名稱伺服器"
 
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "Couldn’t update the password"
-msgstr ""
+msgstr "無法更新密碼"
 
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
 msgid "Couldn't update the reservation"
@@ -4855,7 +4855,7 @@ msgstr "無法更新單一登入設定"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "Couldn’t update the SSH keys"
-msgstr ""
+msgstr "無法更新 SSH 金鑰"
 
 #: resources/scripts/features/isos/components/CreateISOModal.tsx
 msgid "Couldn’t upload the ISO."
@@ -5001,7 +5001,7 @@ msgstr "建立者"
 
 #: resources/scripts/features/nodes/components/Network/CreateNatNetworkModal.tsx
 msgid "Creates a Proxmox SDN zone on this node. Servers on it reach the internet through the node’s address. It’s IPv4 only. For IPv6, use a bridge with an IPv6 pool."
-msgstr ""
+msgstr "在此節點上建立 Proxmox SDN 區域。其中的伺服器會透過節點的位址連線到網際網路。僅支援 IPv4。如需 IPv6，請使用具有 IPv6 集區的橋接器。"
 
 #: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
@@ -5629,7 +5629,7 @@ msgstr "磁碟"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Dismiss"
-msgstr ""
+msgstr "關閉"
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
@@ -5946,7 +5946,7 @@ msgstr "註冊節點後即可開始建立伺服器。"
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Enroll the node"
-msgstr ""
+msgstr "註冊節點"
 
 #: resources/scripts/features/anchors/components/EnrollmentPanel.tsx
 msgid "Enrolled"
@@ -6022,7 +6022,7 @@ msgstr "清除磁碟並安裝"
 
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
 msgid "Erases the {diskSize} disk and the firewall’s rules and policies. Backups, ISOs, network settings and the SSH keys set in the panel are kept."
-msgstr ""
+msgstr "會清除 {diskSize} 磁碟以及防火牆的規則和原則。備份、ISO、網路設定和在面板中設定的 SSH 金鑰會保留。"
 
 #: resources/scripts/features/subusers/types.ts
 msgid "Erases the disk and installs a fresh OS."
@@ -6283,7 +6283,7 @@ msgstr "僅供參考。"
 
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/settings.lazy.tsx
 msgid "For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers, which only work if servers can reach them. A private resolver, such as Tailscale’s, won’t."
-msgstr ""
+msgstr "適用於在此節點上建立、且其集區未設定名稱伺服器的伺服器。最多 3 個，以空格分隔。留空則使用節點本身的解析器，但伺服器必須能連線到這些解析器才有效。私人解析器（例如 Tailscale 的）無法使用。"
 
 #: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
 #: resources/scripts/features/ipam/components/EditBlockGroupModal.tsx
@@ -6292,11 +6292,11 @@ msgstr "適用於第一個位址來自此集區的伺服器。最多 3 個，以
 
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "For the image’s default user, such as debian or ubuntu."
-msgstr ""
+msgstr "適用於映像檔的預設使用者，例如 debian 或 ubuntu。"
 
 #: resources/scripts/features/images/components/AccountPasswordField.tsx
 msgid "For the image’s default user, such as debian or ubuntu. The image doesn’t set another account."
-msgstr ""
+msgstr "適用於映像檔的預設使用者，例如 debian 或 ubuntu。此映像檔未指定其他帳號。"
 
 #: resources/scripts/features/subusers/types.ts
 msgid "Force off"
@@ -6464,11 +6464,11 @@ msgstr "返回"
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "Go to servers"
-msgstr ""
+msgstr "前往伺服器列表"
 
 #: resources/scripts/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx
 msgid "Gone from Proxmox"
-msgstr ""
+msgstr "Proxmox 中已不存在"
 
 #: resources/scripts/features/tokens/api.ts
 msgid "Grant at least one ability."
@@ -6681,7 +6681,7 @@ msgstr "映像檔"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Image catalog"
-msgstr ""
+msgstr "映像檔目錄"
 
 #: resources/scripts/features/images/definitions/api.ts
 msgid "Image deleted successfully"
@@ -6735,7 +6735,7 @@ msgstr "<0>{name}</0> 中的映像檔"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Images in this catalog"
-msgstr ""
+msgstr "此目錄中的映像檔"
 
 #: resources/scripts/routes/_app/admin/_dashboard/provisioners.lazy.tsx
 msgid "Images that run {name}"
@@ -6764,7 +6764,7 @@ msgstr "匯入並新增另一台"
 
 #: resources/scripts/routes/_app/admin/_dashboard/images.lazy.tsx
 msgid "Import images from the catalog or add an image group."
-msgstr ""
+msgstr "從目錄匯入映像檔，或新增映像檔群組。"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
@@ -6868,7 +6868,7 @@ msgstr "安裝作業系統"
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Install and enroll Anchor"
-msgstr ""
+msgstr "安裝並註冊 Anchor"
 
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 msgid "Install and start an SSH server on this server."
@@ -6885,7 +6885,7 @@ msgstr "安裝指令"
 
 #: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
 msgid "install commands"
-msgstr ""
+msgstr "安裝指令"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -6900,11 +6900,11 @@ msgstr "安裝作業系統"
 
 #: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
 msgid "Install or update Anchor"
-msgstr ""
+msgstr "安裝或更新 Anchor"
 
 #: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
 msgid "Installation docs"
-msgstr ""
+msgstr "安裝文件"
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Installation failed"
@@ -7127,11 +7127,11 @@ msgstr "它會拒絕面板的回應，因此無法取得新設定。請在中繼
 
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "It takes effect the next time the server restarts."
-msgstr ""
+msgstr "會在伺服器下次重新啟動時生效。"
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "It was deleted, or you no longer have access to it."
-msgstr ""
+msgstr "它已被刪除，或您已沒有存取權。"
 
 #: resources/scripts/features/ipam/components/AddressBlock/MoveAddressBlockModal.tsx
 msgid "Its addresses move with it and stay assigned to their servers."
@@ -7143,7 +7143,7 @@ msgstr "其註冊權杖和密鑰可能在網路上遭到讀取。"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 msgid "Its owner can use it again. It starts if it was running when it was suspended."
-msgstr ""
+msgstr "擁有者可以再次使用。如果暫停時正在執行，便會自動開機。"
 
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
@@ -7277,7 +7277,7 @@ msgstr "最新版本"
 
 #: resources/scripts/hooks/use-unsaved-changes.ts
 msgid "Leave"
-msgstr ""
+msgstr "離開"
 
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "Leave a field empty to leave that end open. A new range starts from its lowest free VMID."
@@ -7290,7 +7290,7 @@ msgstr "留空則保留目前的密碼。"
 
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 msgid "Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys."
-msgstr ""
+msgstr "留空則保留目前的密碼。設定新密碼會將此帳號從所有裝置登出，並刪除其 API 金鑰。"
 
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Leave blank to keep the current secret."
@@ -7311,7 +7311,7 @@ msgstr "如要在首次開機前掛載 ISO 或變更設定，請維持關閉。"
 
 #: resources/scripts/hooks/use-unsaved-changes.ts
 msgid "Leave without saving?"
-msgstr ""
+msgstr "不儲存就離開？"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Legacy BIOS"
@@ -7428,7 +7428,7 @@ msgstr "位置"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Lock"
-msgstr ""
+msgstr "鎖定"
 
 #: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
 msgid "Lock this backup"
@@ -7711,7 +7711,7 @@ msgstr "遷移 VM 失敗"
 
 #: resources/scripts/features/servers/components/admin/detail/MigrationProgressCard.tsx
 msgid "Migration"
-msgstr ""
+msgstr "遷移"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -7814,7 +7814,7 @@ msgstr "移動時不停機"
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Moving server to another node"
-msgstr ""
+msgstr "正在將伺服器遷移到其他節點"
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Moving the network"
@@ -8169,7 +8169,7 @@ msgstr "新增傳入規則"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "New keys are added on the next boot, which also gives the server new host keys"
-msgstr ""
+msgstr "新金鑰會在下次啟動時加入，伺服器也會同時取得新的主機金鑰"
 
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "New outbound rule"
@@ -8421,7 +8421,7 @@ msgstr "找不到映像檔"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "No images in this catalog"
-msgstr ""
+msgstr "此目錄中沒有映像檔"
 
 #: resources/scripts/features/provisioners/components/ProvisionerImagesDialog.tsx
 msgid "No images yet. Add one under Images."
@@ -8492,7 +8492,7 @@ msgstr "沒有節點回應，因此這些選項來自 Convoy 內建的 Proxmox �
 
 #: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
 msgid "No node tagged {wantedTags} has room"
-msgstr ""
+msgstr "具有標籤 {wantedTags} 的節點都沒有空間"
 
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
@@ -8770,11 +8770,11 @@ msgstr "無（連接埠 25）"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "None are set in the panel. Keys added inside the server aren’t listed here."
-msgstr ""
+msgstr "面板中未設定任何金鑰。在伺服器內新增的金鑰不會列在這裡。"
 
 #: resources/scripts/features/servers/networking/components/NameserversCard.tsx
 msgid "None are set, so the server uses its node’s."
-msgstr ""
+msgstr "未設定，因此伺服器會使用其節點的名稱伺服器。"
 
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "None of these servers can be killed"
@@ -8896,11 +8896,11 @@ msgstr "開機時不嘗試"
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "Not working: {refusedReason}"
-msgstr ""
+msgstr "無法使用：{refusedReason}"
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "Not working. The node can’t use this port, so choose another."
-msgstr ""
+msgstr "無法使用。節點不能使用此連接埠，請選擇其他連接埠。"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx
@@ -8987,7 +8987,7 @@ msgstr "/ {diskTotal}"
 
 #: resources/scripts/features/servers/components/client/Overview/usage.ts
 msgid "of {memoryTotal} incl. cache"
-msgstr ""
+msgstr "/ {memoryTotal}（含快取）"
 
 #: resources/scripts/features/ipam/components/IpamSummaryCards.tsx
 msgid "of {usable}"
@@ -9087,7 +9087,7 @@ msgstr "只有具備完整權限的管理員能變更角色。"
 
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
 msgid "Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings."
-msgstr ""
+msgstr "僅適用於 Anchor 前端的 Proxy，且其憑證須由公開憑證授權單位簽發。留空則使用節點的 FQDN 和連接埠 2115。如要透過 VPN 連線到節點，請在節點的設定中變更 FQDN。"
 
 #: resources/scripts/features/anchors/components/RelayDialog.tsx
 msgid "Only needed when the relay reaches the panel at a different address."
@@ -9443,13 +9443,13 @@ msgstr "密碼"
 
 #: resources/scripts/features/subusers/types.ts
 msgid "Password and SSH keys"
-msgstr ""
+msgstr "密碼和 SSH 金鑰"
 
 #: resources/scripts/features/images/components/AccountPasswordField.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "Password for {account}"
-msgstr ""
+msgstr "{account} 的密碼"
 
 #: resources/scripts/features/users/types.ts
 msgid "Password must be at least {PASSWORD_MIN_LENGTH} characters"
@@ -9484,7 +9484,7 @@ msgstr "密碼重設"
 
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "Password saved"
-msgstr ""
+msgstr "已儲存密碼"
 
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
@@ -9713,7 +9713,7 @@ msgstr "準備設定指令碼失敗"
 
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Prerelease"
-msgstr ""
+msgstr "預先發行版本"
 
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
@@ -9902,7 +9902,7 @@ msgstr "Proxmox 拒絕了 Anchor 的 API 權杖"
 
 #: resources/scripts/features/nodes/cluster-flag-copy.ts
 msgid "Proxmox reports {reported} in this cluster, but Convoy has {recorded} on record. Storage sync, server placement sync and migrations inside the cluster are paused. If Proxmox is right, confirm its members. Convoy's other nodes here are then kept as a separate cluster."
-msgstr ""
+msgstr "Proxmox 回報此叢集中有 {reported}，但 Convoy 記錄的是 {recorded}。儲存空間同步、伺服器位置同步和叢集內的遷移均已暫停。如果 Proxmox 的資訊正確，請確認其成員。Convoy 在此處的其他節點之後會保留為另一個叢集。"
 
 #: resources/scripts/features/images/hardware/HardwareForm.tsx
 msgid "Proxmox setting"
@@ -10403,7 +10403,7 @@ msgstr "重設日期"
 
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
 msgid "Resetting it signs you out everywhere and deletes your API keys."
-msgstr ""
+msgstr "重設後，您會從所有裝置登出，且您的 API 金鑰會被刪除。"
 
 #: resources/scripts/features/account/components/RecoveryCodesResetDialog.tsx
 msgid "Resetting replaces all eight codes with new ones. The codes you saved stop working."
@@ -10497,7 +10497,7 @@ msgstr "還原失敗"
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/client/Backups/RestoreFailureNotice.tsx
 msgid "Restore not finished"
-msgstr ""
+msgstr "還原未完成"
 
 #: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
 msgid "Restoring"
@@ -10520,7 +10520,7 @@ msgstr "正在使用 {name} 還原"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Restoring replaces everything on the server's disks with this backup from {createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are."
-msgstr ""
+msgstr "還原會以 {createdAt} 的此備份取代伺服器磁碟上的所有內容。之後儲存的內容都會遺失。在此備份之後新增的磁碟會原樣保留。目前的方案、網路和防火牆規則維持不變。"
 
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Restrict to one device, e.g. net0."
@@ -10725,11 +10725,11 @@ msgstr "請在中繼主機上以 root 執行。"
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Run both as root on <0>{nodeName}</0>. Enrolling replaces Anchor’s credentials, so open consoles on this node disconnect."
-msgstr ""
+msgstr "在 <0>{nodeName}</0> 上以 root 執行這兩個指令。註冊會更換 Anchor 的認證資訊，因此此節點上已開啟的主控台會中斷連線。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Run both as root on the Proxmox host."
-msgstr ""
+msgstr "在 Proxmox 主機上以 root 執行這兩個指令。"
 
 #: resources/scripts/features/provisioners/components/ProvisionerPicker.tsx
 msgid "Run this earlier"
@@ -11162,7 +11162,7 @@ msgstr "伺服器名稱"
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "Server not found"
-msgstr ""
+msgstr "找不到伺服器"
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
@@ -11482,7 +11482,7 @@ msgstr "顯示在使用者的帳號中，以及稽核日誌的操作旁。"
 
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceFields.tsx
 msgid "Shown to customers with their forwards. Set it if the panel reaches the node over a private address, or customers only see the port."
-msgstr ""
+msgstr "會與連接埠轉送一起顯示給客戶。如果面板是透過私人位址連線到節點，請設定此項，否則客戶只會看到連接埠。"
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
@@ -11737,7 +11737,7 @@ msgstr "SSH 金鑰"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "SSH keys saved, but the removed key still works"
-msgstr ""
+msgstr "已儲存 SSH 金鑰，但移除的金鑰仍然有效"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "SSH keys updated"
@@ -11811,7 +11811,7 @@ msgstr "開始時間：{started}"
 
 #: resources/scripts/features/servers/components/admin/detail/MigrationProgressCard.tsx
 msgid "Started {started} ago"
-msgstr ""
+msgstr "{started}前開始"
 
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
@@ -11868,7 +11868,7 @@ msgstr "狀態"
 
 #: resources/scripts/hooks/use-unsaved-changes.ts
 msgid "Stay"
-msgstr ""
+msgstr "留在此頁"
 
 #: resources/scripts/features/servers/components/admin/Create/steps/StepList.tsx
 msgid "Steps"
@@ -12222,7 +12222,7 @@ msgstr "使用者用來登入的地址。變更時一律須先確認身分。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
 msgid "The admin who created it is suspended or can no longer manage API tokens."
-msgstr ""
+msgstr "建立它的管理員已被暫停，或已無法管理 API 權杖。"
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "The agent accepted the session but the VNC handshake never finished, which usually means the one-time password was refused. noVNC logs the step it stopped on to the browser console."
@@ -12238,7 +12238,7 @@ msgstr "瀏覽器無法開啟與 {host} 的主控台連線。"
 
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "The connection failed for a reason Convoy does not recognize. The technical details below are the raw error from the host."
-msgstr ""
+msgstr "連線因 Convoy 無法識別的原因而失敗。以下技術詳細資料是主機傳回的原始錯誤。"
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "The console ended without saying why. Its last output is below."
@@ -12299,7 +12299,7 @@ msgstr "客體代理程式封鎖檔案讀取"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "The guest agent couldn’t remove it. Delete its line from ~/.ssh/authorized_keys in the server."
-msgstr ""
+msgstr "客體代理程式無法移除它。請在伺服器中從 ~/.ssh/authorized_keys 刪除對應的那一行。"
 
 #: resources/scripts/features/servers/storage/components/StorageUsageCard.tsx
 msgid "The guest agent isn’t answering, so there’s nothing to report on how full the filesystem is. Install and start <0>qemu-guest-agent</0> inside the server to see usage here."
@@ -12332,7 +12332,7 @@ msgstr "主機未及時回應"
 #: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "The hostname changes inside the server the next time it restarts."
-msgstr ""
+msgstr "主機名稱會在伺服器下次重新啟動時於系統內變更。"
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "The import was refused"
@@ -12409,7 +12409,7 @@ msgstr "面板透過 {agentUrlOverride} 連線到 Anchor。此位址是在節點
 
 #: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
 msgid "The preset is for nodes tagged {all}."
-msgstr ""
+msgstr "此預設集適用於具有標籤 {all} 的節點。"
 
 #: resources/scripts/features/auth/oauth.ts
 msgid "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
@@ -12429,7 +12429,7 @@ msgstr "伺服器已就緒，並維持關機狀態"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 msgid "The server is stopped without shutting down, and its owner can’t use it until it’s unsuspended. Anything on it that isn’t saved is lost."
-msgstr ""
+msgstr "伺服器會直接停止而不經過關機程序，解除暫停之前擁有者無法使用。伺服器上尚未儲存的內容都會遺失。"
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "The server keeps running"
@@ -12453,7 +12453,7 @@ msgstr "備份期間伺服器會停止"
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "The server's owner can give you access."
-msgstr ""
+msgstr "伺服器擁有者可以授予您存取權。"
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "The servers' IP addresses go back to their pools and can be assigned to new servers. If any of these VMs still run, two machines can end up with the same address."
@@ -12490,7 +12490,7 @@ msgstr "在服務供應商為此伺服器的節點開啟防火牆之前，這些
 
 #: resources/scripts/features/servers/networking/components/NameserversCard.tsx
 msgid "They apply the next time the server restarts."
-msgstr ""
+msgstr "會在伺服器下次重新啟動時生效。"
 
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "They can sign in again. Servers suspended with the account are unsuspended and started."
@@ -12615,7 +12615,7 @@ msgstr "此伺服器從下次開機起會有顯示裝置。請重新啟動以使
 
 #: resources/scripts/features/servers/backups/api.ts
 msgid "This server has no backup storage allowance."
-msgstr ""
+msgstr "此伺服器沒有備份儲存空間配額。"
 
 #: resources/scripts/features/servers/storage/components/DevicesCard.tsx
 msgid "This server has no disks or drives on it yet."
@@ -12635,7 +12635,7 @@ msgstr "此伺服器已暫停"
 
 #: resources/scripts/features/servers/backups/api.ts
 msgid "This server’s backup storage is full. Delete a backup to make room."
-msgstr ""
+msgstr "此伺服器的備份儲存空間已滿。請刪除一個備份以騰出空間。"
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server's display is set to {currentDisplay}, so there is no screen to show. Giving it one takes a restart, and leaves the serial console as it is."
@@ -12647,7 +12647,7 @@ msgstr "此伺服器的顯示裝置設為 <0>{displayType}</0>，因此圖形主
 
 #: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
 msgid "This server's node can't be reached"
-msgstr ""
+msgstr "無法連線到此伺服器的節點"
 
 #: resources/scripts/features/servers/backups/api.ts
 #: resources/scripts/features/servers/components/client/Backups/BackupView.tsx
@@ -12722,7 +12722,7 @@ msgstr "按空白鍵即可拿起可拖曳項目。拖曳時，請使用方向鍵
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "To port {privatePort}"
-msgstr ""
+msgstr "到連接埠 {privatePort}"
 
 #: resources/scripts/routes/_app/admin/users.$userId/activity.lazy.tsx
 msgid "To this account"
@@ -12762,7 +12762,7 @@ msgstr "明天 {time}"
 
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 msgid "Too many attempts. Try again in a minute."
-msgstr ""
+msgstr "嘗試次數過多，請於一分鐘後再試。"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Topology"
@@ -13000,7 +13000,7 @@ msgstr "取消連結 {provider}？"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Unlock"
-msgstr ""
+msgstr "解除鎖定"
 
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "Unmatched inbound traffic is"
@@ -13591,7 +13591,7 @@ msgstr "指定 VLAN 後，只有該 VLAN 上的伺服器會從此集區取得位
 
 #: resources/scripts/features/servers/networking/components/NameserversCard.tsx
 msgid "With none, the server gets the ones a new server would"
-msgstr ""
+msgstr "若未設定，伺服器會取得與新伺服器相同的名稱伺服器"
 
 #: resources/scripts/features/roles/types.ts
 msgid "Without being able to change or delete them."
@@ -13637,11 +13637,11 @@ msgstr "您無法變更目前登入帳號的角色。其他管理員可以為您
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
 msgid "You don't have access to this"
-msgstr ""
+msgstr "您沒有此內容的存取權"
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "You don't have access to this page"
-msgstr ""
+msgstr "您沒有此頁面的存取權"
 
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "You'll be signed out of your own account."
@@ -13662,7 +13662,7 @@ msgstr "瀏覽器會要求您提供指紋、臉部或安全金鑰。如要重試
 
 #: resources/scripts/hooks/use-unsaved-changes.ts
 msgid "Your changes to this page will be lost."
-msgstr ""
+msgstr "您在此頁面所做的變更將會遺失。"
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Your clipboard is empty"
