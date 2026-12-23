@@ -533,7 +533,7 @@ update_self() {
 # Installs from before this only had /usr/local/bin/convoy, where neither sudo
 # nor root's login shell looks on AlmaLinux and Rocky Linux.
 link_into_usr_bin() {
-    local self link="${1:-/usr/bin/convoy}"
+    local self link=/usr/bin/convoy
     self="$(readlink -f "${BASH_SOURCE[0]}")"
     [[ "$self" == /usr/local/bin/convoy && ! -e "$link" && ! -L "$link" ]] || return 0
     ln -s "$self" "$link" 2>/dev/null || return 0
