@@ -140,7 +140,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                         <Trans>SSH keys</Trans>
                     </CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className={'flex flex-col'}>
                     {isError && !serverKeys ? (
                         <CollectionErrorState onRetry={refetch} />
                     ) : isLoading ? (
@@ -211,7 +211,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     )}
 
                     <div
-                        className={'mt-4 flex flex-wrap gap-2'}
+                        className={'mt-4 flex shrink-0 flex-wrap gap-2'}
                         hidden={isError && !serverKeys}
                     >
                         <DropdownMenu>
