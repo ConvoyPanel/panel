@@ -396,7 +396,7 @@ describe('locking', function () {
 
         $this->deleteJson($this->url)->assertNoContent();
 
-        expect(AuditLog::query()->pluck('event')->all())
+        expect(AuditLog::query()->orderBy('id')->pluck('event')->all())
             ->toBe([AuditEvent::SERVER_BACKUP_UNLOCKED, AuditEvent::SERVER_BACKUP_DELETED]);
     });
 
