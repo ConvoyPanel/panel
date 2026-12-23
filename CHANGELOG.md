@@ -26,6 +26,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 - Sorting servers by name did nothing but drop the newest-first order.
 - The nodes list and a customer's server list had no set order, so a row could move between pages.
+- Deleting a firewall policy left its security group in Proxmox.
 
 ## v6.0.0-alpha.8
 

@@ -19,8 +19,8 @@ use Throwable;
  * A saved policy's group is made in every cluster it reaches and updated in any
  * that still has it from before, so a server tagged there later doesn't get the
  * old rules. Then each server it can reach is synced. A deleted one's servers are synced first,
- * which takes its `GROUP` rows off them, and then its group is removed, since
- * Proxmox refuses to delete a group something still points at.
+ * which takes its `GROUP` rows off them, and then its group is removed, so no
+ * server is left pointing at a group that's gone.
  *
  * `serverIds` are the servers the change can reach: those in the policy's
  * scope before the change and after it.

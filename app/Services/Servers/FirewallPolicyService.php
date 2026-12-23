@@ -113,8 +113,8 @@ class FirewallPolicyService
     }
 
     /**
-     * Removes a deleted policy's group from a cluster. Proxmox refuses while a
-     * server still points at it, so the servers go first.
+     * Removes a deleted policy's group from a cluster. Proxmox refuses while the
+     * group still has rules, so they go first.
      *
      * @throws RequestException
      * @throws ConnectionException
@@ -123,9 +123,15 @@ class FirewallPolicyService
     {
         $this->clusterClient->setNode($through);
 
-        if (in_array($group, $this->clusterClient->getGroups(), true)) {
-            $this->clusterClient->deleteGroup($group);
+        if (! in_array($group, $this->clusterClient->getGroups(), true)) {
+            return;
         }
+
+        foreach (array_reverse($this->clusterClient->getGroupRules($group)) as $rule) {
+            $this->clusterClient->deleteGroupRule($group, (int) $rule['pos']);
+        }
+
+        $this->clusterClient->deleteGroup($group);
     }
 
     /**

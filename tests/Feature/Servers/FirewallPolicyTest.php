@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 /**
  * Fakes a server's ruleset and the cluster's security groups.
@@ -377,5 +378,24 @@ describe('the admin API', function () {
         });
 
         Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/firewall/rules/0'));
+    });
+
+    it("empties a deleted policy's group before removing it, which Proxmox insists on", function () {
+        Http::fake([
+            '*/cluster/firewall/groups' => Http::response(['data' => [['group' => 'convoy-p7']]]),
+            '*/cluster/firewall/groups/convoy-p7' => Http::response(['data' => [clientRule(0), clientRule(1)]]),
+            '*' => Http::response(['data' => null]),
+        ]);
+
+        app(FirewallPolicyService::class)->deleteGroup('convoy-p7', Node::factory()->create());
+
+        $deleted = collect(Http::recorded())
+            ->map(fn (array $pair) => $pair[0])
+            ->filter(fn (Request $request) => $request->method() === 'DELETE')
+            ->map(fn (Request $request) => Str::after($request->url(), '/firewall/groups/'))
+            ->values()
+            ->all();
+
+        expect($deleted)->toBe(['convoy-p7/1', 'convoy-p7/0', 'convoy-p7']);
     });
 });
