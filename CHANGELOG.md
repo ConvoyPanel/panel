@@ -13,6 +13,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   the 35 advisories `composer audit` reported for v5.0.2. The Guzzle one only affects PHP run by RoadRunner or Octane,
   which Convoy doesn't use.
 
+### Fixed
+
+- `convoy backup` usually refused to back up the bundled database, saying the install uses an external one. `convoy
+  upgrade` made the same mistake and upgraded without a backup. Both now recognize the bundled database every time, and
+  stop with Docker Compose's own error when it can't read the install's configuration.
+
 ## v5.0.2
 
 ### Updating

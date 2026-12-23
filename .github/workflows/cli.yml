@@ -23,3 +23,7 @@ jobs:
       # What `convoy support` removes before a bundle leaves the host.
       - name: Redaction fixtures
         run: tests/cli/redact.sh
+
+      # That `convoy backup` tells the bundled database from an external one.
+      - name: Backup
+        run: tests/cli/backup.sh
