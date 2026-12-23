@@ -26,6 +26,8 @@ function storeSession(string $sessionId): void
     app('session')->getHandler()->write($sessionId, 'live');
 }
 
+beforeEach(fn () => $this->freezeSecond());
+
 it('records the current web session on an authenticated request', function () {
     $user = User::factory()->create();
 
