@@ -374,8 +374,8 @@ Two things on a node are worth closing off:
 
 - **Port 2115.** The agent listens on every address of the node. It has to be
   reachable from the panel, from external relays, and from the other nodes servers
-  migrate to, and from nowhere else. On a node the panel reaches over a VPN, an
-  Anchor newer than 0.1.0-alpha.5 can listen on the VPN address alone: pass
+  migrate to, and from nowhere else. On a node the panel reaches over a VPN, Anchor
+  0.1.0-alpha.6 or later can listen on the VPN address alone: pass
   `--bind-address <address>` to `anchor enroll`, or set `bind_address` under
   `[agent]` in `/etc/anchor/anchor.toml` and restart Anchor. Don't edit
   `listen_addr` there, because the panel sets it. In other cases, and with an older

@@ -7,6 +7,26 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+## v6.0.0-alpha.8
+
+Fixes what a second round of testing on real nodes found, in sign-in and API security, migrations, backup restores,
+clusters and the installer. The panel now comes in German, Spanish and Chinese, and admins can set firewall rules that
+customers can't remove. It's still an alpha: keep production panels on 5.x.
+
+```bash
+curl -fsSL https://install.convoypanel.com/6 | sudo bash
+```
+
+To move an earlier alpha install to this release, run `convoy upgrade`. If `/opt/convoy/.env` sets `CONVOY_VERSION` to
+a single release, such as `6.0.0-alpha.7`, set it to `6` first. Before you upgrade:
+
+- If webhooks or ISO links go to a private network, list it in `OUTBOUND_ALLOWED_HOSTS` in `.env`.
+- If you use the admin API to reserve addresses or read a block's map, read the breaking change under Changed.
+
+Then update Anchor on each node with `apt update && apt install --only-upgrade anchor`. Enrolled nodes keep working
+without it, but closing open consoles and refusing port forwards the node can't use need Anchor v0.1.0-alpha.6. The
+bundled relay moves to it with the upgrade.
+
 ### Security
 
 - **A session opened with an `Authorization: Bearer` header wasn't recorded.** It never appeared under Sessions and
@@ -47,6 +67,7 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   name.
 - Confirming your identity and changing your password allow 10 tries a minute, and sharing a server 5 a minute and 30
   an hour. Only a full administrator can delete a role. An SSH key has to be a single line.
+- PHP and JavaScript dependencies are updated with their security fixes, phpseclib and Vite among them.
 
 ### Added
 
@@ -56,6 +77,14 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   `PATCH /api/client/account/locale`. Requests with an API token are always answered in English, and what queued jobs
   store, such as why a backup failed, stays in English. With `APP_DEBUG` on, the profile page also offers a
   pseudo-locale that marks text that isn't translated.
+- **Firewall policies.** Admins can put firewall rules on servers that customers can't edit, move or delete, such as
+  one that blocks outbound mail. A policy covers every node or the nodes with its tags, existing servers included, and
+  can exempt servers. Customers see its rules locked on their firewall page, with your note, and can turn the policy
+  off if you allow it. "Backup policies" is now "Policies", with a tab for each kind. The API has them at
+  `/api/admin/firewall-policies`. Proxmox ignores the rules while a cluster's datacenter firewall is off, and the page
+  says so.
+- **Attach a provisioner to images from its own page.** The Images count on the Provisioners page opens a list of
+  every image to pick from. The Add image form has the provisioner field too, and each image shows how many it runs.
 - **Delete a node that still has servers.** For a node that is gone, such as one whose Proxmox was reinstalled, the
   delete dialog now offers to delete the node with its servers. Convoy doesn't contact the node: the servers are
   removed from Convoy as a deletion without a purge removes one, their IP addresses go back to their pools, and each
@@ -79,7 +108,6 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   fine while every action on it is refused.
 - A locked backup can be unlocked from its menu, and an unlocked one locked. It takes the permission to delete
   backups.
-
 - **Reserve IPv6 addresses.** An address in a block that creates its addresses on demand, as every IPv6 `/64` does,
   could only be reserved after it had been used. Any address in a block can now be reserved, by itself or as a range,
   with a note. The admin API takes it as
@@ -109,10 +137,10 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   backups use up the limit. A backup's size isn't known in advance, so the last one can go over it.
 - **An open console closes when the access behind it ends**: on sign-out, when a session is revoked, when an account
   is suspended or deleted or its password is reset, when a server is suspended or changes owner, and when someone the
-  server is shared with loses it. It used to stay open for up to 12 hours. Needs the next Anchor release on the node.
+  server is shared with loses it. It used to stay open for up to 12 hours. Needs Anchor v0.1.0-alpha.6 on the node.
 - **A port forward the node can't use says so.** Anchor now refuses ports the node itself needs, and the forward is
   shown as not working instead of looking fine. Forwards also answer only on the bridge's public address when it is an
-  IP address the node has. Needs the next Anchor release.
+  IP address the node has. Needs Anchor v0.1.0-alpha.6.
 - **A server that's suspended stays off.** The panel stops a suspended server again whenever a check of its node finds
   it running, so a backup, an install or a start in Proxmox no longer brings it back. A server that finishes
   installing while it's suspended starts when the suspension is lifted. The API refuses to start or restart a
@@ -161,7 +189,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   administrator chooses **Apply settings again**.
 - Clearing a server's nameservers sets its IP pool's or node's again, instead of leaving it with the node's own
   resolvers. A server takes at most three.
-
+- **Dark mode has more contrast**, in surfaces, faint text, outlines and switches.
+  ([#292](https://github.com/ConvoyPanel/panel/issues/292))
+- An IP pool's blocks sort by block, name, units and use, and tables show which columns can be sorted.
 - **Breaking: the address API.** `POST .../addresses/{address}/reserve` and the `reserve` action of
   `POST .../addresses/bulk` are gone: use `POST .../addresses/reserve`. `GET .../addresses/map` no longer returns
   `sparse`, `tooLarge`, `totalUnits` or a unit's `index`. It returns `window`, `nextFree` and `match`, and takes `at`
