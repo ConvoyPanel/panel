@@ -47,7 +47,7 @@ class AuditActorData extends Data
             && ! $actor->is($viewer);
 
         if ($isOtherAdmin && ! $viewerIsAdmin && ! app(AuditSettings::class)->reveal_staff_identity) {
-            return new self(AuditActorType::STAFF, 'Staff', null);
+            return new self(AuditActorType::STAFF, __('Staff'), null);
         }
 
         return new self(AuditActorType::USER, $label, $log->actor_id);

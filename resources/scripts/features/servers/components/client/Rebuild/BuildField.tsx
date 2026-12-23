@@ -22,7 +22,7 @@ export const buildLabel = (version: ImageVersion) => {
 
     if (!version.builtAt) return t`Undated build`
 
-    const date = format(new Date(version.builtAt), 'd MMM yyyy')
+    const date = format(new Date(version.builtAt), 'PP')
 
     return t`Built ${date}`
 }

@@ -43,7 +43,7 @@ const TokenExpiry = ({ value }: { value: string | null }) => {
     if (value === null)
         return (
             <span>
-                <Trans>Never</Trans>
+                <Trans context={'expires'}>Never</Trans>
             </span>
         )
 

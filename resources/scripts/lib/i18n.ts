@@ -15,14 +15,21 @@ const catalogs = import.meta.glob<{ messages: Messages }>([
 
 const catalogPath = (locale: string) => `../../locales/${locale}/messages.po`
 
-// date-fns and Zod format in English unless a language has an entry here, e.g.
-// `de: () => import('date-fns/locale/de').then(m => m.de)` and
-// `de: () => import('zod/v4/locales/de.js').then(m => m.default)`.
-const dateLocales: Record<string, () => Promise<DateLocale>> = {}
-const zodLocales: Record<
-    string,
-    () => Promise<() => Parameters<typeof z.config>[0]>
-> = {}
+type ZodLocale = () => Parameters<typeof z.config>[0]
+
+// date-fns and Zod format in English unless a language has an entry here.
+const dateLocales: Record<string, () => Promise<DateLocale>> = {
+    'de': () => import('date-fns/locale/de').then(m => m.de),
+    'es': () => import('date-fns/locale/es').then(m => m.es),
+    'zh-CN': () => import('date-fns/locale/zh-CN').then(m => m.zhCN),
+    'zh-TW': () => import('date-fns/locale/zh-TW').then(m => m.zhTW),
+}
+const zodLocales: Record<string, () => Promise<ZodLocale>> = {
+    'de': () => import('zod/v4/locales/de.js').then(m => m.default),
+    'es': () => import('zod/v4/locales/es.js').then(m => m.default),
+    'zh-CN': () => import('zod/v4/locales/zh-CN.js').then(m => m.default),
+    'zh-TW': () => import('zod/v4/locales/zh-TW.js').then(m => m.default),
+}
 
 /** The locale the page was served in, or English when there's no catalog for it. */
 export const resolveLocale = (requested: string): string =>
@@ -53,6 +60,20 @@ export const activateLocale = async (requested: string): Promise<string> => {
     return locale
 }
 
+// Named by script, the way Chinese readers pick between them. By region they would read
+// "中文（中国）" and "中文（台灣）".
+const scripts: Record<string, string> = {
+    'zh-CN': 'zh-Hans',
+    'zh-TW': 'zh-Hant',
+}
+
 /** A language's name in that language, e.g. "Deutsch" for `de`. */
-export const localeName = (locale: string): string =>
-    new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale
+export const localeName = (locale: string): string => {
+    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(
+        scripts[locale] ?? locale
+    )
+
+    return name
+        ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+        : locale
+}

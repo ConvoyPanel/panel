@@ -1,5 +1,6 @@
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { cn } from '@/utils'
+import { listSeparator } from '@/utils/list.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck, IconSelector } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -46,7 +47,7 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
         Number(ipv6) > 0 && `${Number(ipv6)} IPv6`,
     ].filter(Boolean)
 
-    return parts.join(', ')
+    return parts.join(listSeparator())
 }
 
 /**

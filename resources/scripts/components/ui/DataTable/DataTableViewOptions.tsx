@@ -25,7 +25,7 @@ const DataTableViewOptions = <TData,>({
             <DropdownMenuTrigger asChild>
                 <Button variant='outline' className='hidden lg:flex'>
                     <IconSettings className={'size-4'} />
-                    <Trans>View</Trans>
+                    <Trans context={'menu of table columns'}>View</Trans>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-[150px]'>

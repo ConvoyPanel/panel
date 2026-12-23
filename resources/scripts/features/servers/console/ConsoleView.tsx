@@ -746,7 +746,13 @@ const ConsoleView = ({
                         disabled={typing !== null}
                         title={t`Replay your clipboard as keystrokes. Works on installers and BIOS screens, but follows the guest keyboard layout.`}
                     >
-                        {typing === null ? t`Type` : t`Typing ${typing}`}
+                        {typing === null
+                            ? t({
+                                  message: 'Type',
+                                  context:
+                                      'button that types text into the console',
+                              })
+                            : t`Typing ${typing}`}
                     </KeyButton>
                     {guestClipboard !== '' && (
                         <KeyButton

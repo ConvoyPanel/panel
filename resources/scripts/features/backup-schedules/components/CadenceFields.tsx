@@ -171,7 +171,10 @@ export const CadenceFields = () => {
 // Mode decides what happens to a running server, so the hint says so.
 const modeItems = [
     { value: 'snapshot', label: msg`Snapshot` },
-    { value: 'suspend', label: msg`Suspend` },
+    {
+        value: 'suspend',
+        label: msg({ message: 'Suspend', context: 'backup mode' }),
+    },
     { value: 'kill', label: msg`Stop` },
 ]
 

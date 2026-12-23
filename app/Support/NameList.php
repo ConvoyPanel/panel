@@ -16,6 +16,6 @@ final class NameList
 
         $last = $names->pop();
 
-        return __(':names and :last', ['names' => $names->join(', '), 'last' => $last]);
+        return __(':names and :last', ['names' => $names->join(__(', ')), 'last' => $last]);
     }
 }

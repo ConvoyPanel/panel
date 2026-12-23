@@ -7,6 +7,7 @@ import EditSubuserDialog from '@/features/subusers/components/EditSubuserDialog.
 import ShareServerDialog from '@/features/subusers/components/ShareServerDialog.tsx'
 import { type Subuser, permissionLabels } from '@/features/subusers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -42,7 +43,7 @@ const summarize = (subuser: Subuser): string => {
     const named = [first, second]
         .filter(Boolean)
         .map(permission => i18n._(permissionLabels[permission!]))
-        .join(', ')
+        .join(listSeparator())
 
     const count = rest.length
 

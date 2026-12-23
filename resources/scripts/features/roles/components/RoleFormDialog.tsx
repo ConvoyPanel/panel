@@ -14,6 +14,7 @@ import {
 } from '@/features/roles/types.ts'
 import { cn } from '@/utils'
 import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { i18n } from '@lingui/core'
 import { plural } from '@lingui/core/macro'
@@ -70,7 +71,7 @@ const describeWidening = ({ role, added }: Widening) => {
 
     const permissions = added
         .map(permission => i18n._(adminPermissionLabels[permission]))
-        .join(', ')
+        .join(listSeparator())
 
     return plural(held, {
         one: `# account holds this role and will get: ${permissions}.`,

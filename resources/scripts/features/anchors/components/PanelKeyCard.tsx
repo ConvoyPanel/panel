@@ -1,6 +1,7 @@
 import { usePanelKey } from '@/features/anchors/api.ts'
 import CommandBlock from '@/features/anchors/components/CommandBlock.tsx'
 import type { PanelKeyInstallation } from '@/features/anchors/types.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { format } from 'date-fns'
 
@@ -24,7 +25,7 @@ const Installations = ({ items }: { items: PanelKeyInstallation[] }) => {
     const names = items
         .slice(0, MAX_NAMES)
         .map(item => item.name)
-        .join(', ')
+        .join(listSeparator())
     const more = items.length - MAX_NAMES
 
     return (

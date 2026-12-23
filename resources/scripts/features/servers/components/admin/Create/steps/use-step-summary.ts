@@ -5,6 +5,7 @@ import { useStorages } from '@/features/nodes/storages/api.ts'
 import { useServerPresets } from '@/features/servers/presets/api.ts'
 import { useUser } from '@/features/users/api.ts'
 import type { Address } from '@/types/address.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { useLingui } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
@@ -54,14 +55,14 @@ export const describeAddressCounts = (ipv4: unknown, ipv6: unknown) =>
         Number(ipv6) > 0 && `${Number(ipv6)} IPv6`,
     ]
         .filter(Boolean)
-        .join(', ')
+        .join(listSeparator())
 
 /** The counts, or the addresses themselves when they were picked by hand. */
 export const describeAddressChoice = (values: Record<string, any>) =>
     values.addressMode === 'manual'
         ? ((values.addresses ?? []) as Address[])
               .map(address => address.ip)
-              .join(', ')
+              .join(listSeparator())
         : describeAddressCounts(
               values.addressesIpv4Count,
               values.addressesIpv6Count

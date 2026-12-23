@@ -101,7 +101,7 @@ const columns: ColumnDef<ServerPreset>[] = [
         ),
     },
     {
-        header: () => <Trans>Build</Trans>,
+        header: () => <Trans context={'CPU, memory and disk'}>Build</Trans>,
         id: 'build',
         meta: { skeletonWidth: '12rem' },
         cell: ({ row }) => (

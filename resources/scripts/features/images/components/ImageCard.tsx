@@ -53,7 +53,7 @@ const versionLabel = (version: ImageVersion) => {
 
     if (!version.builtAt) return null
 
-    const date = format(new Date(version.builtAt), 'd MMM yyyy')
+    const date = format(new Date(version.builtAt), 'PP')
 
     return t`Built ${date}`
 }

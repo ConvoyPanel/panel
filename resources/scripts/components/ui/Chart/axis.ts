@@ -1,3 +1,4 @@
+import { i18n } from '@lingui/core'
 import byteSize from 'byte-size'
 
 /**
@@ -12,7 +13,8 @@ export interface ChartAxis {
 
 const IEC_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
 
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+const formatNumber = (value: number) =>
+    value.toLocaleString(i18n.locale, { maximumFractionDigits: 2 })
 
 const quarters = (max: number, label: (value: number) => string) =>
     [4, 3, 2, 1, 0].map(step => label((max * step) / 4))
@@ -38,7 +40,7 @@ export const percentAxis = (dataMax: number): ChartAxis => {
     const step = Math.min(niceStep(dataMax / 4, 1), 25)
     const max = step * 4
 
-    return { max, ticks: quarters(max, value => `${number.format(value)}%`) }
+    return { max, ticks: quarters(max, value => `${formatNumber(value)}%`) }
 }
 
 /**
@@ -55,7 +57,7 @@ export const bytesAxis = (max: number): ChartAxis => {
         max,
         ticks: quarters(
             max,
-            value => `${number.format(value / factor)} ${unit}`
+            value => `${formatNumber(value / factor)} ${unit}`
         ),
     }
 }
@@ -94,7 +96,7 @@ export const byteRateAxis = (dataMax: number, suffix = '/s'): ChartAxis => {
         max: top * factor,
         ticks: quarters(
             top,
-            value => `${number.format(value)} ${unit}${suffix}`
+            value => `${formatNumber(value)} ${unit}${suffix}`
         ),
     }
 }

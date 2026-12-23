@@ -19,6 +19,7 @@ import {
 } from '@/features/users/types.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
 import { handleFormErrors } from '@/utils/http.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { i18n } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -55,7 +56,7 @@ const describeRole = ({ name, isSuperadmin, permissions }: AdminRole) => {
 
     const permissionList = permissions
         .map(permission => i18n._(adminPermissionLabels[permission]))
-        .join(', ')
+        .join(listSeparator())
 
     return (
         <Trans>

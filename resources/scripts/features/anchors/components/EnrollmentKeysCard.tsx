@@ -85,7 +85,7 @@ const columns = (
         headerClassName: 'hidden @md:table-cell',
         cell: key =>
             key.expiresAt === null ? (
-                <Trans>Never</Trans>
+                <Trans context={'expires'}>Never</Trans>
             ) : (
                 <span title={format(new Date(key.expiresAt), 'PPp')}>
                     {relative(key.expiresAt)}

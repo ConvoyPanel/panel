@@ -94,6 +94,11 @@ if the committed catalogs are out of date. Every screen is wrapped, so new text 
 - Text from the server (validation errors, `message`, `detail`) is translated by Laravel, not
   wrapped here (see below). Admin-entered names aren't translated.
 
+The panel ships in German, Spanish, and Simplified and Traditional Chinese (`de`, `es`, `zh-CN`,
+`zh-TW`). Changing an English message drops its translations, and it shows in English until someone
+translates it again, so fill in the empty `msgstr`s when you can. Match the words the catalog
+already uses. For dates use date-fns `PP`/`PPp` or `lib/dates.ts`, never a pattern like `MMM d`.
+
 Check a screen in the pseudo-locale (`en-XA`, offered on the profile page in debug mode): text
 that isn't accented skipped translation.
 
@@ -104,6 +109,7 @@ key: `__('No storage on :node accepts ISOs.', ['node' => $node->name])`. Run
 `php artisan lang:extract` after changing one; it writes `lang/en.json`, and CI fails if the
 committed file is out of date.
 
+- Translations are in `lang/<locale>.json`, and Laravel's stock messages in `lang/<locale>/`.
 - Pass one plain string. No interpolation, `sprintf` or joining: the extractor refuses it.
 - Leave these in English: logs, commands, what Anchor and the provisioner scripts read, and
   messages the code matches by their wording (`ConnectionErrorCode`, `FailureCause`). Queued jobs
