@@ -5,6 +5,7 @@ import RelayDialog, {
     type RelayDialogTarget,
 } from '@/features/anchors/components/RelayDialog.tsx'
 import type { Relay } from '@/features/anchors/types.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
@@ -42,6 +43,7 @@ const lastSeen = (relay: Relay) =>
 
 const Relays = () => {
     const { data, isLoading } = useRelays({ perPage: 100 })
+    const { sorting, setSorting } = useUrlSort()
     const [target, setTarget] = useState<RelayDialogTarget | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
 
@@ -82,6 +84,7 @@ const Relays = () => {
     const columns: CardTableColumn<Relay>[] = [
         {
             key: 'name',
+            sortBy: relay => relay.name,
             header: t`Name`,
             cell: relay => (
                 <button
@@ -115,6 +118,7 @@ const Relays = () => {
         },
         {
             key: 'url',
+            sortBy: relay => relay.publicUrl,
             header: t`Public URL`,
             fill: true,
             className:
@@ -130,6 +134,7 @@ const Relays = () => {
         },
         {
             key: 'lastSeen',
+            sortBy: relay => relay.lastSeenAt,
             header: t`Last seen`,
             className:
                 'text-muted-foreground hidden whitespace-nowrap @xl:table-cell',
@@ -138,6 +143,7 @@ const Relays = () => {
         },
         {
             key: 'nodes',
+            sortBy: relay => relay.nodesCount,
             header: t`Nodes`,
             align: 'right',
             className: 'hidden tabular-nums @xl:table-cell',
@@ -228,6 +234,8 @@ const Relays = () => {
                                 rows={relays}
                                 rowKey={relay => String(relay.id)}
                                 columns={columns}
+                                sorting={sorting}
+                                setSorting={setSorting}
                             />
                         </Card>
                     )}

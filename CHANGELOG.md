@@ -7,6 +7,23 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+### Added
+
+- **Sort the other lists.** Nodes, storage, IPAM block groups, their nodes and addresses, images, ISOs, provisioners,
+  relays, roles, API tokens, webhooks and their deliveries, a storage's contents and a server's backups sort by their
+  column headers, as Users did. Servers also sort by hostname, owner and node. A third click on a header goes back to
+  the list's own order. On a phone, a Sort menu above the rows does the same. The API takes the same sorts, such as
+  `sort=-memory` on nodes.
+
+### Changed
+
+- **The API refuses a `sort` a list doesn't have** with a 400. The lists above used to ignore it.
+
+### Fixed
+
+- Sorting servers by name did nothing but drop the newest-first order.
+- The nodes list and a customer's server list had no set order, so a row could move between pages.
+
 ## v6.0.0-alpha.8
 
 Fixes what a second round of testing on real nodes found, in sign-in and API security, migrations, backup restores,

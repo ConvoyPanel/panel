@@ -8,6 +8,7 @@ import ProvisionerFormDialog, {
 } from '@/features/provisioners/components/ProvisionerFormDialog.tsx'
 import ProvisionerImagesDialog from '@/features/provisioners/components/ProvisionerImagesDialog.tsx'
 import type { Provisioner } from '@/features/provisioners/types.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -46,6 +47,7 @@ const Provisioners = () => {
     } = useProvisioners()
     const [target, setTarget] = useState<ProvisionerDialogTarget | null>(null)
     const [imagesOf, setImagesOf] = useState<Provisioner | null>(null)
+    const { sorting, setSorting } = useUrlSort()
     const confirm = useConfirmationStore(state => state.confirm)
     const { mutate: remove } = useDeleteProvisionerMutation()
 
@@ -88,6 +90,7 @@ const Provisioners = () => {
     const columns: CardTableColumn<Provisioner>[] = [
         {
             key: 'name',
+            sortBy: provisioner => provisioner.name,
             header: t`Name`,
             cell: provisioner => (
                 <button
@@ -130,6 +133,7 @@ const Provisioners = () => {
         },
         {
             key: 'images',
+            sortBy: provisioner => provisioner.imageCount,
             header: t`Images`,
             align: 'right',
             className: 'tabular-nums',
@@ -232,6 +236,8 @@ const Provisioners = () => {
                         rows={provisioners}
                         rowKey={provisioner => provisioner.uuid}
                         columns={columns}
+                        sorting={sorting}
+                        setSorting={setSorting}
                     />
                 </Card>
             )}

@@ -33,6 +33,7 @@ import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import DataTableFilteredEmpty from '@/components/ui/DataTable/DataTableFilteredEmpty.tsx'
 import {
     DropdownMenu,
@@ -137,6 +138,7 @@ const WebhookDetail = () => {
                 status: status === ALL ? null : status,
                 event: event === ALL ? null : event,
             },
+            sorts: queryParams.sorts,
         }
     )
 
@@ -239,7 +241,10 @@ const WebhookDetail = () => {
             ),
         },
         {
-            header: () => <Trans>Response</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Response`} />
+            ),
             accessorKey: 'responseStatus',
             meta: { skeletonWidth: '3rem' },
             cell: ({ cell }) => {
@@ -257,7 +262,10 @@ const WebhookDetail = () => {
             },
         },
         {
-            header: () => <Trans>Attempts</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Attempts`} />
+            ),
             accessorKey: 'attempts',
             meta: { skeletonWidth: '2rem' },
             cell: ({ cell }) => (
@@ -267,7 +275,10 @@ const WebhookDetail = () => {
             ),
         },
         {
-            header: () => <Trans>Time</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Time`} />
+            ),
             accessorKey: 'createdAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => (

@@ -1,0 +1,271 @@
+<?php
+
+use App\Enums\Api\ApiKeyType;
+use App\Enums\Network\AddressState;
+use App\Enums\Node\NodeStatus;
+use App\Enums\Webhook\WebhookDeliveryStatus;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
+use App\Models\Backup;
+use App\Models\ISO;
+use App\Models\NetworkInterface;
+use App\Models\Node;
+use App\Models\PersonalAccessToken;
+use App\Models\Server;
+use App\Models\User;
+use App\Models\Webhook;
+use App\Models\WebhookDelivery;
+use Illuminate\Support\Str;
+
+/*
+ * The tables send the id of the column they sort by, so each sort is checked by that name. Rows
+ * without a value go last in both directions.
+ */
+
+/** The `$field` of each row a list returns, in order. */
+function sorted(string $url, string $sort, string $field, ?User $as = null): array
+{
+    $separator = str_contains($url, '?') ? '&' : '?';
+
+    return test()->actingAs($as ?? admin())
+        ->getJson("{$url}{$separator}sort={$sort}")
+        ->assertOk()
+        ->json("items.*.{$field}");
+}
+
+describe('servers', function () {
+    beforeEach(function () {
+        $this->zoe = User::factory()->create(['name' => 'Zoe']);
+        $this->adam = User::factory()->create(['name' => 'adam']);
+        $east = Node::factory()->create(['display_name' => 'East']);
+        $west = Node::factory()->create(['display_name' => 'west']);
+
+        foreach ([
+            ['bravo', 'one.test', $this->zoe, $west],
+            ['Alpha', 'three.test', $this->adam, $west],
+            ['charlie', 'two.test', $this->zoe, $east],
+        ] as [$name, $hostname, $owner, $node]) {
+            Server::factory()->for($owner, 'user')->for($node)->create(compact('name', 'hostname'));
+        }
+    });
+
+    it('sorts the admin list', function (string $sort, array $expected) {
+        expect(sorted('/api/admin/servers', $sort, 'name'))->toBe($expected);
+    })->with([
+        'name' => ['name', ['Alpha', 'bravo', 'charlie']],
+        'name, descending' => ['-name', ['charlie', 'bravo', 'Alpha']],
+        'hostname' => ['hostname', ['bravo', 'Alpha', 'charlie']],
+        'owner, ties by id' => ['owner', ['Alpha', 'bravo', 'charlie']],
+        'owner, descending' => ['-owner', ['charlie', 'bravo', 'Alpha']],
+        'node' => ['node', ['charlie', 'bravo', 'Alpha']],
+    ]);
+
+    it('sorts the owner\'s own list', function (string $sort, array $expected) {
+        expect(sorted('/api/client/servers', $sort, 'name', $this->zoe))->toBe($expected);
+    })->with([
+        'name' => ['name', ['bravo', 'charlie']],
+        'name, descending' => ['-name', ['charlie', 'bravo']],
+        'hostname, descending' => ['-hostname', ['charlie', 'bravo']],
+    ]);
+
+    it('refuses a sort the list does not have', function () {
+        $this->actingAs(admin())->getJson('/api/admin/servers?sort=user_id')->assertStatus(400);
+    });
+});
+
+it('sorts nodes', function (string $sort, array $expected) {
+    $node = fn (string $name, string $fqdn, int $memory, NodeStatus $status, int $checkedMinutesAgo) => Node::factory()
+        ->create(['display_name' => $name, 'fqdn' => $fqdn, 'memory' => $memory * 1024 ** 2])
+        ->forceFill(['status' => $status, 'status_checked_at' => now()->subMinutes($checkedMinutesAgo)])
+        ->saveQuietly();
+
+    $node('Alpha', 'c.test', 1000, NodeStatus::ONLINE, 0);
+    $node('bravo', 'a.test', 4000, NodeStatus::UNREACHABLE, 0);
+    // Last seen online, but too long ago to say.
+    $node('charlie', 'b.test', 2000, NodeStatus::ONLINE, 60);
+
+    // 50%, 25% and nothing.
+    Server::factory()->for(Node::firstWhere('display_name', 'Alpha'))->create(['memory' => 500 * 1024 ** 2]);
+    Server::factory()->for(Node::firstWhere('display_name', 'bravo'))->create(['memory' => 1000 * 1024 ** 2]);
+
+    expect(sorted('/api/admin/nodes', $sort, 'displayName'))->toBe($expected);
+})->with([
+    'name' => ['displayName', ['Alpha', 'bravo', 'charlie']],
+    'name, descending' => ['-displayName', ['charlie', 'bravo', 'Alpha']],
+    'FQDN' => ['fqdn', ['bravo', 'charlie', 'Alpha']],
+    'status, unreachable first' => ['status', ['bravo', 'charlie', 'Alpha']],
+    'memory' => ['memory', ['charlie', 'bravo', 'Alpha']],
+    'memory, descending' => ['-memory', ['Alpha', 'bravo', 'charlie']],
+]);
+
+describe('IPAM', function () {
+    it('sorts block groups', function (string $sort, array $expected) {
+        [$half, $full, $sparse, $empty] = collect(['Half', 'full', 'sparse', 'empty'])
+            ->map(fn (string $name) => AddressBlockGroup::factory()->create(['name' => $name]))
+            ->all();
+        $block = fn (AddressBlockGroup $group, string $ip, int $from) => AddressBlock::factory()->for($group)
+            ->create(['base_ip' => $ip, 'gateway' => null, 'prefix_length_from' => $from, 'prefix_length_to' => 32]);
+
+        // Two blocks of 4: 2 of the 6 usable are taken.
+        $first = $block($half, '10.0.0.0', 30);
+        $block($half, '10.0.1.0', 30);
+        Address::factory()->for($first, 'addressBlock')->systemReserved()->count(2)->create();
+        Address::factory()->for($first, 'addressBlock')->create(['state' => AddressState::Assigned]);
+        Address::factory()->for($first, 'addressBlock')->create(['state' => AddressState::Reserved]);
+        // On demand, so left out of the share.
+        $onDemand = AddressBlock::factory()->ipv6()->for($half)
+            ->create(['base_ip' => '2001:db8::', 'gateway' => null, 'prefix_length_from' => 32, 'prefix_length_to' => 64]);
+        Address::factory()->for($onDemand, 'addressBlock')
+            ->create(['ip' => '2001:db8:0:1::', 'prefix_length' => 64, 'state' => AddressState::Assigned]);
+
+        Address::factory()->for($block($full, '10.0.2.0', 31), 'addressBlock')->count(2)
+            ->create(['state' => AddressState::Assigned]);
+
+        AddressBlock::factory()->ipv6()->for($sparse)
+            ->create(['base_ip' => '2001:db9::', 'gateway' => null, 'prefix_length_from' => 32, 'prefix_length_to' => 64]);
+        $sparse->networkInterfaces()->attach(NetworkInterface::factory()->create());
+
+        expect(sorted('/api/admin/address-block-groups', $sort, 'name'))->toBe($expected);
+    })->with([
+        'name' => ['name', ['empty', 'full', 'Half', 'sparse']],
+        'name, descending' => ['-name', ['sparse', 'Half', 'full', 'empty']],
+        'blocks' => ['addressBlocksCount', ['empty', 'full', 'sparse', 'Half']],
+        'nodes, descending' => ['-nodesCount', ['sparse', 'empty', 'full', 'Half']],
+        'in use' => ['inUse', ['Half', 'full', 'sparse', 'empty']],
+        'in use, descending' => ['-inUse', ['full', 'Half', 'empty', 'sparse']],
+    ]);
+
+    it('sorts a group\'s nodes', function (string $sort, array $expected) {
+        $group = AddressBlockGroup::factory()->create();
+        foreach ([['bravo', 'a.test', 'vmbr2'], ['Alpha', 'b.test', 'vmbr1']] as [$name, $fqdn, $bridge]) {
+            $node = Node::factory()->create(['display_name' => $name, 'fqdn' => $fqdn]);
+            $group->networkInterfaces()->attach(NetworkInterface::factory()->for($node)->create(['name' => $bridge]));
+        }
+
+        expect(sorted("/api/admin/address-block-groups/{$group->id}/nodes", $sort, 'node.displayName'))->toBe($expected);
+    })->with([
+        'node' => ['node', ['Alpha', 'bravo']],
+        'node, descending' => ['-node', ['bravo', 'Alpha']],
+        'FQDN' => ['fqdn', ['bravo', 'Alpha']],
+        'interface' => ['name', ['Alpha', 'bravo']],
+    ]);
+
+    it('sorts a block\'s addresses', function (string $sort, array $expected) {
+        [, , $server] = createServerModel();
+        $block = AddressBlock::factory()->create(['base_ip' => '10.0.0.0', 'prefix_length_from' => 28]);
+        $address = Address::factory()->for($block, 'addressBlock');
+        $address->create(['ip' => '10.0.0.10']);
+        $address->create(['ip' => '10.0.0.9', 'state' => AddressState::Assigned, 'server_id' => $server->id]);
+        $address->systemReserved()->create(['ip' => '10.0.0.1']);
+        $address->create(['ip' => '10.0.0.3', 'state' => AddressState::Reserved]);
+
+        $url = "/api/admin/address-block-groups/{$block->address_block_group_id}/address-blocks/{$block->id}/addresses";
+
+        expect(array_map(fn (string $ip) => (int) Str::afterLast($ip, '.'), sorted($url, $sort, 'ip')))->toBe($expected);
+    })->with([
+        'address' => ['ip', [1, 3, 9, 10]],
+        'address, descending' => ['-ip', [10, 9, 3, 1]],
+        'state' => ['state', [9, 3, 1, 10]],
+        'server' => ['server', [9, 10, 1, 3]],
+    ]);
+});
+
+it('sorts API tokens', function (string $sort, array $expected) {
+    $zoe = User::factory()->create(['name' => 'Zoe']);
+    $adam = User::factory()->create(['name' => 'Adam']);
+
+    foreach ([
+        ['bravo', $zoe, now()->subDay(), null],
+        ['Alpha', $adam, null, now()->addYear()],
+        ['charlie', null, now()->subHour(), now()->addDay()],
+    ] as [$name, $creator, $usedAt, $expiresAt]) {
+        (new PersonalAccessToken)->forceFill([
+            'tokenable_type' => $zoe->getMorphClass(), 'tokenable_id' => $zoe->id,
+            'name' => $name, 'token' => hash('sha256', $name), 'abilities' => ['*'],
+            'type' => ApiKeyType::APPLICATION, 'created_by' => $creator?->id,
+            'last_used_at' => $usedAt, 'expires_at' => $expiresAt,
+        ])->save();
+    }
+
+    expect(sorted('/api/admin/tokens', $sort, 'name'))->toBe($expected);
+})->with([
+    'name' => ['name', ['Alpha', 'bravo', 'charlie']],
+    'creator' => ['createdBy', ['Alpha', 'bravo', 'charlie']],
+    'creator, descending' => ['-createdBy', ['bravo', 'Alpha', 'charlie']],
+    'last used, latest first' => ['-lastUsedAt', ['charlie', 'bravo', 'Alpha']],
+    'expiry, soonest first' => ['expiresAt', ['charlie', 'Alpha', 'bravo']],
+]);
+
+describe('webhooks', function () {
+    beforeEach(function () {
+        $webhook = fn (string $url, ?string $description, bool $enabled) => Webhook::create([
+            'url' => $url, 'description' => $description, 'is_enabled' => $enabled,
+            'events' => ['*'], 'secret' => Webhook::generateSecret(),
+        ]);
+        $delivery = fn (Webhook $webhook, int $minutesAgo, int $attempts, ?int $status) => (new WebhookDelivery)->forceFill([
+            'uuid' => (string) Str::uuid(), 'webhook_id' => $webhook->id, 'event' => 'ping', 'payload' => [],
+            'status' => WebhookDeliveryStatus::SUCCEEDED, 'attempts' => $attempts, 'response_status' => $status,
+            'created_at' => now()->subMinutes($minutesAgo),
+        ])->save();
+
+        $this->bravo = $webhook('https://bravo.test', 'Alerts', false);
+        $alpha = $webhook('https://alpha.test', null, true);
+        $webhook('https://charlie.test', 'Billing', true);
+        $delivery($this->bravo, 1, 3, 500);
+        $delivery($this->bravo, 30, 1, 200);
+        $delivery($this->bravo, 10, 2, null);
+        $delivery($alpha, 5, 1, 200);
+    });
+
+    it('sorts webhooks', function (string $sort, array $expected) {
+        expect(array_map(
+            fn (string $url) => Str::between($url, '//', '.'),
+            sorted('/api/admin/webhooks', $sort, 'url'),
+        ))->toBe($expected);
+    })->with([
+        'no sort, oldest first' => ['', ['bravo', 'alpha', 'charlie']],
+        'URL' => ['url', ['alpha', 'bravo', 'charlie']],
+        'description, descending' => ['-description', ['charlie', 'bravo', 'alpha']],
+        'state, enabled first' => ['isEnabled', ['alpha', 'charlie', 'bravo']],
+        'latest delivery, newest first' => ['-latestDelivery', ['bravo', 'alpha', 'charlie']],
+    ]);
+
+    it('sorts a webhook\'s deliveries', function (string $sort, array $expected) {
+        expect(sorted("/api/admin/webhooks/{$this->bravo->uuid}/deliveries", $sort, 'attempts'))->toBe($expected);
+    })->with([
+        'time' => ['createdAt', [1, 2, 3]],
+        'attempts, descending' => ['-attempts', [3, 2, 1]],
+        'response' => ['responseStatus', [1, 3, 2]],
+    ]);
+});
+
+// An ISO whose size nobody gave is stored as 0 and shown as unknown.
+it('sorts ISOs', function (string $sort, array $expected) {
+    ISO::factory()->create(['name' => 'bravo', 'file_name' => 'a.iso', 'size' => 300]);
+    ISO::factory()->create(['name' => 'Alpha', 'file_name' => 'c.iso', 'size' => 0]);
+    ISO::factory()->create(['name' => 'charlie', 'file_name' => 'b.iso', 'size' => 100]);
+
+    expect(sorted('/api/admin/isos', $sort, 'name'))->toBe($expected);
+})->with([
+    'name' => ['name', ['Alpha', 'bravo', 'charlie']],
+    'file' => ['fileName', ['bravo', 'charlie', 'Alpha']],
+    'size' => ['size', ['charlie', 'bravo', 'Alpha']],
+    'size, descending' => ['-size', ['bravo', 'charlie', 'Alpha']],
+]);
+
+it('sorts a server\'s backups', function (string $sort, array $expected) {
+    [$owner, , $server] = createServerModel();
+    foreach ([['bravo', 300, now(), 1], ['Alpha', 100, now(), 3], ['charlie', 200, null, 2]] as [$name, $size, $completedAt, $daysAgo]) {
+        Backup::factory()->for($server)->create(['name' => $name, 'size' => $size, 'completed_at' => $completedAt])
+            ->forceFill(['created_at' => now()->subDays($daysAgo)])->saveQuietly();
+    }
+
+    expect(sorted("/api/client/servers/{$server->uuid}/backups", $sort, 'name', $owner))->toBe($expected);
+})->with([
+    'name' => ['name', ['Alpha', 'bravo', 'charlie']],
+    'size, unfinished last' => ['size', ['Alpha', 'bravo', 'charlie']],
+    'size, descending' => ['-size', ['bravo', 'Alpha', 'charlie']],
+    'created' => ['createdAt', ['Alpha', 'charlie', 'bravo']],
+    'created, by its older name' => ['-created_at', ['bravo', 'charlie', 'Alpha']],
+]);

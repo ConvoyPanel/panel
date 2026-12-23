@@ -12,6 +12,7 @@ import {
     adminPermissionLabels,
     roleDescription,
 } from '@/features/roles/types.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
@@ -63,6 +64,7 @@ const summarize = (role: AdminRole): string => {
 
 const Roles = () => {
     const { data: roles, isLoading } = useAdminRoles()
+    const { sorting, setSorting } = useUrlSort()
     const { data: currentUser } = useUser()
     const [target, setTarget] = useState<RoleDialogTarget | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
@@ -113,6 +115,7 @@ const Roles = () => {
     const columns: CardTableColumn<AdminRole>[] = [
         {
             key: 'name',
+            sortBy: role => role.name,
             header: t`Role`,
             cell: role => (
                 <span className={'flex items-center gap-2 whitespace-nowrap'}>
@@ -151,6 +154,7 @@ const Roles = () => {
         },
         {
             key: 'users',
+            sortBy: role => role.usersCount ?? 0,
             header: t`Accounts`,
             align: 'right',
             className: 'text-muted-foreground tabular-nums',
@@ -235,6 +239,8 @@ const Roles = () => {
                         rows={roles}
                         rowKey={role => role.uuid}
                         columns={columns}
+                        sorting={sorting}
+                        setSorting={setSorting}
                     />
                 </Card>
             )}

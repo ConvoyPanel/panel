@@ -2,6 +2,7 @@ import ScheduleTray from '@/features/backup-schedules/components/ScheduleTray.ts
 import {
     backupQueries,
     quotaBlockedReason,
+    useBackupListParams,
     useBackupQuota,
 } from '@/features/servers/backups/api.ts'
 import BackupQuota from '@/features/servers/components/client/Backups/BackupQuota.tsx'
@@ -12,6 +13,7 @@ import useBackupActions from '@/features/servers/components/client/Backups/use-b
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -29,14 +31,16 @@ import { Heading } from '@/components/ui/Typography'
 const BackupView = () => {
     const { t } = useLingui()
     const { page, setPage } = usePagination()
+    const { sorting, setSorting } = useUrlSort()
+    const params = useBackupListParams()
     const { serverUuid } = useParams({ strict: false }) as {
         serverUuid: string
     }
     const { data, isPlaceholderData, isError, refetch } = useQuery(
-        backupQueries.list(serverUuid, { page })
+        backupQueries.list(serverUuid, params)
     )
     const mutate = useQueryMutator<PaginatedBackups>(
-        backupQueries.list(serverUuid, { page }).queryKey
+        backupQueries.list(serverUuid, params).queryKey
     )
     const quota = useBackupQuota()
     const renderActions = useBackupActions()
@@ -92,6 +96,11 @@ const BackupView = () => {
                 data={data}
                 page={page}
                 onPageChange={setPage}
+                sorting={sorting}
+                onSortingChange={next => {
+                    setSorting(next)
+                    void setPage(1)
+                }}
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}

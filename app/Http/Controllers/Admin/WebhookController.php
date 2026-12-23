@@ -8,12 +8,14 @@ use App\Data\Webhook\WebhookDeliveryData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Webhooks\WebhookRequest;
+use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\PerPage;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Http\Request;
+use Spatie\QueryBuilder\QueryBuilder;
 
 class WebhookController
 {
@@ -27,9 +29,19 @@ class WebhookController
 
     public function index(Request $request)
     {
-        $webhooks = Webhook::query()
-            ->with('latestDelivery')
-            ->oldest('id')
+        $webhooks = QueryBuilder::for(Webhook::query()->with('latestDelivery'))
+            ->defaultSort('id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('url', 'webhooks.url'),
+                SortsByExpression::text('description', 'webhooks.description'),
+                // Enabled first.
+                SortsByExpression::named('isEnabled', 'not webhooks.is_enabled'),
+                SortsByExpression::named(
+                    'latestDelivery',
+                    '(select max(created_at) from webhook_deliveries where webhook_deliveries.webhook_id = webhooks.id)',
+                ),
+            ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 

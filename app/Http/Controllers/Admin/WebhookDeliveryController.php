@@ -6,6 +6,7 @@ use App\Data\PaginationMeta;
 use App\Data\Webhook\WebhookDeliveryData;
 use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Jobs\Webhooks\DeliverWebhookJob;
+use App\Models\Sorts\SortsByExpression;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Support\PerPage;
@@ -23,6 +24,12 @@ class WebhookDeliveryController
                 AllowedFilter::exact('event'),
             ])
             ->defaultSort('-id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::named('responseStatus', 'webhook_deliveries.response_status'),
+                SortsByExpression::named('attempts', 'webhook_deliveries.attempts'),
+                SortsByExpression::named('createdAt', 'webhook_deliveries.created_at'),
+            ])
             ->paginate(PerPage::from($request, 25))
             ->appends($request->query());
 

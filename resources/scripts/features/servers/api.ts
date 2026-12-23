@@ -10,12 +10,15 @@ export type ServerListParams = {
     page?: number
     filter?: { name?: string }
     perPage?: number
+    /** A column, with a leading `-` for descending. */
+    sort?: string
 }
 
 const buildListParams = (params: ServerListParams = {}) => ({
     'page': params.page,
     'filter[name]': params.filter?.name,
     'per_page': params.perPage,
+    'sort': params.sort,
 })
 
 const toPaginatedResult = <T>(

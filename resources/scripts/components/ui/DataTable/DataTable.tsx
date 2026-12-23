@@ -35,9 +35,11 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/Table'
+import { ariaSort } from '@/components/ui/Table/SortButton.tsx'
 
 import DataTableFilteredEmpty from './DataTableFilteredEmpty.tsx'
 import DataTablePagination from './DataTablePagination'
+import DataTableSortMenu from './DataTableSortMenu.tsx'
 import DataTableToolbar from './DataTableToolbar.tsx'
 
 /**
@@ -242,6 +244,9 @@ const DataTable = <TData,>({
              * falls back to 150 for the pinning offsets that need a number.
              */
             size: undefined,
+            // Off unless a column asks for it: an accessor alone would make
+            // it sortable, and the server refuses a sort it doesn't have.
+            enableSorting: false,
             ...props.defaultColumn,
         },
         getRowId: rowId,
@@ -391,6 +396,7 @@ const DataTable = <TData,>({
             )}
             <Card ref={rowsRef}>
                 {notice}
+                {mobileRow && !hasNoRows && <DataTableSortMenu table={table} />}
                 <div
                     className={cn(
                         'flex min-w-0 flex-col',
@@ -405,6 +411,9 @@ const DataTable = <TData,>({
                                         <TableHead
                                             key={header.id}
                                             colSpan={header.colSpan}
+                                            aria-sort={ariaSort(
+                                                header.column.getIsSorted()
+                                            )}
                                             style={{
                                                 ...getCommonPinningStyles({
                                                     column: header.column,

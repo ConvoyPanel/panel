@@ -3,6 +3,8 @@ import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
+import { sortToken } from '@/hooks/use-url-sort.ts'
+import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
@@ -11,6 +13,7 @@ import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Heading } from '@/components/ui/Typography'
 
@@ -80,13 +83,19 @@ const ServerName = ({ server }: { server: Server }) => (
 
 const columns: ColumnDef<Server>[] = [
     {
-        header: () => <Trans>Name</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Name`} />
+        ),
         accessorKey: 'name',
         meta: { skeletonWidth: '5rem' },
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: () => <Trans>Hostname</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Hostname`} />
+        ),
         accessorKey: 'hostname',
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
@@ -138,6 +147,7 @@ const Dashboard = () => {
             page: queryParams.page,
             perPage: queryParams.perPage,
             filter: typeof name === 'string' && name ? { name } : undefined,
+            sort: sortToken(tableProps.sorting),
         })
     )
 

@@ -45,6 +45,7 @@ import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -243,7 +244,10 @@ const BlockIndex = () => {
 
     const columns: ColumnDef<Address>[] = [
         {
-            header: () => <Trans>Address</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Address`} />
+            ),
             accessorKey: 'ip',
             enableHiding: false,
             meta: { skeletonWidth: '7rem' },
@@ -254,7 +258,10 @@ const BlockIndex = () => {
             ),
         },
         {
-            header: () => <Trans>State</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`State`} />
+            ),
             accessorKey: 'state',
             size: 200,
             meta: { skeletonWidth: '5rem' },
@@ -273,7 +280,10 @@ const BlockIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Server</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Server`} />
+            ),
             accessorKey: 'server',
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) =>

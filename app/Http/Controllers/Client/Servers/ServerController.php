@@ -15,6 +15,7 @@ use App\Http\Requests\Client\Servers\CreateConsoleSessionRequest;
 use App\Http\Requests\Client\Servers\RetryInstallationRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
 use App\Models\Server;
+use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorSessionService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
@@ -38,6 +39,12 @@ class ServerController
             // The list shows each server's OS logo.
             ->with('imageDefinition.group')
             ->allowedFilters(['name'])
+            ->defaultSort('id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('name', 'servers.name'),
+                SortsByExpression::text('hostname', 'servers.hostname'),
+            ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 

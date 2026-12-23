@@ -189,7 +189,10 @@ const columns = (
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: () => <Trans>Hostname</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Hostname`} />
+        ),
         accessorKey: 'hostname',
         meta: {
             skeletonWidth: '4rem',
@@ -202,7 +205,11 @@ const columns = (
     },
     {
         id: 'owner',
-        header: () => <Trans>Owner</Trans>,
+        accessorFn: server => server.owner?.name,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Owner`} />
+        ),
         meta: {
             skeletonWidth: '5rem',
         },
@@ -210,7 +217,11 @@ const columns = (
     },
     {
         id: 'node',
-        header: () => <Trans>Node</Trans>,
+        accessorFn: server => server.node?.name,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Node`} />
+        ),
         meta: {
             skeletonWidth: '4rem',
         },

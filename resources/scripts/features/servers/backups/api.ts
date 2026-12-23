@@ -3,6 +3,7 @@ import { serverKey } from '@/features/servers/server-key.ts'
 import { rawDataToBackup } from '@/features/servers/transforms.ts'
 import type { Backup, PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import {
     type QueryBuilderParams,
     withQueryBuilderParams,
@@ -15,7 +16,10 @@ import { z } from 'zod'
 
 import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
 
-export type BackupListParams = QueryBuilderParams<'completed_at' | 'created_at'>
+export type BackupListParams = QueryBuilderParams<
+    string,
+    'name' | 'size' | 'createdAt'
+>
 
 // The index endpoint augments the standard paginated envelope with server-wide
 // backup count and size totals (used for the quota display), and every backup
@@ -96,6 +100,19 @@ export interface BackupQuota {
     isUnavailable: boolean
 }
 
+/** The page and sort the Backups tab has in the URL. */
+export const useBackupListParams = (): BackupListParams => {
+    const { page } = usePagination()
+    const {
+        sorting: [first],
+    } = useUrlSort()
+
+    return {
+        page,
+        sorts: first ? { [first.id]: first.desc ? 'desc' : 'asc' } : {},
+    }
+}
+
 /**
  * Joins the server's limits to the totals the index endpoint aggregates. Reads
  * the same query key as the list, so it is a cache read rather than a second
@@ -105,9 +122,9 @@ export const useBackupQuota = (): BackupQuota | undefined => {
     const { serverUuid } = useParams({ strict: false }) as {
         serverUuid: string
     }
-    const { page } = usePagination()
+    const params = useBackupListParams()
     const { data: server } = useServer()
-    const { data } = useQuery(backupQueries.list(serverUuid, { page }))
+    const { data } = useQuery(backupQueries.list(serverUuid, params))
 
     if (!server || !data) return undefined
 

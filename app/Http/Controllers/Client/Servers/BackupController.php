@@ -14,6 +14,7 @@ use App\Http\Requests\Client\Servers\Backups\StoreBackupRequest;
 use App\Http\Requests\Client\Servers\Backups\UpdateBackupRequest;
 use App\Models\Backup;
 use App\Models\Server;
+use App\Models\Sorts\SortsByExpression;
 use App\Services\Backups\BackupCreationService;
 use App\Services\Backups\BackupDeletionService;
 use App\Services\Backups\RestoreFromBackupService;
@@ -35,7 +36,17 @@ class BackupController
             ->where('backups.server_id', $server->id)
             ->allowedFilters(['name'])
             ->defaultSort('-created_at')
-            ->allowedSorts('created_at', 'completed_at')
+            ->allowedSorts([
+                'created_at',
+                'completed_at',
+                SortsByExpression::text('name', 'backups.name'),
+                // A failed or unfinished backup has no file to measure.
+                SortsByExpression::named(
+                    'size',
+                    'case when backups.error_code is null and backups.completed_at is not null then backups.size end',
+                ),
+                SortsByExpression::named('createdAt', 'backups.created_at'),
+            ])
             ->paginate(PerPage::from($request, 20, 50));
 
         // Both quota figures span every non-failed backup, not just the current

@@ -26,6 +26,7 @@ import { useState } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
 import {
     DropdownMenuItem,
@@ -139,7 +140,10 @@ const TokensIndex = () => {
 
     const columns: ColumnDef<ApiKey>[] = [
         {
-            header: () => <Trans>Name</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Name`} />
+            ),
             accessorKey: 'name',
             enableHiding: false,
             meta: { skeletonWidth: '8rem' },
@@ -177,8 +181,12 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Created by</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Created by`} />
+            ),
             id: 'createdBy',
+            accessorFn: token => token.createdBy?.name,
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
                 <span className={'text-muted-foreground'}>
@@ -187,7 +195,10 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Last used</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Last used`} />
+            ),
             accessorKey: 'lastUsedAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ cell }) => (
@@ -197,7 +208,10 @@ const TokensIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Expires</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Expires`} />
+            ),
             accessorKey: 'expiresAt',
             meta: { skeletonWidth: '6rem' },
             cell: ({ cell }) => (

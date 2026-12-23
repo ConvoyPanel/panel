@@ -2,22 +2,28 @@ import {
     AddressBlockGroupQueryParams,
     useAddressBlockGroups,
 } from '@/features/ipam/api.ts'
+import { addressCapacity } from '@/features/ipam/capacity.ts'
 import AddressCapacityMeter from '@/features/ipam/components/AddressCapacityMeter.tsx'
 import BlockGroupName from '@/features/ipam/components/BlockGroupName.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { AddressBlockGroup } from '@/types/address-block-group.ts'
+import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Heading } from '@/components/ui/Typography'
 
 const columns: ColumnDef<AddressBlockGroup>[] = [
     {
-        header: () => <Trans>Name</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Name`} />
+        ),
         accessorKey: 'name',
         enableHiding: false,
         meta: { skeletonWidth: '7rem' },
@@ -34,7 +40,10 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
         ),
     },
     {
-        header: () => <Trans>Blocks</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Blocks`} />
+        ),
         accessorKey: 'addressBlocksCount',
         size: 96,
         meta: { skeletonWidth: '1.5rem' },
@@ -45,7 +54,10 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
         ),
     },
     {
-        header: () => <Trans>Nodes</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Nodes`} />
+        ),
         accessorKey: 'nodesCount',
         size: 96,
         meta: { skeletonWidth: '1.5rem' },
@@ -57,7 +69,11 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
     },
     {
         id: 'inUse',
-        header: () => <Trans>In use</Trans>,
+        accessorFn: group => addressCapacity(group.capacity).percent,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`In use`} />
+        ),
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
             <AddressCapacityMeter capacity={row.original.capacity} />

@@ -12,6 +12,7 @@ use App\Http\Requests\Admin\ISOs\StoreISORequest;
 use App\Http\Requests\Admin\ISOs\UpdateISORequest;
 use App\Models\ISO;
 use App\Models\Node;
+use App\Models\Sorts\SortsByExpression;
 use App\Models\Storage;
 use App\Services\ISOs\ISOService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
@@ -40,6 +41,12 @@ class ISOController
         $isos = QueryBuilder::for(ISO::query())
             ->allowedFilters(['name'])
             ->defaultSort('name')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('name', 'iso_library.name'),
+                SortsByExpression::text('fileName', 'iso_library.file_name'),
+                SortsByExpression::named('size', 'nullif(iso_library.size, 0)'),
+            ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 

@@ -17,6 +17,7 @@ import byteSize from 'byte-size'
 import { Tag } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -159,7 +160,10 @@ const NodesIndex = () => {
 
     const columns: ColumnDef<Node>[] = [
         {
-            header: () => <Trans>Name</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Name`} />
+            ),
             accessorKey: 'displayName',
             enableHiding: false,
             meta: {
@@ -168,7 +172,10 @@ const NodesIndex = () => {
             cell: ({ row }) => <NodeName node={row.original} />,
         },
         {
-            header: 'FQDN',
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title='FQDN' />
+            ),
             accessorKey: 'fqdn',
             meta: {
                 skeletonWidth: '7rem',
@@ -189,7 +196,10 @@ const NodesIndex = () => {
             cell: ({ row }) => <NodeTags tags={row.original.tags} />,
         },
         {
-            header: () => <Trans>Status</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Status`} />
+            ),
             accessorKey: 'status',
             // The board's 130px column plus the cell's 16px of padding.
             size: 146,
@@ -205,7 +215,10 @@ const NodesIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Memory</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Memory`} />
+            ),
             accessorKey: 'memory',
             meta: {
                 skeletonWidth: '6rem',

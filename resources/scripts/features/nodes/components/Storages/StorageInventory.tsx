@@ -4,8 +4,13 @@ import {
     StorageType,
     StorageUsage,
     byFullness,
+    freeBytes,
+    storageTitle,
+    usedShare,
 } from '@/features/nodes/components/Storages/StorageCells.tsx'
+import { backendLabel } from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
@@ -48,11 +53,13 @@ const Nodes = ({ storage }: { storage: NodeStorage }) =>
 const columns: CardTableColumn<NodeStorage>[] = [
     {
         key: 'name',
+        sortBy: storageTitle,
         header: <Trans>Name</Trans>,
         cell: storage => <StorageName storage={storage} />,
     },
     {
         key: 'id',
+        sortBy: storage => storage.name,
         header: <Trans>Proxmox ID</Trans>,
         className:
             'text-muted-foreground hidden whitespace-nowrap @3xl:table-cell',
@@ -61,6 +68,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'type',
+        sortBy: storage => backendLabel(storage.pveType),
         header: <Trans>Type</Trans>,
         className: 'text-muted-foreground hidden @2xl:table-cell',
         headerClassName: 'hidden @2xl:table-cell',
@@ -68,6 +76,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'nodes',
+        sortBy: storage => storage.sharedWith.length,
         header: <Trans>Nodes</Trans>,
         fill: true,
         className: 'hidden @3xl:table-cell',
@@ -76,6 +85,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'usage',
+        sortBy: usedShare,
         header: <Trans>Used</Trans>,
         className: 'hidden @xl:table-cell',
         headerClassName: 'hidden @xl:table-cell',
@@ -83,6 +93,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'free',
+        sortBy: freeBytes,
         header: <Trans>Free</Trans>,
         align: 'right',
         className: 'whitespace-nowrap',
@@ -97,6 +108,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
  */
 const StorageInventory = ({ storages }: Props) => {
     const { t } = useLingui()
+    const { sorting, setSorting } = useUrlSort()
 
     return (
         <Card>
@@ -105,6 +117,8 @@ const StorageInventory = ({ storages }: Props) => {
                 rows={[...storages].sort(byFullness)}
                 rowKey={storage => storage.id}
                 columns={columns}
+                sorting={sorting}
+                setSorting={setSorting}
             />
         </Card>
     )

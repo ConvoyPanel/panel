@@ -21,6 +21,7 @@ import { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { TabsContent } from '@/components/ui/Tabs'
@@ -55,7 +56,8 @@ const vlanLabel = ({ isVlanAware, poolVlanTag }: NetworkInterface) =>
     !isVlanAware ? null : poolVlanTag === null ? t`Any` : t`VLAN ${poolVlanTag}`
 
 const AttachedNodesTab = () => {
-    const { queryParams, tableProps } = useDataTable()
+    // The Blocks tab on the same page keeps its sort in `sort`.
+    const { queryParams, tableProps } = useDataTable({ sortKey: 'nodesSort' })
     const { addressBlockGroupId } = Route.useParams()
     const { data, isPlaceholderData, isError, refetch } = useAttachedNodes(
         Number(addressBlockGroupId),
@@ -82,15 +84,23 @@ const AttachedNodesTab = () => {
 
     const columns: ColumnDef<NetworkInterface>[] = [
         {
-            header: () => <Trans>Node</Trans>,
-            accessorKey: 'node.displayName',
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Node`} />
+            ),
+            id: 'node',
+            accessorFn: row => row.node?.displayName,
             enableHiding: false,
             meta: { skeletonWidth: '6rem' },
             cell: ({ row }) => <NodeName node={row.original.node} />,
         },
         {
-            header: 'FQDN',
-            accessorKey: 'node.fqdn',
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title='FQDN' />
+            ),
+            id: 'fqdn',
+            accessorFn: row => row.node?.fqdn,
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
                 <span className={'text-muted-foreground'}>
@@ -99,7 +109,10 @@ const AttachedNodesTab = () => {
             ),
         },
         {
-            header: () => <Trans>Interface</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Interface`} />
+            ),
             accessorKey: 'name',
             meta: { skeletonWidth: '3rem' },
             cell: ({ row }) => (

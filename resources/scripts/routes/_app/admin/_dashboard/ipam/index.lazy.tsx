@@ -2,6 +2,7 @@ import {
     addressBlockGroupQueries,
     useAddressBlockGroups,
 } from '@/features/ipam/api.ts'
+import { addressCapacity } from '@/features/ipam/capacity.ts'
 import AddressCapacityMeter from '@/features/ipam/components/AddressCapacityMeter.tsx'
 import BlockGroupName from '@/features/ipam/components/BlockGroupName.tsx'
 import CreateBlockGroupModal from '@/features/ipam/components/CreateBlockGroupModal.tsx'
@@ -21,6 +22,7 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -61,7 +63,10 @@ const IpamIndex = () => {
 
     const columns: ColumnDef<AddressBlockGroup>[] = [
         {
-            header: () => <Trans>Name</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Name`} />
+            ),
             accessorKey: 'name',
             enableHiding: false,
             meta: { skeletonWidth: '7rem' },
@@ -80,7 +85,10 @@ const IpamIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Blocks</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Blocks`} />
+            ),
             accessorKey: 'addressBlocksCount',
             size: 96,
             meta: { skeletonWidth: '1.5rem' },
@@ -91,7 +99,10 @@ const IpamIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Nodes</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Nodes`} />
+            ),
             accessorKey: 'nodesCount',
             size: 96,
             meta: { skeletonWidth: '1.5rem' },
@@ -103,7 +114,11 @@ const IpamIndex = () => {
         },
         {
             id: 'inUse',
-            header: () => <Trans>In use</Trans>,
+            accessorFn: group => addressCapacity(group.capacity).percent,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`In use`} />
+            ),
             meta: { skeletonWidth: '7rem' },
             cell: ({ row }) => (
                 <AddressCapacityMeter capacity={row.original.capacity} />

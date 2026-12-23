@@ -1,9 +1,9 @@
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { QueryBuilderParams } from '@/utils/http.ts'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
     ColumnFiltersState,
     RowSelectionState,
-    SortingState,
     Updater,
     VisibilityState,
 } from '@tanstack/react-table'
@@ -29,6 +29,11 @@ interface UseDataTableOptions {
      * a link can open the list already filtered. @default []
      */
     urlFilters?: string[]
+    /**
+     * The search param the sort is kept in. A page with two tables gives one of
+     * them its own, or sorting either would sort both. @default 'sort'
+     */
+    sortKey?: string
 }
 
 /**
@@ -66,6 +71,7 @@ const useDataTable = ({
     defaultPerPage = 20,
     searchKey = '*',
     urlFilters = [],
+    sortKey = 'sort',
 }: UseDataTableOptions = {}) => {
     const [query, setQuery] = useQueryState('query', { defaultValue: '' })
     const [debouncedQuery] = useDebouncedValue(query, 300)
@@ -74,7 +80,7 @@ const useDataTable = ({
         'perPage',
         parseAsInteger.withDefault(defaultPerPage)
     )
-    const [sort, setSort] = useQueryState('sort', parseAsString.withDefault(''))
+    const { sort, sorting, setSorting } = useUrlSort(sortKey)
 
     // Keyed on the joined ids so a caller passing an array literal does not
     // rebuild the parsers every render.
@@ -128,20 +134,6 @@ const useDataTable = ({
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
         {}
     )
-
-    // Derive react-table SortingState from the single URL `sort` token, e.g.
-    // "name" (asc) or "-name" (desc).
-    const sorting: SortingState = useMemo(() => {
-        if (!sort) return []
-        const desc = sort.startsWith('-')
-        return [{ id: desc ? sort.slice(1) : sort, desc }]
-    }, [sort])
-
-    const setSorting = (updater: Updater<SortingState>) => {
-        const next = typeof updater === 'function' ? updater(sorting) : updater
-        const first = next[0]
-        void setSort(first ? (first.desc ? `-${first.id}` : first.id) : null)
-    }
 
     // Reset to the first page (and drop the page-scoped selection) whenever the
     // result set changes shape.

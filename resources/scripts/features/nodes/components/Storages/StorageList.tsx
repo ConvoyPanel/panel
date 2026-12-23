@@ -5,11 +5,18 @@ import {
     StorageUsage,
     byFullness,
     formatBytes,
+    freeBytes,
+    storageTitle,
+    usedShare,
 } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import useStoragesModalStore from '@/features/nodes/hooks/use-storages-modal-store.ts'
-import { storageCapacity } from '@/features/nodes/storages/capacity.ts'
+import {
+    backendLabel,
+    storageCapacity,
+} from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Card } from '@/components/ui/Card'
@@ -44,16 +51,19 @@ const Committed = ({ storage }: { storage: NodeStorage }) => {
 /** A node's storages, fullest first, unreadable last. */
 const StorageList = ({ storages }: Props) => {
     const { t } = useLingui()
+    const { sorting, setSorting } = useUrlSort()
     const openModal = useOpenModal(useStoragesModalStore)
 
     const columns: CardTableColumn<NodeStorage>[] = [
         {
             key: 'name',
+            sortBy: storageTitle,
             header: t`Name`,
             cell: storage => <StorageName storage={storage} />,
         },
         {
             key: 'id',
+            sortBy: storage => storage.name,
             header: t`Proxmox ID`,
             className:
                 'text-muted-foreground hidden whitespace-nowrap @3xl:table-cell',
@@ -62,6 +72,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'type',
+            sortBy: storage => backendLabel(storage.pveType),
             header: t`Type`,
             fill: true,
             className: 'text-muted-foreground hidden @2xl:table-cell',
@@ -70,6 +81,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'usage',
+            sortBy: usedShare,
             header: t`Used`,
             className: 'hidden @xl:table-cell',
             headerClassName: 'hidden @xl:table-cell',
@@ -77,6 +89,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'free',
+            sortBy: freeBytes,
             header: t`Free`,
             align: 'right',
             className: 'whitespace-nowrap',
@@ -84,6 +97,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'committed',
+            sortBy: storage => storageCapacity(storage).committed,
             header: t`Committed`,
             align: 'right',
             className: 'hidden whitespace-nowrap @3xl:table-cell',
@@ -119,6 +133,8 @@ const StorageList = ({ storages }: Props) => {
                 rows={[...storages].sort(byFullness)}
                 rowKey={storage => storage.id}
                 columns={columns}
+                sorting={sorting}
+                setSorting={setSorting}
             />
         </Card>
     )

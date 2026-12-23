@@ -18,6 +18,7 @@ use App\Http\Requests\Servers\SendPowerCommandRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
+use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
@@ -57,6 +58,15 @@ class ServerController
         $servers = QueryBuilder::for(Server::query())
             ->with(['addresses', 'user', 'node', 'imageDefinition.group'])
             ->defaultSort('-id')
+            // Named after the table's column ids, which is what it sends when a header is clicked.
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('name', 'servers.name'),
+                SortsByExpression::text('hostname', 'servers.hostname'),
+                SortsByExpression::text('owner', '(select name from users where users.id = servers.user_id)'),
+                SortsByExpression::text('node', '(select display_name from nodes where nodes.id = servers.node_id)'),
+                SortsByExpression::named('createdAt', 'servers.created_at'),
+            ])
             ->allowedFilters(
                 [
                     AllowedFilter::custom('*', new FiltersServerWildcard),

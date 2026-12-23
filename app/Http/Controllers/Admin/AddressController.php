@@ -27,6 +27,7 @@ use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\SearchTerm;
 use App\Models\Server;
+use App\Models\Sorts\SortsByExpression;
 use App\Services\Addresses\AddressMapService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Addresses\BlockAddressParser;
@@ -59,6 +60,18 @@ class AddressController
             // Address order, not insertion order. A list of a subnet that opens at .255 and counts
             // down is the reverse of how anyone reads a subnet; the inet column sorts natively.
             ->defaultSort('ip')
+            ->allowedSorts([
+                'id',
+                'ip',
+                // What is taken first: assigned, reserved, the panel's own, then available.
+                SortsByExpression::named(
+                    'state',
+                    'case when addresses.state = ? then 0 when addresses.state = ? then 3 '
+                    .'when addresses.state_reason = ? then 2 else 1 end',
+                    [AddressState::Assigned->value, AddressState::Available->value, AddressStateReason::System->value],
+                ),
+                SortsByExpression::text('server', '(select name from servers where servers.id = addresses.server_id)'),
+            ])
             ->allowedFilters(
                 /*
                  * The search box on this screen is typed at partially — ".88", "203.0.113." — so an

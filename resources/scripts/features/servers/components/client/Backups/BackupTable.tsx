@@ -5,7 +5,11 @@ import type { Backup, PaginatedBackups } from '@/features/servers/types.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconLock } from '@tabler/icons-react'
-import { ColumnDef } from '@tanstack/react-table'
+import {
+    ColumnDef,
+    type OnChangeFn,
+    type SortingState,
+} from '@tanstack/react-table'
 import byteSize from 'byte-size'
 import { format, isThisYear, isToday, isYesterday } from 'date-fns'
 import { type ReactNode, createContext, useContext } from 'react'
@@ -14,6 +18,7 @@ import { formatDayTime } from '@/lib/dates.ts'
 
 import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 
@@ -69,7 +74,11 @@ const hasFile = (backup: Backup) =>
 const columns: ColumnDef<Backup>[] = [
     {
         id: 'name',
-        header: () => <Trans>Name</Trans>,
+        accessorKey: 'name',
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Name`} />
+        ),
         size: 300,
         meta: { skeletonWidth: '8rem' },
         cell: ({ row }) => <BackupName backup={row.original} />,
@@ -99,7 +108,11 @@ const columns: ColumnDef<Backup>[] = [
     },
     {
         id: 'size',
-        header: () => <Trans>Size</Trans>,
+        accessorKey: 'size',
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Size`} />
+        ),
         size: 116,
         meta: { skeletonWidth: '3rem' },
         cell: ({ row }) =>
@@ -110,8 +123,12 @@ const columns: ColumnDef<Backup>[] = [
             ) : null,
     },
     {
-        id: 'created',
-        header: () => <Trans>Created</Trans>,
+        id: 'createdAt',
+        accessorKey: 'createdAt',
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Created`} />
+        ),
         size: 210,
         meta: { skeletonWidth: '5rem' },
         cell: ({ row }) => (
@@ -130,6 +147,8 @@ interface Props {
     data: PaginatedBackups | undefined
     page: number
     onPageChange: (page: number) => void
+    sorting: SortingState
+    onSortingChange: OnChangeFn<SortingState>
     isPlaceholderData?: boolean
     isError?: boolean
     onRetry?: () => void
@@ -151,7 +170,7 @@ const RowActions = ({ backup }: { backup: Backup }) =>
 // an open menu and close it.
 const columnsWithActions: ColumnDef<Backup>[] = [
     ...columns.map(column =>
-        column.id === 'created' ? { ...column, size: 170 } : column
+        column.id === 'createdAt' ? { ...column, size: 170 } : column
     ),
     actionsColumn<Backup>(({ row }) => <RowActions backup={row.original} />),
 ]
@@ -222,6 +241,8 @@ const BackupTable = ({
     data,
     page,
     onPageChange,
+    sorting,
+    onSortingChange,
     isPlaceholderData,
     isError,
     onRetry,
@@ -235,6 +256,8 @@ const BackupTable = ({
             columns={renderActions ? columnsWithActions : columns}
             page={page}
             setPage={onPageChange}
+            sorting={sorting}
+            setSorting={onSortingChange}
             perPage={data?.pagination.perPage}
             skeletonRows={4}
             isPlaceholderData={isPlaceholderData}

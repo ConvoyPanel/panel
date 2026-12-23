@@ -23,6 +23,8 @@ use App\Models\Filters\SearchTerm;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\Sorts\SortsAddressBlockGroupsByUse;
+use App\Models\Sorts\SortsByExpression;
 use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +32,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class AddressBlockGroupController
@@ -46,6 +49,13 @@ class AddressBlockGroupController
             ->with('addressBlocks:id,address_block_group_id,base_ip,prefix_length_from,prefix_length_to')
             ->with('natNetwork.node')
             ->defaultSort('-id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('name', 'address_block_groups.name'),
+                SortsByExpression::named('addressBlocksCount', 'address_blocks_count'),
+                SortsByExpression::named('nodesCount', 'nodes_count'),
+                AllowedSort::custom('inUse', new SortsAddressBlockGroupsByUse),
+            ])
             ->allowedFilters(
                 AllowedFilter::custom(
                     '*', new FiltersAddressBlockGroupWildcard,
@@ -207,6 +217,12 @@ class AddressBlockGroupController
                 $query->withCount('servers');
             }])
             ->defaultSort('-id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('node', '(select display_name from nodes where nodes.id = network_interfaces.node_id)'),
+                SortsByExpression::text('fqdn', '(select fqdn from nodes where nodes.id = network_interfaces.node_id)'),
+                SortsByExpression::text('name', 'network_interfaces.name'),
+            ])
             ->allowedFilters([
                 // Grouped, or the orWhereHas would escape the group's own constraint and
                 // list interfaces attached to other groups.

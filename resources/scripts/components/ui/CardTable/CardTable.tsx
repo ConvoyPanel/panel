@@ -1,4 +1,8 @@
+import { useControllableState } from '@/hooks/use-controllable-state.ts'
+import useRowTransition from '@/hooks/use-row-transition.ts'
 import { cn } from '@/utils'
+import { type SortValue, sortRows } from '@/utils/sort-rows.ts'
+import type { SortingState } from '@tanstack/react-table'
 import { clsx } from 'clsx'
 import { Key, ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
@@ -16,6 +20,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/Table'
+import SortButton, { ariaSort } from '@/components/ui/Table/SortButton.tsx'
 
 /**
  * A list of records as a tray's content: the column labels in the tray, the
@@ -36,6 +41,8 @@ import {
  *  - **The label row appears only when it says something**: a title, or a
  *    labeled column with a neighbor. A lone column of addresses under the
  *    word "Address" is a band that says nothing.
+ *  - **A label sorts when its column says by what** (`sortBy`): ascending,
+ *    descending, then back to the order the rows came in.
  *  - **It scrolls rather than overhangs.** Labels and rows scroll sideways
  *    together inside the tray.
  *
@@ -62,6 +69,16 @@ export interface CardTableColumn<T> {
     className?: string
     /** Classes for this column's label cell, where they must differ. */
     headerClassName?: string
+    /**
+     * What a row sorts by. Makes the label sort the rows, which start in the
+     * order they are given.
+     */
+    sortBy?: (row: T) => SortValue
+    /**
+     * Makes the label sort without `sortBy`, for a list the server sorts: the
+     * rows stay as given, and `setSorting` says what to ask for.
+     */
+    sortable?: boolean
     cell: (row: T) => ReactNode
 }
 
@@ -101,6 +118,12 @@ interface Props<T> {
      * white under the last row.
      */
     stretch?: boolean
+    /**
+     * The sort, by column key, for a page that keeps it in the URL
+     * (`useUrlSort`). Left out, the table keeps its own.
+     */
+    sorting?: SortingState
+    setSorting?: (sorting: SortingState) => void
     className?: string
 }
 
@@ -166,7 +189,7 @@ const useCappedRows = (enabled: boolean, rowCount: number) => {
 }
 
 const CardTable = <T,>({
-    rows,
+    rows: givenRows,
     columns,
     rowKey,
     caption,
@@ -175,8 +198,20 @@ const CardTable = <T,>({
     footer,
     maxHeight,
     stretch = false,
+    sorting: _sorting,
+    setSorting: _setSorting,
     className,
 }: Props<T>) => {
+    const [sorting, setSorting] = useControllableState<SortingState>({
+        prop: _sorting,
+        defaultProp: [],
+        onChange: _setSorting,
+    })
+    const sort = sorting?.[0]
+    const sortBy = columns.find(column => column.key === sort?.id)?.sortBy
+    const sortedRows =
+        sort && sortBy ? sortRows(givenRows, sortBy, sort.desc) : givenRows
+
     const declaredFill = columns.findIndex(column => column.fill)
     const fill =
         declaredFill >= 0
@@ -194,7 +229,15 @@ const CardTable = <T,>({
 
     const footerStrip = footer && <CardFooter>{footer}</CardFooter>
 
-    const { tableRef, capped } = useCappedRows(stretch, rows.length)
+    const { tableRef, capped } = useCappedRows(stretch, givenRows.length)
+
+    // Rows are only seen to move in a table that can be sorted.
+    const isSortable = columns.some(column => column.sortBy || column.sortable)
+    const rows = useRowTransition(
+        sortedRows,
+        isSortable ? sortedRows.map(row => String(rowKey(row))) : null,
+        tableRef
+    )
 
     if (rows.length === 0 && empty) {
         return (
@@ -209,6 +252,9 @@ const CardTable = <T,>({
             </>
         )
     }
+
+    const sortedBy = (key: string) =>
+        sort?.id === key ? (sort.desc ? 'desc' : 'asc') : false
 
     const width = (index: number) => (index === fill ? 'w-full' : 'w-px')
 
@@ -239,6 +285,7 @@ const CardTable = <T,>({
                             {columns.map((column, index) => (
                                 <TableHead
                                     key={column.key}
+                                    aria-sort={ariaSort(sortedBy(column.key))}
                                     className={clsx(
                                         width(index),
                                         column.align === 'right' &&
@@ -261,6 +308,26 @@ const CardTable = <T,>({
                                         >
                                             {title}
                                         </span>
+                                    ) : column.sortBy || column.sortable ? (
+                                        <SortButton
+                                            sorted={sortedBy(column.key)}
+                                            onSort={next =>
+                                                setSorting(
+                                                    next
+                                                        ? [
+                                                              {
+                                                                  id: column.key,
+                                                                  desc:
+                                                                      next ===
+                                                                      'desc',
+                                                              },
+                                                          ]
+                                                        : []
+                                                )
+                                            }
+                                        >
+                                            {column.header}
+                                        </SortButton>
                                     ) : (
                                         column.header
                                     )}

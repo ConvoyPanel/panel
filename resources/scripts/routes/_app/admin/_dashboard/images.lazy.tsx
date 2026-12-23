@@ -7,7 +7,10 @@ import ImageGroupSidebar from '@/features/images/components/ImageGroupSidebar.ts
 import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-modal-store.ts'
 import ImageCatalogSheet from '@/features/images/registry/ImageCatalogSheet.tsx'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { ImageGroup } from '@/types/image.ts'
+import { sortRows } from '@/utils/sort-rows.ts'
+import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconLibrary } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -17,6 +20,7 @@ import { useState } from 'react'
 import { Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -71,7 +75,10 @@ const ImageGroupActions = ({ group }: { group: ImageGroup }) => {
 
 const columns: ColumnDef<ImageGroup>[] = [
     {
-        header: () => <Trans>Name</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Name`} />
+        ),
         accessorKey: 'name',
         enableHiding: false,
         meta: { skeletonWidth: '8rem' },
@@ -97,6 +104,7 @@ const ImagesIndex = () => {
     const { data: groups, isError, refetch } = useImageGroups({})
     const [browsing, setBrowsing] = useState(false)
     const [query, setQuery] = useState('')
+    const { sorting, setSorting } = useUrlSort()
 
     const browse = (
         <Button variant='outline' onClick={() => setBrowsing(true)}>
@@ -105,12 +113,18 @@ const ImagesIndex = () => {
         </Button>
     )
 
-    // The list is one request with every group in it, so the search runs
-    // here rather than as another round trip.
+    // The list is one request with every group in it, so the search
+    // and the sort run here rather than as another round trip. Unsorted, the
+    // groups are in the order set on them.
     const needle = query.trim().toLowerCase()
     const filtered = groups?.filter(group =>
         group.name.toLowerCase().includes(needle)
     )
+    const [sort] = sorting
+    const shown =
+        filtered && sort
+            ? sortRows(filtered, group => group.name, sort.desc)
+            : filtered
 
     const overlays = (
         <>
@@ -153,7 +167,9 @@ const ImagesIndex = () => {
                 toolbar
                 query={query}
                 setQuery={setQuery}
-                data={filtered}
+                sorting={sorting}
+                setSorting={setSorting}
+                data={shown}
                 columns={columns}
                 skeletonRows={6}
                 isError={isError}

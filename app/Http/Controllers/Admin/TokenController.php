@@ -10,6 +10,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Tokens\StoreTokenRequest;
 use App\Http\Requests\Admin\Tokens\UpdateTokenRequest;
 use App\Models\PersonalAccessToken;
+use App\Models\Sorts\SortsByExpression;
 use App\Services\Api\CreateApplicationTokenService;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
@@ -27,6 +28,13 @@ class TokenController
         $tokens = QueryBuilder::for(PersonalAccessToken::query())
             ->with('createdBy.adminRole')
             ->defaultSort('-id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('name', 'personal_access_tokens.name'),
+                SortsByExpression::text('createdBy', '(select name from users where users.id = personal_access_tokens.created_by)'),
+                SortsByExpression::named('lastUsedAt', 'personal_access_tokens.last_used_at'),
+                SortsByExpression::named('expiresAt', 'personal_access_tokens.expires_at'),
+            ])
             ->where('personal_access_tokens.type', ApiKeyType::APPLICATION->value)
             ->paginate(PerPage::from($request))->appends(
                 $request->query(),

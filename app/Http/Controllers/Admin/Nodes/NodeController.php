@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin\Nodes;
 use App\Data\Node\NodeData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Node\NodeStatus;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
+use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Nodes\NodeDeletionService;
@@ -53,6 +55,30 @@ class NodeController
                     fn ($query, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
                         ? $query->whereNull('agent_uuid')
                         : $query->whereNotNull('agent_uuid'),
+                ),
+            ])
+            ->defaultSort('id')
+            ->allowedSorts([
+                'id',
+                SortsByExpression::text('displayName', 'nodes.display_name'),
+                SortsByExpression::text('fqdn', 'nodes.fqdn'),
+                // Unreachable first, then unknown, then online. An old check reads as unknown, as
+                // in Node::currentStatus().
+                SortsByExpression::named(
+                    'status',
+                    'case when nodes.status_checked_at is null or nodes.status_checked_at < ? then 1 '
+                    .'when nodes.status = ? then 0 when nodes.status = ? then 2 else 1 end',
+                    [
+                        now()->subMinutes(Node::STATUS_TTL_MINUTES),
+                        NodeStatus::UNREACHABLE->value,
+                        NodeStatus::ONLINE->value,
+                    ],
+                ),
+                // The share allocated to servers, as the meter draws it.
+                SortsByExpression::named(
+                    'memory',
+                    '(select coalesce(sum(servers.memory), 0) from servers where servers.node_id = nodes.id)::float '
+                    .'/ nullif(nodes.memory, 0)',
                 ),
             ])
             ->paginate(PerPage::from($request))->appends(

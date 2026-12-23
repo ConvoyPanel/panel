@@ -178,3 +178,17 @@ export const byFullness = (left: Storage, right: Storage) => {
 
     return b.percent - a.percent
 }
+
+/** What the Used column sorts by: the share its meter draws, if it can be read. */
+export const usedShare = (storage: Storage) => {
+    const view = storageCapacity(storage)
+
+    return view.known ? view.percent : null
+}
+
+/** What the Free column sorts by, null where it reads Unknown. */
+export const freeBytes = (storage: Storage) => {
+    const view = storageCapacity(storage)
+
+    return view.known ? view.freeForConvoy : null
+}

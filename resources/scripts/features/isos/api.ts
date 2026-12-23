@@ -63,22 +63,26 @@ interface Paginated {
     pagination: App.Data.PaginationMeta
 }
 
-export const getISOs = async (search?: string): Promise<Paginated> =>
+export const getISOs = async (
+    search?: string,
+    sort?: string
+): Promise<Paginated> =>
     apiFetch<Paginated>(indexRoute(), {
-        params: search ? { 'filter[name]': search } : undefined,
+        params: { 'filter[name]': search || undefined, sort },
     })
 
 export const isoQueries = {
     all: () => ['admin', 'isos'] as const,
-    list: (search?: string) =>
+    list: (search?: string, sort?: string) =>
         queryOptions({
-            queryKey: [...isoQueries.all(), search ?? ''] as const,
-            queryFn: () => getISOs(search),
+            queryKey: [...isoQueries.all(), search ?? '', sort ?? ''] as const,
+            queryFn: () => getISOs(search, sort),
             placeholderData: keepPreviousData,
         }),
 }
 
-export const useISOs = (search?: string) => useQuery(isoQueries.list(search))
+export const useISOs = (search?: string, sort?: string) =>
+    useQuery(isoQueries.list(search, sort))
 
 const toBody = ({
     fileName,

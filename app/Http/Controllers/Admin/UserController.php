@@ -14,6 +14,7 @@ use App\Http\Requests\Admin\Users\UpdateUserRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersUserWildcard;
 use App\Models\Server;
+use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Notifications\UserInvited;
 use App\Services\Auth\SessionRevocationService;
@@ -28,7 +29,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -70,16 +70,16 @@ class UserController
             // response's camelCase properties, since the table sends the column it sorted by.
             ->allowedSorts([
                 'id',
-                'name',
-                'email',
+                SortsByExpression::text('name', 'users.name'),
+                SortsByExpression::text('email', 'users.email'),
                 // `is_root_admin` is not a column, and a query builder cannot see the
                 // accessor that replaced it. Sorting by the role id groups the unassigned
                 // accounts together and the staff by role, which is what the column shows.
-                AllowedSort::field('isRootAdmin', 'admin_role_id'),
-                AllowedSort::field('adminRoleId', 'admin_role_id'),
-                'type',
-                AllowedSort::field('serversCount', 'servers_count'),
-                AllowedSort::field('createdAt', 'created_at'),
+                SortsByExpression::named('isRootAdmin', 'users.admin_role_id'),
+                SortsByExpression::named('adminRoleId', 'users.admin_role_id'),
+                SortsByExpression::named('type', 'users.type'),
+                SortsByExpression::named('serversCount', 'servers_count'),
+                SortsByExpression::named('createdAt', 'users.created_at'),
             ])
             ->defaultSort('name')
             ->paginate(PerPage::from($request))->appends(

@@ -2751,6 +2751,10 @@ msgstr "批准"
 msgid "Approve the new cluster CA?"
 msgstr "批准新的集群 CA？"
 
+#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+msgid "Ascending"
+msgstr "升序"
+
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
 msgid "Ask an administrator for a new one."
 msgstr "请联系管理员获取新的邀请。"
@@ -5130,6 +5134,11 @@ msgstr "去重"
 msgid "Default"
 msgstr "默认"
 
+#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+msgctxt "order of a list"
+msgid "Default"
+msgstr "默认"
+
 #: resources/scripts/features/servers/firewall/components/ChainSection.tsx
 msgid "Default policy for inbound traffic"
 msgstr "入站流量的默认策略"
@@ -5457,6 +5466,10 @@ msgstr "投递记录"
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
 msgid "Deploy CLI"
 msgstr "部署 CLI"
+
+#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+msgid "Descending"
+msgstr "降序"
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "description"
@@ -11642,6 +11655,11 @@ msgstr "插槽"
 #: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
 msgid "Something went wrong"
 msgstr "出错了"
+
+#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+msgctxt "order a list"
+msgid "Sort"
+msgstr "排序"
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "sort order"

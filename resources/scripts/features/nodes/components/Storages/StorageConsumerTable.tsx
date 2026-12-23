@@ -45,6 +45,7 @@ const StorageConsumerTable = ({
         },
         {
             key: 'detail',
+            sortBy: row => row.detail,
             header: t`Detail`,
             className:
                 'text-muted-foreground hidden whitespace-nowrap @xl:table-cell',
@@ -56,6 +57,7 @@ const StorageConsumerTable = ({
             ? [
                   {
                       key: 'owner',
+                      sortBy: (row: StorageConsumer) => row.owner,
                       header: ownerLabel,
                       fill: true,
                       className: 'text-muted-foreground hidden @2xl:table-cell',
@@ -66,6 +68,7 @@ const StorageConsumerTable = ({
             : []),
         {
             key: 'size',
+            sortBy: row => row.size,
             header: t`Size`,
             align: 'right',
             className: 'whitespace-nowrap tabular-nums',

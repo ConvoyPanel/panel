@@ -7,6 +7,7 @@ import {
 } from '@/features/isos/api'
 import CreateISOModal from '@/features/isos/components/CreateISOModal'
 import EditISOModal from '@/features/isos/components/EditISOModal'
+import useUrlSort, { sortToken } from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
@@ -47,7 +48,11 @@ const formatSize = (bytes: number) => {
 function IsoLibrary() {
     const { t } = useLingui()
     const [search, setSearch] = useState('')
-    const { data, isLoading, isError, refetch } = useISOs(search || undefined)
+    const { sorting, setSorting } = useUrlSort()
+    const { data, isLoading, isError, refetch } = useISOs(
+        search || undefined,
+        sortToken(sorting)
+    )
     const queryClient = useQueryClient()
     const confirm = useConfirmationStore(state => state.confirm)
     const [editing, setEditing] = useState<ISO | null>(null)
@@ -89,6 +94,7 @@ function IsoLibrary() {
     const columns: CardTableColumn<ISO>[] = [
         {
             key: 'name',
+            sortable: true,
             header: t`Name`,
             cell: iso => (
                 <span className={'flex min-w-0 items-center gap-1.5'}>
@@ -108,7 +114,8 @@ function IsoLibrary() {
             ),
         },
         {
-            key: 'file',
+            key: 'fileName',
+            sortable: true,
             header: t`File`,
             fill: true,
             className: 'text-muted-foreground',
@@ -120,6 +127,7 @@ function IsoLibrary() {
         },
         {
             key: 'size',
+            sortable: true,
             header: t`Size`,
             align: 'right',
             className: 'tabular-nums',
@@ -209,6 +217,8 @@ function IsoLibrary() {
                         rows={isos}
                         rowKey={iso => iso.uuid}
                         columns={columns}
+                        sorting={sorting}
+                        setSorting={setSorting}
                         empty={
                             <SimpleEmptyState
                                 illustration={'search'}

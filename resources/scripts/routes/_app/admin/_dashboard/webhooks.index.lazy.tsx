@@ -14,6 +14,7 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
+import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -106,14 +107,20 @@ const WebhooksIndex = () => {
 
     const columns: ColumnDef<Webhook>[] = [
         {
-            header: 'URL',
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title='URL' />
+            ),
             accessorKey: 'url',
             enableHiding: false,
             meta: { skeletonWidth: '14rem' },
             cell: ({ row }) => <WebhookLink webhook={row.original} />,
         },
         {
-            header: () => <Trans>Description</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`Description`} />
+            ),
             accessorKey: 'description',
             meta: { skeletonWidth: '10rem' },
             cell: ({ cell }) => (
@@ -133,7 +140,10 @@ const WebhooksIndex = () => {
             ),
         },
         {
-            header: () => <Trans>State</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t`State`} />
+            ),
             accessorKey: 'isEnabled',
             size: 120,
             meta: { skeletonWidth: '4rem' },
@@ -144,8 +154,15 @@ const WebhooksIndex = () => {
             ),
         },
         {
-            header: () => <Trans>Latest delivery</Trans>,
+            enableSorting: true,
+            header: ({ column }) => (
+                <DataTableColumnHeader
+                    column={column}
+                    title={t`Latest delivery`}
+                />
+            ),
             id: 'latestDelivery',
+            accessorFn: webhook => webhook.latestDelivery?.createdAt,
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => <LatestDelivery webhook={row.original} />,
         },

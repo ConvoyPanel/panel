@@ -84,7 +84,10 @@ const columns: ColumnDef<Server>[] = [
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        header: () => <Trans>Hostname</Trans>,
+        enableSorting: true,
+        header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t`Hostname`} />
+        ),
         accessorKey: 'hostname',
         meta: { skeletonWidth: '6rem' },
         cell: ({ row }) => (
