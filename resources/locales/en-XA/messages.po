@@ -2729,7 +2729,7 @@ msgstr ""
 msgid "Apply anyway"
 msgstr ""
 
-#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Apply settings again"
 msgstr ""
 
@@ -4075,7 +4075,7 @@ msgstr ""
 msgid "Couldn’t add the storage."
 msgstr ""
 
-#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Couldn't apply the settings"
 msgstr ""
 
@@ -10425,6 +10425,7 @@ msgstr ""
 msgid "Restore failed"
 msgstr ""
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/client/Backups/RestoreFailureNotice.tsx
 msgid "Restore not finished"
 msgstr ""

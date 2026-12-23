@@ -2729,7 +2729,7 @@ msgstr "Applies to"
 msgid "Apply anyway"
 msgstr "Apply anyway"
 
-#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Apply settings again"
 msgstr "Apply settings again"
 
@@ -4075,7 +4075,7 @@ msgstr "Couldn't add the rule"
 msgid "Couldn’t add the storage."
 msgstr "Couldn’t add the storage."
 
-#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Couldn't apply the settings"
 msgstr "Couldn't apply the settings"
 
@@ -10425,6 +10425,7 @@ msgstr "Restore backups"
 msgid "Restore failed"
 msgstr "Restore failed"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/client/Backups/RestoreFailureNotice.tsx
 msgid "Restore not finished"
 msgstr "Restore not finished"

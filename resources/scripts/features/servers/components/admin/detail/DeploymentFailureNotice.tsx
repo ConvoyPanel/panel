@@ -1,9 +1,13 @@
-import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
+import {
+    serverDeploymentQuery,
+    useApplyRestoredSettings,
+} from '@/features/servers/admin/api.ts'
 import { useDismissMigrationFailure } from '@/features/servers/admin/migration.ts'
 import { stepFailedLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -31,7 +35,8 @@ const titles: Record<DeploymentType, MessageDescriptor> = {
 /**
  * The server's last deployment, when it failed: the step, why, and what the
  * node said. It stays until the next one. A failed migration can also be
- * dismissed, since the server is still usable and may need nothing else.
+ * dismissed, since the server is still usable and may need nothing else, and a
+ * restore whose settings weren't applied can be finished from here.
  */
 const DeploymentFailureNotice = ({ server }: { server: Server }) => {
     const { t, i18n } = useLingui()
@@ -40,6 +45,7 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
     )
 
     const dismissal = useDismissMigrationFailure()
+    const settings = useApplyRestoredSettings()
 
     if (deployment?.status !== DeploymentStatus.Failed) return null
 
@@ -57,7 +63,13 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
 
     return (
         <Alert variant={'destructive'}>
-            <AlertTitle>{i18n._(titles[deployment.type])}</AlertTitle>
+            <AlertTitle>
+                {step?.name === 'apply-settings' ? (
+                    <Trans>Restore not finished</Trans>
+                ) : (
+                    i18n._(titles[deployment.type])
+                )}
+            </AlertTitle>
             <AlertDescription>
                 {step && (
                     <p>
@@ -67,6 +79,29 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                 )}
                 <StepFailure step={step} />
             </AlertDescription>
+            {server.flagReason === 'restore_incomplete' && (
+                <AlertAction>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        loading={settings.isPending}
+                        onClick={() =>
+                            settings.mutate(server.uuid, {
+                                onError: e =>
+                                    toast.add({
+                                        title: getApiErrorMessage(
+                                            e,
+                                            t`Couldn't apply the settings`
+                                        ),
+                                        type: 'error',
+                                    }),
+                            })
+                        }
+                    >
+                        <Trans>Apply settings again</Trans>
+                    </Button>
+                </AlertAction>
+            )}
             {isMigration && (
                 <AlertAction>
                     <Button

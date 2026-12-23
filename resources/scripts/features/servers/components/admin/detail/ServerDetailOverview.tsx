@@ -1,7 +1,4 @@
-import {
-    useApplyRestoredSettings,
-    useServer,
-} from '@/features/servers/admin/api.ts'
+import { useServer } from '@/features/servers/admin/api.ts'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
 import MigrationProgressCard from '@/features/servers/components/admin/detail/MigrationProgressCard.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
@@ -19,7 +16,6 @@ import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
-import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -31,7 +27,6 @@ import { pollUntilNotFound } from '@/lib/query-client.ts'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardContent,
@@ -40,7 +35,6 @@ import {
     CardTitle,
 } from '@/components/ui/Card'
 import CopyValue from '@/components/ui/CopyValue.tsx'
-import { toast } from '@/components/ui/Toast'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 interface Props {
@@ -85,33 +79,6 @@ const Owner = ({ userId }: { userId: number }) => {
             />
             {user?.name ?? t`User ${userId}`}
         </Link>
-    )
-}
-
-const ApplySettingsButton = ({ uuid }: { uuid: string }) => {
-    const { mutate, isPending } = useApplyRestoredSettings()
-
-    return (
-        <Button
-            size={'sm'}
-            variant={'outline'}
-            className={'mt-2 self-start'}
-            loading={isPending}
-            onClick={() =>
-                mutate(uuid, {
-                    onError: e =>
-                        toast.add({
-                            title: getApiErrorMessage(
-                                e,
-                                t`Couldn't apply the settings`
-                            ),
-                            type: 'error',
-                        }),
-                })
-            }
-        >
-            <Trans>Apply settings again</Trans>
-        </Button>
     )
 }
 
@@ -241,13 +208,6 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                                             server.flagReason,
                                             server.flagProperties
                                         )}
-                                        {server.flagReason ===
-                                            'restore_incomplete' &&
-                                            isReady && (
-                                                <ApplySettingsButton
-                                                    uuid={server.uuid}
-                                                />
-                                            )}
                                     </AlertDescription>
                                 </Alert>
                             </CardContent>
