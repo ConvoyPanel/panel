@@ -101,22 +101,29 @@ const columns: CardTableColumn<NodeSummary>[] = [
         cell: node => (
             <span className={'flex min-w-0 items-center gap-2'}>
                 <NodeMark />
-                <Link
-                    to={'/admin/nodes/$nodeId'}
-                    params={{ nodeId: String(node.id) }}
-                    className={
-                        'text-foreground truncate font-medium hover:underline hover:underline-offset-4'
-                    }
-                >
-                    {node.displayName}
-                </Link>
-                {/* Only a node in trouble carries a marker. One that hasn't
+                {/* The status drops below a name it would otherwise squeeze out. */}
+                <span className={'flex min-w-0 flex-wrap items-center gap-x-2'}>
+                    <Link
+                        to={'/admin/nodes/$nodeId'}
+                        params={{ nodeId: String(node.id) }}
+                        className={
+                            'text-foreground truncate font-medium hover:underline hover:underline-offset-4'
+                        }
+                    >
+                        {node.displayName}
+                    </Link>
+                    {/* Only a node in trouble carries a marker. One that hasn't
                     been checked yet shows "Metrics unavailable" instead. */}
-                {node.status === 'unreachable' && (
-                    <StatusDot tone={'danger'} strong className={'text-hint'}>
-                        <Trans>Unreachable</Trans>
-                    </StatusDot>
-                )}
+                    {node.status === 'unreachable' && (
+                        <StatusDot
+                            tone={'danger'}
+                            strong
+                            className={'text-hint'}
+                        >
+                            <Trans>Unreachable</Trans>
+                        </StatusDot>
+                    )}
+                </span>
             </span>
         ),
     },

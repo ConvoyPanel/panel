@@ -191,7 +191,7 @@ const GuestStep = ({
             <Card>
                 <CardHeader>
                     <CardTitle>
-                        <Trans>Guests</Trans>
+                        <Trans context={'virtual machine'}>Guests</Trans>
                     </CardTitle>
                     <CardAction>
                         <SearchInput
@@ -257,7 +257,10 @@ const GuestStep = ({
                         </div>
                     ) : (
                         <RadioGroup
-                            aria-label={t`Guest`}
+                            aria-label={t({
+                                message: 'Guest',
+                                context: 'virtual machine',
+                            })}
                             value={selected}
                             onValueChange={value => {
                                 const guest = guests.find(

@@ -50,12 +50,12 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
-- **Groundwork for translating the panel.** The panel can now be served in more than one language, though English is
-  still the only one. An account's language is saved on it and used for its emails; before sign-in the browser's
-  language is used, then `APP_LOCALE`. The client API takes it as `PATCH /api/client/account/locale`. Requests with
-  an API token are always answered in English. With `APP_DEBUG` on, the profile page offers a pseudo-locale that
-  marks text that isn't translated yet. Error messages and emails are covered too. What queued jobs store, such as why
-  a backup failed, stays in English.
+- **German, Spanish, Simplified Chinese and Traditional Chinese.** The panel, its error messages and its emails come in
+  all four, besides English. Each person picks a language on their profile; before that, and before sign-in, the
+  panel uses the browser's language, then `APP_LOCALE`. The client API takes the choice as
+  `PATCH /api/client/account/locale`. Requests with an API token are always answered in English, and what queued jobs
+  store, such as why a backup failed, stays in English. With `APP_DEBUG` on, the profile page also offers a
+  pseudo-locale that marks text that isn't translated.
 - **Delete a node that still has servers.** For a node that is gone, such as one whose Proxmox was reinstalled, the
   delete dialog now offers to delete the node with its servers. Convoy doesn't contact the node: the servers are
   removed from Convoy as a deletion without a purge removes one, their IP addresses go back to their pools, and each

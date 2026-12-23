@@ -3266,7 +3266,11 @@ msgid "Browsers open this node’s consoles through the relay."
 msgstr ""
 
 #: resources/scripts/features/servers/components/client/Rebuild/BuildField.tsx
+msgid "Build"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/_dashboard/server-presets.index.lazy.tsx
+msgctxt "CPU, memory and disk"
 msgid "Build"
 msgstr ""
 
@@ -5551,8 +5555,12 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
-#: resources/scripts/features/servers/storage/api.ts
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/settings.lazy.tsx
+msgid "Discard"
+msgstr ""
+
+#: resources/scripts/features/servers/storage/api.ts
+msgctxt "disk option (TRIM)"
 msgid "Discard"
 msgstr ""
 
@@ -6488,13 +6496,17 @@ msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
-#: resources/scripts/features/servers/import/components/ReviewStep.tsx
-#: resources/scripts/features/servers/import/form.ts
 #: resources/scripts/features/users/components/Overview/AccountCard.tsx
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
+msgid "Guest"
+msgstr ""
+
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+#: resources/scripts/features/servers/import/form.ts
+msgctxt "virtual machine"
 msgid "Guest"
 msgstr ""
 
@@ -6510,8 +6522,12 @@ msgstr ""
 msgid "Guest agent not answering"
 msgstr ""
 
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
+msgid "Guests"
+msgstr ""
+
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgctxt "virtual machine"
 msgid "Guests"
 msgstr ""
 
@@ -8111,11 +8127,16 @@ msgstr ""
 msgid "Networking"
 msgstr ""
 
-#: resources/scripts/features/anchors/components/EnrollmentKeysCard.tsx
-#: resources/scripts/features/tokens/expiry.ts
 #: resources/scripts/features/updates/status.ts
 #: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgid "Never"
+msgstr ""
+
+#: resources/scripts/features/anchors/components/EnrollmentKeysCard.tsx
+#: resources/scripts/features/tokens/expiry.ts
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgctxt "expires"
 msgid "Never"
 msgstr ""
 
@@ -8223,7 +8244,11 @@ msgid "Newest ({newest})"
 msgstr ""
 
 #: resources/scripts/components/ui/DataTable/PaginationFooter.tsx
+msgid "Next"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
+msgctxt "next free VMID"
 msgid "Next"
 msgstr ""
 
@@ -11979,10 +12004,18 @@ msgstr ""
 msgid "Superadmin includes every admin permission."
 msgstr ""
 
-#: resources/scripts/features/audit/value-labels.ts
-#: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
+msgid "Suspend"
+msgstr ""
+
+#: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
+msgctxt "backup mode"
+msgid "Suspend"
+msgstr ""
+
+#: resources/scripts/features/audit/value-labels.ts
+msgctxt "power action"
 msgid "Suspend"
 msgstr ""
 
@@ -11997,7 +12030,6 @@ msgstr ""
 
 #: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
-#: resources/scripts/features/servers/import/api.ts
 #: resources/scripts/features/users/components/Overview/UserServersCard.tsx
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
@@ -12005,6 +12037,11 @@ msgstr ""
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
+msgid "Suspended"
+msgstr ""
+
+#: resources/scripts/features/servers/import/api.ts
+msgctxt "Proxmox lock"
 msgid "Suspended"
 msgstr ""
 
@@ -12852,8 +12889,12 @@ msgstr ""
 #: resources/scripts/features/nodes/components/Storages/StorageInventory.tsx
 #: resources/scripts/features/nodes/components/Storages/StorageList.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
-#: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
+msgid "Type"
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgctxt "button that types text into the console"
 msgid "Type"
 msgstr ""
 
@@ -13314,10 +13355,14 @@ msgstr ""
 msgid "Versions of <0>{name}</0>"
 msgstr ""
 
-#: resources/scripts/components/ui/DataTable/DataTableViewOptions.tsx
 #: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/webhooks.$webhookUuid.lazy.tsx
+msgid "View"
+msgstr ""
+
+#: resources/scripts/components/ui/DataTable/DataTableViewOptions.tsx
+msgctxt "menu of table columns"
 msgid "View"
 msgstr ""
 

@@ -62,7 +62,7 @@ Redis. Plan for it as part of the install rather than as an add-on.
 | `APP_ENV` | `production` | Anything other than `local` disables developer conveniences. |
 | `APP_DEBUG` | `false` | Never `true` on an internet-facing install: the debug page renders configuration and stack traces to whoever triggered the error. |
 | `APP_TIMEZONE` | `UTC` | |
-| `APP_LOCALE` | `en` | |
+| `APP_LOCALE` | `en` | The language for someone whose browser asks for none the panel has: `en`, `de`, `es`, `zh-CN` or `zh-TW`. |
 | `TRUSTED_PROXIES` | unset | Comma-separated IPs/CIDRs of proxies whose forwarded client-IP headers Convoy may trust. |
 
 ### Trusted proxies

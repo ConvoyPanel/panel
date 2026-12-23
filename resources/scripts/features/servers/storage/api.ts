@@ -94,7 +94,8 @@ export const deviceOptions = (device: StorageDevice): string[] => {
 
     return [
         device.isEmulatingSSD && 'SSD',
-        device.discardMode === 'on' && t`Discard`,
+        device.discardMode === 'on' &&
+            t({ message: 'Discard', context: 'disk option (TRIM)' }),
         device.isIOThreadEnabled && t`IO thread`,
         device.isIncludedInBackup && t`Backed up`,
         device.isReadonly && t`Read-only`,

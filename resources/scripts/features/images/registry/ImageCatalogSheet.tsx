@@ -20,6 +20,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format, isThisYear } from 'date-fns'
 import { Fragment } from 'react'
 
+import { formatDay } from '@/lib/dates.ts'
+
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import {
@@ -67,7 +69,7 @@ const iconFor = (slug: string): ImageIcon | null => {
 const builtOn = (builtAt: string) => {
     const date = new Date(builtAt)
 
-    return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy')
+    return isThisYear(date) ? formatDay(date) : format(date, 'PP')
 }
 
 /** Newest release first: 10, 9, 8 rather than the catalog's 10, 8, 9. */
@@ -107,8 +109,7 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
 
             const name = isolate(template.display)
             const date =
-                template.builtAt &&
-                format(new Date(template.builtAt), 'd MMM yyyy')
+                template.builtAt && format(new Date(template.builtAt), 'PP')
 
             // Named by its build date: the catalog publishes no version,
             // and the panel's own build count means nothing outside it.

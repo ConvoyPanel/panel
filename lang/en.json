@@ -1,6 +1,7 @@
 {
     "\":bridge\" on :node doesn't carry VLAN :tag, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.": "\":bridge\" on :node doesn't carry VLAN :tag, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.",
     "\":bridge\" on :target is not attached to :pools. Attach the pool to that bridge, or rename the bridge if it fronts a different network.": "\":bridge\" on :target is not attached to :pools. Attach the pool to that bridge, or rename the bridge if it fronts a different network.",
+    ", ": ", ",
     ":address isn't an address or a range in this block.": ":address isn't an address or a range in this block.",
     ":app mail configuration test": ":app mail configuration test",
     ":cause The backup was restored, but the server's plan, network and firewall settings weren't applied, so it can't be started yet. An administrator can apply them again.": ":cause The backup was restored, but the server's plan, network and firewall settings weren't applied, so it can't be started yet. An administrator can apply them again.",
@@ -212,6 +213,7 @@
     "Set up your account": "Set up your account",
     "Set your password": "Set your password",
     "Someone asked to reset the password on your Convoy account.": "Someone asked to reset the password on your Convoy account.",
+    "Staff": "Staff",
     "Storage :storages is not available there.": "Storage :storages is not available there.",
     "Telemetry is turned off in the environment.": "Telemetry is turned off in the environment.",
     "That address no longer exists.": "That address no longer exists.",

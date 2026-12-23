@@ -6,7 +6,7 @@ export default defineConfig({
     sourceLocale: 'en',
     // en-XA is the pseudo-locale: English with accents and padding, so text that skipped
     // translation, and layouts that break on longer words, stand out. Offered only in debug mode.
-    locales: ['en', 'en-XA'],
+    locales: ['en', 'de', 'es', 'zh-CN', 'zh-TW', 'en-XA'],
     pseudoLocale: 'en-XA',
     fallbackLocales: { default: 'en' },
     catalogs: [

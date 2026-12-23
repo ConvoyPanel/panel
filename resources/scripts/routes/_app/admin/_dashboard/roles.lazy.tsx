@@ -13,6 +13,7 @@ import {
     roleDescription,
 } from '@/features/roles/types.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -48,7 +49,7 @@ const summarize = (role: AdminRole): string => {
     const named = [first, second]
         .filter(Boolean)
         .map(permission => i18n._(adminPermissionLabels[permission!]))
-        .join(', ')
+        .join(listSeparator())
 
     const count = rest.length
 

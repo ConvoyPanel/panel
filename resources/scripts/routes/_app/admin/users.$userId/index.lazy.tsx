@@ -14,6 +14,7 @@ import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
 import { canManageUser } from '@/features/users/reach.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
@@ -97,7 +98,7 @@ const UserOverview = () => {
             if (count > 0) {
                 const names = failedServers
                     .map(server => isolate(server.name))
-                    .join(', ')
+                    .join(listSeparator())
 
                 toast.add({
                     title: suspending

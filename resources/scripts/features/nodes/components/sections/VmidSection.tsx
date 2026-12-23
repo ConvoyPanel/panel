@@ -171,7 +171,12 @@ const VmidSection = ({ nodeId }: { nodeId: number }) => {
                         <CardDetail label={t`Range`}>
                             {rangeLabel(vmids)}
                         </CardDetail>
-                        <CardDetail label={t`Next`}>
+                        <CardDetail
+                            label={t({
+                                message: 'Next',
+                                context: 'next free VMID',
+                            })}
+                        >
                             {vmids.nextVmid ?? t`Lowest free`}
                         </CardDetail>
                         {vmids.scope === 'cluster' && (

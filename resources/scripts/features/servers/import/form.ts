@@ -35,7 +35,11 @@ export const importFormDefaults: ImportFormInput = {
 }
 
 export const importSteps = [
-    { id: 'guest', label: msg`Guest`, fields: [] },
+    {
+        id: 'guest',
+        label: msg({ message: 'Guest', context: 'virtual machine' }),
+        fields: [],
+    },
     {
         id: 'details',
         label: msg`Details`,

@@ -10,6 +10,8 @@ import byteSize from 'byte-size'
 import { format, isThisYear, isToday, isYesterday } from 'date-fns'
 import { type ReactNode, createContext, useContext } from 'react'
 
+import { formatDayTime } from '@/lib/dates.ts'
+
 import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
 import { LinearProgressBar } from '@/components/ui/Progress'
@@ -27,7 +29,7 @@ const formatCreated = (date: Date) => {
 
     if (isToday(date)) return t`Today, ${time}`
     if (isYesterday(date)) return t`Yesterday, ${time}`
-    if (isThisYear(date)) return `${format(date, 'MMM d')}, ${time}`
+    if (isThisYear(date)) return formatDayTime(date)
 
     return format(date, 'PP')
 }

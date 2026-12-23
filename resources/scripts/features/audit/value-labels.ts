@@ -131,7 +131,7 @@ const valueLabels = {
         resume: msg`Resume`,
         shutdown: msg`Shut down`,
         kill: msg`Kill`,
-        suspend: msg`Suspend`,
+        suspend: msg({ message: 'Suspend', context: 'power action' }),
     } satisfies Record<App.Enums.Server.PowerCommand, MessageDescriptor>,
     credentials: {
         ssh_keys: msg`SSH keys`,

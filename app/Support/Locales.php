@@ -7,8 +7,9 @@ use Illuminate\Http\Request;
 /**
  * The languages the panel is offered in, by BCP 47 tag (`pt-BR`, not Laravel's `pt_BR`).
  *
- * Each tag needs a frontend catalog at `resources/locales/<tag>/messages.po` and an entry in
- * `lingui.config.ts`. LocalesTest checks the first.
+ * Each tag needs an entry in `lingui.config.ts`, a frontend catalog at
+ * `resources/locales/<tag>/messages.po`, its date and Zod wording in `lib/i18n.ts`, and the
+ * server's text in `lang/<tag>.json` and `lang/<tag>/` (`zh_CN` there). LocaleTest checks the files.
  */
 final class Locales
 {
@@ -19,7 +20,7 @@ final class Locales
     public const PSEUDO = 'en-XA';
 
     /** @var list<string> */
-    public const SHIPPED = [self::SOURCE];
+    public const SHIPPED = [self::SOURCE, 'de', 'es', 'zh-CN', 'zh-TW'];
 
     /**
      * What a person can pick on their profile.
@@ -41,7 +42,8 @@ final class Locales
 
     /**
      * The first of the browser's languages the panel has, matching `de-AT` to `de` when only
-     * `de` ships. Null when none match.
+     * `de` ships. Null when none match. A Chinese tag goes by the script it's written in, so
+     * `zh-HK` gets Traditional and a bare `zh` Simplified.
      */
     public static function fromBrowser(Request $request): ?string
     {
@@ -57,6 +59,14 @@ final class Locales
             }
 
             $language = strtolower(strtok($tag, '-'));
+
+            if ($language === 'zh') {
+                $chinese = preg_match('/^zh-(Hant|TW|HK|MO)\b/i', $tag) === 1 ? 'zh-TW' : 'zh-CN';
+
+                if (in_array($chinese, $selectable, true)) {
+                    return $chinese;
+                }
+            }
 
             if (in_array($language, $selectable, true)) {
                 return $language;

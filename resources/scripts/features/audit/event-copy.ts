@@ -10,6 +10,7 @@
  */
 import { fieldLabel, valueLabel } from '@/features/audit/value-labels.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { listSeparator } from '@/utils/list.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 
@@ -78,7 +79,7 @@ const changedFields = (properties: AuditProperties): string | null => {
 
     if (fields.length === 1) return fields[0]
 
-    const list = fields.slice(0, -1).join(', ')
+    const list = fields.slice(0, -1).join(listSeparator())
     const last = fields[fields.length - 1]
 
     return t`${list} and ${last}`

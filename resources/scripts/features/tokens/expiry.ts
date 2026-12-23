@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 /** The lifetimes offered when minting a token, application or personal. */
 export const tokenExpiryOptions = [
-    { value: 'never', label: msg`Never` },
+    { value: 'never', label: msg({ message: 'Never', context: 'expires' }) },
     { value: '30d', label: msg`30 days` },
     { value: '90d', label: msg`90 days` },
     { value: '1y', label: msg`1 year` },
@@ -40,7 +40,7 @@ export const isTokenExpired = (expiresAt: string | Date | null) =>
 
 /** `in 3 months`, `Never` or `Expired`, worded like the lists' last-used column. */
 export const formatTokenExpiry = (expiresAt: string | Date | null): string => {
-    if (expiresAt === null) return t`Never`
+    if (expiresAt === null) return t({ message: 'Never', context: 'expires' })
     if (isTokenExpired(expiresAt)) return t`Expired`
 
     return formatDistanceToNow(new Date(expiresAt), { addSuffix: true })

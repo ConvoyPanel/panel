@@ -165,7 +165,7 @@ const LOCKS: Record<string, MessageDescriptor> = {
     'snapshot': msg`Taking a snapshot`,
     'snapshot-delete': msg`Deleting a snapshot`,
     'suspending': msg`Suspending`,
-    'suspended': msg`Suspended`,
+    'suspended': msg({ message: 'Suspended', context: 'Proxmox lock' }),
 }
 
 /** Why a guest can't be imported, in a few words. */

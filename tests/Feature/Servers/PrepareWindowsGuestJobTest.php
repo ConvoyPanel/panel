@@ -205,4 +205,3 @@ it('gives the guest its static address once setup is done', function () {
 
     Bus::assertNotDispatched(PrepareWindowsGuestJob::class);
 });
-

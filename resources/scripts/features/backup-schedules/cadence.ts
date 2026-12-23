@@ -1,3 +1,4 @@
+import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
 import { msg, plural, selectOrdinal, t } from '@lingui/core/macro'
 
@@ -72,7 +73,7 @@ const describeWeekly = (weekdays: number[], time: string): string => {
     if (sameDays(sorted, [6, 7])) return t`Weekends at ${time}`
     if (sorted.length === 1) return describeSingleDay(sorted[0], time)
 
-    const days = sorted.map(shortWeekday).join(', ')
+    const days = sorted.map(shortWeekday).join(listSeparator())
 
     return t`${days} at ${time}`
 }

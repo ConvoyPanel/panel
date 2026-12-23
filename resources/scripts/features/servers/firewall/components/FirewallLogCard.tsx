@@ -7,6 +7,7 @@ import {
     withLogging,
 } from '@/features/servers/firewall/api.ts'
 import useUpdateFirewallOptions from '@/features/servers/firewall/use-update-options.ts'
+import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import {
@@ -41,7 +42,7 @@ const formatTime = (value: string | null): string => {
 
     return Number.isNaN(date.getTime())
         ? '—'
-        : date.toLocaleTimeString(undefined, {
+        : date.toLocaleTimeString(i18n.locale, {
               hour: '2-digit',
               minute: '2-digit',
               second: '2-digit',

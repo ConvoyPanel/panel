@@ -332,7 +332,7 @@ const VersionRow = ({
     // means nothing outside this panel.
     const builtOn =
         version.source === ImageSource.REGISTRY && version.builtAt
-            ? format(new Date(version.builtAt), 'd MMM yyyy')
+            ? format(new Date(version.builtAt), 'PP')
             : null
     const label =
         version.source !== ImageSource.REGISTRY

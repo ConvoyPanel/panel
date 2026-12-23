@@ -1,3 +1,4 @@
+import { listSeparator } from '@/utils/list.ts'
 import { Trans } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
@@ -26,8 +27,8 @@ const NodeTagsNotice = ({ onChangeNode }: { onChangeNode?: () => void }) => {
     if (!node || missing.length === 0) return null
 
     const name = node.displayName
-    const tags = missing.join(', ')
-    const all = wanted.join(', ')
+    const tags = missing.join(listSeparator())
+    const all = wanted.join(listSeparator())
 
     return (
         <Alert variant={'warning'}>

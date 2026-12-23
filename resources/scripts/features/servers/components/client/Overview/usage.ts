@@ -13,6 +13,8 @@ import byteSize from 'byte-size'
 import { format } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { formatDay, formatDayTime, formatMonth } from '@/lib/dates.ts'
+
 import {
     type MetricChartProps,
     byteRateAxis,
@@ -44,22 +46,27 @@ const emptyMessages: Record<TimeRange, MessageDescriptor> = {
     year: msg`No usage recorded in the last year`,
 }
 
-const timeFormats: Record<UsageRange, string> = {
-    live: 'HH:mm:ss',
-    hour: 'HH:mm',
-    day: 'HH:mm',
-    week: 'MMM d',
-    month: 'MMM d',
-    year: 'MMM yyyy',
+type TimeFormatter = (time: Date) => string
+
+const clock: TimeFormatter = time => format(time, 'HH:mm')
+const clockWithSeconds: TimeFormatter = time => format(time, 'HH:mm:ss')
+
+const timeFormats: Record<UsageRange, TimeFormatter> = {
+    live: clockWithSeconds,
+    hour: clock,
+    day: clock,
+    week: formatDay,
+    month: formatDay,
+    year: formatMonth,
 }
 
-const stampFormats: Record<UsageRange, string> = {
-    live: 'HH:mm:ss',
-    hour: 'HH:mm',
-    day: 'MMM d, HH:mm',
-    week: 'MMM d, HH:mm',
-    month: 'MMM d, HH:mm',
-    year: 'PP',
+const stampFormats: Record<UsageRange, TimeFormatter> = {
+    live: clockWithSeconds,
+    hour: clock,
+    day: formatDayTime,
+    week: formatDayTime,
+    month: formatDayTime,
+    year: time => format(time, 'PP'),
 }
 
 /* Built once per range so the charts see the same functions on every render
@@ -68,8 +75,8 @@ const formatters = Object.fromEntries(
     (Object.keys(timeFormats) as UsageRange[]).map(range => [
         range,
         {
-            time: (time: Date) => format(time, timeFormats[range]),
-            stamp: (time: Date) => format(time, stampFormats[range]),
+            time: timeFormats[range],
+            stamp: stampFormats[range],
         },
     ])
 ) as Record<

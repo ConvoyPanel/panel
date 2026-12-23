@@ -113,8 +113,16 @@ const ReviewStep = ({
 
     return (
         <>
-            <ReviewCard title={t`Guest`} step={GUEST} onEdit={onEdit}>
-                <CardDetail label={t`Guest`}>{guestName(preview)}</CardDetail>
+            <ReviewCard
+                title={t({ message: 'Guest', context: 'virtual machine' })}
+                step={GUEST}
+                onEdit={onEdit}
+            >
+                <CardDetail
+                    label={t({ message: 'Guest', context: 'virtual machine' })}
+                >
+                    {guestName(preview)}
+                </CardDetail>
                 <CardDetail label={t`Node`}>{preview.nodeName}</CardDetail>
                 <CardDetail label={'VMID'}>{preview.vmid}</CardDetail>
             </ReviewCard>

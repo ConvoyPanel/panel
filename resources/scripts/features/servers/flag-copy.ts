@@ -1,3 +1,4 @@
+import { listSeparator } from '@/utils/list.ts'
 import { plural, t } from '@lingui/core/macro'
 
 /**
@@ -34,7 +35,7 @@ const strings = (properties: FlagProperties, key: string): string[] => {
 export const joinNames = (names: string[]): string => {
     if (names.length <= 1) return names[0] ?? t`unknown`
 
-    const rest = names.slice(0, -1).join(', ')
+    const rest = names.slice(0, -1).join(listSeparator())
     const last = names[names.length - 1]
 
     return t`${rest} and ${last}`
