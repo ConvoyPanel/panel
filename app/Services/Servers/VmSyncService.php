@@ -15,6 +15,7 @@ readonly class VmSyncService
         private ServerNetworkService $networkService,
         private ProxmoxConfigClient $configClient,
         private ServerFirewallService $firewallService,
+        private ServerTagService $tagService,
     ) {}
 
     /**
@@ -34,6 +35,7 @@ readonly class VmSyncService
         }
 
         $this->stampIdentity($server);
+        $this->tagService->syncToProxmox($server);
 
         $this->allocationService->syncSettings($server);
         $onProgress();

@@ -26,6 +26,7 @@ class BackupPolicyFactory extends Factory
             'compression_type' => 'zstd',
             'applies_to_all_nodes' => true,
             'node_tags' => [],
+            'server_tags' => [],
             'clients_can_change' => false,
             'clients_can_disable' => false,
             'is_enabled' => true,
@@ -40,5 +41,15 @@ class BackupPolicyFactory extends Factory
     public function forTags(array $tags): static
     {
         return $this->state(['applies_to_all_nodes' => false, 'node_tags' => $tags]);
+    }
+
+    /**
+     * Limited to the servers carrying every one of these tags.
+     *
+     * @param  list<string>  $tags
+     */
+    public function forServerTags(array $tags): static
+    {
+        return $this->state(['applies_to_all_nodes' => false, 'server_tags' => $tags]);
     }
 }

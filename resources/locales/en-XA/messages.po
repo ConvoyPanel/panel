@@ -204,6 +204,10 @@ msgid "{actor} changed the single sign-on settings"
 msgstr ""
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} changed the tags"
+msgstr ""
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} changed the tags on an Anchor enrollment key"
 msgstr ""
 
@@ -909,15 +913,11 @@ msgstr ""
 msgid "{count, plural, one {# left. Generate again to continue.} other {# left. Generate again to continue.}}"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "{count, plural, one {# node has all of these tags} other {# nodes have all of these tags}}"
 msgstr ""
 
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
-msgid "{count, plural, one {# node has these tags} other {# nodes have these tags}}"
-msgstr ""
-
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "{count, plural, one {# node has this tag} other {# nodes have this tag}}"
 msgstr ""
 
@@ -943,6 +943,14 @@ msgstr ""
 
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{count, plural, one {# rule} other {# rules}} · {off, plural, one {# off} other {# off}}"
+msgstr ""
+
+#: resources/scripts/features/policies/components/AppliesToField.tsx
+msgid "{count, plural, one {# server has all of these tags} other {# servers have all of these tags}}"
+msgstr ""
+
+#: resources/scripts/features/policies/components/AppliesToField.tsx
+msgid "{count, plural, one {# server has this tag} other {# servers have this tag}}"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
@@ -1099,6 +1107,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/ClientOverview.tsx
 msgid "{count} of {limit}"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "{count} of {total}"
 msgstr ""
 
 #: resources/scripts/features/servers/backups/api.ts
@@ -1556,6 +1568,10 @@ msgstr ""
 msgid "{total, plural, one {Couldn't start {count} of # server} other {Couldn't start {count} of # servers}}"
 msgstr ""
 
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "{total, plural, one {Tags saved on # server} other {Tags saved on # servers}}"
+msgstr ""
+
 #: resources/scripts/features/backup-schedules/components/ScheduleDialog.tsx
 msgid "{total} of {limit}"
 msgstr ""
@@ -1912,6 +1928,10 @@ msgstr ""
 msgid "Add {bridge}"
 msgstr ""
 
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "Add {draft}"
+msgstr ""
+
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 msgid "Add <0>{typed}</0>"
 msgstr ""
@@ -2012,8 +2032,7 @@ msgstr ""
 msgid "Add at least one rule"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/api.ts
-#: resources/scripts/features/firewall-policies/api.ts
+#: resources/scripts/features/policies/target.ts
 #: resources/scripts/features/servers/presets/api.ts
 msgid "Add at least one tag"
 msgstr ""
@@ -2417,10 +2436,8 @@ msgstr ""
 msgid "All interfaces"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
-#: resources/scripts/features/backup-policies/components/PolicyTable.tsx
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/policies/components/AppliesTo.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/policies/backups.lazy.tsx
 msgid "All nodes"
 msgstr ""
@@ -2719,10 +2736,9 @@ msgstr ""
 msgid "Applied on the next boot, which also gives the server new host keys"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/policies/backups.lazy.tsx
 msgid "Applies to"
 msgstr ""
@@ -2936,7 +2952,7 @@ msgid "Back to sign in"
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/policies/backups.lazy.tsx
-msgid "Back up every server on the panel, or on nodes with a tag."
+msgid "Back up every server on the panel, or only tagged ones."
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/policies/backups.lazy.tsx
@@ -3396,6 +3412,7 @@ msgstr ""
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 #: resources/scripts/features/servers/components/admin/detail/MoveServerDiskModal.tsx
 #: resources/scripts/features/servers/components/admin/detail/ResizeServerDiskModal.tsx
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
 #: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildConfirmDialog.tsx
@@ -4634,6 +4651,7 @@ msgstr ""
 msgid "Couldn’t save the storage."
 msgstr ""
 
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Couldn't save the tags."
 msgstr ""
@@ -6218,6 +6236,10 @@ msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
 msgid "Find"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "Find or add a tag"
 msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
@@ -8487,15 +8509,11 @@ msgstr ""
 msgid "No network interfaces"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "No node has all of these tags"
 msgstr ""
 
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
-msgid "No node has these tags"
-msgstr ""
-
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "No node has this tag"
 msgstr ""
 
@@ -8583,6 +8601,14 @@ msgstr ""
 msgid "No schedules"
 msgstr ""
 
+#: resources/scripts/features/policies/components/AppliesToField.tsx
+msgid "No server has all of these tags"
+msgstr ""
+
+#: resources/scripts/features/policies/components/AppliesToField.tsx
+msgid "No server has this tag"
+msgstr ""
+
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 #: resources/scripts/features/users/components/Overview/UserServersCard.tsx
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
@@ -8623,6 +8649,10 @@ msgstr ""
 #: resources/scripts/routes/_app/admin/_dashboard/storage.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
 msgid "No storages"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "No tags"
 msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/usage.ts
@@ -9616,6 +9646,10 @@ msgstr ""
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/policies.lazy.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/policies.tsx
 msgid "Policies"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/detail/ServerTagsField.tsx
+msgid "Policies:"
 msgstr ""
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
@@ -10856,6 +10890,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Save rule"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "Save tags"
 msgstr ""
 
 #: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
@@ -12112,11 +12150,17 @@ msgstr ""
 msgid "Tagged {tags}"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/policies/components/AppliesTo.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/policies/backups.lazy.tsx
 msgid "Tagged nodes"
+msgstr ""
+
+#: resources/scripts/features/policies/components/AppliesTo.tsx
+#: resources/scripts/features/policies/components/AppliesToField.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/policies/backups.lazy.tsx
+msgid "Tagged servers"
 msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
@@ -12124,16 +12168,23 @@ msgid "tags"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/GeneralSection.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerTagsField.tsx
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Tags"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/api.ts
-#: resources/scripts/features/firewall-policies/api.ts
 #: resources/scripts/features/nodes/api.ts
+#: resources/scripts/features/policies/target.ts
 msgid "Tags can only use lowercase letters, digits and hyphens"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
+msgid "Tags saved on {name}"
 msgstr ""
 
 #: resources/scripts/features/subusers/types.ts
@@ -13195,8 +13246,7 @@ msgstr ""
 msgid "Use a recovery code"
 msgstr ""
 
-#: resources/scripts/features/backup-policies/api.ts
-#: resources/scripts/features/firewall-policies/api.ts
+#: resources/scripts/features/policies/target.ts
 msgid "Use at most 32 tags"
 msgstr ""
 

@@ -6,8 +6,9 @@ use App\Enums\Server\Firewall\FirewallLogLevel;
 use App\Enums\Server\Firewall\RuleAction;
 use App\Enums\Server\Firewall\RuleDirection;
 use App\Http\Requests\BaseApiRequest;
+use App\Http\Requests\Concerns\ValidatesPolicyTarget;
+use App\Models\FirewallPolicy;
 use App\Rules\NoBidiControls;
-use App\Support\NodeTags;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
@@ -15,11 +16,16 @@ use Illuminate\Validation\Validator;
  * Creating a policy takes all of it. Updating takes any part, so the switch on
  * a row can send `is_enabled` alone.
  *
+ * A policy for tagged servers has no exemptions: a server leaves it by losing
+ * the tag.
+ *
  * Each rule takes the fields a server's own rule does, less `interface`: a
  * policy reaches servers whose network devices it knows nothing about.
  */
 class FirewallPolicyRequest extends BaseApiRequest
 {
+    use ValidatesPolicyTarget;
+
     public const MAX_RULES = 50;
 
     /** Protocols an `icmp-type` may accompany, per Proxmox. */
@@ -38,9 +44,7 @@ class FirewallPolicyRequest extends BaseApiRequest
 
         return [
             'name' => [$presence, 'string', 'min:1', 'max:40', new NoBidiControls],
-            'applies_to_all_nodes' => [$presence, 'boolean'],
-            'node_tags' => ['exclude_unless:applies_to_all_nodes,false,0', 'required', 'array', 'min:1', 'max:'.NodeTags::MAX_COUNT],
-            'node_tags.*' => NodeTags::rules('node_tags')['node_tags.*'],
+            ...$this->targetRules($presence),
             'rules' => [$presence, 'array', 'min:1', 'max:'.self::MAX_RULES],
             'rules.*' => ['array:'.implode(',', self::RULE_FIELDS)],
             'rules.*.direction' => ['required', new Enum(RuleDirection::class)],
@@ -71,6 +75,10 @@ class FirewallPolicyRequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
+                if (filled($this->input('exempt_servers')) && $this->willTargetServerTags()) {
+                    $validator->errors()->add('exempt_servers', __('Take the tag off a server instead of exempting it.'));
+                }
+
                 foreach ((array) $this->input('rules', []) as $index => $rule) {
                     if (! is_array($rule)) {
                         continue;
@@ -88,18 +96,28 @@ class FirewallPolicyRequest extends BaseApiRequest
         ];
     }
 
+    /** Whether the policy covers tagged servers once this request is saved. */
+    private function willTargetServerTags(): bool
+    {
+        if ($this->has('applies_to_all_nodes')) {
+            return ! $this->boolean('applies_to_all_nodes') && filled($this->input('server_tags'));
+        }
+
+        $policy = $this->route('firewall_policy');
+
+        return $policy instanceof FirewallPolicy && $policy->targetsServerTags();
+    }
+
     protected function prepareForValidation(): void
     {
         parent::prepareForValidation();
 
-        if ($this->has('node_tags')) {
-            $this->merge(['node_tags' => NodeTags::normalize($this->input('node_tags'))]);
-        }
+        $this->normalizeTarget();
     }
 
     /**
-     * The policy columns this request sets. A panel-wide policy keeps no tags,
-     * and a rule keeps only the fields it has a value for.
+     * The policy columns this request sets. A rule keeps only the fields it has
+     * a value for.
      *
      * @return array<string, mixed>
      */
@@ -108,12 +126,11 @@ class FirewallPolicyRequest extends BaseApiRequest
         return [
             ...$this->safe()->only([
                 'name',
-                'applies_to_all_nodes',
                 'clients_can_disable',
                 'client_note',
                 'is_enabled',
             ]),
-            ...($this->has('applies_to_all_nodes') ? ['node_tags' => $this->validated('node_tags', [])] : []),
+            ...$this->targetAttributes(),
             ...($this->has('rules') ? ['rules' => array_map(
                 fn (array $rule) => array_filter(
                     ['enabled' => true, ...$rule],

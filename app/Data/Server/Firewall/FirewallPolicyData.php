@@ -16,7 +16,8 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
 class FirewallPolicyData extends Data
 {
     /**
-     * @param  list<string>  $nodeTags  empty when it applies to all nodes
+     * @param  list<string>  $nodeTags  empty unless it covers tagged nodes
+     * @param  list<string>  $serverTags  empty unless it covers tagged servers
      * @param  DataCollection<int, FirewallPolicyRuleData>  $rules
      * @param  DataCollection<int, FirewallPolicyServerData>  $exemptServers
      */
@@ -26,6 +27,8 @@ class FirewallPolicyData extends Data
         public bool $appliesToAllNodes,
         #[LiteralTypeScriptType('string[]')]
         public array $nodeTags,
+        #[LiteralTypeScriptType('string[]')]
+        public array $serverTags,
         #[DataCollectionOf(FirewallPolicyRuleData::class)]
         public DataCollection $rules,
         public bool $clientsCanDisable,
@@ -47,6 +50,7 @@ class FirewallPolicyData extends Data
             name: $policy->name,
             appliesToAllNodes: $policy->applies_to_all_nodes,
             nodeTags: $policy->applies_to_all_nodes ? [] : $policy->node_tags,
+            serverTags: $policy->applies_to_all_nodes ? [] : $policy->server_tags,
             rules: FirewallPolicyRuleData::collect(
                 array_map(fn (array $rule) => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
                 DataCollection::class,

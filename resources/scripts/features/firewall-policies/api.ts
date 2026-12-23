@@ -1,3 +1,8 @@
+import {
+    refineTarget,
+    targetShape,
+    toTargetPayload,
+} from '@/features/policies/target.ts'
 import FirewallPolicyController from '@/wayfinder/actions/App/Http/Controllers/Admin/FirewallPolicyController'
 import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -75,8 +80,6 @@ export const firewallPolicyQueries = {
 export const useFirewallPolicies = (nodeId?: number) =>
     useQuery(firewallPolicyQueries.list(nodeId))
 
-const tagPattern = /^[a-z0-9][a-z0-9-]{0,62}$/
-
 export const policyRuleSchema = z.object({
     direction: z.enum(['in', 'out']),
     action: z.enum(['ACCEPT', 'DROP', 'REJECT']),
@@ -107,8 +110,7 @@ export const firewallPolicySchema = z
             .trim()
             .min(1, { error: () => t`Required` })
             .max(40, { error: () => t`Must be at most 40 characters` }),
-        appliesToAllNodes: z.boolean(),
-        nodeTags: z.array(z.string()),
+        ...targetShape,
         rules: z
             .array(policyRuleSchema)
             .min(1, { error: () => t`Add at least one rule` })
@@ -126,22 +128,7 @@ export const firewallPolicySchema = z
             })
         ),
     })
-    .superRefine((value, ctx) => {
-        if (value.appliesToAllNodes) return
-
-        const message =
-            value.nodeTags.length === 0
-                ? t`Add at least one tag`
-                : value.nodeTags.length > 32
-                  ? t`Use at most 32 tags`
-                  : !value.nodeTags.every(tag => tagPattern.test(tag))
-                    ? t`Tags can only use lowercase letters, digits and hyphens`
-                    : null
-
-        if (message) {
-            ctx.addIssue({ code: 'custom', path: ['nodeTags'], message })
-        }
-    })
+    .superRefine(refineTarget)
 
 export type FirewallPolicyForm = z.input<typeof firewallPolicySchema>
 
@@ -183,12 +170,14 @@ const toRulePayload = (rule: PolicyRuleForm) => ({
 
 const toPayload = (values: FirewallPolicyForm) => ({
     name: values.name,
-    applies_to_all_nodes: values.appliesToAllNodes,
-    ...(!values.appliesToAllNodes && { node_tags: values.nodeTags }),
+    ...toTargetPayload(values),
     rules: values.rules.map(toRulePayload),
     clients_can_disable: values.clientsCanDisable,
     client_note: blankToNull(values.clientNote),
-    exempt_servers: values.exemptServers.map(server => server.uuid),
+    // A server leaves a policy for tagged servers by losing the tag.
+    ...(values.target !== 'servers' && {
+        exempt_servers: values.exemptServers.map(server => server.uuid),
+    }),
 })
 
 export const createFirewallPolicy = async (values: FirewallPolicyForm) =>

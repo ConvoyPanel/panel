@@ -1,9 +1,12 @@
+import { refreshPolicies } from '@/features/backup-policies/api.ts'
 import {
     BYTES_PER_MB,
     overagePenaltyFields,
     overagePenaltyPayload,
     refineOveragePenalty,
 } from '@/features/bandwidth/overage-penalty.ts'
+import { refreshFirewallPolicies } from '@/features/firewall-policies/api.ts'
+import { tagsProblem } from '@/features/policies/target.ts'
 import {
     type ConsolidatorFn,
     type TimeRange,
@@ -19,6 +22,7 @@ import type {
 } from '@/types/server'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import ServerTagController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerTagController'
 import BackupController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/BackupController'
 import DeploymentController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/DeploymentController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/ResourceController'
@@ -40,7 +44,7 @@ import {
 } from '@/lib/transformers/server.ts'
 
 export type ServerQueryParams = QueryBuilderParams<
-    '*' | 'name' | 'hostname' | 'node_id' | 'user_id'
+    '*' | 'name' | 'hostname' | 'node_id' | 'user_id' | 'tags'
 >
 
 const vlanTagSchema = z.preprocess(
@@ -141,6 +145,11 @@ export const serverGeneralSchema = z.object({
         .string()
         .trim()
         .max(191, { error: () => t`Must be at most 191 characters` }),
+    tags: z.array(z.string()).superRefine((tags, ctx) => {
+        const message = tagsProblem(tags)
+
+        if (message) ctx.addIssue({ code: 'custom', message })
+    }),
 })
 
 /**
@@ -418,6 +427,51 @@ export const serverUsageQueries = {
         }),
 }
 
+const tagsRoute = ServerTagController.index['/api/admin/servers/tags']
+const updateTagsRoute = ServerTagController.update['/api/admin/servers/tags']
+
+export interface ServerTag {
+    tag: string
+    serverCount: number
+}
+
+/** Every tag in use across servers, for suggesting and filtering by one. */
+export const serverTagsQuery = queryOptions({
+    queryKey: [...serverQueries.all(), 'tags'] as const,
+    queryFn: async () =>
+        (await apiFetch<DataResponse<ServerTag[]>>(tagsRoute())).data,
+})
+
+export const useServerTags = () => useQuery(serverTagsQuery)
+
+/**
+ * After a server's tags change: the tags in use, and the policies, which
+ * count the servers they cover.
+ */
+export const refreshServerTags = () =>
+    Promise.all([
+        queryClient.invalidateQueries({ queryKey: serverTagsQuery.queryKey }),
+        refreshFirewallPolicies(),
+        refreshPolicies(),
+    ])
+
+/** Adds tags to several servers and takes others off, leaving the rest. */
+export const useUpdateServerTags = () =>
+    useMutation({
+        mutationFn: (body: {
+            servers: string[]
+            add: string[]
+            remove: string[]
+        }) => apiFetch<void>(updateTagsRoute(), { body }),
+        onSuccess: () =>
+            Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: serverQueries.all(),
+                }),
+                refreshServerTags(),
+            ]),
+    })
+
 export const useServers = (params: ServerQueryParams) =>
     useQuery(serverQueries.list(params))
 
@@ -577,7 +631,7 @@ export const createServer = async ({
     )
 
 /**
- * The general-info PATCH: name, hostname, owner and external ID. A new
+ * The general-info PATCH: name, hostname, owner, external ID and tags. A new
  * hostname is written to the VM on Proxmox too.
  *
  * Changing `userId` hands the server to that account, which drops everyone it
@@ -590,6 +644,7 @@ export const updateServerGeneral = async (
         hostname,
         userId,
         externalId,
+        tags,
     }: Partial<z.infer<typeof serverGeneralSchema>>
 ): Promise<Server> =>
     rawDataToServer(
@@ -602,6 +657,7 @@ export const updateServerGeneral = async (
                         hostname,
                         user_id: userId ? Number(userId) : undefined,
                         external_id: externalId === '' ? null : externalId,
+                        tags,
                     },
                 }
             )

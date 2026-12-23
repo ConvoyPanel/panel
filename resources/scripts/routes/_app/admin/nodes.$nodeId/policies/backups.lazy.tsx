@@ -4,6 +4,7 @@ import PolicyDialog, {
 } from '@/features/backup-policies/components/PolicyDialog.tsx'
 import PolicyTable from '@/features/backup-policies/components/PolicyTable.tsx'
 import { useNode } from '@/features/nodes/api.ts'
+import { targetKind } from '@/features/policies/target.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -19,9 +20,9 @@ import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 /**
- * The policies that back up this node's servers: the panel-wide ones, shown
- * and linked to Backup policies, and the ones whose tags the node carries,
- * edited here (Node policies board).
+ * The policies that back up this node's servers: the panel-wide ones and those
+ * for tagged servers, shown and linked to Backup policies, and the ones whose
+ * tags the node carries, edited here (Node policies board).
  */
 const NodeBackupPolicies = () => {
     const { t } = useLingui()
@@ -87,7 +88,7 @@ const NodeBackupPolicies = () => {
                     <PolicyTable
                         policies={sorted}
                         onEdit={policy => setTarget({ mode: 'edit', policy })}
-                        readOnly={policy => policy.appliesToAllNodes}
+                        readOnly={policy => targetKind(policy) !== 'nodes'}
                     />
                 </Card>
             )}

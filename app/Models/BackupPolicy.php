@@ -6,7 +6,7 @@ use App\Enums\Server\Backup\BackupFrequency;
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
 use App\Models\Concerns\HasBackupCadence;
-use App\Models\Concerns\TargetsNodeTags;
+use App\Models\Concerns\TargetsTags;
 use App\Support\Backups\EffectiveBackupPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,8 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
- * A recurring backup an admin set for every server on every node, or on the
- * nodes carrying every one of its tags.
+ * A recurring backup an admin set for every server, for the servers on the
+ * nodes carrying every one of its tags, or for the servers carrying them.
  *
  * A panel-wide policy and a tagged one both run on a server they cover: they
  * stack rather than one shadowing the other, the same way two schedules on one
@@ -36,6 +36,7 @@ use Illuminate\Support\Str;
  * @property BackupCompressionType $compression_type
  * @property bool $applies_to_all_nodes
  * @property list<string> $node_tags
+ * @property list<string> $server_tags
  * @property bool $clients_can_change
  * @property bool $clients_can_disable
  * @property bool $is_enabled
@@ -47,7 +48,7 @@ use Illuminate\Support\Str;
  */
 class BackupPolicy extends Model
 {
-    use HasBackupCadence, HasFactory, TargetsNodeTags;
+    use HasBackupCadence, HasFactory, TargetsTags;
 
     protected $guarded = ['id', 'uuid', 'created_at', 'updated_at'];
 
@@ -55,6 +56,7 @@ class BackupPolicy extends Model
     protected $attributes = [
         'applies_to_all_nodes' => true,
         'node_tags' => '[]',
+        'server_tags' => '[]',
         'clients_can_change' => false,
         'clients_can_disable' => false,
         'is_enabled' => true,
@@ -67,6 +69,7 @@ class BackupPolicy extends Model
         'compression_type' => ['required', 'string', 'in:none,lzo,gzip,zstd'],
         'applies_to_all_nodes' => ['sometimes', 'boolean'],
         'node_tags' => ['sometimes', 'array'],
+        'server_tags' => ['sometimes', 'array'],
         'clients_can_change' => ['sometimes', 'boolean'],
         'clients_can_disable' => ['sometimes', 'boolean'],
         'is_enabled' => ['sometimes', 'boolean'],
@@ -88,6 +91,7 @@ class BackupPolicy extends Model
             'compression_type' => BackupCompressionType::class,
             'applies_to_all_nodes' => 'boolean',
             'node_tags' => 'array',
+            'server_tags' => 'array',
             'clients_can_change' => 'boolean',
             'clients_can_disable' => 'boolean',
             'is_enabled' => 'boolean',

@@ -346,6 +346,19 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return from && to ? `${from} → ${to}` : to
         },
     },
+    'admin.server.tags-updated': {
+        sentence: msg`${actor} changed the tags`,
+        detail: p => {
+            const marked = (key: string, mark: string) =>
+                Array.isArray(p[key]) ? p[key].map(tag => mark + tag) : []
+
+            return (
+                [...marked('added', '+'), ...marked('removed', '−')].join(
+                    listSeparator()
+                ) || null
+            )
+        },
+    },
     'admin.server.deleted': { sentence: msg`${actor} deleted the server` },
     'admin.server.power-sent': {
         sentence: msg`${actor} sent a power command`,

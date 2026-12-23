@@ -52,6 +52,8 @@ export interface Server {
     uuidShort: string
     /** The id an integration knows this server by. Null for non-admin viewers, not just unset. */
     externalId: string | null
+    /** What policies can cover it by. Always empty for non-admin viewers. */
+    tags: string[]
     userId: number
     nodeId: number
     networkInterfaceId: number | null

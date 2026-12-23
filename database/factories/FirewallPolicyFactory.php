@@ -19,6 +19,7 @@ class FirewallPolicyFactory extends Factory
             'name' => 'Block outbound mail',
             'applies_to_all_nodes' => true,
             'node_tags' => [],
+            'server_tags' => [],
             'rules' => [
                 ['direction' => 'out', 'action' => 'DROP', 'enabled' => true, 'protocol' => 'tcp', 'destination_port' => '25,465,587'],
             ],
@@ -36,5 +37,15 @@ class FirewallPolicyFactory extends Factory
     public function forTags(array $tags): static
     {
         return $this->state(['applies_to_all_nodes' => false, 'node_tags' => $tags]);
+    }
+
+    /**
+     * Limited to the servers carrying every one of these tags.
+     *
+     * @param  list<string>  $tags
+     */
+    public function forServerTags(array $tags): static
+    {
+        return $this->state(['applies_to_all_nodes' => false, 'server_tags' => $tags]);
     }
 }

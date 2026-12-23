@@ -17,7 +17,8 @@ class BackupPolicyData extends Data
 {
     /**
      * @param  list<int>  $weekdays
-     * @param  list<string>  $nodeTags  empty when it applies to all nodes
+     * @param  list<string>  $nodeTags  empty unless it covers tagged nodes
+     * @param  list<string>  $serverTags  empty unless it covers tagged servers
      */
     public function __construct(
         public string $uuid,
@@ -33,6 +34,8 @@ class BackupPolicyData extends Data
         public bool $appliesToAllNodes,
         #[LiteralTypeScriptType('string[]')]
         public array $nodeTags,
+        #[LiteralTypeScriptType('string[]')]
+        public array $serverTags,
         public bool $clientsCanChange,
         public bool $clientsCanDisable,
         public bool $isEnabled,
@@ -60,6 +63,7 @@ class BackupPolicyData extends Data
             compressionType: $policy->compression_type,
             appliesToAllNodes: $policy->applies_to_all_nodes,
             nodeTags: $policy->applies_to_all_nodes ? [] : $policy->node_tags,
+            serverTags: $policy->applies_to_all_nodes ? [] : $policy->server_tags,
             clientsCanChange: $policy->clients_can_change,
             clientsCanDisable: $policy->clients_can_disable,
             isEnabled: $policy->is_enabled,

@@ -1,4 +1,5 @@
 import { useNode } from '@/features/nodes/api.ts'
+import { narrowestFirst, targetKind } from '@/features/policies/target.ts'
 import { useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -21,7 +22,7 @@ import FirewallPolicyTable from './FirewallPolicyTable.tsx'
 
 /**
  * The Firewall tab of Policies, on the panel's page or a node's. On a node's,
- * only the policies that cover it, with the panel-wide ones read-only.
+ * only the policies that reach it, with those not aimed at nodes read-only.
  */
 const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
     const { t } = useLingui()
@@ -69,11 +70,7 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
         )
     }
 
-    // Tagged policies first: Proxmox checks them before the panel-wide ones.
-    const sorted = policies && [
-        ...policies.filter(policy => !policy.appliesToAllNodes),
-        ...policies.filter(policy => policy.appliesToAllNodes),
-    ]
+    const sorted = policies && narrowestFirst(policies)
 
     return (
         <>
@@ -96,7 +93,7 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
                         onEdit={policy => setTarget({ mode: 'edit', policy })}
                         readOnly={
                             nodeId
-                                ? policy => policy.appliesToAllNodes
+                                ? policy => targetKind(policy) !== 'nodes'
                                 : undefined
                         }
                     />

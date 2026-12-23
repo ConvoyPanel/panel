@@ -59,6 +59,8 @@ class StoreServerRequest extends BaseApiRequest
             // Basic server information
             'name' => [...$rules['name'], new NoBidiControls],
             'external_id' => $rules['external_id'],
+            // The server's own tags, which policies can cover. Not `node_tags`, which choose its node.
+            ...NodeTags::rules(),
 
             // A preset fills in whatever the request leaves out. See applyPreset().
             'server_preset_uuid' => ['sometimes', 'nullable', 'string', 'exists:server_presets,uuid'],
@@ -270,8 +272,10 @@ class StoreServerRequest extends BaseApiRequest
             'limits.disks.*.storage_id' => 'nullable|integer',
         ]);
 
-        if ($this->has('node_tags')) {
-            $this->merge(['node_tags' => NodeTags::normalize($this->input('node_tags'))]);
+        foreach (['tags', 'node_tags'] as $key) {
+            if ($this->has($key)) {
+                $this->merge([$key => NodeTags::normalize($this->input($key))]);
+            }
         }
 
         $this->applyPreset();

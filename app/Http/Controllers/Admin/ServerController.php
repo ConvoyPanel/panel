@@ -29,10 +29,12 @@ use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerDeletionService;
 use App\Services\Servers\ServerOwnershipService;
 use App\Services\Servers\ServerSuspensionService;
+use App\Services\Servers\ServerTagService;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -51,6 +53,7 @@ class ServerController
         private SendServerPowerCommand $powerCommand,
         private ServerPowerLockService $powerLock,
         private ServerOwnershipService $ownership,
+        private ServerTagService $tags,
     ) {}
 
     public function index(Request $request)
@@ -75,6 +78,12 @@ class ServerController
                     AllowedFilter::exact('external_id'),
                     'name',
                     'hostname',
+                    // Servers carrying every tag given: `filter[tags]=nomail,managed`.
+                    AllowedFilter::callback('tags', function (Builder $query, $value): void {
+                        foreach ((array) $value as $tag) {
+                            $query->whereJsonContains('tags', Str::lower((string) $tag));
+                        }
+                    }),
                     /*
                      * The admin dashboard's "Needs attention" links land here. Each token
                      * matches the query that dashboard count uses, and several tokens OR
@@ -148,7 +157,7 @@ class ServerController
                 }
             }
 
-            $server->update($request->safe()->except('user_id'));
+            $server->update($request->safe()->except(['user_id', 'tags']));
 
             // Read now: the owner change below saves the server again, and getChanges() only
             // remembers the last save.
@@ -159,9 +168,11 @@ class ServerController
                 User::query()->findOrFail($request->validated('user_id')),
             );
 
-            // The owner change records its own, admin-only entry, so a request that only changed
-            // the owner needs no second one here.
-            if ($changed !== [] || ! $ownerChanged) {
+            $tagsChanged = $request->has('tags') && $this->tags->set($server, $request->validated('tags'));
+
+            // The owner and the tags record their own, admin-only entries, so a request that only
+            // changed those needs no second one here.
+            if ($changed !== [] || (! $ownerChanged && ! $tagsChanged)) {
                 Audit::record(
                     AuditEvent::ADMIN_SERVER_UPDATED,
                     subject: $server,

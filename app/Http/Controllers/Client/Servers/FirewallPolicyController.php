@@ -62,10 +62,9 @@ class FirewallPolicyController
     {
         return FirewallPolicy::query()
             ->where('is_enabled', true)
-            ->coveringNode($server->node)
+            ->coveringServer($server)
             ->with(['servers' => fn ($query) => $query->whereKey($server->id)])
-            ->orderBy('applies_to_all_nodes')
-            ->orderBy('id')
+            ->narrowestFirst()
             ->get()
             ->reject(fn (FirewallPolicy $policy) => $this->flag($policy, 'is_exempt'));
     }

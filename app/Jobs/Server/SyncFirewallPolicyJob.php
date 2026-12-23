@@ -16,8 +16,9 @@ use Throwable;
 /**
  * Puts a saved or deleted firewall policy into Proxmox.
  *
- * A saved policy's group is made or updated in every cluster it reaches, then
- * each server it can reach is synced. A deleted one's servers are synced first,
+ * A saved policy's group is made in every cluster it reaches and updated in any
+ * that still has it from before, so a server tagged there later doesn't get the
+ * old rules. Then each server it can reach is synced. A deleted one's servers are synced first,
  * which takes its `GROUP` rows off them, and then its group is removed, since
  * Proxmox refuses to delete a group something still points at.
  *
@@ -50,9 +51,9 @@ class SyncFirewallPolicyJob implements ShouldQueue
             return;
         }
 
-        $service->nodesToReach($policy)->each(function (Node $node) use ($service, $policy) {
+        $service->nodesInEveryCluster()->each(function (Node $node) use ($service, $policy) {
             try {
-                $service->syncGroup($policy, $node);
+                $service->syncGroup($policy, $node, create: $service->reachesClusterOf($policy, $node));
             } catch (Throwable $e) {
                 // The servers on that cluster make the group themselves when they sync.
                 Log::warning("Couldn't sync firewall policy {$policy->id} through node {$node->id}", ['error' => $e->getMessage()]);

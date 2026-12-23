@@ -35,6 +35,8 @@ use Illuminate\Support\Str;
  * @property ?string $description
  * @property ServerLifecycle $lifecycle
  * @property ?string $external_id
+ * @property list<string> $tags What policies can cover it by. Only admins see them.
+ * @property list<string> $proxmox_tags The ones of these Convoy put on the guest in Proxmox.
  * @property ?CarbonImmutable $suspended_at
  * @property ?bool $is_started_on_unsuspend
  * @property bool $is_suspended_with_owner
@@ -81,6 +83,8 @@ class Server extends Model
     /** The column default, so a server made in this request reads it before a refresh. */
     protected $attributes = [
         'is_suspended_with_owner' => false,
+        'tags' => '[]',
+        'proxmox_tags' => '[]',
     ];
 
     public static array $validationRules = [
@@ -114,6 +118,7 @@ class Server extends Model
         'bandwidth_reset_day' => 'sometimes|nullable|integer|min:1|max:31',
         'vlan_tag' => 'nullable|integer|min:1|max:4094',
         'hydrated_at' => 'nullable|date',
+        'tags' => ['sometimes', 'array'],
     ];
 
     protected function casts(): array
@@ -138,6 +143,8 @@ class Server extends Model
             'bandwidth_reset_day' => 'integer',
             'vlan_tag' => 'integer',
             'host_keys' => 'array',
+            'tags' => 'array',
+            'proxmox_tags' => 'array',
             'host_keys_fetched_at' => 'immutable_datetime',
         ];
     }

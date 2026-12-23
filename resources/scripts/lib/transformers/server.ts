@@ -9,6 +9,7 @@ export const rawDataToServer = (data: any): Server => ({
     uuid: data.uuid,
     uuidShort: data.uuidShort,
     externalId: data.externalId ?? null,
+    tags: data.tags ?? [],
     nodeId: data.nodeId,
     networkInterfaceId: data.networkInterfaceId,
     node: data.node ? rawDataToNode(data.node.data ?? data.node) : undefined,

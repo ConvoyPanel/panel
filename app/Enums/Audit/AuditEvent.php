@@ -118,6 +118,8 @@ enum AuditEvent: string
     // An operator gave the server to another account. Properties carry both accounts' emails and
     // how many sub-users lost access.
     case ADMIN_SERVER_OWNER_CHANGED = 'admin.server.owner-changed';
+    // Properties carry the tags added and removed.
+    case ADMIN_SERVER_TAGS_UPDATED = 'admin.server.tags-updated';
     case ADMIN_SERVER_DELETED = 'admin.server.deleted';
     case ADMIN_SERVER_POWER_SENT = 'admin.server.power-sent';
     case ADMIN_SERVER_BUILD_UPDATED = 'admin.server.build-updated';
@@ -394,6 +396,8 @@ enum AuditEvent: string
             self::ADMIN_SERVER_IMPORTED => AuditVisibility::ADMIN_ONLY,
             // Names the previous owner, whom the new one has no reason to learn.
             self::ADMIN_SERVER_OWNER_CHANGED => AuditVisibility::ADMIN_ONLY,
+            // Clients never see a server's tags.
+            self::ADMIN_SERVER_TAGS_UPDATED => AuditVisibility::ADMIN_ONLY,
             // What staff may reach, and who is staff. Neither belongs in a customer's feed, and
             // the subject of a role change is a User a customer can never see anyway.
             self::ADMIN_USER_TYPE_CHANGED,

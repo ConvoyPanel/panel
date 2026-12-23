@@ -77,17 +77,22 @@ class FirewallPolicyService
 
     /**
      * Makes the policy's security group in a node's cluster, or puts its
-     * rules back when they differ from the policy's.
+     * rules back when they differ from the policy's. With `$create` off, a
+     * cluster without the group is left without it.
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function syncGroup(FirewallPolicy $policy, Node $through): void
+    public function syncGroup(FirewallPolicy $policy, Node $through, bool $create = true): void
     {
         $this->clusterClient->setNode($through);
         $group = $policy->groupName();
 
         if (! in_array($group, $this->clusterClient->getGroups(), true)) {
+            if (! $create) {
+                return;
+            }
+
             $this->clusterClient->createGroup($group, 'Convoy: '.$policy->name);
         }
 
@@ -145,21 +150,10 @@ class FirewallPolicyService
         return $policy->serversInScope()->whereNotNull('vmid')->pluck('id')->all();
     }
 
-    /**
-     * One member of each cluster with a node this policy covers, to make or
-     * update its group through.
-     *
-     * @return Collection<int, Node>
-     */
-    public function nodesToReach(FirewallPolicy $policy): Collection
+    /** Whether the policy covers a server anywhere in this node's cluster. */
+    public function reachesClusterOf(FirewallPolicy $policy, Node $member): bool
     {
-        return Cluster::query()
-            ->with('nodes')
-            ->get()
-            ->filter(fn (Cluster $cluster) => $cluster->nodes->contains(fn (Node $node) => $policy->coversNode($node)))
-            ->map(fn (Cluster $cluster) => $this->reachableNode($cluster))
-            ->filter()
-            ->values();
+        return $policy->nodesInScope()->where('cluster_id', $member->cluster_id)->exists();
     }
 
     /**

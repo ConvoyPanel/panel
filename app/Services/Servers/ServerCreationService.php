@@ -79,6 +79,7 @@ class ServerCreationService
                 'uuid' => $uuid,
                 'uuid_short' => substr($uuid, 0, 8),
                 'external_id' => Arr::get($data, 'external_id'),
+                'tags' => Arr::get($data, 'tags', []),
                 'user_id' => $data['user_id'],
                 'node_id' => $node->id,
                 'network_interface_id' => Arr::get($data, 'limits.network_interface_id'),

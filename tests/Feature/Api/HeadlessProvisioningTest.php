@@ -203,6 +203,17 @@ describe('idempotency keys', function () {
     });
 });
 
+it('creates a server with tags of its own', function () {
+    $node = nodeWithParts();
+
+    $this->withToken($this->token)
+        ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id, 'tags' => ['noMail']]))
+        ->assertCreated()
+        ->assertJsonPath('data.tags', ['nomail']);
+
+    expect(Server::query()->sole()->tags)->toBe(['nomail']);
+});
+
 describe('placement', function () {
     it('picks the emptiest node carrying the tags, with its storage and bridge', function () {
         $busy = nodeWithParts(['tags' => ['fra', 'nvme']]);

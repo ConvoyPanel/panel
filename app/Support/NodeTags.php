@@ -5,7 +5,8 @@ namespace App\Support;
 use Illuminate\Support\Str;
 
 /**
- * Tags group nodes: a site, a hardware class, a customer.
+ * Tags group nodes (a site, a hardware class, a customer) and servers (what a
+ * policy should cover). Both take the same form.
  *
  * A tag is lowercase letters, digits and hyphens. Input is lowercased and
  * trimmed before it is validated, so `FRA ` and `fra` are the same tag.

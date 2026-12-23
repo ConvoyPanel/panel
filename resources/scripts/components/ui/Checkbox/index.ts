@@ -1,3 +1,3 @@
-import Checkbox, { CheckboxProps } from './Checkbox'
+import Checkbox, { CheckboxMark, CheckboxProps } from './Checkbox'
 
-export { Checkbox, type CheckboxProps }
+export { Checkbox, CheckboxMark, type CheckboxProps }

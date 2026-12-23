@@ -6,8 +6,8 @@ use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
 use App\Http\Requests\BaseApiRequest;
 use App\Http\Requests\Concerns\ValidatesBackupCadence;
+use App\Http\Requests\Concerns\ValidatesPolicyTarget;
 use App\Rules\NoBidiControls;
-use App\Support\NodeTags;
 use Illuminate\Validation\Rules\Enum;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Validation\Rules\Enum;
  */
 class BackupPolicyRequest extends BaseApiRequest
 {
-    use ValidatesBackupCadence;
+    use ValidatesBackupCadence, ValidatesPolicyTarget;
 
     public function rules(): array
     {
@@ -29,9 +29,7 @@ class BackupPolicyRequest extends BaseApiRequest
             'keep' => [$presence, 'integer', 'min:1', 'max:1000'],
             'mode' => [$presence, new Enum(BackupMode::class)],
             'compression_type' => [$presence, new Enum(BackupCompressionType::class)],
-            'applies_to_all_nodes' => [$presence, 'boolean'],
-            'node_tags' => ['exclude_unless:applies_to_all_nodes,false,0', 'required', 'array', 'min:1', 'max:'.NodeTags::MAX_COUNT],
-            'node_tags.*' => NodeTags::rules('node_tags')['node_tags.*'],
+            ...$this->targetRules($presence),
             'clients_can_change' => ['sometimes', 'boolean'],
             'clients_can_disable' => ['sometimes', 'boolean'],
             'is_enabled' => ['sometimes', 'boolean'],
@@ -42,14 +40,11 @@ class BackupPolicyRequest extends BaseApiRequest
     {
         parent::prepareForValidation();
 
-        if ($this->has('node_tags')) {
-            $this->merge(['node_tags' => NodeTags::normalize($this->input('node_tags'))]);
-        }
+        $this->normalizeTarget();
     }
 
     /**
-     * The policy columns this request sets, cadence included. A panel-wide
-     * policy keeps no tags.
+     * The policy columns this request sets, cadence included.
      *
      * @return array<string, mixed>
      */
@@ -61,12 +56,11 @@ class BackupPolicyRequest extends BaseApiRequest
                 'keep',
                 'mode',
                 'compression_type',
-                'applies_to_all_nodes',
                 'clients_can_change',
                 'clients_can_disable',
                 'is_enabled',
             ]),
-            ...($this->has('applies_to_all_nodes') ? ['node_tags' => $this->validated('node_tags', [])] : []),
+            ...$this->targetAttributes(),
             ...($this->hasCadence() ? $this->cadence()->toAttributes() : []),
         ];
     }

@@ -1,10 +1,11 @@
 import { useUser } from '@/features/auth/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
-import { useServers } from '@/features/servers/admin/api.ts'
+import { useServerTags, useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
+import ServerBulkTags from '@/features/servers/components/admin/ServerBulkTags.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import TagList from '@/components/ui/TagList.tsx'
 import {
     Tooltip,
     TooltipContent,
@@ -232,6 +234,14 @@ const columns = (
         ),
     },
     {
+        id: 'tags',
+        header: () => <Trans>Tags</Trans>,
+        meta: {
+            skeletonWidth: '4rem',
+        },
+        cell: ({ row }) => <TagList tags={row.original.tags} />,
+    },
+    {
         header: () => <Trans>Power</Trans>,
         accessorKey: 'powerState',
         // The board's 104px column plus the cell's 16px of padding.
@@ -265,6 +275,7 @@ const ServersIndex = () => {
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
     const counts = useStatusCounts()
+    const { data: tags } = useServerTags()
     const { requestDelete, dialog } = useServerDeletion()
 
     const renderActions = useCallback(
@@ -324,7 +335,18 @@ const ServersIndex = () => {
                 searchable
                 searchPlaceholder={t`Search servers`}
                 toolbar
-                filterFields={[statusFilter(counts)]}
+                filterFields={[
+                    statusFilter(counts),
+                    {
+                        id: 'tags',
+                        label: t`Tags`,
+                        options: (tags ?? []).map(({ tag, serverCount }) => ({
+                            label: tag,
+                            value: tag,
+                            count: serverCount,
+                        })),
+                    },
+                ]}
                 enableRowSelection
                 data={data}
                 columns={tableColumns}
@@ -332,7 +354,10 @@ const ServersIndex = () => {
                 isError={isError}
                 onRetry={refetch}
                 bulkActions={servers => (
-                    <ServerBulkPowerActions servers={servers} />
+                    <div className='flex items-center gap-1.5'>
+                        <ServerBulkPowerActions servers={servers} />
+                        <ServerBulkTags servers={servers} />
+                    </div>
                 )}
                 rightActions={
                     <>
@@ -350,8 +375,8 @@ const ServersIndex = () => {
                             className='flex items-center gap-3 py-3 pr-2 pl-4'
                         >
                             {/* The desktop table selects via its own checkbox
-                                column, which mobile does not render, so bulk
-                                power actions stay reachable through this one. */}
+                                column, which mobile does not render, so the
+                                bulk actions stay reachable through this one. */}
                             <Checkbox
                                 checked={row.getIsSelected()}
                                 onCheckedChange={value =>
@@ -369,6 +394,7 @@ const ServersIndex = () => {
                                         state={server.powerState}
                                     />
                                     <ServerStatus server={server} />
+                                    <TagList tags={server.tags} />
                                 </span>
                             </div>
                             <Actions>{renderActions(server)}</Actions>

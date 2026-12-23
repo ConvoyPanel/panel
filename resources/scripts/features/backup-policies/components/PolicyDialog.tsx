@@ -6,25 +6,19 @@ import {
     cadenceDefaults,
     cadenceToForm,
 } from '@/features/backup-schedules/schema.ts'
-import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import AppliesToField from '@/features/policies/components/AppliesToField.tsx'
+import { blankTarget, targetToForm } from '@/features/policies/target.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { plural, t } from '@lingui/core/macro'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { AxiosError } from 'axios'
 import { useEffect, useRef } from 'react'
-import { type Resolver, useForm, useWatch } from 'react-hook-form'
+import { type Resolver, useForm } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
-import {
-    Form,
-    FormButton,
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-} from '@/components/ui/Form'
-import { CheckboxForm, InputForm, TagsForm } from '@/components/ui/Forms'
+import { Form, FormButton } from '@/components/ui/Form'
+import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -35,10 +29,6 @@ import {
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
-import {
-    SegmentedControl,
-    SegmentedControlItem,
-} from '@/components/ui/ToggleGroup'
 
 import {
     type BackupPolicy,
@@ -56,8 +46,7 @@ export type PolicyDialogTarget =
 
 const blank = (nodeTags?: string[]): PolicyForm => ({
     name: '',
-    appliesToAllNodes: nodeTags === undefined,
-    nodeTags: nodeTags ?? [],
+    ...blankTarget(nodeTags),
     ...cadenceDefaults,
     clientsCanChange: false,
     clientsCanDisable: false,
@@ -67,102 +56,13 @@ const blank = (nodeTags?: string[]): PolicyForm => ({
 
 const toForm = (policy: BackupPolicy): PolicyForm => ({
     name: policy.name,
-    appliesToAllNodes: policy.appliesToAllNodes,
-    nodeTags: policy.nodeTags,
+    ...targetToForm(policy),
     ...cadenceToForm(policy),
     clientsCanChange: policy.clientsCanChange,
     clientsCanDisable: policy.clientsCanDisable,
     mode: policy.mode,
     compressionType: policy.compressionType,
 })
-
-/** How many nodes carry every tag, from the node list. */
-const describeMatches = (count: number, tags: number) => {
-    if (tags === 1) {
-        return count === 0
-            ? t`No node has this tag`
-            : plural(count, {
-                  one: '# node has this tag',
-                  other: '# nodes have this tag',
-              })
-    }
-
-    return count === 0
-        ? t`No node has all of these tags`
-        : plural(count, {
-              one: '# node has all of these tags',
-              other: '# nodes have all of these tags',
-          })
-}
-
-const TagsField = () => {
-    const tags = useWatch({ name: 'nodeTags' }) as string[]
-    const { data: suggestions } = useNodeTags()
-    const { data: nodes } = useNodes({ perPage: 100 })
-
-    const count = nodes?.items.filter(node =>
-        tags.every(tag => node.tags.includes(tag))
-    ).length
-
-    return (
-        <div className='-mt-2'>
-            <TagsForm
-                name='nodeTags'
-                placeholder='fra, nvme'
-                suggestions={suggestions}
-                description={
-                    tags.length > 0 && count !== undefined
-                        ? describeMatches(count, tags.length)
-                        : undefined
-                }
-            />
-        </div>
-    )
-}
-
-const AppliesTo = () => {
-    const allNodes = useWatch({ name: 'appliesToAllNodes' }) as boolean
-
-    return (
-        <>
-            <FormField
-                name='appliesToAllNodes'
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>
-                            <Trans>Applies to</Trans>
-                        </FormLabel>
-                        <FormControl>
-                            <SegmentedControl
-                                size='lg'
-                                value={field.value ? 'all' : 'tagged'}
-                                onValueChange={value =>
-                                    field.onChange(value === 'all')
-                                }
-                                aria-label={t`Applies to`}
-                                className='flex w-full'
-                            >
-                                <SegmentedControlItem
-                                    value='all'
-                                    className='flex-1'
-                                >
-                                    <Trans>All nodes</Trans>
-                                </SegmentedControlItem>
-                                <SegmentedControlItem
-                                    value='tagged'
-                                    className='flex-1'
-                                >
-                                    <Trans>Tagged nodes</Trans>
-                                </SegmentedControlItem>
-                            </SegmentedControl>
-                        </FormControl>
-                    </FormItem>
-                )}
-            />
-            {!allNodes && <TagsField />}
-        </>
-    )
-}
 
 interface Props {
     target: PolicyDialogTarget | null
@@ -244,7 +144,7 @@ const PolicyDialog = ({ target, close }: Props) => {
                                 data-bwignore
                                 data-form-type='other'
                             />
-                            <AppliesTo />
+                            <AppliesToField />
                             <CadenceFields />
                             <div className='flex flex-col gap-1.5'>
                                 <span className='text-hint text-foreground font-medium'>

@@ -14,6 +14,9 @@ follows [Semantic Versioning](https://semver.org) guidelines.
   column headers, as Users did. Servers also sort by hostname, owner and node. A third click on a header goes back to
   the list's own order. On a phone, a Sort menu above the rows does the same. The API takes the same sorts, such as
   `sort=-memory` on nodes.
+- **Server tags.** Tag a server from its Build & limits page, tag several at once from the servers list, or send `tags`
+  in the admin API. Only admins can see or change them. The panel copies them to the VM's tags in Proxmox.
+- **Policies for tagged servers.** A firewall or backup policy can cover the servers with a tag, on any node.
 
 ### Changed
 

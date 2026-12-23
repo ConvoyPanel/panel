@@ -2,7 +2,10 @@
 
 use App\Jobs\Server\SyncFirewallPolicyJob;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
+use App\Models\Cluster;
 use App\Models\FirewallPolicy;
+use App\Models\Node;
+use App\Models\Server;
 use App\Models\User;
 use App\Services\Servers\FirewallPolicyService;
 use Illuminate\Http\Client\Request;
@@ -29,6 +32,15 @@ function fakePolicyHttp(array $rules, array $groups = []): void
 function clientRule(int $pos, string $type = 'in'): array
 {
     return ['pos' => $pos, 'type' => $type, 'action' => 'ACCEPT', 'enable' => 1, 'proto' => 'tcp', 'dport' => (string) (1000 + $pos)];
+}
+
+function policyBody(array $overrides = []): array
+{
+    return [
+        'name' => 'Block outbound mail',
+        'rules' => [['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '25']],
+        ...$overrides,
+    ];
 }
 
 function groupRow(int $pos, string $group): array
@@ -58,6 +70,22 @@ describe('syncing a server', function () {
 
         // Each lands at the top, so the last one sent is first.
         expect($created)->toBe([$everywhere->groupName(), $tagged->groupName()]);
+    });
+
+    it('puts a policy for tagged servers above the others', function () {
+        [, $node, $server] = createServerModel();
+        $node->update(['tags' => ['fra']]);
+        $server->update(['tags' => ['mail-ok', 'vip']]);
+
+        $everywhere = FirewallPolicy::factory()->create();
+        $onNode = FirewallPolicy::factory()->forTags(['fra'])->create();
+        $onServer = FirewallPolicy::factory()->forServerTags(['mail-ok'])->create();
+        FirewallPolicy::factory()->forServerTags(['mail-ok', 'other'])->create();
+        // A node's tag isn't its servers'.
+        FirewallPolicy::factory()->forServerTags(['fra'])->create();
+
+        expect(FirewallPolicy::appliedTo($server->fresh())->pluck('id')->all())
+            ->toBe([$onServer->id, $onNode->id, $everywhere->id]);
     });
 
     it('changes nothing when the rows are already in place', function () {
@@ -237,6 +265,83 @@ describe('the admin API', function () {
             ->assertJsonPath('data.exemptServers.0.uuid', $server->uuid);
 
         Bus::assertDispatched(SyncFirewallPolicyJob::class);
+    });
+
+    it('covers tagged servers, on any node', function () {
+        [, , $server] = createServerModel();
+        [, , $other] = createServerModel();
+        createServerModel();
+        $server->update(['tags' => ['nomail', 'vip']]);
+        $other->update(['tags' => ['nomail']]);
+
+        $this->actingAs(admin())
+            ->postJson('/api/admin/firewall-policies', policyBody(['applies_to_all_nodes' => false, 'server_tags' => ['noMail']]))
+            ->assertCreated()
+            ->assertJsonPath('data.appliesToAllNodes', false)
+            ->assertJsonPath('data.nodeTags', [])
+            ->assertJsonPath('data.serverTags', ['nomail'])
+            ->assertJsonPath('data.serverCount', 2);
+
+        // The node's list has it only where one of the node's servers is tagged.
+        $empty = Node::factory()->create();
+        $this->getJson("/api/admin/firewall-policies?filter[node]={$server->node_id}")->assertJsonCount(1, 'data');
+        $this->getJson("/api/admin/firewall-policies?filter[node]={$empty->id}")->assertJsonCount(0, 'data');
+    });
+
+    it('takes node tags or server tags, not both or neither', function () {
+        $this->actingAs(admin())
+            ->postJson('/api/admin/firewall-policies', policyBody([
+                'applies_to_all_nodes' => false, 'node_tags' => ['fra'], 'server_tags' => ['nomail'],
+            ]))
+            ->assertJsonValidationErrors('server_tags');
+
+        $this->postJson('/api/admin/firewall-policies', policyBody(['applies_to_all_nodes' => false, 'server_tags' => []]))
+            ->assertJsonValidationErrors('node_tags');
+    });
+
+    it('drops the exemptions and node tags of a policy that moves to tagged servers', function () {
+        [, , $server] = createServerModel();
+        $policy = FirewallPolicy::factory()->forTags(['fra'])->create();
+        $policy->servers()->attach($server->id, ['is_exempt' => true]);
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/firewall-policies/{$policy->uuid}", ['applies_to_all_nodes' => false, 'server_tags' => ['nomail']])
+            ->assertOk()
+            ->assertJsonPath('data.nodeTags', [])
+            ->assertJsonPath('data.serverTags', ['nomail'])
+            ->assertJsonCount(0, 'data.exemptServers');
+
+        $this->putJson("/api/admin/firewall-policies/{$policy->uuid}", ['exempt_servers' => [$server->uuid]])
+            ->assertJsonValidationErrors('exempt_servers');
+    });
+
+    it('counts the tagged servers a cluster with its firewall off leaves uncovered', function () {
+        [, $node, $server] = createServerModel();
+        Server::factory()->for($node)->create(['storage_id' => $server->storage_id]);
+        $server->update(['tags' => ['nomail']]);
+        $node->update(['cluster_id' => Cluster::factory()->create(['firewall_enforced' => false])->id]);
+        FirewallPolicy::factory()->forServerTags(['nomail'])->create();
+
+        $this->actingAs(admin())
+            ->getJson('/api/admin/firewall-policies')
+            ->assertOk()
+            ->assertJsonCount(1, 'unenforced')
+            ->assertJsonPath('unenforced.0.serverCount', 1);
+    });
+
+    it('updates a group left in a cluster the policy no longer reaches, without making new ones', function () {
+        [, $node] = createServerModel();
+        $node->update(['cluster_id' => Cluster::factory()->create()->id]);
+        $left = FirewallPolicy::factory()->forServerTags(['nomail'])->create();
+        $never = FirewallPolicy::factory()->forServerTags(['nomail'])->create();
+        fakePolicyHttp([], [$left->groupName()]);
+        $service = app(FirewallPolicyService::class);
+
+        $service->syncGroup($left, $node, create: $service->reachesClusterOf($left, $node));
+        $service->syncGroup($never, $node, create: $service->reachesClusterOf($never, $node));
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/groups/'.$left->groupName()));
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/cluster/firewall/groups'));
     });
 
     it('refuses a rule with a macro and a port', function () {

@@ -170,6 +170,9 @@ return [
     'App\\Jobs\\Server\\SyncServerFirewallPoliciesJob' => [
         ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\SyncServerProxmoxTagsJob' => [
+        ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\SyncServerRateLimitJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

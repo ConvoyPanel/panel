@@ -133,6 +133,24 @@ them. It's unique, so a retried create that already succeeded fails validation i
 records up by it with `GET /api/application/servers?filter[external_id]=...` or
 `GET /api/application/users?filter[external_id]=...`. Customers can't see a server's external ID.
 
+## Server tags
+
+Tags let a policy cover particular servers instead of whole nodes. Send `tags` when you create or update a server, such
+as `["nomail", "managed"]`. An update replaces the whole list. A tag holds lowercase letters, digits and hyphens, up
+to 63 characters, and capital letters are saved as lowercase. Customers can't see a server's tags.
+
+- `PATCH /api/application/servers/tags` changes several servers at once, and leaves their other tags alone:
+  `{"servers": ["<uuid>", "<uuid>"], "add": ["nomail"], "remove": ["trial"]}`.
+- `GET /api/application/servers/tags` lists the tags in use, with how many servers have each.
+- `GET /api/application/servers?filter[tags]=nomail,managed` returns the servers that have every tag in the list.
+
+A firewall or backup policy covers all nodes, tagged nodes (`node_tags`) or tagged servers (`server_tags`). It covers the
+servers or nodes that have every tag in its list, and can't set both lists. When a server's tags change, its firewall
+rules are updated in the background.
+
+The panel copies the tags to the VM in Proxmox and keeps any tags added there by hand. It doesn't read tags back from
+Proxmox.
+
 ## Creating servers
 
 `POST /api/application/servers` can choose where a server goes for you:

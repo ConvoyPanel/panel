@@ -5,6 +5,11 @@ import {
     refineCadence,
     toCadencePayload,
 } from '@/features/backup-schedules/schema.ts'
+import {
+    refineTarget,
+    targetShape,
+    toTargetPayload,
+} from '@/features/policies/target.ts'
 import BackupPolicyController from '@/wayfinder/actions/App/Http/Controllers/Admin/BackupPolicyController'
 import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -68,8 +73,6 @@ export const policyQueries = {
 export const useBackupPolicies = (nodeId?: number) =>
     useQuery(policyQueries.list(nodeId))
 
-const tagPattern = /^[a-z0-9][a-z0-9-]{0,62}$/
-
 export const policySchema = z
     .object({
         name: z
@@ -77,8 +80,7 @@ export const policySchema = z
             .trim()
             .min(1, { error: () => t`Required` })
             .max(40, { error: () => t`Must be at most 40 characters` }),
-        appliesToAllNodes: z.boolean(),
-        nodeTags: z.array(z.string()),
+        ...targetShape,
         ...cadenceShape,
         clientsCanChange: z.boolean(),
         clientsCanDisable: z.boolean(),
@@ -88,20 +90,7 @@ export const policySchema = z
     .superRefine((value, ctx) => {
         refineCadence(value, ctx)
 
-        if (value.appliesToAllNodes) return
-
-        const message =
-            value.nodeTags.length === 0
-                ? t`Add at least one tag`
-                : value.nodeTags.length > 32
-                  ? t`Use at most 32 tags`
-                  : !value.nodeTags.every(tag => tagPattern.test(tag))
-                    ? t`Tags can only use lowercase letters, digits and hyphens`
-                    : null
-
-        if (message) {
-            ctx.addIssue({ code: 'custom', path: ['nodeTags'], message })
-        }
+        refineTarget(value, ctx)
     })
 
 export type PolicyForm = z.input<typeof policySchema>
@@ -109,8 +98,7 @@ export type PolicyForm = z.input<typeof policySchema>
 const toPayload = (values: PolicyForm) => ({
     name: values.name,
     ...toCadencePayload(values),
-    applies_to_all_nodes: values.appliesToAllNodes,
-    ...(!values.appliesToAllNodes && { node_tags: values.nodeTags }),
+    ...toTargetPayload(values),
     clients_can_change: values.clientsCanChange,
     clients_can_disable: values.clientsCanDisable,
     mode: values.mode,

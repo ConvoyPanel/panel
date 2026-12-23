@@ -9,6 +9,7 @@ use App\Models\BackupPolicy;
 use App\Models\BackupPolicyOverride;
 use App\Models\BackupSchedule;
 use App\Models\Node;
+use App\Support\Backups\ServerBackupSchedules;
 use Carbon\CarbonImmutable;
 
 beforeEach(function () {
@@ -272,6 +273,26 @@ describe('admin policies', function () {
         $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$fraOnly->id}")
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Everywhere');
+    });
+
+    it('covers tagged servers, on any node', function () {
+        $policy = BackupPolicy::factory()->forServerTags(['managed'])->create();
+
+        expect($policy->serversInScope()->count())->toBe(0)
+            ->and($policy->covers($this->server))->toBeFalse()
+            ->and((new ServerBackupSchedules($this->server))->policies())->toHaveCount(0);
+
+        $this->server->update(['tags' => ['managed', 'vip']]);
+
+        expect($policy->serversInScope()->count())->toBe(1)
+            ->and($policy->covers($this->server))->toBeTrue()
+            ->and((new ServerBackupSchedules($this->server))->policies())->toHaveCount(1);
+
+        $this->actingAs(admin())
+            ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['applies_to_all_nodes' => false, 'node_tags' => ['fra']])
+            ->assertOk()
+            ->assertJsonPath('data.nodeTags', ['fra'])
+            ->assertJsonPath('data.serverTags', []);
     });
 
     it('drops a policy\'s tags when it is made panel-wide', function () {

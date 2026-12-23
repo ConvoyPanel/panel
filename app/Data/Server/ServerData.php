@@ -30,6 +30,8 @@ class ServerData extends Data
         public string $uuidShort,
         /** The id an integration knows this server by. Staff only, like the flag below. */
         public ?string $externalId,
+        /** @var list<string>|null The tags policies can cover it by. Staff only: null for anyone else. */
+        public ?array $tags,
         public int $userId,
         public int $nodeId,
         public ?int $networkInterfaceId,
@@ -133,6 +135,7 @@ class ServerData extends Data
             uuid: $server->uuid,
             uuidShort: $server->uuid_short,
             externalId: self::viewerIsStaff() ? $server->external_id : null,
+            tags: self::viewerIsStaff() ? $server->tags : null,
             userId: $server->user_id,
             nodeId: $server->node_id,
             networkInterfaceId: $server->network_interface_id,

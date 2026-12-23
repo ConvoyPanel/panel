@@ -35,6 +35,7 @@ import {
     CardTitle,
 } from '@/components/ui/Card'
 import CopyValue from '@/components/ui/CopyValue.tsx'
+import TagList from '@/components/ui/TagList.tsx'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 interface Props {
@@ -260,6 +261,11 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                                             label={t`external ID`}
                                             value={server.externalId}
                                         />
+                                    </CardDetail>
+                                )}
+                                {server.tags.length > 0 && (
+                                    <CardDetail label={t`Tags`}>
+                                        <TagList tags={server.tags} />
                                     </CardDetail>
                                 )}
                                 <CardDetail label={t`Created`}>

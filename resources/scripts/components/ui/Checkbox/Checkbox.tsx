@@ -1,6 +1,6 @@
 import { cn } from '@/utils'
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox'
-import { IconCheck } from '@tabler/icons-react'
+import { IconCheck, IconMinus } from '@tabler/icons-react'
 
 export interface CheckboxProps extends CheckboxPrimitive.Root.Props {}
 
@@ -35,9 +35,35 @@ const Checkbox = ({ className, ...props }: CheckboxProps) => (
             data-slot='checkbox-indicator'
             className='grid place-content-center text-current transition-none [&>svg]:size-[11px]'
         >
-            <IconCheck stroke={3} />
+            {props.indeterminate ? (
+                <IconMinus stroke={3} />
+            ) : (
+                <IconCheck stroke={3} />
+            )}
         </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
+)
+
+/**
+ * The checkbox's look with no control in it, for a row that is itself what gets
+ * checked, such as an option in a picker. The row says its own state.
+ */
+export const CheckboxMark = ({ checked }: { checked: boolean | 'mixed' }) => (
+    <span
+        aria-hidden
+        className={cn(
+            'grid size-4 shrink-0 place-items-center rounded-[5px] [&>svg]:size-[11px]',
+            checked
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-background dark:bg-input/30 shadow-[inset_0_0_0_1px_rgba(0,6,46,0.28)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.4)]'
+        )}
+    >
+        {checked === 'mixed' ? (
+            <IconMinus stroke={3} />
+        ) : checked ? (
+            <IconCheck stroke={3} />
+        ) : null}
+    </span>
 )
 
 export default Checkbox

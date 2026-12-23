@@ -1,3 +1,4 @@
+import AppliesTo from '@/features/policies/components/AppliesTo.tsx'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { plural } from '@lingui/core/macro'
@@ -6,7 +7,6 @@ import {
     IconArrowDown,
     IconArrowUp,
     IconChevronRight,
-    IconHexagon,
     IconLock,
     IconShieldCheck,
 } from '@tabler/icons-react'
@@ -76,41 +76,6 @@ const Rules = ({ policy }: { policy: FirewallPolicy }) => {
     )
 }
 
-const AppliesTo = ({ policy }: { policy: FirewallPolicy }) => {
-    const { t } = useLingui()
-
-    if (policy.appliesToAllNodes) {
-        return (
-            <span className='text-foreground flex items-center gap-2 whitespace-nowrap'>
-                <IconHexagon
-                    className='text-muted-foreground size-4'
-                    stroke={1.75}
-                    aria-hidden
-                />
-                {t`All nodes`}
-            </span>
-        )
-    }
-
-    const shown = policy.nodeTags.slice(0, 2)
-    const more = policy.nodeTags.length - shown.length
-
-    return (
-        <span className='flex min-w-0 items-center gap-1'>
-            {shown.map(tag => (
-                <Tag key={tag} className='text-muted-foreground'>
-                    {tag}
-                </Tag>
-            ))}
-            {more > 0 && (
-                <span className='text-hint text-muted-foreground pl-1 whitespace-nowrap'>
-                    +{more}
-                </span>
-            )}
-        </span>
-    )
-}
-
 const ClientsCan = ({ policy }: { policy: FirewallPolicy }) => {
     const { t } = useLingui()
 
@@ -165,7 +130,7 @@ interface Props {
     policies: FirewallPolicy[]
     onEdit: (policy: FirewallPolicy) => void
     /**
-     * On a node's page, panel-wide policies are only shown: they belong to
+     * On a node's page, a policy that isn't about nodes is only shown: it belongs to
      * Policies, and the row links there instead.
      */
     readOnly?: (policy: FirewallPolicy) => boolean

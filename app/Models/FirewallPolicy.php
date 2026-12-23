@@ -6,7 +6,7 @@ use App\Data\Server\Proxmox\Firewall\FirewallRuleData;
 use App\Enums\Server\Firewall\FirewallLogLevel;
 use App\Enums\Server\Firewall\RuleAction;
 use App\Enums\Server\Firewall\RuleDirection;
-use App\Models\Concerns\TargetsNodeTags;
+use App\Models\Concerns\TargetsTags;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
 
 /**
- * Firewall rules an admin puts above the client's own on every server on the
- * nodes it covers.
+ * Firewall rules an admin puts above the client's own on every server it
+ * covers.
  *
  * The rules are a Proxmox security group named {@see groupName()}, made in
  * each cluster the policy reaches. A covered server gets one `GROUP` rule
@@ -27,6 +27,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property bool $applies_to_all_nodes
  * @property list<string> $node_tags
+ * @property list<string> $server_tags
  * @property list<array<string, mixed>> $rules
  * @property bool $clients_can_disable
  * @property ?string $client_note
@@ -36,7 +37,7 @@ use Illuminate\Support\Str;
  */
 class FirewallPolicy extends Model
 {
-    use HasFactory, TargetsNodeTags;
+    use HasFactory, TargetsTags;
 
     /** Every group Convoy makes starts with this, so its rows can be told from anyone else's. */
     public const GROUP_PREFIX = 'convoy-p';
@@ -47,6 +48,7 @@ class FirewallPolicy extends Model
     protected $attributes = [
         'applies_to_all_nodes' => true,
         'node_tags' => '[]',
+        'server_tags' => '[]',
         'rules' => '[]',
         'clients_can_disable' => false,
         'is_enabled' => true,
@@ -56,6 +58,7 @@ class FirewallPolicy extends Model
         'name' => ['required', 'string', 'min:1', 'max:40'],
         'applies_to_all_nodes' => ['sometimes', 'boolean'],
         'node_tags' => ['sometimes', 'array'],
+        'server_tags' => ['sometimes', 'array'],
         'rules' => ['sometimes', 'array'],
         'clients_can_disable' => ['sometimes', 'boolean'],
         'client_note' => ['nullable', 'string', 'max:255'],
@@ -67,6 +70,7 @@ class FirewallPolicy extends Model
         return [
             'applies_to_all_nodes' => 'boolean',
             'node_tags' => 'array',
+            'server_tags' => 'array',
             'rules' => 'array',
             'clients_can_disable' => 'boolean',
             'is_enabled' => 'boolean',
@@ -123,8 +127,9 @@ class FirewallPolicy extends Model
 
     /**
      * The policies a server should carry, in the order their `GROUP` rules go
-     * at the top of its ruleset: tagged policies above panel-wide ones, so the
-     * narrower one wins where two match the same traffic.
+     * at the top of its ruleset: policies aimed at tagged servers, then at
+     * tagged nodes, then panel-wide ones, so the narrower one wins where two
+     * match the same traffic.
      *
      * @return Builder<self>
      */
@@ -132,7 +137,7 @@ class FirewallPolicy extends Model
     {
         return self::query()
             ->where('is_enabled', true)
-            ->coveringNode($server->node)
+            ->coveringServer($server)
             ->whereNotExists(fn ($query) => $query
                 ->selectRaw('1')
                 ->from('firewall_policy_server')
@@ -143,8 +148,7 @@ class FirewallPolicy extends Model
                     ->orWhere(fn ($query) => $query
                         ->where('firewall_policy_server.is_turned_off', true)
                         ->where('firewall_policies.clients_can_disable', true))))
-            ->orderBy('applies_to_all_nodes')
-            ->orderBy('id');
+            ->narrowestFirst();
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Models\FirewallPolicy;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Servers\FirewallPolicyService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -120,11 +121,12 @@ class FirewallPolicyController
 
     /**
      * Sets the servers the request exempts, keeping each client's choice to
-     * turn the policy off on their own server.
+     * turn the policy off on their own server. A policy for tagged servers has
+     * no exemptions, so one that becomes that drops those it had.
      */
     private function syncExemptions(FirewallPolicy $policy, FirewallPolicyRequest $request): void
     {
-        if (! $request->has('exempt_servers')) {
+        if (! $request->has('exempt_servers') && ! $policy->targetsServerTags()) {
             return;
         }
 
@@ -153,15 +155,15 @@ class FirewallPolicyController
             return [];
         }
 
+        $covered = $running->flatMap(fn (FirewallPolicy $policy) => $policy->nodesInScope()->pluck('id'))->unique();
+
         return Cluster::query()
             ->where('firewall_enforced', false)
             ->with('nodes')
             ->orderBy('id')
             ->get()
-            ->map(function (Cluster $cluster) use ($running) {
-                $nodes = $cluster->nodes->filter(
-                    fn (Node $node) => $running->contains(fn (FirewallPolicy $policy) => $policy->coversNode($node)),
-                );
+            ->map(function (Cluster $cluster) use ($running, $covered) {
+                $nodes = $cluster->nodes->whereIn('id', $covered);
 
                 if ($nodes->isEmpty()) {
                     return null;
@@ -171,7 +173,12 @@ class FirewallPolicyController
                     'clusterId' => $cluster->id,
                     'name' => $cluster->name ?? $nodes->first()->display_name,
                     'nodeId' => $nodes->first()->id,
-                    'serverCount' => Server::query()->whereIn('node_id', $nodes->pluck('id'))->count(),
+                    'serverCount' => Server::query()
+                        ->whereIn('node_id', $nodes->pluck('id'))
+                        ->where(fn (Builder $query) => $running->each(
+                            fn (FirewallPolicy $policy) => $query->orWhere(fn (Builder $query) => $policy->limitToScope($query)),
+                        ))
+                        ->count(),
                 ];
             })
             ->filter()

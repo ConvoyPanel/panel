@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Everything that backs one server up on a clock: its own schedules and the
- * admin policies that cover its node, each as it applies here.
+ * admin policies that cover it, each as it applies here.
  *
  * Policies an admin has paused are left out. They do nothing, and a row the
  * client can see but nobody on their side can explain is worse than none.
@@ -46,7 +46,7 @@ final class ServerBackupSchedules
 
         return $this->policies = BackupPolicy::query()
             ->where('is_enabled', true)
-            ->coveringNode($this->server->node)
+            ->coveringServer($this->server)
             ->orderBy('name')
             ->orderBy('id')
             ->get()

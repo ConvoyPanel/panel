@@ -1,9 +1,11 @@
 import {
+    refreshServerTags,
     serverGeneralSchema,
     serverQueries,
     updateServerGeneral,
 } from '@/features/servers/admin/api.ts'
 import UserPicker from '@/features/servers/components/admin/Create/pickers/UserPicker.tsx'
+import ServerTagsField from '@/features/servers/components/admin/detail/ServerTagsField.tsx'
 import { useUser, userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
@@ -39,10 +41,11 @@ const valuesOf = (server: Server): GeneralInput => ({
     hostname: server.hostname,
     userId: String(server.userId),
     externalId: server.externalId ?? '',
+    tags: server.tags,
 })
 
 /**
- * The name, hostname, owner and external ID. They save through the
+ * The name, hostname, owner, external ID and tags. They save through the
  * general-info endpoint, apart from the build form below. A new owner is confirmed first, since it
  * locks out the current owner and everyone the server is shared with.
  */
@@ -99,6 +102,7 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
             const updatedServer = await save(data)
             await mutateServer(() => updatedServer, false)
             await mutateServerLists()
+            if (dirtyFields.tags) void refreshServerTags()
             form.reset(valuesOf(updatedServer))
             if (ownerChanged) {
                 // Both accounts' server counts changed.
@@ -160,6 +164,9 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                             label={t`External ID`}
                             autoComplete={'off'}
                         />
+                        <div className={'@md:col-span-2'}>
+                            <ServerTagsField />
+                        </div>
                     </CardContent>
                     <CardFooter className={'justify-end'}>
                         <FormButton className={'flex'} disabled={!isDirty}>

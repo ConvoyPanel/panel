@@ -3,6 +3,10 @@ import PolicyDialog, {
     type PolicyDialogTarget,
 } from '@/features/backup-policies/components/PolicyDialog.tsx'
 import PolicyTable from '@/features/backup-policies/components/PolicyTable.tsx'
+import {
+    type PolicyTargetKind,
+    targetKind,
+} from '@/features/policies/target.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -21,13 +25,13 @@ import {
     SegmentedControlItem,
 } from '@/components/ui/ToggleGroup'
 
-type Scope = 'all' | 'panel' | 'tagged'
+type Scope = 'every' | PolicyTargetKind
 
 const BackupPolicies = () => {
     const { t } = useLingui()
     const { data: policies, isLoading, isError, refetch } = useBackupPolicies()
     const [target, setTarget] = useState<PolicyDialogTarget | null>(null)
-    const [scope, setScope] = useState<Scope>('all')
+    const [scope, setScope] = useState<Scope>('every')
 
     const addButton = (
         <Button onClick={() => setTarget({ mode: 'new' })}>
@@ -46,7 +50,7 @@ const BackupPolicies = () => {
                 <SimpleEmptyState
                     illustration='backup'
                     title={t`No backup policies`}
-                    description={t`Back up every server on the panel, or on nodes with a tag.`}
+                    description={t`Back up every server on the panel, or only tagged ones.`}
                     action={addButton}
                 />
                 {dialog}
@@ -54,10 +58,9 @@ const BackupPolicies = () => {
         )
     }
 
-    const panelWide = policies?.filter(policy => policy.appliesToAllNodes) ?? []
-    const tagged = policies?.filter(policy => !policy.appliesToAllNodes) ?? []
-    const shown =
-        scope === 'panel' ? panelWide : scope === 'tagged' ? tagged : policies
+    const inScope = (kind: PolicyTargetKind) =>
+        policies?.filter(policy => targetKind(policy) === kind)
+    const shown = scope === 'every' ? policies : inScope(scope)
 
     return (
         <>
@@ -67,17 +70,29 @@ const BackupPolicies = () => {
                     onValueChange={value => setScope(value as Scope)}
                     aria-label={t`Applies to`}
                 >
-                    <SegmentedControlItem value='all' count={policies?.length}>
+                    <SegmentedControlItem
+                        value='every'
+                        count={policies?.length}
+                    >
                         <Trans>All</Trans>
                     </SegmentedControlItem>
                     <SegmentedControlItem
-                        value='panel'
-                        count={panelWide.length}
+                        value='all'
+                        count={inScope('all')?.length}
                     >
                         <Trans>All nodes</Trans>
                     </SegmentedControlItem>
-                    <SegmentedControlItem value='tagged' count={tagged.length}>
+                    <SegmentedControlItem
+                        value='nodes'
+                        count={inScope('nodes')?.length}
+                    >
                         <Trans>Tagged nodes</Trans>
+                    </SegmentedControlItem>
+                    <SegmentedControlItem
+                        value='servers'
+                        count={inScope('servers')?.length}
+                    >
+                        <Trans>Tagged servers</Trans>
                     </SegmentedControlItem>
                 </SegmentedControl>
             </PageToolbar>

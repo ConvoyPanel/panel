@@ -173,7 +173,7 @@ Route::prefix('/server-presets')->group(function () {
 |
 | Endpoint: /api/admin/backup-policies
 |
-| Recurring backups for every server on every node, or on a few. A node's
+| Recurring backups for every server, or for some by tag. A node's
 | page lists the ones covering it with `filter[node]`, rather than through a
 | nested route, because a policy may cover many nodes and belongs to none.
 |
@@ -196,8 +196,8 @@ Route::prefix('/backup-policies')->group(function () {
 |
 | Endpoint: /api/admin/firewall-policies
 |
-| Firewall rules above the client's own on every server on every node, or on
-| a few. A node's page lists the ones covering it with `filter[node]`.
+| Firewall rules above the client's own on every server, or on some by tag. A
+| node's page lists the ones covering it with `filter[node]`.
 |
 */
 Route::prefix('/firewall-policies')->group(function () {
@@ -222,6 +222,8 @@ Route::prefix('/firewall-policies')->group(function () {
 Route::prefix('/servers')->group(function () {
     Route::get('/', [Admin\ServerController::class, 'index']);
     Route::post('/', [Admin\ServerController::class, 'store']);
+    Route::get('/tags', [Admin\ServerTagController::class, 'index']);
+    Route::patch('/tags', [Admin\ServerTagController::class, 'update']);
 
     // The import wizard. Guests on registered nodes that Convoy doesn't own,
     // read from the /cluster/resources the poll already uses and never stored.
