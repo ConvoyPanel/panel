@@ -93,6 +93,8 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - **A restore that won't work is refused before it touches the server**: when the disks wouldn't fit on the node's
   storage, when the backup needs a storage the node doesn't have, and when the backup's file was left on the node the
   server moved from. That last one was a server error.
+- **A server can't be started while a backup is being restored onto it.** The start was accepted, and Proxmox could
+  have run it with the backup's network.
 - **The backup storage limit is enforced.** It was shown and never checked. A backup is refused once the server's
   backups use up the limit. A backup's size isn't known in advance, so the last one can go over it.
 - **An open console closes when the access behind it ends**: on sign-out, when a session is revoked, when an account
