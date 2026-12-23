@@ -18,7 +18,6 @@ import EditAddressModal from '@/features/ipam/components/AddressBlock/EditAddres
 import ReserveAddressDialog from '@/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx'
 import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import AddressStateLabel, {
-    AddressStateKind,
     addressStateKind,
 } from '@/features/ipam/components/AddressStateLabel.tsx'
 import IdentityLine from '@/features/ipam/components/IdentityLine.tsx'
@@ -27,12 +26,14 @@ import { useAddressModal } from '@/features/ipam/hooks/use-address-modal.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { AddressMapUnit } from '@/types/address-map.ts'
 import {
     Address,
     AddressStateReason,
     PaginatedAddresses,
 } from '@/types/address.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
+import { Mutator } from '@/types/query.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -48,6 +49,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
@@ -114,28 +116,60 @@ const BlockIndex = () => {
     }
     const groupId = Number(addressBlockGroupId)
     const blockId = Number(addressBlockId)
+    const isOnDemand = block?.capacity.isSparse ?? false
+    // Every address in an on-demand block is free until it's used, so its list is what's in use.
+    // One that was used before still has a row, which a search or the state filter finds.
+    const listParams =
+        isOnDemand && !queryParams.filters?.ip && !queryParams.filters?.state
+            ? {
+                  ...queryParams,
+                  filters: {
+                      ...queryParams.filters,
+                      state: ['assigned', 'reserved'],
+                  },
+              }
+            : queryParams
     const { data, isPlaceholderData, isError, refetch } = useAddresses(
-        queryParams,
+        listParams,
         ['server']
     )
-    const mutate = useQueryMutator<PaginatedAddresses>(
-        addressQueries.list(groupId, blockId, queryParams, ['server']).queryKey
+    const patchRows = useQueryMutator<PaginatedAddresses>(
+        addressQueries.list(groupId, blockId, listParams, ['server']).queryKey
     )
+    // Every change moves the list, the map and the block's counts, so all three refetch.
+    const mutate: Mutator<PaginatedAddresses> = async updater => {
+        if (updater) await patchRows(updater, false)
+        await Promise.all([
+            queryClient.invalidateQueries({
+                queryKey: addressQueries.all(groupId, blockId),
+            }),
+            queryClient.invalidateQueries({
+                queryKey: addressBlockQueries.detail(groupId, blockId).queryKey,
+            }),
+        ])
+    }
     const openModal = useOpenModal(useAddressModal)
     const openBlockModal = useOpenModal(useAddressBlockModal)
 
-    /*
-     * The map is a separate request from the table: it is the whole space rather than a page of
-     * it, and the server refuses to draw a block that is sparse or too large. Fetched regardless
-     * of the current view so the toggle only appears when there is something behind it.
-     */
-    const { data: map } = useQuery(addressQueries.map(groupId, blockId))
+    // Which part of a large block the map shows. The start of it until someone moves.
+    const [mapAt, setMapAt] = useState<string>()
+    const mapQuery = useQuery(addressQueries.map(groupId, blockId, mapAt))
+    const map = mapQuery.data
     const [view, setView] = useState<AddressBlockView>('map')
-    const [selectedIds, setSelectedIds] = useState<number[]>([])
+    const activeView: AddressBlockView = isOnDemand ? 'map' : view
 
-    // A block that cannot be drawn has no map to fall back to.
-    const canDrawMap = !!map && !map.sparse && !map.tooLarge
-    const activeView: AddressBlockView = canDrawMap ? view : 'list'
+    // A small block is always drawn whole, so there's nowhere to move to.
+    const moveMap = (at: string) => {
+        if (map?.window) setMapAt(at)
+    }
+
+    const [picked, setPicked] = useState<AddressMapUnit[]>([])
+    // Anything picked and on screen reads as the map has it now, not as it was when it was picked.
+    const selection = useMemo(() => {
+        const current = new Map(map?.units.map(unit => [unit.ip, unit]))
+
+        return picked.map(unit => current.get(unit.ip) ?? unit)
+    }, [map, picked])
 
     /*
      * One filter, two renderings. The table owns the state as a react-table column filter (which
@@ -153,48 +187,13 @@ const BlockIndex = () => {
             ...(states.length ? [{ id: 'state', value: states }] : []),
         ])
 
-    // The map hands back address ids; the actions need to know what each one is.
-    const mapSelection = useMemo(
-        () =>
-            (map?.units ?? [])
-                .filter(
-                    unit =>
-                        unit.addressId !== null &&
-                        selectedIds.includes(unit.addressId) &&
-                        unit.state !== 'ungenerated'
-                )
-                .map(unit => ({
-                    id: unit.addressId!,
-                    kind: unit.state as AddressStateKind,
-                })),
-        [map, selectedIds]
-    )
-
     // Reserving asks for a note first; releasing doesn't.
     const [reserving, setReserving] = useState<Address | null>(null)
 
-    const replaceRow = async (updated: Address) => {
-        await mutate(data => {
-            if (!data) return
-            return {
-                ...data,
-                items: data.items.map(item =>
-                    item.id === updated.id ? updated : item
-                ),
-            }
-        }, false)
-
-        // The header meter reads the block's own counts, which may have moved.
-        await queryClient.invalidateQueries({
-            queryKey: addressBlockQueries.detail(groupId, blockId).queryKey,
-        })
-    }
-
     const { mutate: release } = useMutation({
         mutationFn: async (address: Address) => {
-            await replaceRow(
-                await unreserveAddress(groupId, blockId, address.id)
-            )
+            await unreserveAddress(groupId, blockId, address.id)
+            await mutate()
 
             toast.add({ title: t`Address released`, type: 'success' })
         },
@@ -324,27 +323,32 @@ const BlockIndex = () => {
                 view={activeView}
                 onViewChange={setView}
                 map={map}
-                selectedIds={selectedIds}
-                onSelectedIdsChange={setSelectedIds}
+                isMapError={mapQuery.isError}
+                onRetryMap={mapQuery.refetch}
+                onMove={moveMap}
+                onFound={found => {
+                    if (found.window) {
+                        const at = found.units[0]?.ip
+
+                        queryClient.setQueryData(
+                            addressQueries.map(groupId, blockId, at).queryKey,
+                            found
+                        )
+                        setMapAt(at)
+                    }
+
+                    setPicked(
+                        (found.match ?? []).filter(
+                            unit => unit.state !== 'system'
+                        )
+                    )
+                }}
+                selection={selection}
+                onSelectionChange={setPicked}
                 stateFilter={stateFilter}
                 onStateFilterChange={setStateFilter}
-                bulkActions={
-                    <AddressBulkActions
-                        selection={mapSelection}
-                        addressBlockGroupId={groupId}
-                        addressBlockId={blockId}
-                        mutate={async () => {
-                            await mutate()
-                            await queryClient.invalidateQueries({
-                                queryKey: addressQueries.map(groupId, blockId)
-                                    .queryKey,
-                            })
-                            setSelectedIds([])
-                        }}
-                    />
-                }
             />
-            {activeView === 'list' && (
+            {(isOnDemand || view === 'list') && (
                 <DataTable
                     data={data}
                     columns={columns}
@@ -358,6 +362,7 @@ const BlockIndex = () => {
                         <AddressBulkActions
                             selection={addresses.map(address => ({
                                 id: address.id,
+                                ip: address.ip,
                                 kind: addressStateKind(address),
                             }))}
                             addressBlockGroupId={groupId}
@@ -365,6 +370,15 @@ const BlockIndex = () => {
                             mutate={mutate}
                         />
                     )}
+                    emptyState={
+                        isOnDemand && (
+                            <SimpleEmptyState
+                                illustration={'network'}
+                                title={t`Nothing in use`}
+                                description={t`Assigned and reserved addresses are listed here.`}
+                            />
+                        )
+                    }
                     isPlaceholderData={isPlaceholderData}
                     isError={isError}
                     onRetry={refetch}
@@ -434,7 +448,7 @@ const BlockIndex = () => {
                 addressBlockId={blockId}
                 address={reserving}
                 close={() => setReserving(null)}
-                onSaved={replaceRow}
+                onSaved={mutate}
             />
             <DeleteAddressModal mutate={mutate} />
             {/* The block card's Edit opens this. Delete stays on the pool's list: removing the
@@ -442,10 +456,7 @@ const BlockIndex = () => {
             <EditAddressBlockModal
                 addressBlockGroupId={groupId}
                 mutate={async () => {
-                    await queryClient.invalidateQueries({
-                        queryKey: addressBlockQueries.detail(groupId, blockId)
-                            .queryKey,
-                    })
+                    await mutate()
                 }}
             />
         </>

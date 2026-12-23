@@ -888,6 +888,7 @@ msgstr "{count, plural, one {# address released} other {# addresses released}}"
 msgid "{count, plural, one {# address reserved} other {# addresses reserved}}"
 msgstr "{count, plural, one {# address reserved} other {# addresses reserved}}"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
 msgid "{count, plural, one {# address} other {# addresses}}"
 msgstr "{count, plural, one {# address} other {# addresses}}"
@@ -943,10 +944,6 @@ msgstr "{count, plural, one {# rule} other {# rules}}"
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{count, plural, one {# rule} other {# rules}} · {off, plural, one {# off} other {# off}}"
 msgstr "{count, plural, one {# rule} other {# rules}} · {off, plural, one {# off} other {# off}}"
-
-#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
-msgid "{count, plural, one {# selected} other {# selected}}"
-msgstr "{count, plural, one {# selected} other {# selected}}"
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "{count, plural, one {# server is still on this node. If the node still works, migrate or delete it first.} other {# servers are still on this node. If the node still works, migrate or delete them first.}}"
@@ -1205,6 +1202,10 @@ msgstr "{flaggedClusters, plural, one {# cluster identity flagged} other {# clus
 msgid "{flaggedServers, plural, one {# server flagged} other {# servers flagged}}"
 msgstr "{flaggedServers, plural, one {# server flagged} other {# servers flagged}}"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
+msgid "{free, plural, one {Reserve #} other {Reserve #}}"
+msgstr "{free, plural, one {Reserve #} other {Reserve #}}"
+
 #: resources/scripts/features/servers/components/admin/Create/pickers/StoragePicker.tsx
 msgid "{free} free of {total}"
 msgstr "{free} free of {total}"
@@ -1228,6 +1229,10 @@ msgstr "{held, plural, one {# account holds this role and will get: {permissions
 #: resources/scripts/routes/_app/admin/_dashboard/roles.lazy.tsx
 msgid "{held, plural, one {# account still holds this role. Move it to another role first.} other {# accounts still hold this role. Move them to another role first.}}"
 msgstr "{held, plural, one {# account still holds this role. Move it to another role first.} other {# accounts still hold this role. Move them to another role first.}}"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
+msgid "{held, plural, one {Release #} other {Release #}}"
+msgstr "{held, plural, one {Release #} other {Release #}}"
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "{holder} stops holding it in Convoy. If {holder}'s guest still uses it, the two will clash."
@@ -1256,6 +1261,10 @@ msgstr "{inheritedValue} (inherited)"
 #: resources/scripts/features/ipam/components/AddressCapacityMeter.tsx
 msgid "{inUse} in use"
 msgstr "{inUse} in use"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
+msgid "{ip} assigned"
+msgstr "{ip} assigned"
 
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 msgid "{ip} is now the primary {version} address"
@@ -2201,10 +2210,6 @@ msgstr "Adding SSH keys failed"
 msgid "Address"
 msgstr "Address"
 
-#: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
-msgid "Address assigned"
-msgstr "Address assigned"
-
 #: resources/scripts/features/audit/value-labels.ts
 msgid "Address block"
 msgstr "Address block"
@@ -2234,6 +2239,11 @@ msgstr "Address space"
 msgid "Address updated"
 msgstr "Address updated"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
+msgid "Address, range or server"
+msgstr "Address, range or server"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
 #: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
@@ -2246,14 +2256,6 @@ msgstr "Addresses"
 #: resources/scripts/features/servers/networking/components/AddressesCard.tsx
 msgid "Addresses allocated to this server."
 msgstr "Addresses allocated to this server."
-
-#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
-msgid "Addresses are created as they are assigned"
-msgstr "Addresses are created as they are assigned"
-
-#: resources/scripts/features/ipam/components/AddressBlock/GenerateAddressesModal.tsx
-msgid "Addresses in this block are created as they are assigned."
-msgstr "Addresses in this block are created as they are assigned."
 
 #: resources/scripts/features/ipam/components/IpamSummaryCards.tsx
 msgid "Addresses in use"
@@ -2757,10 +2759,15 @@ msgstr "Ask an administrator for a new one."
 msgid "Ask ChatGPT"
 msgstr "Ask ChatGPT"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
+msgid "Assign"
+msgstr "Assign"
+
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 msgid "Assign <0>{roleName}</0> to <1>{userName}</1>?"
 msgstr "Assign <0>{roleName}</0> to <1>{userName}</1>?"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
 msgid "Assign address"
 msgstr "Assign address"
@@ -2781,6 +2788,10 @@ msgstr "Assigned"
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
 msgid "Assigned addresses are skipped."
 msgstr "Assigned addresses are skipped."
+
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
+msgid "Assigned and reserved addresses are listed here."
+msgstr "Assigned and reserved addresses are listed here."
 
 #: resources/scripts/features/servers/import/api.ts
 msgid "Assigned to {holder}"
@@ -3594,6 +3605,10 @@ msgstr "Clear selection"
 #: resources/scripts/features/ipam/components/AddressBlock/EditAddressModal.tsx
 msgid "Clear server"
 msgstr "Clear server"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
+msgid "Click a square, or drag across several, to choose your own."
+msgstr "Click a square, or drag across several, to choose your own."
 
 #: resources/scripts/components/ui/CopyValue.tsx
 msgid "Click to copy {label} {value}"
@@ -4626,6 +4641,10 @@ msgstr "Couldn’t save the VLAN."
 #: resources/scripts/features/webhooks/components/WebhookFormDialog.tsx
 msgid "Couldn't save the webhook"
 msgstr "Couldn't save the webhook"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
+msgid "Couldn't search this block"
+msgstr "Couldn't search this block"
 
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
 msgid "Couldn't send a reset link. Try again in a minute."
@@ -6015,6 +6034,10 @@ msgstr "Event"
 msgid "Events"
 msgstr "Events"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
+msgid "Every address in this block is assigned or reserved."
+msgstr "Every address in this block is assigned or reserved."
+
 #: resources/scripts/features/nodes/components/Network/CreateNetworkModal.tsx
 msgid "Every bridge Proxmox lists on this node is added."
 msgstr "Every bridge Proxmox lists on this node is added."
@@ -6171,6 +6194,10 @@ msgstr "Filter addresses by IP version"
 #: resources/scripts/routes/_app/admin/_dashboard/webhooks.$webhookUuid.lazy.tsx
 msgid "Filter by event"
 msgstr "Filter by event"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
+msgid "Find"
+msgstr "Find"
 
 #: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
 msgid "Finding a node"
@@ -6780,6 +6807,10 @@ msgstr "In progress"
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
 msgid "In use"
 msgstr "In use"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
+msgid "In use near"
+msgstr "In use near"
 
 #: resources/scripts/features/nodes/components/Network/bridges.ts
 msgid "Inactive"
@@ -8196,6 +8227,10 @@ msgstr "Newest ({newest})"
 msgid "Next"
 msgstr "Next"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
+msgid "Next addresses"
+msgstr "Next addresses"
+
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 msgid "Next free"
 msgstr "Next free"
@@ -8842,9 +8877,14 @@ msgstr "Not working: {refusedReason}"
 msgid "Not working. The node can’t use this port, so choose another."
 msgstr "Not working. The node can’t use this port, so choose another."
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx
 msgid "Note"
 msgstr "Note"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
+msgid "Note (optional)"
+msgstr "Note (optional)"
 
 #: resources/scripts/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx
 msgid "Note for {ip}"
@@ -8872,6 +8912,10 @@ msgstr "Nothing after this step ran"
 msgid "Nothing answered on port 2115. Check that Anchor is running on the node (systemctl status anchor) and that the node’s firewall allows port 2115 from Convoy."
 msgstr "Nothing answered on port 2115. Check that Anchor is running on the node (systemctl status anchor) and that the node’s firewall allows port 2115 from Convoy."
 
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
+msgid "Nothing in use"
+msgstr "Nothing in use"
+
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Nothing is being logged"
 msgstr "Nothing is being logged"
@@ -8887,10 +8931,6 @@ msgstr "Nothing is switched on, so this server has nothing to boot from and will
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Nothing logged yet"
 msgstr "Nothing logged yet"
-
-#: resources/scripts/features/ipam/components/AddressBlock/GenerateAddressesModal.tsx
-msgid "Nothing to generate"
-msgstr "Nothing to generate"
 
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 msgid "Nothing will be emailed to this account."
@@ -9677,6 +9717,10 @@ msgstr "Preset saved"
 msgid "Previous"
 msgstr "Previous"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
+msgid "Previous addresses"
+msgstr "Previous addresses"
+
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
 #: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
@@ -10067,10 +10111,6 @@ msgstr "Release {ip} from {holder}?"
 msgid "Release {ip} from the other server?"
 msgstr "Release {ip} from the other server?"
 
-#: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
-msgid "Release a reserved address or generate more."
-msgstr "Release a reserved address or generate more."
-
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Release from {holder}"
 msgstr "Release from {holder}"
@@ -10267,6 +10307,10 @@ msgstr "Reserve"
 #: resources/scripts/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx
 msgid "Reserve {ip}"
 msgstr "Reserve {ip}"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
+msgid "Reserve address"
+msgstr "Reserve address"
 
 #: resources/scripts/features/ipam/capacity.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
@@ -12855,10 +12899,6 @@ msgstr "Undeclared"
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Undo"
 msgstr "Undo"
-
-#: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
-msgid "Unit {index}"
-msgstr "Unit {index}"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
 msgid "Units"

@@ -25,11 +25,12 @@ export interface AddressSpaceTile {
 interface Props {
     capacity: AddressCapacity
     tiles: AddressSpaceTile[]
-    /** Grid columns from `@3xl` up; three below. */
-    columns: 5 | 6
+    /** Grid columns from `@3xl` up. Below it, three, or two for four tiles. */
+    columns: 4 | 5 | 6
 }
 
 const wide: Record<Props['columns'], string> = {
+    4: 'grid-cols-2 @3xl:grid-cols-4',
     5: '@3xl:grid-cols-5',
     6: '@3xl:grid-cols-6',
 }

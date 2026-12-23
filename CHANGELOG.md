@@ -80,6 +80,16 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - A locked backup can be unlocked from its menu, and an unlocked one locked. It takes the permission to delete
   backups.
 
+- **Reserve IPv6 addresses.** An address in a block that creates its addresses on demand, as every IPv6 `/64` does,
+  could only be reserved after it had been used. Any address in a block can now be reserved, by itself or as a range,
+  with a note. The admin API takes it as
+  `POST /api/admin/address-block-groups/{group}/address-blocks/{block}/addresses/reserve` with `addresses`, a list of
+  addresses and `first-last` ranges, and an optional `note`.
+- **Assign an address by typing it.** Assign address takes any free address in the block, and starts on the lowest one.
+  The admin API takes it as `POST .../addresses/assign` with `address` and `server_id`.
+- **An address map for blocks of any size.** IPv6 blocks and IPv4 blocks larger than a `/20` had no map. They are now
+  shown 256 addresses at a time, and a search box goes to an address, a range, a server or a note.
+
 ### Changed
 
 - **Emails match the panel's new design.** They now use the sign-in page's layout, colors and button, in light and
@@ -152,8 +162,17 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 - Clearing a server's nameservers sets its IP pool's or node's again, instead of leaving it with the node's own
   resolvers. A server takes at most three.
 
+- **Breaking: the address API.** `POST .../addresses/{address}/reserve` and the `reserve` action of
+  `POST .../addresses/bulk` are gone: use `POST .../addresses/reserve`. `GET .../addresses/map` no longer returns
+  `sparse`, `tooLarge`, `totalUnits` or a unit's `index`. It returns `window`, `nextFree` and `match`, and takes `at`
+  and `find`.
+
 ### Fixed
 
+- **A block that hands out `/64`s couldn't create addresses.** One larger than a `/48` failed when a server needed an
+  address from it, and a smaller one failed to show its map.
+- **An address typed for a server got the wrong prefix.** In a block that creates its addresses on demand,
+  it was saved as a `/128`, so the server couldn't reach its gateway. It now gets the block's prefix.
 - **The test email said it used saved settings.** A test uses the settings in the form, saved or not.
 - **Some form errors only read "Invalid input".** Production builds dropped the validation library's English messages,
   so a field without a message of its own, such as the email on the sign-in page, said nothing about what was wrong.

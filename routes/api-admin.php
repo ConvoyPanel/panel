@@ -423,8 +423,9 @@ Route::prefix('/address-block-groups')->group(function () {
             Route::post('/addresses/generate', [Admin\AddressController::class, 'generate']);
             Route::post('/addresses/bulk', [Admin\AddressController::class, 'bulk']);
             Route::get('/addresses/map', [Admin\AddressController::class, 'map']);
+            Route::post('/addresses/reserve', [Admin\AddressController::class, 'reserve']);
+            Route::post('/addresses/assign', [Admin\AddressController::class, 'assign']);
             Route::patch('/addresses/{address}', [Admin\AddressController::class, 'update']);
-            Route::post('/addresses/{address}/reserve', [Admin\AddressController::class, 'reserve']);
             Route::delete('/addresses/{address}/reserve', [Admin\AddressController::class, 'unreserve']);
             Route::delete('/addresses/{address}', [Admin\AddressController::class, 'destroy']);
         });

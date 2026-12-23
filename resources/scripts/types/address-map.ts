@@ -1,30 +1,34 @@
 import { AddressStateKind } from '@/features/ipam/components/AddressStateLabel.tsx'
 
-/** A unit with no address row yet: the position is real, the record is not. */
+/** `ungenerated` is an address that isn't in the block yet, because the block generates its own ahead of time. */
 export type AddressMapState = AddressStateKind | 'ungenerated'
 
-/** One cell of the address map — what sits at this position in the block's run of units. */
+/** One cell of the address map. */
 export interface AddressMapUnit {
-    /** Position in the block, counting from zero. */
-    index: number
     state: AddressMapState
-    /** Null while the unit has no address row. */
-    ip: string | null
+    ip: string
+    /** Null while the address has no row. */
     addressId: number | null
     serverName: string | null
+    note: string | null
 }
 
-/**
- * Every unit of a block, in address order, so the space can be drawn rather than paged through.
- *
- * The two flags say why a block is not drawable, so the UI can state the reason instead of
- * rendering an empty grid the reader has to interpret.
- */
+/** Which part of a block the map shows, when the block is too large to draw whole. */
+export interface AddressMapWindow {
+    /** The first address of the part before this one. */
+    previous: string | null
+    /** The first address of the part after this one. */
+    next: string | null
+    /** The first address of the lowest few parts with something in use. */
+    inUse: string[]
+}
+
 export interface AddressMap {
-    /** Minted on demand; there is no bounded run of units to draw. */
-    sparse: boolean
-    /** Bounded, but past what a grid can usefully show. */
-    tooLarge: boolean
-    totalUnits: number | null
+    /** Null when the whole block is drawn. */
+    window: AddressMapWindow | null
+    /** The lowest free address in the block, or null when it's full. */
+    nextFree: string | null
     units: AddressMapUnit[]
+    /** What a search found, which can reach past `units`. Null without one. */
+    match: AddressMapUnit[] | null
 }

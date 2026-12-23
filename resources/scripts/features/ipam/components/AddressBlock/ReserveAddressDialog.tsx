@@ -1,5 +1,5 @@
 import {
-    reserveAddress,
+    reserveAddresses,
     updateAddressNote,
 } from '@/features/ipam/blocks/addresses/api.ts'
 import { Address, AddressState } from '@/types/address.ts'
@@ -38,7 +38,7 @@ interface Props {
     /** The address to reserve, or a reserved one whose note to change. */
     address: Address | null
     close: () => void
-    onSaved: (address: Address) => Promise<void>
+    onSaved: () => Promise<void>
 }
 
 /** Reserves an address with an optional note, or changes a reserved address's note. */
@@ -64,21 +64,21 @@ const ReserveAddressDialog = ({
         if (!address) return
 
         try {
-            const saved = isReserved
-                ? await updateAddressNote(
+            await (isReserved
+                ? updateAddressNote(
                       addressBlockGroupId,
                       addressBlockId,
                       address.id,
                       note || null
                   )
-                : await reserveAddress(
+                : reserveAddresses(
                       addressBlockGroupId,
                       addressBlockId,
-                      address.id,
+                      [address.ip],
                       note || null
-                  )
+                  ))
 
-            await onSaved(saved)
+            await onSaved()
             close()
             toast.add({
                 title: isReserved ? t`Note saved` : t`Address reserved`,

@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Ipam\GenerateAddressesAction;
-use App\Data\Ipam\AddressMapData;
-use App\Data\Ipam\AddressMapUnitData;
 use App\Data\Ipam\BulkAddressResultData;
 use App\Data\Ipam\GeneratedAddressesData;
 use App\Data\Ipam\IpamAddressData;
@@ -17,8 +15,10 @@ use App\Exceptions\Service\Address\AddressNotAvailableException;
 use App\Exceptions\Service\Address\AddressNotReservedException;
 use App\Exceptions\Service\Address\AddressReservedBySystemException;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Addresses\AddressMapRequest;
+use App\Http\Requests\Admin\Addresses\AssignAddressRequest;
 use App\Http\Requests\Admin\Addresses\BulkAddressRequest;
-use App\Http\Requests\Admin\Addresses\ReserveAddressRequest;
+use App\Http\Requests\Admin\Addresses\ReserveAddressesRequest;
 use App\Http\Requests\Admin\Addresses\UpdateAddressRequest;
 use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\Address;
@@ -27,11 +27,16 @@ use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\SearchTerm;
 use App\Models\Server;
+use App\Services\Addresses\AddressMapService;
+use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Addresses\BlockAddressParser;
+use App\Services\Addresses\BlockAddressService;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -42,6 +47,8 @@ class AddressController
 
     public function __construct(
         private GenerateAddressesAction $generateAddressesAction,
+        private BlockAddressService $addresses,
+        private BlockAddressParser $parser,
         private ConnectionInterface $connection,
     ) {}
 
@@ -130,8 +137,33 @@ class AddressController
 
     public function update(UpdateAddressRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address)
     {
-        $validated = $request->validated();
+        return $this->save($address, $request->validated());
+    }
 
+    /**
+     * Give a free address to a server, named by the address itself. It needn't have a row yet, so
+     * this works in a block that creates its addresses on demand.
+     */
+    public function assign(AssignAddressRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, AddressReachabilityService $reachability)
+    {
+        return $this->connection->transaction(function () use ($request, $addressBlock, $reachability) {
+            [$ip] = $this->parser->units($addressBlock, [$request->validated('address')], 'address');
+            $address = $this->addresses->takeFree($addressBlock, $ip, 'address');
+            $server = Server::findOrFail($request->validated('server_id'));
+
+            if (! $reachability->isReachable($address, $server->node)) {
+                throw ValidationException::withMessages([
+                    'server_id' => __("This address cannot be assigned to the server because the server's node does not have a network interface assigned to the address block group."),
+                ]);
+            }
+
+            return $this->save($address, ['server_id' => $server->id]);
+        });
+    }
+
+    /** @param  array<string, mixed>  $validated */
+    private function save(Address $address, array $validated): IpamAddressData
+    {
         $this->connection->transaction(function () use ($address, $validated) {
             $oldServerId = $address->server_id;
 
@@ -179,29 +211,37 @@ class AddressController
         return IpamAddressData::from($address);
     }
 
-    public function reserve(ReserveAddressRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address)
+    /**
+     * Hold addresses out of the pool, whether or not they have a row yet. The ones that aren't free
+     * are skipped and counted, as {@see bulk()} does, unless that leaves nothing to reserve.
+     */
+    public function reserve(ReserveAddressesRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock)
     {
-        if ($address->state !== AddressState::Available) {
-            throw new AddressNotAvailableException;
-        }
-
         $note = filled($request->validated('note')) ? trim($request->validated('note')) : null;
+        $units = $this->parser->units($addressBlock, $request->validated('addresses'), 'addresses');
 
-        $address->update([
-            'state' => AddressState::Reserved,
-            'state_reason' => AddressStateReason::Admin,
-            'note' => $note,
-        ]);
+        $reserved = $this->connection->transaction(function () use ($addressBlock, $units, $note): array {
+            $reserved = $this->addresses->reserve($addressBlock, $units, $note);
 
-        Audit::record(
-            AuditEvent::ADMIN_ADDRESS_RESERVED,
-            subject: $address,
-            properties: ['address' => $address->ip, ...($note !== null ? ['note' => $note] : [])],
+            if ($reserved === []) {
+                throw new AddressNotAvailableException;
+            }
+
+            $this->auditBatch(
+                AuditEvent::ADMIN_ADDRESS_RESERVED,
+                $addressBlock,
+                $reserved,
+                $note !== null ? ['note' => $note] : [],
+            );
+
+            return $reserved;
+        });
+
+        return new BulkAddressResultData(
+            action: 'reserve',
+            affected: count($reserved),
+            skipped: count($units) - count($reserved),
         );
-
-        $address->load('server', 'addressBlock');
-
-        return IpamAddressData::from($address);
     }
 
     public function unreserve(AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address)
@@ -235,90 +275,16 @@ class AddressController
         return IpamAddressData::from($address);
     }
 
-    /**
-     * The block's whole address space, in address order, one entry per allocatable unit.
-     *
-     * The list answers "what is this address"; a paginated table cannot answer "where is the next
-     * free run", which is the question a /24 is actually opened with. This returns every unit —
-     * including the ones with no address row yet — so the UI can draw the space instead of asking
-     * the operator to page through it.
-     *
-     * Units are placed by `unitIndexOf`, not by row order: generation writes in address order, but
-     * one deletion would shift every later cell if position were inferred from the sequence.
-     */
-    public function map(AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock)
+    /** The block's address space as a grid, drawn whole or, for a large block, a part at a time. */
+    public function map(AddressMapRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, AddressMapService $map)
     {
-        $totalUnits = $addressBlock->totalUnits();
-
-        if ($addressBlock->isSparse() || $totalUnits === null) {
-            return (new AddressMapData(sparse: true, tooLarge: false, totalUnits: null, units: []))->toArray();
-        }
-
-        if ($totalUnits > AddressMapData::MAX_UNITS) {
-            return (new AddressMapData(
-                sparse: false,
-                tooLarge: true,
-                totalUnits: $totalUnits,
-                units: [],
-            ))->toArray();
-        }
-
-        // Every unit starts as a real position with no record behind it; the materialized rows are
-        // then dropped onto their own indices.
-        $units = [];
-
-        for ($index = 0; $index < $totalUnits; $index++) {
-            $units[$index] = new AddressMapUnitData(
-                index: $index,
-                state: 'ungenerated',
-                // The unit is a real position whether or not a row exists for it, so it gets its
-                // address either way — the map labels its rows from these.
-                ip: $addressBlock->unitAddressAt($index),
-                addressId: null,
-                serverName: null,
-            );
-        }
-
-        $addressBlock->addresses()->with('server:id,name')->chunkById(1000, function ($addresses) use (&$units, $addressBlock, $totalUnits): void {
-            foreach ($addresses as $address) {
-                $index = $addressBlock->unitIndexOf($address->ip);
-
-                // An address outside the block's current geometry (the block was edited under it)
-                // has no cell to sit in. Leaving it out beats drawing it in the wrong place.
-                if ($index === null || $index < 0 || $index >= $totalUnits) {
-                    continue;
-                }
-
-                $units[$index] = new AddressMapUnitData(
-                    index: $index,
-                    state: match (true) {
-                        $address->state === AddressState::Assigned => 'assigned',
-                        $address->isSystemReserved() => 'system',
-                        $address->state_reason === AddressStateReason::Migration => 'migrating',
-                        $address->state_reason === AddressStateReason::Conflict => 'conflict',
-                        $address->state === AddressState::Reserved => 'reserved',
-                        default => 'available',
-                    },
-                    ip: $address->ip,
-                    addressId: $address->id,
-                    serverName: $address->server?->name,
-                );
-            }
-        });
-
-        return (new AddressMapData(
-            sparse: false,
-            tooLarge: false,
-            totalUnits: $totalUnits,
-            units: array_values($units),
-        ))->toArray();
+        return $map->read($addressBlock, $request->validated('at'), $request->validated('find'))->toArray();
     }
 
     /**
-     * Reserve, release or delete a selection of addresses in one request.
+     * Release or delete a selection of addresses in one request.
      *
-     * Reserving `.2`–`.10` for infrastructure was nine trips through a row menu, and nine audit
-     * entries. The rules are the single-address ones, applied by skipping rather than throwing: a
+     * The rules are the single-address ones, applied by skipping rather than throwing: a
      * selection made by hand out of a table will contain rows the action does not apply to, and
      * rejecting the whole batch because one of them is system-reserved makes the action unusable.
      * What was skipped comes back in the result so the UI can say so.
@@ -334,7 +300,6 @@ class AddressController
             ->get();
 
         $eligible = $addresses->filter(fn (Address $address) => match ($action) {
-            'reserve' => $address->state === AddressState::Available,
             'release' => $address->state === AddressState::Reserved
                 && ($address->state_reason?->isOperatorReleasable() ?? true),
             // Deleting an address out from under a running server breaks its networking. The
@@ -352,10 +317,6 @@ class AddressController
             }
 
             match ($action) {
-                'reserve' => $addressBlock->addresses()->whereIn('id', $ids)->update([
-                    'state' => AddressState::Reserved,
-                    'state_reason' => AddressStateReason::Admin,
-                ]),
                 'release' => $addressBlock->addresses()->whereIn('id', $ids)->update([
                     'state' => AddressState::Available,
                     'state_reason' => null,
@@ -365,30 +326,10 @@ class AddressController
                 default => null,
             };
 
-            /*
-             * One entry for the batch rather than one per address: the operator performed a single
-             * action, and a log that reads as thousands of separate decisions hides that.
-             *
-             * The addresses themselves are listed only while the list is still worth reading. A
-             * drag across a whole block would otherwise write tens of thousands of characters into
-             * a properties column nobody can scan; past that, the range says the same thing.
-             */
-            $addresses = $eligible->pluck('ip');
-
-            Audit::record(
-                match ($action) {
-                    'reserve' => AuditEvent::ADMIN_ADDRESS_RESERVED,
-                    'release' => AuditEvent::ADMIN_ADDRESS_UNRESERVED,
-                    default => AuditEvent::ADMIN_ADDRESS_DELETED,
-                },
-                subject: $addressBlock,
-                properties: $addresses->count() <= self::AUDIT_ADDRESS_LIMIT
-                    ? ['count' => $ids->count(), 'addresses' => $addresses->all()]
-                    : [
-                        'count' => $ids->count(),
-                        'first' => $addresses->first(),
-                        'last' => $addresses->last(),
-                    ],
+            $this->auditBatch(
+                $action === 'release' ? AuditEvent::ADMIN_ADDRESS_UNRESERVED : AuditEvent::ADMIN_ADDRESS_DELETED,
+                $addressBlock,
+                $eligible->pluck('ip')->all(),
             );
         });
 
@@ -396,6 +337,32 @@ class AddressController
             action: $action,
             affected: $eligible->count(),
             skipped: $addresses->count() - $eligible->count(),
+        );
+    }
+
+    /**
+     * One entry for the batch rather than one per address: the operator performed a single action,
+     * and a log that reads as thousands of separate decisions hides that.
+     *
+     * The addresses themselves are listed only while the list is still worth reading. A drag across
+     * a whole block would otherwise write tens of thousands of characters into a properties column
+     * nobody can scan; past that, the range says the same thing.
+     *
+     * @param  non-empty-list<string>  $ips
+     * @param  array<string, mixed>  $extra
+     */
+    private function auditBatch(AuditEvent $event, AddressBlock $addressBlock, array $ips, array $extra = []): void
+    {
+        Audit::record(
+            $event,
+            subject: $addressBlock,
+            properties: [
+                'count' => count($ips),
+                ...(count($ips) <= self::AUDIT_ADDRESS_LIMIT
+                    ? ['addresses' => $ips]
+                    : ['first' => $ips[0], 'last' => $ips[count($ips) - 1]]),
+                ...$extra,
+            ],
         );
     }
 

@@ -15,6 +15,37 @@ use Illuminate\Support\Facades\DB;
 class AddressAllocationService
 {
     /**
+     * A block's lowest unit with no row, as `cand`. The unit after another starts one past its last
+     * address, rather than a stride away: the 2^64 between two /64s is past what Postgres can add. See {@see mintFromSparseBlock()} for how it's
+     * found, and {@see freeUnitBindings()} for its placeholders.
+     */
+    private const FREE_UNIT_CTE = <<<'SQL'
+        WITH units AS (
+            SELECT ?::inet AS ip
+            UNION
+            SELECT host(broadcast(set_masklen(r.ip, ?)))::inet + 1 FROM unnest(?::inet[]) AS r(ip) WHERE r.ip < ?::inet
+            UNION
+            SELECT host(broadcast(set_masklen(ip, ?)))::inet + 1
+            FROM addresses
+            WHERE address_block_id = ?
+              AND host(network(set_masklen(ip, ?)))::inet < ?::inet
+        ),
+        cand AS (
+            SELECT u.ip FROM units u
+            WHERE u.ip <= ?::inet
+              AND NOT (u.ip = ANY (?::inet[]))
+              AND NOT EXISTS (
+                  SELECT 1 FROM addresses a
+                  WHERE a.address_block_id = ?
+                    AND a.ip >= u.ip
+                    AND a.ip <= host(broadcast(set_masklen(u.ip, ?)))::inet
+              )
+            ORDER BY u.ip
+            LIMIT 1
+        )
+        SQL;
+
+    /**
      * Allocate free addresses to satisfy the requested IPv4/IPv6 counts.
      *
      * Two paths, tried in order:
@@ -120,7 +151,7 @@ class AddressAllocationService
      * block full once one sat in its last unit.
      *
      * The block row is locked `FOR UPDATE` first so concurrent allocations against the *same*
-     * sparse block serialize (TypedAddressService takes the same lock). Freed rows are not minted
+     * sparse block serialize (BlockAddressService takes the same lock). Freed rows are not minted
      * again; they re-enter through the reclaim query above.
      *
      * @return Collection<int, Address>
@@ -134,10 +165,6 @@ class AddressAllocationService
         // read. The broadcast is left out of the table and out of the candidates below instead.
         $this->reserveLowSystemAddresses($block);
 
-        $stride = $block->unitStride();
-        $prefix = $block->prefix_length_to;
-        $lastUnit = $block->unitContaining($block->lastAllocatableAddress());
-        $reserved = '{'.implode(',', $block->systemReservedAddresses()).'}';
         $mintedIds = [];
 
         for ($i = 0; $i < $count; $i++) {
@@ -145,29 +172,8 @@ class AddressAllocationService
             // its address masked to the block's output prefix: an imported row holds the guest's
             // own address, which need not be where its unit starts.
             $row = DB::selectOne(
-                <<<'SQL'
-                WITH units AS (
-                    SELECT ?::inet AS ip
-                    UNION
-                    SELECT host(network(set_masklen(ip, ?)))::inet + ?::bigint
-                    FROM addresses
-                    WHERE address_block_id = ?
-                      AND host(network(set_masklen(ip, ?)))::inet < ?::inet
-                ),
-                cand AS (
-                    SELECT u.ip FROM units u
-                    WHERE u.ip <= ?::inet
-                      AND NOT (u.ip = ANY (?::inet[]))
-                      AND NOT EXISTS (
-                          SELECT 1 FROM addresses a
-                          WHERE a.address_block_id = ?
-                            AND a.ip >= u.ip
-                            AND a.ip <= u.ip + (?::bigint - 1)
-                      )
-                    ORDER BY u.ip
-                    LIMIT 1
-                ),
-                ins AS (
+                self::FREE_UNIT_CTE.<<<'SQL'
+                , ins AS (
                     INSERT INTO addresses (address_block_id, ip, prefix_length, server_id, state)
                     SELECT ?, ip, ?, NULL, ? FROM cand
                     ON CONFLICT (address_block_id, ip) DO NOTHING
@@ -176,8 +182,7 @@ class AddressAllocationService
                 SELECT EXISTS (SELECT 1 FROM cand) AS ok, (SELECT id FROM ins) AS inserted_id
                 SQL,
                 [
-                    $block->firstAllocatableAddress(), $prefix, $stride, $block->id, $prefix, $lastUnit,
-                    $lastUnit, $reserved, $block->id, $stride,
+                    ...$this->freeUnitBindings($block),
                     $block->id, $block->addressPrefixLength(), AddressState::Available->value,
                 ],
             );
@@ -194,11 +199,48 @@ class AddressAllocationService
         return Address::with('addressBlock')->findMany($mintedIds);
     }
 
+    /** @return list<int|string|null> */
+    private function freeUnitBindings(AddressBlock $block): array
+    {
+        $prefix = $block->prefix_length_to;
+        $lastUnit = $block->unitContaining($block->lastAllocatableAddress());
+        $reserved = '{'.implode(',', $block->systemReservedAddresses()).'}';
+
+        return [
+            $block->firstAllocatableAddress(),
+            $prefix, $reserved, $lastUnit,
+            $prefix, $block->id, $prefix, $lastUnit,
+            $lastUnit, $reserved, $block->id, $prefix,
+        ];
+    }
+
+    /**
+     * The block's lowest free address, whether or not it has a row yet. Null when the block is full.
+     *
+     * Only a suggestion for a form to start on: nothing is written or held.
+     */
+    public function nextFree(AddressBlock $block): ?string
+    {
+        return DB::scalar(
+            self::FREE_UNIT_CTE.<<<'SQL'
+
+                SELECT host(ip) FROM (
+                    SELECT ip FROM cand
+                    UNION ALL
+                    (SELECT ip FROM addresses WHERE address_block_id = ? AND state = ? ORDER BY ip LIMIT 1)
+                ) free
+                ORDER BY ip
+                LIMIT 1
+                SQL,
+            [...$this->freeUnitBindings($block), $block->id, AddressState::Available->value],
+        );
+    }
+
     /**
      * Ensure the block's network and gateway addresses exist as reserved rows (idempotent). These
      * are the "low" system-reserved addresses; the broadcast is deliberately excluded (see caller).
      */
-    private function reserveLowSystemAddresses(AddressBlock $block): void
+    public function reserveLowSystemAddresses(AddressBlock $block): void
     {
         $broadcast = $block->version === AddressVersion::IPv4 && $block->prefix_length_from <= 30
             ? $block->lastAllocatableAddress()

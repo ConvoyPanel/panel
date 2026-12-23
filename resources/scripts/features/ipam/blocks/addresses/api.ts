@@ -23,10 +23,11 @@ export type AddressQueryParams = QueryBuilderParams<
     'ip' | 'server_id' | 'state'
 >
 
-export type AddressBulkAction = 'reserve' | 'release' | 'delete'
+/** What the bulk route does to rows. Reserving goes by address instead: see `reserveAddresses`. */
+export type AddressBulkAction = 'release' | 'delete'
 
 export interface AddressBulkResult {
-    action: AddressBulkAction
+    action: AddressBulkAction | 'reserve'
     affected: number
     /** Rows the action did not apply to — a system reservation, an assigned address. */
     skipped: number
@@ -63,7 +64,11 @@ const destroyRoute =
     ]
 const reserveRoute =
     AddressController.reserve[
-        '/api/admin/address-block-groups/{address_block_group}/address-blocks/{address_block}/addresses/{address}/reserve'
+        '/api/admin/address-block-groups/{address_block_group}/address-blocks/{address_block}/addresses/reserve'
+    ]
+const assignRoute =
+    AddressController.assign[
+        '/api/admin/address-block-groups/{address_block_group}/address-blocks/{address_block}/addresses/assign'
     ]
 const unreserveRoute =
     AddressController.unreserve[
@@ -95,21 +100,25 @@ export const getAddresses = async (
     }
 }
 
-/**
- * Every unit of a block, for the map view.
- *
- * Not paginated and not filtered: the whole point is to see the space at once, and the server
- * refuses (via `sparse` / `tooLarge`) rather than returning a grid too big to read.
- */
+interface AddressMapParams {
+    /** Any address in the part of a large block to draw. */
+    at?: string
+    /** An address, a range, a server's name or a note to go to. */
+    find?: string
+}
+
+/** A block as a grid: all of it, or one part of a block too large for that. */
 export const getAddressMap = async (
     blockGroupId: number,
-    blockId: number
+    blockId: number,
+    params: AddressMapParams
 ): Promise<AddressMap> =>
     apiFetch<AddressMap>(
         mapRoute({
             address_block_group: blockGroupId,
             address_block: blockId,
-        })
+        }),
+        { params: { ...params } }
     )
 
 export const addressQueries = {
@@ -122,10 +131,15 @@ export const addressQueries = {
             blockId,
             'addresses',
         ] as const,
-    map: (groupId: number, blockId: number) =>
+    map: (groupId: number, blockId: number, at?: string) =>
         queryOptions({
-            queryKey: [...addressQueries.all(groupId, blockId), 'map'] as const,
-            queryFn: () => getAddressMap(groupId, blockId),
+            queryKey: [
+                ...addressQueries.all(groupId, blockId),
+                'map',
+                at,
+            ] as const,
+            queryFn: () => getAddressMap(groupId, blockId, { at }),
+            placeholderData: keepPreviousData,
         }),
     list: (
         groupId: number,
@@ -180,7 +194,7 @@ export const generateAddresses = async (
 }
 
 /**
- * Reserve, release or delete a selection in one request — and one audit entry.
+ * Release or delete a selection in one request — and one audit entry.
  *
  * The server skips rows the action cannot touch rather than rejecting the batch, and reports how
  * many, so the caller can say what actually happened.
@@ -224,19 +238,37 @@ export const updateAddress = async (
     return rawDataToAddress(data)
 }
 
-export const reserveAddress = async (
+/** Reserves addresses, whether or not they have a row yet. The ones that aren't free are skipped. */
+export const reserveAddresses = async (
     blockGroupId: number,
     blockId: number,
-    addressId: number,
+    addresses: string[],
     note: string | null = null
-): Promise<Address> => {
-    const { data } = await apiFetch<DataResponse<unknown>>(
+): Promise<AddressBulkResult> => {
+    const { data } = await apiFetch<DataResponse<AddressBulkResult>>(
         reserveRoute({
             address_block_group: blockGroupId,
             address_block: blockId,
-            address: addressId,
         }),
-        { body: { note } }
+        { body: { addresses, note } }
+    )
+
+    return data
+}
+
+/** Gives a server a free address, whether or not it has a row yet. */
+export const assignAddress = async (
+    blockGroupId: number,
+    blockId: number,
+    address: string,
+    serverId: number
+): Promise<Address> => {
+    const { data } = await apiFetch<DataResponse<unknown>>(
+        assignRoute({
+            address_block_group: blockGroupId,
+            address_block: blockId,
+        }),
+        { body: { address, server_id: serverId } }
     )
 
     return rawDataToAddress(data)

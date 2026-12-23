@@ -10,7 +10,7 @@ class BulkAddressRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'action' => 'required|string|in:reserve,release,delete',
+            'action' => 'required|string|in:release,delete',
             /*
              * Capped at the widest selection the UI can make: the map draws up to MAX_UNITS cells
              * and a single drag can take all of them. The first version of this capped at a page

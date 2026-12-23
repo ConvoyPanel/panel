@@ -2,31 +2,25 @@
 
 namespace App\Services\Addresses;
 
-use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressVersion;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\NetworkInterface;
 use App\Models\Node;
-use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
  * An address an operator typed, as a free row they can give a server.
  *
- * A dense pool has a row for every address once it is generated, but a sparse
- * one (a large IPv4 pool, any IPv6 pool) only stores what it has handed out,
- * so the address someone asks for usually has no row yet. This finds the pool
- * it belongs to and writes the row, free, the way the allocator would have
- * minted it. Nothing is assigned here: the caller assigns it as it would any
- * other free address.
+ * This finds the pool the address belongs to among those the server could reach.
+ * {@see BlockAddressService::takeFree()} then finds or writes its row.
  */
 class TypedAddressService
 {
     public function __construct(
         private AddressReachabilityService $reachability,
-        private ConnectionInterface $connection,
+        private BlockAddressService $addresses,
     ) {}
 
     /**
@@ -43,40 +37,7 @@ class TypedAddressService
                 ? __(":ip isn't in a pool on this network interface.", ['ip' => $ip])
                 : __(":ip isn't in a pool on this node.", ['ip' => $ip]));
 
-        // Sparse blocks hand out units: one address, or a sub-block that this
-        // address falls in. The row is the unit's, as minting writes it.
-        $unit = $block->unitContaining($ip) ?? $this->fail(__(":ip isn't a valid address.", ['ip' => $ip]));
-
-        if (in_array($unit, $block->systemReservedAddresses(), true)) {
-            $this->fail(__(":ip is the pool's network, broadcast or gateway address.", ['ip' => $ip]));
-        }
-
-        return $this->connection->transaction(function () use ($block, $ip, $unit) {
-            // The allocator mints under the same lock, so the two can't both
-            // write this unit.
-            AddressBlock::query()->whereKey($block->id)->lockForUpdate()->first();
-
-            $address = Address::query()
-                ->where('address_block_id', $block->id)
-                ->where('ip', $unit)
-                ->first()
-                ?? Address::query()->create([
-                    'address_block_id' => $block->id,
-                    'ip' => $unit,
-                    'prefix_length' => $block->prefix_length_to,
-                    'state' => AddressState::Available,
-                ]);
-
-            if ($address->server_id !== null) {
-                $this->fail(__(':ip is in use by another server.', ['ip' => $ip]));
-            }
-
-            if ($address->state !== AddressState::Available) {
-                $this->fail(__(':ip is reserved.', ['ip' => $ip]));
-            }
-
-            return $address->load('addressBlock');
-        });
+        return $this->addresses->takeFree($block, $ip, 'ip');
     }
 
     /**

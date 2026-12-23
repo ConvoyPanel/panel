@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\Network\AddressState;
-use App\Enums\Network\AddressStateReason;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -26,56 +25,6 @@ function bulkUrl(AddressBlock $block): string
     return "/api/admin/address-block-groups/{$block->address_block_group_id}"
         ."/address-blocks/{$block->id}/addresses/bulk";
 }
-
-it('reserves a run of addresses in one request', function () {
-    $addresses = collect(range(2, 10))->map(fn (int $host) => Address::factory()
-        ->for($this->block)
-        ->create(['ip' => "192.0.2.{$host}", 'state' => AddressState::Available]));
-
-    $result = $this->actingAs($this->admin)
-        ->postJson(bulkUrl($this->block), [
-            'action' => 'reserve',
-            'ids' => $addresses->pluck('id')->all(),
-        ])
-        ->assertSuccessful()
-        ->json('data');
-
-    expect($result['affected'])->toBe(9)
-        ->and($result['skipped'])->toBe(0);
-
-    $addresses->each(function (Address $address) {
-        expect($address->refresh()->state)->toBe(AddressState::Reserved)
-            ->and($address->state_reason)->toBe(AddressStateReason::Admin);
-    });
-});
-
-it('skips what an action cannot touch instead of failing the batch', function () {
-    $server = Server::factory()
-        ->for(Node::factory())
-        ->for(Storage::factory())
-        ->create();
-
-    $available = Address::factory()->for($this->block)->create(['ip' => '192.0.2.20']);
-    $assigned = Address::factory()->for($this->block)->create([
-        'ip' => '192.0.2.21',
-        'server_id' => $server->id,
-    ]);
-    $system = Address::factory()->for($this->block)->systemReserved()->create(['ip' => '192.0.2.0']);
-
-    $result = $this->actingAs($this->admin)
-        ->postJson(bulkUrl($this->block), [
-            'action' => 'reserve',
-            'ids' => [$available->id, $assigned->id, $system->id],
-        ])
-        ->assertSuccessful()
-        ->json('data');
-
-    expect($result['affected'])->toBe(1)
-        ->and($result['skipped'])->toBe(2)
-        ->and($available->refresh()->state)->toBe(AddressState::Reserved)
-        ->and($assigned->refresh()->state)->toBe(AddressState::Assigned)
-        ->and($system->refresh()->state_reason)->toBe(AddressStateReason::System);
-});
 
 it('never releases a system reservation', function () {
     $system = Address::factory()->for($this->block)->systemReserved()->create(['ip' => '192.0.2.0']);
@@ -135,14 +84,14 @@ it('will not touch an address from another block named in the body', function ()
 
     $result = $this->actingAs($this->admin)
         ->postJson(bulkUrl($this->block), [
-            'action' => 'reserve',
+            'action' => 'delete',
             'ids' => [$outsider->id],
         ])
         ->assertSuccessful()
         ->json('data');
 
     expect($result['affected'])->toBe(0)
-        ->and($outsider->refresh()->state)->toBe(AddressState::Available);
+        ->and(Address::find($outsider->id))->not->toBeNull();
 });
 
 it('rejects an action it does not know', function () {

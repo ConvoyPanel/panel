@@ -1,8 +1,4 @@
-import {
-    addressQueries,
-    generateAddresses,
-} from '@/features/ipam/blocks/addresses/api.ts'
-import { addressBlockQueries } from '@/features/ipam/blocks/api.ts'
+import { generateAddresses } from '@/features/ipam/blocks/addresses/api.ts'
 import { addressCapacity } from '@/features/ipam/capacity.ts'
 import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import { AddressBlock } from '@/types/address-block.ts'
@@ -12,8 +8,6 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-
-import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -35,9 +29,7 @@ interface Props {
 
 /**
  * Generating a block's addresses. The result toast reports `remaining`, since
- * a large block is written one batch per run, and a sparse block says it has
- * nothing to generate rather than "Generated 0 addresses", which reads as a
- * failure.
+ * a large block is written one batch per run.
  */
 const GenerateAddressesModal = ({ block, mutate }: Props) => {
     const [open, setOpen] = useState(false)
@@ -48,38 +40,7 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
             generateAddresses(block!.addressBlockGroupId, block!.id),
         onSuccess: async result => {
             await mutate()
-            await Promise.all([
-                // The block's own counts moved, and they are what the header meter draws.
-                queryClient.invalidateQueries({
-                    queryKey: addressBlockQueries.detail(
-                        block!.addressBlockGroupId,
-                        block!.id
-                    ).queryKey,
-                }),
-                /*
-                 * Generation is the one action that turns ungenerated cells into addresses, so the
-                 * grid is exactly what the reader is watching while it runs. `all` covers both the
-                 * list and the map.
-                 */
-                queryClient.invalidateQueries({
-                    queryKey: addressQueries.all(
-                        block!.addressBlockGroupId,
-                        block!.id
-                    ),
-                }),
-            ])
-
             setOpen(false)
-
-            if (result.sparse) {
-                toast.add({
-                    title: t`Nothing to generate`,
-                    description: t`Addresses in this block are created as they are assigned.`,
-                    type: 'info',
-                })
-
-                return
-            }
 
             toast.add({
                 title: plural(
@@ -106,18 +67,18 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
         },
     })
 
-    if (!block || !view) {
+    // Nothing to offer once every address exists, nor in a block that creates them on demand.
+    if (!block || !view || (!open && (view.isSparse || view.ungenerated < 1))) {
         return null
     }
 
     const cidr = blockCidr(block)
-    const nothingToDo = view.isSparse || view.ungenerated < 1
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
-                    <Button variant={'outline'} disabled={nothingToDo}>
+                    <Button variant={'outline'}>
                         <Trans>Generate addresses</Trans>
                     </Button>
                 }
