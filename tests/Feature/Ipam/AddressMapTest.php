@@ -9,6 +9,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
@@ -40,9 +41,9 @@ it('returns one cell per unit, in address order', function () {
         ->assertSuccessful()
         ->json();
 
-    expect($map['sparse'])->toBeFalse()
-        ->and($map['tooLarge'])->toBeFalse()
-        ->and($map['totalUnits'])->toBe(256)
+    expect($map['window'])->toBeNull()
+        ->and($map['match'])->toBeNull()
+        ->and($map['nextFree'])->toBe('192.0.2.2')
         ->and($map['units'])->toHaveCount(256);
 
     // .0 network, .1 gateway and .255 broadcast are the panel's own, and they sit exactly where
@@ -102,43 +103,123 @@ it('names the server on an assigned cell', function () {
         ->and($unit['serverName'])->toBe('web-fra-01');
 });
 
-it('refuses to draw a sparse block rather than returning an empty grid', function () {
-    $block = mapTestBlock($this->group, [
+/** A /64 of single IPv6 addresses, which has no rows until something takes one. */
+function onDemandMapBlock(AddressBlockGroup $group, array $attributes = []): AddressBlock
+{
+    return mapTestBlock($group, [
         'base_ip' => '2001:db8::',
-        'gateway' => null,
+        'gateway' => '2001:db8::1',
         'prefix_length_from' => 64,
         'prefix_length_to' => 128,
+        ...$attributes,
     ]);
+}
 
-    $map = $this->actingAs($this->admin)
-        ->getJson(addressMapUrl($block))
-        ->assertSuccessful()
-        ->json();
+function readMap(AddressBlock $block, array $query = []): TestResponse
+{
+    return test()->actingAs(test()->admin)->getJson(addressMapUrl($block).'?'.http_build_query($query));
+}
 
-    expect($map['sparse'])->toBeTrue()
-        ->and($map['totalUnits'])->toBeNull()
-        ->and($map['units'])->toBeEmpty();
+it('draws an on-demand block a part at a time, with addresses that have no row as free', function () {
+    $block = onDemandMapBlock($this->group);
+
+    $map = readMap($block)->assertSuccessful()->json();
+
+    expect($map['units'])->toHaveCount(256)
+        ->and($map['units'][0])->toMatchArray(['ip' => '2001:db8::', 'state' => 'system', 'addressId' => null])
+        ->and($map['units'][1]['state'])->toBe('system')
+        ->and($map['units'][2])->toMatchArray(['ip' => '2001:db8::2', 'state' => 'available', 'addressId' => null])
+        ->and($map['units'][255]['ip'])->toBe('2001:db8::ff')
+        ->and($map['window'])->toBe(['previous' => null, 'next' => '2001:db8::100', 'inUse' => []])
+        ->and($map['nextFree'])->toBe('2001:db8::2')
+        // Looking at the map writes nothing.
+        ->and(Address::query()->count())->toBe(0);
 });
 
-it('says a block is too large to draw instead of sending thousands of cells', function () {
-    // A /16 of /32s is 65,536 units — materialized, but far past what a grid can show.
-    $block = mapTestBlock($this->group, [
-        'base_ip' => '10.0.0.0',
-        'gateway' => null,
-        'prefix_length_from' => 16,
-        'prefix_length_to' => 32,
-    ]);
+it('moves through a large block', function () {
+    $block = onDemandMapBlock($this->group);
+    Address::factory()->for($block)->create(['ip' => '2001:db8::2', 'state' => AddressState::Reserved]);
+    Address::factory()->for($block)->create(['ip' => '2001:db8::5010', 'state' => AddressState::Reserved, 'note' => 'Routers']);
 
-    $map = $this->actingAs($this->admin)
-        ->getJson(addressMapUrl($block))
-        ->assertSuccessful()
-        ->json();
+    $map = readMap($block, ['at' => '2001:db8::50ab'])->assertSuccessful()->json();
 
-    expect($map['sparse'])->toBeFalse()
-        ->and($map['tooLarge'])->toBeTrue()
-        ->and($map['totalUnits'])->toBe(65536)
-        ->and($map['units'])->toBeEmpty();
+    expect($map['units'][0]['ip'])->toBe('2001:db8::5000')
+        ->and($map['units'][16])->toMatchArray(['ip' => '2001:db8::5010', 'state' => 'reserved', 'note' => 'Routers'])
+        ->and($map['window'])->toBe([
+            'previous' => '2001:db8::4f00',
+            'next' => '2001:db8::5100',
+            'inUse' => ['2001:db8::', '2001:db8::5000'],
+        ])
+        ->and($map['nextFree'])->toBe('2001:db8::3');
+
+    expect(readMap($block, ['at' => '2001:db8::ffff:ffff:ffff:ffff'])->json('window.next'))->toBeNull();
+    readMap($block, ['at' => '2001:db9::'])->assertJsonValidationErrors('at');
 });
+
+it('draws a block that hands out /64s', function (int $from) {
+    $block = onDemandMapBlock($this->group, ['prefix_length_from' => $from, 'prefix_length_to' => 64]);
+    Address::factory()->for($block)->create(['ip' => '2001:db8:0:5::', 'state' => AddressState::Reserved]);
+
+    $map = readMap($block, ['find' => '102'])->assertSuccessful()->json();
+
+    expect($map['match'][0]['ip'])->toBe('2001:db8:0:102::')
+        ->and($map['units'][0]['ip'])->toBe('2001:db8:0:100::')
+        ->and($map['units'])->toHaveCount(256)
+        ->and($map['window']['previous'])->toBe('2001:db8::')
+        ->and($map['window']['inUse'])->toBe(['2001:db8::'])
+        ->and($map['nextFree'])->toBe('2001:db8:0:1::');
+})->with(['generated ahead of time' => 48, 'on demand' => 40]);
+
+it('draws a /16 a part at a time', function () {
+    $block = mapTestBlock($this->group, ['base_ip' => '10.0.0.0', 'gateway' => null, 'prefix_length_from' => 16]);
+
+    $map = readMap($block, ['at' => '10.0.3.7'])->assertSuccessful()->json();
+
+    expect($map['units'])->toHaveCount(256)
+        ->and($map['units'][0])->toMatchArray(['ip' => '10.0.3.0', 'state' => 'ungenerated'])
+        ->and($map['window']['next'])->toBe('10.0.4.0');
+});
+
+it('finds addresses by address, range, server and note', function (string $find, array $expected) {
+    $block = onDemandMapBlock($this->group);
+    $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create(['name' => 'db1']);
+    Address::factory()->for($block)->create(['ip' => '2001:db8::5', 'server_id' => $server->id]);
+    foreach (['2001:db8::7000', '2001:db8::7001'] as $ip) {
+        Address::factory()->for($block)->create(['ip' => $ip, 'state' => AddressState::Reserved, 'note' => 'Acme Corp']);
+    }
+
+    $map = readMap($block, ['find' => $find])->assertSuccessful()->json();
+
+    expect(array_column($map['match'], 'ip'))->toBe($expected)
+        // The part that holds the first of them.
+        ->and(array_column($map['units'], 'ip'))->toContain($expected[0]);
+})->with([
+    'an address' => ['2001:db8::9000', ['2001:db8::9000']],
+    'its end' => ['::9000', ['2001:db8::9000']],
+    'its digits' => ['9000', ['2001:db8::9000']],
+    'a range' => ['::9000-::9002', ['2001:db8::9000', '2001:db8::9001', '2001:db8::9002']],
+    'a server before an address spelled the same' => ['DB1', ['2001:db8::5']],
+    'every address with a note' => ['acme corp', ['2001:db8::7000', '2001:db8::7001']],
+    'part of a note' => ['acme', ['2001:db8::7000', '2001:db8::7001']],
+]);
+
+it('finds an IPv4 address by its last octets', function () {
+    $block = mapTestBlock($this->group);
+
+    expect(array_column(readMap($block, ['find' => '.50'])->json('match'), 'ip'))->toBe(['192.0.2.50'])
+        ->and(array_column(readMap($block, ['find' => '50-52'])->json('match'), 'ip'))->toBe(['192.0.2.50', '192.0.2.51', '192.0.2.52']);
+});
+
+it('says why a search found nothing', function (string $find, string $message) {
+    readMap(onDemandMapBlock($this->group), ['find' => $find])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.find.0', $message);
+})->with([
+    'no match' => ['zzz', 'Nothing in this block matches "zzz".'],
+    'a wildcard' => ['%', 'Nothing in this block matches "%".'],
+    'another block' => ['2001:db9::5', 'Nothing in this block matches "2001:db9::5".'],
+    'too many' => ['::-::ffff', 'You can select up to 4,096 addresses at a time.'],
+]);
 
 it('draws a block that delegates sub-blocks, one cell per delegated prefix', function () {
     // A /24 handed out as /28s is 16 units, each a routed prefix rather than one address.
@@ -154,8 +235,7 @@ it('draws a block that delegates sub-blocks, one cell per delegated prefix', fun
         ->assertSuccessful()
         ->json();
 
-    expect($map['totalUnits'])->toBe(16)
-        ->and($map['units'])->toHaveCount(16)
+    expect($map['units'])->toHaveCount(16)
         ->and($map['units'][0]['ip'])->toBe('192.0.2.0')
         ->and($map['units'][1]['ip'])->toBe('192.0.2.16')
         ->and($map['units'][15]['ip'])->toBe('192.0.2.240');

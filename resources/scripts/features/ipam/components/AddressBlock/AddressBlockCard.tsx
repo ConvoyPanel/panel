@@ -1,17 +1,29 @@
+import {
+    addressNumber,
+    addressStride,
+    fullAddress,
+    shortAddress,
+} from '@/features/ipam/addressLabel.ts'
 import { addressCapacity } from '@/features/ipam/capacity.ts'
-import AddressMap from '@/features/ipam/components/AddressBlock/AddressMap.tsx'
+import AddressBulkActions from '@/features/ipam/components/AddressBlock/AddressBulkActions.tsx'
+import AddressMap, {
+    STATE_LABELS,
+} from '@/features/ipam/components/AddressBlock/AddressMap.tsx'
 import AssignAddressModal from '@/features/ipam/components/AddressBlock/AssignAddressModal.tsx'
 import GenerateAddressesModal from '@/features/ipam/components/AddressBlock/GenerateAddressesModal.tsx'
 import { blockLabel } from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import AddressSpaceSummary from '@/features/ipam/components/AddressSpaceSummary.tsx'
 import { AddressBlock } from '@/types/address-block.ts'
-import { AddressMap as AddressMapPayload } from '@/types/address-map.ts'
+import {
+    AddressMap as AddressMapPayload,
+    AddressMapUnit,
+} from '@/types/address-map.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { ReactNode } from 'react'
+import { Fragment, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -22,6 +34,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import CollectionErrorState from '@/components/ui/EmptyStates/CollectionErrorState.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import {
     SegmentedControl,
@@ -36,13 +49,15 @@ interface Props {
     view: AddressBlockView
     onViewChange: (view: AddressBlockView) => void
     map: AddressMapPayload | undefined
-    selectedIds: number[]
-    onSelectedIdsChange: (ids: number[]) => void
+    isMapError: boolean
+    onRetryMap: () => void
+    onMove: (at: string) => void
+    onFound: (map: AddressMapPayload) => void
+    selection: AddressMapUnit[]
+    onSelectionChange: (units: AddressMapUnit[]) => void
     /** Shared with the list's faceted filter — one filter, two renderings. */
     stateFilter: string[]
     onStateFilterChange: (states: string[]) => void
-    /** Rendered under the map while it has a selection — the same actions the table's bar offers. */
-    bulkActions: ReactNode
 }
 
 /**
@@ -64,10 +79,57 @@ export const blockFacts = (block: AddressBlock): string[] => {
     ].filter(Boolean)
 }
 
+/** The selection in words: the one address and what holds it, a run by its ends, or a count. */
+const SelectionSummary = ({
+    block,
+    selection,
+}: {
+    block: AddressBlock
+    selection: AddressMapUnit[]
+}) => {
+    const count = selection.length
+    const only = count === 1 ? selection[0]! : null
+    const numbers = selection.map(unit => addressNumber(unit.ip))
+    const first = numbers.reduce((a, b) => (b < a ? b : a))
+    const last = numbers.reduce((a, b) => (b > a ? b : a))
+    const isRun = last - first === BigInt(count - 1) * addressStride(block)
+    const ipOf = (number: bigint) => selection[numbers.indexOf(number)]!.ip
+    const total = plural(count, { one: '# address', other: '# addresses' })
+
+    return (
+        <span className={'min-w-0 [overflow-wrap:anywhere]'}>
+            <span className={'text-foreground font-medium'}>
+                {only
+                    ? fullAddress(block, only.ip)
+                    : isRun
+                      ? `${ipOf(first)} – ${shortAddress(block, ipOf(last))}`
+                      : total}
+            </span>
+            {only ? (
+                <>
+                    {' · '}
+                    {i18n._(STATE_LABELS[only.state])}
+                    {(only.serverName ?? only.note) && (
+                        <>
+                            {' · '}
+                            <bdi>{only.serverName ?? only.note}</bdi>
+                        </>
+                    )}
+                </>
+            ) : (
+                isRun && ` · ${total}`
+            )}
+        </span>
+    )
+}
+
 /**
  * How full the block is, and the addresses themselves as a map, above the
  * list. The block's identity sits under the page heading; this card is only
  * about its space.
+ *
+ * The footer is where addresses are taken. With nothing selected, Reserve and
+ * Assign start on the next free one; a selection swaps them for its own actions.
  */
 const AddressBlockCard = ({
     block,
@@ -75,14 +137,42 @@ const AddressBlockCard = ({
     view,
     onViewChange,
     map,
-    selectedIds,
-    onSelectedIdsChange,
+    isMapError,
+    onRetryMap,
+    onMove,
+    onFound,
+    selection,
+    onSelectionChange,
     stateFilter,
     onStateFilterChange,
-    bulkActions,
 }: Props) => {
     const capacity = block ? addressCapacity(block.capacity) : null
-    const canDrawMap = !!map && !map.sparse && !map.tooLarge
+    const [isAssigning, setIsAssigning] = useState(false)
+    // Set by Reserve address, so its note is ready to type in. Picking squares leaves focus on the map.
+    const [autoFocusNote, setAutoFocusNote] = useState(false)
+    const only = selection.length === 1 ? selection[0]! : null
+    const isPicking = view === 'map' && selection.length > 0
+
+    const select = (units: AddressMapUnit[]) => {
+        setAutoFocusNote(false)
+        onSelectionChange(units)
+    }
+
+    const reserveNext = (ip: string) => {
+        onViewChange('map')
+        onMove(ip)
+        setAutoFocusNote(true)
+        onSelectionChange([
+            {
+                ip,
+                state: 'available',
+                addressId: null,
+                serverName: null,
+                note: null,
+            },
+        ])
+    }
+
     const ungenerated = i18n.number(capacity?.ungenerated ?? 0)
     const total = i18n.number(capacity?.total ?? 0)
 
@@ -92,10 +182,9 @@ const AddressBlockCard = ({
                 <CardTitle>
                     <Trans>Address space</Trans>
                 </CardTitle>
-                {/* Only offered when there is a map to show: a sparse or
-                    oversized block has no grid, and a switch that leads to an
-                    explanation is worse than no switch. */}
-                {block && canDrawMap && (
+                {/* An on-demand block's list is only what it has handed out, so it goes under the
+                    map rather than in place of it. */}
+                {capacity && !capacity.isSparse && (
                     <CardAction>
                         <SegmentedControl<AddressBlockView>
                             size={'sm'}
@@ -118,7 +207,7 @@ const AddressBlockCard = ({
                     <>
                         <AddressSpaceSummary
                             capacity={block.capacity}
-                            columns={5}
+                            columns={capacity.isSparse ? 4 : 5}
                             tiles={[
                                 {
                                     label: t`Usable`,
@@ -148,26 +237,44 @@ const AddressBlockCard = ({
                                         block.capacity.systemCount
                                     ),
                                 },
-                                {
-                                    label: t`Free`,
-                                    kind: 'available',
-                                    value: i18n.number(capacity.free),
-                                },
+                                // On demand, this would only count addresses that were used before.
+                                ...(capacity.isSparse
+                                    ? []
+                                    : [
+                                          {
+                                              label: t`Free`,
+                                              kind: 'available' as const,
+                                              value: i18n.number(capacity.free),
+                                          },
+                                      ]),
                             ]}
                         />
-                        {view === 'map' && canDrawMap && (
+                        {view === 'map' && (
                             <div
                                 className={
                                     'p-4 shadow-[inset_0_1px_0_var(--hairline)]'
                                 }
                             >
-                                <AddressMap
-                                    map={map}
-                                    selectedIds={selectedIds}
-                                    onSelectedIdsChange={onSelectedIdsChange}
-                                    stateFilter={stateFilter}
-                                    onStateFilterChange={onStateFilterChange}
-                                />
+                                {map ? (
+                                    <AddressMap
+                                        block={block}
+                                        map={map}
+                                        onMove={onMove}
+                                        onFound={onFound}
+                                        selection={selection}
+                                        onSelectionChange={select}
+                                        stateFilter={stateFilter}
+                                        onStateFilterChange={
+                                            onStateFilterChange
+                                        }
+                                    />
+                                ) : isMapError ? (
+                                    <CollectionErrorState
+                                        onRetry={onRetryMap}
+                                    />
+                                ) : (
+                                    <Skeleton className={'h-44 w-full'} />
+                                )}
                             </div>
                         )}
                     </>
@@ -178,58 +285,109 @@ const AddressBlockCard = ({
                     </div>
                 )}
             </CardContent>
-            {/* A map selection borrows the footer rather than adding a second
-                bar beside the table's floating one. */}
             <CardFooter>
-                {/* Generation status, and the reason the button beside it is
-                    disabled when it is. */}
-                <span className={'tabular-nums'}>
-                    {!capacity
-                        ? ''
-                        : capacity.isSparse
-                          ? t`Addresses are created as they are assigned`
-                          : capacity.ungenerated > 0
-                            ? t`${ungenerated} of ${total} not generated`
-                            : plural(
-                                  { count: capacity.total ?? 0 },
-                                  {
-                                      one: '# address generated',
-                                      other: 'All # addresses generated',
-                                  }
-                              )}
-                </span>
-                {selectedIds.length > 0 && view === 'map' ? (
-                    <span
-                        className={'ml-auto flex flex-wrap items-center gap-2'}
-                    >
+                {/* Keyed, or React turns one set of buttons into the other and their colors fade across. */}
+                {block && isPicking ? (
+                    <Fragment key={'picking'}>
+                        <SelectionSummary block={block} selection={selection} />
                         <span
                             className={
-                                'text-foreground font-medium tabular-nums'
+                                'ml-auto flex flex-wrap items-center gap-2 max-sm:w-full'
                             }
                         >
-                            {plural(
-                                { count: selectedIds.length },
-                                {
-                                    one: '# selected',
-                                    other: '# selected',
-                                }
-                            )}
+                            {only &&
+                                (only.state === 'available' ||
+                                    only.state === 'ungenerated') && (
+                                    <Button
+                                        variant={'outline'}
+                                        onClick={() => setIsAssigning(true)}
+                                    >
+                                        <Trans>Assign</Trans>
+                                    </Button>
+                                )}
+                            <AddressBulkActions
+                                selection={selection.map(unit => ({
+                                    id: unit.addressId,
+                                    ip: unit.ip,
+                                    kind: unit.state,
+                                }))}
+                                addressBlockGroupId={block.addressBlockGroupId}
+                                addressBlockId={block.id}
+                                mutate={async () => {
+                                    await mutate()
+                                    select([])
+                                }}
+                                map={{
+                                    autoFocusNote,
+                                    canDelete: !block.capacity.isSparse,
+                                }}
+                            />
+                            <Button
+                                variant={'ghost'}
+                                onClick={() => select([])}
+                            >
+                                <Trans>Clear</Trans>
+                            </Button>
                         </span>
-                        {bulkActions}
-                        <Button
-                            variant={'ghost'}
-                            onClick={() => onSelectedIdsChange([])}
-                        >
-                            <Trans>Clear</Trans>
-                        </Button>
-                    </span>
+                    </Fragment>
                 ) : (
-                    <span className={'ml-auto flex items-center gap-2'}>
-                        <GenerateAddressesModal block={block} mutate={mutate} />
-                        <AssignAddressModal block={block} mutate={mutate} />
-                    </span>
+                    <Fragment key={'idle'}>
+                        {/* What a new block still has to do, or how to use the map. */}
+                        <span className={'tabular-nums'}>
+                            {!capacity
+                                ? ''
+                                : capacity.isSparse
+                                  ? t`Click a square, or drag across several, to choose your own.`
+                                  : capacity.ungenerated > 0
+                                    ? t`${ungenerated} of ${total} not generated`
+                                    : plural(
+                                          { count: capacity.total ?? 0 },
+                                          {
+                                              one: '# address generated',
+                                              other: 'All # addresses generated',
+                                          }
+                                      )}
+                        </span>
+                        <span
+                            className={
+                                'ml-auto flex flex-wrap items-center justify-end gap-2'
+                            }
+                        >
+                            <GenerateAddressesModal
+                                block={block}
+                                mutate={mutate}
+                            />
+                            <Button
+                                variant={'outline'}
+                                disabled={!map?.nextFree}
+                                onClick={() =>
+                                    map?.nextFree && reserveNext(map.nextFree)
+                                }
+                            >
+                                <Trans>Reserve address</Trans>
+                            </Button>
+                            <Button
+                                disabled={!map}
+                                onClick={() => setIsAssigning(true)}
+                            >
+                                <Trans>Assign address</Trans>
+                            </Button>
+                        </span>
+                    </Fragment>
                 )}
             </CardFooter>
+            <AssignAddressModal
+                block={block}
+                open={isAssigning}
+                onOpenChange={setIsAssigning}
+                address={
+                    (isPicking ? only?.ip : undefined) ?? map?.nextFree ?? null
+                }
+                mutate={async () => {
+                    await mutate()
+                    select([])
+                }}
+            />
         </Card>
     )
 }

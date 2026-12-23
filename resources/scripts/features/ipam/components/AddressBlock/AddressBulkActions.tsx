@@ -1,31 +1,28 @@
 import {
     AddressBulkAction,
     bulkAddresses,
+    reserveAddresses,
 } from '@/features/ipam/blocks/addresses/api.ts'
-import { addressBlockQueries } from '@/features/ipam/blocks/api.ts'
-import { AddressStateKind } from '@/features/ipam/components/AddressStateLabel.tsx'
+import { AddressMapState } from '@/types/address-map.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
-
-import { queryClient } from '@/lib/query-client.ts'
+import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { toast } from '@/components/ui/Toast'
 
-/**
- * The selection, reduced to what the actions need.
- *
- * Both callers select the same things by different routes — checkboxes in the table, cells on the
- * map — and neither has a reason to hand over whole address records just so this can re-derive a
- * state it was already told.
- */
+/** The selection, reduced to what the actions need, whether it came from the table or the map. */
 export interface AddressSelection {
-    id: number
-    kind: AddressStateKind
+    /** Null for an address with no row yet, which can only be reserved. */
+    id: number | null
+    ip: string
+    kind: AddressMapState
 }
 
 interface Props {
@@ -33,10 +30,14 @@ interface Props {
     addressBlockGroupId: number
     addressBlockId: number
     mutate: Mutator<PaginatedAddresses>
+    /** The map's version: a note beside Reserve, how many each button acts on, and no Delete on demand. */
+    map?: { autoFocusNote: boolean; canDelete: boolean }
 }
 
+type Action = AddressBulkAction | 'reserve'
+
 const OUTCOMES: Record<
-    AddressBulkAction,
+    Action,
     {
         done: (count: number) => string
         none: () => string
@@ -88,8 +89,12 @@ const OUTCOMES: Record<
     },
 }
 
+const isFree = ({ kind }: AddressSelection) =>
+    kind === 'available' || kind === 'ungenerated'
+
 // Bulk delete leaves assigned addresses alone.
-const isDeletable = (entry: AddressSelection) => entry.kind !== 'assigned'
+const isDeletable = ({ id, kind }: AddressSelection) =>
+    id !== null && kind !== 'assigned'
 
 /**
  * The buttons inside the table's selection bar and the map's footer. Which
@@ -101,26 +106,40 @@ const AddressBulkActions = ({
     addressBlockGroupId,
     addressBlockId,
     mutate,
+    map,
 }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
+    const [note, setNote] = useState('')
 
-    const { mutate: run, isPending } = useMutation({
-        mutationFn: ({ action }: { action: AddressBulkAction }) =>
-            bulkAddresses(
-                addressBlockGroupId,
-                addressBlockId,
-                action,
-                selection.map(entry => entry.id)
-            ),
+    const {
+        mutate: run,
+        isPending,
+        variables,
+    } = useMutation({
+        mutationFn: ({ action }: { action: Action }) =>
+            action === 'reserve'
+                ? reserveAddresses(
+                      addressBlockGroupId,
+                      addressBlockId,
+                      selection.filter(isFree).map(entry => entry.ip),
+                      note.trim() || null
+                  )
+                : bulkAddresses(
+                      addressBlockGroupId,
+                      addressBlockId,
+                      action,
+                      selection
+                          .filter(entry =>
+                              // The map's button says how many it releases, so it sends only those.
+                              map && action === 'release'
+                                  ? entry.kind === 'reserved'
+                                  : true
+                          )
+                          .map(entry => entry.id)
+                          .filter(id => id !== null)
+                  ),
         onSuccess: async result => {
             await mutate()
-            // The block's counts moved, and they are what the header meter draws.
-            await queryClient.invalidateQueries({
-                queryKey: addressBlockQueries.detail(
-                    addressBlockGroupId,
-                    addressBlockId
-                ).queryKey,
-            })
 
             const outcome = OUTCOMES[result.action]
 
@@ -139,9 +158,10 @@ const AddressBulkActions = ({
                 type: result.affected > 0 ? 'success' : 'info',
             })
         },
-        onError: (_, { action }) =>
+        onError: (error, { action }) =>
             toast.add({
                 title: OUTCOMES[action].failed(),
+                description: getApiErrorMessage(error, '') || undefined,
                 type: 'error',
             }),
     })
@@ -161,14 +181,16 @@ const AddressBulkActions = ({
         if (confirmed) run({ action: 'delete' })
     }
 
-    const canReserve = selection.some(entry => entry.kind === 'available')
-    const canRelease = selection.some(entry => entry.kind === 'reserved')
-    const canDelete = selection.some(isDeletable)
+    const free = selection.filter(isFree).length
+    const held = selection.filter(entry => entry.kind === 'reserved').length
+    const canDelete = (map?.canDelete ?? true) && selection.some(isDeletable)
+    const isRunning = (action: Action) =>
+        isPending && variables.action === action
 
     // Every address in the selection is assigned: say why there are no
     // buttons rather than leave "6 selected" beside an empty space.
-    if (!canReserve && !canRelease && !canDelete) {
-        return selection.length > 0 ? (
+    if (!free && !held && !canDelete) {
+        return selection.length > 0 && !map ? (
             <span className={'text-hint text-muted-foreground'}>
                 <Trans>All assigned to servers</Trans>
             </span>
@@ -177,31 +199,67 @@ const AddressBulkActions = ({
 
     return (
         <>
-            {canReserve && (
-                <Button
-                    size={'sm'}
-                    variant={'outline'}
-                    loading={isPending}
-                    onClick={() => run({ action: 'reserve' })}
+            {free > 0 && (
+                // `display: contents`, so the field and its button wrap with the others.
+                <form
+                    className={'contents'}
+                    onSubmit={event => {
+                        event.preventDefault()
+                        if (!isPending) run({ action: 'reserve' })
+                    }}
                 >
-                    <Trans>Reserve</Trans>
-                </Button>
+                    {map && (
+                        <Input
+                            value={note}
+                            onChange={event => setNote(event.target.value)}
+                            autoFocus={map.autoFocusNote}
+                            maxLength={191}
+                            autoComplete={'off'}
+                            placeholder={t`Note (optional)`}
+                            aria-label={t`Note`}
+                            className={
+                                'h-7 w-auto min-w-32 flex-1 px-2.5 sm:w-40 sm:flex-none'
+                            }
+                        />
+                    )}
+                    <Button
+                        type={'submit'}
+                        size={'sm'}
+                        variant={map ? 'default' : 'outline'}
+                        disabled={isPending}
+                        loading={isRunning('reserve')}
+                    >
+                        {map && free > 1
+                            ? plural(free, {
+                                  one: 'Reserve #',
+                                  other: 'Reserve #',
+                              })
+                            : t`Reserve`}
+                    </Button>
+                </form>
             )}
-            {canRelease && (
+            {held > 0 && (
                 <Button
                     size={'sm'}
                     variant={'outline'}
-                    loading={isPending}
+                    disabled={isPending}
+                    loading={isRunning('release')}
                     onClick={() => run({ action: 'release' })}
                 >
-                    <Trans>Release</Trans>
+                    {map && held > 1
+                        ? plural(held, {
+                              one: 'Release #',
+                              other: 'Release #',
+                          })
+                        : t`Release`}
                 </Button>
             )}
             {canDelete && (
                 <Button
                     size={'sm'}
                     variant={'destructiveOutline'}
-                    loading={isPending}
+                    disabled={isPending}
+                    loading={isRunning('delete')}
                     onClick={remove}
                 >
                     <Trans>Delete</Trans>
