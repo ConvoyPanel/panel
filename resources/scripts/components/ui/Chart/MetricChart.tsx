@@ -6,14 +6,15 @@ import {
     type ReactNode,
     memo,
     useContext,
+    useEffect,
     useMemo,
-    useState,
+    useRef,
 } from 'react'
 
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 import type { ChartAxis } from './axis.ts'
-import { ChartHoverContext } from './hover.ts'
+import { ChartHoverContext, useChartHover } from './hover.ts'
 
 export interface MetricChartSeries {
     /** Names the series in the legend and the readout. */
@@ -99,6 +100,9 @@ const downsample = (timestamps: Date[], series: number[][]): Prepared => {
     return { timestamps: times, series: values }
 }
 
+/* How long a finger rests before the plot reads it as a hold. */
+const HOLD_MS = 120
+
 const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1)
 
 /**
@@ -168,7 +172,7 @@ const timeLabelIndexes = (count: number) =>
  *
  * The cell has no surface of its own: put cells in a `ChartGrid` inside a
  * `CardContent variant='flush'`. Hovering the plot shows the values at that
- * moment, in every chart of the grid at once. A new set of samples with the same shape eases into place over
+ * moment, in every chart of the grid at once; so does a finger on it. A new set of samples with the same shape eases into place over
  * 500ms (Motion board, "Meters retarget"); under reduced motion it snaps.
  */
 const MetricChart = ({
@@ -192,9 +196,12 @@ const MetricChart = ({
     const height = plotHeights[size]
     // Inside a `ChartGrid` the hovered moment is shared with the other charts.
     const shared = useContext(ChartHoverContext)
-    const [ownHover, setOwnHover] = useState<number | null>(null)
-    const hoverTime = shared ? shared.time : ownHover
-    const setHoverTime = shared ? shared.setTime : setOwnHover
+    const own = useChartHover()
+    const {
+        time: hoverTime,
+        touch: isTouch,
+        setTime: setHoverTime,
+    } = shared ?? own
 
     const prepared = useMemo(
         () =>
@@ -216,12 +223,80 @@ const MetricChart = ({
         [drawable, prepared, axis.max]
     )
 
-    const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-        const box = event.currentTarget.getBoundingClientRect()
-        const fraction = clamp01((event.clientX - box.left) / box.width)
+    const read = (plot: HTMLElement, clientX: number, touch: boolean) => {
+        const box = plot.getBoundingClientRect()
+        const fraction = clamp01((clientX - box.left) / box.width)
         const index = Math.round(fraction * (count - 1))
-        setHoverTime(prepared.timestamps[index].getTime())
+        setHoverTime(prepared.timestamps[index].getTime(), touch)
     }
+
+    /*
+     * A finger reads the plot by a tap, a hold or a drag along it, and the
+     * readout stays when it lifts. A finger that moves up or down is scrolling
+     * the page (`touch-pan-y`): the browser cancels the pointer, and nothing
+     * may have flashed up by then, so the first touch waits a moment.
+     */
+    const finger = useRef<{ x: number; y: number; timer: number } | null>(null)
+
+    const release = () => {
+        window.clearTimeout(finger.current?.timer)
+        finger.current = null
+    }
+
+    const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== 'touch') return
+
+        const { currentTarget: plot, clientX: x, clientY: y } = event
+        release()
+        finger.current = {
+            x,
+            y,
+            timer: window.setTimeout(() => read(plot, x, true), HOLD_MS),
+        }
+    }
+
+    const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+        const { currentTarget: plot, clientX, clientY } = event
+
+        if (event.pointerType !== 'touch') return read(plot, clientX, false)
+
+        const start = finger.current
+        if (!start) return
+
+        const across = Math.abs(clientX - start.x)
+        if (across > 4 && across > Math.abs(clientY - start.y)) {
+            window.clearTimeout(start.timer)
+            read(plot, clientX, true)
+        }
+    }
+
+    const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== 'touch' || !finger.current) return
+
+        release()
+        read(event.currentTarget, event.clientX, true)
+    }
+
+    const onPointerCancel = () => {
+        release()
+        setHoverTime(null)
+    }
+
+    useEffect(() => release, [])
+
+    // Until a tap somewhere else.
+    const isHeld = isTouch && hoverTime !== null
+    useEffect(() => {
+        if (!isHeld) return
+
+        const dismiss = ({ target }: globalThis.PointerEvent) => {
+            if (!(target as Element).closest?.('[data-chart-plot]'))
+                setHoverTime(null)
+        }
+        document.addEventListener('pointerdown', dismiss)
+
+        return () => document.removeEventListener('pointerdown', dismiss)
+    }, [isHeld, setHoverTime])
 
     const hoverIndex =
         drawable && hoverTime !== null
@@ -311,12 +386,21 @@ const MetricChart = ({
                     }
                 >
                     <div
+                        data-chart-plot={''}
                         className={
-                            'relative shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--edge)_60%,transparent)]'
+                            'relative touch-pan-y shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--edge)_60%,transparent)] select-none [-webkit-touch-callout:none]'
                         }
                         style={{ height }}
-                        onPointerMove={drawable ? onPointerMove : undefined}
-                        onPointerLeave={() => setHoverTime(null)}
+                        {...(drawable && {
+                            onPointerDown,
+                            onPointerMove,
+                            onPointerUp,
+                            onPointerCancel,
+                        })}
+                        onPointerLeave={event => {
+                            if (event.pointerType !== 'touch')
+                                setHoverTime(null)
+                        }}
                     >
                         {[0, 25, 50, 75].map(top => (
                             <span
@@ -385,6 +469,7 @@ const MetricChart = ({
                         {hoverIndex !== null && (
                             <Readout
                                 left={hoverLeft}
+                                above={isTouch}
                                 color={color}
                                 axisMax={axis.max}
                                 stamp={formatStamp(
@@ -470,6 +555,8 @@ const SeriesSwatch = ({
 interface ReadoutProps {
     /** Percent from the plot's left edge. */
     left: number
+    /** Over the plot instead of in it, where a finger would cover it. */
+    above: boolean
     color: string
     axisMax: number
     stamp: string
@@ -484,6 +571,7 @@ interface ReadoutProps {
  */
 const Readout = ({
     left,
+    above,
     color,
     axisMax,
     stamp,
@@ -513,8 +601,10 @@ const Readout = ({
                 )
         )}
         <div
+            data-slot={'chart-readout'}
             className={cn(
-                'glass shadow-glass rounded-control absolute top-0 z-10 flex flex-col gap-0.5 px-2.5 py-1.5 text-xs whitespace-nowrap tabular-nums',
+                'glass shadow-glass rounded-control absolute z-10 flex flex-col gap-0.5 px-2.5 py-1.5 text-xs whitespace-nowrap tabular-nums',
+                above ? 'bottom-full mb-0.5' : 'top-0',
                 left > 55 ? '-translate-x-[calc(100%+8px)]' : 'translate-x-2'
             )}
             style={{ left: `${left}%` }}
