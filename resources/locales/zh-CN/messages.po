@@ -6690,6 +6690,10 @@ msgid "Deleting this role can't be undone."
 msgstr "删除此角色后无法撤销。"
 
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+msgid "Deleting this server also deletes its VM on the node it was being moved to, with everything on its disks. This can’t be undone."
+msgstr "删除此服务器时，也会删除迁移目标节点上属于它的虚拟机及其磁盘上的所有内容。此操作无法撤销。"
+
+#: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
 msgid "Deleting this server destroys it and everything on its disks. This can’t be undone."
 msgstr "删除后，此服务器及其磁盘上的所有内容都会被销毁。此操作无法撤销。"
 

@@ -6690,6 +6690,10 @@ msgid "Deleting this role can't be undone."
 msgstr "La eliminación de este rol no se puede deshacer."
 
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+msgid "Deleting this server also deletes its VM on the node it was being moved to, with everything on its disks. This can’t be undone."
+msgstr "Al eliminar este servidor también se elimina su VM en el nodo al que se estaba migrando, junto con todo lo que hay en sus discos. Esta acción no se puede deshacer."
+
+#: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
 msgid "Deleting this server destroys it and everything on its disks. This can’t be undone."
 msgstr "Al eliminar este servidor se destruye junto con todo lo que hay en sus discos. Esta acción no se puede deshacer."
 
