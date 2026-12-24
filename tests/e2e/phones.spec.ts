@@ -93,6 +93,44 @@ test('a tap shows a tooltip', async ({ page }) => {
     await expect(page.getByRole('tooltip')).toContainText(/\d{4}/)
 })
 
+test('a form in a sheet has room on a phone on its side', async ({ page }) => {
+    await page.setViewportSize({ width: 734, height: 343 })
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+
+    const sheet = page.getByRole('dialog', { name: 'Add user' })
+    const cancel = sheet.getByRole('button', { name: 'Cancel' })
+    const submit = sheet.getByRole('button', { name: 'Add user' })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    const [left, right] = [
+        (await cancel.boundingBox())!,
+        (await submit.boundingBox())!,
+    ]
+    expect(left.y).toBe(right.y)
+    expect(left.x + left.width).toBeLessThan(right.x)
+
+    const body = sheet.locator('[data-slot=responsive-dialog-body]')
+    expect((await body.boundingBox())!.height).toBeGreaterThan(160)
+})
+
+test.describe('in German', () => {
+    test.use({ locale: 'de-DE', viewport: { width: 320, height: 640 } })
+
+    test('a form’s title isn’t cut by its buttons', async ({ page }) => {
+        await page.goto('/admin/server-presets/create')
+        const title = page.locator('main h1')
+        await expect(title).toBeVisible()
+        await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+
+        expect(
+            await title.evaluate(
+                element => element.scrollWidth <= element.clientWidth
+            )
+        ).toBe(true)
+        expect((await title.boundingBox())!.width).toBeGreaterThan(80)
+    })
+})
+
 test('nothing runs off a small phone’s screen', async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 320, height: 640 })
