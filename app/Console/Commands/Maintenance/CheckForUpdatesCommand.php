@@ -5,10 +5,11 @@ namespace App\Console\Commands\Maintenance;
 use App\Enums\UpdateStatus;
 use App\Exceptions\Http\Admin\UpdateCheckFailedException;
 use App\Services\Admin\UpdateCheckService;
+use App\Services\Anchor\AnchorReleaseService;
 use Illuminate\Console\Command;
 
 /**
- * Refreshes what the admin area knows about the newest published release.
+ * Refreshes what the admin area knows about the newest releases of the panel and Anchor.
  *
  * Scheduled hourly. Nothing else fetches this — the endpoint the panel reads
  * only serves what this command last wrote.
@@ -18,14 +19,35 @@ class CheckForUpdatesCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Check GitHub for a newer published release of the panel.';
+    protected $description = 'Check GitHub for newer published releases of the panel and Anchor.';
 
     /**
      * @var string
      */
     protected $signature = 'updates:check';
 
-    public function handle(UpdateCheckService $updates): int
+    public function handle(UpdateCheckService $updates, AnchorReleaseService $anchorReleases): int
+    {
+        // Both, even when one fails: they are separate repositories.
+        $results = [$this->checkPanel($updates), $this->checkAnchor($anchorReleases)];
+
+        return in_array(self::FAILURE, $results, true) ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function checkAnchor(AnchorReleaseService $releases): int
+    {
+        try {
+            $releases->check();
+        } catch (UpdateCheckFailedException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function checkPanel(UpdateCheckService $updates): int
     {
         try {
             $status = $updates->check();

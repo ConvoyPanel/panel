@@ -67,6 +67,12 @@ export interface DataTableProps<TData> extends Omit<
     showPerPageOptions?: boolean
 
     rightActions?: ReactNode
+    /**
+     * Takes the place of `rightActions` on a phone, beside the search instead
+     * of on a row of its own: the same action as an icon button. Needs
+     * `searchable`.
+     */
+    mobileAction?: ReactNode
 
     /**
      * An inline notice about the list (an `Alert`), drawn inside the tray
@@ -175,5 +181,6 @@ export interface Option {
     label: string
     value: string
     icon?: React.ComponentType<{ className?: string }>
+    /** Records with this value. Without it a faceted filter counts the loaded page. */
     count?: number
 }

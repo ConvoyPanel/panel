@@ -11,6 +11,26 @@ msgstr ""
 msgid "\"{comment}\" will stop being enforced immediately."
 msgstr ""
 
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {# node runs an older version.} other {# nodes run an older version.}}"
+msgstr ""
+
+#. placeholder {0}: pveUpdate.packagesCount
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "{0, plural, one {# package to update} other {# packages to update}}"
+msgstr ""
+
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {Proxmox VE update on # node} other {Proxmox VE updates on # nodes}}"
+msgstr ""
+
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {Security update for Anchor on # node} other {Security update for Anchor on # nodes}}"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{action, select, ACCEPT {Accepts {match} from {peer}.} DROP {Drops {match} from {peer}.} other {Rejects {match} from {peer}.}}"
 msgstr ""
@@ -819,6 +839,11 @@ msgstr ""
 msgid "{actor} uploaded an ISO"
 msgstr ""
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{agentVersion} can’t verify the panel’s replies."
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
 msgid "{allocated} allocated"
 msgstr ""
@@ -1322,6 +1347,10 @@ msgstr ""
 msgid "{memory} GiB RAM"
 msgstr ""
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
+msgid "{memory}% memory"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/form.ts
 msgid "{memorySize} RAM"
 msgstr ""
@@ -1606,6 +1635,10 @@ msgstr ""
 
 #: resources/scripts/features/anchors/components/EnrollmentKeysCard.tsx
 msgid "{uses} of {maxUses}"
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{version} is available."
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
@@ -2523,6 +2556,10 @@ msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Anchor {version} carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials."
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Anchor {version} is available"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
@@ -4323,6 +4360,10 @@ msgstr ""
 msgid "Couldn't dismiss the failure"
 msgstr ""
 
+#: resources/scripts/features/updates/api.ts
+msgid "Couldn't dismiss the notice"
+msgstr ""
+
 #: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
 msgid "Couldn't eject the ISO"
 msgstr ""
@@ -5658,8 +5699,13 @@ msgstr ""
 msgid "Disks"
 msgstr ""
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Dismiss"
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Dismiss: {title}"
 msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
@@ -7214,7 +7260,12 @@ msgid "Keeps its addresses"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Kernel"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Kernel {kernelVersion}"
 msgstr ""
 
 #: resources/scripts/features/provisioners/components/ProvisionerFormDialog.tsx
@@ -9187,6 +9238,10 @@ msgstr ""
 msgid "Open node"
 msgstr ""
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Open Proxmox"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Open settings"
 msgstr ""
@@ -9963,6 +10018,10 @@ msgstr ""
 msgid "Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01)."
 msgstr ""
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Proxmox VE update on {name}"
+msgstr ""
+
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Proxmox will not let the token Anchor holds manage this node. Run the enrollment command from this page on the node again. It creates a new token with the permissions Convoy needs."
 msgstr ""
@@ -10191,8 +10250,14 @@ msgstr ""
 msgid "Release from its server"
 msgstr ""
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Release notes"
+msgstr ""
+
+#. placeholder {0}: format(new Date(agentUpdate.releasedAt), 'PP')
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Released {0}"
 msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
@@ -11055,6 +11120,14 @@ msgstr ""
 #: resources/scripts/routes/_app/servers.$serverUuid/security.lazy.tsx
 #: resources/scripts/routes/_app/servers.$serverUuid/security.tsx
 msgid "Security"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Security update available"
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Security update for Anchor on {name}"
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
@@ -12548,6 +12621,10 @@ msgstr ""
 msgid "Their API tokens, SSH keys and sessions go with them. This can't be undone."
 msgstr ""
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Their version can’t verify the panel’s replies."
+msgstr ""
+
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 #: resources/scripts/components/ui/ThemeToggle.tsx
 msgid "Theme"
@@ -13165,15 +13242,26 @@ msgid "Up to date"
 msgstr ""
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 msgid "Update"
 msgstr ""
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Update {name}"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 #: resources/scripts/features/updates/status.ts
 msgid "Update available"
 msgstr ""
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "update command"
+msgstr ""
+
 #: resources/scripts/features/tokens/types.ts
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.tsx
@@ -13404,6 +13492,7 @@ msgstr ""
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Version"
 msgstr ""
 

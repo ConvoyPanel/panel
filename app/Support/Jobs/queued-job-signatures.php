@@ -52,6 +52,9 @@ return [
     'App\\Jobs\\Node\\RefreshClusterFirewallJob' => [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\RefreshNodeVersionJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\SyncPortForwardsJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

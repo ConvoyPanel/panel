@@ -2,6 +2,7 @@
 
 use App\Enums\UpdateStatus;
 use App\Services\Admin\UpdateCheckService;
+use App\Services\Anchor\AnchorReleaseService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -84,7 +85,8 @@ it('keeps the last known release when a check fails', function () {
 
     // A sequence, not two `Http::fake()` calls: stubs accumulate and the first
     // match wins, so a second fake for the same URL would never be reached.
-    Http::fakeSequence('api.github.com/*')
+    Http::fake(['api.github.com/repos/ConvoyPanel/anchor/*' => Http::response([githubRelease('v0.1.0')])]);
+    Http::fakeSequence('api.github.com/repos/ConvoyPanel/panel/*')
         ->push([githubRelease('v4.7.0')])
         ->pushStatus(503);
 
@@ -171,4 +173,32 @@ it('fails the check when nothing can be compared', function () {
     fakeReleases(githubRelease('v6.0.0-alpha.7', ['prerelease' => true]));
 
     $this->artisan('updates:check')->assertFailed();
+});
+
+it('checks Anchor even when the panel check fails', function () {
+    config()->set('app.version', '6.0.0-alpha.7');
+    Http::fake([
+        'api.github.com/repos/ConvoyPanel/panel/*' => Http::response(status: 503),
+        'api.github.com/repos/ConvoyPanel/anchor/*' => Http::response([
+            githubRelease('v0.1.0-alpha.10', ['prerelease' => true]),
+            githubRelease('v0.1.0-alpha.9', ['prerelease' => true]),
+        ]),
+    ]);
+
+    $this->artisan('updates:check')->assertFailed();
+
+    expect(app(AnchorReleaseService::class)->updateFor('0.1.0-alpha.9')?->version)->toBe('0.1.0-alpha.10');
+});
+
+it('fails when the Anchor releases cannot be read, and keeps the ones it had', function () {
+    config()->set('app.version', '4.6.1');
+    Http::fake(['api.github.com/repos/ConvoyPanel/panel/*' => Http::response([githubRelease('v4.7.0')])]);
+    Http::fakeSequence('api.github.com/repos/ConvoyPanel/anchor/*')
+        ->push([githubRelease('v1.2.0')])
+        ->pushStatus(503);
+
+    $this->artisan('updates:check')->assertSuccessful();
+    $this->artisan('updates:check')->assertFailed();
+
+    expect(app(AnchorReleaseService::class)->updateFor('1.1.0')?->version)->toBe('1.2.0');
 });

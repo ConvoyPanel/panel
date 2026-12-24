@@ -2,6 +2,8 @@
 
 namespace App\Data\Node;
 
+use App\Data\Node\Updates\AgentUpdateData;
+use App\Data\Node\Updates\PveUpdateData;
 use App\Data\Server\OveragePenaltyData;
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Anchor\PanelKeyStatus;
@@ -10,6 +12,7 @@ use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Models\Node;
+use App\Services\Anchor\AnchorReleaseService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Servers\OveragePenaltyResolver;
 use Spatie\LaravelData\Attributes\MapInputName;
@@ -92,6 +95,8 @@ class NodeData extends Data
          */
         public ?AnchorCompatibility $agentCompatibility,
         public ?string $agentVersion,
+        /** The newer Anchor release this node can move to. Null when it runs the newest. */
+        public ?AgentUpdateData $agentUpdate,
         public ?string $agentPublicUrl,
         public ?string $agentLastSeenAt,
         public ?string $agentEnrolledAt,
@@ -103,6 +108,10 @@ class NodeData extends Data
         public ?PanelTlsMode $agentPanelTlsMode,
         /** What pins the panel's key on the node, when it has none or one the panel no longer holds. */
         public ?string $agentPanelKeyCommand,
+        /** Proxmox VE on this host, such as `9.2.2`. Null until Convoy has checked. */
+        public ?string $pveVersion,
+        /** What this host's repositories offer of Proxmox VE, its kernel and QEMU. Null when nothing newer. */
+        public ?PveUpdateData $pveUpdate,
         public int $serversCount,
         /**
          * Reachability as of {@see $statusCheckedAt}, written by `nodes:poll`
@@ -162,6 +171,7 @@ class NodeData extends Data
             relayId: $node->relay_id,
             agentCompatibility: $node->hasAnchor() ? $node->anchorCompatibility() : null,
             agentVersion: $node->agent_version,
+            agentUpdate: app(AnchorReleaseService::class)->updateFor($node->agent_version),
             agentPublicUrl: $node->agent_public_url,
             agentLastSeenAt: $node->agent_last_seen_at?->toIso8601String(),
             agentEnrolledAt: $node->agent_enrolled_at?->toIso8601String(),
@@ -169,6 +179,8 @@ class NodeData extends Data
             agentPanelKeyStatus: $node->anchorPanelKeyStatus(),
             agentPanelTlsMode: $node->agent_panel_tls_mode,
             agentPanelKeyCommand: $node->anchorPanelKeyCommand(),
+            pveVersion: $node->pve_version,
+            pveUpdate: PveUpdateData::fromNode($node),
             serversCount: (int) ($node->servers_count ?? 0),
             status: $node->currentStatus(),
             // Only meaningful alongside a live `unreachable`; a stale row keeps

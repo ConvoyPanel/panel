@@ -1,18 +1,29 @@
-import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import {
+    useNodeTags,
+    useNodeUpdateCounts,
+    useNodes,
+} from '@/features/nodes/api.ts'
 import { describeClusterFlag } from '@/features/nodes/cluster-flag-copy.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
+import {
+    NodeUpdateButton,
+    NodeUpdatesDialog,
+    NodeVersions,
+} from '@/features/nodes/components/NodeVersions.tsx'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Node } from '@/types/node.ts'
+import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
+import { useState } from 'react'
 
 import { Tag } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
@@ -51,6 +62,9 @@ const formatMemory = (value: number) => {
     return `${size} ${unit}`
 }
 
+const memoryPercent = (node: Node) =>
+    node.memory > 0 ? (node.memoryAllocated / node.memory) * 100 : 0
+
 /**
  * Memory committed to servers against the host's memory. The list carries no
  * live usage, so this is allocation, the figure placement decides on. It can
@@ -59,8 +73,7 @@ const formatMemory = (value: number) => {
  */
 const MemoryAllocation = ({ node }: { node: Node }) => {
     const { t } = useLingui()
-    const percent =
-        node.memory > 0 ? (node.memoryAllocated / node.memory) * 100 : 0
+    const percent = memoryPercent(node)
     const name = isolate(node.displayName)
     const rounded = Math.round(percent)
     const allocated = formatMemory(node.memoryAllocated)
@@ -87,11 +100,13 @@ const MemoryAllocation = ({ node }: { node: Node }) => {
     )
 }
 
-const NodeName = ({ node }: { node: Node }) => (
-    <span className='flex min-w-0 items-center gap-2.5'>
-        <NodeMark size='md' />
+const NodeName = ({ node, className }: { node: Node; className?: string }) => (
+    <>
         <Link
-            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+            className={cn(
+                'text-foreground truncate font-medium underline-offset-4 hover:underline',
+                className
+            )}
             to='/admin/nodes/$nodeId'
             params={{ nodeId: String(node.id) }}
         >
@@ -117,15 +132,20 @@ const NodeName = ({ node }: { node: Node }) => (
                 </Tooltip>
             </TooltipProvider>
         )}
-    </span>
+    </>
 )
 
 const NodesIndex = () => {
     const { t } = useLingui()
     const { copy } = useClipboard()
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps } = useDataTable({
+        urlFilters: ['updates'],
+    })
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
     const { data: tags } = useNodeTags()
+    const { data: updateCounts } = useNodeUpdateCounts()
+    const [updating, setUpdating] = useState<Node | null>(null)
+    const [isUpdateOpen, setIsUpdateOpen] = useState(false)
     // Shared with the node's overview, so the two refuse the same way.
     const { confirmAndDelete, dialog: deleteDialog } = useNodeDeletion()
 
@@ -134,6 +154,25 @@ const NodesIndex = () => {
         label: t`Tags`,
         options: (tags ?? []).map(tag => ({ label: tag, value: tag })),
     }
+    const updateFilter: DataTableFilterField<Node> = {
+        id: 'updates',
+        label: t`Updates`,
+        options: [
+            { label: 'Anchor', value: 'anchor', count: updateCounts?.anchor },
+            {
+                label: 'Proxmox VE',
+                value: 'proxmox',
+                count: updateCounts?.proxmox,
+            },
+            { label: t`Kernel`, value: 'kernel', count: updateCounts?.kernel },
+            { label: 'QEMU', value: 'qemu', count: updateCounts?.qemu },
+        ],
+    }
+    const hasUpdates =
+        !!updateCounts && Object.values(updateCounts).some(count => count > 0)
+    const isFilteredByUpdates = tableProps.columnFilters.some(
+        filter => filter.id === updateFilter.id
+    )
 
     const renderActions = (node: Node) => (
         <>
@@ -169,7 +208,12 @@ const NodesIndex = () => {
             meta: {
                 skeletonWidth: '5rem',
             },
-            cell: ({ row }) => <NodeName node={row.original} />,
+            cell: ({ row }) => (
+                <span className='flex min-w-0 items-center gap-2.5'>
+                    <NodeMark size='md' />
+                    <NodeName node={row.original} />
+                </span>
+            ),
         },
         {
             enableSorting: true,
@@ -213,6 +257,15 @@ const NodesIndex = () => {
                     <NodeStatusIndicator node={row.original} />
                 </span>
             ),
+        },
+        {
+            // Named for its filter, which has to match a column.
+            id: 'updates',
+            header: () => <Trans>Version</Trans>,
+            meta: {
+                skeletonWidth: '7rem',
+            },
+            cell: ({ row }) => <NodeVersions node={row.original} />,
         },
         {
             enableSorting: true,
@@ -263,35 +316,76 @@ const NodesIndex = () => {
                 toolbar
                 data={data}
                 columns={columns}
-                filterFields={tags?.length ? [tagFilter] : []}
+                filterFields={[
+                    ...(tags?.length ? [tagFilter] : []),
+                    ...(hasUpdates || isFilteredByUpdates
+                        ? [updateFilter]
+                        : []),
+                ]}
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
                 mobileRow={row => {
                     const node = row.original
+                    const memory = Math.round(memoryPercent(node))
 
                     return (
                         <div
                             role='listitem'
-                            className='flex items-center gap-3 py-3 pr-2 pl-4'
+                            className='text-hint text-muted-foreground flex flex-col px-4 py-3 tabular-nums'
                         >
-                            <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-                                <NodeName node={node} />
-                                <span className='text-hint text-muted-foreground truncate'>
-                                    {node.fqdn}
+                            <div className='flex h-7 items-center gap-1'>
+                                <span className='flex min-w-0 flex-1 items-center gap-1.5'>
+                                    <NodeName
+                                        node={node}
+                                        className='text-[15px]'
+                                    />
                                 </span>
-                                <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1.5'>
-                                    <NodeStatusIndicator node={node} />
-                                    <MemoryAllocation node={node} />
-                                </span>
-                                <NodeTags tags={node.tags} />
+                                <NodeUpdateButton
+                                    node={node}
+                                    onClick={() => {
+                                        setUpdating(node)
+                                        setIsUpdateOpen(true)
+                                    }}
+                                />
+                                <Actions>{renderActions(node)}</Actions>
                             </div>
-                            <Actions>{renderActions(node)}</Actions>
+                            <div className='flex items-center gap-1'>
+                                <NodeStatusIndicator node={node} />
+                                <span aria-hidden>·</span>
+                                <span>
+                                    <Trans>{memory}% memory</Trans>
+                                </span>
+                            </div>
+                            <div className='truncate'>
+                                {[
+                                    node.pveVersion &&
+                                        `Proxmox VE ${node.pveVersion}`,
+                                    node.agentVersion &&
+                                        `Anchor ${node.agentVersion}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </div>
                         </div>
                     )
                 }}
                 rightActions={addNode}
+                mobileAction={
+                    <Link
+                        className={buttonVariants({ size: 'icon' })}
+                        to='/admin/nodes/create'
+                        aria-label={t`Add node`}
+                    >
+                        <IconPlus className={'size-4'} />
+                    </Link>
+                }
                 {...tableProps}
+            />
+            <NodeUpdatesDialog
+                node={updating}
+                open={isUpdateOpen}
+                onClose={() => setIsUpdateOpen(false)}
             />
             {deleteDialog}
         </>

@@ -8,8 +8,6 @@ use App\Enums\UpdateStatus;
 use App\Exceptions\Http\Admin\UpdateCheckFailedException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
-use Throwable;
 
 /**
  * Tells the panel whether a newer release of itself exists.
@@ -19,11 +17,7 @@ use Throwable;
  * node status and Anchor liveness — an admin screen must never block on a third
  * party being reachable, and GitHub being slow should not slow the panel down.
  *
- * Only published releases count: the release workflow opens a draft, so a tag
- * alone never announces an update. Prereleases count only for a panel that runs
- * one, which is otherwise told the last stable release is the newest there is.
- * The highest version wins rather than GitHub's `/releases/latest`, which can be
- * a fix to an older major version published since.
+ * {@see ReleaseFeed} says which release a panel would take.
  */
 class UpdateCheckService
 {
@@ -41,14 +35,14 @@ class UpdateCheckService
      */
     private const CACHE_DAYS = 7;
 
-    private const TIMEOUT_SECONDS = 10;
-
     /**
      * What a source checkout reports, since the release workflow is what
      * rewrites `config/app.php` with the tag. There is no sensible comparison
      * between a git tree and a release, so these panels report UNKNOWN.
      */
     private const DEVELOPMENT_VERSION = 'canary';
+
+    public function __construct(private readonly ReleaseFeed $feed) {}
 
     /**
      * The cached view of the latest release. Never performs a request, so it is
@@ -84,68 +78,16 @@ class UpdateCheckService
      */
     private function fetchLatestRelease(): array
     {
-        $repository = config('convoy.updates.repository');
-        $url = "https://api.github.com/repos/{$repository}/releases";
-
-        try {
-            $response = Http::timeout(self::TIMEOUT_SECONDS)
-                ->withHeaders([
-                    'Accept' => 'application/vnd.github+json',
-                    'X-GitHub-Api-Version' => '2022-11-28',
-                    // GitHub rejects requests without one, and an identifiable
-                    // agent is the courteous way to consume a public API.
-                    'User-Agent' => 'Convoy/'.config('app.version'),
-                ])
-                ->get($url, ['per_page' => 100]);
-        } catch (Throwable $exception) {
-            throw new UpdateCheckFailedException(
-                __('Could not reach :url: :message', ['url' => $url, 'message' => $exception->getMessage()]),
-                $exception,
-            );
-        }
-
-        if (! $response->successful()) {
-            throw new UpdateCheckFailedException(__(':url responded with HTTP :status.', ['url' => $url, 'status' => $response->status()]));
-        }
-
-        $release = $this->newest((array) $response->json());
-
-        if ($release === null) {
-            throw new UpdateCheckFailedException(__(':url lists no release to compare with.', ['url' => $url]));
-        }
+        $repository = (string) config('convoy.updates.repository');
+        $release = ReleaseFeed::newestFor((string) config('app.version'), $this->feed->fetch($repository))
+            ?? ReleaseFeed::failEmpty($repository);
 
         return [
-            'version' => $this->normalize($release['tag_name']),
-            'url' => $release['html_url'] ?? null,
-            'releasedAt' => $release['published_at'] ?? null,
+            'version' => $release['version'],
+            'url' => $release['url'],
+            'releasedAt' => $release['releasedAt'],
             'checkedAt' => now()->toIso8601String(),
         ];
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $releases  as GitHub lists them
-     * @return array{tag_name: string, html_url?: string|null, published_at?: string|null}|null
-     */
-    private function newest(array $releases): ?array
-    {
-        $takesPrereleases = $this->isPrerelease((string) config('app.version'));
-
-        return collect($releases)
-            ->filter(fn (mixed $release) => is_array($release)
-                && preg_match('/^v?\d+\./i', (string) ($release['tag_name'] ?? '')) === 1
-                && ! ($release['draft'] ?? false))
-            ->reject(fn (array $release) => ! $takesPrereleases
-                && (($release['prerelease'] ?? false) || $this->isPrerelease($release['tag_name'])))
-            ->sort(fn (array $a, array $b) => version_compare(
-                $this->normalize($b['tag_name']),
-                $this->normalize($a['tag_name']),
-            ))
-            ->first();
-    }
-
-    private function isPrerelease(string $version): bool
-    {
-        return preg_match('/^\d+(\.\d+)*-/', $this->normalize($version)) === 1;
     }
 
     /**
@@ -160,13 +102,13 @@ class UpdateCheckService
         $comparable = $latest !== null && $current !== self::DEVELOPMENT_VERSION;
 
         // Running something newer than any release found: that release isn't the latest.
-        if ($comparable && version_compare($latest, $this->normalize($current), '<')) {
+        if ($comparable && version_compare($latest, ReleaseFeed::normalize($current), '<')) {
             $release = $latest = null;
         }
 
         $updateAvailable = $comparable
             && $latest !== null
-            && version_compare($latest, $this->normalize($current), '>');
+            && version_compare($latest, ReleaseFeed::normalize($current), '>');
 
         return new UpdateStatusData(
             currentVersion: $current,
@@ -182,16 +124,5 @@ class UpdateCheckService
                 default => UpdateStatus::UP_TO_DATE,
             },
         );
-    }
-
-    /**
-     * Tags are cut as `v4.6.1` but the embedded version is written without the
-     * prefix, so both sides are stripped before `version_compare` sees them.
-     * It already orders `4.6.1-rc.1` below `4.6.1`, which is what an install
-     * running a release candidate should be told.
-     */
-    private function normalize(string $version): string
-    {
-        return ltrim(trim($version), 'vV');
     }
 }

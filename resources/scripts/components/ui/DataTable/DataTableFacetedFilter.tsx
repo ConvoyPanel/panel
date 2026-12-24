@@ -62,6 +62,8 @@ const DataTableFacetedFilter = <TData, TValue>({
                                 const isSelected = selectedValues.has(
                                     option.value
                                 )
+                                const count =
+                                    option.count ?? facets?.get(option.value)
                                 return (
                                     <CommandItem
                                         key={option.value}
@@ -96,9 +98,9 @@ const DataTableFacetedFilter = <TData, TValue>({
                                             <option.icon className='text-muted-foreground mr-2 h-4 w-4' />
                                         )}
                                         <span>{option.label}</span>
-                                        {facets?.get(option.value) && (
+                                        {!!count && (
                                             <span className='text-faint ml-auto flex h-4 items-center justify-center text-xs tabular-nums'>
-                                                {facets.get(option.value)}
+                                                {count}
                                             </span>
                                         )}
                                     </CommandItem>

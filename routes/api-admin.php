@@ -16,6 +16,11 @@ use Illuminate\Support\Facades\Route;
 |
 */
 Route::get('/overview', Admin\OverviewController::class);
+// Session-only: a notice is dismissed for the admin reading it, and a token is nobody's dashboard.
+Route::middleware(DenyApiTokenAccess::class)->group(function () {
+    Route::get('/overview/update-notices', [Admin\UpdateNoticeController::class, 'index']);
+    Route::post('/overview/update-notices/dismiss', [Admin\UpdateNoticeController::class, 'dismiss']);
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -68,6 +73,7 @@ Route::post('/clusters/{cluster}/firewall/enable', [Admin\ClusterController::cla
 Route::prefix('/nodes')->group(function () {
     Route::get('/', [Admin\Nodes\NodeController::class, 'index']);
     Route::get('/tags', [Admin\Nodes\NodeController::class, 'tags']);
+    Route::get('/updates', [Admin\Nodes\NodeController::class, 'updates']);
 
     Route::prefix('/{node}')->group(function () {
         Route::get('/', [Admin\Nodes\NodeController::class, 'show']);

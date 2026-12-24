@@ -37,6 +37,7 @@ export type NodeQueryParams = QueryBuilderParams<
     | 'display_name'
     | 'fqdn'
     | 'tags'
+    | 'updates'
     | 'relay_id'
     | 'agent_enrollment_key_id'
 >
@@ -101,6 +102,7 @@ const statusRoute = NodeStatusController['/api/admin/nodes/{node}/status']
 const updateRoute = NodeController.update['/api/admin/nodes/{node}']
 const destroyRoute = NodeController.destroy['/api/admin/nodes/{node}']
 const tagsRoute = NodeController.tags['/api/admin/nodes/tags']
+const updatesRoute = NodeController.updates['/api/admin/nodes/updates']
 const testConnectionRoute =
     NodeConnectionTestController['/api/admin/nodes/{node}/test-connection']
 
@@ -191,6 +193,19 @@ export const nodeTagsQuery = queryOptions({
 })
 
 export const useNodeTags = () => useQuery(nodeTagsQuery)
+
+/** How many nodes have an update for each. */
+export type NodeUpdateCounts = Record<App.Enums.Node.NodeUpdateKind, number>
+
+const getNodeUpdateCounts = async (): Promise<NodeUpdateCounts> =>
+    (await apiFetch<DataResponse<NodeUpdateCounts>>(updatesRoute())).data
+
+export const nodeUpdateCountsQuery = queryOptions({
+    queryKey: [...nodeQueries.all(), 'updates'] as const,
+    queryFn: getNodeUpdateCounts,
+})
+
+export const useNodeUpdateCounts = () => useQuery(nodeUpdateCountsQuery)
 
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))

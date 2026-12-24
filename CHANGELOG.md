@@ -9,6 +9,16 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ### Added
 
+- **Proxmox VE and Anchor versions on the Nodes page.** Each node shows both, with a mark when an update is available.
+  Kernel and QEMU updates are marked too, and other packages are counted. Click the mark for the versions, the Anchor
+  release notes and update command, and a link to Proxmox. The Updates filter lists the nodes to update. Convoy asks
+  each node for its Proxmox VE version and pending packages every 15 minutes, and checks GitHub for Anchor releases.
+  The API returns them on a node as `pveVersion`, `pveUpdate` and `agentUpdate`, and takes
+  `filter[updates]=anchor,proxmox,kernel,qemu`.
+- **Update notices on the dashboard for Anchor and Proxmox VE.** They're listed under Needs attention with the panel's
+  own update. Each admin can dismiss a notice, and it comes back when there is a newer version. An Anchor version with
+  a known security problem has its own notice.
+
 - **Sort the other lists.** Nodes, storage, IPAM block groups, their nodes and addresses, images, ISOs, provisioners,
   relays, roles, API tokens, webhooks and their deliveries, a storage's contents and a server's backups sort by their
   column headers, as Users did. Servers also sort by hostname, owner and node. A third click on a header goes back to

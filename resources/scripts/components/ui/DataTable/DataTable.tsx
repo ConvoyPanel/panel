@@ -123,6 +123,7 @@ const DataTable = <TData,>({
     onRetry,
     errorState,
     rightActions,
+    mobileAction,
     emptyState,
     filteredEmptyState,
     mobileRow,
@@ -337,6 +338,7 @@ const DataTable = <TData,>({
                     searchable={searchable}
                     searchPlaceholder={searchPlaceholder}
                     rightActions={rightActions}
+                    mobileAction={mobileAction}
                     table={table}
                 />
             )}

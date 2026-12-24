@@ -1,0 +1,241 @@
+<?php
+
+use App\Enums\Node\NodeStatus;
+use App\Jobs\Node\PollNodeStatusJob;
+use App\Jobs\Node\RefreshNodeVersionJob;
+use App\Models\Node;
+use App\Models\User;
+use App\Services\Anchor\AnchorReleaseService;
+use App\Services\Nodes\NodeStatusPollService;
+use App\Services\Nodes\NodeVersionService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+
+/*
+ * The nodes list shows which Proxmox VE and Anchor each node runs and marks
+ * the ones with an update. It reads only what the background checks recorded.
+ */
+
+beforeEach(function () {
+    Cache::flush();
+    $this->admin = User::factory()->create(['is_root_admin' => true]);
+});
+
+/** Caches Anchor releases, newest first, as `updates:check` does. */
+function anchorReleases(string ...$versions): void
+{
+    Cache::put(AnchorReleaseService::CACHE_KEY, array_map(fn (string $version) => [
+        'version' => $version,
+        'url' => "https://github.com/ConvoyPanel/anchor/releases/tag/v{$version}",
+        'releasedAt' => '2026-12-23T00:00:00Z',
+        'prerelease' => str_contains($version, '-'),
+    ], $versions));
+}
+
+function fakeNodeVersion(string $version, mixed $updates): void
+{
+    Http::fake([
+        '*/nodes/*/version' => Http::response(['data' => ['version' => $version, 'release' => '9.2']]),
+        '*/nodes/*/apt/update' => $updates,
+    ]);
+}
+
+describe('recording a node', function () {
+    it('keeps its Proxmox VE version and the update its repositories offer', function () {
+        $node = Node::factory()->create();
+        fakeNodeVersion('9.2.2', Http::response(['data' => [
+            ['Package' => 'qemu-server', 'Version' => '9.1.4', 'OldVersion' => '9.1.2'],
+            ['Package' => 'pve-manager', 'Version' => '9.2.4', 'OldVersion' => '9.2.2'],
+        ]]));
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_version->toBe('9.2.2')
+            ->pve_update_version->toBe('9.2.4')
+            ->pve_updates_count->toBe(2);
+    });
+
+    it('keeps the kernel and QEMU they offer', function (array $packages, ?string $kernel, ?string $qemu) {
+        $node = Node::factory()->create();
+        fakeNodeVersion('9.3.1', Http::response(['data' => array_map(
+            fn (string $name, string $version) => ['Package' => $name, 'Version' => $version],
+            array_keys($packages),
+            $packages,
+        )]));
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_update_version->toBeNull()
+            ->pve_kernel_update_version->toBe($kernel)
+            ->pve_qemu_update_version->toBe($qemu)
+            ->pve_updates_count->toBe(count($packages));
+    })->with([
+        // What a 9.3.1 node answered on 2026-12-23.
+        'a real node' => [[
+            'vncterm' => '1.9.3',
+            'proxmox-kernel-7.0' => '7.0.14-36',
+            'proxmox-kernel-7.0.14-36-pve-signed' => '7.0.14-36',
+            'lxc-pve' => '7.0.0-3',
+            'proxmox-backup-file-restore' => '4.2.16-2',
+            'qemu-server' => '9.2.26',
+            'libpve-access-control' => '9.2.6',
+            'pve-container' => '6.1.30',
+            'proxmox-backup-client' => '4.2.16-2',
+            'libpve-common-perl' => '9.2.16',
+            'spiceterm' => '3.4.3',
+        ], '7.0.14-36', null],
+        'both' => [['pve-qemu-kvm' => '11.1.3-5', 'proxmox-kernel-7.0' => '7.0.14-36'], '7.0.14-36', '11.1.3-5'],
+        'two kernel series' => [['proxmox-kernel-6.8' => '6.8.12-20', 'proxmox-kernel-6.17' => '6.17.9-1'], '6.17.9-1', null],
+        'an older Proxmox VE' => [['pve-kernel-5.15' => '7.4-15'], '7.4-15', null],
+        'packages that are neither' => [['proxmox-kernel-helper' => '9.2.4', 'pve-firmware' => '3.18-11'], null, null],
+    ]);
+
+    it('reports no update while only other packages have one', function () {
+        $node = Node::factory()->create(['pve_version' => '9.2.4']);
+        fakeNodeVersion('9.2.4', Http::response(['data' => [
+            ['Package' => 'libc6', 'Version' => '2.41-13', 'OldVersion' => '2.41-12'],
+        ]]));
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_update_version->toBeNull()
+            ->pve_updates_count->toBe(1);
+    });
+
+    it('drops the update once the node runs a new version, even when it cannot list packages', function () {
+        $node = Node::factory()->create([
+            'pve_version' => '9.2.2', 'pve_update_version' => '9.2.4', 'pve_kernel_update_version' => '7.0.14-36',
+            'pve_qemu_update_version' => '11.1.3-5', 'pve_updates_count' => 23,
+        ]);
+        fakeNodeVersion('9.2.4', Http::response(['data' => null], 403));
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_version->toBe('9.2.4')
+            ->pve_update_version->toBeNull()
+            ->pve_kernel_update_version->toBeNull()
+            ->pve_qemu_update_version->toBeNull()
+            ->pve_updates_count->toBeNull();
+    });
+
+    it('keeps what it knew when the node does not answer', function () {
+        $node = Node::factory()->create(['pve_version' => '9.2.2', 'pve_update_version' => '9.2.4', 'pve_updates_count' => 23]);
+        Http::fake(['*' => Http::failedConnection()]);
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_version->toBe('9.2.2')
+            ->pve_update_version->toBe('9.2.4');
+    });
+
+    it('asks only the nodes the status poll reaches', function () {
+        Queue::fake();
+        Node::factory()->create(['status' => NodeStatus::ONLINE]);
+        Node::factory()->create(['status' => NodeStatus::UNREACHABLE]);
+
+        $this->artisan('nodes:check-versions')->assertSuccessful();
+
+        Queue::assertPushed(RefreshNodeVersionJob::class, 1);
+    });
+
+    it('asks a node just added on its first poll, and not again on the next', function () {
+        Queue::fake();
+        $node = Node::factory()->create();
+        $poll = $this->mock(NodeStatusPollService::class);
+        $poll->shouldReceive('handle')->andReturn(NodeStatus::ONLINE);
+
+        (new PollNodeStatusJob($node->id))->handle($poll);
+        $node->update(['pve_version' => '9.2.4']);
+        (new PollNodeStatusJob($node->id))->handle($poll);
+
+        Queue::assertPushed(RefreshNodeVersionJob::class, 1);
+    });
+});
+
+describe('the Anchor update', function () {
+    it('is the newest release for the kind of release the node runs', function (string $runs, ?string $offered) {
+        anchorReleases('1.1.0-beta.10', '1.0.2');
+
+        expect(app(AnchorReleaseService::class)->updateFor($runs)?->version)->toBe($offered);
+    })->with([
+        'a prerelease' => ['1.1.0-beta.9', '1.1.0-beta.10'],
+        'the newest prerelease' => ['1.1.0-beta.10', null],
+        'a stable release' => ['1.0.1', '1.0.2'],
+        'the newest stable release' => ['1.0.2', null],
+        'a build that is not a release' => ['canary', null],
+    ]);
+
+    it('is for security below the release that checks the panel', function () {
+        anchorReleases('0.1.0-alpha.6');
+        $releases = app(AnchorReleaseService::class);
+
+        expect($releases->updateFor('0.1.0-alpha.3'))->version->toBe('0.1.0-alpha.6')->isSecurityUpdate->toBeTrue()
+            ->and($releases->updateFor('0.1.0-alpha.4'))->isSecurityUpdate->toBeFalse();
+    });
+
+    it('names a security update before the releases have been read', function () {
+        $releases = app(AnchorReleaseService::class);
+
+        expect($releases->updateFor('0.1.0-alpha.3'))
+            ->version->toBe('0.1.0-alpha.4')
+            ->releaseUrl->toBeNull()
+            ->and($releases->updateFor('0.1.0-alpha.4'))->toBeNull();
+    });
+});
+
+describe('the nodes list', function () {
+    beforeEach(function () {
+        anchorReleases('0.1.0-alpha.10');
+        Node::factory()->create(['display_name' => 'current', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4']);
+        Node::factory()->create(['display_name' => 'old-anchor', 'agent_version' => '0.1.0-alpha.9', 'pve_version' => '9.2.4']);
+        Node::factory()->create(['display_name' => 'old-proxmox', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.2', 'pve_update_version' => '9.2.4', 'pve_updates_count' => 23]);
+        Node::factory()->create(['display_name' => 'old-kernel', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4', 'pve_kernel_update_version' => '7.0.14-36', 'pve_updates_count' => 11]);
+        Node::factory()->create(['display_name' => 'other-packages', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4', 'pve_updates_count' => 4]);
+        Node::factory()->withoutAgent()->create(['display_name' => 'no-anchor']);
+    });
+
+    it('sends both versions and what each can move to, without asking anyone', function () {
+        Http::fake();
+
+        $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('items'))->keyBy('displayName');
+
+        expect($nodes['current'])->pveVersion->toBe('9.2.4')->pveUpdate->toBeNull()->agentUpdate->toBeNull()
+            ->and($nodes['old-proxmox']['pveUpdate'])->toBe(['version' => '9.2.4', 'kernelVersion' => null, 'qemuVersion' => null, 'packagesCount' => 23])
+            ->and($nodes['old-kernel']['pveUpdate'])->toBe(['version' => null, 'kernelVersion' => '7.0.14-36', 'qemuVersion' => null, 'packagesCount' => 11])
+            ->and($nodes['other-packages']['pveUpdate'])->toBeNull()
+            ->and($nodes['old-anchor']['agentUpdate'])->toBe([
+                'version' => '0.1.0-alpha.10',
+                'releaseUrl' => 'https://github.com/ConvoyPanel/anchor/releases/tag/v0.1.0-alpha.10',
+                'releasedAt' => '2026-12-23T00:00:00Z',
+                'isSecurityUpdate' => false,
+            ])
+            ->and($nodes['no-anchor'])->pveVersion->toBeNull()->agentUpdate->toBeNull();
+
+        Http::assertNothingSent();
+    });
+
+    it('filters to the nodes with an update', function (string $filter, array $names) {
+        $response = $this->actingAs($this->admin)->getJson("/api/admin/nodes?filter[updates]={$filter}")->assertOk();
+
+        expect(collect($response->json('items'))->pluck('displayName')->sort()->values()->all())->toBe($names);
+    })->with([
+        'anchor' => ['anchor', ['old-anchor']],
+        'proxmox' => ['proxmox', ['old-proxmox']],
+        'kernel' => ['kernel', ['old-kernel']],
+        'qemu' => ['qemu', []],
+        'any of several' => ['anchor,proxmox,kernel', ['old-anchor', 'old-kernel', 'old-proxmox']],
+        'neither' => ['firmware', []],
+    ]);
+
+    it('counts them for the filter', function () {
+        $this->actingAs($this->admin)->getJson('/api/admin/nodes/updates')
+            ->assertOk()
+            ->assertExactJson(['data' => ['anchor' => 1, 'proxmox' => 1, 'kernel' => 1, 'qemu' => 0]]);
+    });
+});

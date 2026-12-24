@@ -11,6 +11,26 @@ msgstr ""
 msgid "\"{comment}\" will stop being enforced immediately."
 msgstr "“{comment}”将立即停止生效。"
 
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {# node runs an older version.} other {# nodes run an older version.}}"
+msgstr "{0, plural, other {# 个节点运行的是旧版本。}}"
+
+#. placeholder {0}: pveUpdate.packagesCount
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "{0, plural, one {# package to update} other {# packages to update}}"
+msgstr "{0, plural, other {# 个软件包可更新}}"
+
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {Proxmox VE update on # node} other {Proxmox VE updates on # nodes}}"
+msgstr "{0, plural, other {# 个节点有 Proxmox VE 更新}}"
+
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {Security update for Anchor on # node} other {Security update for Anchor on # nodes}}"
+msgstr "{0, plural, other {# 个节点有 Anchor 安全更新}}"
+
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{action, select, ACCEPT {Accepts {match} from {peer}.} DROP {Drops {match} from {peer}.} other {Rejects {match} from {peer}.}}"
 msgstr "{action, select, ACCEPT {接受来自 {peer} 的 {match} 流量。} DROP {丢弃来自 {peer} 的 {match} 流量。} other {拒绝来自 {peer} 的 {match} 流量。}}"
@@ -819,6 +839,11 @@ msgstr "{actor} 上传了磁盘镜像"
 msgid "{actor} uploaded an ISO"
 msgstr "{actor} 上传了 ISO"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{agentVersion} can’t verify the panel’s replies."
+msgstr "{agentVersion} 无法验证面板的响应。"
+
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
 msgid "{allocated} allocated"
 msgstr "已分配 {allocated}"
@@ -1322,6 +1347,10 @@ msgstr "{maxUses, plural, other {可用 # 次}}"
 msgid "{memory} GiB RAM"
 msgstr "{memory} GiB 内存"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
+msgid "{memory}% memory"
+msgstr "内存 {memory}%"
+
 #: resources/scripts/features/servers/components/admin/Create/form.ts
 msgid "{memorySize} RAM"
 msgstr "{memorySize} 内存"
@@ -1607,6 +1636,10 @@ msgstr "{used} / {total}"
 #: resources/scripts/features/anchors/components/EnrollmentKeysCard.tsx
 msgid "{uses} of {maxUses}"
 msgstr "{uses} / {maxUses}"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{version} is available."
+msgstr "{version} 可用。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "<0>{allocated}</0> of {total}"
@@ -2524,6 +2557,10 @@ msgstr "Anchor"
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Anchor {version} carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials."
 msgstr "Anchor {version} 负责将面板的 Proxmox API 调用转发到此节点。再次运行注册命令可替换其凭据。"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Anchor {version} is available"
+msgstr "Anchor {version} 可用"
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Anchor {version} on this node can’t carry the panel’s Proxmox API calls. Update Anchor on the node, then run the enrollment command."
@@ -4323,6 +4360,10 @@ msgstr "无法断开账号连接"
 msgid "Couldn't dismiss the failure"
 msgstr "无法忽略此失败"
 
+#: resources/scripts/features/updates/api.ts
+msgid "Couldn't dismiss the notice"
+msgstr "无法忽略该通知"
+
 #: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
 msgid "Couldn't eject the ISO"
 msgstr "无法弹出 ISO"
@@ -5658,9 +5699,14 @@ msgstr "磁盘大小已调整"
 msgid "Disks"
 msgstr "磁盘"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Dismiss"
 msgstr "忽略"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Dismiss: {title}"
+msgstr "忽略：{title}"
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
@@ -7214,8 +7260,13 @@ msgid "Keeps its addresses"
 msgstr "保留其地址"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Kernel"
 msgstr "内核"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Kernel {kernelVersion}"
+msgstr "内核 {kernelVersion}"
 
 #: resources/scripts/features/provisioners/components/ProvisionerFormDialog.tsx
 msgid "Key"
@@ -9187,6 +9238,10 @@ msgstr "打开菜单"
 msgid "Open node"
 msgstr "打开节点"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Open Proxmox"
+msgstr "打开 Proxmox"
+
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Open settings"
 msgstr "打开设置"
@@ -9963,6 +10018,10 @@ msgstr "节点启动时，Proxmox 会自动将服务器开机。"
 msgid "Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01)."
 msgstr "Proxmox VE 界面，在“Datacenter (cluster01)”下选中了节点“us-southeast-2”。"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Proxmox VE update on {name}"
+msgstr "{name} 有 Proxmox VE 更新"
+
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Proxmox will not let the token Anchor holds manage this node. Run the enrollment command from this page on the node again. It creates a new token with the permissions Convoy needs."
 msgstr "Proxmox 不允许 Anchor 持有的令牌管理此节点。请在节点上再次运行此页面中的注册命令，以创建具有 Convoy 所需权限的新令牌。"
@@ -10191,9 +10250,15 @@ msgstr "从 {holder} 释放"
 msgid "Release from its server"
 msgstr "从所属服务器释放"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Release notes"
 msgstr "版本说明"
+
+#. placeholder {0}: format(new Date(agentUpdate.releasedAt), 'PP')
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Released {0}"
+msgstr "发布于 {0}"
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "Releases"
@@ -11056,6 +11121,14 @@ msgstr "安全启动"
 #: resources/scripts/routes/_app/servers.$serverUuid/security.tsx
 msgid "Security"
 msgstr "安全"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Security update available"
+msgstr "有可用的安全更新"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Security update for Anchor on {name}"
+msgstr "{name} 有 Anchor 安全更新"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Select {name}"
@@ -12548,6 +12621,10 @@ msgstr "{node} 上 VMID 为 {vmid} 的虚拟机具有不同的 SMBIOS UUID，因
 msgid "Their API tokens, SSH keys and sessions go with them. This can't be undone."
 msgstr "其 API 令牌、SSH 密钥和会话会一并删除。此操作无法撤销。"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Their version can’t verify the panel’s replies."
+msgstr "它们的版本无法验证面板的响应。"
+
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 #: resources/scripts/components/ui/ThemeToggle.tsx
 msgid "Theme"
@@ -13165,15 +13242,26 @@ msgid "Up to date"
 msgstr "已是最新"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 msgid "Update"
 msgstr "更新"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Update {name}"
+msgstr "更新 {name}"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 #: resources/scripts/features/updates/status.ts
 msgid "Update available"
 msgstr "有可用更新"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "update command"
+msgstr "更新命令"
+
 #: resources/scripts/features/tokens/types.ts
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.tsx
@@ -13404,6 +13492,7 @@ msgstr "验证 TLS 证书"
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Version"
 msgstr "版本"
 

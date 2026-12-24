@@ -11,6 +11,26 @@ msgstr ""
 msgid "\"{comment}\" will stop being enforced immediately."
 msgstr "“{comment}” dejará de aplicarse de inmediato."
 
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {# node runs an older version.} other {# nodes run an older version.}}"
+msgstr "{0, plural, one {# nodo tiene una versión anterior.} other {# nodos tienen una versión anterior.}}"
+
+#. placeholder {0}: pveUpdate.packagesCount
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "{0, plural, one {# package to update} other {# packages to update}}"
+msgstr "{0, plural, one {# paquete por actualizar} other {# paquetes por actualizar}}"
+
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {Proxmox VE update on # node} other {Proxmox VE updates on # nodes}}"
+msgstr "{0, plural, one {Actualización de Proxmox VE en # nodo} other {Actualizaciones de Proxmox VE en # nodos}}"
+
+#. placeholder {0}: nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {Security update for Anchor on # node} other {Security update for Anchor on # nodes}}"
+msgstr "{0, plural, one {Actualización de seguridad de Anchor en # nodo} other {Actualización de seguridad de Anchor en # nodos}}"
+
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{action, select, ACCEPT {Accepts {match} from {peer}.} DROP {Drops {match} from {peer}.} other {Rejects {match} from {peer}.}}"
 msgstr "{action, select, ACCEPT {Acepta {match} desde {peer}.} DROP {Descarta {match} desde {peer}.} other {Rechaza {match} desde {peer}.}}"
@@ -819,6 +839,11 @@ msgstr "{actor} subió una imagen de disco"
 msgid "{actor} uploaded an ISO"
 msgstr "{actor} subió una ISO"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{agentVersion} can’t verify the panel’s replies."
+msgstr "{agentVersion} no puede verificar las respuestas del panel."
+
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
 msgid "{allocated} allocated"
 msgstr "{allocated} asignados"
@@ -1322,6 +1347,10 @@ msgstr "{maxUses, plural, one {# uso} other {# usos}}"
 msgid "{memory} GiB RAM"
 msgstr "{memory} GiB de RAM"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
+msgid "{memory}% memory"
+msgstr "{memory} % de memoria"
+
 #: resources/scripts/features/servers/components/admin/Create/form.ts
 msgid "{memorySize} RAM"
 msgstr "{memorySize} de RAM"
@@ -1607,6 +1636,10 @@ msgstr "{used} de {total}"
 #: resources/scripts/features/anchors/components/EnrollmentKeysCard.tsx
 msgid "{uses} of {maxUses}"
 msgstr "{uses} de {maxUses}"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{version} is available."
+msgstr "{version} está disponible."
 
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "<0>{allocated}</0> of {total}"
@@ -2524,6 +2557,10 @@ msgstr "Anchor"
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Anchor {version} carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials."
 msgstr "Anchor {version} transmite a este nodo las llamadas del panel a la API de Proxmox. Vuelve a ejecutar el comando de inscripción para reemplazar sus credenciales."
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Anchor {version} is available"
+msgstr "Anchor {version} está disponible"
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Anchor {version} on this node can’t carry the panel’s Proxmox API calls. Update Anchor on the node, then run the enrollment command."
@@ -4323,6 +4360,10 @@ msgstr "No se pudo desconectar la cuenta"
 msgid "Couldn't dismiss the failure"
 msgstr "No se pudo descartar el error"
 
+#: resources/scripts/features/updates/api.ts
+msgid "Couldn't dismiss the notice"
+msgstr "No se pudo descartar el aviso"
+
 #: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
 msgid "Couldn't eject the ISO"
 msgstr "No se pudo expulsar la ISO"
@@ -5658,9 +5699,14 @@ msgstr "Tamaño del disco cambiado"
 msgid "Disks"
 msgstr "Discos"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Dismiss"
 msgstr "Descartar"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Dismiss: {title}"
+msgstr "Descartar: {title}"
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
@@ -7214,8 +7260,13 @@ msgid "Keeps its addresses"
 msgstr "Conserva sus direcciones"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Kernel"
 msgstr "Kernel"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Kernel {kernelVersion}"
+msgstr "Kernel {kernelVersion}"
 
 #: resources/scripts/features/provisioners/components/ProvisionerFormDialog.tsx
 msgid "Key"
@@ -9187,6 +9238,10 @@ msgstr "Abrir menú"
 msgid "Open node"
 msgstr "Abrir nodo"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Open Proxmox"
+msgstr "Abrir Proxmox"
+
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Open settings"
 msgstr "Abrir ajustes"
@@ -9963,6 +10018,10 @@ msgstr "Proxmox inicia el servidor cuando arranca el nodo."
 msgid "Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01)."
 msgstr "Interfaz de Proxmox VE con el nodo “us-southeast-2” seleccionado en Datacenter (cluster01)."
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Proxmox VE update on {name}"
+msgstr "Actualización de Proxmox VE en {name}"
+
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Proxmox will not let the token Anchor holds manage this node. Run the enrollment command from this page on the node again. It creates a new token with the permissions Convoy needs."
 msgstr "Proxmox no permite que el token de Anchor gestione este nodo. Vuelve a ejecutar en el nodo el comando de inscripción de esta página. Crea un token nuevo con los permisos que Convoy necesita."
@@ -10191,9 +10250,15 @@ msgstr "Liberar de {holder}"
 msgid "Release from its server"
 msgstr "Liberar de su servidor"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Release notes"
 msgstr "Notas de la versión"
+
+#. placeholder {0}: format(new Date(agentUpdate.releasedAt), 'PP')
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Released {0}"
+msgstr "Publicada el {0}"
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "Releases"
@@ -11056,6 +11121,14 @@ msgstr "Arranque seguro"
 #: resources/scripts/routes/_app/servers.$serverUuid/security.tsx
 msgid "Security"
 msgstr "Seguridad"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Security update available"
+msgstr "Actualización de seguridad disponible"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Security update for Anchor on {name}"
+msgstr "Actualización de seguridad de Anchor en {name}"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Select {name}"
@@ -12548,6 +12621,10 @@ msgstr "La VM con VMID {vmid} en {node} tiene otro UUID de SMBIOS, así que Conv
 msgid "Their API tokens, SSH keys and sessions go with them. This can't be undone."
 msgstr "También se eliminan sus tokens de API, claves SSH y sesiones. Esta acción no se puede deshacer."
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Their version can’t verify the panel’s replies."
+msgstr "Su versión no puede verificar las respuestas del panel."
+
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 #: resources/scripts/components/ui/ThemeToggle.tsx
 msgid "Theme"
@@ -13165,15 +13242,26 @@ msgid "Up to date"
 msgstr "Actualizado"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 msgid "Update"
 msgstr "Actualizar"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Update {name}"
+msgstr "Actualizar {name}"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 #: resources/scripts/features/updates/status.ts
 msgid "Update available"
 msgstr "Actualización disponible"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "update command"
+msgstr "comando de actualización"
+
 #: resources/scripts/features/tokens/types.ts
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings/updates.tsx
@@ -13404,6 +13492,7 @@ msgstr "Verificar certificado TLS"
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Version"
 msgstr "Versión"
 

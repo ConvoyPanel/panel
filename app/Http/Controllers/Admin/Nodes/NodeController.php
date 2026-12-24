@@ -6,9 +6,11 @@ use App\Data\Node\NodeData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
+use App\Enums\Node\NodeUpdateKind;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
 use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\FiltersNodeUpdates;
 use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
@@ -44,6 +46,8 @@ class NodeController
                         $query->whereJsonContains('tags', Str::lower((string) $tag));
                     }
                 }),
+                // Nodes with an update for Anchor or Proxmox VE: `filter[updates]=anchor`.
+                AllowedFilter::custom('updates', new FiltersNodeUpdates),
                 AllowedFilter::custom('relay_id', FiltersExactTyped::bigint())->nullable(),
                 // The node a host became by enrolling with this key, which is
                 // how the enroll page sees it arrive.
@@ -98,6 +102,20 @@ class NodeController
                 ->selectRaw('DISTINCT jsonb_array_elements_text(tags) AS tag')
                 ->orderBy('tag')
                 ->pluck('tag'),
+        ];
+    }
+
+    /**
+     * How many nodes have an update, by what it is for.
+     */
+    public function updates()
+    {
+        return [
+            'data' => collect(NodeUpdateKind::cases())->mapWithKeys(fn (NodeUpdateKind $kind) => [
+                $kind->value => Node::query()
+                    ->where(fn ($query) => FiltersNodeUpdates::whereOutdated($query, $kind))
+                    ->count(),
+            ]),
         ];
     }
 

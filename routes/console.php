@@ -9,6 +9,7 @@ use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
+use App\Console\Commands\Node\CheckNodeVersionsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
 use App\Console\Commands\Node\SyncPortForwardsCommand;
 use App\Console\Commands\Server\ResetUsagesCommand;
@@ -77,6 +78,9 @@ Schedule::command(PollNodeStatusesCommand::class)->everyMinute()->withoutOverlap
 // It changes only when someone changes it, so a quarter-hour is soon enough.
 Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
 
+// Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
+Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
+
 // Anchors normally push heartbeats, so this only picks up the ones that have gone
 // quiet -- an Anchor that cannot reach the panel but is reachable *from* it would
 // otherwise sit at "Offline" forever. Same reasoning as node polling: the admin
@@ -88,7 +92,7 @@ Schedule::command(PollAnchorLivenessCommand::class)->everyMinute()->withoutOverl
 // agent already has the current set is skipped without a request.
 Schedule::command(SyncPortForwardsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
 
-// Whether a newer release of the panel exists. Same rule as the pollers above:
+// Whether newer releases of the panel and Anchor exist. Same rule as the pollers above:
 // the admin area reads only what this writes, so nothing an admin loads ever
 // waits on GitHub. Hourly is far below the API's rate limit and well inside how
 // quickly anyone needs to hear about a release.

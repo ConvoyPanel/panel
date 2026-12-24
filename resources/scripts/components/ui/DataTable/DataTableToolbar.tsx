@@ -1,4 +1,5 @@
 import { DataTableFilterField } from '@/types/data-table.ts'
+import { cn } from '@/utils'
 import { Trans } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import { Column, Table } from '@tanstack/react-table'
@@ -19,6 +20,7 @@ interface DataTableToolbarProps<TData> {
     searchable?: boolean
     searchPlaceholder?: string
     rightActions?: ReactNode
+    mobileAction?: ReactNode
 }
 
 /** The All segment's value. It clears the filter rather than being sent. */
@@ -81,6 +83,7 @@ const DataTableToolbar = <TData,>({
     searchable,
     searchPlaceholder,
     rightActions,
+    mobileAction,
 }: DataTableToolbarProps<TData>) => {
     const reset = () => {
         table.resetColumnFilters()
@@ -104,12 +107,19 @@ const DataTableToolbar = <TData,>({
             {/* PageToolbar's filter group: a row of its own on a phone. */}
             <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden max-sm:basis-full'>
                 {searchable && (
-                    <SearchInput
-                        value={table.getState().globalFilter ?? ''}
-                        onChange={e => table.setGlobalFilter(e.target.value)}
-                        placeholder={searchPlaceholder}
-                        className='w-full sm:w-[260px]'
-                    />
+                    <div className='flex w-full gap-3 sm:contents'>
+                        <SearchInput
+                            value={table.getState().globalFilter ?? ''}
+                            onChange={e =>
+                                table.setGlobalFilter(e.target.value)
+                            }
+                            placeholder={searchPlaceholder}
+                            className='w-full sm:w-[260px]'
+                        />
+                        {mobileAction && (
+                            <div className='sm:hidden'>{mobileAction}</div>
+                        )}
+                    </div>
                 )}
                 {filterFields.map(field => {
                     const column = table.getColumn(field.id)
@@ -138,7 +148,12 @@ const DataTableToolbar = <TData,>({
                 )}
             </div>
             {rightActions && (
-                <div className={'ml-auto flex items-center gap-2'}>
+                <div
+                    className={cn(
+                        'ml-auto flex items-center gap-2',
+                        mobileAction && 'max-sm:hidden'
+                    )}
+                >
                     {rightActions}
                 </div>
             )}

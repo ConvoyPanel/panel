@@ -70,6 +70,11 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property array<string, mixed>|null $agent_reported_facts
  * @property string|null $agent_config_revision
  * @property array{revision: string, message: string}|null $agent_config_error
+ * @property string|null $pve_version
+ * @property string|null $pve_update_version The newer Proxmox VE its repositories offer.
+ * @property string|null $pve_kernel_update_version The newer kernel they offer.
+ * @property string|null $pve_qemu_update_version The newer QEMU they offer.
+ * @property int|null $pve_updates_count Packages its repositories have updates for.
  * @property string|null $agent_panel_key The id of the panel key the agent has pinned.
  * @property PanelTlsMode|null $agent_panel_tls_mode
  * @property string|null $agent_panel_certificate_sha256
@@ -169,6 +174,7 @@ class Node extends Model
             'last_seen_at' => 'datetime',
             'status_checked_at' => 'datetime',
             'consecutive_failures' => 'integer',
+            'pve_updates_count' => 'integer',
             'pending_tls_ca_at' => 'datetime',
         ];
     }

@@ -29,6 +29,12 @@ export interface Node {
     relayId: number | null
     /** Anchor on the node, which carries every Proxmox API call. Null without one. */
     agentVersion: string | null
+    /** The newer Anchor release the node can move to. Null when it runs the newest. */
+    agentUpdate: App.Data.Node.Updates.AgentUpdateData | null
+    /** Proxmox VE on the node. Null until the panel has checked. */
+    pveVersion: string | null
+    /** The newer Proxmox VE, kernel or QEMU the node's own repositories offer. */
+    pveUpdate: App.Data.Node.Updates.PveUpdateData | null
     /** Where the panel reaches the agent instead of the FQDN on port 2115, if set. */
     agentPublicUrl: string | null
     agentEnrolledAt: string | null

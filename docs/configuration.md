@@ -188,6 +188,7 @@ What the [panel key](deployment.md#the-panel-key) vouches for, besides a certifi
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `UPDATE_CHECK_REPOSITORY` | `ConvoyPanel/panel` | The repository the admin dashboard checks for newer releases. |
+| `UPDATE_CHECK_ANCHOR_REPOSITORY` | `ConvoyPanel/anchor` | The repository the Nodes page and the dashboard check for newer Anchor releases. Proxmox VE updates come from each node's own package repositories. |
 
 ## Telemetry
 

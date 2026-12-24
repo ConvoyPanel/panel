@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Node;
 
+use App\Enums\Node\NodeStatus;
 use App\Models\Node;
 use App\Services\Nodes\NodeStatusPollService;
 use Illuminate\Bus\Queueable;
@@ -36,6 +37,11 @@ class PollNodeStatusJob implements ShouldQueue
             return;
         }
 
-        $service->handle($node);
+        $status = $service->handle($node);
+
+        // A node just added shows its version now, not at the next scheduled check.
+        if ($status === NodeStatus::ONLINE && $node->pve_version === null) {
+            RefreshNodeVersionJob::dispatch($node->id);
+        }
     }
 }

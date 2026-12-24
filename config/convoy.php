@@ -85,6 +85,7 @@ return [
 
     'updates' => [
         'repository' => env('UPDATE_CHECK_REPOSITORY', 'ConvoyPanel/panel'),
+        'anchor_repository' => env('UPDATE_CHECK_ANCHOR_REPOSITORY', 'ConvoyPanel/anchor'),
     ],
 
     /*

@@ -1,6 +1,11 @@
-import { type UpdateStatus, useUpdateStatus } from '@/features/updates/api.ts'
+import {
+    type UpdateNotice,
+    useDismissUpdateNotice,
+    useUpdateNotices,
+} from '@/features/updates/api.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import {
@@ -15,6 +20,7 @@ import {
     IconServer2,
     IconShieldOff,
     IconUserPlus,
+    IconX,
 } from '@tabler/icons-react'
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -57,6 +63,8 @@ interface AttentionItem {
     /** One line of fact under the title. */
     detail?: string
     action: { label: string; link: LinkProps }
+    /** An update can be put off. A problem stays until it is fixed. */
+    onDismiss?: () => void
 }
 
 const toneClass: Record<ItemTone, string> = {
@@ -72,6 +80,7 @@ const toneClass: Record<ItemTone, string> = {
  */
 const AttentionRow = ({ item }: { item: AttentionItem }) => {
     const Icon = item.icon
+    const { title } = item
 
     return (
         <li className={'flex min-w-0 items-center gap-3 py-2.5 pr-2.5 pl-3'}>
@@ -85,20 +94,36 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
                 <Icon className={'size-[15px]'} stroke={2} />
             </span>
             <span className={'flex min-w-0 flex-1 flex-col'}>
-                <span className={'text-foreground truncate font-medium'}>
-                    {item.title}
+                <span className={'text-foreground font-medium sm:truncate'}>
+                    {title}
                 </span>
                 {item.detail && (
                     <span
-                        className={'text-hint text-muted-foreground truncate'}
+                        className={
+                            'text-hint text-muted-foreground sm:truncate'
+                        }
                     >
                         {item.detail}
                     </span>
                 )}
             </span>
-            <Button asChild variant={'outline'} size={'sm'}>
-                <Link {...item.action.link}>{item.action.label}</Link>
-            </Button>
+            <span className={'flex shrink-0 items-center gap-1'}>
+                <Button asChild variant={'outline'} size={'sm'}>
+                    <Link {...item.action.link}>{item.action.label}</Link>
+                </Button>
+                {item.onDismiss && (
+                    <Button
+                        variant={'ghost'}
+                        size={'icon-sm'}
+                        className={'-mr-1'}
+                        aria-label={t`Dismiss: ${title}`}
+                        title={t`Dismiss`}
+                        onClick={item.onDismiss}
+                    >
+                        <IconX />
+                    </Button>
+                )}
+            </span>
         </li>
     )
 }
@@ -240,7 +265,7 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
 /** Real problems worth surfacing, most severe first. Empty when all is well. */
 const deriveAttention = (
     data: OverviewData,
-    update: UpdateStatus | undefined
+    updates: UpdateItems
 ): AttentionItem[] => {
     const { summary, servers, backups, nodes } = data
     const { failedServers, flaggedClusters } = summary
@@ -306,6 +331,8 @@ const deriveAttention = (
 
     items.push(...panelLinkItems(data))
 
+    if (updates.anchor_security) items.push(updates.anchor_security)
+
     nodes
         .filter(node => node.firewallEnforced === false)
         .forEach(node => {
@@ -351,34 +378,101 @@ const deriveAttention = (
         })
 
     // Last: a release behind is worth knowing about, but nothing is broken.
-    // This row is the dashboard's only update notice; there is no banner.
-    if (update?.updateAvailable) {
-        items.push(updateItem(update))
-    }
+    // These rows are the dashboard's only update notices; there is no banner.
+    items.push(
+        ...[updates.anchor, updates.proxmox, updates.panel].filter(
+            item => item !== undefined
+        )
+    )
 
     // Suspension is deliberate, not a fault, so it stays out of this list.
     // The lifecycle card counts it.
     return items
 }
 
-const updateItem = (update: UpdateStatus): AttentionItem => {
-    const latestVersion = update.latestVersion ?? ''
-    const { currentVersion } = update
+type UpdateItems = Partial<Record<UpdateNotice['kind'], AttentionItem>>
 
-    return {
-        id: 'update-available',
-        tone: 'info',
-        icon: IconArrowUp,
-        title: t`Convoy ${latestVersion} is available`,
-        detail: t`This panel is running ${currentVersion}.`,
-        action: { label: t`View`, link: { to: '/admin/settings/updates' } },
+const nodesWithUpdate = (kind: App.Enums.Node.NodeUpdateKind) =>
+    ({ to: '/admin/nodes', search: { updates: kind } }) as LinkProps
+
+/** "eu-central-1 and us-east-2", in the reader's language. */
+const listNodes = ({ nodes }: UpdateNotice) =>
+    new Intl.ListFormat(i18n.locale).format(
+        nodes.map(node => isolate(node.displayName))
+    )
+
+const updateItem = (
+    notice: UpdateNotice
+): Omit<AttentionItem, 'id' | 'onDismiss'> => {
+    const { kind, version, nodes } = notice
+    const only = nodes.length === 1 ? nodes[0]! : null
+    const name = isolate(only?.displayName ?? '')
+
+    switch (kind) {
+        case 'anchor_security': {
+            const agentVersion = only?.version ?? ''
+
+            return {
+                tone: 'warning',
+                icon: IconAlertTriangle,
+                title: only
+                    ? t`Security update for Anchor on ${name}`
+                    : plural(nodes.length, {
+                          one: 'Security update for Anchor on # node',
+                          other: 'Security update for Anchor on # nodes',
+                      }),
+                detail: only
+                    ? t`${agentVersion} can’t verify the panel’s replies.`
+                    : t`Their version can’t verify the panel’s replies.`,
+                action: { label: t`View`, link: nodesWithUpdate('anchor') },
+            }
+        }
+        case 'anchor':
+            return {
+                tone: 'info',
+                icon: IconArrowUp,
+                title: t`Anchor ${version} is available`,
+                detail: plural(nodes.length, {
+                    one: '# node runs an older version.',
+                    other: '# nodes run an older version.',
+                }),
+                action: { label: t`View`, link: nodesWithUpdate('anchor') },
+            }
+        case 'proxmox':
+            return {
+                tone: 'info',
+                icon: IconArrowUp,
+                title: only
+                    ? t`Proxmox VE update on ${name}`
+                    : plural(nodes.length, {
+                          one: 'Proxmox VE update on # node',
+                          other: 'Proxmox VE updates on # nodes',
+                      }),
+                detail: only ? t`${version} is available.` : listNodes(notice),
+                action: { label: t`View`, link: nodesWithUpdate('proxmox') },
+            }
+        case 'panel': {
+            const latestVersion = version
+            const currentVersion = notice.currentVersion ?? ''
+
+            return {
+                tone: 'info',
+                icon: IconArrowUp,
+                title: t`Convoy ${latestVersion} is available`,
+                detail: t`This panel is running ${currentVersion}.`,
+                action: {
+                    label: t`View`,
+                    link: { to: '/admin/settings/updates' },
+                },
+            }
+        }
     }
 }
 
 /** What a fresh install (no servers yet) still has to set up. */
 const deriveSetup = (
     data: OverviewData,
-    update: UpdateStatus | undefined
+    updates: UpdateItems
 ): AttentionItem[] => {
     const { nodes } = data.summary
 
@@ -423,7 +517,7 @@ const deriveSetup = (
             title: t`Invite your team`,
             action: { label: t`View`, link: { to: '/admin/users' } },
         },
-        ...(update?.updateAvailable ? [updateItem(update)] : []),
+        ...(updates.panel ? [updates.panel] : []),
     ]
 }
 
@@ -434,12 +528,23 @@ interface Props {
 }
 
 const NeedsAttentionCard = ({ data, isFresh }: Props) => {
-    const { data: update } = useUpdateStatus()
+    const { data: notices } = useUpdateNotices()
+    const { mutate: dismiss } = useDismissUpdateNotice()
     const [showAll, setShowAll] = useState(false)
 
+    const updates: UpdateItems = Object.fromEntries(
+        (notices ?? []).map(notice => [
+            notice.kind,
+            {
+                ...updateItem(notice),
+                id: `update-${notice.kind}`,
+                onDismiss: () => dismiss(notice),
+            },
+        ])
+    )
     const items = isFresh
-        ? deriveSetup(data, update)
-        : deriveAttention(data, update)
+        ? deriveSetup(data, updates)
+        : deriveAttention(data, updates)
     const title = isFresh ? t`Finish setup` : t`Needs attention`
     const visible = items.slice(0, MAX_VISIBLE)
     const shown = num(MAX_VISIBLE)
