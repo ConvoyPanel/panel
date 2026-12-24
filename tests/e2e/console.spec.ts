@@ -1,6 +1,7 @@
 import { type Page, expect, test } from '@playwright/test'
 
 import {
+    CONSOLE_URL,
     VncServer,
     mockSessions,
     routeDisplay,
