@@ -135,6 +135,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **A server whose VM is gone from its node says so.** It's flagged with its VMID and node, with links to restore a
   backup or delete the server, and the customer sees that it's unavailable. Its state, power actions and console are
   refused with `guest_missing`. The node's page also counts the VMs that aren't in Convoy, with a link to import them.
+  If the VM is on another node, as after restoring a panel backup from before a migration, the server's page and Compare
+  servers say where, and link to its import instead. In the API: `guest_location` on `GET /servers/{server}`.
 - **Stop new servers and Move servers on a node's page.** The node list and Migrate mark a node that takes no new
   servers. In the API: `PATCH /nodes/{node}` with `is_accepting_servers`, which changes only the fields you send.
 - **A notice when a cluster has no quorum.** Start, Restart and Rebuild are refused with `node_without_quorum`, and so
@@ -521,6 +523,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **The sign-in page opened although you were signed in**, when the panel was restarting or a request was lost.
 - **A console that was open while its server got suspended said Reconnecting.** It now says why it's closed, and opens
   again when that's over. One that was opened during a restart gave up, and waits for the server now.
+- **A VM on a network made with Create NAT network couldn't be imported.** The page said that Proxmox didn't answer. It
+  now shows the reason whenever a VM can't be read.
 - **The installer finishes what it started.** Running it again after an interruption goes on with the same settings. It
   prints the administrator's password before it waits for the certificate, and says when the registry can't be reached.
   Ctrl-C while it installs Docker left a broken Docker. It now finishes that and stops then. With `--dir`, the commands
