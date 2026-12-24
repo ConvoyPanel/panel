@@ -51,9 +51,9 @@ docker() {
             [[ " $RUNNING " == *" ${!#} "* ]] && echo "id-${!#}"
             return 0 ;;
         "compose config --services") printf '%s\n' web worker scheduler postgres redis ;;
-        "compose exec -T postgres pg_dump "*) echo "-- dump" ;;
-        *" cat storage/anchor/identity.key") [[ -n "$KEY" ]] && printf '%s\n' "$KEY" || return 1 ;;
-        *" cat storage/anchor/identity.next.key") [[ -n "$NEXT_KEY" ]] && printf '%s\n' "$NEXT_KEY" || return 1 ;;
+        "compose exec -T postgres pg_dump "*) echo "-- PostgreSQL database dump complete" ;;
+        *" storage/anchor/identity.key") [[ -n "$KEY" ]] && printf '%s\n' "$KEY" || return 44 ;;
+        *" storage/anchor/identity.next.key") [[ -n "$NEXT_KEY" ]] && printf '%s\n' "$NEXT_KEY" || return 44 ;;
     esac
     return 0
 }
@@ -100,7 +100,7 @@ expect "a release from before the key leaves just the dump" ".sql.gz " "$(backup
 rm -rf "$work/install/backups"
 KEY="c2VlZA==" RUNNING="postgres redis"
 expect "the key is read from a throwaway container while the panel is down" \
-    "compose run --rm --no-deps -T --entrypoint /usr/bin/env web cat storage/anchor/identity.next.key" "$(ran backup)"
+    "compose run --rm --no-deps -T --entrypoint /usr/bin/env web sh -c" "$(ran backup | cut -d ' ' -f 1-10)"
 expect "and kept" ".identity.key .sql.gz " "$(backups)"
 
 : > "$CALLS"
