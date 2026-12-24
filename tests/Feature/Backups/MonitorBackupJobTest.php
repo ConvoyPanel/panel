@@ -234,6 +234,18 @@ describe('one that takes very long', function () {
             ->file_name->toBe(FILE_ARCHIVE)
             ->and(Backup::query()->successful()->count())->toBe(1);
     });
+
+    it('is put right when that happened on an older version', function () {
+        $late = ['error_code' => BackupErrorCode::TIMEOUT, 'error_message' => 'Backup did not complete in time and was marked as failed.', 'completed_at' => now()];
+        $this->backup->update([...$late, 'file_name' => FILE_ARCHIVE, 'size' => 1234]);
+        $lost = Backup::factory()->for($this->backup->server)->create([...$late, 'storage_id' => $this->backup->storage_id, 'file_name' => null, 'size' => 0]);
+
+        (require database_path('migrations/2026_12_24_300010_put_late_backups_right.php'))->up();
+
+        expect($this->backup->fresh()->error_code)->toBeNull()
+            ->and($this->backup->fresh()->error_message)->toBeNull()
+            ->and($lost->fresh()->error_code)->toBe(BackupErrorCode::TIMEOUT);
+    });
 });
 
 describe('the archive', function () {
