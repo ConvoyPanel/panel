@@ -21,7 +21,7 @@ const invite = {
     <LinkFallback :href="invite.link" />
 
     <CardFooter>
-      {{ t("If you weren't expecting this, ignore it. The account can't be used until the link is.") }}
+      {{ t("If you weren't expecting this, ignore it. Nobody can use the account until its password is set.") }}
     </CardFooter>
 
     <template #footer>

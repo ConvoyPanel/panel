@@ -5,10 +5,12 @@
  * the message was sent.
  *
  * Deliberately not Maizzle's built-in `<Layout>` — that one hardcodes Inter
- * from Google Fonts and imports the stock Tailwind theme, and we need Geist
- * and the panel's generated tokens instead. `<Head>` still supplies charset,
- * viewport and the Apple reformatting opt-out, so none of those are repeated
- * here.
+ * from Google Fonts and imports the stock Tailwind theme, and we need the
+ * panel's generated tokens instead. `<Head>` still supplies charset, viewport
+ * and the Apple reformatting opt-out, so none of those are repeated here.
+ *
+ * No web font: it would tell a font host about everyone who opens a message.
+ * Readers with Geist installed get it, everyone else their system's font.
  */
 defineProps<{
     /** The inbox preview line. Always set one; clients fall back to body text. */
@@ -37,17 +39,6 @@ const logoDark = '{{ $logoDark }}'
             -->
             <meta name="color-scheme" content="light dark" />
             <meta name="supported-color-schemes" content="light dark" />
-            <link rel="preconnect" href="https://fonts.googleapis.com" />
-            <link
-                rel="preconnect"
-                href="https://fonts.gstatic.com"
-                crossorigin="anonymous"
-            />
-            <link
-                href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap"
-                rel="stylesheet"
-                media="screen"
-            />
             <!--[if mso]>
                 <style>
                     td,th,div,p,a,h1,h2,h3,h4,h5,h6 { font-family: 'Segoe UI', sans-serif; mso-line-height-rule: exactly; }
