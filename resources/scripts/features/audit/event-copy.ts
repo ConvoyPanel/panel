@@ -8,9 +8,14 @@
  * PHP catalog. Adding a case in PHP without adding wording here is therefore a **type error**, not
  * a row that silently renders as a raw dotted key.
  */
-import { fieldLabel, valueLabel } from '@/features/audit/value-labels.ts'
+import {
+    fieldLabel,
+    pendingChangeLabel,
+    valueLabel,
+} from '@/features/audit/value-labels.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { listSeparator } from '@/utils/list.ts'
+import { formatAmount } from '@/utils/format.ts'
+import { joinList, listSeparator } from '@/utils/list.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import byteSize from 'byte-size'
@@ -76,14 +81,7 @@ const changedFields = (properties: AuditProperties): string | null => {
 
     if (!Array.isArray(changed) || changed.length === 0) return null
 
-    const fields = changed.map(field => fieldLabel(String(field)))
-
-    if (fields.length === 1) return fields[0]
-
-    const list = fields.slice(0, -1).join(listSeparator())
-    const last = fields[fields.length - 1]
-
-    return t`${list} and ${last}`
+    return joinList(changed.map(field => fieldLabel(String(field))))
 }
 
 const powerDetail = (properties: AuditProperties): string | null => {
@@ -101,6 +99,18 @@ const size = (properties: AuditProperties, key: string): string | null => {
     return typeof value === 'number'
         ? byteSize(value, { units: 'iec' }).toString()
         : null
+}
+
+/** "1.6 TiB of 2 TiB" */
+const usageOfLimit = ({
+    bandwidth_usage: usage,
+    bandwidth_limit: limit,
+}: AuditProperties): string | null => {
+    if (typeof usage !== 'number' || typeof limit !== 'number') return null
+
+    const [used, total] = [formatAmount(usage), formatAmount(limit)]
+
+    return t`${used} of ${total}`
 }
 
 /** A recorded list of names, isolated like any other text. */
@@ -146,6 +156,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'account.profile.updated': {
         sentence: msg`${actor} updated their profile`,
         detail: changedFields,
+    },
+    'account.email.change-requested': {
+        sentence: msg`${actor} asked to change their email`,
+        detail: p => pick(p, 'email'),
     },
     'account.avatar.updated': {
         sentence: msg`${actor} changed their profile picture`,
@@ -341,6 +355,27 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'server.media.mounted': { sentence: msg`${actor} mounted an ISO` },
     'server.media.unmounted': { sentence: msg`${actor} unmounted an ISO` },
 
+    // What happens to it without anybody asking
+    'server.bandwidth.near-limit': {
+        sentence: msg`The server used 80% of its bandwidth`,
+        detail: usageOfLimit,
+    },
+    'server.bandwidth.limit-reached': {
+        sentence: msg`The server used all of its bandwidth`,
+        detail: usageOfLimit,
+    },
+    'server.restart.pending': {
+        sentence: msg`The server needs a restart`,
+        detail: p =>
+            Array.isArray(p.changes) && p.changes.length > 0
+                ? joinList(
+                      p.changes.map(change =>
+                          pendingChangeLabel(String(change))
+                      )
+                  )
+                : null,
+    },
+
     // Sharing
     'server.subuser.added': {
         sentence: msg`${actor} shared the server`,
@@ -394,7 +429,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'admin.server.suspended': {
         sentence: msg`${actor} suspended the server`,
-        detail: () => null,
+        detail: p => pick(p, 'reason'),
     },
     'admin.server.unsuspended': {
         sentence: msg`${actor} unsuspended the server`,

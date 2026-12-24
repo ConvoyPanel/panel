@@ -1,3 +1,5 @@
+import BandwidthCard from '@/features/bandwidth/components/BandwidthCard.tsx'
+import { bandwidthAllowance } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { useBackupQuotaQuery } from '@/features/servers/backups/api.ts'
 import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
@@ -77,10 +79,7 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
         {
             id: 'bandwidth',
             label: t`Bandwidth`,
-            value:
-                server.bandwidth.limit === -1
-                    ? t`Unmetered`
-                    : formatBytes(server.bandwidth.limit),
+            value: bandwidthAllowance(server.bandwidth.limit),
         },
         // What is on the disk: a rebuild changes it when it replaces the VM.
         ...(server.image
@@ -124,7 +123,12 @@ const ClientOverview = () => {
             <Toolbar />
             <RestoreFailureNotice />
             <RebuildFailureNotice server={server} />
-            <Usage server={server} />
+            {/* On a phone, where the graphs are stacked, the card comes before
+                them rather than four screens down. */}
+            <div className={'flex flex-col gap-5 max-sm:flex-col-reverse'}>
+                <Usage server={server} />
+                {server && <BandwidthCard server={server} />}
+            </div>
             <div
                 className={
                     'grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-5'

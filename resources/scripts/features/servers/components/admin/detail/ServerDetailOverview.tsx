@@ -1,3 +1,5 @@
+import BandwidthCard from '@/features/bandwidth/components/BandwidthCard.tsx'
+import { bandwidthAllowance } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { useServer } from '@/features/servers/admin/api.ts'
 import AwaitingOSNotice from '@/features/servers/components/admin/detail/AwaitingOSNotice.tsx'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
@@ -95,10 +97,7 @@ const specifications = (server: Server): Specification[] => [
     {
         id: 'bandwidth',
         label: t`Bandwidth`,
-        value:
-            server.bandwidth.limit === -1
-                ? t`Unmetered`
-                : formatBytes(server.bandwidth.limit),
+        value: bandwidthAllowance(server.bandwidth.limit),
     },
     {
         id: 'backups',
@@ -191,14 +190,17 @@ const ServerDetailOverview = ({ serverId }: Props) => {
             )}
 
             {server && isReady && (
-                <UsageCard
-                    source={'admin'}
-                    uuid={server.uuid}
-                    server={server}
-                    live={state.data}
-                    liveUpdatedAt={state.dataUpdatedAt}
-                    liveUnknown={state.isError && !state.data}
-                />
+                <div className={'flex flex-col gap-5 max-sm:flex-col-reverse'}>
+                    <UsageCard
+                        source={'admin'}
+                        uuid={server.uuid}
+                        server={server}
+                        live={state.data}
+                        liveUpdatedAt={state.dataUpdatedAt}
+                        liveUnknown={state.isError && !state.data}
+                    />
+                    <BandwidthCard server={server} />
+                </div>
             )}
 
             <div

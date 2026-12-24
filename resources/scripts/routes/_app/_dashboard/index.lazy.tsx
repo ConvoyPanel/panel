@@ -1,4 +1,6 @@
 import { useUser } from '@/features/auth/api.ts'
+import BandwidthBadge from '@/features/bandwidth/components/BandwidthBadge.tsx'
+import { bandwidthStep } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { serverQueries } from '@/features/servers/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
@@ -43,14 +45,17 @@ const describeSize = (server: Server) =>
     ].join(' · ')
 
 /**
- * The lifecycle stage when it is not `ready`, and suspension, as pills. A
- * server with no condition reads Ready, quietly. Same reading as the admin
+ * The lifecycle stage when it is not `ready`, suspension, and bandwidth that
+ * is running out, as pills. A server with no condition reads Ready, quietly. Same reading as the admin
  * list (Servers board).
  */
 const ServerStatus = ({ server }: { server: Server }) => {
     const { i18n } = useLingui()
+    const { bandwidthUsage: usage, bandwidthLimit: limit } = server
 
-    return server.lifecycle === 'ready' && !server.suspendedAt ? (
+    return server.lifecycle === 'ready' &&
+        !server.suspendedAt &&
+        bandwidthStep(usage, limit) === null ? (
         <span className='text-faint'>
             <Trans>Ready</Trans>
         </span>
@@ -70,6 +75,7 @@ const ServerStatus = ({ server }: { server: Server }) => {
                     <Trans>Suspended</Trans>
                 </Badge>
             )}
+            <BandwidthBadge usage={usage} limit={limit} />
         </span>
     )
 }
