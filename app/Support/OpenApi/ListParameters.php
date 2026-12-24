@@ -122,7 +122,7 @@ class ListParameters extends OperationExtension
             }
 
             if ($value instanceof Array_) {
-                $allowed += $this->allowed(array_filter($value->items));
+                $allowed += $this->allowed($value->items);
             } elseif ($value instanceof String_) {
                 $allowed[$value->value] = null;
             } elseif ($value instanceof StaticCall && $this->isAllowed($value) && ($value->args[0]->value ?? null) instanceof String_) {

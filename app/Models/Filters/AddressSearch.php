@@ -2,8 +2,8 @@
 
 namespace App\Models\Filters;
 
-use App\Models\Address;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /** Finds addresses by what somebody has of one: all of it, its start, or a network it's in. */
 final class AddressSearch
@@ -15,8 +15,10 @@ final class AddressSearch
     }
 
     /**
-     * @param  Builder<Address>  $query
-     * @return Builder<Address>
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query  Of addresses, also as a relation's.
+     * @return Builder<TModel>
      */
     public static function apply(Builder $query, string $term): Builder
     {

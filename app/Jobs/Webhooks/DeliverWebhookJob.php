@@ -118,7 +118,7 @@ class DeliverWebhookJob implements ShouldQueue
             $slot->release();
         }
 
-        if ($delivery->status === WebhookDeliveryStatus::SUCCEEDED) {
+        if ($retryAfter === null) {
             $webhook->recordSuccess();
 
             return;
@@ -161,8 +161,8 @@ class DeliverWebhookJob implements ShouldQueue
             ]);
     }
 
-    /** Makes one attempt and records it. Returns how many seconds the receiver asked to wait, or 0. */
-    private function send(WebhookSigner $signer, DestinationGuard $guard, Webhook $webhook): int
+    /** Makes one attempt and records it. Returns null when it's delivered, else how many seconds the receiver asked to wait. */
+    private function send(WebhookSigner $signer, DestinationGuard $guard, Webhook $webhook): ?int
     {
         $delivery = $this->delivery;
         $body = json_encode($delivery->payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -201,7 +201,7 @@ class DeliverWebhookJob implements ShouldQueue
 
             $delivery->save();
 
-            return $this->retryAfter($response);
+            return $response->successful() ? null : $this->retryAfter($response);
         } catch (ConnectionException|BlockedDestinationException|UnresolvedHostException $exception) {
             $delivery->response_status = null;
             $delivery->response_body = null;

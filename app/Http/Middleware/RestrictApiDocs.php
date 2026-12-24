@@ -31,7 +31,7 @@ class RestrictApiDocs
 
         Auth::shouldUse('sanctum');
 
-        if ($request->user() === null) {
+        if (Auth::guest()) {
             throw new AuthenticationException;
         }
 

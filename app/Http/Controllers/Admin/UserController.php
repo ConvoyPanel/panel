@@ -409,9 +409,11 @@ class UserController
         // recorded — it is a working credential until it is consumed.
         Audit::record(AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, subject: $user);
 
+        $response = (new SSOTokenData(userId: $user->id, link: $link))->toResponse($request);
+
         // It works once, so an idempotency key must not bring it back (see HandleIdempotencyKeys).
-        return (new SSOTokenData(userId: $user->id, link: $link))
-            ->toResponse($request)
-            ->withHeaders(['Cache-Control' => 'no-store']);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
     }
 }
