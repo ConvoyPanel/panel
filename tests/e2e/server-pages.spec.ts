@@ -294,6 +294,21 @@ test('an install has one progress, and an older one is not taken for it', async 
     })
 
     await patchServer(page, () => ({ lifecycle: 'installing' }))
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        uuid: 'group-1',
+                        name: 'Debian',
+                        definitions: [
+                            { uuid: 'image-1', name: 'Debian 13 (Trixie)' },
+                        ],
+                    },
+                ],
+            },
+        })
+    )
     await page.route('**/api/client/servers/*/deployment', route =>
         route.fulfill({
             json: {
@@ -307,7 +322,7 @@ test('an install has one progress, and an older one is not taken for it', async 
                     shouldStartOnCompletion: true,
                     requestedAt: new Date().toISOString(),
                     completedAt: isRunning ? null : new Date().toISOString(),
-                    image: null,
+                    image: { uuid: 'image-1', name: 'Debian 13 (Trixie)' },
                     steps: isRunning
                         ? [
                               step(1, 'fetch-image', 'completed'),
@@ -328,6 +343,44 @@ test('an install has one progress, and an older one is not taken for it', async 
     await expect(page.getByText('All steps finished')).toHaveCount(0)
 
     isRunning = true
+    // Its group is already in the name.
+    await expect(
+        page.getByText('Installing \u2068Debian 13 (Trixie)\u2069')
+    ).toBeVisible()
     // One step of four and half of the next, not the step's own 50%.
     await expect(page.getByText('37%', { exact: true })).toBeVisible()
+})
+
+test('what somebody can do fits on one line', async ({ page }) => {
+    await mockState(page, () => ({}))
+    await page.route('**/api/client/servers/*/subusers', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        uuid: '5f4b1c52-7f0e-4c0b-9d0e-000000000004',
+                        name: 'Ada Lovelace',
+                        email: 'ada@e2e.test',
+                        avatarUrl: null,
+                        isPending: false,
+                        permissions: [
+                            'backup.read',
+                            'backup.create',
+                            'backup.restore',
+                        ],
+                        createdAt: '2026-12-20T10:00:00Z',
+                    },
+                ],
+            },
+        })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}/sharing`)
+
+    const cell = page.getByRole('cell', { name: /^List backups/ })
+    await expect(cell).toContainText('and 1 more')
+    const box = (await cell.boundingBox())!
+    expect(box.width).toBeGreaterThan(200)
+    expect(box.height).toBeLessThan(70)
 })
