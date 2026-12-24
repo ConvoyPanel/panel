@@ -59,7 +59,14 @@ test('confirming identity to change the email does not save the profile', async 
     await expect(gate).toBeHidden()
 
     const dialog = page.getByRole('dialog', { name: 'Change email' })
-    await dialog.getByLabel('Email').fill('someone-else@e2e.test')
+    // This panel has no mail server, so the address is typed twice.
+    const email = dialog.getByLabel('New email', { exact: true })
+    const again = dialog.getByLabel('Repeat the new email')
+    await email.fill('someone-else@e2e.test')
+    await again.fill('someone-elze@e2e.test')
+    await dialog.getByRole('button', { name: 'Change email' }).click()
+    await expect(dialog.getByText("The addresses don't match")).toBeVisible()
+    await again.fill('someone-else@e2e.test')
     await dialog.getByRole('button', { name: 'Change email' }).click()
     await expect(dialog.getByText(taken)).toBeVisible()
     // A bubbled submit saves the profile alongside the email; give it time to go out.
