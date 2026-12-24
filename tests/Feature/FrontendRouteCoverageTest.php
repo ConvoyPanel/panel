@@ -58,7 +58,6 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\Servers\FirewallController@update' => 'Application API',
     'Admin\Servers\FirewallController@move' => 'Application API',
     'Admin\Servers\FirewallController@destroy' => 'Application API',
-    'Admin\Servers\PortForwardController@index' => 'Application API',
     'Admin\Servers\PortForwardController@store' => 'Application API',
     'Admin\Servers\PortForwardController@update' => 'Application API',
     'Admin\Servers\PortForwardController@destroy' => 'Application API',
