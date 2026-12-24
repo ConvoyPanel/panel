@@ -381,6 +381,10 @@ class Server extends Model
                 'state_reason' => null,
             ]);
 
+            Address::releaseMigrationReservation(
+                Address::query()->whereIn('migration_deployment_id', $server->deployments()->select('id'))->pluck('id')->all(),
+            );
+
             if ($server->portForwards()->delete() > 0) {
                 dispatch(new SyncPortForwardsJob($server->node_id))->afterCommit();
             }

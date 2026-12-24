@@ -122,11 +122,29 @@ class ProxmoxMigrationClient extends ProxmoxClient
     }
 
     /**
+     * Stop one guest at once, addressed the same way.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function stopGuest(Node $node, int $vmid): ?string
+    {
+        $response = $this->setNode($node)
+            ->getHttpClientWithParams(['vmid' => $vmid])
+            ->post('/api2/json/nodes/{node}/qemu/{vmid}/status/stop', ['timeout' => 30])
+            ->json();
+
+        $upid = $this->getData($response);
+
+        return is_string($upid) ? $upid : null;
+    }
+
+    /**
      * Destroy one guest, addressed by node and VMID.
      *
-     * Only ever pointed at a destination guest a failed migration left behind:
-     * the source guest is destroyed through the normal delete path, against
-     * the row that still describes it. `purge` clears the guest out of any job
+     * Only ever pointed at a guest that a migration left on a node its server
+     * isn't on: the source guest is destroyed through the normal delete path,
+     * against the row that still describes it. `purge` clears the guest out of any job
      * and replication config so a half-restored VMID is genuinely free for the
      * retry; `destroy-unreferenced-disks` is off because a restore writes only
      * volumes it owns and nothing else on that VMID should be assumed ours.

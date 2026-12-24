@@ -9,6 +9,7 @@ use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\MigrationLeftoverService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -50,8 +51,12 @@ class RemoveMigrationCopyJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(GuestIdentityService $identity, ProxmoxMigrationClient $client, ProxmoxTaskWatcher $tasks): void
-    {
+    public function handle(
+        GuestIdentityService $identity,
+        ProxmoxMigrationClient $client,
+        ProxmoxTaskWatcher $tasks,
+        MigrationLeftoverService $leftovers,
+    ): void {
         $transfer = ServerMigrationTransfer::find($this->transferId);
         $server = $transfer?->server;
 
@@ -63,6 +68,13 @@ class RemoveMigrationCopyJob implements ShouldQueue
         $owner = $identity->identify($server, $node, $transfer->destination_vmid);
 
         if ($owner === VmidOwner::NO_GUEST) {
+            // The restore may only be downloading yet, if the node couldn't be told to stop.
+            if ($transfer->install_job_id === null || $leftovers->endInstall($transfer)) {
+                $transfer->update(['install_job_id' => null]);
+            } else {
+                $this->release(15);
+            }
+
             return;
         }
 
@@ -106,6 +118,11 @@ class RemoveMigrationCopyJob implements ShouldQueue
 
         if ($reason !== null) {
             throw new RuntimeException($reason);
+        }
+
+        // A task that still runs may fail yet.
+        if ($task !== null) {
+            $transfer->update(['install_job_id' => null]);
         }
     }
 

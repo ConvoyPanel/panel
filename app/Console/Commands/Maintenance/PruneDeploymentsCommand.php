@@ -168,8 +168,10 @@ class PruneDeploymentsCommand extends Command
 
         $query = Deployment::query()
             ->where('requested_at', '<=', $threshold)
-            // Its last migration is what it can be started with again.
-            ->whereDoesntHave('server', fn (Builder $server) => $server->whereNotNull('pending_network'));
+            // Its last migration is what it can be started with again, and says where its VM is.
+            ->whereDoesntHave('server', fn (Builder $server) => $server
+                ->whereNotNull('pending_network')
+                ->orWhere('lifecycle', ServerLifecycle::MIGRATION_FAILED));
 
         $count = $query->count();
 

@@ -9,6 +9,7 @@ use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\DeploymentStep;
 use App\Models\Node;
 use App\Models\ServerMigrationTransfer;
+use App\Services\Servers\MigrationLeftoverService;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
@@ -54,9 +55,12 @@ class StepWaitData extends Data
 
     private static function downNode(DeploymentStep $step): ?Node
     {
+        $server = $step->deployment->server;
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $step->deployment_id);
 
-        return collect([$transfer?->sourceNode, $transfer?->destinationNode, $step->deployment->server->node])
+        return collect([$transfer?->sourceNode, $transfer?->destinationNode, $server->node])
+            // A deletion also needs the nodes that a migration left something on.
+            ->merge($step->deployment->type === DeploymentType::DELETE ? app(MigrationLeftoverService::class)->nodes($server) : [])
             ->filter()
             ->first(fn (Node $node) => SkipIfNodeIsDown::isDown($node));
     }
