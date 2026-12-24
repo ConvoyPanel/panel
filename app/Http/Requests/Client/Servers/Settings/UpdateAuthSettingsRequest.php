@@ -70,10 +70,12 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
                 ));
 
                 foreach ($lines as $index => $line) {
+                    $isPrivateKey = str_contains($line, 'PRIVATE KEY-----');
+
                     (new SshPublicKey)->validate(
                         'ssh_keys',
                         $line,
-                        fn () => $validator->errors()->add('ssh_keys', str_contains($line, 'PRIVATE KEY-----')
+                        fn () => $validator->errors()->add('ssh_keys', $isPrivateKey
                             ? __('That is a private key. Use the contents of the .pub file instead.')
                             : __('Key :number isn\'t a valid SSH public key.', ['number' => $index + 1])),
                     );
