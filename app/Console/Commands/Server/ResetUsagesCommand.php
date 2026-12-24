@@ -3,15 +3,15 @@
 namespace App\Console\Commands\Server;
 
 use App\Models\Server;
+use App\Services\Servers\BandwidthPeriodService;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Database\Query\Builder;
 
 class ResetUsagesCommand extends Command
 {
     /**
      * @var string
      */
-    protected $description = 'Reset each server\'s bandwidth usage on its own monthly anniversary.';
+    protected $description = 'Start each server\'s bandwidth usage over on its reset day, and keep what it used.';
 
     /**
      * @var string
@@ -19,33 +19,21 @@ class ResetUsagesCommand extends Command
     protected $signature = 'servers:reset-usages';
 
     /**
-     * Runs daily and zeroes the bandwidth usage of every server whose reset
-     * anchor falls on today. The anchor is `bandwidth_reset_day`, falling back to
-     * the server's creation day. Anchors past the current month's length (e.g. 31
-     * in February) collapse onto the last day of the month.
-     *
-     * See docs/bandwidth-rate-limiting-plan.md §6.
+     * Runs daily. It looks at when each server's period should have ended rather than at today's
+     * date, so a day the panel was down is made up for on the next one.
      */
-    public function handle(): void
+    public function handle(BandwidthPeriodService $periods): void
     {
-        $now = now();
-        $today = $now->day;
-        $daysInMonth = $now->daysInMonth;
+        $count = 0;
 
-        // COALESCE(bandwidth_reset_day, day-of-created_at): the effective anchor.
-        $anchor = 'COALESCE(bandwidth_reset_day, EXTRACT(DAY FROM created_at))';
-
-        $count = Server::query()
-            ->where(function (Builder $query) use ($anchor, $today, $daysInMonth) {
-                $query->whereRaw("{$anchor} = ?", [$today]);
-
-                // On the last day of the month, also sweep anchors that never
-                // occur this month (29–31 in short months).
-                if ($today === $daysInMonth) {
-                    $query->orWhereRaw("{$anchor} > ?", [$daysInMonth]);
-                }
-            })
-            ->update(['bandwidth_usage' => 0]);
+        Server::query()
+            ->select(['id', 'created_at', 'bandwidth_reset_day', 'bandwidth_period_started_at'])
+            ->lazyById()
+            ->filter(fn (Server $server) => $server->bandwidthPeriodEnd()->isPast())
+            ->each(function (Server $server) use ($periods, &$count) {
+                $periods->close($server->id);
+                $count++;
+            });
 
         $this->info("Reset bandwidth usage for {$count} server(s).");
     }

@@ -75,6 +75,7 @@ it('describes what the application API answers', function () {
     ]);
     $delivery = $webhook->deliveries()->sole();
     $this->server->update(['flagged_at' => now(), 'flag_reason' => ServerFlagReason::cases()[0], 'flag_properties' => []]);
+    $this->server->bandwidthPeriods()->create(['started_at' => now()->subMonths(2), 'ended_at' => now()->subMonth(), 'usage' => 5, 'limit' => -1]);
     app(CreateAccountTokenService::class)->handle($this->owner, 'mine');
 
     $server = "/servers/{$this->server->uuid}";
@@ -92,6 +93,8 @@ it('describes what the application API answers', function () {
         '/servers/{server}/port-forwards' => "{$server}/port-forwards",
         '/servers/{server}/subusers' => "{$server}/subusers",
         '/servers/tags' => '/servers/tags',
+        '/servers/bandwidth' => '/servers/bandwidth',
+        '/servers/{server}/bandwidth' => "{$server}/bandwidth",
         '/server-presets' => '/server-presets',
         '/server-presets/{serverPreset}' => "/server-presets/{$preset->uuid}",
         '/users' => '/users',
@@ -172,6 +175,7 @@ it('describes what the client API answers', function () {
         '/servers/{server}/audit-logs' => "{$server}/audit-logs",
         '/servers/{server}/backups' => "{$server}/backups",
         '/servers/{server}/backup-schedules' => "{$server}/backup-schedules",
+        '/servers/{server}/bandwidth' => "{$server}/bandwidth",
         '/servers/{server}/firewall/policies' => "{$server}/firewall/policies",
         '/servers/{server}/port-forwards' => "{$server}/port-forwards",
         '/servers/{server}/subusers' => "{$server}/subusers",

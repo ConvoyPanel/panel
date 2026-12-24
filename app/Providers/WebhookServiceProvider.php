@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Data\Server\Bandwidth\BandwidthUsageData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Webhook\WebhookEvent;
@@ -28,7 +29,10 @@ class WebhookServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Server::created(fn (Server $server) => $this->webhooks()->notify(WebhookEvent::SERVER_CREATED, $server));
-        Server::deleted(fn (Server $server) => $this->webhooks()->notify(WebhookEvent::SERVER_DELETED, $server));
+        Server::deleted(fn (Server $server) => $this->webhooks()->notify(WebhookEvent::SERVER_DELETED, $server, [
+            // Its months are gone with it.
+            'bandwidth' => [...BandwidthUsageData::current($server)->toArray(), 'to' => now()->toAtomString()],
+        ]));
 
         Server::updated(function (Server $server) {
             $changed = array_values(array_intersect(self::SERVER_SETTINGS, $server->getChangedAttributeNames()));

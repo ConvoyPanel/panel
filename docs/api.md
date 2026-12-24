@@ -293,11 +293,27 @@ fails and the server stays as it was, so send it again later. To suspend a custo
 `deleting` until then, and afterward the server answers 404. If the deletion fails, it's `deletion_failed`. A user can
 only be deleted once they have no servers.
 
-## Traffic
+## Bandwidth
 
-Each server in `GET /servers` has `bandwidthUsage`, `bandwidthLimit` and `bandwidthResetDay`. The usage is what was used
-since the quota last started over, which happens on that day of the month. Earlier months aren't kept, so read the usage
-before the reset if you bill for it.
+A server's usage counts what it sent and received since its reset day, `bandwidthResetDay`. On that day the month's
+total is kept and the usage starts over. All numbers are in bytes, and a `limit` of -1 is unlimited.
+
+- `GET /servers/bandwidth` lists every server with its external ID, what it used so far this month (`current`) and in
+  the last month that ended (`previous`). One call a day is enough to bill for traffic.
+- `GET /servers/{server}/bandwidth` has one server's `current` month and its `past` ones. Months are kept for two years,
+  and deleted with the server. `server.deleted` still carries the last one.
+- The `bandwidth.reset` [webhook](#webhooks) has the total as soon as a month ends.
+
+```json
+{
+  "id": 12, "uuid": "…", "externalId": "service-42", "name": "web-1", "userId": 7,
+  "current": { "usage": 81604378624, "limit": 1099511627776, "from": "2026-12-14T00:05:01+00:00", "to": "2027-01-14T00:00:00+00:00" },
+  "previous": { "usage": 912680550400, "limit": 1099511627776, "from": "2026-11-14T00:05:00+00:00", "to": "2026-12-14T00:05:01+00:00" }
+}
+```
+
+A server's first month starts when it's created, and one whose reset day was changed can be shorter or longer. `from`
+and `to` say what a total covers. The client API has `GET /servers/{server}/bandwidth` too, for a customer's own servers.
 
 ## Signing a customer in
 
@@ -328,10 +344,10 @@ These are the ones an integration usually needs. Each carries the server and its
 | `server.unsuspended` | Its suspension was lifted. | |
 | `server.moved` | It runs on another node now, after a migration or because Proxmox moved it. | `node` |
 | `server.move_failed` | A migration failed. | `node`, the one it's on, and `deployment` |
-| `server.deleted` | It was deleted from the panel. | |
+| `server.deleted` | It was deleted from the panel. | `bandwidth`, what it used since its last reset |
 | `server.delete_failed` | Its deletion failed, and it still exists. | `deployment` |
-| `bandwidth.warning` | It used 80% of its bandwidth. Once per month. | `bandwidth` |
-| `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | `bandwidth` |
+| `bandwidth.warning` | It used 80% of its bandwidth. Once per month. | `bandwidth`, this month so far |
+| `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | `bandwidth`, this month so far |
 | `bandwidth.reset` | Its month ended and its usage starts over. | `bandwidth`, with the month's total |
 | `backup.completed` | A backup finished. | `backup` |
 | `backup.failed` | A backup failed. | `backup` |

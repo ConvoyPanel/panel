@@ -233,6 +233,7 @@ Route::prefix('/servers')->group(function () {
     Route::post('/', [Admin\ServerController::class, 'store']);
     Route::get('/tags', [Admin\ServerTagController::class, 'index']);
     Route::patch('/tags', [Admin\ServerTagController::class, 'update']);
+    Route::get('/bandwidth', [Admin\ServerBandwidthController::class, 'index']);
 
     // The import wizard. Guests on registered nodes that Convoy doesn't own,
     // read from the /cluster/resources the poll already uses and never stored.
@@ -268,6 +269,9 @@ Route::prefix('/servers')->group(function () {
             // For a server flagged because Convoy doesn't recognize the VM at its VMID. Also one
             // whose deletion failed for that reason.
             Route::post('/confirm-guest', [Admin\ServerController::class, 'confirmGuest'])
+                ->withoutMiddleware(ValidateServerLifecycleMiddleware::class);
+
+            Route::get('/bandwidth', [Admin\ServerBandwidthController::class, 'show'])
                 ->withoutMiddleware(ValidateServerLifecycleMiddleware::class);
 
             // GET /state reads the guest's live condition; POST /power sends a command. They

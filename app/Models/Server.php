@@ -56,6 +56,7 @@ use Illuminate\Support\Str;
  * @property ?int $speed_limit
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?int $bandwidth_reset_day
+ * @property ?CarbonImmutable $bandwidth_period_started_at When the usage last started over, or null if it counts from the server's creation.
  * @property ?int $vlan_tag
  * @property ?list<string> $host_keys The guest's SSH host keys as its agent last reported them, one `<algorithm> <base64>` line each.
  * @property ?CarbonImmutable $host_keys_fetched_at When they were read. Both are cleared when a rebuild or restore replaces the disk.
@@ -145,6 +146,7 @@ class Server extends Model
             'speed_limit' => 'integer',
             'overage_penalty' => OveragePenaltyCast::class,
             'bandwidth_reset_day' => 'integer',
+            'bandwidth_period_started_at' => 'immutable_datetime',
             'vlan_tag' => 'integer',
             'host_keys' => 'array',
             'tags' => 'array',
@@ -452,6 +454,41 @@ class Server extends Model
     public function bandwidthResetDay(): int
     {
         return $this->bandwidth_reset_day ?? $this->created_at->day;
+    }
+
+    /** When `bandwidth_usage` started counting. */
+    public function bandwidthPeriodStart(): CarbonImmutable
+    {
+        return $this->bandwidth_period_started_at ?? $this->created_at->toImmutable();
+    }
+
+    /**
+     * When it starts over: the first reset day after the period began. A day the month doesn't
+     * have, such as the 31st in February, is its last.
+     */
+    public function bandwidthPeriodEnd(): CarbonImmutable
+    {
+        $start = $this->bandwidthPeriodStart()->startOfDay();
+        $month = $start->startOfMonth();
+        $on = fn (CarbonImmutable $month) => $month->setDay(min($this->bandwidthResetDay(), $month->daysInMonth));
+
+        return $on($month)->gt($start) ? $on($month) : $on($month->addMonth());
+    }
+
+    /**
+     * The finished periods, the newest first.
+     *
+     * @return HasMany<BandwidthPeriod, $this>
+     */
+    public function bandwidthPeriods(): HasMany
+    {
+        return $this->hasMany(BandwidthPeriod::class)->orderByDesc('ended_at')->orderByDesc('id');
+    }
+
+    /** @return HasOne<BandwidthPeriod, $this> */
+    public function lastBandwidthPeriod(): HasOne
+    {
+        return $this->hasOne(BandwidthPeriod::class)->ofMany(['ended_at' => 'max', 'id' => 'max']);
     }
 
     public function isInstalled(): bool
