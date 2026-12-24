@@ -568,10 +568,13 @@ class Node extends Model
      * Whether a backup could be stored at all. Cheaper than backupStorage() when
      * the caller only needs to know that one exists -- the client uses it to
      * disable the create action up front instead of failing the request.
+     *
+     * Asked once per node: a list of servers shares one Node between those on it, and asks for
+     * each.
      */
     public function hasBackupStorage(): bool
     {
-        return $this->storages()->stores(StorageContentType::BACKUPS)->exists();
+        return once(fn () => $this->storages()->stores(StorageContentType::BACKUPS)->exists());
     }
 
     /** Bytes of memory the node may hand out in all: its own plus the overallocation. */
