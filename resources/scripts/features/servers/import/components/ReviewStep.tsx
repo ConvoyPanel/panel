@@ -1,3 +1,4 @@
+import AddressText from '@/features/servers/components/AddressText.tsx'
 import { formatGib } from '@/features/servers/components/admin/Create/form.ts'
 import { useUser } from '@/features/users/api.ts'
 import { listSeparator } from '@/utils/list.ts'
@@ -71,6 +72,8 @@ const Lines = ({ items }: { items: ReactNode[] }) => (
         ))}
     </span>
 )
+
+const addressText = (address: string) => <AddressText address={address} />
 
 /**
  * The addresses by where they end up: the block is the label, so no row
@@ -184,12 +187,12 @@ const ReviewStep = ({
             <ReviewCard title={t`Addresses`} step={NETWORK} onEdit={onEdit}>
                 {groups.map(([block, ips]) => (
                     <CardDetail key={block} label={block}>
-                        <Lines items={ips} />
+                        <Lines items={ips.map(addressText)} />
                     </CardDetail>
                 ))}
                 {removed.length > 0 && (
                     <CardDetail label={t`Removed`}>
-                        <Lines items={removed} />
+                        <Lines items={removed.map(addressText)} />
                     </CardDetail>
                 )}
                 <CardDetail label={t`Firewall`}>

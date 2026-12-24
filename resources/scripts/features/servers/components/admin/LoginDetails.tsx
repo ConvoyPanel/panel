@@ -1,3 +1,4 @@
+import AddressText from '@/features/servers/components/AddressText.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck, IconCopy, IconEye, IconEyeOff } from '@tabler/icons-react'
@@ -60,7 +61,7 @@ const LoginDetails = ({ address, user, password }: ServerLogin) => {
                     label={t`Address`}
                     valueClassName={'[overflow-wrap:anywhere]'}
                 >
-                    {address ?? t`None`}
+                    {address ? <AddressText address={address} /> : t`None`}
                 </CardDetail>
                 <CardDetail label={t`User`}>
                     {user ?? t`The image’s default user`}
