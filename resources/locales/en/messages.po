@@ -1103,10 +1103,6 @@ msgstr "{count, plural, one {# address} other {# addresses}} · {ipv4} IPv4 · {
 msgid "{count, plural, one {# address/range} other {# addresses/ranges}}"
 msgstr "{count, plural, one {# address/range} other {# addresses/ranges}}"
 
-#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
-msgid "{count, plural, one {# backup stays on {node}. It can't be restored after the move, only deleted.} other {# backups stay on {node}. They can't be restored after the move, only deleted.}}"
-msgstr "{count, plural, one {# backup stays on {node}. It can't be restored after the move, only deleted.} other {# backups stay on {node}. They can't be restored after the move, only deleted.}}"
-
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "{count, plural, one {# exempt} other {# exempt}}"
 msgstr "{count, plural, one {# exempt} other {# exempt}}"
@@ -1906,8 +1902,8 @@ msgid "{server} is still off, as it was before."
 msgstr "{server} is still off, as it was before."
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "{serverName} shuts down and starts again afterwards."
-msgstr "{serverName} shuts down and starts again afterwards."
+msgid "{serverName} shuts down, and starts again with the password and SSH keys from then."
+msgstr "{serverName} shuts down, and starts again with the password and SSH keys from then."
 
 #: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
 msgid "{servers, plural, one {# server has a disk on it. Move or delete the server first.} other {# servers have a disk on it. Move or delete them first.}}"
@@ -1980,6 +1976,10 @@ msgstr "{stepCount, plural, one {# step} other {All # steps}}"
 #: resources/scripts/features/node-changes/components/ContinueButton.tsx
 msgid "{stopped, plural, one {# suspended server is stopped.} other {# suspended servers are stopped.}}"
 msgstr "{stopped, plural, one {# suspended server is stopped.} other {# suspended servers are stopped.}}"
+
+#: resources/scripts/features/servers/components/admin/migration/MigrateServersDialog.tsx
+msgid "{stranded, plural, one {# backup stays on {node} and can’t be restored} other {# backups stay on {node} and can’t be restored}}"
+msgstr "{stranded, plural, one {# backup stays on {node} and can’t be restored} other {# backups stay on {node} and can’t be restored}}"
 
 #: resources/scripts/features/servers/components/admin/migration/WhatChanges.tsx
 msgid "{stranded, plural, one {# of {total} stays on {node} and can’t be restored} other {# of {total} stay on {node} and can’t be restored}}"
@@ -2337,6 +2337,10 @@ msgstr "A preset fills in the protocol and ports."
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "A Proxmox Backup Server. Backups only. Data that several backups have in common is stored once."
 msgstr "A Proxmox Backup Server. Backups only. Data that several backups have in common is stored once."
+
+#: resources/scripts/features/webhooks/event-copy.ts
+msgid "A rebuild was canceled"
+msgstr "A rebuild was canceled"
 
 #: resources/scripts/features/webhooks/event-copy.ts
 msgid "A server couldn't be deleted"
@@ -3982,12 +3986,12 @@ msgid "Being created"
 msgstr "Being created"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
-#: resources/scripts/features/nodes/components/Overview/NodeAccessNotices.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId.tsx
 msgid "Block"
 msgstr "Block"
 
 #: resources/scripts/features/nodes/components/Network/BlockAccessDialog.tsx
+#: resources/scripts/features/nodes/components/Overview/NodeAccessNotices.tsx
 msgid "Block access"
 msgstr "Block access"
 
@@ -6926,10 +6930,6 @@ msgstr "disk, datastore, space"
 msgid "Disks"
 msgstr "Disks"
 
-#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Disks added since then are kept."
-msgstr "Disks added since then are kept."
-
 #: resources/scripts/features/overview/components/admin/AttentionRow.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/notices/AddressChangeNotice.tsx
@@ -7001,7 +7001,11 @@ msgid "Done"
 msgstr "Done"
 
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
+msgid "Down"
+msgstr "Down"
+
 #: resources/scripts/features/servers/console/KeyBar.tsx
+msgctxt "arrow key"
 msgid "Down"
 msgstr "Down"
 
@@ -7489,8 +7493,12 @@ msgid "Everything"
 msgstr "Everything"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Everything saved since {createdAt} is lost, and the password and SSH keys go back to what they were then."
-msgstr "Everything saved since {createdAt} is lost, and the password and SSH keys go back to what they were then."
+msgid "Everything saved since {createdAt} is lost, except on disks added later."
+msgstr "Everything saved since {createdAt} is lost, except on disks added later."
+
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Everything saved since {createdAt} is lost."
+msgstr "Everything saved since {createdAt} is lost."
 
 #: resources/scripts/features/subusers/access-levels.ts
 msgid "Everything you can do, except sharing the server"
@@ -8750,6 +8758,10 @@ msgid "Its file was deleted outside Convoy."
 msgstr "Its file was deleted outside Convoy."
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its migration is finished"
+msgstr "Its migration is finished"
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its migration is undone"
 msgstr "Its migration is undone"
 
@@ -8761,13 +8773,17 @@ msgstr "Its node didn’t say whether it can move."
 msgid "Its owner can use it again. It starts if it was running when it was suspended."
 msgstr "Its owner can use it again. It starts if it was running when it was suspended."
 
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its restore is finished"
+msgstr "Its restore is finished"
+
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "Its versions go with it."
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM isn't on {node} anymore. The server is removed from Convoy. Its backups stay on their storage."
-msgstr "Its VM isn't on {node} anymore. The server is removed from Convoy. Its backups stay on their storage."
+msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
+msgstr "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
 
 #: resources/scripts/features/audit/components/AuditEntryRow.tsx
 msgid "Just now"
@@ -15130,6 +15146,10 @@ msgstr "The panel’s certificate has expired"
 msgid "The panel’s disk is {percent}% full"
 msgstr "The panel’s disk is {percent}% full"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "The password and SSH keys go back to what they were then."
+msgstr "The password and SSH keys go back to what they were then."
+
 #: resources/scripts/features/servers/components/admin/Create/CreatedServer.tsx
 msgid "The password isn’t shown again."
 msgstr "The password isn’t shown again."
@@ -16036,7 +16056,11 @@ msgid "Untracked"
 msgstr "Untracked"
 
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
+msgid "Up"
+msgstr "Up"
+
 #: resources/scripts/features/servers/console/KeyBar.tsx
+msgctxt "arrow key"
 msgid "Up"
 msgstr "Up"
 

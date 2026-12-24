@@ -1103,10 +1103,6 @@ msgstr "{count, plural, other {# 个地址}} · {ipv4} 个 IPv4 · {ipv6} 个 IP
 msgid "{count, plural, one {# address/range} other {# addresses/ranges}}"
 msgstr "{count, plural, other {# 个地址/范围}}"
 
-#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
-msgid "{count, plural, one {# backup stays on {node}. It can't be restored after the move, only deleted.} other {# backups stay on {node}. They can't be restored after the move, only deleted.}}"
-msgstr "{count, plural, other {# 个备份会留在 {node} 上。迁移后无法恢复这些备份，只能删除。}}"
-
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "{count, plural, one {# exempt} other {# exempt}}"
 msgstr "{count, plural, other {# 台豁免}}"
@@ -1906,8 +1902,8 @@ msgid "{server} is still off, as it was before."
 msgstr "{server} 仍处于关机状态，与之前一样。"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "{serverName} shuts down and starts again afterwards."
-msgstr "{serverName} 会关机，并在完成后重新开机。"
+msgid "{serverName} shuts down, and starts again with the password and SSH keys from then."
+msgstr "{serverName} 会关机，并在完成后重新开机，使用当时的密码和 SSH 密钥。"
 
 #: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
 msgid "{servers, plural, one {# server has a disk on it. Move or delete the server first.} other {# servers have a disk on it. Move or delete them first.}}"
@@ -1980,6 +1976,10 @@ msgstr "{stepCount, plural, other {全部 # 个步骤}}"
 #: resources/scripts/features/node-changes/components/ContinueButton.tsx
 msgid "{stopped, plural, one {# suspended server is stopped.} other {# suspended servers are stopped.}}"
 msgstr "{stopped, plural, other {# 台已暂停的服务器会被停止。}}"
+
+#: resources/scripts/features/servers/components/admin/migration/MigrateServersDialog.tsx
+msgid "{stranded, plural, one {# backup stays on {node} and can’t be restored} other {# backups stay on {node} and can’t be restored}}"
+msgstr "{stranded, plural, other {# 个备份会留在 {node} 上，无法恢复}}"
 
 #: resources/scripts/features/servers/components/admin/migration/WhatChanges.tsx
 msgid "{stranded, plural, one {# of {total} stays on {node} and can’t be restored} other {# of {total} stay on {node} and can’t be restored}}"
@@ -2337,6 +2337,10 @@ msgstr "预设会自动填写协议和端口。"
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "A Proxmox Backup Server. Backups only. Data that several backups have in common is stored once."
 msgstr "Proxmox Backup Server，仅用于备份。多个备份中相同的数据只存储一次。"
+
+#: resources/scripts/features/webhooks/event-copy.ts
+msgid "A rebuild was canceled"
+msgstr "重装系统已取消"
 
 #: resources/scripts/features/webhooks/event-copy.ts
 msgid "A server couldn't be deleted"
@@ -3982,12 +3986,12 @@ msgid "Being created"
 msgstr "正在创建"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
-#: resources/scripts/features/nodes/components/Overview/NodeAccessNotices.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId.tsx
 msgid "Block"
 msgstr "地址段"
 
 #: resources/scripts/features/nodes/components/Network/BlockAccessDialog.tsx
+#: resources/scripts/features/nodes/components/Overview/NodeAccessNotices.tsx
 msgid "Block access"
 msgstr "阻止访问"
 
@@ -6926,10 +6930,6 @@ msgstr "磁盘、硬盘、数据存储、空间"
 msgid "Disks"
 msgstr "磁盘"
 
-#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Disks added since then are kept."
-msgstr "之后添加的磁盘会保留。"
-
 #: resources/scripts/features/overview/components/admin/AttentionRow.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/notices/AddressChangeNotice.tsx
@@ -7001,9 +7001,13 @@ msgid "Done"
 msgstr "完成"
 
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
-#: resources/scripts/features/servers/console/KeyBar.tsx
 msgid "Down"
 msgstr "下降"
+
+#: resources/scripts/features/servers/console/KeyBar.tsx
+msgctxt "arrow key"
+msgid "Down"
+msgstr "向下"
 
 #: resources/scripts/features/account/components/RecoveryCodeList.tsx
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
@@ -7489,8 +7493,12 @@ msgid "Everything"
 msgstr "全部"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Everything saved since {createdAt} is lost, and the password and SSH keys go back to what they were then."
-msgstr "{createdAt} 之后保存的所有内容都将丢失，密码和 SSH 密钥会恢复为当时的内容。"
+msgid "Everything saved since {createdAt} is lost, except on disks added later."
+msgstr "{createdAt} 之后保存的所有内容都将丢失，之后添加的磁盘除外。"
+
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Everything saved since {createdAt} is lost."
+msgstr "{createdAt} 之后保存的所有内容都将丢失。"
 
 #: resources/scripts/features/subusers/access-levels.ts
 msgid "Everything you can do, except sharing the server"
@@ -8750,6 +8758,10 @@ msgid "Its file was deleted outside Convoy."
 msgstr "其文件已在 Convoy 之外被删除。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its migration is finished"
+msgstr "完成其迁移"
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its migration is undone"
 msgstr "撤销其迁移"
 
@@ -8761,12 +8773,16 @@ msgstr "其节点未返回能否迁移的结果。"
 msgid "Its owner can use it again. It starts if it was running when it was suspended."
 msgstr "其所有者可以再次使用。如果暂停时正在运行，则会自动开机。"
 
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its restore is finished"
+msgstr "完成其恢复"
+
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "其版本也会一并删除。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM isn't on {node} anymore. The server is removed from Convoy. Its backups stay on their storage."
+msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
 msgstr "其虚拟机已不在 {node} 上。服务器将从 Convoy 中移除，其备份会保留在存储上。"
 
 #: resources/scripts/features/audit/components/AuditEntryRow.tsx
@@ -15130,6 +15146,10 @@ msgstr "面板的证书已过期"
 msgid "The panel’s disk is {percent}% full"
 msgstr "面板的磁盘已使用 {percent}%"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "The password and SSH keys go back to what they were then."
+msgstr "密码和 SSH 密钥会恢复为当时的内容。"
+
 #: resources/scripts/features/servers/components/admin/Create/CreatedServer.tsx
 msgid "The password isn’t shown again."
 msgstr "密码不会再次显示。"
@@ -16036,9 +16056,13 @@ msgid "Untracked"
 msgstr "未跟踪"
 
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
-#: resources/scripts/features/servers/console/KeyBar.tsx
 msgid "Up"
 msgstr "上升"
+
+#: resources/scripts/features/servers/console/KeyBar.tsx
+msgctxt "arrow key"
+msgid "Up"
+msgstr "向上"
 
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "Up to {rangeEnd}"

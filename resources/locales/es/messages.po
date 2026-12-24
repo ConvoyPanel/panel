@@ -1103,10 +1103,6 @@ msgstr "{count, plural, one {# dirección} other {# direcciones}} · {ipv4} IPv4
 msgid "{count, plural, one {# address/range} other {# addresses/ranges}}"
 msgstr "{count, plural, one {# dirección o rango} other {# direcciones o rangos}}"
 
-#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
-msgid "{count, plural, one {# backup stays on {node}. It can't be restored after the move, only deleted.} other {# backups stay on {node}. They can't be restored after the move, only deleted.}}"
-msgstr "{count, plural, one {# copia de seguridad se queda en {node}. Tras el traslado no se podrá restaurar, solo eliminar.} other {# copias de seguridad se quedan en {node}. Tras el traslado no se podrán restaurar, solo eliminar.}}"
-
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "{count, plural, one {# exempt} other {# exempt}}"
 msgstr "{count, plural, one {# exento} other {# exentos}}"
@@ -1906,8 +1902,8 @@ msgid "{server} is still off, as it was before."
 msgstr "{server} sigue apagado, como antes."
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "{serverName} shuts down and starts again afterwards."
-msgstr "{serverName} se apaga y vuelve a iniciarse después."
+msgid "{serverName} shuts down, and starts again with the password and SSH keys from then."
+msgstr "{serverName} se apaga y vuelve a iniciarse con la contraseña y las claves SSH de entonces."
 
 #: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
 msgid "{servers, plural, one {# server has a disk on it. Move or delete the server first.} other {# servers have a disk on it. Move or delete them first.}}"
@@ -1980,6 +1976,10 @@ msgstr "{stepCount, plural, one {# paso} other {Los # pasos}}"
 #: resources/scripts/features/node-changes/components/ContinueButton.tsx
 msgid "{stopped, plural, one {# suspended server is stopped.} other {# suspended servers are stopped.}}"
 msgstr "{stopped, plural, one {Se detiene # servidor suspendido.} other {Se detienen # servidores suspendidos.}}"
+
+#: resources/scripts/features/servers/components/admin/migration/MigrateServersDialog.tsx
+msgid "{stranded, plural, one {# backup stays on {node} and can’t be restored} other {# backups stay on {node} and can’t be restored}}"
+msgstr "{stranded, plural, one {# copia de seguridad se queda en {node} y no se puede restaurar} other {# copias de seguridad se quedan en {node} y no se pueden restaurar}}"
 
 #: resources/scripts/features/servers/components/admin/migration/WhatChanges.tsx
 msgid "{stranded, plural, one {# of {total} stays on {node} and can’t be restored} other {# of {total} stay on {node} and can’t be restored}}"
@@ -2337,6 +2337,10 @@ msgstr "Un servicio predefinido rellena el protocolo y los puertos."
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "A Proxmox Backup Server. Backups only. Data that several backups have in common is stored once."
 msgstr "Un Proxmox Backup Server. Solo copias de seguridad. Los datos que varias copias tienen en común se guardan una sola vez."
+
+#: resources/scripts/features/webhooks/event-copy.ts
+msgid "A rebuild was canceled"
+msgstr "Se canceló una reconstrucción"
 
 #: resources/scripts/features/webhooks/event-copy.ts
 msgid "A server couldn't be deleted"
@@ -3982,12 +3986,12 @@ msgid "Being created"
 msgstr "Creación en curso"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
-#: resources/scripts/features/nodes/components/Overview/NodeAccessNotices.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId.tsx
 msgid "Block"
 msgstr "Bloque"
 
 #: resources/scripts/features/nodes/components/Network/BlockAccessDialog.tsx
+#: resources/scripts/features/nodes/components/Overview/NodeAccessNotices.tsx
 msgid "Block access"
 msgstr "Bloquear acceso"
 
@@ -6926,10 +6930,6 @@ msgstr "disco, datastore, espacio"
 msgid "Disks"
 msgstr "Discos"
 
-#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Disks added since then are kept."
-msgstr "Los discos añadidos desde entonces se conservan."
-
 #: resources/scripts/features/overview/components/admin/AttentionRow.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/notices/AddressChangeNotice.tsx
@@ -7001,9 +7001,13 @@ msgid "Done"
 msgstr "Listo"
 
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
-#: resources/scripts/features/servers/console/KeyBar.tsx
 msgid "Down"
 msgstr "Baja"
+
+#: resources/scripts/features/servers/console/KeyBar.tsx
+msgctxt "arrow key"
+msgid "Down"
+msgstr "Abajo"
 
 #: resources/scripts/features/account/components/RecoveryCodeList.tsx
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
@@ -7489,8 +7493,12 @@ msgid "Everything"
 msgstr "Todo"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Everything saved since {createdAt} is lost, and the password and SSH keys go back to what they were then."
-msgstr "Se pierde todo lo guardado desde el {createdAt}, y la contraseña y las claves SSH vuelven a ser las de entonces."
+msgid "Everything saved since {createdAt} is lost, except on disks added later."
+msgstr "Se pierde todo lo guardado desde el {createdAt}, salvo en los discos añadidos después."
+
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Everything saved since {createdAt} is lost."
+msgstr "Se pierde todo lo guardado desde el {createdAt}."
 
 #: resources/scripts/features/subusers/access-levels.ts
 msgid "Everything you can do, except sharing the server"
@@ -8750,6 +8758,10 @@ msgid "Its file was deleted outside Convoy."
 msgstr "Su archivo se eliminó fuera de Convoy."
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its migration is finished"
+msgstr "Se completa su migración"
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its migration is undone"
 msgstr "Se deshace su migración"
 
@@ -8761,13 +8773,17 @@ msgstr "Su nodo no indicó si se puede mover."
 msgid "Its owner can use it again. It starts if it was running when it was suspended."
 msgstr "Su propietario puede volver a usarlo. Se inicia si estaba en marcha cuando se suspendió."
 
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its restore is finished"
+msgstr "Se completa su restauración"
+
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "Sus versiones también se eliminan."
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM isn't on {node} anymore. The server is removed from Convoy. Its backups stay on their storage."
-msgstr "Su VM ya no está en {node}. El servidor se quita de Convoy. Sus copias de seguridad se quedan en su almacenamiento."
+msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
+msgstr "Su VM ya no está en {node}. El servidor se quita de Convoy y sus copias de seguridad se quedan en su almacenamiento."
 
 #: resources/scripts/features/audit/components/AuditEntryRow.tsx
 msgid "Just now"
@@ -15130,6 +15146,10 @@ msgstr "El certificado del panel caducó"
 msgid "The panel’s disk is {percent}% full"
 msgstr "El disco del panel está al {percent}% de su capacidad"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "The password and SSH keys go back to what they were then."
+msgstr "La contraseña y las claves SSH vuelven a ser las de entonces."
+
 #: resources/scripts/features/servers/components/admin/Create/CreatedServer.tsx
 msgid "The password isn’t shown again."
 msgstr "La contraseña no se volverá a mostrar."
@@ -16036,9 +16056,13 @@ msgid "Untracked"
 msgstr "Sin gestionar"
 
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
-#: resources/scripts/features/servers/console/KeyBar.tsx
 msgid "Up"
 msgstr "Sube"
+
+#: resources/scripts/features/servers/console/KeyBar.tsx
+msgctxt "arrow key"
+msgid "Up"
+msgstr "Arriba"
 
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "Up to {rangeEnd}"
