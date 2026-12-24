@@ -112,9 +112,7 @@ test('a size typed in GiB goes as bytes, and the speed says its Mbit/s', async (
     const memory = page.locator('input[name=memory]')
     const form = page.locator('form').filter({ has: memory })
     await memory.fill('1.5')
-    await form
-        .getByRole('switch', { name: 'Speed limit', exact: true })
-        .click()
+    await form.getByRole('switch', { name: 'Speed limit', exact: true }).click()
     await form.locator('input[name=speedLimit]').fill('100')
     await expect(form.getByText('Caps every NIC at 800 Mbit/s.')).toBeVisible()
     await form.getByRole('button', { name: 'Save changes' }).click()

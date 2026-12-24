@@ -74,10 +74,7 @@ test('a wrong nameserver is named under its field', async ({ page }) => {
 
     const field = page.getByRole('textbox', { name: 'Nameserver 1' })
     await field.fill('1.1.1')
-    const card = page
-        .locator('[data-slot=card]')
-        .filter({ has: field })
-        .last()
+    const card = page.locator('[data-slot=card]').filter({ has: field }).last()
     await card.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByText("1.1.1 isn't an IP address.")).toBeVisible()
     expect(sent).toBe(false)

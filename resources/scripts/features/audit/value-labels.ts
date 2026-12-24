@@ -146,7 +146,10 @@ const valueLabels = {
         ACCEPT: msg`allowed`,
         DROP: msg`dropped`,
         REJECT: msg`rejected`,
-    } satisfies Record<App.Enums.Server.Firewall.FirewallPolicy, MessageDescriptor>,
+    } satisfies Record<
+        App.Enums.Server.Firewall.FirewallPolicy,
+        MessageDescriptor
+    >,
     accountType: {
         standard: msg`Customer`,
         guest: msg`Guest`,

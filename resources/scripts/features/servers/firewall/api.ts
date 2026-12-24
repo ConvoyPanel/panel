@@ -742,7 +742,10 @@ const coversPort = (
  * one in, so accepting it counts as open and dropping it decides nothing.
  */
 export const isPortBlocked = (
-    options: Pick<FirewallOptions, 'isEnabled' | 'isEnforced' | 'inboundPolicy'>,
+    options: Pick<
+        FirewallOptions,
+        'isEnabled' | 'isEnforced' | 'inboundPolicy'
+    >,
     rules: InboundRule[],
     protocol: string,
     port: number

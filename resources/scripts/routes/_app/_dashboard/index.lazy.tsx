@@ -12,9 +12,9 @@ import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { Button } from '@/components/ui/Button'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Heading } from '@/components/ui/Typography'
 

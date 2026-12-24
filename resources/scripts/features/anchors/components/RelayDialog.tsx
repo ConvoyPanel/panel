@@ -202,9 +202,7 @@ const RelayDialog = ({ target, setTarget }: Props) => {
                     </ResponsiveDialogTitle>
                     {target?.mode === 'install' && (
                         <ResponsiveDialogDescription>
-                            <Trans>
-                                Run both as root on the relay host.
-                            </Trans>
+                            <Trans>Run both as root on the relay host.</Trans>
                         </ResponsiveDialogDescription>
                     )}
                 </ResponsiveDialogHeader>

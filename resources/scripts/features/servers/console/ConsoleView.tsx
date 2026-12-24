@@ -23,7 +23,6 @@ import {
     IconPlayerPlay,
     IconRefresh,
     IconTerminal2,
-    IconAspectRatio,
     IconZoomIn,
 } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
