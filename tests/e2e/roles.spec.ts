@@ -155,8 +155,9 @@ test.describe('as the superadmin', () => {
         await page.goto('/admin/roles')
         await page.getByRole('button', { name: 'Add role' }).click()
 
-        // The popup is the dialog's scroll container.
         const popup = page.getByRole('dialog', { name: 'Add role' })
+        // The dialog's scroll container.
+        const body = popup.locator('[data-slot=responsive-dialog-body]')
         // The label, not the checkbox: a label click focuses the control it
         // points at, which is what used to scroll the dialog.
         const label = popup.locator(
@@ -169,13 +170,13 @@ test.describe('as the superadmin', () => {
             )
 
         await label.scrollIntoViewIfNeeded()
-        expect(await popup.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+        expect(await body.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
         await nextFrame()
 
         // Chromium jumps to the top and then back to the focused checkbox, so
         // the final scrollTop can land within a few pixels of where it started.
         // Record every scroll instead.
-        const scrolls = await popup.evaluateHandle(el => {
+        const scrolls = await body.evaluateHandle(el => {
             const seen: number[] = []
             el.addEventListener('scroll', () => seen.push(el.scrollTop))
 

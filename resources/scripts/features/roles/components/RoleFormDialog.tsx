@@ -240,7 +240,8 @@ const RoleFormDialog = ({ target, close }: Props) => {
             open={target !== null}
             onOpenChange={open => !open && close()}
         >
-            <ResponsiveDialogContent // The permissions scroll between the title and the buttons.
+            <ResponsiveDialogContent
+                // The permissions scroll between the title and the buttons.
                 className={
                     '@container sm:max-w-2xl md:flex md:flex-col md:overflow-hidden'
                 }
