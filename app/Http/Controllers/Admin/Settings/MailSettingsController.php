@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Admin\Settings;
 use App\Data\Admin\Settings\MailSettingsData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Mail\MailEncryption;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Settings\TestMailSettingsRequest;
 use App\Http\Requests\Admin\Settings\UpdateMailSettingsRequest;
 use App\Services\Mail\MailConfigurator;
 use App\Settings\MailSettings;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Throwable;
 
 class MailSettingsController
@@ -121,7 +121,7 @@ class MailSettingsController
                 ],
             );
 
-            throw new BadRequestHttpException($e->getMessage(), $e);
+            throw RefusedException::badRequest('mail_test_failed', $e->getMessage(), $e);
         }
 
         Audit::record(

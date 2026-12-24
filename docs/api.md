@@ -255,4 +255,5 @@ shows how many attempts it took and the last response. To send one again, use
 ## Errors
 
 Errors are JSON with a `message`. Validation errors (422) add `errors`, keyed by field. Errors a client might need to
-tell apart also carry a stable `code`, such as `token_ip_not_allowed` or `idempotency_key_reused`.
+tell apart also carry a stable `code`, such as `token_ip_not_allowed` or `relay_in_use`. The message is for people and can
+change; the code names the reason and stays the same.

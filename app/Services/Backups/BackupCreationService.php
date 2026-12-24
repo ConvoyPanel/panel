@@ -4,6 +4,7 @@ namespace App\Services\Backups;
 
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Service\Backup\BackupStorageFullException;
 use App\Exceptions\Service\Backup\TooManyBackupsException;
 use App\Jobs\Server\MonitorBackupJob;
@@ -13,8 +14,6 @@ use App\Services\Proxmox\Server\ProxmoxBackupClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Ramsey\Uuid\Uuid;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 class BackupCreationService
 {
@@ -42,7 +41,7 @@ class BackupCreationService
 
             $storage = $server->node->backupStorage();
             if (is_null($storage)) {
-                throw new ConflictHttpException(__('No backup-capable storage is configured for this node.'));
+                throw RefusedException::conflict('no_backup_storage', __('No backup-capable storage is configured for this node.'));
             }
 
             $backup = Backup::create([
@@ -80,13 +79,14 @@ class BackupCreationService
                 ->latest('created_at')
                 ->get();
             if ($previous->count() >= $limit) {
-                $message = __('Only :limit backups may be generated within a :period second span of time.', ['limit' => $limit, 'period' => $period]);
+                $message = __('Only :limit backups can be taken in :period seconds. Try again later.', ['limit' => $limit, 'period' => $period]);
 
-                throw new TooManyRequestsHttpException(
+                throw RefusedException::tooManyRequests(
+                    'backup_rate_limited',
+                    $message,
                     (int) CarbonImmutable::now()->diffInSeconds(
                         $previous->last()->created_at->addSeconds($period),
                     ),
-                    $message,
                 );
             }
         }

@@ -2,12 +2,10 @@
 
 namespace App\Http\Middleware\Client\Server;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\Server;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ServerNotInstalled
 {
@@ -22,14 +20,15 @@ class ServerNotInstalled
         $server = $request->route()->parameter('server');
 
         if (! $server instanceof Server) {
-            throw new NotFoundHttpException(
+            throw RefusedException::notFound(
+                'server_not_found',
                 __('No server resource was located in the request parameters.'),
             );
         }
 
         if (! $server->isInstalled()) {
-            throw new HttpException(
-                Response::HTTP_FORBIDDEN,
+            throw RefusedException::forbidden(
+                'server_not_installed',
                 __('Access to this resource is not allowed due to the current non-installation state.'),
             );
         }

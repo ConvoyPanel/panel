@@ -3,11 +3,11 @@
 namespace App\Http\Requests\Admin\Users;
 
 use App\Auth\IdentityConfirmation;
+use App\Exceptions\Http\RefusedException;
 use App\Models\AdminRole;
 use App\Models\User;
 use App\Policies\UserPolicy;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Reads the admin role out of a user payload, in either spelling.
@@ -58,7 +58,7 @@ trait ResolvesAdminRole
         Gate::forUser($this->user())->authorize('assignRole', [User::class, $role]);
 
         if (! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException(__('Your identity must be confirmed to assign an admin role.'));
+            throw RefusedException::forbidden('identity_confirmation_required', __('Your identity must be confirmed to assign an admin role.'));
         }
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Client\Servers\Settings;
 
 use App\Auth\IdentityConfirmation;
 use App\Enums\Server\AuthenticationType;
+use App\Exceptions\Http\RefusedException;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\Password;
@@ -14,7 +15,6 @@ use App\Services\Servers\ServerOsResolver;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class UpdateAuthSettingsRequest extends BaseApiRequest
 {
@@ -28,7 +28,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
         // rewriting the authorized key set stays a plain permission check, as before.
         if ($this->input('type') === AuthenticationType::PASSWORD->value
             && ! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException(__('Your identity must be confirmed to set a password.'));
+            throw RefusedException::forbidden('identity_confirmation_required', __('Your identity must be confirmed to set a password.'));
         }
 
         return $this->user()->can('updateAuthSettings', $this->parameter('server', Server::class));

@@ -3,10 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Auth\GuestAccess;
+use App\Exceptions\Http\RefusedException;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Locks out guest accounts while guest access is switched off.
@@ -22,7 +22,7 @@ class EnforceGuestAccess
     public function handle(Request $request, Closure $next): Response
     {
         if (! GuestAccess::permits($request->user())) {
-            throw new AccessDeniedHttpException(GuestAccess::message());
+            throw RefusedException::forbidden('guest_access_only', GuestAccess::message());
         }
 
         return $next($request);

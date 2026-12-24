@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Data\Anchor\RelayData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\RelayFormRequest;
 use App\Models\Relay;
@@ -13,7 +14,6 @@ use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class RelayController
 {
@@ -84,13 +84,13 @@ class RelayController
     {
         // It would enroll itself again on the next restart of the stack.
         if ($relay->bundled) {
-            throw new BadRequestHttpException(__('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.'));
+            throw RefusedException::badRequest('relay_bundled', __('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.'));
         }
 
         $relay->loadCount('nodes');
 
         if ($relay->nodes_count > 0) {
-            throw new BadRequestHttpException(__('Move these nodes off this relay before deleting it.'));
+            throw RefusedException::badRequest('relay_in_use', __('Move these nodes off this relay before deleting it.'));
         }
 
         $name = $relay->name;

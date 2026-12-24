@@ -9,6 +9,7 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
@@ -23,8 +24,6 @@ use App\Support\Backups\BackupContents;
 use App\Support\Backups\RestorePlan;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
 /**
@@ -50,8 +49,9 @@ class RestoreFromBackupService
         $this->assertRestorable($server);
 
         if ($backup->error_code !== null || $backup->completed_at === null) {
-            throw new BadRequestHttpException(
-                __('This backup cannot be restored at this time: not completed or failed.'),
+            throw RefusedException::badRequest(
+                'backup_not_restorable',
+                __("This backup isn't finished or it failed, so it can't be restored."),
             );
         }
 
@@ -64,8 +64,9 @@ class RestoreFromBackupService
 
         $stateData = $this->serverClient->setServer($server)->getState();
         if ($stateData->powerState !== PowerState::STOPPED) {
-            throw new BadRequestHttpException(
-                __('The server needs to be stopped before a backup can be restored.'),
+            throw RefusedException::badRequest(
+                'server_not_stopped',
+                __('Shut the server down before restoring a backup.'),
             );
         }
 
@@ -137,7 +138,7 @@ class RestoreFromBackupService
             if ($locked->flag_reason !== ServerFlagReason::RESTORE_INCOMPLETE
                 || ! $locked->lifecycle->isReady()
                 || ! isset($deployment?->context['restore'])) {
-                throw new ConflictHttpException(__("This server has no restore whose settings weren't applied."));
+                throw RefusedException::conflict('no_settings_to_apply', __("This server has no restore whose settings weren't applied."));
             }
 
             $deployment->steps()->where('name', 'apply-settings')->update([
@@ -157,8 +158,9 @@ class RestoreFromBackupService
     private function assertRestorable(Server $server): void
     {
         if ($server->isSuspended() || ! $server->lifecycle->isReady()) {
-            throw new BadRequestHttpException(
-                __('This server is not currently in a state that allows for a backup to be restored.'),
+            throw RefusedException::badRequest(
+                'server_busy',
+                __("This server is busy or suspended, so a backup can't be restored right now."),
             );
         }
     }
@@ -183,15 +185,16 @@ class RestoreFromBackupService
         }
 
         if ($contents->disks === [] || $contents->bootSlot === null) {
-            throw new ConflictHttpException(__("This backup has no disks to restore. The server wasn't changed."));
+            throw RefusedException::conflict('backup_has_no_disks', __("This backup has no disks to restore. The server wasn't changed."));
         }
 
         return $contents;
     }
 
-    private function backupElsewhere(): ConflictHttpException
+    private function backupElsewhere(): RefusedException
     {
-        return new ConflictHttpException(
+        return RefusedException::conflict(
+            'backup_on_other_node',
             __("This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup."),
         );
     }

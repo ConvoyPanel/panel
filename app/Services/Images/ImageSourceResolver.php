@@ -3,8 +3,8 @@
 namespace App\Services\Images;
 
 use App\Data\Image\ImageDiskData;
+use App\Exceptions\Http\RefusedException;
 use Illuminate\Support\Facades\Storage as Filesystem;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Turns a disk record into a URL a node can fetch.
@@ -23,7 +23,8 @@ class ImageSourceResolver
     public function urlFor(ImageDiskData $disk): string
     {
         if (! $disk->isHosted()) {
-            return $disk->url ?? throw new ConflictHttpException(
+            return $disk->url ?? throw RefusedException::conflict(
+                'image_source_missing',
                 __('This image disk has neither a URL nor an uploaded file.'),
             );
         }
@@ -38,7 +39,8 @@ class ImageSourceResolver
         // temporaryUrl(), and the ones that cannot sign throw when it is called -- so the
         // old check passed on exactly the disks it was meant to catch.
         if (! $disk_->providesTemporaryUrls()) {
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'artifact_links_unsupported',
                 __('The artifacts filesystem cannot produce download links. Set `serve` on the disk, or host the file yourself.'),
             );
         }

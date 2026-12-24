@@ -7,13 +7,13 @@ use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Image\ImageDiskRole;
 use App\Enums\Node\Access\RealmType;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ImageVersion;
 use App\Services\Images\OsProfiles;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Proxmox\ProxmoxClient;
 use Illuminate\Http\Client\ConnectionException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ProxmoxServerClient extends ProxmoxClient
 {
@@ -74,7 +74,7 @@ class ProxmoxServerClient extends ProxmoxClient
 
         $bootSlot = $definition->bootDiskSlot();
         $system = $volids[ImageDiskRole::SYSTEM->value]
-            ?? throw new ConflictHttpException(__('This image version has no system disk to import.'));
+            ?? throw RefusedException::conflict('image_disk_missing', __('This image version has no system disk to import.'));
 
         // Settings the image itself carries, e.g. `discard`/`ssd` on a system
         // disk built on a thin-provisioned volume. Not the node's tuning, which

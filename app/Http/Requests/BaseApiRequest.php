@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\SystemActor;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -9,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Webmozart\Assert\Assert;
 
 abstract class BaseApiRequest extends FormRequest
@@ -79,7 +79,7 @@ abstract class BaseApiRequest extends FormRequest
         // an item exists (or does not exist) to the user until they can prove
         // that they have permission to know about it.
         if ($this->attributes->get('is_missing_model', false)) {
-            throw new NotFoundHttpException(trans('exceptions.api.resource_not_found'));
+            throw RefusedException::notFound('resource_not_found', trans('exceptions.api.resource_not_found'));
         }
 
         return true;

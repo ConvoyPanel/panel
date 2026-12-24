@@ -1,11 +1,11 @@
 <?php
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\ISO;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Services\ISOs\ISOResidencyService;
 use Illuminate\Support\Facades\Http;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 function isoStorageOn(Node $node): Storage
 {
@@ -102,5 +102,5 @@ it('refuses when the node has nowhere to put an ISO', function () {
     Storage::query()->update(['pve_content' => 'images']);
 
     expect(fn () => app(ISOResidencyService::class)->volume($node, ISO::factory()->create()))
-        ->toThrow(ConflictHttpException::class, 'accepts ISOs');
+        ->toThrow(RefusedException::class, 'accepts ISOs');
 });

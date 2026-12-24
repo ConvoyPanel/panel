@@ -1,10 +1,10 @@
 <?php
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\ImageUpload;
 use App\Models\User;
 use App\Services\Images\ChunkedUploadService;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * A qcow2 whose header declares `$virtualSize`, padded out to `$bytes`.
@@ -265,7 +265,7 @@ it('refuses more bytes than the upload was started with, however they are sent',
 
     // No length, as with a chunked request body.
     expect(fn () => app(ChunkedUploadService::class)->append($upload, 0, $stream, null))
-        ->toThrow(UnprocessableEntityHttpException::class);
+        ->toThrow(RefusedException::class);
 
     Storage::disk('local')->assertExists($upload->partialPath());
     expect(Storage::disk('local')->size($upload->partialPath()))->toBe(0)

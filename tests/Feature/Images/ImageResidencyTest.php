@@ -1,13 +1,13 @@
 <?php
 
 use App\Enums\Image\ImageDiskRole;
+use App\Exceptions\Http\RefusedException;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ImageVersion;
 use App\Models\Storage;
 use App\Services\Images\ImageResidencyService;
 use Illuminate\Support\Facades\Http;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 const SYSTEM_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -113,7 +113,7 @@ it('says what to fix when no storage accepts images', function () {
     // PVE keeps `import` off by default, so this is the ordinary first-run
     // state rather than a defensive branch -- worth a sentence, not a 500.
     expect(fn () => app(ImageResidencyService::class)->volids($node, makeVersionFor()))
-        ->toThrow(ConflictHttpException::class, 'Add `Import` to a storage');
+        ->toThrow(RefusedException::class, 'Add `Import` to a storage');
 });
 
 it('stores a version size in exact bytes', function () {
@@ -233,11 +233,11 @@ it('says what a node without an image storage is missing', function () {
     $node->storages()->first()->update(['pve_content' => 'images']);
     $ensure = fn () => app(ImageResidencyService::class)->ensureResident($node->fresh(), makeVersionFor());
 
-    expect($ensure)->toThrow(ConflictHttpException::class, "No storage on {$node->name} accepts disk images.");
+    expect($ensure)->toThrow(RefusedException::class, "No storage on {$node->name} accepts disk images.");
 
     // As after the node leaves a cluster: its storages stay behind, so a
     // content type is not what's missing.
     $node->storages()->detach();
 
-    expect($ensure)->toThrow(ConflictHttpException::class, "{$node->name} has no storages in Convoy.");
+    expect($ensure)->toThrow(RefusedException::class, "{$node->name} has no storages in Convoy.");
 });

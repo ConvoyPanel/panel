@@ -9,13 +9,12 @@ use App\Data\Image\Registry\RegistryImportResultData;
 use App\Data\Image\Registry\RegistryTemplateData;
 use App\Enums\Image\ImageSource;
 use App\Enums\Image\RegistryImportStatus;
+use App\Exceptions\Http\RefusedException;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ImageVersion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Copies a catalog entry into an image definition.
@@ -150,7 +149,8 @@ class RegistryImportService
             ->flatMap(fn (RegistryGroupData $group) => $group->templates->toCollection())
             ->first(fn (RegistryTemplateData $template) => $template->slug === $slug);
 
-        return $template ?? throw new NotFoundHttpException(
+        return $template ?? throw RefusedException::notFound(
+            'template_not_found',
             __('The catalog has no template called `:slug`.', ['slug' => $slug]),
         );
     }
@@ -240,7 +240,7 @@ class RegistryImportService
             ->first();
 
         if ($sameName && filled($sameName->registry_slug)) {
-            throw new ConflictHttpException(__('`:display` in :group was already imported from `:registry_slug`. Rename one of them first.', ['display' => $template->display, 'group' => $group->name, 'registry_slug' => $sameName->registry_slug]));
+            throw RefusedException::conflict('image_name_taken', __('`:display` in :group was already imported from `:registry_slug`. Rename one of them first.', ['display' => $template->display, 'group' => $group->name, 'registry_slug' => $sameName->registry_slug]));
         }
 
         if ($sameName) {

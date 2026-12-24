@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Image\ImageDiskRole;
+use App\Exceptions\Http\RefusedException;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -10,7 +11,6 @@ use App\Models\NetworkInterface;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\ServerBuildService;
 use Illuminate\Support\Facades\Http;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The create call is where a stored profile becomes a real machine.
@@ -176,7 +176,7 @@ it('refuses to build a version with no system disk', function () {
     Http::fake(['*' => Http::response(['data' => 'UPID:create'])]);
 
     expect(fn () => app(ProxmoxServerClient::class)->setServer($server)->create($version, []))
-        ->toThrow(ConflictHttpException::class);
+        ->toThrow(RefusedException::class);
 });
 
 it('passes on the settings the image itself was built with', function () {

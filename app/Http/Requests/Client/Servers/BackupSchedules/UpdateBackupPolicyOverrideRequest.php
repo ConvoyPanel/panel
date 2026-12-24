@@ -2,13 +2,13 @@
 
 namespace App\Http\Requests\Client\Servers\BackupSchedules;
 
+use App\Exceptions\Http\RefusedException;
 use App\Http\Requests\BaseApiRequest;
 use App\Http\Requests\Concerns\ValidatesBackupCadence;
 use App\Models\BackupPolicy;
 use App\Models\Server;
 use App\Support\Backups\ServerBackupSchedules;
 use Illuminate\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * A client changing an admin policy on their own server: its timing and keep
@@ -28,11 +28,11 @@ class UpdateBackupPolicyOverrideRequest extends BaseApiRequest
         }
 
         if ($this->has('frequency') && ! $policy->clients_can_change) {
-            throw new AccessDeniedHttpException(__('This backup policy’s schedule can’t be changed.'));
+            throw RefusedException::forbidden('policy_schedule_locked', __('This backup policy’s schedule can’t be changed.'));
         }
 
         if ($this->has('is_enabled') && ! $policy->clients_can_disable) {
-            throw new AccessDeniedHttpException(__('This backup policy can’t be turned off.'));
+            throw RefusedException::forbidden('policy_locked', __('This backup policy can’t be turned off.'));
         }
 
         return true;

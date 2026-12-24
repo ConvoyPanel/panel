@@ -13,6 +13,7 @@ use App\Data\Server\Proxmox\Network\IpsetData;
 use App\Data\Server\Proxmox\Network\LockedIpData;
 use App\Enums\Server\Firewall\FirewallLogLevel;
 use App\Enums\Server\Firewall\FirewallPolicy;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ConfigModifiedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
@@ -22,7 +23,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ServerFirewallService
 {
@@ -435,7 +435,7 @@ class ServerFirewallService
         $rule = $this->getRules($server)->firstWhere('position', $position);
 
         if (! $rule instanceof FirewallRuleData) {
-            throw new NotFoundHttpException(__('Firewall rule not found'));
+            throw RefusedException::notFound('firewall_rule_not_found', __('Firewall rule not found'));
         }
 
         return $rule;

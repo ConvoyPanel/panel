@@ -2,12 +2,11 @@
 
 namespace App\Services\Images;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\ImageUpload;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Storage as Filesystem;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Assembles a disk image from the pieces it arrives in.
@@ -85,7 +84,8 @@ class ChunkedUploadService
 
     public function begin(string $fileName, int $size, ?string $sha256, ?User $user): ImageUpload
     {
-        $format = $this->formatFor($fileName) ?? throw new UnprocessableEntityHttpException(
+        $format = $this->formatFor($fileName) ?? throw RefusedException::unprocessable(
+            'image_format_unsupported',
             __('A disk image must be a .qcow2, .img or .raw file.'),
         );
 
@@ -118,20 +118,21 @@ class ChunkedUploadService
     public function append(ImageUpload $upload, int $offset, $stream, ?int $length): int
     {
         if ($offset !== $upload->received_bytes) {
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'upload_offset_mismatch',
                 __('This upload is at byte :received_bytes. Resume from there.', ['received_bytes' => $upload->received_bytes]),
             );
         }
 
         if (filled($length) && $offset + $length > $upload->expected_size) {
-            throw new UnprocessableEntityHttpException(__('That chunk would take the upload past the size it was started with.'));
+            throw RefusedException::unprocessable('upload_too_large', __('That chunk would take the upload past the size it was started with.'));
         }
 
         $path = $this->local()->path($upload->partialPath());
         $handle = fopen($path, 'ab');
 
         if ($handle === false) {
-            throw new ConflictHttpException(__('The partial upload is no longer on disk. Start it again.'));
+            throw RefusedException::conflict('upload_lost', __('The partial upload is no longer on disk. Start it again.'));
         }
 
         try {
@@ -147,7 +148,7 @@ class ChunkedUploadService
         if ($offset + $written > $upload->expected_size) {
             $this->truncateTo($path, $offset);
 
-            throw new UnprocessableEntityHttpException(__('That chunk would take the upload past the size it was started with.'));
+            throw RefusedException::unprocessable('upload_too_large', __('That chunk would take the upload past the size it was started with.'));
         }
 
         // A dropped connection mid-chunk leaves a short write. Rolling it back
@@ -157,7 +158,8 @@ class ChunkedUploadService
         if (filled($length) && $written !== $length) {
             $this->truncateTo($path, $offset);
 
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'upload_chunk_incomplete',
                 __('That chunk arrived incomplete. Resume from byte :offset.', ['offset' => $offset]),
             );
         }
@@ -183,7 +185,7 @@ class ChunkedUploadService
         $size = (int) @filesize($path);
 
         if ($size !== $upload->expected_size) {
-            throw new ConflictHttpException(__('The upload is :size bytes and was started as :expected_size. Resume it before finishing.', ['size' => $size, 'expected_size' => $upload->expected_size]));
+            throw RefusedException::conflict('upload_incomplete', __('The upload is :size bytes and was started as :expected_size. Resume it before finishing.', ['size' => $size, 'expected_size' => $upload->expected_size]));
         }
 
         // Streamed, not read: `hash_file` walks the file in blocks, so a 10 GB
@@ -193,7 +195,8 @@ class ChunkedUploadService
         if (filled($upload->expected_sha256) && ! hash_equals($upload->expected_sha256, $sha256)) {
             $this->discard($upload);
 
-            throw new UnprocessableEntityHttpException(
+            throw RefusedException::unprocessable(
+                'upload_checksum_mismatch',
                 __('The assembled file does not match the checksum this upload was started with.'),
             );
         }

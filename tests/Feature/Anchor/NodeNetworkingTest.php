@@ -2,6 +2,7 @@
 
 use App\Data\Server\ConsoleSessionData;
 use App\Enums\Server\ConsoleType;
+use App\Exceptions\Http\RefusedException;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorSessionService;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /*
  * The node's agent is reached at the node's own address, the panel hands every
@@ -406,7 +406,7 @@ describe('console sessions', function () {
         $node->update(['relay_id' => $relay->id]);
 
         expect(fn () => consoleFor($node->refresh()))
-            ->toThrow(ConflictHttpException::class, 'Relay Old relay is too old');
+            ->toThrow(RefusedException::class, 'Relay Old relay is too old');
     });
 });
 
