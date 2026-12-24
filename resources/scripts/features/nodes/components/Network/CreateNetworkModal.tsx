@@ -20,7 +20,6 @@ import { useEffect, useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import {
     Field,
@@ -30,6 +29,7 @@ import {
     FieldTitle,
 } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
+import { NoticeLine } from '@/components/ui/Notice'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/RadioGroup'
 import {
     ResponsiveDialog,
@@ -79,6 +79,7 @@ const emptyValues = {
     isVlanAware: false,
     vlanTag: '' as number | string | null,
     isPlacementTarget: true,
+    serversReachEachOther: undefined as boolean | undefined,
     ...forwardingValues(),
 }
 
@@ -205,14 +206,12 @@ const CreateNetworkModal = () => {
                     >
                         <ResponsiveDialogBody className={'space-y-4'}>
                             {isError && (
-                                <Alert variant={'warning'}>
-                                    <AlertDescription>
-                                        <Trans>
-                                            Couldn’t reach this node to list its
-                                            bridges. Enter the bridge name.
-                                        </Trans>
-                                    </AlertDescription>
-                                </Alert>
+                                <NoticeLine>
+                                    <Trans>
+                                        Couldn’t reach this node to list its
+                                        bridges. Enter the bridge name.
+                                    </Trans>
+                                </NoticeLine>
                             )}
 
                             {isLoading ? (

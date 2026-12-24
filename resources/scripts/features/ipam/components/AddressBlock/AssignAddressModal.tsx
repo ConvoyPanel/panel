@@ -11,11 +11,11 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -100,17 +100,12 @@ const AssignAddressModal = ({
                     >
                         <ResponsiveDialogBody>
                             {address === null ? (
-                                <Alert variant={'warning'}>
-                                    <AlertTitle>
-                                        <Trans>No free addresses</Trans>
-                                    </AlertTitle>
-                                    <AlertDescription>
-                                        <Trans>
-                                            Every address in this block is
-                                            assigned or reserved.
-                                        </Trans>
-                                    </AlertDescription>
-                                </Alert>
+                                <NoticeLine>
+                                    <Trans>
+                                        Every address in this block is assigned
+                                        or reserved.
+                                    </Trans>
+                                </NoticeLine>
                             ) : (
                                 <FieldGroup>
                                     <ServerPicker

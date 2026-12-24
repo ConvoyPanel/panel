@@ -22,11 +22,11 @@ import { useEffect } from 'react'
 import { useForm, useFormContext, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, SelectForm } from '@/components/ui/Forms'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -77,14 +77,12 @@ const FirewallWarning = ({ uuid }: { uuid: string }) => {
     const traffic = `${blocked.map(name => name.toUpperCase()).join('/')} ${port}`
 
     return (
-        <Alert variant={'warning'}>
-            <AlertDescription>
-                <Trans>
-                    The server's firewall blocks {traffic}. Add a rule on the
-                    Firewall page to let it in.
-                </Trans>
-            </AlertDescription>
-        </Alert>
+        <NoticeLine>
+            <Trans>
+                The server's firewall blocks {traffic}. Add a rule on the
+                Firewall page to let it in.
+            </Trans>
+        </NoticeLine>
     )
 }
 

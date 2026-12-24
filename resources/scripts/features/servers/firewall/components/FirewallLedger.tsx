@@ -28,10 +28,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Card, CardContent } from '@/components/ui/Card'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import { NoticeLine } from '@/components/ui/Notice'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -330,18 +330,12 @@ const FirewallLedger = ({ uuid, canEdit }: Props) => {
     return (
         <>
             {options.isEnforced === false && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>
-                        <Trans>Firewall not enforced</Trans>
-                    </AlertTitle>
-                    <AlertDescription>
-                        <Trans>
-                            These rules and policies don't apply until your
-                            provider turns on the firewall for this server's
-                            node.
-                        </Trans>
-                    </AlertDescription>
-                </Alert>
+                <NoticeLine>
+                    <Trans>
+                        These rules and policies don't apply until your provider
+                        turns on the firewall for this server's node.
+                    </Trans>
+                </NoticeLine>
             )}
 
             {/* divide-y draws the seam between the two chains, so the dialog
