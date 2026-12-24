@@ -95,7 +95,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 
 - **`convoy restore` replaces the panel's database with a backup.** The file is checked and loaded next to the current
   database first, so one that's damaged, from a newer release or made with another `APP_KEY` changes nothing.
-  `convoy restore --undo` puts the old database back.
+  `convoy restore --undo` puts the old database back, and no `convoy` command starts an older release on the database of
+  a newer one.
 - **A restored panel waits before it changes anything on the nodes.** Its data is older than the nodes, so it used to
   stop servers and rewrite port forwards by itself. Now every admin page says that changes are paused. Compare servers
   lists servers whose VM is gone, VMs that Convoy has no server for, and what the panel would change. Continue ends the
