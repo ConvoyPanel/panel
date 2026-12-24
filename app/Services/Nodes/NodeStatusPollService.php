@@ -12,6 +12,7 @@ use App\Events\Node\NodeCameBack;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\Node;
+use App\Services\Anchor\AnchorIdentityService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Servers\SuspensionEnforcer;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
@@ -61,6 +62,7 @@ class NodeStatusPollService
         private NodeReachability $reachability,
         private UnmanagedGuestService $unmanagedGuests,
         private NodeCertificateTrust $certificates,
+        private AnchorIdentityService $identity,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -72,7 +74,7 @@ class NodeStatusPollService
     private function poll(Node $node): NodeStatus
     {
         try {
-            $resources = $this->client->setNode($node)->getResourceSnapshot();
+            $resources = $this->resourcesFrom($node);
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $e) {
             // The guest map is deliberately left to expire on its own rather
             // than being forgotten here. Until it lapses it is still the last
@@ -128,6 +130,38 @@ class NodeStatusPollService
         $this->bridges->checkNatNetworks($node);
 
         return $status;
+    }
+
+    /**
+     * A node that was enrolled again checks in with its new secret, which is
+     * when the panel starts to use it. One whose heartbeats don't get through
+     * refuses the old secret and never says so, so the new one is tried here.
+     */
+    private function resourcesFrom(Node $node): ClusterResourceSnapshot
+    {
+        try {
+            return $this->client->setNode($node)->getResourceSnapshot();
+        } catch (ConvoyRequestException $refused) {
+            $pending = $node->anchorPendingSecret();
+
+            if ($pending === null || $refused->response->status() !== 401 || ! $refused->isAgentFailure()) {
+                throw $refused;
+            }
+
+            try {
+                $resources = $this->client
+                    ->setNode((clone $node)->forceFill(['agent_secret' => $pending]))
+                    ->getResourceSnapshot();
+            } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+                throw $refused;
+            }
+
+            $this->identity->checkedIn($node, $pending);
+            $node->refresh();
+            $this->client->setNode($node);
+
+            return $resources;
+        }
     }
 
     /**

@@ -21,9 +21,17 @@ use App\Services\Nodes\NodeResourceSnapshotCache;
 use App\Services\Nodes\NodeStatusPollService;
 use App\Services\Nodes\StorageCapacityService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Lcobucci\JWT\Encoding\JoseEncoder;
+use Lcobucci\JWT\Signer\Hmac\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\Token\Parser;
+use Lcobucci\JWT\Validation\Constraint\SignedWith;
+use Lcobucci\JWT\Validation\Validator as TokenValidator;
 
 /** A standalone host: `/cluster/status` lists members but carries no `type=cluster` row. */
 const STANDALONE_STATUS = [['type' => 'node', 'name' => 'pve', 'local' => 1, 'online' => 1]];
@@ -226,6 +234,26 @@ it('leaves a 401 from Anchor itself under the agent', function () {
 
     expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 });
+
+it('uses the secret of the last enrollment once Anchor refuses the one before', function (bool $enrolledAgain) {
+    // Its heartbeats would have said so, but don't have to get through.
+    $new = str_repeat('n', 64);
+    $old = $this->node->agent_secret;
+    $this->node->update(['agent_pending_secret' => $new]);
+
+    Http::fake(['*/api2/json/cluster/resources' => function (Request $request) use ($new, $enrolledAgain) {
+        $token = Str::after($request->header('Authorization')[0], 'Bearer ');
+        $isNew = (new TokenValidator)->validate((new Parser(new JoseEncoder))->parse($token), new SignedWith(new Sha256, InMemory::plainText($new)));
+
+        return $isNew === $enrolledAgain
+            ? Http::response(['data' => pollStatusPayload()])
+            : Http::response(['error' => 'session is not valid for this Anchor installation'], 401);
+    }]);
+
+    expect($this->service->handle($this->node))->toBe(NodeStatus::ONLINE)
+        ->and($this->node->refresh()->agent_secret)->toBe($enrolledAgain ? $new : $old)
+        ->and($this->node->agent_pending_secret)->toBe($enrolledAgain ? null : $new);
+})->with(['it runs with the new one' => true, 'the enrollment failed' => false]);
 
 it('counts consecutive failures and resets them on recovery', function () {
     // Slice 3 debounces alerting on this counter, so a flap must not reset it

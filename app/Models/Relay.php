@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $public_url
  * @property string|null $panel_url_override
  * @property string $secret
+ * @property string|null $pending_secret Of an enrollment whose Anchor hasn't checked in yet.
  * @property int|null $enrollment_key_id
  * @property string|null $enrollment_token_hash
  * @property Carbon|null $enrollment_expires_at
@@ -53,7 +54,7 @@ class Relay extends Model
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
-    protected $hidden = ['secret', 'enrollment_token_hash'];
+    protected $hidden = ['secret', 'pending_secret', 'enrollment_token_hash'];
 
     public static array $validationRules = [
         'uuid' => 'required|uuid',
@@ -82,6 +83,7 @@ class Relay extends Model
     {
         return [
             'secret' => 'encrypted',
+            'pending_secret' => 'encrypted',
             'enrollment_expires_at' => 'datetime',
             'enrolled_at' => 'datetime',
             'last_seen_at' => 'datetime',
@@ -121,6 +123,11 @@ class Relay extends Model
     public function anchorSecret(): ?string
     {
         return $this->secret;
+    }
+
+    public function anchorPendingSecret(): ?string
+    {
+        return $this->pending_secret;
     }
 
     public function anchorEnrolledAt(): ?Carbon

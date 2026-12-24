@@ -8,6 +8,7 @@ use App\Models\Relay;
 use App\Support\Anchor\AnchorProtocol;
 use DateInterval;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Encoding\JoseEncoder;
@@ -33,6 +34,10 @@ use Throwable;
  * naming the installation in `sub` and pinning the body's SHA-256, so the
  * secret itself never crosses the wire, and each token is accepted once.
  * Older ones send `<uuid>.<secret>`, which is still accepted.
+ *
+ * An installation that was enrolled again has two secrets for a moment: the
+ * one before, and the one handed to the enrollment. The first call with the
+ * new one proves that it arrived, and ends the other.
  */
 class AnchorIdentityService
 {
@@ -58,11 +63,59 @@ class AnchorIdentityService
             return null;
         }
 
-        $known = $installation->anchorSecret();
+        // hash_equals over a plain comparison for the usual reason.
+        foreach ($this->secrets($installation) as $known) {
+            if (hash_equals($known, $secret)) {
+                return $this->checkedIn($installation, $known);
+            }
+        }
 
-        // hash_equals over a plain comparison for the usual reason, and a null
-        // guard because a node row can exist with no agent at all.
-        return $known !== null && hash_equals($known, $secret) ? $installation : null;
+        return null;
+    }
+
+    /**
+     * Something proved that it holds `$secret`. When that is the one from the
+     * last enrollment, it is the only one from now on.
+     *
+     * @return Node|Relay|null null when another enrollment replaced it in the meantime
+     */
+    public function checkedIn(Node|Relay $installation, string $secret): mixed
+    {
+        if ($installation->anchorPendingSecret() !== $secret) {
+            return $installation;
+        }
+
+        return DB::transaction(function () use ($installation, $secret) {
+            $current = $installation->newQuery()->lockForUpdate()->find($installation->getKey());
+
+            if ($current?->anchorPendingSecret() === $secret) {
+                $prefix = $current instanceof Node ? 'agent_' : '';
+
+                $current->update([
+                    $prefix.'secret' => $secret,
+                    $prefix.'pending_secret' => null,
+                    // Whoever waits for the enrollment, or sends a new
+                    // installation what it needs, goes by this.
+                    $prefix.'enrolled_at' => now(),
+                ]);
+            }
+
+            return $current?->anchorSecret() === $secret ? $current : null;
+        });
+    }
+
+    /**
+     * The secrets that are good right now. A node can have none, when it has
+     * no agent.
+     *
+     * @return list<string>
+     */
+    private function secrets(Node|Relay $installation): array
+    {
+        return array_values(array_filter(
+            [$installation->anchorSecret(), $installation->anchorPendingSecret()],
+            fn (?string $secret) => filled($secret),
+        ));
     }
 
     /**
@@ -90,28 +143,17 @@ class AnchorIdentityService
         }
 
         $installation = $this->find($uuid);
-        $secret = $installation?->anchorSecret();
-        if ($installation === null || $secret === null || $secret === '') {
-            return null;
-        }
+        $secret = $installation === null ? null : collect($this->secrets($installation))
+            ->first(fn (string $secret) => $this->isSignedWith($parsed, $secret));
 
-        $config = Configuration::forSymmetricSigner(new Sha256, InMemory::plainText($secret));
-
-        try {
-            $valid = $config->validator()->validate(
-                $parsed,
-                new SignedWith($config->signer(), $config->signingKey()),
-                new StrictValidAt(new Clock, new DateInterval(self::CLOCK_LEEWAY)),
-                new PermittedFor(AnchorProtocol::HEARTBEAT_AUDIENCE),
-            );
-        } catch (Throwable) {
+        if ($installation === null || $secret === null) {
             return null;
         }
 
         $digest = $parsed->claims()->get('sha256');
         $jti = $parsed->claims()->get('jti');
 
-        if (! $valid || ! is_string($digest) || ! hash_equals(hash('sha256', $body), strtolower($digest))
+        if (! is_string($digest) || ! hash_equals(hash('sha256', $body), strtolower($digest))
             || ! is_string($jti) || $jti === '' || strlen($jti) > 128) {
             return null;
         }
@@ -124,7 +166,24 @@ class AnchorIdentityService
             ]);
         }
 
-        return $installation;
+        return $this->checkedIn($installation, $secret);
+    }
+
+    /** Whether the token is a current one for the heartbeat audience, signed with `$secret`. */
+    private function isSignedWith(UnencryptedToken $token, string $secret): bool
+    {
+        $config = Configuration::forSymmetricSigner(new Sha256, InMemory::plainText($secret));
+
+        try {
+            return $config->validator()->validate(
+                $token,
+                new SignedWith($config->signer(), $config->signingKey()),
+                new StrictValidAt(new Clock, new DateInterval(self::CLOCK_LEEWAY)),
+                new PermittedFor(AnchorProtocol::HEARTBEAT_AUDIENCE),
+            );
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

@@ -58,6 +58,8 @@ class EnrollmentController
 
         return response()->json([
             'config' => $this->config($installation),
+            // Nothing is lost when Anchor can't use the config above.
+            'old_secret_valid' => $installation->anchorPendingSecret() !== null,
             'name' => $installation->anchorName(),
             // `anchor enroll` prints the result from this.
             'reachability' => $check?->toResponse(),
@@ -160,7 +162,6 @@ class EnrollmentController
             $installation->update([
                 $prefix.'enrollment_token_hash' => null,
                 $prefix.'enrollment_expires_at' => null,
-                $prefix.'enrolled_at' => now(),
                 /*
                  * Enrolling is the only path that hands the secret out, so it
                  * is the only place that can rotate it -- and it has to, or the
@@ -169,12 +170,17 @@ class EnrollmentController
                  * stays valid, and re-enrolling, the one action that looks like
                  * remediation, hands the identical secret back.
                  *
-                 * Rotating here makes "reissue the command, run it again" the
-                 * remediation. The cost is deliberate: the previous
-                 * installation's bearer stops matching immediately and its
-                 * console sessions, signed with the old secret, die with it.
+                 * The secret an installation already works with stays valid
+                 * until the new one has checked in. The reply may never arrive,
+                 * and the host may not be able to save it, and either used to
+                 * lock out the Anchor that was running. After the check-in the
+                 * old bearer stops matching, and the console sessions signed
+                 * with it die with it: "reissue the command, run it again"
+                 * remains the answer to a leak.
                  */
-                $prefix.'secret' => Str::random(64),
+                ...($installation->anchorEnrolledAt() !== null && filled($installation->anchorSecret())
+                    ? [$prefix.'pending_secret' => Str::random(64)]
+                    : [$prefix.'secret' => Str::random(64), $prefix.'enrolled_at' => now()]),
                 /*
                  * A node from before Anchor, upgraded from 5.x, has a row but
                  * no agent, so this is its first enrollment and it needs an
@@ -257,7 +263,7 @@ class EnrollmentController
             'tls' => $settings['tls'] ?? 'off',
             'revision' => $installation->anchorSettingsRevision(),
             'installation_id' => $installation->anchorUuid(),
-            'secret' => $installation->anchorSecret(),
+            'secret' => $installation->anchorPendingSecret() ?? $installation->anchorSecret(),
             'panel_url' => $settings['panel_url'],
             'agent' => ['qm_path' => '/usr/sbin/qm'],
         ];
