@@ -230,11 +230,37 @@ class ProxmoxFirewallClient extends ProxmoxClient
     }
 
     /**
+     * The newest line first. `$start` counts from the newest too.
+     *
      * @return Collection<int, FirewallLogEntryData>
      *
      * @throws RequestException
      */
     public function getLog(int $start = 0, int $limit = 100): Collection
+    {
+        // Proxmox pages from the oldest line, and says how many there are with
+        // every page. A log longer than one takes a second request.
+        $page = $this->getLogPage(0, $limit);
+        $count = min($limit, $page['total'] - $start);
+
+        if ($count <= 0) {
+            return collect();
+        }
+
+        $from = $page['total'] - $start - $count;
+
+        return ($from > 0 ? $this->getLogPage($from, $count) : $page)['entries']
+            ->take($count)
+            ->reverse()
+            ->values();
+    }
+
+    /**
+     * @return array{entries: Collection<int, FirewallLogEntryData>, total: int}
+     *
+     * @throws RequestException
+     */
+    private function getLogPage(int $start, int $limit): array
     {
         $response = $this->getHttpClientWithParams()
             ->get('/api2/json/nodes/{node}/qemu/{server}/firewall/log', [
@@ -243,10 +269,12 @@ class ProxmoxFirewallClient extends ProxmoxClient
             ])
             ->json();
 
-        return FirewallLogEntryData::collect(
+        $entries = FirewallLogEntryData::collect(
             Arr::map($this->getDataList($response), fn (array $line) => FirewallLogEntryData::fromRaw($line)),
             Collection::class,
         );
+
+        return ['entries' => $entries, 'total' => (int) ($response['total'] ?? $entries->count())];
     }
 
     /**

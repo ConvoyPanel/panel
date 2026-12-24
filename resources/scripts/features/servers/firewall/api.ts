@@ -699,6 +699,67 @@ export const willBlockSsh = (
     )
 }
 
+/** The macros for what people forward a port to. */
+const macroPorts: Record<string, { protocol: string; ports: number[] }> = {
+    ssh: { protocol: 'tcp', ports: [22] },
+    http: { protocol: 'tcp', ports: [80] },
+    https: { protocol: 'tcp', ports: [443] },
+    web: { protocol: 'tcp', ports: [80, 443] },
+    rdp: { protocol: 'tcp', ports: [3389] },
+}
+
+type InboundRule = Pick<
+    FirewallRule,
+    | 'direction'
+    | 'action'
+    | 'isEnabled'
+    | 'macro'
+    | 'protocol'
+    | 'sourceAddress'
+    | 'destinationPort'
+>
+
+const coversPort = (
+    rule: InboundRule,
+    protocol: string,
+    port: number
+): boolean => {
+    if (rule.macro) {
+        const macro = macroPorts[rule.macro.toLowerCase()]
+
+        return macro?.protocol === protocol && macro.ports.includes(port)
+    }
+
+    return (
+        (!rule.protocol || rule.protocol.toLowerCase() === protocol) &&
+        (!rule.destinationPort || matchesPort(rule.destinationPort, port))
+    )
+}
+
+/**
+ * Whether the firewall keeps everybody from a port. The first rule that covers
+ * it decides, then the inbound policy. A rule for one source only lets that
+ * one in, so accepting it counts as open and dropping it decides nothing.
+ */
+export const isPortBlocked = (
+    options: Pick<FirewallOptions, 'isEnabled' | 'isEnforced' | 'inboundPolicy'>,
+    rules: InboundRule[],
+    protocol: string,
+    port: number
+): boolean => {
+    if (!options.isEnabled || options.isEnforced === false) return false
+
+    const decisive = rules.find(
+        rule =>
+            rule.isEnabled &&
+            rule.direction === 'in' &&
+            coversPort(rule, protocol, port) &&
+            (rule.action === 'ACCEPT' || !rule.sourceAddress)
+    )
+
+    return (decisive?.action ?? options.inboundPolicy ?? 'ACCEPT') !== 'ACCEPT'
+}
+
 /** Whether a PVE port spec (`22`, `20:25`, `80,443`) covers a given port. */
 const matchesPort = (spec: string | null, port: number): boolean => {
     if (!spec) return false

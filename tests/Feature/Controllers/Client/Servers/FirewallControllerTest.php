@@ -2,6 +2,7 @@
 
 use App\Models\Cluster;
 use App\Models\User;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -479,6 +480,30 @@ describe('log', function () {
         )
             ->assertOk()
             ->assertJsonCount(0, 'data');
+    });
+
+    it('pages from the newest line', function () {
+        // Proxmox counts from the oldest one.
+        $lines = array_map(fn (int $n) => ['n' => $n, 't' => "line {$n}"], range(1, 7));
+
+        fakeFirewallHttp([
+            '*/firewall/log*' => fn (Request $request) => Http::response([
+                'total' => count($lines),
+                'data' => array_slice($lines, (int) $request['start'], (int) $request['limit']),
+            ], 200),
+        ]);
+
+        [$user, $_, $server] = createServerModel();
+
+        $raw = fn (int $start, int $limit) => $this->actingAs($user)->getJson(
+            "/api/client/servers/{$server->uuid}/firewall/log?start={$start}&limit={$limit}",
+        )->assertOk()->json('data.*.raw');
+
+        expect($raw(0, 3))->toBe(['line 7', 'line 6', 'line 5'])
+            ->and($raw(3, 3))->toBe(['line 4', 'line 3', 'line 2'])
+            ->and($raw(6, 3))->toBe(['line 1'])
+            ->and($raw(9, 3))->toBe([])
+            ->and($raw(0, 50))->toHaveCount(7);
     });
 
     it('parses a raw iptables line into readable fields', function () {
