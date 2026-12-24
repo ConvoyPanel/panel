@@ -1,3 +1,4 @@
+import { nodeChangeQueries } from '@/features/node-changes/api.ts'
 import { serverQueries } from '@/features/servers/admin/api.ts'
 import { serverErrors } from '@/features/servers/components/admin/Create/form.ts'
 import StepFocus from '@/features/servers/components/admin/Create/steps/StepFocus.tsx'
@@ -9,6 +10,7 @@ import {
     importGuest,
     importQueries,
     useImportPreview,
+    useImportableGuests,
 } from '@/features/servers/import/api.ts'
 import DetailsStep from '@/features/servers/import/components/DetailsStep.tsx'
 import GuestStep, {
@@ -89,6 +91,7 @@ const ImportStepList = ({
 /** The Import server page (ImportGuest to ImportReview boards). */
 const ImportServerPage = () => {
     const navigate = useNavigate()
+    const { guest: asked } = Route.useSearch()
     const [step, setStep] = useState(GUEST)
     const [done, setDone] = useState<Set<number>>(() => new Set())
     const [guest, setGuest] = useState<ImportableGuest | null>(null)
@@ -136,6 +139,20 @@ const ImportServerPage = () => {
         form.setValue('tags', [])
         form.setValue('name', nameFromGuest(next.name, next.vmid))
     }
+
+    // Opened for one VM. Only the first time it's there: after that the list
+    // is for picking another.
+    const { data: guestList } = useImportableGuests()
+    const hasPickedAsked = useRef(false)
+    useEffect(() => {
+        const found = guestList?.guests.find(
+            item => guestKey(item) === asked && item.blockReason === null
+        )
+        if (!found || hasPickedAsked.current) return
+
+        hasPickedAsked.current = true
+        pick(found)
+    }, [asked, guestList])
 
     /** Whether a step can be left going forward. */
     const canLeave = (index: number) =>
@@ -226,9 +243,14 @@ const ImportServerPage = () => {
                 queryClient.invalidateQueries({
                     queryKey: importQueries.all(),
                 }),
+                queryClient.invalidateQueries({
+                    queryKey: nodeChangeQueries.all(),
+                }),
             ])
 
-            if (!another) {
+            if (!another && asked) {
+                navigate({ to: '/admin/servers/compare', replace: true })
+            } else if (!another) {
                 navigate({
                     to: '/admin/servers/$serverId',
                     params: { serverId: String(id) },

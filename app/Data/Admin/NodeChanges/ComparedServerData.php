@@ -8,6 +8,7 @@ use Spatie\LaravelData\Data;
 class ComparedServerData extends Data
 {
     public function __construct(
+        public int $id,
         public string $uuid,
         public string $name,
         public string $ownerName,

@@ -149,6 +149,7 @@ class NodeComparisonService
     private function describe(Server $server, ?NodeChangeKind $change = null): ComparedServerData
     {
         return new ComparedServerData(
+            id: $server->id,
             uuid: $server->uuid,
             name: $server->name,
             ownerName: $server->user->name,

@@ -1,3 +1,5 @@
+import RestoreNotice from '@/features/node-changes/components/RestoreNotice.tsx'
+import { useLocation } from '@tanstack/react-router'
 import { ReactNode, useMemo } from 'react'
 
 import ContentContainer from '@/components/ui/ContentContainer.tsx'
@@ -23,6 +25,9 @@ interface Props {
  */
 const AppLayout = ({ routes, children }: Props) => {
     const nav = useMemo(() => normalizeNav(routes), [routes])
+    const isAdminArea = useLocation({
+        select: ({ pathname }) => /^\/admin(\/|$)/.test(pathname),
+    })
 
     return (
         <div className='bg-background flex min-h-svh w-full min-w-0'>
@@ -50,7 +55,10 @@ const AppLayout = ({ routes, children }: Props) => {
                         tabIndex={-1}
                         className='@container mx-auto w-full max-w-[1200px] min-w-0'
                     >
-                        <ContentContainer>{children}</ContentContainer>
+                        <ContentContainer>
+                            {isAdminArea && <RestoreNotice />}
+                            {children}
+                        </ContentContainer>
                     </main>
                 </div>
             </div>
