@@ -62,8 +62,8 @@ function checkArchives(array $nodes): void
 
 it('marks a backup whose archive is gone, and stops counting it', function () {
     $kept = finishedBackup();
-    $gone = finishedBackup(['file_name' => 'vm/100/2026-12-16T03:00:05Z']);
-    $running = finishedBackup(['file_name' => null, 'completed_at' => null]);
+    $gone = finishedBackup(['file_name' => 'vm/100/2026-12-16T03:00:05Z', 'created_at' => '2026-12-17 03:00:03']);
+    $running = finishedBackup(['file_name' => null, 'completed_at' => null, 'created_at' => '2026-12-17 03:00:04']);
 
     checkArchives([$this->node->name => [['name' => 'vm/100/2026-12-17T03:00:05Z']]]);
 
