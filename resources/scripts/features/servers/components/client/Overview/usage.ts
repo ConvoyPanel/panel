@@ -99,8 +99,8 @@ export const formatBytes = (bytes: number) => {
 
 const formatRate = (bytes: number) => `${formatBytes(bytes)}/s`
 
-const formatPercent = (value: number) =>
-    `${value < 10 ? value.toFixed(1).replace(/\.0$/, '') : Math.round(value)}%`
+/* Always one decimal, so the figure keeps its width from one poll to the next. */
+const formatPercent = (value: number) => `${value.toFixed(1)}%`
 
 const peak = (...lists: number[][]) =>
     lists.reduce(
@@ -224,31 +224,100 @@ export const useLiveSamples = (
     return samples
 }
 
-/* The live window is always `LIVE_SLOTS` wide: the samples sit at the right
-   and the slots before the first one are empty, so the line grows in from
-   the right and the time labels hold still. */
-const liveHistory = (samples: LiveSample[]) => {
+interface UsageHistory {
+    timestamps: Date[]
+    cpu: number[]
+    memory: number[]
+    read: number[]
+    write: number[]
+    in: number[]
+    out: number[]
+}
+
+const recordedHistory = (points: ServerTimepointData[]): UsageHistory => ({
+    timestamps: points.map(point => point.timestamp),
+    cpu: points.map(point => point.cpuUsed * 100),
+    memory: points.map(point => point.memoryUsed),
+    read: points.map(point => point.disk.read),
+    write: points.map(point => point.disk.write),
+    in: points.map(point => point.network.in),
+    out: points.map(point => point.network.out),
+})
+
+/**
+ * The line through `known` at each of `times`, both oldest first. NaN before
+ * the first known value and after the last.
+ */
+const along = (times: number[], known: { at: number; value: number }[]) => {
+    let next = 0
+
+    return times.map(time => {
+        while (next < known.length && known[next].at < time) next++
+
+        const after = known[next]
+        if (after?.at === time) return after.value
+
+        const before = known[next - 1]
+        if (!before || !after) return Number.NaN
+
+        return (
+            before.value +
+            ((after.value - before.value) * (time - before.at)) /
+                (after.at - before.at)
+        )
+    })
+}
+
+/* The live window is always `LIVE_SLOTS` wide, with the samples at the right,
+   so the time labels hold still. What comes before the first sample is the
+   recorded hour's, which has a point a minute. */
+const liveHistory = (
+    samples: LiveSample[],
+    recorded: UsageHistory
+): UsageHistory => {
     const empty = LIVE_SLOTS - samples.length
     const start = samples.length ? samples[0].at : Date.now()
-    const pad = (values: number[]) => [
-        ...Array<number>(empty).fill(Number.NaN),
-        ...values,
-    ]
+    const before = Array.from(
+        { length: empty },
+        (_, index) => start - (empty - index) * LIVE_STEP
+    )
+
+    const values = (key: Exclude<keyof UsageHistory, 'timestamps'>) => {
+        const known = [
+            ...recorded.timestamps.map((time, index) => ({
+                at: time.getTime(),
+                value: recorded[key][index],
+            })),
+            ...samples.map(sample => ({ at: sample.at, value: sample[key] })),
+        ].filter(
+            ({ at, value }, index) =>
+                Number.isFinite(value) &&
+                (at < start || index >= recorded.timestamps.length)
+        )
+
+        // A rate takes two readings, so the first sample has none of its own.
+        const [first, ...rest] = samples
+        const drawn = first
+            ? [
+                  ...along([...before, first.at], known),
+                  ...rest.map(sample => sample[key]),
+              ]
+            : along(before, known)
+
+        return drawn
+    }
 
     return {
         timestamps: [
-            ...Array.from(
-                { length: empty },
-                (_, index) => new Date(start - (empty - index) * LIVE_STEP)
-            ),
+            ...before.map(time => new Date(time)),
             ...samples.map(sample => new Date(sample.at)),
         ],
-        cpu: pad(samples.map(sample => sample.cpu)),
-        memory: pad(samples.map(sample => sample.memory)),
-        read: pad(samples.map(sample => sample.read)),
-        write: pad(samples.map(sample => sample.write)),
-        in: pad(samples.map(sample => sample.in)),
-        out: pad(samples.map(sample => sample.out)),
+        cpu: values('cpu'),
+        memory: values('memory'),
+        read: values('read'),
+        write: values('write'),
+        in: values('in'),
+        out: values('out'),
     }
 }
 
@@ -316,26 +385,31 @@ export const useServerUsage = ({
     const isLive = range === 'live'
     const statistics = useQuery({
         ...queries.statistics(uuid, isLive ? 'hour' : range),
-        refetchInterval: 60_000,
-        enabled: !isLive,
+        refetchInterval: isLive ? false : 60_000,
     })
     const resources = useQuery(queries.resources(uuid))
 
-    const history = useMemo(() => {
-        if (isLive) return liveHistory(liveSamples)
+    const loading = isLive
+        ? liveSamples.length === 0 && !liveUnknown
+        : statistics.isPending
 
-        const points = statistics.data ?? []
+    const incoming = useMemo(() => {
+        const recorded = recordedHistory(statistics.data ?? [])
 
-        return {
-            timestamps: points.map(point => point.timestamp),
-            cpu: points.map(point => point.cpuUsed * 100),
-            memory: points.map(point => point.memoryUsed),
-            read: points.map(point => point.disk.read),
-            write: points.map(point => point.disk.write),
-            in: points.map(point => point.network.in),
-            out: points.map(point => point.network.out),
-        }
+        return isLive ? liveHistory(liveSamples, recorded) : recorded
     }, [isLive, liveSamples, statistics.data])
+
+    // The last range that had its graphs. They stay, dimmed and with their own
+    // times, until the range that was picked has its own.
+    const [drawn, setDrawn] = useState({ uuid, range, history: incoming })
+    if (!loading && drawn.history !== incoming) {
+        setDrawn({ uuid, range, history: incoming })
+    }
+
+    const stale =
+        loading && drawn.uuid === uuid && drawn.history.timestamps.length > 1
+    const history = stale ? drawn.history : incoming
+    const shownRange = stale ? drawn.range : range
 
     const series = useMemo(
         () => ({
@@ -367,9 +441,6 @@ export const useServerUsage = ({
         [history, memoryLimit]
     )
 
-    const loading = isLive
-        ? liveSamples.length === 0 && !liveUnknown
-        : statistics.isPending
     const message =
         range === 'live'
             ? liveUnknown && liveSamples.length === 0
@@ -383,9 +454,10 @@ export const useServerUsage = ({
 
     const shared = {
         timestamps: history.timestamps,
-        formatTime: formatters[range].time,
-        formatStamp: formatters[range].stamp,
-        loading,
+        formatTime: formatters[shownRange].time,
+        formatStamp: formatters[shownRange].stamp,
+        loading: loading && !stale,
+        stale,
         message,
         size,
         // A full live window shifts one slot a poll; easing every point to
