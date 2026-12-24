@@ -47,9 +47,12 @@ export const finishedAction = (command: string) => ({
     exitStatus: 'OK',
 })
 
+/** The state, for a customer's page and an administrator's. */
+const stateUrl = /\/api\/(client\/v1|admin)\/servers\/[\w-]+\/state$/
+
 /** Its node isn't a real one, so its live state is answered here. */
 export const mockState = async (page: Page, state: () => State) => {
-    await page.route('**/api/client/v1/servers/*/state', route =>
+    await page.route(stateUrl, route =>
         route.fulfill({
             json: {
                 data: {
@@ -68,6 +71,22 @@ export const mockState = async (page: Page, state: () => State) => {
                 },
             },
         })
+    )
+}
+
+/** Refuses the state with this code from when the server is flagged. */
+export const refuseState = async (
+    page: Page,
+    code: string,
+    isFlagged: () => boolean
+) => {
+    await page.route(stateUrl, route =>
+        isFlagged()
+            ? route.fulfill({
+                  status: 409,
+                  json: { message: 'Not available.', code },
+              })
+            : route.fallback()
     )
 }
 

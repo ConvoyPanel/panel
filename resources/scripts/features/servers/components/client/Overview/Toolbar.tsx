@@ -88,7 +88,8 @@ const Toolbar = () => {
         },
     })
 
-    const isUnavailable = !!server?.isGuestUnrecognized
+    const isUnavailable =
+        !!server?.isGuestUnrecognized || !!server?.isGuestMissing
     const powerState =
         isUnknown || isUnavailable ? undefined : state?.powerState
     const isOff = powerState === 'stopped'

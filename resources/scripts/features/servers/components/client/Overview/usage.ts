@@ -335,7 +335,7 @@ const liveHistory = (
 interface Options {
     uuid: string
     server: Server | undefined
-    /** The latest live reading, or undefined while it loads. */
+    /** The latest live reading, or undefined while it loads or is unknown. */
     live: LiveUsage | undefined
     /** Asked and could not get a reading (the node is unreachable). */
     liveUnknown: boolean
@@ -402,7 +402,10 @@ export const useServerUsage = ({
     // Nothing comes from a node that's away, so nothing waits for it.
     const isAway = !!server?.isNodeUnreachable
     const hasNoHistory = statistics.isError || (isAway && !statistics.data)
-    const hasNoResources = resources.isError || (isAway && !resources.data)
+    // How full the disk was says nothing once its VM is gone or replaced.
+    const isGone = !!server?.isGuestMissing || !!server?.isGuestUnrecognized
+    const usage = isGone ? undefined : resources.data
+    const hasNoResources = resources.isError || ((isAway || isGone) && !usage)
 
     const loading = isLive
         ? liveSamples.length === 0 && !liveUnknown
@@ -503,15 +506,14 @@ export const useServerUsage = ({
         : unknown
     const memory = live ? byteFigure(live.memoryUsed) : undefined
 
-    const diskSize =
-        resources.data?.totalBytes ?? (hasNoResources ? server?.disk : null)
+    const diskSize = usage?.totalBytes ?? (hasNoResources ? server?.disk : null)
     const cpuTotal = server?.cpu
     const diskTotal = diskSize == null ? null : formatBytes(diskSize)
     const memoryTotal = formatBytes(memoryLimit)
 
-    const disk = resources.data
+    const disk = usage
         ? {
-              figure: byteFigure(resources.data.usedBytes),
+              figure: byteFigure(usage.usedBytes),
               of: t`of ${diskTotal}`,
           }
         : hasNoResources
@@ -523,9 +525,9 @@ export const useServerUsage = ({
           : undefined
 
     const isNearlyFull =
-        !!resources.data &&
-        resources.data.totalBytes > 0 &&
-        resources.data.usedBytes / resources.data.totalBytes >= NEARLY_FULL
+        !!usage &&
+        usage.totalBytes > 0 &&
+        usage.usedBytes / usage.totalBytes >= NEARLY_FULL
 
     // In and out together, right now, which takes two live readings.
     const speed = liveSamples
@@ -534,7 +536,7 @@ export const useServerUsage = ({
         .at(-1)
     const isSpeedUnknown = live && (live.netIn == null || live.netOut == null)
     const [speedValue, speedUnit] =
-        speed === undefined
+        speed === undefined || liveUnknown
             ? [isSpeedUnknown ? '—' : unknown]
             : formatAmount(speed).split('\u00a0')
 

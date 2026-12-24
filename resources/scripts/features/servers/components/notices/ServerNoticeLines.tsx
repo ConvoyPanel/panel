@@ -34,9 +34,10 @@ const ServerNoticeLines = ({
     const isInUse = isUsable(server.lifecycle) && !server.suspendedAt
     const isUnavailable = server.isGuestUnrecognized && !isAdmin
     const bandwidth = isInUse ? monthlyBandwidth(server).notice : null
-    // A restart is refused while its VM may be another one's.
+    // A restart is refused while its VM is gone or may be another one's.
     const changes =
         isInUse &&
+        !server.isGuestMissing &&
         !server.isGuestUnrecognized &&
         server.pendingChanges.length > 0
             ? describePendingChanges(server)

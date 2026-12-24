@@ -5,10 +5,29 @@ import {
     customerServer,
     mockState,
     patchServer,
+    refuseState,
 } from './support/customer-server'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 const TIB = 1024 ** 4
+
+/** On an open overview of a server that runs, which is flagged halfway. */
+const expectLastReadingToGo = async (page: Page, flag: () => void) => {
+    const running = page.getByText('Running', { exact: true })
+    const restart = page.getByRole('button', { name: 'Restart' })
+    await expect(running).toBeVisible()
+    await expect(page.getByText('Uptime: 2 hours')).toBeVisible()
+    await expect(page.getByText('10.0%', { exact: true })).toBeVisible()
+    await expect(restart).toBeEnabled()
+
+    flag()
+    await expect(page.getByText('Unknown', { exact: true })).toBeVisible()
+    await expect(running).toHaveCount(0)
+    await expect(page.getByText(/^Uptime/)).toHaveCount(0)
+    await expect(page.getByText('10.0%', { exact: true })).toHaveCount(0)
+    await expect(restart).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Shut down' })).toBeDisabled()
+}
 
 test.describe('as a customer', () => {
     test.use({ storageState: storageState('user') })
@@ -174,17 +193,7 @@ test.describe('as a customer', () => {
             isFlagged ? patch : { isNodeUnreachable: false }
         )
         await mockState(page, () => ({ powerState: 'running' }))
-        await page.route(/\/api\/client\/v1\/servers\/[\w-]+\/state$/, route =>
-            isFlagged
-                ? route.fulfill({
-                      status: 409,
-                      json: {
-                          message: 'The VM may be another one’s.',
-                          code: 'guest_not_recognized',
-                      },
-                  })
-                : route.fallback()
-        )
+        await refuseState(page, 'guest_not_recognized', () => isFlagged)
         await page.route(/\/api\/client\/v1\/servers(\?.*)?$/, async route => {
             const response = await route.fetch()
             const { data, ...rest } = await readJson(response)
@@ -224,6 +233,35 @@ test.describe('as a customer', () => {
         await expect(row).toContainText(
             "This server isn't available. Contact your provider."
         )
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+
+    test('a server whose VM is gone shows nothing of what it last did', async ({
+        page,
+    }) => {
+        const server = await customerServer(page)
+        let isFlagged = false
+        await patchServer(page, () => ({
+            isNodeUnreachable: false,
+            pendingChanges: [
+                { change: 'memory', changedAt: '2026-12-24T09:00:00Z' },
+            ],
+            ...(isFlagged && { isGuestMissing: true, powerState: null }),
+        }))
+        await mockState(page, () => ({ uptime: 7200 }))
+        await refuseState(page, 'guest_missing', () => isFlagged)
+
+        await page.goto(`/servers/${server.uuidShort}`)
+        await expectLastReadingToGo(page, () => {
+            isFlagged = true
+        })
+        await expect(
+            page.getByText("This server isn't available", { exact: true })
+        ).toBeVisible()
+        await expect(page.getByText(/^Restart to apply/)).toHaveCount(0)
+        await expect(
+            page.getByRole('button', { name: 'Open console' })
+        ).toBeDisabled()
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 })
@@ -291,4 +329,27 @@ test.describe('as an admin', () => {
         })
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
+
+    for (const [what, code, flag] of [
+        ['is gone', 'guest_missing', { isGuestMissing: true }],
+        ['was replaced', 'guest_not_recognized', { isGuestUnrecognized: true }],
+    ] as const) {
+        test(`a server whose VM ${what} shows nothing of what it last did`, async ({
+            page,
+        }) => {
+            let isFlagged = false
+            await mockState(page, () => ({ uptime: 7200 }))
+            await refuseState(page, code, () => isFlagged)
+            await openServer(page, () => ({
+                isNodeUnreachable: false,
+                suspendedAt: null,
+                ...(isFlagged && { ...flag, powerState: null }),
+            }))
+
+            await expectLastReadingToGo(page, () => {
+                isFlagged = true
+            })
+            await page.unrouteAll({ behavior: 'ignoreErrors' })
+        })
+    }
 })

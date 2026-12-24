@@ -14,6 +14,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerSuspensionService;
 use App\Services\Servers\VmSyncService;
 use Illuminate\Http\Client\Request;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Http;
  */
 
 const REPLACED_BY = 'ffffffff-0000-4000-8000-000000000009';
+const RECORDED_UUID = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 /** Every request that would have changed something on the node. */
 function writesToProxmox(): array
@@ -83,12 +85,12 @@ it('refuses to act on another guest and flags the server', function (Closure $ac
     }],
 ]);
 
-it('says nothing about what the other guest does', function () {
+it('says nothing about what the other guest does', function (ServerFlagReason $flag, string $code, string $field) {
     replaceGuest([
         '*/status/current' => Http::response(['data' => ['status' => 'running', 'uptime' => 9000, 'cpu' => 0.7, 'maxmem' => 1024, 'mem' => 512]]),
     ]);
     app(GuestStateCache::class)->observe($this->server, PowerState::RUNNING);
-    $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => $this->server->vmid, 'node' => 'pve']);
+    $this->server->raiseFlag($flag, ['vmid' => $this->server->vmid, 'node' => 'pve']);
 
     foreach ([
         [$this->user, "/api/client/v1/servers/{$this->server->uuid}"],
@@ -96,7 +98,7 @@ it('says nothing about what the other guest does', function () {
     ] as [$user, $url]) {
         $this->actingAs($user)->getJson("{$url}/state")
             ->assertConflict()
-            ->assertJsonPath('code', 'guest_not_recognized')
+            ->assertJsonPath('code', $code)
             ->assertJsonMissingPath('data');
     }
 
@@ -105,22 +107,42 @@ it('says nothing about what the other guest does', function () {
     // The customer is told that something is wrong, and an administrator what.
     $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.is_guest_unrecognized', true)
+        ->assertJsonPath("data.{$field}", true)
         ->assertJsonPath('data.power_state', null)
         ->assertJsonPath('data.flag_reason', null);
     $this->getJson('/api/client/v1/servers')
-        ->assertJsonPath('data.0.is_guest_unrecognized', true)
+        ->assertJsonPath("data.0.{$field}", true)
         ->assertJsonPath('data.0.power_state', null);
 
     $this->server->clearFlag();
 
     $this->getJson("/api/client/v1/servers/{$this->server->uuid}")
-        ->assertJsonPath('data.is_guest_unrecognized', false)
+        ->assertJsonPath("data.{$field}", false)
         ->assertJsonPath('data.power_state', 'running');
     $this->getJson("/api/client/v1/servers/{$this->server->uuid}/state")
         ->assertOk()
         ->assertJsonPath('data.power_state', 'running');
-});
+})->with([
+    'replaced' => [ServerFlagReason::IDENTITY_MISMATCH, 'guest_not_recognized', 'is_guest_unrecognized'],
+    // The poll found no VM, and somebody has made one with its VMID since.
+    'missing until just now' => [ServerFlagReason::GUEST_MISSING, 'guest_missing', 'is_guest_missing'],
+]);
+
+it('leaves the flag of a missing VM to the poll, whatever has its VMID since', function (string $uuid) {
+    fakeProxmox(['*/config' => Http::response(serverConfigFixture(['name' => 'db', 'smbios1' => "uuid={$uuid}"]))]);
+    $this->server->forceFill(['smbios_uuid' => RECORDED_UUID])->save();
+    $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => $this->server->vmid, 'node' => 'pve']);
+
+    app(GuestIdentityService::class)->check($this->server);
+    $this->actingAs($this->user)
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])
+        ->assertConflict()->assertJsonPath('code', 'guest_missing');
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}/state")
+        ->assertConflict()->assertJsonPath('code', 'guest_missing');
+
+    expect($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::GUEST_MISSING)
+        ->and(writesToProxmox())->toBe([]);
+})->with(['another one' => REPLACED_BY, 'its own' => RECORDED_UUID]);
 
 it('suspends the server without stopping the other guest, and leaves it off after', function () {
     replaceGuest();
