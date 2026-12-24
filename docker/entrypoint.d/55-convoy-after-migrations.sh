@@ -9,8 +9,8 @@ artisan="${APP_BASE_DIR:-/var/www/html}/artisan"
 # 45-convoy-database.sh to compare with next time.
 php "$artisan" maintenance:check-database --key-only >/dev/null 2>&1 || true
 
-# The API reference is kept in the storage volume, so after an upgrade it would
-# go on describing the release before.
+# A saved API reference (scramble:cache) is in the storage volume, so after an
+# upgrade it would go on describing the release before.
 php "$artisan" scramble:clear >/dev/null 2>&1 || true
 
 exit 0
