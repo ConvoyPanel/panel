@@ -493,7 +493,7 @@ it('refuses to delete, start or unsuspend a server while it is being migrated', 
 
     $this->deleteJson("/api/admin/servers/{$this->server->uuid}", ['no_purge' => true])
         ->assertStatus(409)
-        ->assertJsonPath('message', 'This server is being migrated. Wait for the migration to finish before deleting it.');
+        ->assertJsonPath('message', 'This server is being migrated. Try again when that has finished.');
     $this->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertStatus(409);
     $this->postJson("/api/admin/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertStatus(409);
     $this->postJson("/api/admin/servers/{$this->server->uuid}/settings/unsuspend")->assertStatus(409);

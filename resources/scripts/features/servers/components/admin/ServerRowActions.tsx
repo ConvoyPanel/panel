@@ -1,6 +1,7 @@
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import { canDelete } from '@/features/servers/lifecycle.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
-import { type Server, ServerLifecycle } from '@/types/server.ts'
+import type { Server } from '@/types/server.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
@@ -77,13 +78,7 @@ const ServerRowActions = ({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant='destructive'
-                        // The API refuses a server being migrated or already
-                        // being deleted. One whose deletion failed can be
-                        // deleted again.
-                        disabled={
-                            server.lifecycle === ServerLifecycle.Deleting ||
-                            server.lifecycle === ServerLifecycle.Migrating
-                        }
+                        disabled={!canDelete(server.lifecycle)}
                         onClick={() => onDelete(server)}
                     >
                         <Trans>Delete</Trans>

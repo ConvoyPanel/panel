@@ -214,7 +214,7 @@ it('refuses a second install while the first one runs', function () {
             'should_start_on_completion' => true,
         ])
         ->assertConflict()
-        ->assertJsonPath('code', 'server_installing')
+        ->assertJsonPath('code', 'server_busy')
         ->assertJsonPath('message', "{$name} is already being installed on this server.");
 
     expect($this->server->deployments()->count())->toBe(1);

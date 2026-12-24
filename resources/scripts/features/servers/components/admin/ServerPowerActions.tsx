@@ -1,4 +1,5 @@
 import { powerConfirmation } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
+import { allowsPower } from '@/features/servers/lifecycle.ts'
 import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import {
     type PowerAction,
@@ -117,7 +118,10 @@ const ServerPowerActions = ({ server }: Props) => {
                 <DropdownMenuItem
                     key={action}
                     variant={action === 'kill' ? 'destructive' : 'default'}
-                    disabled={!enabled[action]}
+                    disabled={
+                        !enabled[action] ||
+                        !allowsPower(server.lifecycle, action)
+                    }
                     onClick={() => handlePowerAction(action)}
                 >
                     {i18n._(actions[action].label)}

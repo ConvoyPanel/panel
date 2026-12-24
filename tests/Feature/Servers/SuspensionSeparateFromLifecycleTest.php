@@ -87,7 +87,10 @@ it('blocks retrying installation on a suspended server', function () {
 
     $this->actingAs($owner)
         ->postJson("/api/client/v1/servers/{$server->uuid}/retry-installation")
-        ->assertForbidden();
+        ->assertConflict()
+        ->assertJsonPath('code', 'server_suspended');
+
+    expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALL_FAILED);
 });
 
 it('exposes lifecycle and suspension as separate fields', function () {

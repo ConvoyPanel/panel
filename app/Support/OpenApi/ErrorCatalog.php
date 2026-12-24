@@ -50,14 +50,12 @@ final class ErrorCatalog
 
         // Servers
         'server_not_found' => [404, "There's no such server, or the account has no access to it."],
-        'server_busy' => [409, 'The server is being installed, moved or deleted.'],
-        'server_migrating' => [409, 'The server is migrating.'],
+        'server_busy' => [409, 'The server is being installed, restored, moved or deleted. Try again when that has finished. Also after an installation or a deletion that failed, which its `lifecycle` says.'],
         'server_locked' => [409, 'Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes.'],
         'server_suspended' => [409, 'The server is suspended.'],
         'server_flagged' => [409, 'The server has a problem an administrator has to resolve first.'],
-        'server_installing' => [409, 'An operating system is already being installed.'],
-        'server_restoring' => [409, 'A backup is being restored.'],
-        'guest_missing' => [409, "The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox."],
+        'guest_missing' => [409, "The server has no virtual machine: no image was chosen for it, it isn't created yet, or it was deleted in Proxmox."],
+        'no_failed_installation' => [409, "The server's installation didn't fail, so there's nothing to try again."],
         'guest_not_recognized' => [409, "The virtual machine with the server's VMID may be another one's. An administrator has to settle it."],
         'guest_agent_unavailable' => [409, "The QEMU guest agent isn't running in the server."],
         'power_action_in_progress' => [409, 'The last power command is still running.'],

@@ -363,7 +363,8 @@ class ServerConfigData extends Data
             isProtected                       : $get('protection', false),
             isRebootAllowed                   : $get('reboot', true),
             rngDevice                         : $get('rng0'),
-            smbiosConfig                      : $get('smbios1'),
+            // Proxmox writes it last, so a guest that is still being created has none.
+            smbiosConfig                      : (string) $get('smbios1'),
             startupShutdownBehavior           : $get('startup'),
             isUsbTabletEnabled                : $get('tablet', true),
             isTimeDriftFixEnabled             : $get('tdf', false),

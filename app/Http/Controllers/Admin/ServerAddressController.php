@@ -120,7 +120,7 @@ class ServerAddressController
         // No guest to write to yet: the build configures it from the database.
         // A flagged server's guest may not be where Convoy thinks it is, and
         // its network sync refuses to run until the flag is cleared.
-        if (! $server->isInstalled() || $server->placementInDoubt()) {
+        if (! $server->hasGuest() || $server->placementInDoubt()) {
             return;
         }
 

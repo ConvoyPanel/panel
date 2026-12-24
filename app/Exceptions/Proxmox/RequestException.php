@@ -75,8 +75,8 @@ class RequestException extends \Exception
             $cause === FailureCause::GuestMissing => [
                 JsonResponse::HTTP_CONFLICT,
                 'guest_missing',
-                $server instanceof Server && ! $server->lifecycle->isBusy()
-                    ? (new GuestMissingException)->getMessage()
+                $server instanceof Server
+                    ? (new GuestMissingException($server))->getMessage()
                     : __("The server has no virtual machine on its node. If it's still installing, try again when that finishes."),
             ],
             $isUnreachable => [

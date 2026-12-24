@@ -93,19 +93,23 @@ class GuestIdentityService
      */
     public function assertOwn(Server $server, ?Node $node = null, ?int $vmid = null): void
     {
+        $isBeingCreated = false;
+
         if ($node !== null || $vmid !== null) {
             $owner = $this->identify($server, $node, $vmid);
         } else {
             [$owner, $config] = $this->look($server);
 
             // One that is still being created settles by itself.
-            if ($owner === VmidOwner::UNKNOWN && ($config['lock'] ?? null) !== ProxmoxLock::CREATE->value) {
+            $isBeingCreated = $owner === VmidOwner::UNKNOWN && ($config['lock'] ?? null) === ProxmoxLock::CREATE->value;
+
+            if ($owner === VmidOwner::UNKNOWN && ! $isBeingCreated) {
                 $this->flag($server);
             }
         }
 
         if ($owner !== VmidOwner::THIS_SERVER) {
-            throw new GuestIdentityException($owner, $vmid ?? $server->vmid);
+            throw new GuestIdentityException($owner, $vmid ?? $server->vmid, $isBeingCreated);
         }
 
         if ($node === null && $vmid === null) {

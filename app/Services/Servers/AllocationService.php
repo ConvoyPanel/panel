@@ -325,7 +325,7 @@ class AllocationService
 
         ServerDisksBusyException::throwIfBusy($server);
 
-        if ($disk->interface !== null) {
+        if ($disk->interface !== null && $server->hasGuest()) {
             $config = $this->configClient->setServer($server)->getConfig();
             $onVm = $config->disks->first(
                 fn (DiskData $d) => $d->interface->value === $disk->interface,
@@ -376,8 +376,8 @@ class AllocationService
 
         ServerDisksBusyException::throwIfBusy($server);
 
-        // Never built (no interface assigned) — nothing on the VM to detach.
-        if ($disk->interface === null) {
+        // Never built, or on a VM that the next install makes again: nothing to detach.
+        if ($disk->interface === null || ! $server->hasGuest()) {
             $disk->delete();
 
             return;

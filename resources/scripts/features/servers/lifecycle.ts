@@ -1,3 +1,4 @@
+import type { PowerAction } from '@/features/servers/state/api.ts'
 import {
     type Deployment,
     DeploymentStatus,
@@ -13,6 +14,33 @@ import { differenceInHours } from 'date-fns'
  */
 export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
     lifecycle === 'ready' || lifecycle === 'migration_failed'
+
+/**
+ * Whether the API takes a power command at this stage. It refuses what would get
+ * in the way of an install, a restore, a move or a deletion.
+ */
+export const allowsPower = (
+    lifecycle: App.Enums.Server.ServerLifecycle,
+    action: PowerAction | 'reset'
+) => {
+    switch (lifecycle) {
+        case 'ready':
+        case 'migration_failed':
+            return true
+        case 'install_failed':
+            return action === 'shutdown' || action === 'kill'
+        case 'restoring_backup':
+            return action === 'kill'
+        default:
+            return false
+    }
+}
+
+/** Whether the API deletes a server at this stage. */
+export const canDelete = (lifecycle: App.Enums.Server.ServerLifecycle) =>
+    lifecycle !== 'deleting' &&
+    lifecycle !== 'migrating' &&
+    lifecycle !== 'restoring_backup'
 
 /**
  * Whether a list calls the server unavailable: it's ready by its record, but

@@ -4,13 +4,13 @@ namespace App\Services\Servers;
 
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Server\ConfigModifiedException;
+use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\DiskResizeFailedException;
 use App\Exceptions\Service\Server\Allocation\DiskUpdateFailedException;
 use App\Exceptions\Service\Server\ServerBuildNotSavedException;
 use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Server;
-use App\Traits\HandlesProxmoxErrors;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
 
@@ -23,8 +23,6 @@ use function in_array;
  */
 class ServerBuildUpdateService
 {
-    use HandlesProxmoxErrors;
-
     /** The settings that are also in the guest's config. The rest only the panel reads. */
     private const GUEST_ATTRIBUTES = ['cpu', 'memory', 'disk', 'network_interface_id', 'vlan_tag'];
 
@@ -47,9 +45,15 @@ class ServerBuildUpdateService
      * @return list<string> the attributes that changed
      *
      * @throws ServerBuildNotSavedException
+     * @throws ServerUnavailableException
      */
     public function handle(Server $server, array $attributes, ?array $addressIds = null): array
     {
+        // The install reads them as it goes, so some of them would apply and some wouldn't.
+        if ($server->lifecycle === ServerLifecycle::INSTALLING) {
+            throw new ServerUnavailableException($server, isForSuspension: false);
+        }
+
         try {
             $changed = $this->connection->transaction(function () use ($server, $attributes, $addressIds) {
                 $server->update($attributes);
@@ -72,6 +76,11 @@ class ServerBuildUpdateService
                 // A quota or a reset day has nothing to do with the node, and
                 // going through its whole config takes seconds.
                 if ($isGuestAffected) {
+                    // A restore or a move is replacing the guest's configuration.
+                    if ($server->lifecycle->isBusy()) {
+                        throw new ServerUnavailableException($server, isForSuspension: false);
+                    }
+
                     $this->syncGuest($server);
                 }
 
@@ -107,20 +116,11 @@ class ServerBuildUpdateService
     private function syncGuest(Server $server): void
     {
         // The next build makes the guest from these settings.
-        if (! $server->hasGuest() && $server->lifecycle !== ServerLifecycle::INSTALLING) {
+        if (! $server->hasGuest()) {
             return;
         }
 
-        try {
-            $this->vmSync->handle($server);
-            $this->pendingRestart->hardwareChanged($server);
-        } catch (RequestException $e) {
-            // An install that hasn't made its guest yet reads the settings when it does.
-            if ($server->lifecycle === ServerLifecycle::INSTALLING && $this->isNonexistentVMError($e)) {
-                return;
-            }
-
-            throw $e;
-        }
+        $this->vmSync->handle($server);
+        $this->pendingRestart->hardwareChanged($server);
     }
 }

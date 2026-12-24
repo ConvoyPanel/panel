@@ -1,4 +1,5 @@
 import { refreshListsOncePowered } from '@/features/servers/admin/api.ts'
+import { allowsPower } from '@/features/servers/lifecycle.ts'
 import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import { listServerNames } from '@/features/servers/server-names.ts'
 import {
@@ -54,7 +55,7 @@ const warnings: Partial<Record<PowerAction, MessageDescriptor>> = {
     kill: msg`This cuts the power without shutting down. Anything on them that isn't saved is lost.`,
 }
 
-type SkipReason = 'state' | 'busy' | 'unknown'
+type SkipReason = 'lifecycle' | 'state' | 'busy' | 'unknown'
 
 /**
  * Why `action` can't be sent to a server in `state`, or null when it can.
@@ -63,8 +64,10 @@ type SkipReason = 'state' | 'busy' | 'unknown'
  */
 const skipReason = (
     action: PowerAction,
+    server: Server,
     state: ServerStateData | undefined
 ): SkipReason | null => {
+    if (!allowsPower(server.lifecycle, action)) return 'lifecycle'
     if (!state) return 'unknown'
     // A shutdown that takes long is what Force off is for.
     if (
@@ -108,6 +111,16 @@ const skipSentence = (
     const names = count > 3 ? null : listNames(servers)
 
     switch (reason) {
+        case 'lifecycle':
+            return names === null
+                ? plural(count, {
+                      one: "Skipping # server, which isn't ready.",
+                      other: "Skipping # servers, which aren't ready.",
+                  })
+                : plural(count, {
+                      one: `Skipping ${names}, which isn't ready.`,
+                      other: `Skipping ${names}, which aren't ready.`,
+                  })
         case 'state':
             if (action === 'start') {
                 return names === null
@@ -286,6 +299,7 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
 
         const targets: Server[] = []
         const skipped: Record<SkipReason, Server[]> = {
+            lifecycle: [],
             state: [],
             busy: [],
             unknown: [],
@@ -295,6 +309,7 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
             const state = states[i]
             const reason = skipReason(
                 action,
+                server,
                 state.status === 'fulfilled' ? state.value : undefined
             )
 

@@ -32,7 +32,7 @@ class DiskMoveService
         ServerDisksBusyException::throwIfBusy($server);
 
         // Not built yet: there is nothing to copy, and the build makes it on the new storage.
-        if ($disk->interface === null) {
+        if ($disk->interface === null || ! $server->hasGuest()) {
             $this->finish($server, $disk, $storage);
 
             return;
