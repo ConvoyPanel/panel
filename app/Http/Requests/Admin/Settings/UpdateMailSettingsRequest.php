@@ -25,6 +25,7 @@ class UpdateMailSettingsRequest extends BaseApiRequest
             // can't be kept for a different host.
             'password' => 'sometimes|nullable|string|max:1024',
             'encryption' => ['required_with:host', 'nullable', Rule::enum(MailEncryption::class)],
+            'accept_self_signed_certificate' => 'sometimes|boolean',
             'from_address' => 'required_with:host|nullable|email|max:255',
             'from_name' => ['required_with:host', 'nullable', 'string', 'max:255', new NoBidiControls],
         ];

@@ -27,6 +27,17 @@ it('names the right encryption when the wrong one was picked', function () {
         ))->toStartWith('smtp.example.com doesn\'t use this encryption on port 587.');
 });
 
+it('says what to set when the mail server and the setting disagree', function () {
+    expect(transportFailure('TLS required but neither TLS or STARTTLS are in use.'))
+        ->toBe('smtp.example.com doesn\'t offer STARTTLS, so nothing was sent. Turn on STARTTLS there, or set encryption to None.')
+        ->and(transportFailure(
+            'Expected response code "250" but got code "530", with message "530 5.7.0 Must issue a STARTTLS command first".',
+            MailEncryption::NONE,
+        ))->toBe('smtp.example.com only takes encrypted mail. Set encryption to STARTTLS.')
+        ->and(transportFailure('Unable to connect with STARTTLS: stream_socket_enable_crypto(): SSL operation failed with code 1. OpenSSL Error messages: error:0A000086:SSL routines::certificate verify failed'))
+        ->toBe('The certificate of smtp.example.com isn\'t valid for that name, or isn\'t trusted. Use the name the certificate was made for, or accept a self-signed certificate.');
+});
+
 it('gives the server\'s own words for a refused sign-in, once', function () {
     $refused = 'Failed to authenticate on SMTP server with username "a" using the following authenticators: "PLAIN", "LOGIN".'
         .' Authenticator "PLAIN" returned "Expected response code "235" but got code "535", with message "%s".".'

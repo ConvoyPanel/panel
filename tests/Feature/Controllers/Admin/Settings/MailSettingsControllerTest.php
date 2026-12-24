@@ -364,6 +364,45 @@ it('says in plain words why a test message was not sent', function (Throwable $f
     ],
 ]);
 
+it('encrypts as the setting says, whatever the server offers', function (string $encryption, array $expected) {
+    $this->actingAs($this->user)->putJson('/api/admin/settings/mail', [
+        'host' => 'smtp.example.com',
+        'port' => 587,
+        'encryption' => $encryption,
+        'from_address' => 'panel@example.com',
+        'from_name' => 'Convoy',
+    ])->assertOk();
+
+    $transport = Mail::mailer('smtp')->getSymfonyTransport();
+
+    expect([$transport->getStream()->isTLS(), $transport->isAutoTls(), $transport->isTlsRequired()])->toBe($expected)
+        ->and($transport->getStream()->getStreamOptions())->not->toHaveKey('ssl');
+})->with([
+    'STARTTLS or nothing' => ['tls', [false, true, true]],
+    'from the first byte' => ['ssl', [true, true, true]],
+    'never' => ['none', [false, false, false]],
+]);
+
+it('accepts a self-signed certificate if told to', function () {
+    $form = [
+        'host' => 'smtp.example.com',
+        'port' => 587,
+        'encryption' => 'tls',
+        'from_address' => 'panel@example.com',
+        'from_name' => 'Convoy',
+    ];
+
+    $this->actingAs($this->user)
+        ->putJson('/api/admin/settings/mail', [...$form, 'accept_self_signed_certificate' => true])
+        ->assertOk()
+        ->assertJsonPath('data.acceptSelfSignedCertificate', true);
+
+    expect(Mail::mailer('smtp')->getSymfonyTransport()->getStream()->getStreamOptions()['ssl'])
+        ->toBe(['verify_peer' => false, 'verify_peer_name' => false]);
+
+    $this->putJson('/api/admin/settings/mail', $form)->assertJsonPath('data.acceptSelfSignedCertificate', false);
+});
+
 it('turns mail off without a port', function () {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', ['host' => '', 'port' => null, 'encryption' => 'tls'])

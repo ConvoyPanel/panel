@@ -11,26 +11,28 @@ namespace App\Enums\Mail;
  */
 enum MailEncryption: string
 {
-    /** STARTTLS — connect in the clear, then upgrade. The submission default (587). */
+    /** STARTTLS: connect in the clear, then upgrade, or send nothing. The submission default (587). */
     case TLS = 'tls';
 
-    /** Implicit TLS — encrypted from the first byte. Classically port 465. */
+    /** Implicit TLS: encrypted from the first byte. Classically port 465. */
     case SSL = 'ssl';
 
-    /** No upgrade requested. Symfony may still negotiate STARTTLS opportunistically. */
+    /** Never encrypted, also when the server offers STARTTLS. */
     case NONE = 'none';
 
     /**
-     * The Symfony/Laravel transport scheme this maps onto.
+     * The Laravel mailer options that make Symfony do what the mode says. By itself it upgrades
+     * whenever the server offers STARTTLS, and sends in the clear when it doesn't.
      *
-     * Only implicit TLS gets its own scheme. `tls` and `none` both open a plaintext
-     * connection and differ solely in whether STARTTLS is then negotiated — which
-     * Symfony attempts whenever the server advertises it — so they share `smtp`,
-     * and `none` is honest about being a preference rather than a guarantee.
+     * @return array<string, mixed>
      */
-    public function scheme(): string
+    public function transportOptions(): array
     {
-        return $this === self::SSL ? 'smtps' : 'smtp';
+        return [
+            'scheme' => $this === self::SSL ? 'smtps' : 'smtp',
+            'auto_tls' => $this !== self::NONE,
+            'require_tls' => $this !== self::NONE,
+        ];
     }
 
     /**

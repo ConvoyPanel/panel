@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/Card'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm, SelectForm } from '@/components/ui/Forms'
+import { CheckboxForm, InputForm, SelectForm } from '@/components/ui/Forms'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
@@ -51,6 +51,7 @@ const EMPTY_FORM: MailSettingsForm = {
     username: '',
     password: '',
     encryption: 'tls',
+    acceptSelfSignedCertificate: false,
     fromAddress: '',
     fromName: '',
 }
@@ -84,6 +85,7 @@ const MailSettingsPage = () => {
             // nothing to put here. Leaving it alone keeps the stored secret.
             password: '',
             encryption: settings.encryption,
+            acceptSelfSignedCertificate: settings.acceptSelfSignedCertificate,
             fromAddress: settings.fromAddress,
             fromName: settings.fromName,
         })
@@ -114,6 +116,8 @@ const MailSettingsPage = () => {
 
         return () => subscription.unsubscribe()
     }, [form])
+
+    const isEncrypted = form.watch('encryption') !== 'none'
 
     // Sending the password key at all is what distinguishes "keep what is stored"
     // from "clear it", so it has to come from whether the field was edited rather
@@ -233,6 +237,13 @@ const MailSettingsPage = () => {
                                             inputMode={'numeric'}
                                         />
                                     </div>
+                                    {isEncrypted && (
+                                        <CheckboxForm
+                                            name={'acceptSelfSignedCertificate'}
+                                            label={t`Accept a self-signed certificate`}
+                                            description={t`Mail is still encrypted, but the panel no longer checks that this is your mail server.`}
+                                        />
+                                    )}
                                     <div
                                         className={
                                             'grid items-start gap-3 sm:grid-cols-2'

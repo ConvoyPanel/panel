@@ -197,6 +197,7 @@ export const mailSettingsSchema = z
         // An untouched field submits nothing and the stored secret survives.
         password: z.string(),
         encryption: z.enum(['tls', 'ssl', 'none']),
+        acceptSelfSignedCertificate: z.boolean(),
         fromAddress: z.string().trim(),
         fromName: z.string().trim(),
     })
@@ -247,6 +248,7 @@ const mailBody = (payload: MailSettingsForm, includePassword: boolean) => ({
     port: Number(payload.port) || null,
     username: payload.username,
     encryption: payload.encryption,
+    accept_self_signed_certificate: payload.acceptSelfSignedCertificate,
     from_address: payload.fromAddress,
     from_name: payload.fromName,
     ...(includePassword ? { password: payload.password } : {}),
