@@ -6,6 +6,7 @@ use App\Exceptions\Http\RefusedException;
 use App\Models\Server;
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class ServerNotInstalled
 {
@@ -15,7 +16,7 @@ class ServerNotInstalled
     public function handle(
         Request $request,
         Closure $next,
-    ): \Symfony\Component\HttpFoundation\Response {
+    ): Response {
         /** @var Server|null $server */
         $server = $request->route()->parameter('server');
 
