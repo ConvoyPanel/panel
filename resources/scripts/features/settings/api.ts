@@ -191,7 +191,7 @@ const mailTestRoute =
 export const mailSettingsSchema = z
     .object({
         host: z.string().trim(),
-        port: z.coerce.number().int().min(1).max(65535),
+        port: z.coerce.number().int().max(65535),
         username: z.string().trim(),
         // Never populated from the server: the API is write-only on this field.
         // An untouched field submits nothing and the stored secret survives.
@@ -202,6 +202,14 @@ export const mailSettingsSchema = z
     })
     .superRefine((value, ctx) => {
         if (value.host === '') return
+
+        if (value.port < 1) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['port'],
+                message: t`Enter a port.`,
+            })
+        }
 
         if (!z.email().safeParse(value.fromAddress).success) {
             ctx.addIssue({
@@ -235,7 +243,8 @@ export type MailSettingsForm = z.input<typeof mailSettingsSchema>
  */
 const mailBody = (payload: MailSettingsForm, includePassword: boolean) => ({
     host: payload.host,
-    port: Number(payload.port),
+    // Null when mail is being turned off with the port left blank.
+    port: Number(payload.port) || null,
     username: payload.username,
     encryption: payload.encryption,
     from_address: payload.fromAddress,

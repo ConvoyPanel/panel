@@ -15,6 +15,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconLibrary } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
+import { parseAsString, useQueryState } from 'nuqs'
 import { useState } from 'react'
 
 import { Tag } from '@/components/ui/Badge'
@@ -29,8 +30,15 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
 
+/**
+ * The open group, in the address so it can be linked to. Opening one is a step in
+ * the history: Back closes it.
+ */
+const useShownGroup = () =>
+    useQueryState('group', parseAsString.withOptions({ history: 'push' }))
+
 const ImageGroupName = ({ group }: { group: ImageGroup }) => {
-    const openModal = useOpenModal(useImageGroupsModalStore)
+    const [, show] = useShownGroup()
 
     return (
         <span className='flex min-w-0 items-center gap-2.5'>
@@ -38,7 +46,7 @@ const ImageGroupName = ({ group }: { group: ImageGroup }) => {
             <button
                 type='button'
                 className='text-foreground truncate text-left font-medium underline-offset-4 hover:underline'
-                onClick={() => openModal('show', group)}
+                onClick={() => void show(group.uuid)}
             >
                 <bdi>{group.name}</bdi>
             </button>
@@ -53,10 +61,11 @@ const ImageGroupName = ({ group }: { group: ImageGroup }) => {
 
 const ImageGroupActions = ({ group }: { group: ImageGroup }) => {
     const openModal = useOpenModal(useImageGroupsModalStore)
+    const [, show] = useShownGroup()
 
     return (
         <>
-            <DropdownMenuItem onClick={() => openModal('show', group)}>
+            <DropdownMenuItem onClick={() => void show(group.uuid)}>
                 <Trans>View images</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openModal('edit', group)}>
@@ -105,6 +114,7 @@ const ImagesIndex = () => {
     const [browsing, setBrowsing] = useState(false)
     const [query, setQuery] = useState('')
     const { sorting, setSorting } = useUrlSort()
+    const [shownUuid, setShownUuid] = useShownGroup()
 
     const browse = (
         <Button variant='outline' onClick={() => setBrowsing(true)}>
@@ -130,7 +140,10 @@ const ImagesIndex = () => {
         <>
             <EditImageGroupModal />
             <DeleteImageGroupModal />
-            <ImageGroupSidebar />
+            <ImageGroupSidebar
+                group={groups?.find(group => group.uuid === shownUuid) ?? null}
+                close={() => void setShownUuid(null)}
+            />
             <ImageCatalogSheet open={browsing} onOpenChange={setBrowsing} />
         </>
     )

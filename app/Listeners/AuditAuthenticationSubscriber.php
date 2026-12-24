@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
+use App\Http\Controllers\Auth\SsoController;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -34,7 +35,11 @@ class AuditAuthenticationSubscriber
         Audit::record(
             AuditEvent::AUTH_LOGIN_SUCCEEDED,
             subject: $event->user instanceof User ? $event->user : null,
-            properties: ['guard' => $event->guard, 'remember' => $event->remember],
+            properties: [
+                'guard' => $event->guard,
+                'remember' => $event->remember,
+                ...array_filter(['admin_id' => request()->attributes->get(SsoController::ADMIN_ATTRIBUTE)]),
+            ],
             actor: $event->user instanceof User ? $event->user : null,
         );
     }

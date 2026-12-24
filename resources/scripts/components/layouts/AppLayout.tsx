@@ -36,7 +36,7 @@ const AppLayout = ({ routes, children }: Props) => {
              */}
             <div className='flex min-w-0 grow flex-col overflow-x-clip'>
                 <Header nav={nav} />
-                <div className='bg-panel shadow-panel rounded-panel mx-2 mt-2 mb-2 flex min-w-0 grow flex-col sm:mt-0 sm:ml-0'>
+                <div className='bg-panel shadow-panel rounded-panel short:ml-2 mx-2 mt-2 mb-2 flex min-w-0 grow flex-col sm:mt-0 sm:ml-0'>
                     {/*
                      * The column is capped at 1200px and centered in the panel
                      * (not the viewport). The cap lives on the @container

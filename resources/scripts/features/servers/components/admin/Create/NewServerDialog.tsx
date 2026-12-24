@@ -4,6 +4,7 @@ import {
     serverSchema,
 } from '@/features/servers/admin/api.ts'
 import PresetPicker from '@/features/servers/presets/components/PresetPicker.tsx'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -28,6 +29,7 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 import AccountPassword from './AccountPassword'
+import CreateError from './CreateError'
 import PlacementCard from './PlacementCard'
 import ProvisionerFields from './ProvisionerFields'
 import {
@@ -135,17 +137,17 @@ const QuickForm = ({ onDone }: Props) => {
         try {
             await create.mutateAsync(data)
             toast.add({ title: t`Server created`, type: 'success' })
-            await queryClient.invalidateQueries({
+            onDone()
+            void queryClient.invalidateQueries({
                 queryKey: serverQueries.lists(),
             })
-            onDone()
         } catch (e) {
             const errors = Object.entries(serverErrors(e))
 
             if (errors.length === 0) {
-                toast.add({
-                    title: t`Couldn't create the server`,
-                    type: 'error',
+                form.setError('root', {
+                    type: 'server',
+                    message: getApiErrorMessage(e, ''),
                 })
                 console.error(e)
 
@@ -213,6 +215,11 @@ const QuickForm = ({ onDone }: Props) => {
                     <PresetPicker />
                     <OperatingSystemFields />
                     <PlacementCard />
+                    {form.formState.errors.root && (
+                        <CreateError
+                            reason={form.formState.errors.root.message}
+                        />
+                    )}
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter
                     secondary={

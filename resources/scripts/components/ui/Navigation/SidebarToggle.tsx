@@ -12,7 +12,7 @@ interface Props {
 }
 
 /**
- * Below `sm` the sidebar is a drawer from the left, opened from the top bar.
+ * Below `sm`, and on a phone on its side, the sidebar is a drawer from the left, opened from the top bar.
  * Inside it is the same sidebar: mark, context block, groups, with the
  * desktop sidebar's padding.
  */
@@ -27,7 +27,7 @@ const SidebarToggle = ({ nav }: Props) => {
                     <button
                         type='button'
                         aria-label={t`Open menu`}
-                        className='text-muted-foreground hover:text-foreground focus-visible:shadow-focus -ml-1.5 grid size-8 shrink-0 place-items-center rounded-[7px] outline-none sm:hidden'
+                        className='text-muted-foreground hover:text-foreground focus-visible:shadow-focus short:grid -ml-1.5 grid size-8 shrink-0 place-items-center rounded-[7px] outline-none sm:hidden'
                     >
                         <IconMenu2
                             aria-hidden
@@ -45,7 +45,7 @@ const SidebarToggle = ({ nav }: Props) => {
                 <nav
                     data-main-nav
                     aria-label={t`Main`}
-                    className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1'
+                    className='no-scrollbar scroll-fade-y -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1'
                 >
                     <SidebarContent
                         nav={nav}

@@ -2,6 +2,7 @@ import { useUser } from '@/features/auth/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import {
     getAllServers,
+    listRefetchInterval,
     useServerTags,
     useServers,
 } from '@/features/servers/admin/api.ts'
@@ -67,13 +68,14 @@ type StatusCounts = Partial<
  * way the list's filter matches it. A role without `overview.read` gets the
  * segments without counts rather than a request that is refused.
  */
-const useStatusCounts = (): StatusCounts => {
+const useStatusCounts = (refetchInterval: number): StatusCounts => {
     const { data: user } = useUser()
     const canReadOverview =
         user?.adminPermissions?.includes('overview.read') ?? false
     const { data } = useQuery({
         ...overviewQueries.metrics(),
         enabled: canReadOverview,
+        refetchInterval,
     })
 
     if (!data) return {}
@@ -280,7 +282,12 @@ const ServersIndex = () => {
     })
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
-    const counts = useStatusCounts()
+    const counts = useStatusCounts(listRefetchInterval(data))
+    const isUnfiltered =
+        !tableProps.query && tableProps.columnFilters.length === 0
+    // The counts are up to 15 seconds old. The whole list knows its own.
+    if (data && isUnfiltered && !isPlaceholderData)
+        counts.all = data.pagination.total
     const { data: tags } = useServerTags()
     const { requestDelete, dialog } = useServerDeletion()
 
@@ -308,9 +315,6 @@ const ServersIndex = () => {
     // Kept across renders: TanStack renders a cell function as a component,
     // so a new one would remount an open row menu and close it.
     const tableColumns = useMemo(() => columns(renderActions), [renderActions])
-
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
 
     // No servers at all: the empty state is the page, with no title over it
     // (Empty board).

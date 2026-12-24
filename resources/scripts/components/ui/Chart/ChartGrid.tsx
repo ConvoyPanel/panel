@@ -1,7 +1,7 @@
 import { cn } from '@/utils'
-import { HTMLAttributes, useMemo, useState } from 'react'
+import { HTMLAttributes } from 'react'
 
-import { ChartHoverContext } from './hover.ts'
+import { ChartHoverContext, useChartHover } from './hover.ts'
 
 interface ChartGridProps extends HTMLAttributes<HTMLDivElement> {
     /**
@@ -25,8 +25,7 @@ interface ChartGridProps extends HTMLAttributes<HTMLDivElement> {
  * readout for that moment in all of them.
  */
 const ChartGrid = ({ columns = 2, className, ...props }: ChartGridProps) => {
-    const [time, setTime] = useState<number | null>(null)
-    const hover = useMemo(() => ({ time, setTime }), [time])
+    const hover = useChartHover()
 
     return (
         <ChartHoverContext.Provider value={hover}>

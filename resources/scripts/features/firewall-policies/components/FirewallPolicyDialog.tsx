@@ -147,7 +147,7 @@ const FirewallPolicyDialog = ({ target, close }: Props) => {
                             <PolicyRulesField />
                             <div className='flex flex-col gap-1.5'>
                                 <span className='text-hint text-foreground font-medium'>
-                                    {t`Clients can`}
+                                    {t`Customers can`}
                                 </span>
                                 <CheckboxForm
                                     name='clientsCanDisable'
@@ -156,7 +156,7 @@ const FirewallPolicyDialog = ({ target, close }: Props) => {
                             </div>
                             <TextareaForm
                                 name='clientNote'
-                                label={t`Note for clients`}
+                                label={t`Note for customers`}
                                 rows={2}
                             />
                             {appliesTo !== 'servers' && <ExemptServersField />}

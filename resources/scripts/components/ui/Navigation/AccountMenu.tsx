@@ -115,7 +115,7 @@ const AccountMenu = () => {
                                     }
                                 >
                                     <span className='min-w-0 flex-1 truncate'>
-                                        <Trans>Client area</Trans>
+                                        <Trans>Customer area</Trans>
                                     </span>
                                     {!isAdminArea ? (
                                         <span className='text-meta text-muted-foreground ml-auto'>

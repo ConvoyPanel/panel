@@ -33,7 +33,7 @@ import {
 import type { MessageDescriptor } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowDown, IconArrowUp, IconPlus } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -186,6 +186,29 @@ const ChainSection = ({
             rules[fromIndex].digest ?? null
         )
     }
+
+    // A rule is keyed by its place in Proxmox's list, so the row that was moved
+    // is a new one once the list is read again. Focus follows it there.
+    const refocus = useRef<number | null>(null)
+
+    const move = (from: number, to: number) => {
+        refocus.current = rules[to]!.position!
+        onReorder(
+            rules[from]!.position!,
+            rules[to]!.position!,
+            rules[from]!.digest ?? null
+        )
+    }
+
+    useEffect(() => {
+        if (refocus.current === null || isMutating) return
+
+        document
+            .getElementById(ruleRowId(refocus.current))
+            ?.querySelector<HTMLElement>('[aria-haspopup=menu]')
+            ?.focus()
+        refocus.current = null
+    }, [isMutating])
 
     const activeRule = rules.find(rule => rule.position === dragging.active)
 
@@ -341,7 +364,7 @@ const ChainSection = ({
                                 items={rules.map(rule => rule.position!)}
                                 strategy={verticalListSortingStrategy}
                             >
-                                {rules.map(rule => (
+                                {rules.map((rule, index) => (
                                     <LedgerRuleRow
                                         key={rule.position}
                                         rule={rule}
@@ -352,6 +375,16 @@ const ChainSection = ({
                                         onDelete={() => onDelete(rule)}
                                         onToggle={enabled =>
                                             onToggle(rule, enabled)
+                                        }
+                                        onMoveUp={
+                                            index > 0
+                                                ? () => move(index, index - 1)
+                                                : undefined
+                                        }
+                                        onMoveDown={
+                                            index < rules.length - 1
+                                                ? () => move(index, index + 1)
+                                                : undefined
                                         }
                                     />
                                 ))}

@@ -17,6 +17,9 @@ interface Props {
  * an edge. Padding is 14px 10px 10px, with 16px between the mark, the context
  * block, each group and the toggle at the bottom.
  *
+ * A phone on its side is wide enough for it and shows three of its links, so it
+ * gets the drawer instead (SidebarToggle).
+ *
  * The width animates 240ms on the drawer curve and the labels fade in 140ms
  * (the Motion board); both drop to nothing under prefers-reduced-motion.
  */
@@ -39,7 +42,7 @@ const Sidebar = ({ nav }: Props) => {
     return (
         <aside
             className={cn(
-                'hidden shrink-0 sm:block',
+                'short:hidden hidden shrink-0 sm:block',
                 width,
                 collapsed ? 'w-[52px]' : 'w-60'
             )}
@@ -65,7 +68,7 @@ const Sidebar = ({ nav }: Props) => {
                 <nav
                     data-main-nav
                     aria-label={t`Main`}
-                    className='no-scrollbar -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-2.5 py-1'
+                    className='no-scrollbar scroll-fade-y -mx-2.5 -my-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-2.5 py-1'
                 >
                     <SidebarContent nav={nav} collapsed={!expanded} />
                 </nav>

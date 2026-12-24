@@ -214,6 +214,10 @@ const FirewallLogCard = ({ uuid, canEdit }: Props) => {
                             <Button
                                 variant={'outline'}
                                 size={'sm'}
+                                // Longer than a phone is wide in German.
+                                className={
+                                    'h-auto min-h-7 shrink py-1 whitespace-normal'
+                                }
                                 loading={isSavingOptions}
                                 onClick={() =>
                                     options &&

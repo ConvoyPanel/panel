@@ -9,7 +9,10 @@ use App\Models\AuditLog;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ImageUpload;
+use App\Models\NetworkInterface;
+use App\Models\Node;
 use App\Models\Server;
+use App\Models\Storage;
 use App\Models\User;
 use App\Settings\PermissionSettings;
 use Illuminate\Database\Seeder;
@@ -46,6 +49,9 @@ class E2eSeeder extends Seeder
     /** Owned by the plain user. Its node isn't a real Proxmox host. */
     public const LIMITS_SERVER = 'E2E Limits';
 
+    /** A node a server can be placed on, with one storage and one bridge. Nothing answers there. */
+    public const BUILD_NODE = 'E2E Node';
+
     /**
      * Passkey renames the superadmin made, old name to new, for the audit feed spec: one from an
      * Arabic name, and one from a name with an unclosed right-to-left override in it, which the
@@ -69,6 +75,7 @@ class E2eSeeder extends Seeder
         $this->resetRoles();
         $this->resetImages();
         $this->resetLimitsServer();
+        $this->seedBuildNode();
         $this->resetBidiRenames();
 
         $this->command->info('Seeded the e2e accounts and fixtures.');
@@ -140,6 +147,17 @@ class E2eSeeder extends Seeder
             // Counted in bytes by the usage sync, so rarely a whole MiB.
             'bandwidth_usage' => 387_254_820,
         ]);
+    }
+
+    private function seedBuildNode(): void
+    {
+        if (Node::query()->where('display_name', self::BUILD_NODE)->exists()) {
+            return;
+        }
+
+        $node = Node::factory()->create(['display_name' => self::BUILD_NODE, 'name' => 'e2e']);
+        $node->storages()->attach(Storage::factory()->create(['display_name' => 'E2E Storage']));
+        NetworkInterface::factory()->create(['node_id' => $node->id, 'name' => 'vmbr0']);
     }
 
     private function resetImages(): void

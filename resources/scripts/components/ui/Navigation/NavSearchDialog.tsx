@@ -62,7 +62,7 @@ interface Props {
 
 const clientGroups: NavGroup[] = [
     {
-        label: msg`Client`,
+        label: msg`Customer`,
         items: [
             {
                 icon: IconServer,
@@ -310,7 +310,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             {
                 id: 'action:switch-client',
                 icon: IconServer,
-                label: t`Switch to client area`,
+                label: t`Switch to customer area`,
                 path: '/',
                 detail: t`Workspace`,
                 keywords: ['workspace', 'servers'],

@@ -32,7 +32,7 @@ import {
 // Node and VMID sit under the name: both run long (`us-southeast-2`, a
 // nine-digit VMID) and truncated as columns of their own.
 const COLUMNS =
-    'grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[16px_minmax(0,1fr)_96px_170px]'
+    'grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-3 @xl:grid-cols-[16px_minmax(0,1fr)_96px_170px]'
 
 export const guestKey = (guest: { nodeId: number; vmid: number }) =>
     `${guest.nodeId}:${guest.vmid}`
@@ -119,7 +119,7 @@ const GuestRow = ({
                     </Trans>
                 </span>
             </span>
-            <span className={'justify-self-end md:justify-self-start'}>
+            <span className={'justify-self-end @xl:justify-self-start'}>
                 {blocked ? (
                     <Badge variant={'warning'}>{reason}</Badge>
                 ) : (
@@ -133,7 +133,7 @@ const GuestRow = ({
                     </StatusDot>
                 )}
             </span>
-            <span className={'text-hint hidden truncate md:block'}>
+            <span className={'text-hint hidden truncate @xl:block'}>
                 {resources(guest)}
             </span>
         </label>
@@ -215,7 +215,7 @@ const GuestStep = ({
                         aria-hidden
                         className={cn(
                             COLUMNS,
-                            'text-hint text-muted-foreground bg-tray/40 hidden h-9 px-4 md:grid'
+                            'text-hint text-muted-foreground bg-tray/40 hidden h-9 px-4 @xl:grid'
                         )}
                     >
                         <span />
@@ -241,7 +241,7 @@ const GuestStep = ({
                                 <Skeleton className={'size-4 rounded-full'} />
                                 <Skeleton className={'h-4 w-32'} />
                                 <Skeleton
-                                    className={'hidden h-4 w-20 md:block'}
+                                    className={'hidden h-4 w-20 @xl:block'}
                                 />
                             </div>
                         ))

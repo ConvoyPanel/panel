@@ -62,14 +62,20 @@ const CreateISOModal = () => {
     const path = form.watch('path')
     const percent = i18n.number(progress, { style: 'percent' })
 
+    /** Unless one was typed. Also clears the error an empty field left. */
+    const fillFileName = (fileName: string) => {
+        if (form.getValues('fileName')) return
+
+        form.setValue('fileName', fileName)
+        form.clearErrors('fileName')
+    }
+
     /** One probe fills in the two fields nobody should be typing from a URL. */
     const probe = async (url: string) => {
         try {
             const meta = await queryRemoteFile(url)
 
-            if (!form.getValues('fileName')) {
-                form.setValue('fileName', meta.fileName)
-            }
+            fillFileName(meta.fileName)
 
             form.setValue('size', meta.size)
         } catch {
@@ -90,9 +96,7 @@ const CreateISOModal = () => {
             form.setValue('sha256', uploaded.sha256)
             form.setValue('size', uploaded.size)
 
-            if (!form.getValues('fileName')) {
-                form.setValue('fileName', uploaded.fileName)
-            }
+            fillFileName(uploaded.fileName)
         } catch {
             toast.add({ title: t`Couldn’t upload the ISO.`, type: 'error' })
         } finally {

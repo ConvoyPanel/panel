@@ -169,7 +169,7 @@ const AccountSettingsPage = () => {
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>
+                            <FormButton disabled={!form.formState.isDirty}>
                                 <Trans>Save changes</Trans>
                             </FormButton>
                         </div>

@@ -49,7 +49,7 @@ const PolicyRulesField = () => {
                 {t`Rules`}
             </legend>
             <p className='text-muted-foreground text-xs'>
-                {t`Rules are checked from the top, and the first match wins. Policies for tagged servers come first, then tagged nodes, then all servers. A client’s own rules come last.`}
+                {t`Rules are checked from the top, and the first match wins. Policies for tagged servers come first, then tagged nodes, then all servers. A customer’s own rules come last.`}
             </p>
             {fields.length > 0 && (
                 <ol className='rounded-control shadow-[inset_0_0_0_1px_var(--edge)]'>

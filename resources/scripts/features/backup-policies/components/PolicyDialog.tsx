@@ -148,7 +148,7 @@ const PolicyDialog = ({ target, close }: Props) => {
                             <CadenceFields />
                             <div className='flex flex-col gap-1.5'>
                                 <span className='text-hint text-foreground font-medium'>
-                                    <Trans>Clients can</Trans>
+                                    <Trans>Customers can</Trans>
                                 </span>
                                 <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4'>
                                     <CheckboxForm

@@ -76,8 +76,11 @@ const CreatedBy = ({ token }: { token: ApiKey }) =>
             </span>
         </span>
     ) : (
-        <span className={'text-faint'}>
-            <Trans>Unknown</Trans>
+        <span
+            className={'text-faint whitespace-nowrap'}
+            title={t`Made on the command line, or by an admin who has been deleted.`}
+        >
+            <Trans>No admin on record</Trans>
         </span>
     )
 

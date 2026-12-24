@@ -57,6 +57,7 @@ const EnrollmentDialog = ({
 }) => {
     // Issued once per open, when the panel below mounts.
     const [issuedAt] = useState(() => new Date().toISOString())
+    const [isEnrolled] = useState(node.agentEnrolledAt !== null)
     const nodeName = node.name
     const enrolled =
         node.agentEnrolledAt !== null && node.agentEnrolledAt > issuedAt
@@ -66,7 +67,11 @@ const EnrollmentDialog = ({
             <ResponsiveDialogContent className={'sm:max-w-xl'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        <Trans>Install and enroll Anchor</Trans>
+                        {isEnrolled ? (
+                            <Trans>Enroll again</Trans>
+                        ) : (
+                            <Trans>Install and enroll Anchor</Trans>
+                        )}
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         <Trans>
@@ -140,7 +145,11 @@ const AnchorSection = ({ node }: { node: Node }) => {
                     variant={'outline'}
                     onClick={() => setOpen(true)}
                 >
-                    <Trans>Install and enroll Anchor</Trans>
+                    {node.agentEnrolledAt === null ? (
+                        <Trans>Install and enroll Anchor</Trans>
+                    ) : (
+                        <Trans>Enroll again</Trans>
+                    )}
                 </Button>
             </CardFooter>
 

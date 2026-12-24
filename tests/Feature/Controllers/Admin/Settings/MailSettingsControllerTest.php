@@ -4,9 +4,12 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Mail\MailEncryption;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Mail\MailConfigurator;
 use App\Services\Mail\TestMailMessage;
 use App\Settings\MailSettings;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 
 beforeEach(function () {
     $this->user = User::factory()->create(['is_root_admin' => true]);
@@ -322,6 +325,50 @@ it('does not use the stored password for another host', function () {
     $this->putJson('/api/admin/settings/mail', [...$body, 'password' => 'other'])->assertOk();
     $this->putJson('/api/admin/settings/mail', [...$body, 'host' => 'SMTP.elsewhere.test', 'port' => 465])->assertOk();
     expect(app(MailSettings::class)->refresh()->password)->toBe('other');
+});
+
+it('says in plain words why a test message was not sent', function (Throwable $failure, string $says) {
+    $this->mock(MailConfigurator::class, function ($mock) use ($failure) {
+        $mock->shouldReceive('buildTransportConfig')->andReturn([]);
+        $mock->shouldReceive('sendTest')->andThrow($failure);
+        $mock->shouldIgnoreMissing();
+    });
+
+    $this->actingAs($this->user)->postJson('/api/admin/settings/mail/test', [
+        'host' => 'smtp.example.com',
+        'port' => 587,
+        'encryption' => 'tls',
+        'from_address' => 'panel@example.com',
+        'from_name' => 'Convoy',
+    ])->assertBadRequest()->assertJsonPath('message', $says);
+})->with([
+    'an unknown name' => [
+        new TransportException('Connection could not be established with host "smtp.example.com:587": stream_socket_client(): php_network_getaddresses: getaddrinfo for smtp.example.com failed: Name or service not known'),
+        'No server has the name smtp.example.com. Check the host.',
+    ],
+    'a closed port' => [
+        new TransportException('Connection could not be established with host "smtp.example.com:587": stream_socket_client(): Unable to connect to smtp.example.com:587 (Connection refused)'),
+        'smtp.example.com refused the connection on port 587. Check the port, and that the mail server accepts connections from the panel.',
+    ],
+    'the wrong encryption' => [
+        new TransportException('Connection could not be established with host "ssl://smtp.example.com:587": stream_socket_client(): SSL operation failed with code 1. OpenSSL Error messages: error:0A00010B:SSL routines::wrong version number'),
+        'smtp.example.com doesn\'t use this encryption on port 587. STARTTLS usually goes with port 587, implicit TLS with 465 and none with 25.',
+    ],
+    'a refused password' => [
+        new TransportException('Failed to authenticate on SMTP server with username "mailer" using the following authenticators: "LOGIN". Authenticator "LOGIN" returned "Expected response code "235" but got code "535", with message "535 5.7.8 Authentication failed".".'),
+        'The mail server refused the username or password. It answered: 535 5.7.8 Authentication failed',
+    ],
+    'a refused sender' => [
+        new UnexpectedResponseException('Expected response code "250" but got code "550", with message "550 5.7.1 Sender rejected".'),
+        'The mail server refused the message. It answered: 550 5.7.1 Sender rejected',
+    ],
+]);
+
+it('turns mail off without a port', function () {
+    $this->actingAs($this->user)
+        ->putJson('/api/admin/settings/mail', ['host' => '', 'port' => null, 'encryption' => 'tls'])
+        ->assertOk()
+        ->assertJsonPath('data.host', '');
 });
 
 it('is closed to a non-admin', function () {

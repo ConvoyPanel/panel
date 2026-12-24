@@ -107,16 +107,22 @@ const LimitFieldRow = ({
     return (
         <FormItem
             data-slot={'setting-row'}
-            className={cn(settingRow, 'flex-row py-2 pr-3', className)}
+            className={cn(
+                settingRow,
+                // Wraps where the label has no room beside the field, as on
+                // a 320px phone.
+                'flex-row flex-wrap gap-y-1.5 py-2 pr-3',
+                className
+            )}
         >
-            <div className={'flex min-w-0 flex-col gap-0.5'}>
+            <div className={'flex min-w-min flex-1 flex-col gap-0.5'}>
                 <FormLabel className={'text-sm'}>{label}</FormLabel>
                 {description && (
                     <FormDescription>{description}</FormDescription>
                 )}
                 <FormMessage />
             </div>
-            <div className={'flex shrink-0 items-center gap-3'}>
+            <div className={'ml-auto flex shrink-0 items-center gap-3'}>
                 {/* Not disabled while saving: see InputForm. */}
                 <Switch
                     aria-label={label}

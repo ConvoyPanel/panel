@@ -19,6 +19,7 @@ import {
     presetSettingsFromForm,
 } from '@/features/servers/presets/form-mapping.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import useUnsavedChanges from '@/hooks/use-unsaved-changes.ts'
 import type { ServerPreset } from '@/types/server-preset'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -125,28 +126,36 @@ const Placement = () => {
                     name={'placement'}
                     render={({ field }) => (
                         <FormItem>
-                            <FormControl>
-                                <SegmentedControl<string>
-                                    value={field.value}
-                                    onValueChange={value =>
-                                        choose(
-                                            value as PresetEditorValues['placement']
-                                        )
-                                    }
-                                    aria-label={t`Placement`}
-                                    className={'w-fit'}
-                                >
-                                    <SegmentedControlItem value={'any'}>
-                                        <Trans>Any node</Trans>
-                                    </SegmentedControlItem>
-                                    <SegmentedControlItem value={'tags'}>
-                                        <Trans>Tagged nodes</Trans>
-                                    </SegmentedControlItem>
-                                    <SegmentedControlItem value={'node'}>
-                                        <Trans>One node</Trans>
-                                    </SegmentedControlItem>
-                                </SegmentedControl>
-                            </FormControl>
+                            {/* Scrolls on a phone too narrow for it, the way
+                                a list's status filter does. */}
+                            <div
+                                className={
+                                    'clip-slack no-scrollbar scroll-fade-x max-w-full overflow-x-auto'
+                                }
+                            >
+                                <FormControl>
+                                    <SegmentedControl<string>
+                                        value={field.value}
+                                        onValueChange={value =>
+                                            choose(
+                                                value as PresetEditorValues['placement']
+                                            )
+                                        }
+                                        aria-label={t`Placement`}
+                                        className={'w-fit max-w-none'}
+                                    >
+                                        <SegmentedControlItem value={'any'}>
+                                            <Trans>Any node</Trans>
+                                        </SegmentedControlItem>
+                                        <SegmentedControlItem value={'tags'}>
+                                            <Trans>Tagged nodes</Trans>
+                                        </SegmentedControlItem>
+                                        <SegmentedControlItem value={'node'}>
+                                            <Trans>One node</Trans>
+                                        </SegmentedControlItem>
+                                    </SegmentedControl>
+                                </FormControl>
+                            </div>
                         </FormItem>
                     )}
                 />
@@ -174,7 +183,7 @@ const Placement = () => {
                 {placement === 'node' && (
                     <div
                         className={
-                            'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
+                            'grid grid-cols-1 items-start gap-4 @lg:grid-cols-2'
                         }
                     >
                         <NodePicker />
@@ -223,7 +232,7 @@ const Size = () => {
             <CardContent className={'flex flex-col gap-4'}>
                 <div
                     className={
-                        'grid grid-cols-1 items-start gap-4 sm:grid-cols-3'
+                        'grid grid-cols-1 items-start gap-4 @xl:grid-cols-3'
                     }
                 >
                     <InputForm
@@ -351,7 +360,7 @@ const Network = () => {
                 {placement === 'node' && (
                     <div
                         className={
-                            'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
+                            'grid grid-cols-1 items-start gap-4 @lg:grid-cols-2'
                         }
                     >
                         <NetworkInterfacePicker
@@ -362,7 +371,7 @@ const Network = () => {
                 )}
                 <div
                     className={
-                        'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
+                        'grid grid-cols-1 items-start gap-4 @lg:grid-cols-2'
                     }
                 >
                     <InputForm
@@ -446,6 +455,7 @@ const PresetEditor = ({ preset }: Props) => {
     useEffect(() => {
         form.reset(presetFormValues(preset ?? null))
     }, [form, preset])
+    useUnsavedChanges(form.formState.isDirty)
 
     const submit = async (values: PresetEditorValues) => {
         const builds = !values.deferredOsSelection
@@ -478,7 +488,7 @@ const PresetEditor = ({ preset }: Props) => {
                 title: preset ? t`Preset saved` : t`Preset created`,
                 type: 'success',
             })
-            navigate({ to: '/admin/server-presets' })
+            navigate({ to: '/admin/server-presets', ignoreBlocker: true })
         } catch (e) {
             if (!handleFormErrors(e, form.setError, errorMapping(e))) {
                 toast.add({ title: t`Couldn't save the preset`, type: 'error' })
@@ -519,7 +529,7 @@ const PresetEditor = ({ preset }: Props) => {
                             </CardHeader>
                             <CardContent
                                 className={
-                                    'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
+                                    'grid grid-cols-1 items-start gap-4 @lg:grid-cols-2'
                                 }
                             >
                                 <InputForm name={'name'} label={t`Name`} />

@@ -380,7 +380,7 @@ class UserController
         ]);
     }
 
-    public function getSSOToken(User $user)
+    public function getSSOToken(Request $request, User $user)
     {
         // A guest is not a customer of the provider, so there is no billing session for this link
         // to land in. Minting one would put an operator inside an account that exists only because
@@ -399,7 +399,12 @@ class UserController
         $link = URL::temporarySignedRoute(
             'auth.sso.consume',
             CarbonImmutable::now()->addSeconds(config('sso.link_ttl')),
-            ['uuid' => $user->uuid, 'nonce' => Str::random(40)],
+            array_filter([
+                'uuid' => $user->uuid,
+                'nonce' => Str::random(40),
+                // From "Sign in as". A link the integration asks for is the customer's own way in.
+                'admin' => $request->user() instanceof User ? $request->user()->id : null,
+            ]),
         );
 
         // Admin-only in the catalog: this mints a link that logs the admin in as the user, and

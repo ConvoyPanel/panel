@@ -150,7 +150,7 @@ const TagsForm = ({
                                         field.onBlur()
                                     }}
                                     className={
-                                        'placeholder:text-faint h-6 min-w-24 flex-1 bg-transparent px-1.5 text-base outline-none md:text-sm'
+                                        'placeholder:text-faint h-6 min-w-24 flex-1 bg-transparent px-1.5 text-base outline-none md:text-sm pointer-coarse:text-base'
                                     }
                                 />
                             </FormControl>

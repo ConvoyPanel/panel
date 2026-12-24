@@ -2,8 +2,7 @@ import CreateImageCard from '@/features/images/components/CreateImageCard.tsx'
 import ImageCard from '@/features/images/components/ImageCard.tsx'
 import ImageGroupMark from '@/features/images/components/ImageGroupMark.tsx'
 import { useImageDefinitions } from '@/features/images/definitions/api.ts'
-import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-modal-store.ts'
-import { useModal } from '@/hooks/create-modal-store.ts'
+import { ImageGroup } from '@/types/image.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -23,26 +22,32 @@ import {
 } from '@/components/ui/Sheet'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
+interface Props {
+    /** The open group, or `null` when none is. */
+    group: ImageGroup | null
+    close: () => void
+}
+
 /**
  * One image group's images, in a sheet over the list. Each image is a row in
  * one card; editing or adding one opens its form in place, in that card.
  */
-const ImageGroupSidebar = () => {
+const ImageGroupSidebar = ({ group, close }: Props) => {
     const { t } = useLingui()
-    const {
-        open: isOpen,
-        data: modalData,
-        close,
-    } = useModal(useImageGroupsModalStore, 'show')
-    const name = modalData?.name
+    // Kept while the sheet slides out.
+    const [shown, setShown] = useState(group)
+    if (group && group !== shown) setShown(group)
+    const name = shown?.name
     const [isCreating, setIsCreating] = useState(false)
+    // Here rather than on close: Back closes it too.
+    if (!group && isCreating) setIsCreating(false)
 
     const {
         data: definitions,
         isLoading,
         isError,
         refetch,
-    } = useImageDefinitions(modalData?.uuid, {})
+    } = useImageDefinitions(shown?.uuid, {})
 
     const addImage = (
         <Button onClick={() => setIsCreating(true)} disabled={isCreating}>
@@ -53,11 +58,9 @@ const ImageGroupSidebar = () => {
 
     return (
         <Sheet
-            open={isOpen}
+            open={group !== null}
             onOpenChange={val => {
-                if (val) return
-                setIsCreating(false)
-                close()
+                if (!val) close()
             }}
         >
             <SheetContent
@@ -67,14 +70,14 @@ const ImageGroupSidebar = () => {
                 {/* Guard the contents, not the <Sheet>: the root has to stay
                     mounted across opens or it never plays its enter transition,
                     but nothing inside it is meaningful without a group. */}
-                {modalData && (
+                {shown && (
                     <>
                         <SheetHeader
                             className={'flex-row items-center gap-2.5'}
                         >
-                            <ImageGroupMark icon={modalData.icon} />
+                            <ImageGroupMark icon={shown.icon} />
                             <SheetTitle className={'truncate'}>
-                                <bdi>{modalData.name}</bdi>
+                                <bdi>{shown.name}</bdi>
                             </SheetTitle>
                             <SheetDescription className={'sr-only'}>
                                 <Trans>
@@ -98,7 +101,7 @@ const ImageGroupSidebar = () => {
                                 {isCreating ? (
                                     <CardContent variant={'flush'}>
                                         <CreateImageCard
-                                            imageGroup={modalData}
+                                            imageGroup={shown}
                                             onClose={() => setIsCreating(false)}
                                         />
                                     </CardContent>
@@ -118,14 +121,14 @@ const ImageGroupSidebar = () => {
                                 <CardContent variant={'rows'}>
                                     {isCreating && (
                                         <CreateImageCard
-                                            imageGroup={modalData}
+                                            imageGroup={shown}
                                             onClose={() => setIsCreating(false)}
                                         />
                                     )}
                                     {definitions.map(image => (
                                         <ImageCard
                                             key={image.uuid}
-                                            imageGroup={modalData}
+                                            imageGroup={shown}
                                             image={image}
                                         />
                                     ))}

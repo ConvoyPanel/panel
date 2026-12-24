@@ -1,5 +1,6 @@
 import { serverQueries } from '@/features/servers/admin/api.ts'
 import { serverErrors } from '@/features/servers/components/admin/Create/form.ts'
+import StepFooter from '@/features/servers/components/admin/Create/steps/StepFooter.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
 import {
@@ -350,7 +351,7 @@ const ImportServerPage = () => {
                     </Heading>
                     <div
                         className={
-                            'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
+                            'grid grid-cols-1 items-start gap-5 @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-8'
                         }
                     >
                         <ImportStepList
@@ -364,7 +365,11 @@ const ImportServerPage = () => {
                             done={done}
                             onSelect={select}
                         />
-                        <div className={'flex min-w-0 flex-col gap-5'}>
+                        {/* A container, so the steps lay their fields out by
+                            the width that's left beside the list. */}
+                        <div
+                            className={'@container flex min-w-0 flex-col gap-5'}
+                        >
                             {step === GUEST && (
                                 <GuestStep
                                     selected={guest ? guestKey(guest) : null}
@@ -399,13 +404,9 @@ const ImportServerPage = () => {
                                 />
                             )}
 
-                            <div
-                                className={
-                                    'flex items-center justify-between gap-2'
-                                }
-                            >
-                                <div className={'flex gap-2'}>
-                                    {step > GUEST && (
+                            <StepFooter
+                                back={
+                                    step > GUEST && (
                                         <Button
                                             type={'button'}
                                             variant={'outline'}
@@ -413,9 +414,9 @@ const ImportServerPage = () => {
                                         >
                                             <Trans>Back</Trans>
                                         </Button>
-                                    )}
-                                </div>
-                                <div className={'flex gap-2'}>
+                                    )
+                                }
+                                cancel={
                                     <Link
                                         to={'/admin/servers'}
                                         className={buttonVariants({
@@ -424,53 +425,52 @@ const ImportServerPage = () => {
                                     >
                                         <Trans>Cancel</Trans>
                                     </Link>
-                                    {step === REVIEW ? (
-                                        <>
-                                            <Button
-                                                type={'submit'}
-                                                variant={'outline'}
-                                                data-another={'true'}
-                                                disabled={isSubmitting}
-                                                loading={
-                                                    isSubmitting &&
-                                                    addingAnother
-                                                }
-                                                pendingLabel={t`Importing`}
-                                            >
-                                                <Trans>
-                                                    Import and add another
-                                                </Trans>
-                                            </Button>
-                                            <Button
-                                                type={'submit'}
-                                                disabled={isSubmitting}
-                                                loading={
-                                                    isSubmitting &&
-                                                    !addingAnother
-                                                }
-                                                pendingLabel={t`Importing`}
-                                            >
-                                                <Trans>Import server</Trans>
-                                            </Button>
-                                        </>
-                                    ) : (
+                                }
+                            >
+                                {step === REVIEW ? (
+                                    <>
                                         <Button
                                             type={'submit'}
-                                            disabled={!canLeave(step)}
+                                            variant={'outline'}
+                                            data-another={'true'}
+                                            disabled={isSubmitting}
                                             loading={
-                                                step === GUEST &&
-                                                guest !== null &&
-                                                previewQuery.isFetching
+                                                isSubmitting && addingAnother
                                             }
+                                            pendingLabel={t`Importing`}
                                         >
-                                            <Trans>Continue</Trans>
-                                            <IconArrowRight
-                                                className={'size-[15px]'}
-                                            />
+                                            <Trans>
+                                                Import and add another
+                                            </Trans>
                                         </Button>
-                                    )}
-                                </div>
-                            </div>
+                                        <Button
+                                            type={'submit'}
+                                            disabled={isSubmitting}
+                                            loading={
+                                                isSubmitting && !addingAnother
+                                            }
+                                            pendingLabel={t`Importing`}
+                                        >
+                                            <Trans>Import server</Trans>
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <Button
+                                        type={'submit'}
+                                        disabled={!canLeave(step)}
+                                        loading={
+                                            step === GUEST &&
+                                            guest !== null &&
+                                            previewQuery.isFetching
+                                        }
+                                    >
+                                        <Trans>Continue</Trans>
+                                        <IconArrowRight
+                                            className={'size-[15px]'}
+                                        />
+                                    </Button>
+                                )}
+                            </StepFooter>
                         </div>
                     </div>
                 </div>

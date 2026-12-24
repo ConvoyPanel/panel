@@ -11,6 +11,11 @@ msgstr ""
 msgid "\"{comment}\" will stop being enforced immediately."
 msgstr "„{comment}“ wird sofort unwirksam."
 
+#. placeholder {0}: entry.batchSize
+#: resources/scripts/features/audit/components/BatchEntries.tsx
+msgid "{0, plural, one {# change} other {# changes}}"
+msgstr ""
+
 #. placeholder {0}: nodes.length
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {# node runs an older version.} other {# nodes run an older version.}}"
@@ -21,6 +26,11 @@ msgstr "{0, plural, one {Auf # Node läuft eine ältere Version.} other {Auf # N
 msgid "{0, plural, one {# package to update} other {# packages to update}}"
 msgstr "{0, plural, one {# Paket zu aktualisieren} other {# Pakete zu aktualisieren}}"
 
+#. placeholder {0}: entry.batchSize
+#: resources/scripts/features/audit/components/BatchEntries.tsx
+msgid "{0, plural, one {# server} other {# servers}}"
+msgstr ""
+
 #. placeholder {0}: nodes.length
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {Proxmox VE update on # node} other {Proxmox VE updates on # nodes}}"
@@ -30,6 +40,11 @@ msgstr "{0, plural, one {Proxmox-VE-Update auf # Node} other {Proxmox-VE-Updates
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {Security update for Anchor on # node} other {Security update for Anchor on # nodes}}"
 msgstr "{0, plural, one {Sicherheitsupdate für Anchor auf # Node} other {Sicherheitsupdate für Anchor auf # Nodes}}"
+
+#. placeholder {0}: policy.nodes.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {The node didn’t answer. Convoy tries again when it’s back.} other {The nodes didn’t answer. Convoy tries again when they’re back.}}"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{action, select, ACCEPT {Accepts {match} from {peer}.} DROP {Drops {match} from {peer}.} other {Rejects {match} from {peer}.}}"
@@ -136,8 +151,8 @@ msgid "{actor} asked for a password reset link"
 msgstr "{actor} hat einen Link zum Zurücksetzen des Passworts angefordert"
 
 #: resources/scripts/features/audit/event-copy.ts
-msgid "{actor} attached a node to an address pool"
-msgstr "{actor} hat einen Node mit einem Adresspool verbunden"
+msgid "{actor} attached a node to a pool"
+msgstr ""
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} changed a backup policy"
@@ -252,6 +267,10 @@ msgid "{actor} confirmed a cluster's members"
 msgstr "{actor} hat die Mitglieder eines Clusters bestätigt"
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} confirmed which VM is the server's"
+msgstr ""
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} connected a linked account"
 msgstr "{actor} hat ein verknüpftes Konto verbunden"
 
@@ -278,6 +297,10 @@ msgstr "{actor} hat einen Standort erstellt"
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} created a node"
 msgstr "{actor} hat einen Node erstellt"
+
+#: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} created a pool"
+msgstr ""
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} created a provisioner"
@@ -310,10 +333,6 @@ msgstr "{actor} hat einen Webhook erstellt"
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} created an address block"
 msgstr "{actor} hat einen Adressblock erstellt"
-
-#: resources/scripts/features/audit/event-copy.ts
-msgid "{actor} created an address pool"
-msgstr "{actor} hat einen Adresspool erstellt"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} created an admin role"
@@ -380,6 +399,10 @@ msgid "{actor} deleted a node"
 msgstr "{actor} hat einen Node gelöscht"
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} deleted a pool"
+msgstr ""
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} deleted a port forward"
 msgstr "{actor} hat eine Portweiterleitung gelöscht"
 
@@ -420,10 +443,6 @@ msgid "{actor} deleted an address block"
 msgstr "{actor} hat einen Adressblock gelöscht"
 
 #: resources/scripts/features/audit/event-copy.ts
-msgid "{actor} deleted an address pool"
-msgstr "{actor} hat einen Adresspool gelöscht"
-
-#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} deleted an admin role"
 msgstr "{actor} hat eine Admin-Rolle gelöscht"
 
@@ -452,8 +471,8 @@ msgid "{actor} deleted the server"
 msgstr "{actor} hat den Server gelöscht"
 
 #: resources/scripts/features/audit/event-copy.ts
-msgid "{actor} detached a node from an address pool"
-msgstr "{actor} hat einen Node von einem Adresspool getrennt"
+msgid "{actor} detached a node from a pool"
+msgstr ""
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} disabled two-factor authentication"
@@ -752,6 +771,10 @@ msgid "{actor} updated a node's cluster CA"
 msgstr "{actor} hat die Cluster-CA eines Nodes aktualisiert"
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} updated a pool"
+msgstr ""
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} updated a provisioner"
 msgstr "{actor} hat einen Provisioner aktualisiert"
 
@@ -796,10 +819,6 @@ msgid "{actor} updated an address block"
 msgstr "{actor} hat einen Adressblock aktualisiert"
 
 #: resources/scripts/features/audit/event-copy.ts
-msgid "{actor} updated an address pool"
-msgstr "{actor} hat einen Adresspool aktualisiert"
-
-#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} updated an admin role"
 msgstr "{actor} hat eine Admin-Rolle aktualisiert"
 
@@ -839,6 +858,10 @@ msgstr "{actor} hat ein Disk-Image hochgeladen"
 msgid "{actor} uploaded an ISO"
 msgstr "{actor} hat ein ISO hochgeladen"
 
+#: resources/scripts/utils/firewall-rule.ts
+msgid "{address} is incomplete. Enter {network} for the whole network."
+msgstr ""
+
 #: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{agentVersion} can’t verify the panel’s replies."
@@ -875,6 +898,14 @@ msgstr "{bridge} ist nicht VLAN-fähig"
 #: resources/scripts/features/account/sessions/api.ts
 msgid "{browser} on {os}"
 msgstr "{browser} unter {os}"
+
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgid "{containerCount, plural, one {# container isn't listed. Convoy imports virtual machines only.} other {# containers aren't listed. Convoy imports virtual machines only.}}"
+msgstr ""
+
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgid "{containerCount, plural, one {Every VM on your nodes is already a server in Convoy. # container isn't listed: Convoy imports virtual machines only.} other {Every VM on your nodes is already a server in Convoy. # containers aren't listed: Convoy imports virtual machines only.}}"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "{coreCount, plural, one {# core} other {# cores}}"
@@ -933,10 +964,6 @@ msgstr "{count, plural, one {# Adresse/Bereich} other {# Adressen/Bereiche}}"
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "{count, plural, one {# exempt} other {# exempt}}"
 msgstr "{count, plural, one {# ausgenommen} other {# ausgenommen}}"
-
-#: resources/scripts/features/ipam/components/AddressBlock/GenerateAddressesModal.tsx
-msgid "{count, plural, one {# left. Generate again to continue.} other {# left. Generate again to continue.}}"
-msgstr "{count, plural, one {Noch # übrig. Zum Fortfahren erneut erzeugen.} other {Noch # übrig. Zum Fortfahren erneut erzeugen.}}"
 
 #: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "{count, plural, one {# node has all of these tags} other {# nodes have all of these tags}}"
@@ -1054,6 +1081,18 @@ msgstr "{count, plural, one {Hartes Ausschalten für # Server eingereiht} other 
 msgid "{count, plural, one {Latest # entry} other {Latest # entries}}"
 msgstr "{count, plural, one {Letzter Eintrag} other {Letzte # Einträge}}"
 
+#: resources/scripts/lib/zod-messages.ts
+msgid "{count, plural, one {Must be # character} other {Must be # characters}}"
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "{count, plural, one {Must be at least # character} other {Must be at least # characters}}"
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "{count, plural, one {Must be at most # character} other {Must be at most # characters}}"
+msgstr ""
+
 #: resources/scripts/features/servers/flag-copy.ts
 msgid "{count, plural, one {Proxmox moved this server to {node}, where {bridge} doesn't carry the {pools} IP pool. Network changes are paused until you attach it to {bridge} or move the server back in Proxmox.} other {Proxmox moved this server to {node}, where {bridge} doesn't carry the {pools} IP pools. Network changes are paused until you attach them to {bridge} or move the server back in Proxmox.}}"
 msgstr "{count, plural, one {Proxmox hat diesen Server auf {node} verschoben, wo {bridge} nicht mit dem IP-Pool {pools} verbunden ist. Netzwerkänderungen sind angehalten, bis Sie ihn mit {bridge} verbinden oder den Server in Proxmox zurückverschieben.} other {Proxmox hat diesen Server auf {node} verschoben, wo {bridge} nicht mit den IP-Pools {pools} verbunden ist. Netzwerkänderungen sind angehalten, bis Sie sie mit {bridge} verbinden oder den Server in Proxmox zurückverschieben.}}"
@@ -1166,6 +1205,10 @@ msgstr "{day, selectordinal, one {Am #. des Monats um {time} Uhr} other {Am #. d
 msgid "{day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
 msgstr "{day, selectordinal, one {#.} other {#.}}"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{days, plural, =0 {The panel’s certificate expires today} one {The panel’s certificate expires in # day} other {The panel’s certificate expires in # days}}"
+msgstr ""
+
 #: resources/scripts/features/backup-schedules/cadence.ts
 msgid "{days} at {time}"
 msgstr "{days} um {time} Uhr"
@@ -1247,6 +1290,10 @@ msgstr "{free, plural, one {# reservieren} other {# reservieren}}"
 msgid "{free} free of {total}"
 msgstr "{free} von {total} frei"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{free} left. The panel stops when it’s full."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Backups/BackupQuota.tsx
 msgid "{freeSize} free"
 msgstr "{freeSize} frei"
@@ -1254,6 +1301,10 @@ msgstr "{freeSize} frei"
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{from} to {to}"
 msgstr "{from} nach {to}"
+
+#: resources/scripts/features/ipam/components/AddressBlock/GatewayNote.tsx
+msgid "{gateway} isn’t in {baseIp}/{prefixLengthFrom}. Servers can only reach it if the network routes it to them."
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/settings/permissions.lazy.tsx
 msgid "{guests, plural, one {Sharing a server with an address that has no account creates a guest account. Turning this off signs out the existing guest account.} other {Sharing a server with an address that has no account creates a guest account. Turning this off signs out the # existing guest accounts.}}"
@@ -1266,6 +1317,10 @@ msgstr "{held, plural, one {# Konto hat diese Rolle und erhält: {permissions}.}
 #: resources/scripts/routes/_app/admin/_dashboard/roles.lazy.tsx
 msgid "{held, plural, one {# account still holds this role. Move it to another role first.} other {# accounts still hold this role. Move them to another role first.}}"
 msgstr "{held, plural, one {# Konto hat diese Rolle noch. Weisen Sie ihm zuerst eine andere Rolle zu.} other {# Konten haben diese Rolle noch. Weisen Sie ihnen zuerst eine andere Rolle zu.}}"
+
+#: resources/scripts/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx
+msgid "{held, plural, one {Its addresses are created again. # reservation and its note are lost.} other {Its addresses are created again. # reservations and their notes are lost.}}"
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBulkActions.tsx
 msgid "{held, plural, one {Release #} other {Release #}}"
@@ -1286,6 +1341,14 @@ msgstr "{host} war von diesem Browser aus nicht erreichbar. Der Agent muss von h
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "{hours}h"
 msgstr "{hours} h"
+
+#: resources/scripts/features/servers/components/client/Rebuild/RebuildFailureNotice.tsx
+msgid "{image} couldn't be downloaded. Your server wasn't changed."
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Rebuild/RebuildFailureNotice.tsx
+msgid "{image} couldn't be installed. Your server wasn't changed."
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildConfirmDialog.tsx
 msgid "{imageLabel} installed"
@@ -1394,6 +1457,10 @@ msgstr "{name} erlaubt in Proxmox nur die VLAN-Tags {tags}."
 #: resources/scripts/features/users/hooks/use-user-deletion.ts
 msgid "{name} still owns servers"
 msgstr "{name} besitzt noch Server"
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+msgid "{name} was deleted"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/StorageCells.tsx
 msgid "{name}: {percent}% used"
@@ -1526,6 +1593,10 @@ msgstr "{selectedCount} ausgewählt"
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
 msgid "{sent} of {total}"
 msgstr "{sent} von {total}"
+
+#: resources/scripts/features/ipam/components/AddressBlock/DetachNodeModal.tsx
+msgid "{servers, plural, one {# server here keeps its addresses from the pool.} other {# servers here keep their addresses from the pool.}}"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
 msgid "{servers, plural, one {# server} other {# servers}}"
@@ -1722,10 +1793,6 @@ msgstr "30 Tage"
 msgid "30d"
 msgstr "30 T"
 
-#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
-msgid "443 or 80:85"
-msgstr "443 oder 80:85"
-
 #: resources/scripts/features/servers/components/client/Overview/usage.ts
 msgid "7d"
 msgstr "7 T"
@@ -1815,9 +1882,13 @@ msgstr "Eine Notiz darf höchstens 191 Zeichen lang sein"
 msgid "A panel token can do everything this panel can."
 msgstr "Ein Panel-Token kann alles, was dieses Panel kann."
 
-#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
-msgid "A preset fills in the protocol and ports. Choose Custom to set them yourself."
-msgstr "Ein Dienst füllt Protokoll und Ports aus. Wählen Sie „Benutzerdefiniert“, um sie selbst festzulegen."
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
+msgid "A pool holds the addresses your servers get. Add one, then its blocks."
+msgstr ""
+
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
+msgid "A preset fills in the protocol and ports."
+msgstr ""
 
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "A Proxmox Backup Server. Backups only, deduplicated, so it stores far less than the backups add up to."
@@ -1830,6 +1901,18 @@ msgstr "Eine serielle Konsole benötigt ein serielles Gerät an der VM (serial0)
 #: resources/scripts/features/servers/import/api.ts
 msgid "A server in Convoy has this VMID"
 msgstr "Ein Server in Convoy hat diese VMID"
+
+#: resources/scripts/features/servers/admin/api.ts
+msgid "A server needs at least 1 GiB of disk."
+msgstr ""
+
+#: resources/scripts/features/servers/admin/api.ts
+msgid "A server needs at least 1 vCPU."
+msgstr ""
+
+#: resources/scripts/features/servers/admin/api.ts
+msgid "A server needs at least 128 MiB of memory."
+msgstr ""
 
 #: resources/scripts/features/isos/components/EditISOModal.tsx
 msgid "A SHA-256 is 64 hex characters."
@@ -1922,8 +2005,13 @@ msgstr "Aktion von Regel {position}"
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceTable.tsx
 #: resources/scripts/features/servers/firewall/components/ChainSection.tsx
+#: resources/scripts/features/servers/storage/components/DevicesCard.tsx
 msgid "Actions"
 msgstr "Aktionen"
+
+#: resources/scripts/features/servers/storage/components/DeviceRow.tsx
+msgid "Actions for {name}"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
 msgid "Actions for rule {ordinal}"
@@ -1976,10 +2064,6 @@ msgstr "Block hinzufügen"
 #: resources/scripts/features/servers/import/components/AddBlockDialog.tsx
 msgid "Add a block for {ip}"
 msgstr "Block für {ip} hinzufügen"
-
-#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
-msgid "Add a block group to hand out addresses."
-msgstr "Fügen Sie einen Pool hinzu, um Adressen zu vergeben."
 
 #: resources/scripts/features/subusers/types.ts
 msgid "Add a console device"
@@ -2075,10 +2159,6 @@ msgstr "Fügen Sie mindestens ein Tag hinzu"
 msgid "Add block"
 msgstr "Block hinzufügen"
 
-#: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
-msgid "Add block group"
-msgstr "Pool hinzufügen"
-
 #: resources/scripts/features/servers/components/admin/Create/steps/SizeStep.tsx
 #: resources/scripts/features/servers/components/admin/detail/AddServerDiskModal.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
@@ -2091,12 +2171,12 @@ msgid "Add field"
 msgstr "Feld hinzufügen"
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
-msgid "Add firewall rules to every server on this node that clients can’t remove."
-msgstr "Fügt allen Servern auf diesem Node Firewall-Regeln hinzu, die Kunden nicht entfernen können."
+msgid "Add firewall rules to every server on this node that customers can’t remove."
+msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
-msgid "Add firewall rules to servers that clients can’t remove."
-msgstr "Fügt Servern Firewall-Regeln hinzu, die Kunden nicht entfernen können."
+msgid "Add firewall rules to servers that customers can’t remove."
+msgstr ""
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "Add from keychain"
@@ -2160,6 +2240,10 @@ msgstr "Berechtigungen hinzufügen"
 msgid "Add permissions to <0>{name}</0>?"
 msgstr "Berechtigungen zu <0>{name}</0> hinzufügen?"
 
+#: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
+msgid "Add pool"
+msgstr ""
+
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 msgid "Add port forward"
 msgstr "Portweiterleitung hinzufügen"
@@ -2205,6 +2289,10 @@ msgstr "SSH-Schlüssel hinzufügen"
 #: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
 msgid "Add storage"
 msgstr "Storage hinzufügen"
+
+#: resources/scripts/features/servers/import/components/DetailsStep.tsx
+msgid "Add them"
+msgstr ""
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Add UEFI varstore"
@@ -2254,6 +2342,10 @@ msgstr "SSH-Schlüssel werden hinzugefügt"
 msgid "Adding SSH keys failed"
 msgstr "Hinzufügen der SSH-Schlüssel fehlgeschlagen"
 
+#: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
+msgid "address"
+msgstr ""
+
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
@@ -2269,10 +2361,6 @@ msgstr "Adressblock"
 #: resources/scripts/features/ipam/components/AddressBlock/DeleteAddressModal.tsx
 msgid "Address deleted"
 msgstr "Adresse gelöscht"
-
-#: resources/scripts/features/audit/value-labels.ts
-msgid "Address pool"
-msgstr "Adresspool"
 
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
 msgid "Address released"
@@ -2482,6 +2570,10 @@ msgstr "Gesamter ausgehender Datenverkehr wird"
 #: resources/scripts/features/webhooks/types.ts
 msgid "All server events"
 msgstr "Alle Server-Ereignisse"
+
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
+msgid "All services"
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "All steps finished"
@@ -2707,7 +2799,7 @@ msgstr "Beliebiger Node"
 msgid "Any source"
 msgstr "Beliebige Quelle"
 
-#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
 msgid "Any traffic"
 msgstr "Beliebiger Datenverkehr"
 
@@ -2804,6 +2896,10 @@ msgstr "Genehmigen"
 msgid "Approve the new cluster CA?"
 msgstr "Neue Cluster-CA genehmigen?"
 
+#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+msgid "As Proxmox knows it, such as sctp or gre."
+msgstr ""
+
 #: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
 msgid "Ascending"
 msgstr "Aufsteigend"
@@ -2871,8 +2967,8 @@ msgid "Attach {pool}"
 msgstr "{pool} verbinden"
 
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
-msgid "Attach a block group to this node in IPAM."
-msgstr "Verbinden Sie im IPAM einen Pool mit diesem Node."
+msgid "Attach a pool to this node in IPAM."
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/AttachNodeModal.tsx
 msgid "Attach node"
@@ -3209,22 +3305,6 @@ msgstr "Block hinzugefügt"
 msgid "Block deleted"
 msgstr "Block gelöscht"
 
-#: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx
-msgid "Block group"
-msgstr "Adresspool"
-
-#: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
-msgid "Block group added"
-msgstr "Pool hinzugefügt"
-
-#: resources/scripts/features/ipam/components/DeleteBlockGroupModal.tsx
-msgid "Block group deleted"
-msgstr "Pool gelöscht"
-
-#: resources/scripts/features/ipam/components/EditBlockGroupModal.tsx
-msgid "Block group updated"
-msgstr "Pool aktualisiert"
-
 #: resources/scripts/features/ipam/components/AddressBlock/MoveAddressBlockModal.tsx
 msgid "Block moved"
 msgstr "Block verschoben"
@@ -3304,6 +3384,10 @@ msgstr "Standard der Bridge (VLAN {bridgeTag})"
 #: resources/scripts/features/ipam/components/AddressBlock/DetachNodeModal.tsx
 msgid "Bridge detached"
 msgstr "Bridge getrennt"
+
+#: resources/scripts/features/ipam/addressLabel.ts
+msgid "Broadcast"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/images.lazy.tsx
 msgid "Browse catalog"
@@ -3538,6 +3622,10 @@ msgstr "Besitzer ändern"
 msgid "Change password"
 msgstr "Passwort ändern"
 
+#: resources/scripts/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx
+msgid "Change range"
+msgstr ""
+
 #: resources/scripts/features/roles/types.ts
 msgid "Change settings"
 msgstr "Einstellungen ändern"
@@ -3545,6 +3633,10 @@ msgstr "Einstellungen ändern"
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
 msgid "Change since last week"
 msgstr "Änderung seit letzter Woche"
+
+#: resources/scripts/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx
+msgid "Change the block's range?"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
 msgid "Change the owner of {name}?"
@@ -3565,6 +3657,10 @@ msgstr "Suche ändern oder Filter zurücksetzen."
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 msgid "Changed"
 msgstr "Geändert"
+
+#: resources/scripts/features/audit/components/BatchEntries.tsx
+msgid "Changes made together"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 msgid "Changes wait for the server to start from off."
@@ -3642,9 +3738,21 @@ msgstr "Einstellung wählen"
 msgid "Choose an operating system first."
 msgstr "Wählen Sie zuerst ein Betriebssystem."
 
+#: resources/scripts/lib/zod-messages.ts
+msgid "Choose an option"
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Choose at least {count}"
+msgstr ""
+
 #: resources/scripts/features/servers/admin/api.ts
 msgid "Choose at least one address"
 msgstr "Wählen Sie mindestens eine Adresse"
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Choose at most {count}"
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
@@ -3676,19 +3784,6 @@ msgstr "Klicken Sie auf ein Feld oder ziehen Sie über mehrere, um selbst auszuw
 msgid "Click to copy {label} {value}"
 msgstr "Zum Kopieren klicken: {label} {value}"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
-msgid "Client"
-msgstr "Kunde"
-
-#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
-msgid "Client area"
-msgstr "Kundenbereich"
-
-#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
-msgid "Client dashboard"
-msgstr "Kunden-Dashboard"
-
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Client ID"
 msgstr "Client-ID"
@@ -3696,13 +3791,6 @@ msgstr "Client-ID"
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Client secret"
 msgstr "Client-Secret"
-
-#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
-#: resources/scripts/features/backup-policies/components/PolicyTable.tsx
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
-#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
-msgid "Clients can"
-msgstr "Kunden dürfen"
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Cloning image"
@@ -3761,6 +3849,10 @@ msgstr "Cloud-Init"
 msgid "Cloud-init only sets up the primary address of each version. Add any other in the server’s operating system."
 msgstr "Cloud-init richtet nur die primäre Adresse jeder IP-Version ein. Fügen Sie weitere im Betriebssystem des Servers hinzu."
 
+#: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
+msgid "Cloud-init sets up one address of each version. The others have to be set up in the server’s operating system."
+msgstr ""
+
 #: resources/scripts/features/servers/networking/components/AddressesCard.tsx
 msgid "Cloud-init sets up the primary address of each version. Add the others in the server’s operating system."
 msgstr "Cloud-init richtet die primäre Adresse jeder IP-Version ein. Fügen Sie die anderen im Betriebssystem des Servers hinzu."
@@ -3799,6 +3891,10 @@ msgstr "Befehl"
 msgid "Command menu"
 msgstr "Befehlsmenü"
 
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
+msgid "commands"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/ChainSection.tsx
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Comment"
@@ -3811,6 +3907,10 @@ msgstr "Zugesagt"
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Committed memory"
 msgstr "Zugesagter Arbeitsspeicher"
+
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
+msgid "Common"
+msgstr ""
 
 #: resources/scripts/features/anchors/components/AnchorProtocol.tsx
 msgid "Compatible"
@@ -3925,6 +4025,10 @@ msgstr "Konsolen-Relay"
 msgid "Consoles for nodes without a relay of their own go through this one."
 msgstr "Konsolen von Nodes ohne eigenes Relay laufen über dieses."
 
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "Contact your provider if you didn't expect that."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/SuspendedServer.tsx
 msgid "Contact your provider to get access back."
 msgstr "Wenden Sie sich an Ihren Anbieter, um wieder Zugriff zu erhalten."
@@ -3967,6 +4071,10 @@ msgstr "Convoy hat innerhalb der Wartezeit keine Antwort erhalten. Möglicherwei
 msgid "Convoy could not look up the node’s address, so it never reached the node. Check it for typos, and make sure the name resolves from wherever Convoy runs. An internal-only name will not resolve from outside your network."
 msgstr "Convoy konnte die Adresse des Nodes nicht auflösen und hat den Node daher nicht erreicht. Prüfen Sie sie auf Tippfehler und stellen Sie sicher, dass der Name dort aufgelöst wird, wo Convoy läuft. Ein rein interner Name lässt sich von außerhalb Ihres Netzwerks nicht auflösen."
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it won't start, stop, rebuild or delete it. If it's this server's VM and only its SMBIOS UUID was changed, confirm it. If it isn't, delete this server and keep the VM."
+msgstr ""
+
 #: resources/scripts/features/nodes/components/NodeStatusIndicator.tsx
 msgid "Convoy has not checked this node recently. Its scheduled status poll may not be running."
 msgstr "Convoy hat diesen Node zuletzt nicht geprüft. Möglicherweise läuft die geplante Statusabfrage nicht."
@@ -3995,11 +4103,16 @@ msgstr "Convoy erreicht die Proxmox-API des Nodes nur über Anchor. Installieren
 msgid "Convoy uses the current CA until you approve the new one."
 msgstr "Convoy verwendet die aktuelle CA, bis Sie die neue genehmigen."
 
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+msgid "Convoy will start, stop, rebuild and delete it as {name}. Compare its disks and addresses in Proxmox first."
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "Convoy won't contact the node. Use this only if the node is gone, for example after Proxmox was reinstalled."
 msgstr "Convoy kontaktiert den Node nicht. Verwenden Sie dies nur, wenn es den Node nicht mehr gibt, z. B. nach einer Neuinstallation von Proxmox."
 
 #: resources/scripts/components/ui/CopyValue.tsx
+#: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -4052,6 +4165,10 @@ msgstr "Kopieren Sie es jetzt. Es wird nicht noch einmal angezeigt. Prüfen Sie 
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 msgid "Copy known_hosts lines"
 msgstr "Zeilen für known_hosts kopieren"
+
+#: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
+msgid "Copy link"
+msgstr ""
 
 #: resources/scripts/features/account/components/KeychainCard.tsx
 msgid "Copy public key"
@@ -4111,10 +4228,6 @@ msgstr "Adressen konnten nicht hinzugefügt werden"
 msgid "Couldn't add the block"
 msgstr "Block konnte nicht hinzugefügt werden"
 
-#: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
-msgid "Couldn't add the block group"
-msgstr "Pool konnte nicht hinzugefügt werden"
-
 #: resources/scripts/features/servers/components/admin/detail/AddServerDiskModal.tsx
 msgid "Couldn’t add the disk"
 msgstr "Festplatte konnte nicht hinzugefügt werden"
@@ -4139,6 +4252,10 @@ msgstr "Die Netzwerkschnittstelle konnte nicht hinzugefügt werden."
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
 msgid "Couldn't add the passkey"
 msgstr "Passkey konnte nicht hinzugefügt werden"
+
+#: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
+msgid "Couldn't add the pool"
+msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 msgid "Couldn’t add the port forward."
@@ -4204,6 +4321,10 @@ msgstr "Der Code konnte nicht geprüft werden. Versuchen Sie es erneut."
 msgid "Couldn't confirm the members"
 msgstr "Mitglieder konnten nicht bestätigt werden"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+msgid "Couldn't confirm the VM"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/TestConnectionButton.tsx
 msgid "Couldn’t connect"
 msgstr "Verbindung fehlgeschlagen"
@@ -4233,8 +4354,7 @@ msgstr "Die Richtlinie konnte nicht erstellt werden."
 msgid "Couldn’t create the schedule."
 msgstr "Der Zeitplan konnte nicht erstellt werden."
 
-#: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
+#: resources/scripts/features/servers/components/admin/Create/CreateError.tsx
 msgid "Couldn't create the server"
 msgstr "Server konnte nicht erstellt werden"
 
@@ -4262,10 +4382,6 @@ msgstr "Backup konnte nicht gelöscht werden"
 #: resources/scripts/features/ipam/components/AddressBlock/DeleteAddressBlockModal.tsx
 msgid "Couldn't delete the block"
 msgstr "Block konnte nicht gelöscht werden"
-
-#: resources/scripts/features/ipam/components/DeleteBlockGroupModal.tsx
-msgid "Couldn't delete the block group"
-msgstr "Pool konnte nicht gelöscht werden"
 
 #: resources/scripts/features/images/definitions/api.ts
 msgid "Couldn't delete the image"
@@ -4299,6 +4415,10 @@ msgstr "Passkey konnte nicht gelöscht werden"
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t delete the policy."
 msgstr "Die Richtlinie konnte nicht gelöscht werden."
+
+#: resources/scripts/features/ipam/components/DeleteBlockGroupModal.tsx
+msgid "Couldn't delete the pool"
+msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "Couldn’t delete the port forward."
@@ -4408,6 +4528,10 @@ msgstr "Dashboard konnte nicht geladen werden"
 msgid "Couldn’t load the operating systems"
 msgstr "Betriebssysteme konnten nicht geladen werden"
 
+#: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
+msgid "Couldn't load the users"
+msgstr ""
+
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
 msgid "Couldn’t load this content"
 msgstr "Inhalt konnte nicht geladen werden"
@@ -4468,6 +4592,10 @@ msgstr "<0>{pickedName}</0> konnte nicht gelesen werden"
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Couldn’t read the catalog"
 msgstr "Katalog konnte nicht gelesen werden"
+
+#: resources/scripts/features/servers/import/components/NetworkStep.tsx
+msgid "Couldn't read the guest again"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 msgid "Couldn’t read the server’s settings from its node."
@@ -4569,10 +4697,6 @@ msgstr "Server konnte nicht fortgesetzt werden"
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Couldn’t retire the version."
 msgstr "Die Version konnte nicht zurückgezogen werden."
-
-#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
-msgid "Couldn't retry the installation"
-msgstr "Installation konnte nicht erneut gestartet werden"
 
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "Couldn't revoke the API key"
@@ -4712,6 +4836,10 @@ msgstr "Webhook konnte nicht gespeichert werden"
 #: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
 msgid "Couldn't search this block"
 msgstr "Block konnte nicht durchsucht werden"
+
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+msgid "Couldn't select them all"
+msgstr ""
 
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
 msgid "Couldn't send a reset link. Try again in a minute."
@@ -5049,6 +5177,14 @@ msgstr "Server erstellen"
 msgid "Create token"
 msgstr "Token erstellen"
 
+#: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
+msgid "Create user"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
+msgid "Create user <0>{term}</0>"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
 #: resources/scripts/features/servers/components/client/Backups/BackupTable.tsx
 #: resources/scripts/features/servers/components/client/Overview/ClientOverview.tsx
@@ -5105,19 +5241,36 @@ msgstr "Aktuelle Ansicht"
 msgid "Custom"
 msgstr "Benutzerdefiniert"
 
-#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
 msgid "Custom protocol and port"
 msgstr "Eigenes Protokoll und eigener Port"
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/users/components/Overview/AccountCard.tsx
 #: resources/scripts/features/users/components/UserFormDialog.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
 msgid "Customer"
 msgstr "Kunde"
+
+#: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+msgid "Customer area"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+msgid "Customer view"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
 msgid "Customers"
 msgstr "Kunden"
+
+#: resources/scripts/features/backup-policies/components/PolicyDialog.tsx
+#: resources/scripts/features/backup-policies/components/PolicyTable.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Customers can"
+msgstr ""
 
 #: resources/scripts/features/images/components/CreateImageCard.tsx
 #: resources/scripts/features/images/components/CreateImageGroupModal.tsx
@@ -5171,6 +5324,10 @@ msgstr "Tag"
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "Days"
 msgstr "Tage"
+
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
+msgid "Debian 11"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceTable.tsx
 msgid "Declare"
@@ -5435,10 +5592,6 @@ msgstr "Die Backup-Datei wird aus dem Backup-Storage entfernt. Das kann nicht r�
 msgid "Deleting this block also deletes its addresses. This can't be undone."
 msgstr "Mit dem Block werden auch seine Adressen gelöscht. Das kann nicht rückgängig gemacht werden."
 
-#: resources/scripts/features/ipam/components/DeleteBlockGroupModal.tsx
-msgid "Deleting this block group also deletes its blocks and their addresses. This can't be undone."
-msgstr "Mit dem Pool werden auch seine Blöcke und deren Adressen gelöscht. Das kann nicht rückgängig gemacht werden."
-
 #: resources/scripts/features/images/components/DeleteImageGroupModal.tsx
 msgid "Deleting this image group also deletes its images and their versions. Servers already built from them keep running. This can’t be undone."
 msgstr "Mit der Image-Gruppe werden auch ihre Images und deren Versionen gelöscht. Server, die bereits daraus erstellt wurden, laufen weiter. Das kann nicht rückgängig gemacht werden."
@@ -5462,6 +5615,10 @@ msgstr "Der Node wird mit seinen Storages, Netzwerkschnittstellen und ISOs aus C
 #: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
 msgid "Deleting this passkey means it can no longer be used to sign in. This can't be undone."
 msgstr "Mit diesem Passkey ist danach keine Anmeldung mehr möglich. Das kann nicht rückgängig gemacht werden."
+
+#: resources/scripts/features/ipam/components/DeleteBlockGroupModal.tsx
+msgid "Deleting this pool also deletes its blocks and their addresses. This can't be undone."
+msgstr ""
 
 #: resources/scripts/features/servers/presets/components/DeletePresetModal.tsx
 msgid "Deleting this preset only removes the saved settings. Servers created from it aren’t affected."
@@ -5506,6 +5663,10 @@ msgstr "VM wird gelöscht"
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Deleting VM failed"
 msgstr "Löschen der VM fehlgeschlagen"
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "Deletion"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -5875,10 +6036,6 @@ msgstr "Zugriff bearbeiten"
 msgid "Edit block"
 msgstr "Block bearbeiten"
 
-#: resources/scripts/features/ipam/components/EditBlockGroupModal.tsx
-msgid "Edit block group"
-msgstr "Pool bearbeiten"
-
 #: resources/scripts/features/images/components/EditImageGroupModal.tsx
 msgid "Edit image group"
 msgstr "Image-Gruppe bearbeiten"
@@ -5912,6 +6069,10 @@ msgstr "Ausgehende Regel bearbeiten"
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
 msgid "Edit policy"
 msgstr "Richtlinie bearbeiten"
+
+#: resources/scripts/features/ipam/components/EditBlockGroupModal.tsx
+msgid "Edit pool"
+msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 msgid "Edit port forward"
@@ -6021,6 +6182,10 @@ msgid "Enroll a node to start creating servers."
 msgstr "Registrieren Sie einen Node, um Server erstellen zu können."
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
+msgid "Enroll again"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Enroll the node"
 msgstr "Node registrieren"
@@ -6041,13 +6206,26 @@ msgstr "Registrierungsschlüssel widerrufen"
 msgid "Enrollment keys"
 msgstr "Registrierungsschlüssel"
 
+#: resources/scripts/lib/zod-messages.ts
+msgid "Enter a full URL, starting with https://"
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Enter a number"
+msgstr ""
+
 #: resources/scripts/features/servers/port-forwards/api.ts
+#: resources/scripts/features/settings/api.ts
 msgid "Enter a port."
 msgstr "Geben Sie einen Port ein."
 
 #: resources/scripts/features/nodes/network-interfaces/api.ts
 msgid "Enter a private IPv4 network."
 msgstr "Geben Sie ein privates IPv4-Netzwerk ein."
+
+#: resources/scripts/features/servers/firewall/api.ts
+msgid "Enter a protocol"
+msgstr ""
 
 #: resources/scripts/features/webhooks/api.ts
 msgid "Enter a URL that starts with http:// or https://"
@@ -6056,10 +6234,23 @@ msgstr "Geben Sie eine URL ein, die mit http:// oder https:// beginnt"
 #: resources/scripts/features/account/profile/api.ts
 #: resources/scripts/features/subusers/types.ts
 #: resources/scripts/features/users/types.ts
+#: resources/scripts/lib/zod-messages.ts
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
 msgid "Enter a valid email address"
 msgstr "Geben Sie eine gültige E-Mail-Adresse ein"
+
+#: resources/scripts/utils/firewall-rule.ts
+msgid "Enter an IP address, a network such as 203.0.113.0/24 or a range such as 203.0.113.5-203.0.113.20."
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Enter an IPv4 address"
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Enter an IPv6 address"
+msgstr ""
 
 #: resources/scripts/features/tokens/api.ts
 msgid "Enter no more than 100 addresses or CIDR ranges."
@@ -6305,6 +6496,7 @@ msgid "Finishing up"
 msgstr "Wird abgeschlossen"
 
 #: resources/scripts/features/policies/components/PolicyTabs.tsx
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
 #: resources/scripts/features/subusers/types.ts
 #: resources/scripts/routes/_app/admin/_dashboard/policies/firewall.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/policies/firewall.tsx
@@ -6336,6 +6528,10 @@ msgstr "Firewall-Richtlinien"
 msgid "Firewall policy"
 msgstr "Firewall-Richtlinie"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Firewall policy {name} not applied on {names}"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildConfirmDialog.tsx
 msgid "Firewall rules and policies removed"
 msgstr "Firewall-Regeln und -Richtlinien werden entfernt"
@@ -6345,6 +6541,7 @@ msgid "First port"
 msgstr "Erster Port"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Flagged"
@@ -6479,6 +6676,7 @@ msgstr "Vollbild"
 msgid "gateway"
 msgstr "Gateway"
 
+#: resources/scripts/features/ipam/addressLabel.ts
 #: resources/scripts/features/ipam/components/AddressBlock/CreateAddressBlockModal.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
@@ -6616,6 +6814,10 @@ msgstr "Gäste"
 msgid "Guests not listed · {reason}"
 msgstr "Gäste nicht aufgelistet · {reason}"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Guide"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
 msgid "GZIP (slower, smaller)"
 msgstr "GZIP (langsamer, kleiner)"
@@ -6752,6 +6954,10 @@ msgstr "Symbol"
 msgid "If {sentTo} has an account, you'll get an email with a reset link."
 msgstr "Falls es ein Konto für {sentTo} gibt, erhalten Sie eine E-Mail mit einem Link zum Zurücksetzen."
 
+#: resources/scripts/features/anchors/components/PanelLinkNotices.tsx
+msgid "If this panel was restored from a backup, put its key file back instead. See <0>Restoring a backup</0>."
+msgstr ""
+
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/servers/components/admin/Create/pickers/ImagePicker.tsx
@@ -6883,10 +7089,6 @@ msgid "In {block}, but {pool} isn't attached to {bridge}"
 msgstr "In {block}, aber {pool} ist nicht mit {bridge} verbunden"
 
 #: resources/scripts/features/servers/import/api.ts
-msgid "In {block}, but {pool} isn't attached to the bridge"
-msgstr "In {block}, aber {pool} ist nicht mit der Bridge verbunden"
-
-#: resources/scripts/features/servers/import/api.ts
 msgid "In {blocks}"
 msgstr "In {blocks}"
 
@@ -6921,8 +7123,20 @@ msgid "Inbound"
 msgstr "Eingehend"
 
 #: resources/scripts/features/roles/types.ts
-msgid "Includes mail, accounts and guest access."
-msgstr "Umfasst Mail, Konten und Gastzugriff."
+msgid "Includes mail, accounts, guest access and webhooks."
+msgstr ""
+
+#: resources/scripts/features/roles/types.ts
+msgid "Includes presets, and backup and firewall policies."
+msgstr ""
+
+#: resources/scripts/features/roles/types.ts
+msgid "Includes provisioners."
+msgstr ""
+
+#: resources/scripts/features/roles/types.ts
+msgid "Includes webhooks."
+msgstr ""
 
 #: resources/scripts/features/anchors/components/AnchorProtocol.tsx
 msgid "Incompatible"
@@ -6944,6 +7158,7 @@ msgid "Install"
 msgstr "Installieren"
 
 #: resources/scripts/features/servers/components/client/Status/DeferredOSSelection.tsx
+#: resources/scripts/features/servers/components/client/Status/RetryInstallation.tsx
 msgid "Install an operating system"
 msgstr "Betriebssystem installieren"
 
@@ -6975,6 +7190,10 @@ msgstr "Installationsbefehle"
 msgid "Install failed"
 msgstr "Installation fehlgeschlagen"
 
+#: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
+msgid "Install one now"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 msgid "Install operating system"
 msgstr "Betriebssystem installieren"
@@ -6982,6 +7201,10 @@ msgstr "Betriebssystem installieren"
 #: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
 msgid "Install or update Anchor"
 msgstr "Anchor installieren oder aktualisieren"
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "Installation"
+msgstr ""
 
 #: resources/scripts/features/anchors/components/InstallAnchorCard.tsx
 msgid "Installation docs"
@@ -7110,31 +7333,19 @@ msgstr "IP-Bereiche"
 msgid "IPAM"
 msgstr "IPAM"
 
-#: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
-msgid "IPv4"
-msgstr "IPv4"
-
-#: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
-msgid "IPv4 address"
-msgstr "IPv4-Adresse"
-
 #: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 msgid "IPv4 addresses"
 msgstr "IPv4-Adressen"
 
-#: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
-msgid "IPv6"
-msgstr "IPv6"
-
-#: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
-msgid "IPv6 address"
-msgstr "IPv6-Adresse"
-
 #: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 msgid "IPv6 addresses"
 msgstr "IPv6-Adressen"
+
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+msgid "Is VM {vmid} {name}'s?"
+msgstr ""
 
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "iSCSI (direct)"
@@ -7370,6 +7581,10 @@ msgid "Leave a field empty to leave that end open. A new range starts from its l
 msgstr "Lassen Sie ein Feld leer, um diese Seite offen zu lassen. Ein neuer Bereich beginnt bei seiner niedrigsten freien VMID."
 
 #: resources/scripts/features/users/components/UserFormDialog.tsx
+msgid "Leave blank to get an invite link that you send yourself."
+msgstr ""
+
+#: resources/scripts/features/users/components/UserFormDialog.tsx
 #: resources/scripts/routes/_app/admin/settings/mail.lazy.tsx
 msgid "Leave blank to keep the current password."
 msgstr "Leer lassen, um das aktuelle Passwort zu behalten."
@@ -7595,6 +7810,10 @@ msgstr "LZO (am schnellsten, größer)"
 msgid "MAC address"
 msgstr "MAC-Adresse"
 
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgid "Made on the command line, or by an admin who has been deleted."
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/mail.lazy.tsx
 #: resources/scripts/routes/_app/admin/settings/mail.tsx
@@ -7795,7 +8014,7 @@ msgstr "VM wird migriert"
 msgid "Migrating VM failed"
 msgstr "Migrieren der VM fehlgeschlagen"
 
-#: resources/scripts/features/servers/components/admin/detail/MigrationProgressCard.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
 msgid "Migration"
 msgstr "Migration"
 
@@ -7886,9 +8105,19 @@ msgstr "{diskName} verschieben"
 msgid "Move disk"
 msgstr "Festplatte verschieben"
 
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+#: resources/scripts/features/servers/storage/components/DeviceRow.tsx
+msgid "Move down"
+msgstr ""
+
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
 msgid "Move to pool"
 msgstr "In Pool verschieben"
+
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+#: resources/scripts/features/servers/storage/components/DeviceRow.tsx
+msgid "Move up"
+msgstr ""
 
 #: resources/scripts/features/anchors/components/PanelKeyCard.tsx
 msgid "Moved to the new key"
@@ -7927,7 +8156,12 @@ msgstr "Muss mindestens 0 sein"
 msgid "Must be 100 or more"
 msgstr "Muss mindestens 100 sein"
 
+#: resources/scripts/lib/zod-messages.ts
+msgid "Must be a multiple of {step}"
+msgstr ""
+
 #: resources/scripts/features/servers/admin/api.ts
+#: resources/scripts/lib/zod-messages.ts
 msgid "Must be a whole number"
 msgstr "Muss eine ganze Zahl sein"
 
@@ -7942,6 +8176,10 @@ msgstr "Muss eine ganze Zahl und mindestens {min} sein"
 #: resources/scripts/features/servers/presets/api.ts
 msgid "Must be a whole number, 0 or more"
 msgstr "Muss eine ganze Zahl und mindestens 0 sein"
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Must be at least {count}"
+msgstr ""
 
 #: resources/scripts/features/bandwidth/overage-penalty.ts
 msgid "Must be at least {MIN_RATE_MB} MB/s"
@@ -7975,6 +8213,10 @@ msgstr "Muss mindestens 128 MiB betragen"
 #: resources/scripts/features/servers/admin/api.ts
 msgid "Must be at least 8 characters"
 msgstr "Muss mindestens 8 Zeichen lang sein"
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Must be at most {count}"
+msgstr ""
 
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
@@ -8026,6 +8268,14 @@ msgstr "Darf höchstens 40 Zeichen lang sein"
 #: resources/scripts/features/firewall-policies/api.ts
 msgid "Must be at most 512 characters"
 msgstr "Darf höchstens 512 Zeichen lang sein"
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Must be less than {count}"
+msgstr ""
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Must be more than {count}"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
 msgid "Must contain a letter or digit"
@@ -8142,6 +8392,10 @@ msgstr "Navigation"
 msgid "Needs {size} disk"
 msgstr "Benötigt {size} Festplattenplatz"
 
+#: resources/scripts/features/servers/components/client/Rebuild/ImageCard.tsx
+msgid "Needs a {needed} disk. This server has {available}."
+msgstr ""
+
 #: resources/scripts/features/servers/import/components/CheckRow.tsx
 msgid "Needs a choice"
 msgstr "Auswahl erforderlich"
@@ -8159,6 +8413,7 @@ msgstr "Benötigt AVX-512 auf jedem Node."
 msgid "Needs AVX2 on every node."
 msgstr "Benötigt AVX2 auf jedem Node."
 
+#: resources/scripts/features/ipam/addressLabel.ts
 #: resources/scripts/features/nodes/components/Network/CreateNatNetworkModal.tsx
 #: resources/scripts/features/servers/components/admin/Create/form.ts
 #: resources/scripts/features/servers/components/admin/Create/steps/NetworkStep.tsx
@@ -8396,6 +8651,10 @@ msgstr "kein Admin-Zugriff"
 msgid "No admin access"
 msgstr "Kein Admin-Zugriff"
 
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
+msgid "No admin on record"
+msgstr ""
+
 #: resources/scripts/features/anchors/status.ts
 msgid "No agent"
 msgstr "Kein Agent"
@@ -8430,11 +8689,6 @@ msgstr "Keine Backup-Storages"
 #: resources/scripts/features/servers/components/client/Backups/BackupView.tsx
 msgid "No backups"
 msgstr "Keine Backups"
-
-#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
-#: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
-msgid "No block groups"
-msgstr "Keine Pools"
 
 #: resources/scripts/features/anchors/components/PanelLinkNotices.tsx
 msgid "No certificate authority issued the panel’s certificate for the address Anchor uses. Anchor accepts it because the panel key vouches for it. To clear this, move the panel to a domain name."
@@ -8555,6 +8809,10 @@ msgstr "Keine passenden Ergebnisse"
 msgid "No media available"
 msgstr "Keine Medien verfügbar"
 
+#: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
+msgid "No network"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/network.lazy.tsx
 msgid "No network interfaces"
@@ -8576,6 +8834,10 @@ msgstr "Kein Node hat geantwortet. Die Optionen stammen daher aus der in Convoy 
 msgid "No node tagged {wantedTags} has room"
 msgstr "Kein Node mit dem Tag {wantedTags} hat Platz"
 
+#: resources/scripts/features/ipam/components/AddressBlock/ServerPicker.tsx
+msgid "No node uses this pool. Attach one on the pool's Nodes page first."
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "No nodes"
@@ -8593,6 +8855,11 @@ msgstr "Keine anderen Pools"
 #: resources/scripts/features/users/components/Security/PasskeysCard.tsx
 msgid "No passkeys"
 msgstr "Keine Passkeys"
+
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
+msgid "No pools"
+msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "No port forwards"
@@ -8614,6 +8881,10 @@ msgstr "Keine Presets gefunden"
 #: resources/scripts/routes/_app/admin/_dashboard/provisioners.lazy.tsx
 msgid "No provisioners"
 msgstr "Keine Provisioner"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "No quorum on {name}"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
 msgid "No relays"
@@ -8672,6 +8943,14 @@ msgstr "Keine Server"
 #: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
 msgid "No servers found"
 msgstr "Keine Server gefunden"
+
+#: resources/scripts/features/ipam/components/AddressBlock/ServerPicker.tsx
+msgid "No servers found on the nodes that use this pool"
+msgstr ""
+
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
+msgid "No services found. Choose Custom protocol and port."
+msgstr ""
 
 #: resources/scripts/features/account/components/SessionListCard.tsx
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
@@ -8792,6 +9071,10 @@ msgstr "Node-Name"
 msgid "Node saved"
 msgstr "Node gespeichert"
 
+#: resources/scripts/features/servers/presets/components/PresetEditor.tsx
+msgid "Node tags"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Node TLS verification"
 msgstr "TLS-Prüfung des Nodes"
@@ -8910,6 +9193,10 @@ msgstr "Nicht zu {nodeName} hinzugefügt"
 msgid "Not allowed"
 msgstr "Nicht erlaubt"
 
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Not applied on {name}."
+msgstr ""
+
 #: resources/scripts/features/isos/components/EditISOModal.tsx
 msgid "Not checked"
 msgstr "Nicht geprüft"
@@ -8943,6 +9230,10 @@ msgstr "Nicht erzeugt"
 #: resources/scripts/features/servers/import/api.ts
 msgid "Not in any block"
 msgstr "In keinem Block"
+
+#: resources/scripts/lib/zod-messages.ts
+msgid "Not in the right format"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
 msgid "Not installed"
@@ -8988,6 +9279,10 @@ msgstr "Nimmt keine Server an"
 msgid "Not tried at boot"
 msgstr "Wird beim Booten nicht versucht"
 
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Not turned off on {name}."
+msgstr ""
+
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "Not working: {refusedReason}"
 msgstr "Funktioniert nicht: {refusedReason}"
@@ -9010,8 +9305,8 @@ msgid "Note for {ip}"
 msgstr "Notiz zu {ip}"
 
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyDialog.tsx
-msgid "Note for clients"
-msgstr "Hinweis für Kunden"
+msgid "Note for customers"
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/ReserveAddressDialog.tsx
 msgid "Note saved"
@@ -9142,6 +9437,10 @@ msgstr "Ein"
 msgid "On a retired key"
 msgstr "Mit ausgemustertem Schlüssel"
 
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "On after the import. The server can use only the addresses above."
+msgstr ""
+
 #: resources/scripts/features/ipam/capacity.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
@@ -9212,6 +9511,10 @@ msgstr "Konsole öffnen"
 msgid "Open account menu"
 msgstr "Kontomenü öffnen"
 
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Open admin console"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 #: resources/scripts/features/servers/components/client/Overview/Toolbar.tsx
 msgid "Open console"
@@ -9280,6 +9583,7 @@ msgstr "Öffnet das Panel als dieser Kunde."
 #: resources/scripts/features/servers/components/admin/Create/steps/OperatingSystemStep.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
 msgid "Operating system"
 msgstr "Betriebssystem"
 
@@ -9304,7 +9608,12 @@ msgstr "oder"
 msgid "Or upload a file"
 msgstr "Oder Datei hochladen"
 
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Order"
+msgstr ""
+
 #: resources/scripts/features/images/ostypes.ts
+#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Other"
 msgstr "Andere"
 
@@ -9517,6 +9826,10 @@ msgid "Passkeys"
 msgstr "Passkeys"
 
 #: resources/scripts/features/account/components/PasskeysMainDialog.tsx
+msgid "Passkeys need a domain name. This panel is open at an IP address."
+msgstr ""
+
+#: resources/scripts/features/account/components/PasskeysMainDialog.tsx
 msgid "Passkeys need HTTPS. Open the panel over HTTPS to add one."
 msgstr "Passkeys benötigen HTTPS. Öffnen Sie das Panel über HTTPS, um einen hinzuzufügen."
 
@@ -9726,10 +10039,24 @@ msgstr "Richtlinie gelöscht"
 msgid "Policy saved"
 msgstr "Richtlinie gespeichert"
 
+#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/ipam/components/AddressBlock/MoveAddressBlockModal.tsx
 #: resources/scripts/features/servers/import/components/AddBlockDialog.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx
 msgid "Pool"
 msgstr "Pool"
+
+#: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
+msgid "Pool added"
+msgstr ""
+
+#: resources/scripts/features/ipam/components/DeleteBlockGroupModal.tsx
+msgid "Pool deleted"
+msgstr ""
+
+#: resources/scripts/features/ipam/components/EditBlockGroupModal.tsx
+msgid "Pool updated"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 #: resources/scripts/routes/_app/admin/settings/mail.lazy.tsx
@@ -9851,6 +10178,7 @@ msgstr "Vorherige Adressen"
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
 #: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
+#: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "Primary"
 msgstr "Primär"
 
@@ -9889,6 +10217,10 @@ msgstr "Profil aktualisiert"
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "Protocol"
 msgstr "Protokoll"
+
+#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+msgid "Protocol name"
+msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Protocol of rule {position}"
@@ -9943,6 +10275,10 @@ msgstr "Provisioner laufen nur auf Linux-Images."
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 msgid "Provisioning"
 msgstr "Bereitstellung"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Proxmox can't start or change servers there."
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/MoveServerDiskModal.tsx
 msgid "Proxmox copies the disk while the server runs, then removes it from <0>{storageName}</0>."
@@ -10312,6 +10648,10 @@ msgstr "Festplatte {number} entfernen"
 msgid "Remove field"
 msgstr "Feld entfernen"
 
+#: resources/scripts/features/servers/import/api.ts
+msgid "Remove it to import the guest without a network"
+msgstr ""
+
 #: resources/scripts/features/servers/networking/components/NameserversCard.tsx
 msgid "Remove nameserver {number}"
 msgstr "Nameserver {number} entfernen"
@@ -10404,6 +10744,10 @@ msgstr "Regel {ordinal} verschieben"
 msgid "Repeats"
 msgstr "Wiederholung"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Replace it on the panel’s machine, then run convoy up."
+msgstr ""
+
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Replay your clipboard as keystrokes. Works on installers and BIOS screens, but follows the guest keyboard layout."
 msgstr "Gibt den Inhalt Ihrer Zwischenablage als Tastenanschläge ein. Funktioniert in Installationsprogrammen und BIOS-Bildschirmen, richtet sich aber nach dem Tastaturlayout des Gastes."
@@ -10426,6 +10770,7 @@ msgstr "Neuen Link anfordern"
 #: resources/scripts/features/servers/import/components/AddBlockDialog.tsx
 #: resources/scripts/features/servers/presets/api.ts
 #: resources/scripts/features/webhooks/api.ts
+#: resources/scripts/lib/zod-messages.ts
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 msgid "Required"
@@ -10589,6 +10934,7 @@ msgid "Restarting…"
 msgstr "Startet neu…"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Restore"
 msgstr "Wiederherstellen"
@@ -10597,12 +10943,17 @@ msgstr "Wiederherstellen"
 msgid "Restore {serverName} from {backupName}?"
 msgstr "{serverName} aus {backupName} wiederherstellen?"
 
+#: resources/scripts/features/servers/components/client/Status/RetryInstallation.tsx
+msgid "Restore a backup"
+msgstr ""
+
 #: resources/scripts/features/subusers/types.ts
 msgid "Restore backups"
 msgstr "Backups wiederherstellen"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/components/client/Backups/RestoreFailureNotice.tsx
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Restore failed"
 msgstr "Wiederherstellung fehlgeschlagen"
 
@@ -10666,14 +11017,6 @@ msgstr "Zurückgezogen"
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Retry"
 msgstr "Erneut versuchen"
-
-#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
-msgid "Retry installation"
-msgstr "Installation erneut versuchen"
-
-#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
-msgid "Retry, and contact your provider if it fails again."
-msgstr "Versuchen Sie es erneut und wenden Sie sich an Ihren Anbieter, falls es wieder fehlschlägt."
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 msgid "Return to the parent view"
@@ -10823,6 +11166,10 @@ msgstr "Regel aktualisiert"
 msgid "Rules"
 msgstr "Regeln"
 
+#: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
+msgid "Rules are checked from the top, and the first match wins. Policies for tagged servers come first, then tagged nodes, then all servers. A client’s own rules come last."
+msgstr ""
+
 #: resources/scripts/features/provisioners/components/ProvisionerPicker.tsx
 msgid "Run {label} earlier"
 msgstr "{label} früher ausführen"
@@ -10851,6 +11198,10 @@ msgstr "Früher ausführen"
 msgid "Run this later"
 msgstr "Später ausführen"
 
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
+msgid "Run this on the server. If its network interface isn’t eth0, change the name first. “ip link” lists the interfaces."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
@@ -10860,6 +11211,10 @@ msgstr "Läuft"
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Running for {duration}"
 msgstr "Läuft seit {duration}"
+
+#: resources/scripts/features/nodes/components/Overview/QuorumNotice.tsx
+msgid "Running servers keep running, but Proxmox can't start or change any. Bring the cluster's other nodes back online, or check the network between them."
+msgstr ""
 
 #: resources/scripts/features/updates/status.ts
 msgid "Running the newest release"
@@ -11031,11 +11386,6 @@ msgstr "{label} suchen"
 msgid "Search addresses"
 msgstr "Adressen suchen"
 
-#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
-#: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
-msgid "Search block groups"
-msgstr "Pools suchen"
-
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
 msgid "Search blocks"
 msgstr "Blöcke suchen"
@@ -11067,6 +11417,14 @@ msgstr "Nodes suchen"
 msgid "Search pages, servers and nodes"
 msgstr "Seiten, Server und Nodes suchen"
 
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
+msgid "Search pools"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
+msgid "Search pools or addresses"
+msgstr ""
+
 #: resources/scripts/features/servers/presets/components/PresetPicker.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/server-presets.index.lazy.tsx
 msgid "Search presets"
@@ -11080,6 +11438,10 @@ msgstr "Presets suchen"
 #: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
 msgid "Search servers"
 msgstr "Server suchen"
+
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
+msgid "Search services"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
@@ -11168,6 +11530,10 @@ msgstr "Wählen Sie eine Version"
 msgid "Select all"
 msgstr "Alle auswählen"
 
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
+msgid "Select all {total}"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/pickers/ImagePicker.tsx
 msgid "Select an image"
 msgstr "Image auswählen"
@@ -11233,6 +11599,7 @@ msgstr "Serielles Terminal"
 #: resources/scripts/features/ipam/components/AddressBlock/ServerPicker.tsx
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/OwnerStep.tsx
+#: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/servers.$serverId.tsx
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
@@ -11397,8 +11764,8 @@ msgid "Servers can be given"
 msgstr "Für Server verfügbar"
 
 #: resources/scripts/features/ipam/components/AddressBlock/DetachNodeModal.tsx
-msgid "Servers on this bridge stop getting new addresses from this pool. Addresses already assigned stay assigned. The node's other bridges keep the pool."
-msgstr "Server an dieser Bridge erhalten keine neuen Adressen mehr aus diesem Pool. Bereits zugewiesene Adressen bleiben zugewiesen. Die anderen Bridges des Nodes behalten den Pool."
+msgid "Servers on this bridge stop getting new addresses from this pool. The node's other bridges keep it."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceFields.tsx
 msgid "Servers on this bridge use this tag unless they set their own."
@@ -11433,7 +11800,7 @@ msgid "Servers, read only"
 msgstr "Server, nur Lesen"
 
 #: resources/scripts/features/servers/firewall/components/ChainSection.tsx
-#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+#: resources/scripts/features/servers/firewall/components/ServiceField.tsx
 msgid "Service"
 msgstr "Dienst"
 
@@ -11450,13 +11817,13 @@ msgstr "Sitzung abgemeldet"
 msgid "Sessions"
 msgstr "Sitzungen"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Sessions and the audit log have its address instead of the visitor’s."
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 msgid "Set"
 msgstr "Festgelegt"
-
-#: resources/scripts/features/servers/firewall/api.ts
-msgid "Set a protocol or a port, or choose a service above"
-msgstr "Legen Sie ein Protokoll oder einen Port fest oder wählen Sie oben einen Dienst"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 msgid "Set by your administrator"
@@ -11486,9 +11853,18 @@ msgstr "Einrichten"
 msgid "Set up authenticator app"
 msgstr "Authenticator-App einrichten"
 
+#: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
+#: resources/scripts/features/servers/networking/components/AddressList.tsx
+msgid "Set up in the OS"
+msgstr ""
+
 #: resources/scripts/features/settings/components/MailNotConfiguredAlert.tsx
 msgid "Set up mail"
 msgstr "Mail einrichten"
+
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
+msgid "Set up the other addresses"
+msgstr ""
 
 #: resources/scripts/features/subusers/types.ts
 msgid "Sets the credentials for signing in to the OS."
@@ -11519,6 +11895,7 @@ msgstr "Geklärt, sobald {bridge} hinzugefügt ist"
 
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
+#: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "Setup"
 msgstr "Einrichtung"
 
@@ -11587,6 +11964,10 @@ msgstr "Alle {total} anzeigen →"
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Show at actual size"
 msgstr "In Originalgröße anzeigen"
+
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
+msgid "Show commands"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Show on the sign-in page"
@@ -11938,7 +12319,7 @@ msgstr "Starten Sie den Server und versuchen Sie es erneut."
 msgid "Started {started}"
 msgstr "Gestartet {started}"
 
-#: resources/scripts/features/servers/components/admin/detail/MigrationProgressCard.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
 msgid "Started {started} ago"
 msgstr "Vor {started} gestartet"
 
@@ -12117,6 +12498,14 @@ msgstr "Storages auf allen Nodes"
 msgid "Storages on this node"
 msgstr "Storages auf diesem Node"
 
+#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+msgid "Such as 443 or 80:85. Leave blank for any."
+msgstr ""
+
+#: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
+msgid "Such as echo-request. Leave blank for any."
+msgstr ""
+
 #: resources/scripts/components/ui/Command/CommandList.tsx
 msgid "Suggestions"
 msgstr "Vorschläge"
@@ -12200,8 +12589,8 @@ msgid "Switch to admin console"
 msgstr "Zum Admin-Bereich wechseln"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Switch to client area"
-msgstr "Zum Kundenbereich wechseln"
+msgid "Switch to customer area"
+msgstr ""
 
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 #: resources/scripts/components/ui/ThemeToggle.tsx
@@ -12241,10 +12630,11 @@ msgid "tags"
 msgstr "Tags"
 
 #: resources/scripts/features/nodes/components/sections/GeneralSection.tsx
+#: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerTagsField.tsx
 #: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
-#: resources/scripts/features/servers/presets/components/PresetEditor.tsx
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
@@ -12255,6 +12645,10 @@ msgstr "Tags"
 #: resources/scripts/features/policies/target.ts
 msgid "Tags can only use lowercase letters, digits and hyphens"
 msgstr "Tags dürfen nur Kleinbuchstaben, Ziffern und Bindestriche enthalten"
+
+#: resources/scripts/features/servers/import/components/DetailsStep.tsx
+msgid "Tags in Proxmox: <0>{names}</0>"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
 msgid "Tags saved on {name}"
@@ -12378,6 +12772,10 @@ msgstr "Die Boot-Reihenfolge wurde während Ihrer Bearbeitung an anderer Stelle 
 msgid "The browser could not open a console connection to {host}."
 msgstr "Der Browser konnte keine Konsolenverbindung zu {host} öffnen."
 
+#: resources/scripts/features/nodes/components/Overview/QuorumNotice.tsx
+msgid "The cluster has no quorum"
+msgstr ""
+
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "The connection failed for a reason Convoy does not recognize. The technical details below are the raw error from the host."
 msgstr "Die Verbindung ist aus einem Grund fehlgeschlagen, den Convoy nicht kennt. Die technischen Details unten zeigen die ursprüngliche Fehlermeldung des Hosts."
@@ -12456,8 +12854,8 @@ msgid "The guest copied something; put it on your clipboard."
 msgstr "Der Gast hat etwas kopiert. In Ihre Zwischenablage übernehmen."
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
-msgid "The guest has no net0"
-msgstr "Der Gast hat kein net0"
+msgid "The guest has no network card. Add one in Proxmox, or import it without a network."
+msgstr ""
 
 #: resources/scripts/features/bandwidth/components/PenaltyActionFields.tsx
 msgid "The guest keeps its NIC but loses carrier until the quota resets. Reversible, but it drops all traffic."
@@ -12475,6 +12873,10 @@ msgstr "Der Host hat nicht rechtzeitig geantwortet"
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "The hostname changes inside the server the next time it restarts."
 msgstr "Der Hostname ändert sich im Server beim nächsten Neustart."
+
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "The import turns on old firewall rules"
+msgstr ""
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "The import was refused"
@@ -12521,6 +12923,10 @@ msgstr "Die Netzwerk-, Broadcast- oder Gateway-Adresse von {block}"
 msgid "The new owner gets the server and its backups. The current owner and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled."
 msgstr "Der neue Besitzer erhält den Server und seine Backups. Der bisherige Besitzer und alle, mit denen er geteilt ist, verlieren den Zugriff. Auf dem Server selbst gesetzte Passwörter und SSH-Schlüssel gelten weiter, bis er neu installiert wird."
 
+#: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "The node didn’t answer. Convoy tries again when it’s back."
+msgstr ""
+
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "The node refused the connection"
 msgstr "Der Node hat die Verbindung abgelehnt"
@@ -12549,6 +12955,14 @@ msgstr "Das Panel wird über HTTPS ausgeliefert, daher öffnet dieser Browser ke
 msgid "The panel reaches Anchor at {agentUrlOverride}, set on the node’s Connectivity card."
 msgstr "Das Panel erreicht Anchor unter {agentUrlOverride}, festgelegt auf der Karte „Konnektivität“ des Nodes."
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "The panel’s certificate has expired"
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "The panel’s disk is {percent}% full"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/NodeTagsNotice.tsx
 msgid "The preset is for nodes tagged {all}."
 msgstr "Das Preset ist für Nodes mit dem Tag {all}."
@@ -12557,9 +12971,17 @@ msgstr "Das Preset ist für Nodes mit dem Tag {all}."
 msgid "The provider wasn't connected because your identity wasn't confirmed. Select Connect to try again."
 msgstr "Der Anbieter wurde nicht verbunden, weil Ihre Identität nicht bestätigt wurde. Wählen Sie „Verbinden“, um es erneut zu versuchen."
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "The proxy at {untrustedProxy} isn’t in TRUSTED_PROXIES"
+msgstr ""
+
 #: resources/scripts/features/ipam/components/AddressBlock/EditAddressBlockModal.tsx
 msgid "The range and gateway are <0>{natName}</0>’s subnet in Proxmox, so they can’t change."
 msgstr "Bereich und Gateway entsprechen dem Subnetz von <0>{natName}</0> in Proxmox und können daher nicht geändert werden."
+
+#: resources/scripts/features/servers/components/client/Rebuild/RebuildFailureNotice.tsx
+msgid "The rebuild failed. Your server wasn't changed."
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 msgid "The serial device is added but only appears once the server boots. Restart <0>{name}</0> to finish enabling it."
@@ -12593,9 +13015,21 @@ msgstr "Der Server ist währenddessen angehalten"
 msgid "The server stops while it runs"
 msgstr "Der Server ist währenddessen gestoppt"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The server wasn't changed. It still has the system it had."
+msgstr ""
+
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "The server's owner can give you access."
 msgstr "Der Besitzer des Servers kann Ihnen Zugriff geben."
+
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
+msgid "The server's owner can try again."
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Status/DeferredOSSelection.tsx
+msgid "The server's owner has to choose one. This page follows along when they do."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "The servers' IP addresses go back to their pools and can be assigned to new servers. If any of these VMs still run, two machines can end up with the same address."
@@ -12613,9 +13047,9 @@ msgstr "Die Testnachricht konnte nicht gesendet werden."
 msgid "The upload stopped."
 msgstr "Der Upload wurde abgebrochen."
 
-#: resources/scripts/features/servers/flag-copy.ts
-msgid "The VM with VMID {vmid} on {node} has a different SMBIOS UUID, so Convoy won't treat it as this server. If it's the same VM, restore its SMBIOS UUID in Proxmox."
-msgstr "Die VM mit der VMID {vmid} auf {node} hat eine andere SMBIOS-UUID, daher behandelt Convoy sie nicht als diesen Server. Falls es dieselbe VM ist, stellen Sie ihre SMBIOS-UUID in Proxmox wieder her."
+#: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
+msgid "The VM is created when they do. They choose it on the server's page."
+msgstr ""
 
 #: resources/scripts/features/users/hooks/use-user-deletion.ts
 msgid "Their API tokens, SSH keys and sessions go with them. This can't be undone."
@@ -12655,8 +13089,8 @@ msgid "This account is suspended."
 msgstr "Dieses Konto ist gesperrt."
 
 #: resources/scripts/features/nodes/components/Network/DeleteNetworkInterfaceModal.tsx
-msgid "This also removes its SDN zone from Proxmox and deletes its address pool."
-msgstr "Dabei werden auch ihre SDN-Zone aus Proxmox entfernt und ihr Adresspool gelöscht."
+msgid "This also removes its SDN zone from Proxmox and deletes its pool."
+msgstr ""
 
 #: resources/scripts/features/anchors/components/AnchorProtocol.tsx
 msgid "This anchor hasn't told the panel which protocol versions it speaks. It reports that on its first heartbeat after enrolling."
@@ -12719,6 +13153,10 @@ msgstr "Dieser Gast kann derzeit nicht importiert werden"
 msgid "This invitation is no longer valid"
 msgstr "Diese Einladung ist nicht mehr gültig"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+msgid "This is its VM"
+msgstr ""
+
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr "Dieser Schlüssel wird sofort ungültig. Alles, was ihn verwendet, verliert den Zugriff auf die API."
@@ -12726,6 +13164,10 @@ msgstr "Dieser Schlüssel wird sofort ungültig. Alles, was ihn verwendet, verli
 #: resources/scripts/features/users/components/Security/SSHKeysCard.tsx
 msgid "This key will stop working immediately. Servers it was already added to keep it until they are rebuilt."
 msgstr "Dieser Schlüssel wird sofort ungültig. Server, denen er bereits hinzugefügt wurde, behalten ihn, bis sie neu aufgesetzt werden."
+
+#: resources/scripts/features/nodes/components/Network/CreateNatNetworkModal.tsx
+msgid "This node has post-up commands in /etc/network/interfaces. Creating the network runs them again."
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Rebuild/ImageField.tsx
 msgid "This operating system has no versions available."
@@ -12775,6 +13217,10 @@ msgstr "Dieser Server hat keine IPv4-Adresse als Ziel für Weiterleitungen."
 msgid "This server has no serial device, so the terminal will connect to nothing. Adding one takes a restart."
 msgstr "Dieser Server hat kein serielles Gerät, das Terminal hätte also keine Gegenstelle. Zum Hinzufügen ist ein Neustart nötig."
 
+#: resources/scripts/routes/_app/servers.$serverUuid.tsx
+msgid "This server is being deleted"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/SuspendedServer.tsx
 msgid "This server is suspended"
 msgstr "Dieser Server ist gesperrt"
@@ -12807,6 +13253,10 @@ msgstr "Auf dem Node dieses Servers sind keine ISO-Images verfügbar."
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
 msgstr "Diese Sitzung wird sofort beendet. Das Gerät muss sich neu anmelden."
+
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This VM has firewall rules or a blocking policy that aren't in effect, because its firewall is off in Proxmox. The import turns it on, so they can cut off traffic. Check them in Proxmox first."
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/FirewallLedger.tsx
 msgid "This will cut off SSH"
@@ -12921,11 +13371,16 @@ msgstr "E-Mail-Adressen dieses Anbieters vertrauen"
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
 #: resources/scripts/features/anchors/components/EnrollmentPanel.tsx
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Try again"
 msgstr "Erneut versuchen"
+
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
+msgid "Try again below. If it fails again, contact your provider."
+msgstr ""
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
 msgid "Try again. If the problem continues, check your connection."
@@ -13053,6 +13508,10 @@ msgstr "Geben Sie zur Bestätigung <0><1>{name}</1></0> ein"
 msgid "Typing {typing}"
 msgstr "Eingabe {typing}"
 
+#: resources/scripts/features/servers/networking/components/ExtraAddressesDialog.tsx
+msgid "Ubuntu, Debian 12 or later"
+msgstr ""
+
 #: resources/scripts/features/servers/port-forwards/api.ts
 msgid "UDP"
 msgstr "UDP"
@@ -13102,7 +13561,6 @@ msgstr "unbekannt"
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
 msgid "Unknown"
 msgstr "Unbekannt"
 
@@ -13644,6 +14102,14 @@ msgstr "VMIDs"
 msgid "VMs, disks and backups on the host stay there. Convoy stops tracking them, and adding the node again doesn't bring them back."
 msgstr "VMs, Festplatten und Backups auf dem Host bleiben dort. Convoy verwaltet sie nicht mehr, und ein erneutes Hinzufügen des Nodes bringt sie nicht zurück."
 
+#: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
+msgid "Waiting for {ownerName} to choose an operating system"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Status/DeferredOSSelection.tsx
+msgid "Waiting for an operating system"
+msgstr ""
+
 #: resources/scripts/features/servers/lifecycle.ts
 msgid "Waiting for an OS"
 msgstr "Wartet auf ein Betriebssystem"
@@ -13655,6 +14121,10 @@ msgstr "Warten auf Installation"
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Waiting for the node to pick it up"
 msgstr "Warten, bis der Node die Aufgabe übernimmt"
+
+#: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
+msgid "Waiting for the owner to choose an operating system"
+msgstr ""
 
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Waiting for your passkey"

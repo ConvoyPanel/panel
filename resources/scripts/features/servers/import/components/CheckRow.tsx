@@ -77,7 +77,7 @@ const CheckRow = ({ settled, label, children, detail, actions }: Props) => (
                 <span
                     className={cn(
                         'text-hint text-muted-foreground pl-6.5',
-                        label && 'sm:pl-[146px]'
+                        label && '@md:pl-[146px]'
                     )}
                 >
                     {detail}
@@ -85,7 +85,7 @@ const CheckRow = ({ settled, label, children, detail, actions }: Props) => (
             )}
         </span>
         {actions && (
-            <span className={'ml-6.5 flex flex-wrap gap-2 sm:ml-0'}>
+            <span className={'ml-6.5 flex flex-wrap gap-2 @md:ml-0'}>
                 {actions}
             </span>
         )}

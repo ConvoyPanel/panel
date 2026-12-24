@@ -9,6 +9,7 @@ import {
 } from '@/features/servers/components/client/Overview/usage.ts'
 import type { TimeRange } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server'
+import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
@@ -61,6 +62,7 @@ const UsageCard = ({
 }: Props) => {
     const { t, i18n } = useLingui()
     const [range, setRange] = useState<UsageRange>(ranges[0])
+    const manyRanges = ranges.length > 3
 
     const held = useHeldValue(live)
     const liveSamples = useLiveSamples(live, liveUpdatedAt)
@@ -78,14 +80,26 @@ const UsageCard = ({
 
     return (
         <Card>
-            <CardHeader>
+            <CardHeader className={cn(manyRanges && '@max-md:gap-y-2')}>
                 <CardTitle>
                     <Trans>Usage</Trans>
                 </CardTitle>
                 {/* Proportional digits: the range labels are not counts. */}
-                <CardAction className={'normal-nums'}>
+                <CardAction
+                    className={cn(
+                        'normal-nums',
+                        // On a phone the full set of ranges doesn't fit
+                        // beside the title, so it gets the line below.
+                        manyRanges &&
+                            '@max-md:col-span-2 @max-md:col-start-1 @max-md:row-span-1 @max-md:row-start-2 @max-md:mx-[-12px]! @max-md:my-0 @max-md:justify-self-stretch'
+                    )}
+                >
                     <SegmentedControl<UsageRange>
                         size={'sm'}
+                        className={cn(
+                            manyRanges &&
+                                '@max-md:w-full @max-md:[&>button]:grow @max-md:[&>button]:px-1'
+                        )}
                         value={range}
                         onValueChange={setRange}
                         aria-label={t`Range`}

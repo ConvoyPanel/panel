@@ -60,8 +60,8 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
                     title={t`No firewall policies`}
                     description={
                         nodeId
-                            ? t`Add firewall rules to every server on this node that clients can’t remove.`
-                            : t`Add firewall rules to servers that clients can’t remove.`
+                            ? t`Add firewall rules to every server on this node that customers can’t remove.`
+                            : t`Add firewall rules to servers that customers can’t remove.`
                     }
                     action={addButton}
                 />

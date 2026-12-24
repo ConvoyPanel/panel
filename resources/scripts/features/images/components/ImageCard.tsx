@@ -8,6 +8,7 @@ import HardwareForm from '@/features/images/hardware/HardwareForm'
 import { ostypeItems } from '@/features/images/ostypes'
 import ImageVersionsSheet from '@/features/images/versions/ImageVersionsSheet'
 import ProvisionerPicker from '@/features/provisioners/components/ProvisionerPicker.tsx'
+import { formatBytes } from '@/features/servers/storage/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup, ImageSource, ImageVersion } from '@/types/image.ts'
 import { ImageDefinition } from '@/types/image.ts'
@@ -264,6 +265,12 @@ const ImageCard = ({ imageGroup, image }: Props) => {
     }
 
     const version = image.latestVersion && versionLabel(image.latestVersion)
+    const details = [
+        image.latestVersion && formatBytes(image.latestVersion.size),
+        image.description,
+    ]
+        .filter(Boolean)
+        .join(' · ')
 
     return (
         <div className={'flex min-h-14 items-center gap-3 py-2 pr-4 pl-4'}>
@@ -308,11 +315,11 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                         </Tag>
                     )}
                 </span>
-                {image.description && (
+                {details && (
                     <span
                         className={'text-hint text-muted-foreground truncate'}
                     >
-                        {image.description}
+                        {details}
                     </span>
                 )}
             </div>

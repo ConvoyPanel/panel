@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { api } from './support/api'
-import { PASSWORD, storageState, users } from './support/users'
+import { PASSWORD, UPLOAD_GROUP, storageState, users } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
 
@@ -140,4 +140,93 @@ test('a refused setting shows the field error without a toast', async ({
         0
     )
     expect(uncaught).toEqual([])
+})
+
+test('empty and overlong fields say so in the panel’s words', async ({
+    page,
+}) => {
+    await page.route('**/api/admin/isos/uploads', route =>
+        route.fulfill({
+            json: {
+                path: `iso-${'a'.repeat(64)}.iso`,
+                sha256: 'a'.repeat(64),
+                size: 1024,
+                file_name: 'debian-12.iso',
+            },
+        })
+    )
+    await page.goto('/admin/isos')
+    await page.getByRole('button', { name: 'Add ISO' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Add ISO' })
+    await dialog.getByLabel('Name', { exact: true }).fill('a'.repeat(41))
+    await dialog.getByRole('button', { name: 'Add ISO' }).click()
+    await expect(
+        dialog.getByText('Must be at most 40 characters')
+    ).toBeVisible()
+    await expect(dialog.getByText('Required')).toBeVisible()
+
+    // The upload fills the file name in, so its error goes.
+    await dialog.locator('input[type=file]').setInputFiles({
+        name: 'debian-12.iso',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from('iso'),
+    })
+    await expect(dialog.getByLabel('File name')).toHaveValue('debian-12.iso')
+    await expect(dialog.getByText('Required')).toHaveCount(0)
+})
+
+test('mail is turned off by clearing the host, whatever the port', async ({
+    page,
+}) => {
+    const settings = {
+        host: 'smtp.e2e.test',
+        port: 587,
+        username: '',
+        encryption: 'tls',
+        fromAddress: 'panel@e2e.test',
+        fromName: 'Convoy',
+        passwordSet: false,
+        deliverable: true,
+    }
+    const bodies: unknown[] = []
+    await page.route('**/api/admin/settings/mail', route => {
+        const isSave = route.request().method() === 'PUT'
+        if (isSave) bodies.push(route.request().postDataJSON())
+
+        return route.fulfill({
+            json: { data: isSave ? { ...settings, host: '' } : settings },
+        })
+    })
+    await page.goto('/admin/settings/mail')
+
+    // Nothing has changed yet.
+    const save = page.getByRole('button', { name: 'Save changes' })
+    await expect(page.getByLabel('Host')).toHaveValue('smtp.e2e.test')
+    await expect(save).toBeDisabled()
+
+    await page.getByLabel('Host').fill('')
+    await page.getByLabel('Port').fill('')
+    await save.click()
+
+    await expect(page.getByText('Mail settings updated')).toBeVisible()
+    expect(bodies).toEqual([expect.objectContaining({ host: '', port: null })])
+})
+
+test('an open image group is in the address, and Back closes it', async ({
+    page,
+}) => {
+    await page.goto('/admin/images')
+    await page.getByRole('button', { name: UPLOAD_GROUP }).click()
+
+    const sheet = page.getByRole('dialog', { name: UPLOAD_GROUP })
+    await expect(sheet).toBeVisible()
+    await expect(page).toHaveURL(/[?&]group=[0-9a-f-]{36}/)
+
+    await page.reload()
+    await expect(sheet).toBeVisible()
+
+    await page.goBack()
+    await expect(sheet).toBeHidden()
+    await expect(page).toHaveURL(/\/admin\/images$/)
 })

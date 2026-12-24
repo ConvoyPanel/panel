@@ -356,6 +356,11 @@ const DevicesCard = ({ uuid }: Props) => {
                                         <TableHead className={'w-56'}>
                                             <Trans>Options</Trans>
                                         </TableHead>
+                                        <TableHead className={'w-12'}>
+                                            <span className={'sr-only'}>
+                                                <Trans>Actions</Trans>
+                                            </span>
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 {/* One body, and one flat list of rows inside
@@ -383,6 +388,12 @@ const DevicesCard = ({ uuid }: Props) => {
                                                     device.interface
                                                 )
 
+                                            const at = order.indexOf(
+                                                device.interface
+                                            )
+                                            const moveTo = (to: number) => () =>
+                                                edit(arrayMove(order, at, to))
+
                                             return (
                                                 <DeviceRow
                                                     key={device.interface}
@@ -398,6 +409,17 @@ const DevicesCard = ({ uuid }: Props) => {
                                                             device.interface,
                                                             boots
                                                         )
+                                                    }
+                                                    onMoveUp={
+                                                        at > 0
+                                                            ? moveTo(at - 1)
+                                                            : undefined
+                                                    }
+                                                    onMoveDown={
+                                                        at !== -1 &&
+                                                        at < order.length - 1
+                                                            ? moveTo(at + 1)
+                                                            : undefined
                                                     }
                                                 />
                                             )

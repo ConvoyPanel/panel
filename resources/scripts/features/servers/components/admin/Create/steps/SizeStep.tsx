@@ -96,7 +96,7 @@ const SizeStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                     <PresetPicker />
                     <div
                         className={
-                            'grid grid-cols-1 items-start gap-4 sm:grid-cols-3'
+                            'grid grid-cols-1 items-start gap-4 @lg:grid-cols-3'
                         }
                     >
                         <InputForm

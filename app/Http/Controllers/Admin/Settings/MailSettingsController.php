@@ -10,7 +10,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Settings\TestMailSettingsRequest;
 use App\Http\Requests\Admin\Settings\UpdateMailSettingsRequest;
 use App\Services\Mail\MailConfigurator;
-use App\Services\Mail\MailFailure;
+use App\Services\Mail\TransportFailure;
 use App\Settings\MailSettings;
 use Throwable;
 
@@ -109,10 +109,8 @@ class MailSettingsController
                 $encryption,
             );
         } catch (Throwable $e) {
-            // The reason is the entire value of this endpoint — "Connection
-            // could not be established", "535 Authentication failed", "550 sender rejected" are
-            // each a different afternoon. Swallowing it for a tidy "test failed" would leave the
-            // operator exactly where they were before this screen existed.
+            // What went wrong is the entire value of this endpoint: a wrong host, a closed port
+            // and a refused password are each a different afternoon.
             Audit::record(
                 AuditEvent::ADMIN_SETTINGS_MAIL_TESTED,
                 properties: [
@@ -122,7 +120,11 @@ class MailSettingsController
                 ],
             );
 
-            throw RefusedException::badRequest('mail_test_failed', MailFailure::describe($e, $encryption), $e);
+            throw RefusedException::badRequest(
+                'mail_test_failed',
+                TransportFailure::describe($e, (string) $request->input('host'), (int) $request->input('port'), $encryption),
+                $e,
+            );
         }
 
         Audit::record(

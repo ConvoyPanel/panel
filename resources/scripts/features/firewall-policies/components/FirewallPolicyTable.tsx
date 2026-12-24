@@ -284,7 +284,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'clients',
-            header: t`Clients can`,
+            header: t`Customers can`,
             cell: policy => <ClientsCan policy={policy} />,
         },
         {
