@@ -96,7 +96,7 @@ const TRIGGER_WIDTH = 400
  * faint scrim of `TriggerConfirm`, on the morph's timing.
  */
 const triggerBackdrop =
-    'bg-black/6 dark:bg-black/30 duration-[340ms] data-ending-style:duration-[220ms] motion-reduce:duration-150'
+    'bg-black/6 dark:bg-black/30 duration-[340ms] data-ending-style:duration-[220ms] data-ending-style:ease-out motion-reduce:duration-150'
 
 const surfaces = {
     // Dialogs are solid (handoff section 6): white, radius 18, the ring and

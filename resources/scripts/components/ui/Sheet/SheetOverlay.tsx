@@ -12,7 +12,7 @@ const SheetOverlay = ({
         data-slot={'sheet-overlay'}
         className={cn(
             dialogBackdropClassName,
-            'ease-drawer duration-[340ms] data-ending-style:duration-[220ms] motion-reduce:duration-150',
+            'ease-drawer data-ending-style:ease-drawer duration-[340ms] data-ending-style:duration-[220ms] motion-reduce:duration-150 motion-reduce:data-ending-style:duration-150',
             className
         )}
         {...props}
