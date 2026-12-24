@@ -6,7 +6,8 @@ import { whenIdle } from '@/lib/when-idle.ts'
 import TriggerConfirm from '@/components/ui/AlertDialog/TriggerConfirm.tsx'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 
-const ConfirmDialog = lazy(() => import('./ConfirmDialog.tsx'))
+const loadDialog = () => import('./ConfirmDialog.tsx')
+const ConfirmDialog = lazy(loadDialog)
 
 /**
  * Renders `confirm()`: the card that grows out of the button that asked when
@@ -31,7 +32,18 @@ const ConfirmDialogProvider = () => {
     useOverlayBack(isOpen, handleCancel)
 
     // Mounted before it is first asked for, so it opens at once and animates.
-    useEffect(() => whenIdle(() => setActivated(true)), [])
+    // Only once it's here: mounting a script that didn't load would replace the
+    // page with an error.
+    useEffect(
+        () =>
+            whenIdle(() => {
+                loadDialog().then(
+                    () => setActivated(true),
+                    () => {}
+                )
+            }),
+        []
+    )
 
     useEffect(() => {
         if (isOpen && !trigger) {

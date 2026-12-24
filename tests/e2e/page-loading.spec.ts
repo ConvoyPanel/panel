@@ -112,6 +112,31 @@ test.describe('signed in', () => {
         ).toBeHidden()
     })
 
+    // The command bar and the confirm dialog are fetched ahead of their first
+    // use. One that didn't arrive took the whole page with it.
+    test('a dialog that could not be fetched ahead leaves the page alone', async ({
+        page,
+    }) => {
+        const dialogs = /\/(NavSearchDialog|ConfirmDialog)[^/]*$/
+        await page.route(dialogs, route => route.abort('connectionreset'))
+        const failed = Promise.all(
+            ['NavSearchDialog', 'ConfirmDialog'].map(name =>
+                page.waitForEvent('requestfailed', request =>
+                    request.url().includes(`/${name}`)
+                )
+            )
+        )
+
+        await page.goto('/admin')
+        await failed
+        await page.waitForTimeout(300)
+
+        await expect(sidebar(page)).toBeVisible()
+        await expect(
+            page.getByRole('heading', { name: 'Dashboard' })
+        ).toBeVisible()
+    })
+
     test('one lost request for the account keeps the address', async ({
         page,
     }) => {

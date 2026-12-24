@@ -6,7 +6,8 @@ import { whenIdle } from '@/lib/when-idle.ts'
 
 import type { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
-const NavSearchDialog = lazy(() => import('./NavSearchDialog.tsx'))
+const loadDialog = () => import('./NavSearchDialog.tsx')
+const NavSearchDialog = lazy(loadDialog)
 
 interface Props {
     nav: SidebarNav
@@ -36,7 +37,18 @@ const NavSearch = ({ nav }: Props) => {
     }
 
     // Mounted before it is first asked for, so it opens at once and animates.
-    useEffect(() => whenIdle(() => setActivated(true)), [])
+    // Only once it's here: mounting a script that didn't load would replace the
+    // page with an error.
+    useEffect(
+        () =>
+            whenIdle(() => {
+                loadDialog().then(
+                    () => setActivated(true),
+                    () => {}
+                )
+            }),
+        []
+    )
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
