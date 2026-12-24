@@ -2,39 +2,50 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Placement\ServerNetworkData;
+use App\Data\Server\Placement\ServerPlacementData;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
-use App\Models\NetworkInterface;
+use App\Enums\Server\PlacementProblem;
 use App\Models\Node;
 use App\Models\Storage;
-use App\Services\Addresses\AddressAvailabilityService;
 use App\Services\Nodes\LiveStorageService;
 use App\Services\Nodes\StorageCapacityService;
+use App\Support\NameList;
 use Illuminate\Support\Collection;
+use Spatie\LaravelData\DataCollection;
 
 /**
- * Picks the node, storage and bridge for a new server when the caller did not.
+ * Picks the node, storage and network for a new server when the caller did not.
  *
  * An integration selling "a 2 GB server in Frankfurt" knows the region and the size, not
  * which host has room. Given tags it tries every node carrying all of them (every node, for an
  * empty list), emptiest first by memory, and takes the first that has a KVM storage with space
- * for the disk and a bridge with enough free addresses. Given a node it only fills in whichever
- * of the storage and bridge was left out.
+ * for the disk and a network with enough free addresses. Given a node it only fills in whichever
+ * of the storage and network was left out.
+ *
+ * A bridge's own network, untagged or its default VLAN, is what the operator set for servers
+ * that don't name one, so it goes first. When only VLANs have the addresses, one is taken, and
+ * between several the caller has to choose: which of two customer networks a server belongs on
+ * isn't the panel's to guess.
  *
  * The result goes back through the create request's validation like any hand-picked placement,
  * so the capacity rules stay the last word. This only has to make a sensible first choice.
  */
 class ServerPlacementResolver
 {
+    /** How many nodes a refusal names. */
+    private const NODES_NAMED = 3;
+
     public function __construct(
         private LiveStorageService $liveStorage,
         private StorageCapacityService $capacity,
-        private AddressAvailabilityService $addresses,
+        private ServerNetworkChoices $networks,
     ) {}
 
     /**
      * @param  list<string>|null  $tags  Null when the caller named a node.
-     * @return array{node_id: int, storage_id: int, network_interface_id: int}|null
+     * @param  bool  $keepsToBridge  The caller asked for the bridge's own network, not for a pick.
      */
     public function resolve(
         ?array $tags,
@@ -47,25 +58,124 @@ class ServerPlacementResolver
         int $ipv4Count,
         int $ipv6Count,
         ?int $vlanTag = null,
-    ): ?array {
+        bool $keepsToBridge = false,
+    ): ServerPlacementData {
         $candidates = $nodeId !== null
             ? Node::query()->whereKey($nodeId)->get()
             : $this->nodesWithRoom($tags, $cpu, $memory);
 
-        foreach ($candidates as $node) {
-            $storage = $this->storageFor($node, $storageId, $disk);
-            $interface = $this->interfaceFor($node, $networkInterfaceId, $ipv4Count, $ipv6Count, $vlanTag);
+        /** @var Collection<int, ServerPlacementData> $refused */
+        $refused = collect();
 
-            if ($storage !== null && $interface !== null) {
-                return [
-                    'node_id' => $node->id,
-                    'storage_id' => $storage,
-                    'network_interface_id' => $interface,
-                ];
+        foreach ($candidates as $node) {
+            $placement = $this->placeOn($node, $storageId, $networkInterfaceId, $disk, $ipv4Count, $ipv6Count, $vlanTag, $keepsToBridge);
+
+            if ($placement->isComplete()) {
+                return $placement;
             }
+
+            $refused->push($placement);
         }
 
-        return null;
+        // Better one that only needs an answer than one that can't take the server at all.
+        $best = $refused->first(fn (ServerPlacementData $placement) => $placement->problem === PlacementProblem::NETWORK_NOT_CHOSEN);
+
+        if ($best !== null) {
+            return $best;
+        }
+
+        return $nodeId !== null && $refused->isNotEmpty()
+            ? $refused->sole()
+            : $this->nowhere($refused, $tags ?? []);
+    }
+
+    private function placeOn(
+        Node $node,
+        ?int $storageId,
+        ?int $networkInterfaceId,
+        int $disk,
+        int $ipv4Count,
+        int $ipv6Count,
+        ?int $vlanTag,
+        bool $keepsToBridge,
+    ): ServerPlacementData {
+        $storage = $this->storageFor($node, $storageId, $disk);
+        $networks = $this->networks->on($node, $ipv4Count, $ipv6Count, $networkInterfaceId);
+
+        $asked = $networks->filter(fn (ServerNetworkData $network) => match (true) {
+            $vlanTag !== null => $network->effectiveVlanTag === $vlanTag,
+            $keepsToBridge => $network->vlanTag === null,
+            default => true,
+        });
+        $enough = $asked->filter(fn (ServerNetworkData $network) => $network->hasEnough);
+        $network = $enough->first(fn (ServerNetworkData $network) => $network->vlanTag === null || $vlanTag !== null)
+            ?? ($enough->count() === 1 ? $enough->first() : null);
+
+        $problem = match (true) {
+            $storage === null => PlacementProblem::NO_STORAGE,
+            $asked->isEmpty() => PlacementProblem::NO_NETWORK,
+            $enough->isEmpty() => PlacementProblem::NO_ADDRESSES,
+            $network === null => PlacementProblem::NETWORK_NOT_CHOSEN,
+            default => null,
+        };
+
+        return new ServerPlacementData(
+            nodeId: $node->id,
+            storageId: $storage,
+            network: $network,
+            networks: ServerNetworkData::collect($networks->all(), DataCollection::class)->withoutWrapping(),
+            problem: $problem,
+            message: $problem === null ? null : $this->describe($problem, $node, $enough, $vlanTag),
+        );
+    }
+
+    /** @param  Collection<int, ServerNetworkData>  $enough */
+    private function describe(PlacementProblem $problem, Node $node, Collection $enough, ?int $vlanTag): string
+    {
+        $replace = ['node' => $node->display_name, 'tag' => $vlanTag];
+
+        return match (true) {
+            $problem === PlacementProblem::NO_STORAGE => __('No storage on :node has room for the disk.', $replace),
+            $problem === PlacementProblem::NO_NETWORK && $vlanTag !== null => __('No network interface on :node has VLAN :tag.', $replace),
+            $problem === PlacementProblem::NO_NETWORK => __('No network interface on :node takes servers automatically.', $replace),
+            $problem === PlacementProblem::NO_ADDRESSES && $vlanTag !== null => __('VLAN :tag on :node doesn\'t have enough free addresses.', $replace),
+            $problem === PlacementProblem::NO_ADDRESSES => __('No network on :node has enough free addresses.', $replace),
+            default => __('Choose a network. On :node, :networks have enough free addresses.', [
+                ...$replace,
+                'networks' => $this->nameNetworks($enough),
+            ]),
+        };
+    }
+
+    /** @param  Collection<int, ServerNetworkData>  $networks */
+    private function nameNetworks(Collection $networks): string
+    {
+        $isOneBridge = $networks->unique('networkInterfaceId')->count() === 1;
+
+        return NameList::join($networks->map(fn (ServerNetworkData $network) => $isOneBridge
+            ? __('VLAN :tag', ['tag' => $network->vlanTag])
+            : __('VLAN :tag (:interface)', ['tag' => $network->vlanTag, 'interface' => $network->networkInterfaceName])));
+    }
+
+    /**
+     * @param  Collection<int, ServerPlacementData>  $refused  The nodes with the vCPUs and memory, emptiest first.
+     * @param  list<string>  $tags
+     */
+    private function nowhere(Collection $refused, array $tags): ServerPlacementData
+    {
+        $why = $refused->take(self::NODES_NAMED)->map(fn (ServerPlacementData $placement) => $placement->message);
+
+        return new ServerPlacementData(
+            nodeId: null,
+            storageId: null,
+            network: null,
+            networks: ServerNetworkData::collect([], DataCollection::class)->withoutWrapping(),
+            problem: $refused->first()?->problem,
+            message: collect([
+                $tags === [] ? __('No node has room for this server.') : __('No node with these tags has room for this server.'),
+                ...$why,
+            ])->join(' '),
+        );
     }
 
     /**
@@ -148,33 +258,5 @@ class ServerPlacementResolver
             ->sortBy([['holds_backups', 'asc'], ['free', 'desc']]);
 
         return $storages->first()['id'] ?? null;
-    }
-
-    /**
-     * The node's first bridge with enough free addresses for the server. Picking on its own, it
-     * passes over bridges the operator kept out of placement; a bridge named by the caller is
-     * taken either way.
-     */
-    private function interfaceFor(Node $node, ?int $networkInterfaceId, int $ipv4Count, int $ipv6Count, ?int $vlanTag): ?int
-    {
-        $interfaces = $node->networkInterfaces()
-            ->where('is_missing', false)
-            ->when(
-                $networkInterfaceId !== null,
-                fn ($query) => $query->whereKey($networkInterfaceId),
-                fn ($query) => $query->where('is_placement_target', true),
-            )
-            ->orderBy('id')
-            ->get();
-
-        foreach ($interfaces as $interface) {
-            /** @var NetworkInterface $interface */
-            if (($ipv4Count === 0 && $ipv6Count === 0)
-                || $this->addresses->hasSufficientAddresses($interface->id, $ipv4Count, $ipv6Count, $vlanTag)) {
-                return $interface->id;
-            }
-        }
-
-        return null;
     }
 }

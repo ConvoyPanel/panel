@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin\Servers;
 
+use App\Data\Server\Placement\ServerPlacementData;
 use App\Enums\Network\AddressState;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Enums\Server\PlacementProblem;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Address;
 use App\Models\ImageDefinition;
@@ -40,6 +42,7 @@ use App\Support\NodeTags;
 use App\Support\Provisioners\ProvisionerFieldRules;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreServerRequest extends BaseApiRequest
 {
@@ -50,8 +53,8 @@ class StoreServerRequest extends BaseApiRequest
     /** Bytes per MB, decimal, the unit the preset form stores a speed limit in. */
     private const MB = 1_000_000;
 
-    /** Set when `node_tags` was sent and no node carrying them could take the server. */
-    private bool $placementFailed = false;
+    /** What the panel picked for the parts of the placement the request left out. */
+    private ?ServerPlacementData $placement = null;
 
     public function rules(
         AddressAvailabilityService $addressAvailabilityService,
@@ -70,25 +73,19 @@ class StoreServerRequest extends BaseApiRequest
             // A preset fills in whatever the request leaves out. See applyPreset().
             'server_preset_uuid' => ['sometimes', 'nullable', 'string', 'exists:server_presets,uuid'],
 
-            // Placement. Either name the node (storage and bridge are then optional), or send
+            // Placement. Either name the node (storage and network are then optional), or send
             // `node_tags` and let ServerPlacementResolver pick all three from the nodes carrying
-            // every one of them. An empty list means any node.
+            // every one of them. An empty list means any node. What it couldn't settle is
+            // reported by after().
             ...NodeTags::rules('node_tags'),
             'node_tags' => [
                 'sometimes',
                 'array',
                 'max:'.NodeTags::MAX_COUNT,
-                function (string $attribute, mixed $value, $fail) {
-                    if ($this->placementFailed) {
-                        $fail($value === []
-                            ? __('No node has room for this server.')
-                            : __('No node with these tags has room for this server.'));
-                    }
-                },
             ],
-            'node_id' => [...$this->unlessLocated($rules['node_id']), new NodeAcceptsServers],
+            'node_id' => [...$this->unlessPlaced($rules['node_id']), new NodeAcceptsServers],
             'storage_id' => [
-                ...$this->unlessLocated($rules['storage_id']),
+                ...$this->unlessPlaced($rules['storage_id']),
                 new StorageAllows(StorageContentType::KVM),
                 new StorageBelongsToNode($this->input('node_id')),
             ],
@@ -126,12 +123,15 @@ class StoreServerRequest extends BaseApiRequest
 
             // IP addresses
             'limits.network_interface_id' => [
-                Rule::requiredIf(fn () => ! $this->placesByTag()),
+                Rule::requiredIf(fn () => $this->placement === null),
                 'integer',
                 'exists:network_interfaces,id',
                 new NetworkInterfaceBelongsToNode($this->input('node_id')),
                 new NetworkInterfaceExistsOnNode,
-                new HasSufficientAddresses($addressAvailabilityService),
+                // The network's still open when only its VLANs have the addresses.
+                ...($this->placement?->problem === PlacementProblem::NETWORK_NOT_CHOSEN
+                    ? []
+                    : [new HasSufficientAddresses($addressAvailabilityService)]),
             ],
             'limits.vlan_tag' => [
                 'nullable',
@@ -241,24 +241,45 @@ class StoreServerRequest extends BaseApiRequest
     }
 
     /**
-     * A rule that is required unless tags are doing the picking, in which case it is filled in
-     * by prepareForValidation() or reported against `node_tags`.
+     * What the panel couldn't pick, reported on the field that would settle it.
+     *
+     * @return list<\Closure>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($this->placement?->message === null) {
+                    return;
+                }
+
+                $field = match (true) {
+                    $this->placement->nodeId === null => 'node_tags',
+                    $this->placement->problem === PlacementProblem::NO_STORAGE => 'storage_id',
+                    $this->placement->problem === PlacementProblem::NETWORK_NOT_CHOSEN => 'limits.vlan_tag',
+                    default => 'limits.network_interface_id',
+                };
+
+                if (! $validator->errors()->has($field)) {
+                    $validator->errors()->add($field, $this->placement->message);
+                }
+            },
+        ];
+    }
+
+    /**
+     * A rule that is required unless the panel looked for a placement: what it found is filled in
+     * by prepareForValidation(), and what it didn't is reported by after().
      *
      * @param  list<mixed>  $rule
      * @return list<mixed>
      */
-    private function unlessLocated(array $rule): array
+    private function unlessPlaced(array $rule): array
     {
         return array_map(
-            fn ($part) => $part === 'required' ? Rule::requiredIf(fn () => ! $this->placesByTag()) : $part,
+            fn ($part) => $part === 'required' ? Rule::requiredIf(fn () => $this->placement === null) : $part,
             $rule,
         );
-    }
-
-    /** Whether the request asks for a node by tag and has not named one. */
-    private function placesByTag(): bool
-    {
-        return is_array($this->input('node_tags')) && blank($this->input('node_id'));
     }
 
     protected function prepareForValidation(): void
@@ -333,7 +354,7 @@ class StoreServerRequest extends BaseApiRequest
 
         $fill = [
             'node_id' => $settings['node_id'] ?? null,
-            // Only when the request names no node of its own: placesByTag() asks for both.
+            // Only when the request names no node of its own, which would leave the tags unread.
             'node_tags' => Arr::has($input, 'node_id') ? null : ($settings['node_tags'] ?? null),
             'tags' => $settings['tags'] ?? null,
             'storage_id' => $settings['storage_id'] ?? null,
@@ -386,10 +407,13 @@ class StoreServerRequest extends BaseApiRequest
     }
 
     /**
-     * Pick a node, storage and bridge for whatever the request did not name.
+     * Pick a node, storage and network for whatever the request did not name.
      *
      * Runs before validation so the picked ids are checked by the same rules as hand-picked
      * ones. Inputs that are not even numbers are left for those rules to reject.
+     *
+     * A null `limits.vlan_tag` next to a named bridge is that bridge's own network. On its own it
+     * says nothing, like one left out.
      */
     private function resolvePlacement(): void
     {
@@ -398,9 +422,11 @@ class StoreServerRequest extends BaseApiRequest
         $nodeId = Arr::get($input, 'node_id');
         $storageId = Arr::get($input, 'storage_id');
         $interfaceId = Arr::get($input, 'limits.network_interface_id');
+        $vlanTag = Arr::get($input, 'limits.vlan_tag');
 
+        $namesNetwork = filled($interfaceId) && Arr::has($input, 'limits.vlan_tag');
         $wantsNode = blank($nodeId) && is_array($tags) && array_filter($tags, 'is_string') === $tags;
-        $wantsParts = is_numeric($nodeId) && (blank($storageId) || blank($interfaceId));
+        $wantsParts = is_numeric($nodeId) && (blank($storageId) || ! $namesNetwork);
 
         // Without a disk size there is nothing to size a storage against; the request fails
         // validation either way, so the rules report what is missing.
@@ -420,18 +446,30 @@ class StoreServerRequest extends BaseApiRequest
             disk: (int) $int(Arr::get($input, 'limits.disk')),
             ipv4Count: (int) $int(Arr::get($input, 'limits.addresses_ipv4_count')),
             ipv6Count: (int) $int(Arr::get($input, 'limits.addresses_ipv6_count')),
-            vlanTag: $int(Arr::get($input, 'limits.vlan_tag')),
+            vlanTag: $int($vlanTag),
+            keepsToBridge: $namesNetwork,
         );
 
-        if ($placement === null) {
-            $this->placementFailed = $wantsNode;
-
-            return;
+        // A part named by the request is checked by its own rules, which say more about it.
+        if ($placement->nodeId === null && $wantsParts
+            || $placement->problem === PlacementProblem::NO_STORAGE && filled($storageId)
+            || $placement->problem !== null && $namesNetwork && $placement->problem !== PlacementProblem::NO_STORAGE) {
+            $placement->problem = null;
+            $placement->message = null;
         }
 
-        Arr::set($input, 'node_id', $placement['node_id']);
-        Arr::set($input, 'storage_id', $placement['storage_id']);
-        Arr::set($input, 'limits.network_interface_id', $placement['network_interface_id']);
+        $this->placement = $placement;
+
+        $found = [
+            'node_id' => $placement->nodeId,
+            'storage_id' => $placement->storageId,
+            'limits.network_interface_id' => $placement->network?->networkInterfaceId,
+            'limits.vlan_tag' => $vlanTag ?? $placement->network?->vlanTag,
+        ];
+
+        foreach (array_filter($found, fn (mixed $value) => $value !== null) as $key => $value) {
+            Arr::set($input, $key, $value);
+        }
 
         $this->replace($input);
     }

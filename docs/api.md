@@ -231,10 +231,17 @@ It doesn't read tags back from Proxmox.
 
 - **`node_tags`** instead of `node_id`, such as `["fra"]`. The panel looks at the nodes that have every tag in the
   list, or every node if the list is empty. It picks the one with the most free memory that has room for the server's
-  CPU and memory, a storage with room for the disk, and a bridge with enough free addresses. If no node fits, the
-  error is on `node_tags`. `GET /api/application/nodes/tags` lists the tags in use.
+  CPU and memory, a storage with room for the disk, and a network with enough free addresses. If no node fits, the
+  error is on `node_tags` and says what each node is missing. `GET /api/application/nodes/tags` lists the tags in use.
 - **`node_id` alone.** If you leave out `storage_id` or `limits.network_interface_id`, the panel picks them on that
   node.
+- **`limits.vlan_tag`.** Left out, the server goes on the bridge's own network (untagged, or its default VLAN). If
+  that has too few free addresses and only one VLAN has enough, it goes on that VLAN. If several have enough, the
+  request fails with an error on `limits.vlan_tag` that lists them, and you choose one. To keep a server on the
+  bridge's own network, send `null` along with `limits.network_interface_id`.
+- **`GET /servers/placement`** answers with where a server would go, before you create it. It takes `node_id` or
+  `node_tags`, and `cpu`, `memory`, `disk`, `addresses_ipv4_count` and `addresses_ipv6_count` in the same units, and
+  lists the node's networks with their free addresses.
 - **`server_preset_uuid`.** Fills in everything a saved preset holds, the server's `tags` too. Anything you also send
   overrides the preset. A preset places a server on one node (`settings.node_id`) or by tag (`settings.node_tags`,
   where an empty list is any node). A `node_id` in the request overrides either. Presets are edited with
