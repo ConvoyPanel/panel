@@ -49,7 +49,7 @@ const Provisioners = () => {
     const [imagesOf, setImagesOf] = useState<Provisioner | null>(null)
     const { sorting, setSorting } = useUrlSort()
     const confirm = useConfirmationStore(state => state.confirm)
-    const { mutate: remove } = useDeleteProvisionerMutation()
+    const { mutateAsync: remove } = useDeleteProvisionerMutation()
 
     const confirmAndDelete = async (provisioner: Provisioner) => {
         const name = isolate(provisioner.name)
@@ -65,22 +65,15 @@ const Provisioners = () => {
                     : t`Deleting this provisioner removes its script and fields. This can’t be undone.`,
             confirmText: t`Delete provisioner`,
             confirmButton: { variant: 'destructive' },
+            action: () => remove(provisioner.uuid),
+            actionError: t`Couldn’t delete the provisioner.`,
         })
 
         if (!confirmed) return
 
-        remove(provisioner.uuid, {
-            onSuccess: async () => {
-                toast.add({ title: t`Provisioner deleted`, type: 'success' })
-                await queryClient.invalidateQueries({
-                    queryKey: provisionerQueries.all(),
-                })
-            },
-            onError: () =>
-                toast.add({
-                    title: t`Couldn’t delete the provisioner.`,
-                    type: 'error',
-                }),
+        toast.add({ title: t`Provisioner deleted`, type: 'success' })
+        await queryClient.invalidateQueries({
+            queryKey: provisionerQueries.all(),
         })
     }
 

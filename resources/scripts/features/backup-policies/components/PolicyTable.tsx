@@ -152,17 +152,14 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             ),
             confirmText: t`Delete policy`,
             confirmButton: { variant: 'destructive' },
+            action: () => deletePolicy(policy.uuid),
+            actionError: t`Couldn’t delete the policy.`,
         })
 
         if (!confirmed) return
 
-        try {
-            await deletePolicy(policy.uuid)
-            await refreshPolicies()
-            toast.add({ title: t`Policy deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
-        }
+        toast.add({ title: t`Policy deleted`, type: 'success' })
+        await refreshPolicies()
     }
 
     const switchLabel = (policy: BackupPolicy) => {

@@ -8,7 +8,7 @@ import {
     useUpdateProvisionerMutation,
 } from '@/features/provisioners/api.ts'
 import type { Provisioner } from '@/features/provisioners/types.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -209,12 +209,7 @@ const ProvisionerFormDialog = ({ target, close }: Props) => {
             })
             close()
         } catch (error) {
-            if (!handleFormErrors(error, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t save the provisioner.`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, error, t`Couldn’t save the provisioner.`)
         }
     }
 

@@ -4,7 +4,7 @@ import {
     serverQueries,
 } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
@@ -71,13 +71,7 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t rename the server`,
-                    description: getApiErrorMessage(e, '') || undefined,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t rename the server`)
         }
     }
 

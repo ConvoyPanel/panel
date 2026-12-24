@@ -4,7 +4,7 @@ import { useAddressModal } from '@/features/ipam/hooks/use-address-modal.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
@@ -87,9 +87,7 @@ const EditAddressModal = ({ mutate }: Props) => {
             close()
             toast.add({ title: t`Address updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't save changes`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't save changes`)
         }
     }
 

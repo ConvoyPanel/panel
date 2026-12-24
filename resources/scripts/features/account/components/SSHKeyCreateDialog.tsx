@@ -6,7 +6,7 @@ import {
 } from '@/features/account/ssh-keys/api.ts'
 import { SSHKey } from '@/features/account/types.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -52,9 +52,7 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
             onOpenChange(false)
         },
         onError: e => {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't add the key`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't add the key`)
         },
     })
 

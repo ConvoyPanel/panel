@@ -19,6 +19,8 @@ const ConfirmDialogProvider = () => {
         options,
         trigger,
         openCount,
+        isPending,
+        error,
         handleConfirm,
         handleCancel,
     } = useConfirmationStore()
@@ -39,6 +41,8 @@ const ConfirmDialogProvider = () => {
                             open ? setIsOpen(true) : handleCancel()
                         }
                         config={options}
+                        isPending={isPending}
+                        error={error}
                         onConfirm={handleConfirm}
                         onCancel={handleCancel}
                     />
@@ -55,6 +59,8 @@ const ConfirmDialogProvider = () => {
                     description={options.description}
                     confirmText={options.confirmText}
                     confirmButton={options.confirmButton}
+                    isPending={isPending}
+                    error={error}
                     onConfirm={handleConfirm}
                     onCancel={handleCancel}
                 />

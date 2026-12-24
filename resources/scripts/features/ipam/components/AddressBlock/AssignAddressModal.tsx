@@ -3,7 +3,7 @@ import ServerPicker from '@/features/ipam/components/AddressBlock/ServerPicker.t
 import { AddressBlock } from '@/types/address-block.ts'
 import { PaginatedAddresses } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -77,12 +77,7 @@ const AssignAddressModal = ({
             onOpenChange(false)
             toast.add({ title: t`${ip} assigned`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn't assign the address`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't assign the address`)
         }
     }
 

@@ -30,6 +30,7 @@ import {
     DrawerTitle,
     DrawerTrigger,
 } from '@/components/ui/Drawer'
+import FormErrors from '@/components/ui/Form/FormErrors.tsx'
 
 import {
     ResponsiveDialogProvider,
@@ -229,7 +230,12 @@ const ResponsiveDialogHeader = (props: SlotProps) => {
 const ResponsiveDialogFooter = (props: FooterProps) => {
     const Footer = useIsDesktopDialog() ? DialogFooter : DrawerFooter
 
-    return <Footer {...props} />
+    return (
+        <>
+            <FormErrors className={'shrink-0 px-4 md:px-0'} />
+            <Footer {...props} />
+        </>
+    )
 }
 
 const ResponsiveDialogBody = ({ className, ...props }: SlotProps) => (

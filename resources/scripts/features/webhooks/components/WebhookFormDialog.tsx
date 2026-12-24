@@ -16,7 +16,7 @@ import {
     webhookName,
 } from '@/features/webhooks/types.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -104,15 +104,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
             close()
         } catch (error) {
             // A refused event comes back as `events.N`, which no field shows.
-            if (
-                !handleFormErrors(error, form.setError) ||
-                hasFieldErrorsOutside(error, ['url', 'description', 'events'])
-            ) {
-                toast.add({
-                    title: t`Couldn't save the webhook`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, error, t`Couldn't save the webhook`)
         }
     }
 

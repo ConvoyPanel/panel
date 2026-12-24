@@ -1,9 +1,8 @@
 import AppliesToField from '@/features/policies/components/AppliesToField.tsx'
 import { blankTarget, targetToForm } from '@/features/policies/target.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useLingui } from '@lingui/react/macro'
-import { AxiosError } from 'axios'
 import { useEffect, useRef } from 'react'
 import { type Resolver, useForm, useWatch } from 'react-hook-form'
 
@@ -106,17 +105,13 @@ const FirewallPolicyDialog = ({ target, close }: Props) => {
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title:
-                        e instanceof AxiosError && e.response?.data?.message
-                            ? e.response.data.message
-                            : policy
-                              ? t`Couldn’t save the policy.`
-                              : t`Couldn’t create the policy.`,
-                    type: 'error',
-                })
-            }
+            setFormError(
+                form,
+                e,
+                policy
+                    ? t`Couldn’t save the policy.`
+                    : t`Couldn’t create the policy.`
+            )
         }
     }
 

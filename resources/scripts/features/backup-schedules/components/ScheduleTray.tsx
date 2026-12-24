@@ -147,20 +147,14 @@ const ScheduleTray = ({ serverUuid }: Props) => {
             description: t`Backups it already made stay until you delete them, and still count toward the backup limit.`,
             confirmText: t`Delete schedule`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteSchedule(serverUuid, row.uuid),
+            actionError: t`Couldn’t delete the schedule.`,
         })
 
         if (!confirmed) return
 
-        try {
-            await deleteSchedule(serverUuid, row.uuid)
-            await refetch()
-            toast.add({ title: t`Schedule deleted`, type: 'success' })
-        } catch (e) {
-            toast.add({
-                title: errorMessage(e, t`Couldn’t delete the schedule.`),
-                type: 'error',
-            })
-        }
+        toast.add({ title: t`Schedule deleted`, type: 'success' })
+        await refetch()
     }
 
     const canManage = data?.canManage ?? false

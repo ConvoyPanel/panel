@@ -18,7 +18,7 @@ import {
     updateUserSchema,
 } from '@/features/users/types.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { i18n } from '@lingui/core'
@@ -178,9 +178,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
             })
             close()
         } catch (error) {
-            if (!handleFormErrors(error, form.setError)) {
-                toast.add({ title: t`Couldn't save the user`, type: 'error' })
-            }
+            setFormError(form, error, t`Couldn't save the user`)
         }
     }
 

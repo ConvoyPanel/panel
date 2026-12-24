@@ -9,7 +9,7 @@ import {
 } from '@/features/servers/port-forwards/api.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
@@ -113,14 +113,13 @@ const PortForwardDialog = ({
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: forward
-                        ? t`Couldn’t save the port forward.`
-                        : t`Couldn’t add the port forward.`,
-                    type: 'error',
-                })
-            }
+            setFormError(
+                form,
+                e,
+                forward
+                    ? t`Couldn’t save the port forward.`
+                    : t`Couldn’t add the port forward.`
+            )
         }
     }
 

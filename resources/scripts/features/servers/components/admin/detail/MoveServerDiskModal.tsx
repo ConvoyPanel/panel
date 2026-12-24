@@ -4,7 +4,7 @@ import {
     useMoveServerDisk,
 } from '@/features/servers/disks/api.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -76,15 +76,9 @@ const MoveServerDiskModal = ({
                 type: 'success',
             })
         } catch (e) {
-            if (
-                !handleFormErrors(e, form.setError, { storage_id: 'storageId' })
-            ) {
-                toast.add({
-                    title: t`Couldn’t move the disk`,
-                    description: getApiErrorMessage(e, '') || undefined,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t move the disk`, {
+                storage_id: 'storageId',
+            })
         }
     }
 

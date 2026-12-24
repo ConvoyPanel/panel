@@ -289,11 +289,14 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
             description: t`Deleting this backup removes it from Proxmox. Its server can no longer be restored from it.`,
             confirmText: t`Delete backup`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteBackup(row.routeKey),
+            actionError: t`Couldn’t delete that.`,
         })
 
-        if (ok) {
-            void run(() => deleteBackup(row.routeKey), t`Backup deleted`)
-        }
+        if (!ok) return
+
+        toast.add({ title: t`Backup deleted`, type: 'success' })
+        await refresh()
     }
 
     return (

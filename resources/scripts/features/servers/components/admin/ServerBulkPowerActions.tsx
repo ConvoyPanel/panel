@@ -298,6 +298,7 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
             ))
 
         const warning = warnings[action]
+        let results: PromiseSettledResult<unknown>[] = []
         const confirmed = await confirm(
             targets.length > 0
                 ? {
@@ -313,6 +314,15 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
                       ...(action === 'kill' && {
                           confirmButton: { variant: 'destructive' },
                       }),
+                      action: async () => {
+                          results = await Promise.allSettled(
+                              targets.map(server =>
+                                  apiFetch(sendPowerCommandRoute(server.uuid), {
+                                      body: { command: action },
+                                  })
+                              )
+                          )
+                      },
                       placement: 'center',
                   }
                 : {
@@ -328,16 +338,6 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
             document.body.style.pointerEvents = 'auto'
         }, 1000)
         if (!confirmed || targets.length === 0) return
-
-        setPending(true)
-        const results = await Promise.allSettled(
-            targets.map(server =>
-                apiFetch(sendPowerCommandRoute(server.uuid), {
-                    body: { command: action },
-                })
-            )
-        )
-        setPending(false)
 
         targets.forEach(server =>
             queryClient.invalidateQueries({

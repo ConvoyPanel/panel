@@ -9,7 +9,6 @@ import {
 } from '@/features/servers/port-forwards/api.ts'
 import PortForwardDialog from '@/features/servers/port-forwards/components/PortForwardDialog.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowsLeftRight, IconPlus } from '@tabler/icons-react'
@@ -130,32 +129,23 @@ const PortForwardsCard = ({ uuid }: Props) => {
             title: t`Delete the forward on port ${port}?`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
+            action: () => deletePortForward(uuid, forward.id),
+            actionError: t`Couldn’t delete the port forward.`,
         })
 
         if (!confirmed) return
 
-        try {
-            await deletePortForward(uuid, forward.id)
-            await mutate(
-                current =>
-                    current && {
-                        ...current,
-                        forwards: current.forwards.filter(
-                            item => item.id !== forward.id
-                        ),
-                    },
-                false
-            )
-            toast.add({ title: t`Port forward deleted`, type: 'success' })
-        } catch (e) {
-            toast.add({
-                title: getApiErrorMessage(
-                    e,
-                    t`Couldn’t delete the port forward.`
-                ),
-                type: 'error',
-            })
-        }
+        toast.add({ title: t`Port forward deleted`, type: 'success' })
+        await mutate(
+            current =>
+                current && {
+                    ...current,
+                    forwards: current.forwards.filter(
+                        item => item.id !== forward.id
+                    ),
+                },
+            false
+        )
     }
 
     const openDialog = (forward: PortForward | null) => {

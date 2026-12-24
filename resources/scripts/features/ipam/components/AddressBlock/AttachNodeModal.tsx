@@ -7,7 +7,7 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx'
 import { PaginatedNetworkInterfaces } from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -85,9 +85,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
             setOpen(false)
             toast.add({ title: t`Node attached`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't attach the node`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't attach the node`)
         }
     }
 

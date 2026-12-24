@@ -1,6 +1,8 @@
+import useDelayedLoading from '@/hooks/use-delayed-loading.ts'
 import { useLingui } from '@lingui/react/macro'
 import * as React from 'react'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import {
     OverlayPresence,
@@ -38,10 +40,15 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         alertDialogDescription,
         alertDialogFooter,
     },
+    isPending,
+    error,
     onConfirm,
     onCancel,
 }) => {
     const { t } = useLingui()
+    // Cancel does nothing while the action runs. It only looks that way once
+    // the action proves slow, like the spinner beside it.
+    const isSlow = useDelayedLoading(isPending)
 
     return (
         <RootOpenProvider value={isOpen}>
@@ -62,6 +69,11 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                             {description && description}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    {error && (
+                        <Alert variant={'destructive'}>
+                            <AlertDescription>{error}</AlertDescription>
+                        </Alert>
+                    )}
                     <AlertDialogFooter {...alertDialogFooter}>
                         {customActions ? (
                             customActions(onConfirm, onCancel)
@@ -73,6 +85,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                                     <Button
                                         variant={'ghost'}
                                         onClick={onCancel}
+                                        disabled={isSlow}
                                         {...cancelButton}
                                     >
                                         {cancelText ?? t`Cancel`}
@@ -81,6 +94,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                                 <AlertDialogAction asChild>
                                     <Button
                                         onClick={onConfirm}
+                                        loading={isPending}
                                         {...confirmButton}
                                     >
                                         {confirmText ?? t`Confirm`}

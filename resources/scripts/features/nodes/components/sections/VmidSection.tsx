@@ -4,7 +4,7 @@ import {
     useUpdateNodeVmids,
     vmidRangeSchema,
 } from '@/features/nodes/vmids.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -71,9 +71,7 @@ const RangeDialog = ({
             toast.add({ title: t`VMID range saved`, type: 'success' })
             onClose()
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn’t save the range.`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn’t save the range.`)
         }
     }
 

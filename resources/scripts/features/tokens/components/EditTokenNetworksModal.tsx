@@ -4,7 +4,7 @@ import {
 } from '@/features/tokens/api.ts'
 import { type ApiKey, type PaginatedApiKeys } from '@/features/tokens/types.ts'
 import type { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
@@ -72,16 +72,9 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                 type: 'success',
             })
         } catch (error) {
-            if (
-                !handleFormErrors(error, form.setError, {
-                    allowed_networks: 'allowedNetworks',
-                })
-            ) {
-                toast.add({
-                    title: t`Couldn't update network access`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, error, t`Couldn't update network access`, {
+                allowed_networks: 'allowedNetworks',
+            })
         }
     }
 

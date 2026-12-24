@@ -9,7 +9,7 @@ import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
@@ -65,9 +65,7 @@ const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         try {
             await moveAddressBlock(addressBlockGroupId, addressBlock.id, data)
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't move the block`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't move the block`)
 
             return
         }

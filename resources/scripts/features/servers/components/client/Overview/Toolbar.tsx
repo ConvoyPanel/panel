@@ -18,7 +18,6 @@ import {
 } from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
-import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconDots,
@@ -40,7 +39,6 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
 import { PageToolbar } from '@/components/ui/PageToolbar'
-import { toast } from '@/components/ui/Toast'
 
 const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
     start: 'power.start',
@@ -76,20 +74,13 @@ const Toolbar = () => {
     const onAction = async (action: PowerAction) => {
         if (!server) return
 
-        if (!(await confirm(powerConfirmation(action, server.name)))) return
-
         setSending(action)
-        try {
-            await sendPowerCommand(server.uuid, action)
-        } catch (e) {
-            toast.add({
-                title: t`Power action failed`,
-                description: getApiErrorMessage(e, '') || undefined,
-                type: 'error',
-            })
-        } finally {
-            setSending(null)
-        }
+        await confirm({
+            ...powerConfirmation(action, server.name),
+            action: () => sendPowerCommand(server.uuid, action),
+            actionError: t`Power action failed`,
+        })
+        setSending(null)
     }
 
     const powerState = isUnknown ? undefined : state?.powerState

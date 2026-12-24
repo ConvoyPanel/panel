@@ -71,18 +71,13 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
             description: nextPrimary
                 ? t`The server loses this address and ${nextPrimary} becomes its primary ${version} address. The address goes back to its pool.`
                 : t`The server loses this address. It goes back to its pool.`,
+            confirmText: t`Remove address`,
+            confirmButton: { variant: 'destructive' },
+            action: () => remove.mutateAsync(address.id),
+            actionError: t`Couldn't remove the address`,
         })
-        if (!confirmed) return
 
-        try {
-            await remove.mutateAsync(address.id)
-            toast.add({ title: t`Removed ${ip}`, type: 'success' })
-        } catch (e) {
-            toast.add({
-                title: errorMessage(e, t`Couldn't remove the address`),
-                type: 'error',
-            })
-        }
+        if (confirmed) toast.add({ title: t`Removed ${ip}`, type: 'success' })
     }
 
     const handleMakePrimary = async (address: ServerAddress) => {

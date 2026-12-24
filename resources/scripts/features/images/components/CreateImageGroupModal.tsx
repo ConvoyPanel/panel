@@ -7,7 +7,7 @@ import ImageIconSelect from '@/features/images/components/ImageIconSelect.tsx'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup } from '@/types/image.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -70,12 +70,7 @@ const CreateImageGroupModal = () => {
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t save the image group.`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t save the image group.`)
         }
     }
 

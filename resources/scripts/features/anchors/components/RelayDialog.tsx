@@ -7,7 +7,7 @@ import {
 } from '@/features/anchors/api.ts'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
 import { type Relay, relaySchema } from '@/features/anchors/types.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
@@ -30,7 +30,6 @@ import {
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
-import { toast } from '@/components/ui/Toast'
 
 /**
  * `new` and `edit` open the form. `install` shows the install command for a
@@ -77,9 +76,7 @@ const RelayForm = ({
             await refreshRelays()
             onSaved(saved)
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't save the relay`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't save the relay`)
         }
     }
 

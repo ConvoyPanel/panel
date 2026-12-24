@@ -6,11 +6,9 @@ import {
 } from '@/features/anchors/api.ts'
 import type { EnrollmentKey } from '@/features/anchors/types.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useMutation } from '@tanstack/react-query'
 import { format, formatDistanceToNow } from 'date-fns'
 import type { ReactNode } from 'react'
 
@@ -112,32 +110,6 @@ const EnrollmentKeysCard = () => {
     const refresh = () =>
         queryClient.invalidateQueries({ queryKey: enrollmentKeyQueries.all() })
 
-    const revoke = useMutation({
-        mutationFn: (key: EnrollmentKey) => revokeEnrollmentKey(key.id),
-        onSuccess: async () => {
-            toast.add({ title: t`Enrollment key revoked`, type: 'success' })
-            await refresh()
-        },
-        onError: e =>
-            toast.add({
-                title: getApiErrorMessage(e, t`Couldn't revoke the key`),
-                type: 'error',
-            }),
-    })
-
-    const remove = useMutation({
-        mutationFn: (key: EnrollmentKey) => deleteEnrollmentKey(key.id),
-        onSuccess: async () => {
-            toast.add({ title: t`Enrollment key deleted`, type: 'success' })
-            await refresh()
-        },
-        onError: e =>
-            toast.add({
-                title: getApiErrorMessage(e, t`Couldn't delete the key`),
-                type: 'error',
-            }),
-    })
-
     const confirmRevoke = async (key: EnrollmentKey) => {
         const name = isolate(key.name)
         const confirmed = await confirm({
@@ -145,9 +117,14 @@ const EnrollmentKeysCard = () => {
             description: t`Hosts can't enroll with this key any more. Nodes that already enrolled with it keep working.`,
             confirmText: t`Revoke`,
             confirmButton: { variant: 'destructive' },
+            action: () => revokeEnrollmentKey(key.id),
+            actionError: t`Couldn't revoke the key`,
         })
 
-        if (confirmed) revoke.mutate(key)
+        if (!confirmed) return
+
+        toast.add({ title: t`Enrollment key revoked`, type: 'success' })
+        await refresh()
     }
 
     const confirmDelete = async (key: EnrollmentKey) => {
@@ -157,16 +134,20 @@ const EnrollmentKeysCard = () => {
             description: t`Deleting this key removes it from Convoy. Nodes that enrolled with it keep working.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteEnrollmentKey(key.id),
+            actionError: t`Couldn't delete the key`,
         })
 
-        if (confirmed) remove.mutate(key)
+        if (!confirmed) return
+
+        toast.add({ title: t`Enrollment key deleted`, type: 'success' })
+        await refresh()
     }
 
     const renderActions = (key: EnrollmentKey) =>
         key.status === 'active' ? (
             <DropdownMenuItem
                 variant={'destructive'}
-                disabled={revoke.isPending}
                 onClick={() => confirmRevoke(key)}
             >
                 <Trans>Revoke</Trans>
@@ -174,7 +155,6 @@ const EnrollmentKeysCard = () => {
         ) : (
             <DropdownMenuItem
                 variant={'destructive'}
-                disabled={remove.isPending}
                 onClick={() => confirmDelete(key)}
             >
                 <Trans>Delete</Trans>

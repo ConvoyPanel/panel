@@ -212,20 +212,6 @@ const FirewallLedger = ({ uuid, canEdit }: Props) => {
         onSettled: refreshConfig,
     })
 
-    const { mutate: remove } = useMutation({
-        mutationFn: (rule: FirewallRule) =>
-            deleteRule(uuid, rule.position!, rule.digest),
-        onSuccess: () => {
-            toast.add({ title: t`Rule deleted`, type: 'success' })
-        },
-        onError: e =>
-            toast.add({
-                title: getApiErrorMessage(e, t`Couldn't delete the rule`),
-                type: 'error',
-            }),
-        onSettled: refreshConfig,
-    })
-
     // The policy and its logging switch save on change rather than through a
     // dirty footer: each is a single choice with an immediate, visible effect,
     // and a Save button beside one select is a step that only ever gets in the
@@ -269,9 +255,14 @@ const FirewallLedger = ({ uuid, canEdit }: Props) => {
                 : t`This rule will stop being enforced immediately.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteRule(uuid, rule.position!, rule.digest),
+            actionError: t`Couldn't delete the rule`,
         })
 
-        if (confirmed) remove(rule)
+        if (confirmed) toast.add({ title: t`Rule deleted`, type: 'success' })
+
+        // Also after backing out: a refused delete means the rules moved.
+        await refreshConfig()
     }
 
     const openCreate = (direction: RuleDirection) => {

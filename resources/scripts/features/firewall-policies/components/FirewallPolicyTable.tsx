@@ -173,17 +173,14 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             ),
             confirmText: t`Delete policy`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteFirewallPolicy(policy.uuid),
+            actionError: t`Couldn’t delete the policy.`,
         })
 
         if (!confirmed) return
 
-        try {
-            await deleteFirewallPolicy(policy.uuid)
-            await refreshFirewallPolicies()
-            toast.add({ title: t`Policy deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
-        }
+        toast.add({ title: t`Policy deleted`, type: 'success' })
+        await refreshFirewallPolicies()
     }
 
     const switchLabel = (policy: FirewallPolicy) => {

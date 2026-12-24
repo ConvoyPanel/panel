@@ -11,7 +11,7 @@ import {
 import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
-import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconBookmark } from '@tabler/icons-react'
@@ -78,12 +78,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
             setOpen(false)
         } catch (e) {
             // The build's own values are checked too, and they aren't fields here.
-            if (
-                !handleFormErrors(e, form.setError) ||
-                hasFieldErrorsOutside(e, ['name', 'description'])
-            ) {
-                toast.add({ title: t`Couldn't save the preset`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't save the preset`)
         }
     }
 

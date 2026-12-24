@@ -78,17 +78,14 @@ function IsoLibrary() {
             description: t`Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.`,
             confirmText: t`Delete ISO`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteISO(iso.uuid),
+            actionError: t`Couldn’t delete the ISO.`,
         })
 
         if (!ok) return
 
-        try {
-            await deleteISO(iso.uuid)
-            await refresh()
-            toast.add({ title: t`ISO deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the ISO.`, type: 'error' })
-        }
+        toast.add({ title: t`ISO deleted`, type: 'success' })
+        await refresh()
     }
 
     const columns: CardTableColumn<ISO>[] = [

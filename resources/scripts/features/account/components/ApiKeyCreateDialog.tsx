@@ -8,7 +8,7 @@ import {
 } from '@/features/account/api-keys/api.ts'
 import { tokenExpiryOptions } from '@/features/tokens/expiry.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -63,18 +63,11 @@ const ApiKeyCreateDialog = ({ open, onOpenChange }: Props) => {
             toast.add({ title: t`Token created`, type: 'success' })
         },
         onError: e => {
-            if (
-                !handleFormErrors(e, form.setError, {
-                    'abilities': 'scope',
-                    'abilities.0': 'scope',
-                    'expires_at': 'expiresIn',
-                })
-            ) {
-                toast.add({
-                    title: t`Couldn't create the token`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't create the token`, {
+                'abilities': 'scope',
+                'abilities.0': 'scope',
+                'expires_at': 'expiresIn',
+            })
         },
     })
 

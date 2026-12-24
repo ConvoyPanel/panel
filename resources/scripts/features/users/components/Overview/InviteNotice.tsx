@@ -51,16 +51,6 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             toast.add({ title: t`Couldn't send the invite`, type: 'error' }),
     })
 
-    const revoke = useMutation({
-        mutationFn: () => revokeInvite(user.id),
-        onSuccess: async () => {
-            toast.add({ title: t`Invite revoked`, type: 'success' })
-            await refresh()
-        },
-        onError: () =>
-            toast.add({ title: t`Couldn't revoke the invite`, type: 'error' }),
-    })
-
     if (!user.inviteExpiresAt && !sent) return null
 
     const expiresAt = user.inviteExpiresAt
@@ -77,9 +67,14 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             description: t`The link stops working.`,
             confirmText: t`Revoke`,
             confirmButton: { variant: 'destructive' },
+            action: () => revokeInvite(user.id),
+            actionError: t`Couldn't revoke the invite`,
         })
 
-        if (confirmed) revoke.mutate()
+        if (!confirmed) return
+
+        toast.add({ title: t`Invite revoked`, type: 'success' })
+        await refresh()
     }
 
     return (
@@ -100,7 +95,6 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
                                 <Button
                                     variant={'ghost'}
                                     size={'sm'}
-                                    loading={revoke.isPending}
                                     onClick={confirmRevoke}
                                 >
                                     <Trans>Revoke</Trans>

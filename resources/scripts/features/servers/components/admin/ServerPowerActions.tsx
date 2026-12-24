@@ -5,7 +5,6 @@ import {
     useSendPowerCommand,
 } from '@/features/servers/state/api'
 import { Server } from '@/types/server.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -73,22 +72,17 @@ const ServerPowerActions = ({ server }: Props) => {
 
     const handlePowerAction = async (action: PowerAction) => {
         // The same confirmation the server's own overview asks.
-        const confirmed = await confirm(powerConfirmation(action, server.name))
-        if (!confirmed) return
+        const confirmed = await confirm({
+            ...powerConfirmation(action, server.name),
+            action: () => mutateAsync(action),
+            actionError: t`Power action failed`,
+        })
 
-        try {
-            await mutateAsync(action)
+        if (confirmed) {
             toast.add({
                 title: i18n._(actions[action].toastText),
                 type: 'success',
             })
-        } catch (e) {
-            toast.add({
-                title: t`Power action failed`,
-                description: getApiErrorMessage(e, '') || undefined,
-                type: 'error',
-            })
-            throw e
         }
     }
 

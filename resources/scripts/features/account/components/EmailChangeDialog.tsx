@@ -2,7 +2,7 @@ import { emailSchema, updateEmail } from '@/features/account/profile/api.ts'
 import { currentUserQueries, useUser } from '@/features/auth/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactElement, useState } from 'react'
@@ -48,12 +48,7 @@ const EmailChangeDialog = ({ trigger }: Props) => {
             setOpen(false)
             toast.add({ title: t`Email updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn't change the email`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't change the email`)
         }
     }
 

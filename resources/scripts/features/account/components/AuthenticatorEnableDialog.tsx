@@ -13,7 +13,7 @@ import {
     recoveryCodeQueries,
 } from '@/features/account/recovery-codes/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -170,15 +170,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
             // wording. Anything else is NOT a wrong code — reporting it as one
             // sent people rescanning a QR when the real problem was a 500 or an
             // expired session.
-            if (handleFormErrors(e, form.setError)) return
-
-            toast.add({
-                title: getApiErrorMessage(
-                    e,
-                    t`Couldn't check that code. Try again.`
-                ),
-                type: 'error',
-            })
+            setFormError(form, e, t`Couldn't check that code. Try again.`)
         },
     })
 

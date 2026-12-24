@@ -1,7 +1,7 @@
 import AuthSetting from '@/features/account/components/AuthSetting.tsx'
 import { updatePassword } from '@/features/account/password/api.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
@@ -71,12 +71,7 @@ const PasswordChangeDialog = () => {
             setOpen(false)
             toast.add({ title: t`Password updated`, type: 'success' })
         } catch (error) {
-            if (!handleFormErrors(error, form.setError)) {
-                toast.add({
-                    title: t`Couldn't change the password`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, error, t`Couldn't change the password`)
         }
     }
 

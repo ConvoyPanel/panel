@@ -46,41 +46,6 @@ const useBackupActions = () => {
             queryKey: backupQueries.all(serverUuid),
         })
 
-    const restore = useMutation({
-        mutationFn: (backup: Backup) => restoreBackup(serverUuid, backup.uuid),
-        onSuccess: async (_, backup) => {
-            const name = isolate(backup.name)
-            toast.add({
-                title: t`Restoring from ${name}`,
-                type: 'success',
-            })
-            // The server is now restoring, which the layout shows in place of
-            // its tabs.
-            await queryClient.invalidateQueries({
-                queryKey: serverQueries.all(serverUuid),
-                exact: true,
-            })
-        },
-        onError: e =>
-            toast.add({
-                title: getApiErrorMessage(e, t`Couldn't restore the backup`),
-                type: 'error',
-            }),
-    })
-
-    const remove = useMutation({
-        mutationFn: (backup: Backup) => deleteBackup(serverUuid, backup.uuid),
-        onSuccess: async () => {
-            toast.add({ title: t`Backup deleted`, type: 'success' })
-            await refresh()
-        },
-        onError: e =>
-            toast.add({
-                title: getApiErrorMessage(e, t`Couldn't delete the backup`),
-                type: 'error',
-            }),
-    })
-
     const lock = useMutation({
         mutationFn: (backup: Backup) =>
             setBackupLock(serverUuid, backup.uuid, !backup.isLocked),
@@ -128,6 +93,8 @@ const useBackupActions = () => {
                       description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
                       confirmText: t`Restore`,
                       confirmButton: { variant: 'destructive' },
+                      action: () => restoreBackup(serverUuid, backup.uuid),
+                      actionError: t`Couldn't restore the backup`,
                   }
                 : {
                       title: t`Shut down ${serverName} first`,
@@ -139,7 +106,15 @@ const useBackupActions = () => {
                   }
         )
 
-        if (confirmed) restore.mutate(backup)
+        if (!confirmed) return
+
+        toast.add({ title: t`Restoring from ${backupName}`, type: 'success' })
+        // The server is now restoring, which the layout shows in place of its
+        // tabs.
+        await queryClient.invalidateQueries({
+            queryKey: serverQueries.all(serverUuid),
+            exact: true,
+        })
     }
 
     const confirmDelete = async (backup: Backup) => {
@@ -161,10 +136,15 @@ const useBackupActions = () => {
                       description: t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
                       confirmText: t`Delete`,
                       confirmButton: { variant: 'destructive' },
+                      action: () => deleteBackup(serverUuid, backup.uuid),
+                      actionError: t`Couldn't delete the backup`,
                   }
         )
 
-        if (confirmed) remove.mutate(backup)
+        if (!confirmed) return
+
+        toast.add({ title: t`Backup deleted`, type: 'success' })
+        await refresh()
     }
 
     const renderActions = (backup: Backup) => (
@@ -173,7 +153,7 @@ const useBackupActions = () => {
                 <DropdownMenuItem
                     // A failed backup has nothing to restore, and one still
                     // being written isn't whole yet.
-                    disabled={!isFinished(backup) || restore.isPending}
+                    disabled={!isFinished(backup)}
                     onClick={() => confirmRestore(backup)}
                 >
                     <Trans>Restore</Trans>
@@ -196,9 +176,7 @@ const useBackupActions = () => {
                     variant={'destructive'}
                     // Proxmox is still writing the file.
                     disabled={
-                        (backup.errorCode === null &&
-                            backup.completedAt === null) ||
-                        remove.isPending
+                        backup.errorCode === null && backup.completedAt === null
                     }
                     onClick={() => confirmDelete(backup)}
                 >

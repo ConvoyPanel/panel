@@ -1,5 +1,5 @@
 import { type ISO, isoQueries, updateISO } from '@/features/isos/api'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -81,9 +81,7 @@ const EditISOModal = ({ iso, onClose }: Props) => {
             onClose()
             toast.add({ title: t`ISO updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn’t update the ISO.`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn’t update the ISO.`)
         }
     }
 

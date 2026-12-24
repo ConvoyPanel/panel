@@ -5,7 +5,7 @@ import {
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -65,12 +65,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
             setOpen(false)
             toast.add({ title: t`Block group added`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn't add the block group`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't add the block group`)
         }
     }
 

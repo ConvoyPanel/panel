@@ -7,7 +7,7 @@ import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-mo
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
@@ -101,9 +101,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             close()
             toast.add({ title: t`Block updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't save changes`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't save changes`)
         }
     }
 

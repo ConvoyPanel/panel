@@ -57,19 +57,13 @@ const SessionsCard = ({ userId }: Props) => {
             description: t`Every device signed in to this account has to sign in again, including any that chose "remember me".`,
             confirmText: t`Sign out all`,
             confirmButton: { variant: 'destructive' },
+            action: () => revokeUserSessions(userId),
+            actionError: t`Couldn't sign out the sessions`,
         })
         if (!confirmed) return
 
-        try {
-            await revokeUserSessions(userId)
-            await mutate(() => [], false)
-            toast.add({ title: t`Every session signed out`, type: 'success' })
-        } catch {
-            toast.add({
-                title: t`Couldn't sign out the sessions`,
-                type: 'error',
-            })
-        }
+        toast.add({ title: t`Every session signed out`, type: 'success' })
+        await mutate(() => [], false)
     }
 
     return (

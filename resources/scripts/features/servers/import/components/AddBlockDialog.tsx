@@ -8,7 +8,7 @@ import {
     createAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
 import { AddressVersion } from '@/types/address.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
@@ -104,12 +104,7 @@ const AddBlockForm = ({
         try {
             await createAddressBlock(poolId, values)
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: getApiErrorMessage(e, t`Couldn't add the block`),
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't add the block`)
 
             return
         }

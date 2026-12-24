@@ -1,7 +1,6 @@
 import { userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { useLingui } from '@lingui/react/macro'
-import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
 
@@ -47,26 +46,22 @@ const useCredentialRevocation = <T extends { id: number }>({
     const confirm = useConfirmationStore(state => state.confirm)
     const mutateCache = useQueryMutator<T[]>(queryKey)
 
-    const { mutate } = useMutation({
-        mutationFn: remove,
-        onSuccess: (_, item) => {
-            mutateCache(items => items?.filter(entry => entry.id !== item.id))
-            toast.add({ title: successTitle, type: 'success' })
-            // The detail payload carries these as counts, and the header is on the same screen.
-            void queryClient.invalidateQueries({ queryKey: userQueries.all() })
-        },
-        onError: () => toast.add({ title: errorTitle, type: 'error' }),
-    })
-
     return async (item: T) => {
         const confirmed = await confirm({
             title: question(item),
             description: description(item),
             confirmText: confirmText ?? t`Revoke`,
             confirmButton: { variant: 'destructive' },
+            action: () => remove(item),
+            actionError: errorTitle,
         })
 
-        if (confirmed) mutate(item)
+        if (!confirmed) return
+
+        mutateCache(items => items?.filter(entry => entry.id !== item.id))
+        toast.add({ title: successTitle, type: 'success' })
+        // The detail payload carries these as counts, and the header is on the same screen.
+        await queryClient.invalidateQueries({ queryKey: userQueries.all() })
     }
 }
 

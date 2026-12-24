@@ -15,11 +15,7 @@ import {
     useFirewallRefs,
 } from '@/features/servers/firewall/api.ts'
 import SourceField from '@/features/servers/firewall/components/SourceField.tsx'
-import {
-    getApiErrorMessage,
-    handleFormErrors,
-    hasFieldErrorsOutside,
-} from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -170,29 +166,13 @@ const RuleFormDialog = ({
         try {
             await submit(submitted)
         } catch (e) {
-            // Advanced can be folded away, and ICMP type only shows for an
-            // ICMP protocol, so a refusal there keeps the toast.
-            const shown = [
-                'action',
-                'macro',
-                'comment',
-                isOutbound ? 'destination_address' : 'source_address',
-                ...(isCustom ? ['protocol', 'destination_port'] : []),
-            ]
-            if (
-                !handleFormErrors(e, form.setError) ||
-                hasFieldErrorsOutside(e, shown)
-            ) {
-                toast.add({
-                    title: getApiErrorMessage(
-                        e,
-                        isEditing
-                            ? t`Couldn't update the rule`
-                            : t`Couldn't add the rule`
-                    ),
-                    type: 'error',
-                })
-            }
+            setFormError(
+                form,
+                e,
+                isEditing
+                    ? t`Couldn't update the rule`
+                    : t`Couldn't add the rule`
+            )
         }
     }
 

@@ -66,6 +66,8 @@ const UserOverview = () => {
         const servers = user.serversCount
         const name = isolate(user.name)
 
+        let failedServers: { name: string }[] = []
+
         const confirmed = await confirm({
             title: suspending ? t`Suspend ${name}?` : t`Unsuspend ${name}?`,
             description: suspending
@@ -80,70 +82,57 @@ const UserOverview = () => {
             ...(suspending
                 ? { confirmButton: { variant: 'destructive' } }
                 : {}),
+            action: async () => {
+                failedServers = (await setUserSuspended(user.id, suspending))
+                    .failedServers
+            },
+            actionError: suspending
+                ? t`Couldn't suspend the user`
+                : t`Couldn't unsuspend the user`,
         })
         if (!confirmed) return
 
-        try {
-            const { failedServers } = await setUserSuspended(
-                user.id,
-                suspending
-            )
-            await queryClient.invalidateQueries({ queryKey: userQueries.all() })
-            await queryClient.invalidateQueries({
-                queryKey: ['admin', 'servers'],
+        const count = failedServers.length
+
+        if (count > 0) {
+            const names = failedServers
+                .map(server => isolate(server.name))
+                .join(listSeparator())
+
+            toast.add({
+                title: suspending
+                    ? t`Suspended, but not every server`
+                    : t`Unsuspended, but not every server`,
+                description: t`${plural(count, {
+                    one: `${names}: the node didn't answer. Try again, or change it from the server page.`,
+                    other: `${names}: the node didn't answer. Try again, or change them from the server page.`,
+                })}`,
+                type: 'error',
             })
-
-            const count = failedServers.length
-
-            if (count > 0) {
-                const names = failedServers
-                    .map(server => isolate(server.name))
-                    .join(listSeparator())
-
-                toast.add({
-                    title: suspending
-                        ? t`Suspended, but not every server`
-                        : t`Unsuspended, but not every server`,
-                    description: t`${plural(count, {
-                        one: `${names}: the node didn't answer. Try again, or change it from the server page.`,
-                        other: `${names}: the node didn't answer. Try again, or change them from the server page.`,
-                    })}`,
-                    type: 'error',
-                })
-
-                return
-            }
-
+        } else {
             toast.add({
                 title: suspending ? t`User suspended` : t`User unsuspended`,
                 type: 'success',
             })
-        } catch {
-            toast.add({
-                title: suspending
-                    ? t`Couldn't suspend the user`
-                    : t`Couldn't unsuspend the user`,
-                type: 'error',
-            })
         }
+
+        await queryClient.invalidateQueries({ queryKey: userQueries.all() })
+        await queryClient.invalidateQueries({ queryKey: ['admin', 'servers'] })
     }
 
     const signInAs = async () => {
         if (!user) return
 
         const name = isolate(user.name)
-        const confirmed = await confirm({
+
+        await confirm({
             title: t`Sign in as ${name}?`,
             description: t`You'll be signed out of your own account.`,
             confirmText: t`Sign in`,
+            action: async () =>
+                window.location.assign(await getSignInLink(user.id)),
+            actionError: t`Couldn't sign in as the user`,
         })
-        if (!confirmed) return
-
-        try {
-            window.location.assign(await getSignInLink(user.id))
-        } catch {
-            toast.add({ title: t`Couldn't sign in as the user`, type: 'error' })
-        }
     }
 
     return (
