@@ -147,7 +147,8 @@ migrate` stays the default. Three things differ from a move between clusters:
   Anchor refuses a VMID outside its own `qemu-server` directory, and the
   install goes to the destination's.
 - Storage definitions are cluster-wide, so the panel has one storage row per
-  name for the whole cluster and the server stays on it.
+  name for the whole cluster. The server stays on it unless another one is
+  picked for the move.
 
 ## What this does not do
 
