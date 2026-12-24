@@ -3,7 +3,7 @@ import { NetworkInterface } from '@/types/network-interface.ts'
 
 const useNetworkInterfacesModalStore = createModalStore<
     NetworkInterface,
-    'edit' | 'delete'
+    'edit' | 'delete' | 'block'
 >()
 
 export default useNetworkInterfacesModalStore

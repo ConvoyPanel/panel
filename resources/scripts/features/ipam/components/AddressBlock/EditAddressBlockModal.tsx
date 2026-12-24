@@ -1,12 +1,16 @@
 import { useAddressBlockGroup } from '@/features/ipam/api.ts'
 import {
-    addressBlockSchema,
+    blockFormFields,
+    blockFormSchema,
     updateAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
-import GatewayNote from '@/features/ipam/components/AddressBlock/GatewayNote.tsx'
+import NetworkFields from '@/features/ipam/components/AddressBlock/NetworkFields.tsx'
+import blockCidr from '@/features/ipam/components/AddressBlock/blockCidr.ts'
 import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-modal.ts'
+import { ONE_ADDRESS, toBlockRange } from '@/features/ipam/network.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
-import { PaginatedAddressBlocks } from '@/types/address-block.ts'
+import { AddressBlock, PaginatedAddressBlocks } from '@/types/address-block.ts'
+import { AddressVersion } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -37,6 +41,11 @@ interface Props {
     mutate: Mutator<PaginatedAddressBlocks>
 }
 
+const eachServerGets = ({ version, prefixLengthTo }: AddressBlock) =>
+    prefixLengthTo === (version === AddressVersion.IPv6 ? 128 : 32)
+        ? ONE_ADDRESS
+        : String(prefixLengthTo)
+
 const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
@@ -50,16 +59,14 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     const natName = natNetwork?.name
 
     const form = useForm({
-        resolver: zodResolver(addressBlockSchema),
+        resolver: zodResolver(blockFormSchema),
         defaultValues: {
             name: '',
             description: '',
-            version: addressBlock?.version,
-            baseIp: '',
+            network: '',
             gateway: '',
+            eachServerGets: ONE_ADDRESS,
             macAddress: '',
-            prefixLengthFrom: 0,
-            prefixLengthTo: 0,
         },
     })
 
@@ -69,25 +76,21 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         form.reset({
             name: addressBlock.name || '',
             description: addressBlock.description || '',
-            version: addressBlock.version,
-            baseIp: addressBlock.baseIp,
+            network: blockCidr(addressBlock),
             gateway: addressBlock.gateway || '',
+            eachServerGets: eachServerGets(addressBlock),
             macAddress: addressBlock.macAddress || '',
-            prefixLengthFrom: addressBlock.prefixLengthFrom,
-            prefixLengthTo: addressBlock.prefixLengthTo,
         })
     }, [addressBlock])
 
-    const submit = async (data: z.infer<typeof addressBlockSchema>) => {
+    const submit = async (data: z.infer<typeof blockFormSchema>) => {
         try {
             if (!addressBlock) return
 
             const held = addressBlock.capacity.reservedCount
-            const { baseIp, prefixLengthFrom, prefixLengthTo } = addressBlock
             const rangeChanged =
-                data.baseIp !== baseIp ||
-                data.prefixLengthFrom !== prefixLengthFrom ||
-                data.prefixLengthTo !== prefixLengthTo
+                data.network.trim() !== blockCidr(addressBlock) ||
+                data.eachServerGets !== eachServerGets(addressBlock)
 
             if (rangeChanged && held > 0) {
                 const confirmed = await confirm({
@@ -105,7 +108,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             const updatedAddressBlock = await updateAddressBlock(
                 addressBlockGroupId,
                 addressBlock.id,
-                data
+                { ...data, ...toBlockRange(data) }
             )
 
             await mutate(data => {
@@ -125,7 +128,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             close()
             toast.add({ title: t`Block updated`, type: 'success' })
         } catch (e) {
-            setFormError(form, e, t`Couldn't save changes`)
+            setFormError(form, e, t`Couldn't save changes`, blockFormFields)
         }
     }
 
@@ -138,10 +141,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form
-                        noValidate
-                        onSubmit={form.handleSubmit(submit as any)}
-                    >
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -149,39 +149,14 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                     name={'description'}
                                     label={t`Description`}
                                 />
-                                <div className={'grid gap-4 sm:grid-cols-2'}>
-                                    <InputForm
-                                        name={'baseIp'}
-                                        technical
-                                        label={t`Base IP`}
-                                        disabled={!!natNetwork}
-                                    />
-                                    <InputForm
-                                        name={'gateway'}
-                                        technical
-                                        label={t`Gateway`}
-                                        disabled={!!natNetwork}
-                                    />
-                                </div>
-                                <div className={'grid grid-cols-2 gap-4'}>
-                                    <InputForm
-                                        name={'prefixLengthFrom'}
-                                        label={t`Source prefix length`}
-                                        type={'number'}
-                                        min={0}
-                                        max={128}
-                                        disabled={!!natNetwork}
-                                    />
-                                    <InputForm
-                                        name={'prefixLengthTo'}
-                                        label={t`Output prefix length`}
-                                        type={'number'}
-                                        min={0}
-                                        max={128}
-                                        disabled={!!natNetwork}
-                                    />
-                                </div>
-                                <GatewayNote />
+                                <NetworkFields
+                                    current={
+                                        addressBlock
+                                            ? eachServerGets(addressBlock)
+                                            : undefined
+                                    }
+                                    disabled={!!natNetwork}
+                                />
                                 {natNetwork && (
                                     <FieldDescription className={'-mt-2'}>
                                         <Trans>

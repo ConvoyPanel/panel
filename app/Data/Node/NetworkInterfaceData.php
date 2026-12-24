@@ -2,6 +2,7 @@
 
 namespace App\Data\Node;
 
+use App\Data\Node\Network\NodeAccessData;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
@@ -33,6 +34,8 @@ class NetworkInterfaceData extends Data
         public bool $isManagedNat,
         /** A NAT network Proxmox no longer lists, so no server can use it. */
         public bool $isMissing,
+        /** On a NAT network Convoy made: its servers can't reach each other on it. */
+        public bool $isIsolated,
         /** Whether automatic placement may pick it. */
         public bool $isPlacementTarget,
         public ?int $portForwardStart,
@@ -68,6 +71,8 @@ class NetworkInterfaceData extends Data
         public ?int $poolVlanTag = null,
         /** Listed from a pool: the servers here that hold an address of the pool. Null anywhere else. */
         public ?int $poolServersCount = null,
+        /** What its servers can reach on the node. Null outside the node's own list. */
+        public ?NodeAccessData $nodeAccess = null,
     ) {}
 
     public static function fromModel(NetworkInterface $interface): self
@@ -82,6 +87,7 @@ class NetworkInterfaceData extends Data
             allowedVlanTags: $interface->allowedVlanTags()?->toString(),
             isManagedNat: $interface->isManagedNat(),
             isMissing: $interface->is_missing ?? false,
+            isIsolated: $interface->is_isolated ?? false,
             isPlacementTarget: $interface->is_placement_target ?? true,
             portForwardStart: $interface->port_forward_start,
             portForwardEnd: $interface->port_forward_end,
@@ -108,6 +114,7 @@ class NetworkInterfaceData extends Data
             poolServersCount: $interface->getAttribute('pool_servers_count') === null
                 ? null
                 : (int) $interface->getAttribute('pool_servers_count'),
+            nodeAccess: $interface->nodeAccess,
         );
     }
 

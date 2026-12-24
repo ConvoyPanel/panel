@@ -35,6 +35,8 @@ export interface NetworkInterface {
     isMissing: boolean
     /** Whether automatic placement may pick it. */
     isPlacementTarget: boolean
+    /** On a NAT network Convoy made: its servers can't reach each other on it. */
+    isIsolated: boolean
     /** Listed from a pool: the VLAN the pool is kept to here, or null for any. */
     poolVlanTag: number | null
     /** Listed from a pool: the servers here that hold an address of the pool. */
@@ -55,8 +57,13 @@ export interface NetworkInterface {
      * while servers were on its VLANs.
      */
     vlans: Vlan[]
+    /** What its servers can reach on the node. Null outside the node's own list. */
+    nodeAccess: NodeAccess | null
     node?: Node
 }
+
+export type NodeAccess = App.Data.Node.Network.NodeAccessData
+export type NodeDnsClient = App.Data.Node.Network.NodeDnsClientData
 
 export type BridgeKind = 'linux' | 'ovs' | 'sdn'
 

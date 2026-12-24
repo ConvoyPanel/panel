@@ -1,4 +1,7 @@
-import { PortForwardingFields } from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
+import {
+    PortForwardingFields,
+    ServersReachEachOtherField,
+} from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
 import {
     createNatNetwork,
     forwardingValues,
@@ -21,6 +24,7 @@ import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -38,6 +42,7 @@ const emptyValues = {
     name: '',
     cidr: '',
     description: '',
+    serversReachEachOther: false,
     ...forwardingValues(),
 }
 
@@ -88,7 +93,9 @@ const CreateNatNetworkModal = () => {
             changeOpen(false)
             toast.add({ title: t`NAT network created`, type: 'success' })
         } catch (e) {
-            setFormError(form, e, t`Couldn’t create the NAT network.`)
+            setFormError(form, e, t`Couldn’t create the NAT network.`, {
+                is_isolated: 'serversReachEachOther',
+            })
         }
     }
 
@@ -145,19 +152,16 @@ const CreateNatNetworkModal = () => {
                                     name={'description'}
                                     label={t`Description`}
                                 />
+                                <ServersReachEachOtherField />
                                 <PortForwardingFields />
                                 {warnings?.rerunsCommands && (
-                                    <p
-                                        className={
-                                            'text-hint text-warning-text'
-                                        }
-                                    >
+                                    <NoticeLine>
                                         <Trans>
                                             This node has post-up commands in
                                             /etc/network/interfaces. Creating
                                             the network runs them again.
                                         </Trans>
-                                    </p>
+                                    </NoticeLine>
                                 )}
                             </FieldGroup>
                         </ResponsiveDialogBody>

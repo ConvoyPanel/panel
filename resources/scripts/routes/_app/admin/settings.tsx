@@ -11,6 +11,7 @@ import {
     IconRefresh,
     IconUserCog,
     IconUsersGroup,
+    IconWorldSearch,
 } from '@tabler/icons-react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
@@ -61,6 +62,11 @@ export const settingsNav: SidebarNav = {
                     icon: IconGauge,
                     label: msg`Bandwidth`,
                     path: '/admin/settings/bandwidth',
+                },
+                {
+                    icon: IconWorldSearch,
+                    label: msg`Nameservers`,
+                    path: '/admin/settings/nameservers',
                 },
                 {
                     icon: IconRefresh,

@@ -5,6 +5,7 @@ use App\Settings\AnchorSettings;
 use App\Settings\AuditSettings;
 use App\Settings\BandwidthSettings;
 use App\Settings\MailSettings;
+use App\Settings\NameserverSettings;
 use App\Settings\OAuthSettings;
 use App\Settings\TelemetrySettings;
 use Spatie\LaravelData\Data;
@@ -26,6 +27,7 @@ return [
         AuditSettings::class,
         BandwidthSettings::class,
         MailSettings::class,
+        NameserverSettings::class,
         OAuthSettings::class,
         TelemetrySettings::class,
     ],

@@ -11,6 +11,7 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Services\Anchor\GuestNetworkSettings;
 use App\Services\Proxmox\Cluster\ProxmoxSdnClient;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -56,6 +57,7 @@ class NatNetworkService
         RangeInterface $subnet,
         ?string $description,
         array $forwarding = [],
+        bool $isIsolated = true,
     ): NetworkInterface {
         $this->sdn->setNode($node);
 
@@ -69,7 +71,7 @@ class NatNetworkService
         try {
             $this->sdn->createSimpleZone($name, $node->name);
             $created[] = 'zone';
-            $this->sdn->createVnet($name, $name);
+            $this->sdn->createVnet($name, $name, $isIsolated);
             $created[] = 'vnet';
             $this->sdn->createSubnet($name, $cidr, $gateway, snat: true);
             $created[] = 'subnet';
@@ -77,17 +79,24 @@ class NatNetworkService
         } catch (Throwable $e) {
             $this->rollBack($node, $name, $created);
 
+            $this->refuseIsolationIfUnknown($e);
+
             throw $e instanceof SdnChangeFailedException
                 ? $e
                 : new SdnChangeFailedException($this->reason($e), $e);
         }
 
-        return $this->connection->transaction(function () use ($node, $name, $subnet, $gateway, $description, $forwarding) {
+        return $this->connection->transaction(function () use ($node, $name, $subnet, $gateway, $description, $forwarding, $isIsolated) {
             $interface = $node->networkInterfaces()->create([
                 'name' => $name,
                 'description' => $description,
                 'is_vlan_aware' => false,
                 'sdn_zone' => $name,
+                'is_isolated' => $isIsolated,
+                'node_interfaces' => [$name],
+                // On an Anchor that can't block yet it waits for one that can.
+                'is_node_blocked' => $node->anchorCan(GuestNetworkSettings::CAPABILITY),
+                'is_node_block_waiting' => ! $node->anchorCan(GuestNetworkSettings::CAPABILITY),
                 ...$forwarding,
             ]);
 
@@ -110,6 +119,34 @@ class NatNetworkService
 
             return $interface;
         });
+    }
+
+    /**
+     * Whether the network's servers can reach each other. It counts for each from its next start.
+     *
+     * @throws ValidationException
+     * @throws SdnChangeFailedException
+     */
+    public function setIsolation(NetworkInterface $interface, bool $isIsolated): void
+    {
+        /** @var Node $node */
+        $node = $interface->node;
+
+        try {
+            $this->sdn->setNode($node)->setVnetIsolation($interface->name, $isIsolated);
+            $this->applyAndWait($node);
+        } catch (Throwable $e) {
+            $this->refuseIsolationIfUnknown($e);
+
+            // So the change isn't applied later, with another one.
+            rescue(fn () => $this->sdn->setVnetIsolation($interface->name, ! $isIsolated));
+
+            throw $e instanceof SdnChangeFailedException
+                ? $e
+                : new SdnChangeFailedException($this->reason($e), $e);
+        }
+
+        $interface->update(['is_isolated' => $isIsolated]);
     }
 
     /**
@@ -285,6 +322,16 @@ class NatNetworkService
                 'node' => $node->id,
                 'name' => $name,
                 'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** @throws ValidationException when $e is a Proxmox VE that doesn't know the option */
+    private function refuseIsolationIfUnknown(Throwable $e): void
+    {
+        if ($e instanceof RequestException && $e->response->json('errors.isolate-ports') !== null) {
+            throw ValidationException::withMessages([
+                'is_isolated' => __('Separating servers needs Proxmox VE 8.3 or later on this node. Update it, or let the servers reach each other.'),
             ]);
         }
     }

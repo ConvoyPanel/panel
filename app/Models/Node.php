@@ -83,6 +83,8 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property array{revision: string, message: string, retrying?: bool}|null $agent_config_error
  * @property int $agent_settings_resent How often the settings were sent again after a hand edit on the node.
  * @property array{revision: ?string, refused: list<array{bridge: string, reason: string}>, allowed: list<array{bridge: string, address: string}>, error: ?string}|null $agent_guest_networks What the agent says about the blocks it was sent.
+ * @property list<string>|null $network_addresses The addresses the node has itself, as Proxmox lists them.
+ * @property list<array{bridge: string, rule: string}>|null $agent_tailnet_exposed Bridges a NAT rule on the node lets into its tailnet as the node. Null when its Anchor can't tell.
  * @property string|null $pve_version
  * @property string|null $pve_update_version The newer Proxmox VE its repositories offer.
  * @property string|null $pve_kernel_update_version The newer kernel they offer.
@@ -184,6 +186,8 @@ class Node extends Model
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
             'agent_guest_networks' => 'array',
+            'agent_tailnet_exposed' => 'array',
+            'network_addresses' => 'array',
             'agent_panel_tls_mode' => PanelTlsMode::class,
             'memory' => 'integer',
             'is_accepting_servers' => 'boolean',
@@ -537,6 +541,7 @@ class Node extends Model
                 'agent_config_error' => $payload['config_error'] ?? null,
             ] : []),
             ...(array_key_exists('guest_networks', $payload) ? ['agent_guest_networks' => $payload['guest_networks']] : []),
+            ...(array_key_exists('tailnet_exposed', $payload) ? ['agent_tailnet_exposed' => $payload['tailnet_exposed']] : []),
             ...(array_key_exists('panel_key', $payload) ? ['agent_panel_key' => $payload['panel_key']] : []),
             ...(array_key_exists('panel_tls_mode', $payload) ? [
                 'agent_panel_tls_mode' => $payload['panel_tls_mode'],

@@ -211,6 +211,35 @@ Three shapes, for three kinds of fact (Components board, "Status"):
 - Conditions: a failure is `danger`, work in progress `info`, a suspension `warning`.
   `Badge`'s `default`/`secondary` is the neutral pill; `destructive` is `danger`.
 
+## Notices
+
+Something about the page that needs a look is a `NoticeLine` (`components/ui/Notice`): a
+7px amber dot and one or two sentences in ink. No box, no title, no tinted bar.
+
+```tsx
+<PageToolbar actions={<Actions />}>
+    <NoticeLine>Restart to apply the new password.</NoticeLine>
+</PageToolbar>
+
+<NoticeLine
+    action={
+        <Button variant='outline' size='sm'>
+            Open node
+        </Button>
+    }
+>
+    This server's node can't be reached.
+</NoticeLine>
+```
+
+- On a page with a `PageToolbar` it is a child of the toolbar, level with the buttons. On
+  others it goes under the heading, in a dialog above the fields, in a card above its rows.
+- When the page has the button that settles it, the notice has none of its own and that
+  button gets a `NoticeDot` before its label.
+- Several go in a `NoticeList`, which takes no space while it is empty.
+- `Alert` is for what failed (`destructive`) and for a plain note about a form (`default`,
+  `info`). It has no use for amber.
+
 ## Meters
 
 `LinearProgressBar` is a 4px track (`bg-segment`, radius 2) with a fill. The fill is ink

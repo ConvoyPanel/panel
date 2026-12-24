@@ -65,6 +65,10 @@ return [
     'App\\Jobs\\Node\\ReconcileFirewallPoliciesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\ReconcileNodeAccessJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'replaceNameserversOn', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\RefreshAnchorLivenessJob' => [
         ['name' => 'installation', 'type' => 'App\\Models\\Node|App\\Models\\Relay', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

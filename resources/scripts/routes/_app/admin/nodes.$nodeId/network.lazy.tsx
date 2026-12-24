@@ -1,3 +1,4 @@
+import BlockAccessDialog from '@/features/nodes/components/Network/BlockAccessDialog.tsx'
 import CreateNatNetworkModal from '@/features/nodes/components/Network/CreateNatNetworkModal.tsx'
 import CreateNetworkModal from '@/features/nodes/components/Network/CreateNetworkModal.tsx'
 import DeleteNetworkInterfaceModal from '@/features/nodes/components/Network/DeleteNetworkInterfaceModal.tsx'
@@ -5,11 +6,13 @@ import DeleteVlanModal from '@/features/nodes/components/Network/DeleteVlanModal
 import EditNetworkInterfaceModal from '@/features/nodes/components/Network/EditNetworkInterfaceModal.tsx'
 import NetworkInterfaceTable from '@/features/nodes/components/Network/NetworkInterfaceTable.tsx'
 import VlanFormModal from '@/features/nodes/components/Network/VlanFormModal.tsx'
+import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import {
     useNetworkInterfaces,
     useNodeBridges,
     useRefetchStaleInterfaces,
 } from '@/features/nodes/network-interfaces/api.ts'
+import { useModal } from '@/hooks/create-modal-store.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
@@ -31,9 +34,27 @@ const NetworkActions = () => (
     </>
 )
 
+const BlockAccess = () => {
+    const { nodeId } = Route.useParams()
+    const { open, data, close } = useModal(
+        useNetworkInterfacesModalStore,
+        'block'
+    )
+
+    return (
+        <BlockAccessDialog
+            nodeId={Number(nodeId)}
+            networkInterface={data}
+            open={open}
+            onOpenChange={open => !open && close()}
+        />
+    )
+}
+
 /** The dialogs the table's menus open, mounted whatever the page shows. */
 const NetworkDialogs = () => (
     <>
+        <BlockAccess />
         <EditNetworkInterfaceModal />
         <DeleteNetworkInterfaceModal />
         <VlanFormModal mode={'create'} />

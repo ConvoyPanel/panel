@@ -113,6 +113,7 @@ final class ReferenceCatalog
         'DELETE /users/{user}/two-factor' => ['Turn off a user\'s authenticator app'],
 
         // Addresses.
+        'POST /address-block-groups' => ['Create an address pool', 'With `cidr` it gets its first address block, and with `network_interface_id` it is attached to that bridge. Each server gets one address unless `prefix_length_to` says otherwise.'],
         'GET /address-block-groups/summary' => ['Get the address usage of all pools'],
         'GET /address-block-groups/addresses' => ['Search the addresses of all pools'],
         'GET /address-block-groups/{addressBlockGroup}/compatible-servers' => ['List the servers a pool\'s addresses can be given to'],
@@ -144,6 +145,8 @@ final class ReferenceCatalog
         'POST /nodes/{node}/network-interfaces' => ['Add a bridge'],
         'PUT /nodes/{node}/network-interfaces/{networkInterface}' => ['Update a bridge'],
         'DELETE /nodes/{node}/network-interfaces/{networkInterface}' => ['Remove a bridge'],
+        'PUT /nodes/{node}/network-interfaces/{networkInterface}/node-access' => ['Block or allow access to the node', 'Whether the servers on a bridge can reach the node\'s SSH, Proxmox, Anchor and tailnet. With `replace_nameservers`, servers that use the node for DNS get other nameservers, and the block starts once each has been restarted.'],
+        'GET /nodes/{node}/network-interfaces/{networkInterface}/node-access/dns-clients' => ['List the servers that use the node for DNS', 'They can\'t look up names once access to the node is blocked.'],
         'GET /nodes/{node}/network-interfaces/proxmox' => ['List the bridges Proxmox has on a node'],
         'POST /nodes/{node}/network-interfaces/nat' => ['Create a private network with NAT on a node'],
         'GET /nodes/{node}/network-interfaces/{networkInterface}/vlans' => ['List a bridge\'s VLANs'],
@@ -182,6 +185,8 @@ final class ReferenceCatalog
         // The panel.
         'GET /settings/anchor' => ['Get the Anchor settings'],
         'PUT /settings/anchor' => ['Change the Anchor settings'],
+        'GET /settings/nameservers' => ['Get the default nameservers'],
+        'PUT /settings/nameservers' => ['Change the default nameservers'],
         'GET /settings/oauth' => ['Get the sign-in provider settings'],
         'PUT /settings/oauth' => ['Change the sign-in provider settings'],
         'GET /settings/permissions' => ['Get the permission settings'],

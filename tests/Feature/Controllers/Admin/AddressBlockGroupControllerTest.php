@@ -130,3 +130,95 @@ it('lists the networks of a pool, and finds it by one or by an address in it', f
     ['198.51.100.7', false],
     ['203.0.113.*', false],
 ]);
+
+describe('a new pool in one request', function () {
+    beforeEach(function () {
+        $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+        $this->bridge = NetworkInterface::create([
+            'node_id' => Node::factory()->create()->id,
+            'name' => 'vmbr0',
+            'is_vlan_aware' => true,
+        ]);
+        $this->pool = fn (array $fields) => $this->postJson('/api/admin/address-block-groups', ['name' => 'Public', ...$fields]);
+    });
+
+    it('comes with its addresses and the bridge that uses them', function () {
+        $id = ($this->pool)([
+            // Not the network's first address: it is normalized.
+            'cidr' => '203.0.113.7/24',
+            'gateway' => '203.0.113.1',
+            'network_interface_id' => $this->bridge->id,
+            'vlan_tag' => 10,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.addressBlocksCount', 1)
+            ->assertJsonPath('data.nodesCount', 1)
+            ->assertJsonPath('data.capacity.totalUnits', 256)
+            ->json('data.id');
+
+        $block = AddressBlock::query()->sole();
+
+        expect($block->address_block_group_id)->toBe($id)
+            ->and([$block->base_ip, $block->gateway, $block->prefix_length_from, $block->prefix_length_to])->toBe(['203.0.113.0', '203.0.113.1', 24, 32])
+            ->and($block->addresses()->where('state', 'available')->count())->toBe(253)
+            ->and($this->bridge->addressBlockGroups()->sole()->pivot->vlan_tag)->toBe(10);
+
+        foreach ([AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_CREATED, AuditEvent::ADMIN_ADDRESS_BLOCK_CREATED, AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_NODE_ATTACHED] as $event) {
+            expect(AuditLog::query()->forEvent($event)->count())->toBe(1);
+        }
+    });
+
+    it('takes an IPv6 network and hands out what it is told to', function (array $fields, int $prefix) {
+        ($this->pool)(['cidr' => '2001:db8::/48', ...$fields])->assertCreated();
+
+        expect(AddressBlock::query()->sole()->prefix_length_to)->toBe($prefix);
+    })->with([
+        'one address' => [[], 128],
+        'a /64' => [['prefix_length_to' => 64, 'gateway' => '2001:db8::1'], 64],
+    ]);
+
+    it('can still be only a name', function () {
+        ($this->pool)([])->assertCreated()->assertJsonPath('data.addressBlocksCount', 0);
+
+        // As the form sends it when nothing else was entered.
+        ($this->pool)(['cidr' => '', 'gateway' => '', 'network_interface_id' => null, 'vlan_tag' => null])->assertCreated();
+        expect(AddressBlock::query()->count())->toBe(0);
+    });
+
+    it('refuses what a block or an attachment can\'t be, and creates nothing', function (array $fields, string $field) {
+        ($this->pool)($fields)->assertStatus(422)->assertJsonValidationErrors($field);
+
+        expect(AddressBlockGroup::query()->count())->toBe(0);
+    })->with([
+        'no prefix' => [['cidr' => '203.0.113.0'], 'cidr'],
+        'not a network' => [['cidr' => 'public'], 'cidr'],
+        'a prefix past the end' => [['cidr' => '203.0.113.0/33'], 'cidr'],
+        'a gateway without a network' => [['gateway' => '203.0.113.1'], 'cidr'],
+        'a gateway of the other version' => [['cidr' => '203.0.113.0/24', 'gateway' => '2001:db8::1'], 'gateway'],
+        'more for each server than there is' => [['cidr' => '203.0.113.0/24', 'prefix_length_to' => 20], 'prefix_length_to'],
+        'too long a prefix for IPv4' => [['cidr' => '203.0.113.0/24', 'prefix_length_to' => 64], 'prefix_length_to'],
+        'a VLAN without a bridge' => [['cidr' => '203.0.113.0/24', 'vlan_tag' => 10], 'network_interface_id'],
+        'a bridge that is gone' => [['cidr' => '203.0.113.0/24', 'network_interface_id' => 999_999], 'network_interface_id'],
+    ]);
+
+    it('refuses addresses another pool on the node has', function () {
+        ($this->pool)(['cidr' => '203.0.113.0/24', 'network_interface_id' => $this->bridge->id])->assertCreated();
+
+        ($this->pool)(['cidr' => '203.0.113.128/25', 'network_interface_id' => $this->bridge->id])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.cidr.0', '203.0.113.128/25 overlaps 203.0.113.0/24 in the pool Public, which is on this node.');
+
+        // A private range on another VLAN is a network of its own.
+        ($this->pool)(['cidr' => '10.0.0.0/24', 'network_interface_id' => $this->bridge->id, 'vlan_tag' => 10])->assertCreated();
+        ($this->pool)(['cidr' => '10.0.0.0/24', 'network_interface_id' => $this->bridge->id, 'vlan_tag' => 20])->assertCreated();
+        ($this->pool)(['cidr' => '10.0.0.0/24', 'network_interface_id' => $this->bridge->id, 'vlan_tag' => 10])->assertStatus(422);
+    });
+
+    it('refuses a VLAN on a bridge without them, and a NAT network', function () {
+        $this->bridge->update(['is_vlan_aware' => false]);
+        ($this->pool)(['network_interface_id' => $this->bridge->id, 'vlan_tag' => 10])->assertStatus(422)->assertJsonValidationErrors('vlan_tag');
+
+        $this->bridge->update(['sdn_zone' => 'natnet']);
+        ($this->pool)(['network_interface_id' => $this->bridge->id])->assertStatus(422)->assertJsonValidationErrors('network_interface_id');
+    });
+});

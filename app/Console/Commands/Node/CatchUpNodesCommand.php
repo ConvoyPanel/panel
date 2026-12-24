@@ -4,6 +4,7 @@ namespace App\Console\Commands\Node;
 
 use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Node\ReconcileFirewallPoliciesJob;
+use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Models\Node;
 use App\Services\Servers\ServerTagService;
 use App\Support\Jobs\JobQueue;
@@ -14,7 +15,7 @@ class CatchUpNodesCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Send every node the firewall policies and server tags it misses.';
+    protected $description = 'Send every node the firewall policies and server tags it misses, and check what its servers can reach on it.';
 
     /**
      * @var string
@@ -28,6 +29,7 @@ class CatchUpNodesCommand extends Command
             ->reject(SkipIfNodeIsDown::isDown(...))
             ->each(function (Node $node) use ($tags) {
                 ReconcileFirewallPoliciesJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
+                ReconcileNodeAccessJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
                 $tags->retryPending($node);
             });
 

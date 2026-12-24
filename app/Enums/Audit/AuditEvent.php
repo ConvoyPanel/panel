@@ -174,6 +174,8 @@ enum AuditEvent: string
     case ADMIN_NODE_INTERFACE_CREATED = 'admin.node.interface-created';
     case ADMIN_NODE_INTERFACE_UPDATED = 'admin.node.interface-updated';
     case ADMIN_NODE_INTERFACE_DELETED = 'admin.node.interface-deleted';
+    case ADMIN_NODE_ACCESS_BLOCKED = 'admin.node.access-blocked';
+    case ADMIN_NODE_ACCESS_ALLOWED = 'admin.node.access-allowed';
     case ADMIN_NODE_VLAN_CREATED = 'admin.node.vlan-created';
     case ADMIN_NODE_VLAN_UPDATED = 'admin.node.vlan-updated';
     case ADMIN_NODE_VLAN_DELETED = 'admin.node.vlan-deleted';
@@ -266,6 +268,7 @@ enum AuditEvent: string
     case ADMIN_SETTINGS_BANDWIDTH_UPDATED = 'admin.settings.bandwidth-updated';
     case ADMIN_SETTINGS_MAIL_UPDATED = 'admin.settings.mail-updated';
     case ADMIN_SETTINGS_MAIL_TESTED = 'admin.settings.mail-tested';
+    case ADMIN_SETTINGS_NAMESERVERS_UPDATED = 'admin.settings.nameservers-updated';
     case ADMIN_SETTINGS_OAUTH_UPDATED = 'admin.settings.oauth-updated';
     case ADMIN_SETTINGS_PERMISSIONS_UPDATED = 'admin.settings.permissions-updated';
     case ADMIN_SETTINGS_TELEMETRY_UPDATED = 'admin.settings.telemetry-updated';

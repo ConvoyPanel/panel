@@ -1,3 +1,4 @@
+import { checkGateway, networkFields } from '@/features/ipam/network.ts'
 import type {
     AddressBlock,
     PaginatedAddressBlocks,
@@ -117,6 +118,23 @@ export const addressBlockSchema = z
             })
         }
     })
+
+/** The form of a block in IPAM, where its range is one field: see `NetworkFields`. */
+export const blockFormSchema = z
+    .object({
+        name: z.string().max(40),
+        description: z.string().max(191),
+        macAddress: z.string(),
+        ...networkFields,
+    })
+    .superRefine(checkGateway)
+
+/** The fields of that form that the server's errors belong to. */
+export const blockFormFields = {
+    base_ip: 'network',
+    prefix_length_from: 'network',
+    prefix_length_to: 'eachServerGets',
+}
 
 // AddressBlockController is served under both the panel (`/api/admin`) and
 // Application (`/api/application`) prefixes, so Wayfinder emits URI-keyed

@@ -35,6 +35,27 @@ class ProxmoxNetworkClient extends ProxmoxClient
     }
 
     /**
+     * Everything `/etc/network/interfaces` sets up, as Proxmox lists it: bridges, ports and
+     * VLANs. SDN vnets aren't in it.
+     *
+     * @return Collection<int, array<string, mixed>>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getInterfaces(): Collection
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/network')
+            ->json();
+
+        /** @var list<array<string, mixed>> $interfaces */
+        $interfaces = (array) $this->getData($response);
+
+        return collect($interfaces);
+    }
+
+    /**
      * Whether an interface runs commands of the admin's own when it comes up.
      * Proxmox lists the lines of `/etc/network/interfaces` it doesn't know as
      * options.
@@ -44,11 +65,7 @@ class ProxmoxNetworkClient extends ProxmoxClient
      */
     public function hasInterfaceCommands(): bool
     {
-        $response = $this->getHttpClientWithParams()
-            ->get('/api2/json/nodes/{node}/network')
-            ->json();
-
-        return collect($this->getData($response))
+        return $this->getInterfaces()
             ->flatMap(fn (array $raw) => [...($raw['options'] ?? []), ...($raw['options6'] ?? [])])
             ->contains(fn (mixed $line) => is_string($line) && preg_match('/^\s*(pre-up|up|post-up)\s/', $line) === 1);
     }

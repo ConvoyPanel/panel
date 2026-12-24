@@ -193,7 +193,7 @@ const NodeSettings = () => {
                                     label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}
-                                    description={t`For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank gives them the node’s own resolvers, which only work if servers can reach them. A private resolver, such as Tailscale’s, won’t.`}
+                                    description={t`For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank uses the ones in Settings.`}
                                 />
                             </CardContent>
                         </Card>

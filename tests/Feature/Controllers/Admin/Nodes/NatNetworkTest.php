@@ -1,13 +1,17 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
+use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Models\AuditLog;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\User;
 use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
@@ -34,6 +38,9 @@ function fakeSdn(array $overrides = [], string $exitStatus = 'OK'): object
         public array $zones = [];
 
         public array $vnets = [];
+
+        /** @var array<string, bool> Vnet name => whether its guests are kept apart. */
+        public array $isolated = [];
 
         public array $subnets = [];
 
@@ -64,6 +71,12 @@ function fakeSdn(array $overrides = [], string $exitStatus = 'OK'): object
             })(),
             $call === 'POST /api2/json/cluster/sdn/vnets' => (function () use ($state, $request) {
                 $state->vnets[] = $request['vnet'];
+                $state->isolated[$request['vnet']] = (bool) ($request['isolate-ports'] ?? false);
+
+                return Http::response(['data' => null]);
+            })(),
+            str_starts_with($call, 'PUT /api2/json/cluster/sdn/vnets/') => (function () use ($state, $request, $path) {
+                $state->isolated[Str::afterLast($path, '/')] = (bool) $request['isolate-ports'];
 
                 return Http::response(['data' => null]);
             })(),
@@ -471,3 +484,79 @@ it('says whether applying the network runs commands of the node\'s own again', f
     'a port forward' => [['iface' => 'eno1', 'options' => ["post-up iptables -t nat -A PREROUTING -p tcp --dport 21025 -j DNAT --to 10.0.0.2:22\n"]], true],
     'other options' => [['iface' => 'eno1', 'options' => ["ethtool-offload-tso off\n"], 'options6' => []], false],
 ]);
+
+it('keeps the servers of a new network apart, unless they should reach each other', function (array $extra, bool $isIsolated) {
+    $sdn = fakeSdn();
+
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat", ['name' => 'natnet', 'cidr' => '10.98.0.0/24', ...$extra])
+        ->assertCreated()
+        ->assertJsonPath('data.isIsolated', $isIsolated);
+
+    expect($sdn->isolated)->toBe(['natnet' => $isIsolated]);
+})->with([
+    'by default' => [[], true],
+    'asked for' => [['is_isolated' => true], true],
+    'not wanted' => [['is_isolated' => false], false],
+]);
+
+it('changes whether the servers of a network reach each other', function () {
+    $sdn = fakeSdn();
+    $network = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'natnet', 'sdn_zone' => 'natnet']);
+    $url = "/api/admin/nodes/{$this->node->id}/network-interfaces/{$network->id}";
+
+    // One from before the setting stays as it is until someone changes it.
+    $this->actingAs($this->user)->putJson($url, ['name' => 'natnet', 'description' => 'Shared'])
+        ->assertOk()
+        ->assertJsonPath('data.isIsolated', false);
+    expect($sdn->isolated)->toBe([]);
+
+    $this->putJson($url, ['name' => 'natnet', 'is_isolated' => true])
+        ->assertOk()
+        ->assertJsonPath('data.isIsolated', true);
+    expect($sdn->isolated)->toBe(['natnet' => true])
+        ->and($sdn->calls)->toContain('PUT /api2/json/cluster/sdn')
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_INTERFACE_UPDATED)->latest('id')->first()->properties->get('changed'))->toBe(['is_isolated']);
+    // Anchor has its part in it.
+    Queue::assertPushed(ReconcileNodeAccessJob::class, 1);
+
+    $this->putJson($url, ['name' => 'natnet', 'is_isolated' => false])->assertOk();
+    expect($sdn->isolated)->toBe(['natnet' => false]);
+});
+
+it('takes the change back when Proxmox doesn\'t apply it', function () {
+    $sdn = fakeSdn(exitStatus: 'reload failed');
+    $network = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'natnet', 'sdn_zone' => 'natnet']);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}/network-interfaces/{$network->id}", ['name' => 'natnet', 'is_isolated' => true])
+        ->assertStatus(502);
+
+    expect($sdn->isolated)->toBe(['natnet' => false])
+        ->and($network->refresh()->is_isolated)->toBeFalse();
+});
+
+it('says when Proxmox is too old to keep servers apart', function () {
+    $sdn = fakeSdn(['POST /api2/json/cluster/sdn/vnets' => Http::response([
+        'message' => 'Parameter verification failed.',
+        'errors' => ['isolate-ports' => 'property is not defined in schema and the schema does not allow additional properties'],
+    ], 400)]);
+
+    $this->actingAs($this->user)
+        ->postJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat", ['name' => 'natnet', 'cidr' => '10.98.0.0/24'])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.is_isolated.0', 'Separating servers needs Proxmox VE 8.3 or later on this node. Update it, or let the servers reach each other.');
+
+    // The zone made before it is gone again.
+    expect($sdn->zones)->toBe([]);
+});
+
+it('refuses to keep servers apart on a bridge Convoy didn\'t make', function () {
+    fakeSdn();
+    $network = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}/network-interfaces/{$network->id}", ['name' => 'vmbr1', 'is_isolated' => true])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('is_isolated');
+});

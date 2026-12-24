@@ -1,17 +1,24 @@
 import { formatVlanTags } from '@/features/nodes/components/Network/bridges.ts'
 import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import useVlansModalStore from '@/features/nodes/hooks/use-vlans-modal-store.ts'
+import {
+    networkInterfaceQueries,
+    updateNodeAccess,
+} from '@/features/nodes/network-interfaces/api.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import {
     NetworkInterface,
+    NodeAccess,
     NodeBridge,
     Vlan,
 } from '@/types/network-interface.ts'
 import { cn } from '@/utils'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconCornerDownRight } from '@tabler/icons-react'
-import { Fragment } from 'react'
+import { Fragment, ReactNode } from 'react'
 
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -19,6 +26,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
+import { NoticeDot } from '@/components/ui/Notice'
 import {
     Table,
     TableBody,
@@ -258,6 +266,71 @@ const MissingBridge = () => (
     </Tooltip>
 )
 
+/**
+ * Under the name of a bridge whose servers can reach the node. A blocked one
+ * says nothing: that is how it should be.
+ */
+const NodeAccessLine = ({ access }: { access: NodeAccess }) => {
+    const {
+        state,
+        error,
+        tailnetRule,
+        waitingServersCount,
+        isSeparationIncomplete,
+    } = access
+    const line = (text: ReactNode, className?: string) => (
+        <span
+            className={cn(
+                'text-hint text-muted-foreground flex items-start gap-1.5 font-normal whitespace-normal @xl:whitespace-nowrap',
+                className
+            )}
+        >
+            {state !== 'blocking' && <NoticeDot className={'mt-[6px]'} />}
+            <span>{text}</span>
+        </span>
+    )
+
+    switch (state) {
+        case 'none':
+        case 'blocked':
+            return isSeparationIncomplete
+                ? line(<Trans>Servers can still reach each other</Trans>)
+                : null
+        case 'blocking':
+            return line(<Trans>Blocking access to the node…</Trans>)
+        case 'failed':
+            return line(
+                <Trans>Anchor couldn’t apply this: {error}</Trans>,
+                // The node's reason, which can be long.
+                'max-w-md @xl:min-w-56 @xl:whitespace-normal'
+            )
+        case 'waiting':
+            if (waitingServersCount > 0) {
+                return line(
+                    <Plural
+                        value={waitingServersCount}
+                        one={'The block waits for # server'}
+                        other={'The block waits for # servers'}
+                    />
+                )
+            }
+    }
+
+    return line(
+        tailnetRule ? (
+            <Trans>Servers can reach this node and its tailnet</Trans>
+        ) : isSeparationIncomplete ? (
+            <Trans>Servers can reach this node and each other</Trans>
+        ) : (
+            <Trans>Servers can reach this node</Trans>
+        )
+    )
+}
+
+/** Whether it's blocked, or about to be. */
+const isBlocking = ({ state }: NodeAccess) =>
+    ['blocking', 'blocked', 'failed', 'waiting'].includes(state)
+
 const InterfaceRow = ({
     networkInterface,
     isMissing,
@@ -268,6 +341,28 @@ const InterfaceRow = ({
     const { t } = useLingui()
     const openModal = useOpenModal(useNetworkInterfacesModalStore)
     const openVlanModal = useOpenModal(useVlansModalStore)
+    const confirm = useConfirmationStore(state => state.confirm)
+    const mutate = useQueryMutator<NetworkInterface[]>(
+        networkInterfaceQueries.all(networkInterface.nodeId)
+    )
+    const { id, nodeId, name, nodeAccess } = networkInterface
+
+    const allowAccess = () =>
+        confirm({
+            title: t`Allow access to the node?`,
+            description: t`Servers on ${name} can open SSH, the Proxmox login and Anchor on this node again.`,
+            confirmText: t`Allow access`,
+            cancelText: t`Cancel`,
+            action: async () => {
+                const updated = await updateNodeAccess(nodeId, id, null)
+                await mutate(
+                    list =>
+                        list?.map(item => (item.id === id ? updated : item)),
+                    false
+                )
+            },
+            actionError: t`Couldn’t allow access to the node`,
+        })
 
     // Only the exceptions are named; a plain bridge is most of them.
     const kind = networkInterface.isManagedNat
@@ -286,6 +381,7 @@ const InterfaceRow = ({
                     {kind && <Aside>{kind}</Aside>}
                     {isMissing && <MissingBridge />}
                 </span>
+                {nodeAccess && <NodeAccessLine access={nodeAccess} />}
             </TableCell>
             <TableCell className={rangesColumn}>
                 <IpRanges ranges={networkInterface.ipRanges} />
@@ -310,6 +406,23 @@ const InterfaceRow = ({
                             }
                         >
                             <Trans>Declare VLAN</Trans>
+                        </DropdownMenuItem>
+                    )}
+                    {nodeAccess &&
+                        ['open', 'waiting', 'failed'].includes(
+                            nodeAccess.state
+                        ) && (
+                            <DropdownMenuItem
+                                onClick={() =>
+                                    openModal('block', networkInterface)
+                                }
+                            >
+                                <Trans>Block access to the node</Trans>
+                            </DropdownMenuItem>
+                        )}
+                    {nodeAccess && isBlocking(nodeAccess) && (
+                        <DropdownMenuItem onClick={() => void allowAccess()}>
+                            <Trans>Allow access to the node</Trans>
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />

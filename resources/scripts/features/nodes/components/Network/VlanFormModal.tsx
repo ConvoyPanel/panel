@@ -10,8 +10,7 @@ import {
 } from '@/features/nodes/network-interfaces/api.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
-import { NetworkInterface } from '@/types/network-interface.ts'
+import { NetworkInterface, Vlan } from '@/types/network-interface.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -41,15 +40,20 @@ import { toast } from '@/components/ui/Toast'
  * servers already carry is a normal thing to do: it names a VLAN that was
  * previously only implied, so nothing here treats it as a conflict.
  */
-const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
+const VlanFormModal = ({
+    mode,
+    onSaved,
+}: {
+    mode: 'create' | 'edit'
+    onSaved?: (vlan: Vlan) => void
+}) => {
     const { t } = useLingui()
-    const { nodeId } = NetworkRoute.useParams()
-    const mutate = useQueryMutator<NetworkInterface[]>(
-        networkInterfaceQueries.all(Number(nodeId))
-    )
     const { open, data, close } = useModal(useVlansModalStore, mode)
-
     const networkInterface = data?.networkInterface
+    const nodeId = networkInterface?.nodeId ?? 0
+    const mutate = useQueryMutator<NetworkInterface[]>(
+        networkInterfaceQueries.all(nodeId)
+    )
     const vlan = data?.vlan ?? null
     const tag = vlan?.tag
     const bridge = networkInterface?.name
@@ -81,16 +85,12 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
             const saved =
                 mode === 'edit' && vlan?.id != null
                     ? await updateVlan(
-                          Number(nodeId),
+                          nodeId,
                           networkInterface.id,
                           vlan.id,
                           values
                       )
-                    : await createVlan(
-                          Number(nodeId),
-                          networkInterface.id,
-                          values
-                      )
+                    : await createVlan(nodeId, networkInterface.id, values)
 
             await mutate(
                 withVlans(networkInterface.id, upsertVlan(saved)),
@@ -98,6 +98,7 @@ const VlanFormModal = ({ mode }: { mode: 'create' | 'edit' }) => {
             )
 
             close()
+            onSaved?.(saved)
             toast.add({
                 title: mode === 'edit' ? t`VLAN saved` : t`VLAN declared`,
                 type: 'success',

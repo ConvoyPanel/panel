@@ -1,11 +1,12 @@
 import {
-    addressBlockSchema,
+    blockFormFields,
+    blockFormSchema,
     createAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
-import GatewayNote from '@/features/ipam/components/AddressBlock/GatewayNote.tsx'
+import NetworkFields from '@/features/ipam/components/AddressBlock/NetworkFields.tsx'
+import { ONE_ADDRESS, toBlockRange } from '@/features/ipam/network.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
-import { AddressVersion } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -17,15 +18,7 @@ import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
-import {
-    Form,
-    FormButton,
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from '@/components/ui/Form'
+import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
@@ -38,10 +31,6 @@ import {
     ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
-import {
-    SegmentedControl,
-    SegmentedControlItem,
-} from '@/components/ui/ToggleGroup'
 
 interface Props {
     addressBlockGroupId: number
@@ -53,30 +42,25 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     const [open, setOpen] = useState(false)
 
     const form = useForm({
-        resolver: zodResolver(addressBlockSchema),
+        resolver: zodResolver(blockFormSchema),
         defaultValues: {
             name: '',
             description: '',
-            version: AddressVersion.IPv4,
-            baseIp: '',
+            network: '',
             gateway: '',
+            eachServerGets: ONE_ADDRESS,
             macAddress: '',
-            prefixLengthFrom: 24,
-            // Hand out individual addresses by default. Defaulting the output prefix to the source
-            // prefix builds a block with exactly one unit — the whole /24 delegated at once — which
-            // is a real configuration but not the one most operators are reaching for.
-            prefixLengthTo: 32,
         },
     })
 
     const [afterClose, onOpenChangeComplete] = useAfterClose()
 
-    const submit = async (data: z.infer<typeof addressBlockSchema>) => {
+    const submit = async (data: z.infer<typeof blockFormSchema>) => {
         try {
-            const addressBlock = await createAddressBlock(
-                addressBlockGroupId,
-                data
-            )
+            const addressBlock = await createAddressBlock(addressBlockGroupId, {
+                ...data,
+                ...toBlockRange(data),
+            })
 
             await mutate(data => {
                 if (!data) return
@@ -91,7 +75,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             setOpen(false)
             toast.add({ title: t`Block added`, type: 'success' })
         } catch (e) {
-            setFormError(form, e, t`Couldn't add the block`)
+            setFormError(form, e, t`Couldn't add the block`, blockFormFields)
         }
     }
 
@@ -116,10 +100,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form
-                        noValidate
-                        onSubmit={form.handleSubmit(submit as any)}
-                    >
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -127,71 +108,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                     name={'description'}
                                     label={t`Description`}
                                 />
-                                <FormField
-                                    name={'version'}
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>
-                                                <Trans>Version</Trans>
-                                            </FormLabel>
-                                            <FormControl>
-                                                <SegmentedControl<AddressVersion>
-                                                    size={'lg'}
-                                                    value={field.value}
-                                                    onValueChange={
-                                                        field.onChange
-                                                    }
-                                                    aria-label={t`Version`}
-                                                >
-                                                    <SegmentedControlItem
-                                                        value={
-                                                            AddressVersion.IPv4
-                                                        }
-                                                    >
-                                                        IPv4
-                                                    </SegmentedControlItem>
-                                                    <SegmentedControlItem
-                                                        value={
-                                                            AddressVersion.IPv6
-                                                        }
-                                                    >
-                                                        IPv6
-                                                    </SegmentedControlItem>
-                                                </SegmentedControl>
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <div className={'grid gap-4 sm:grid-cols-2'}>
-                                    <InputForm
-                                        name={'baseIp'}
-                                        technical
-                                        label={t`Base IP`}
-                                    />
-                                    <InputForm
-                                        name={'gateway'}
-                                        technical
-                                        label={t`Gateway`}
-                                    />
-                                </div>
-                                <div className={'grid grid-cols-2 gap-4'}>
-                                    <InputForm
-                                        name={'prefixLengthFrom'}
-                                        label={t`Source prefix length`}
-                                        type={'number'}
-                                        min={0}
-                                        max={128}
-                                    />
-                                    <InputForm
-                                        name={'prefixLengthTo'}
-                                        label={t`Output prefix length`}
-                                        type={'number'}
-                                        min={0}
-                                        max={128}
-                                    />
-                                </div>
-                                <GatewayNote />
+                                <NetworkFields />
                                 <InputForm
                                     name={'macAddress'}
                                     technical

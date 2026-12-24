@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Admin\Nodes;
 
 use App\Data\Node\Network\NodeBridgeData;
+use App\Data\Node\Network\NodeDnsClientData;
 use App\Data\Node\NetworkInterfaceData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\DeleteNetworkInterfaceRequest;
 use App\Http\Requests\Admin\Nodes\NetworkInterfaces\NatNetworkRequest;
 use App\Http\Requests\Admin\Nodes\NetworkInterfaces\NetworkInterfaceRequest;
+use App\Http\Requests\Admin\Nodes\NetworkInterfaces\UpdateNodeAccessRequest;
+use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\NetworkInterface;
@@ -16,9 +19,12 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Nodes\BridgeSyncService;
 use App\Services\Nodes\NatNetworkService;
+use App\Services\Nodes\NodeAccessService;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
 use Spatie\LaravelData\DataCollection;
+use Throwable;
 
 class NetworkInterfaceController
 {
@@ -26,6 +32,7 @@ class NetworkInterfaceController
         private BridgeSyncService $bridges,
         private ProxmoxNetworkClient $network,
         private NatNetworkService $natNetworks,
+        private NodeAccessService $access,
     ) {}
 
     public function index(Node $node)
@@ -38,6 +45,7 @@ class NetworkInterfaceController
             ->get();
 
         NetworkInterface::loadVlanUsage($interfaces);
+        $this->access->describe($node, $interfaces);
 
         return NetworkInterfaceData::collect($interfaces, DataCollection::class);
     }
@@ -45,15 +53,15 @@ class NetworkInterfaceController
     /**
      * The bridges the node itself reports, for picking one to add and for
      * flagging a saved interface the node no longer has. Reading them also
-     * brings each saved interface's VLAN settings up to date, so the client
-     * refetches the list when an answer here disagrees with it.
+     * brings each saved interface's VLAN settings up to date, and what its
+     * servers can reach on the node, so the client refetches the list.
      */
     public function fetchFromProxmox(Node $node)
     {
-        return NodeBridgeData::collect(
-            $this->bridges->sync($node),
-            DataCollection::class,
-        );
+        $bridges = $this->bridges->sync($node);
+        $this->refreshAccess($node);
+
+        return NodeBridgeData::collect($bridges, DataCollection::class);
     }
 
     public function store(NetworkInterfaceRequest $request, Node $node)
@@ -71,7 +79,10 @@ class NetworkInterfaceController
             properties: ['name' => $interface->name, 'is_vlan_aware' => $interface->is_vlan_aware],
         );
 
-        return $this->respondWith($interface);
+        $this->refreshAccess($node);
+        ReconcileNodeAccessJob::dispatch($node->id);
+
+        return $this->respondWith($interface->refresh());
     }
 
     /**
@@ -102,6 +113,7 @@ class NetworkInterfaceController
                 'port_forward_limit',
                 'public_address',
             ]),
+            $request->boolean('is_isolated', true),
         );
 
         Audit::record(
@@ -109,6 +121,8 @@ class NetworkInterfaceController
             subject: $node,
             properties: ['name' => $interface->name, 'nat' => $subnet->toString()],
         );
+
+        ReconcileNodeAccessJob::dispatch($node->id);
 
         return $this->respondWith($interface);
     }
@@ -129,10 +143,21 @@ class NetworkInterfaceController
             }
         }
 
+        // First, because Proxmox can refuse it.
+        $isIsolated = $request->boolean('is_isolated', $networkInterface->is_isolated);
+        $changesIsolation = $networkInterface->isManagedNat() && $isIsolated !== $networkInterface->is_isolated;
+        if ($changesIsolation) {
+            $this->natNetworks->setIsolation($networkInterface, $isIsolated);
+        }
+
         $networkInterface->update($data);
 
         if ($networkInterface->wasChanged(['name', 'port_forward_start', 'port_forward_end'])) {
             dispatch(new SyncPortForwardsJob($node->id));
+        }
+
+        if ($changesIsolation || $networkInterface->wasChanged('name')) {
+            ReconcileNodeAccessJob::dispatch($node->id);
         }
 
         // A change Proxmox reported is left alone, the same as a sync leaves
@@ -164,11 +189,64 @@ class NetworkInterfaceController
             subject: $node,
             properties: [
                 'name' => $networkInterface->name,
-                'changed' => $networkInterface->getChangedAttributeNames(),
+                'changed' => array_values(array_unique([
+                    ...$networkInterface->getChangedAttributeNames(),
+                    ...($changesIsolation ? ['is_isolated'] : []),
+                ])),
             ],
         );
 
         return $this->respondWith($networkInterface);
+    }
+
+    /** The servers on a bridge that would lose their DNS if they were kept off the node. */
+    public function dnsClients(Node $node, NetworkInterface $networkInterface)
+    {
+        return NodeDnsClientData::collect(
+            $this->access->dnsClients($networkInterface->setRelation('node', $node)),
+            DataCollection::class,
+        );
+    }
+
+    public function updateAccess(UpdateNodeAccessRequest $request, Node $node, NetworkInterface $networkInterface)
+    {
+        $networkInterface->setRelation('node', $node);
+
+        if ($request->boolean('is_blocked')) {
+            $this->access->block(
+                $networkInterface,
+                array_values($request->validated('allowed_addresses') ?? []),
+                $request->boolean('replace_nameservers'),
+            );
+        } else {
+            $this->access->allow($networkInterface);
+        }
+
+        Audit::record(
+            $request->boolean('is_blocked')
+                ? AuditEvent::ADMIN_NODE_ACCESS_BLOCKED
+                : AuditEvent::ADMIN_NODE_ACCESS_ALLOWED,
+            subject: $node,
+            properties: [
+                'name' => $networkInterface->name,
+                ...($request->boolean('is_blocked') ? ['allowed_addresses' => $networkInterface->node_access_allowed ?? []] : []),
+            ],
+        );
+
+        return $this->respondWith($networkInterface->refresh());
+    }
+
+    /** Best effort: the list goes on with what was last seen. */
+    private function refreshAccess(Node $node): void
+    {
+        try {
+            $this->access->refresh($node);
+        } catch (Throwable $e) {
+            Log::warning('Could not read what a node\'s servers can reach on it.', [
+                'node_id' => $node->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -180,6 +258,9 @@ class NetworkInterfaceController
     private function respondWith(NetworkInterface $interface): NetworkInterfaceData
     {
         $interface->resolvedVlanUsage = null;
+        /** @var Node $node */
+        $node = $interface->node;
+        $this->access->describe($node->refresh(), [$interface]);
 
         return NetworkInterfaceData::from(
             $interface
@@ -192,6 +273,7 @@ class NetworkInterfaceController
     {
         $name = $networkInterface->name;
         $forwardedPorts = $networkInterface->forwardsPorts();
+        $isNodeBlocked = $networkInterface->is_node_blocked;
 
         if ($networkInterface->isManagedNat()) {
             $this->natNetworks->delete($networkInterface);
@@ -201,6 +283,10 @@ class NetworkInterfaceController
 
         if ($forwardedPorts) {
             dispatch(new SyncPortForwardsJob($node->id));
+        }
+
+        if ($isNodeBlocked) {
+            ReconcileNodeAccessJob::dispatch($node->id);
         }
 
         Audit::record(

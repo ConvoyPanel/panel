@@ -43,12 +43,24 @@ class ProxmoxSdnClient extends ProxmoxClient
         ]);
     }
 
-    public function createVnet(string $vnet, string $zone): void
+    /**
+     * With `isolated`, guests on the vnet reach its gateway and not each other. Proxmox sets that
+     * up when a guest starts. It came with Proxmox VE 8.3, and older ones refuse the option.
+     */
+    public function createVnet(string $vnet, string $zone, bool $isolated = false): void
     {
         $this->getHttpClient()->post('/api2/json/cluster/sdn/vnets', [
             'vnet' => $vnet,
             'zone' => $zone,
+            ...($isolated ? ['isolate-ports' => 1] : []),
         ]);
+    }
+
+    public function setVnetIsolation(string $vnet, bool $isolated): void
+    {
+        $this->getHttpClient()
+            ->withUrlParameters(['vnet' => $vnet])
+            ->put('/api2/json/cluster/sdn/vnets/{vnet}', ['isolate-ports' => $isolated ? 1 : 0]);
     }
 
     /**
@@ -76,6 +88,37 @@ class ProxmoxSdnClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))->pluck('subnet')->filter()->values()->all();
+    }
+
+    /**
+     * The gateways of these vnets that the nodes hold themselves. Simple and EVPN zones route on
+     * the node; in the others a gateway is another machine's address.
+     *
+     * @param  list<string>  $vnets
+     * @return array<string, list<string>>
+     */
+    public function getOwnGateways(array $vnets): array
+    {
+        $routed = collect($this->getData($this->getHttpClient()->get('/api2/json/cluster/sdn/zones')->json()))
+            ->whereIn('type', ['simple', 'evpn'])
+            ->pluck('zone');
+
+        return collect($this->getData($this->getHttpClient()->get('/api2/json/cluster/sdn/vnets')->json()))
+            ->whereIn('vnet', $vnets)
+            ->whereIn('zone', $routed)
+            ->mapWithKeys(fn (array $vnet) => [$vnet['vnet'] => $this->getGateways($vnet['vnet'])])
+            ->all();
+    }
+
+    /** @return list<string> */
+    private function getGateways(string $vnet): array
+    {
+        $response = $this->getHttpClient()
+            ->withUrlParameters(['vnet' => $vnet])
+            ->get('/api2/json/cluster/sdn/vnets/{vnet}/subnets')
+            ->json();
+
+        return collect($this->getData($response))->pluck('gateway')->filter()->values()->all();
     }
 
     public function deleteSubnet(string $vnet, string $subnetId): void

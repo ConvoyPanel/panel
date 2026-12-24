@@ -1,3 +1,9 @@
+import {
+    checkGateway,
+    networkFields,
+    poolNodeFields,
+    toBlockRange,
+} from '@/features/ipam/network.ts'
 import type {
     AddressBlockGroup,
     PaginatedAddressBlockGroups,
@@ -35,9 +41,22 @@ export type ServerInclude = 'node'
 export const addressBlockGroupSchema = z.object({
     name: z.string().min(1).max(40),
     description: z.string().max(191),
-    // Spaces or commas between them; blank leaves it to the node.
+    // Spaces or commas between them; blank uses the node's or the panel's.
     nameservers: z.string(),
 })
+
+/** A pool with its first network, and the bridge that uses it once there is a node. */
+export const newPoolSchema = (hasNodes: boolean) =>
+    z
+        .object({
+            name: z.string().min(1).max(40),
+            ...networkFields,
+            ...poolNodeFields,
+            ...(hasNodes
+                ? {}
+                : { nodeId: z.string(), networkInterfaceId: z.string() }),
+        })
+        .superRefine(checkGateway)
 
 const blockGroupBody = ({
     nameservers,
@@ -204,15 +223,27 @@ export const useAttachedNodes = (
 ) => useQuery(addressBlockGroupQueries.nodes(addressBlockGroupId, params))
 
 export const createAddressBlockGroup = async (
-    payload: z.infer<typeof addressBlockGroupSchema>
-) =>
-    rawDataToAddressBlockGroup(
+    values: z.infer<ReturnType<typeof newPoolSchema>>
+) => {
+    const { gateway, prefixLengthTo } = toBlockRange(values)
+
+    return rawDataToAddressBlockGroup(
         (
             await apiFetch<DataResponse<unknown>>(storeRoute(), {
-                body: blockGroupBody(payload),
+                body: {
+                    name: values.name,
+                    cidr: values.network.trim(),
+                    gateway: gateway || null,
+                    prefix_length_to: prefixLengthTo,
+                    network_interface_id: values.networkInterfaceId
+                        ? Number(values.networkInterfaceId)
+                        : null,
+                    vlan_tag: values.vlanTag ? Number(values.vlanTag) : null,
+                },
             })
         ).data
     )
+}
 
 export const updateAddressBlockGroup = async (
     id: number,

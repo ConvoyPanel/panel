@@ -59,6 +59,7 @@ const EditNetworkInterfaceModal = () => {
             isVlanAware: false,
             vlanTag: '' as number | string | null,
             isPlacementTarget: true,
+            serversReachEachOther: undefined as boolean | undefined,
             ...forwardingValues(),
         },
     })
@@ -73,6 +74,9 @@ const EditNetworkInterfaceModal = () => {
             isVlanAware: networkInterface.isVlanAware,
             vlanTag: networkInterface.vlanTag ?? '',
             isPlacementTarget: networkInterface.isPlacementTarget,
+            serversReachEachOther: networkInterface.isManagedNat
+                ? !networkInterface.isIsolated
+                : undefined,
             ...forwardingValues(networkInterface),
         })
     }, [networkInterface])
@@ -107,7 +111,9 @@ const EditNetworkInterfaceModal = () => {
             close()
             toast.add({ title: t`Network interface saved`, type: 'success' })
         } catch (e) {
-            setFormError(form, e, t`Couldn’t save the network interface.`)
+            setFormError(form, e, t`Couldn’t save the network interface.`, {
+                is_isolated: 'serversReachEachOther',
+            })
         }
     }
 
@@ -131,6 +137,7 @@ const EditNetworkInterfaceModal = () => {
                                     networkInterface?.allowedVlanTags
                                 }
                                 placement
+                                managedNat={networkInterface?.isManagedNat}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>

@@ -1,18 +1,17 @@
 import { attachNode } from '@/features/ipam/api.ts'
-import PoolVlanPicker from '@/features/ipam/components/AddressBlock/PoolVlanPicker.tsx'
-import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
-import NetworkInterfacePicker from '@/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx'
-import NodePicker from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
+import PoolNodeFields, {
+    PoolVlanDialog,
+} from '@/features/ipam/components/AddressBlock/PoolNodeFields.tsx'
+import { poolNodeFields } from '@/features/ipam/network.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx'
 import { PaginatedNetworkInterfaces } from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { t } from '@lingui/core/macro'
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -31,18 +30,14 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
-const schema = z.object({
-    nodeId: z.string().min(1, { error: () => t`Required` }),
-    networkInterfaceId: z.string().min(1, { error: () => t`Required` }),
-    // '' is any VLAN.
-    vlanTag: z.string(),
-})
+const schema = z.object(poolNodeFields)
 
 interface Props {
     mutate: Mutator<PaginatedNetworkInterfaces>
 }
 
 const AttachNodeModal = ({ mutate }: Props) => {
+    const { t } = useLingui()
     const { addressBlockGroupId } = Route.useParams()
     const [open, setOpen] = useState(false)
 
@@ -55,20 +50,6 @@ const AttachNodeModal = ({ mutate }: Props) => {
         },
     })
 
-    const nodeId = form.watch('nodeId')
-    const networkInterfaceId = form.watch('networkInterfaceId')
-    const { data: interfaces } = useNetworkInterfaces(
-        nodeId ? Number(nodeId) : null
-    )
-    const bridge = interfaces?.find(
-        item => String(item.id) === networkInterfaceId
-    )
-
-    // A VLAN only means something on the bridge it was picked for.
-    useEffect(() => {
-        form.setValue('vlanTag', '')
-    }, [form, networkInterfaceId])
-
     const [afterClose, onOpenChangeComplete] = useAfterClose()
 
     const submit = async (data: z.infer<typeof schema>) => {
@@ -76,9 +57,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
             await attachNode(
                 Number(addressBlockGroupId),
                 Number(data.networkInterfaceId),
-                bridge?.isVlanAware && data.vlanTag
-                    ? Number(data.vlanTag)
-                    : null
+                data.vlanTag ? Number(data.vlanTag) : null
             )
             await mutate()
             afterClose(() => form.reset())
@@ -113,13 +92,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
                     <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
-                                <NodePicker />
-                                <NetworkInterfacePicker
-                                    nodeId={nodeId ? Number(nodeId) : null}
-                                />
-                                {bridge?.isVlanAware && (
-                                    <PoolVlanPicker networkInterface={bridge} />
-                                )}
+                                <PoolNodeFields />
                             </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className='mt-4'>
@@ -135,6 +108,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
+                    <PoolVlanDialog />
                 </Form>
             </ResponsiveDialogContent>
         </ResponsiveDialog>

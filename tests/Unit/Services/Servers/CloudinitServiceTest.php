@@ -170,7 +170,7 @@ it('threads the config digest through setIpConfig and surfaces a mismatch as a 4
         ->toThrow(ConfigModifiedException::class);
 });
 
-it('takes the default nameservers from the pool of the primary address, then the node', function () {
+it('takes the default nameservers from the pool of the primary address, then the node, then the settings', function () {
     [, $node, $server] = createServerModel();
     $pool = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->create(['address_block_group_id' => $pool->id]);
@@ -178,12 +178,38 @@ it('takes the default nameservers from the pool of the primary address, then the
     $primary = new PrimaryAddressesData(ipv4: $address, ipv6: null);
     $service = app(CloudinitService::class);
 
-    expect($service->defaultNameservers($server, $primary))->toBe([]);
+    expect($service->defaultNameservers($server, $primary))->toBe(['1.1.1.1', '9.9.9.9']);
 
-    $node->update(['nameservers' => ['9.9.9.9']]);
-    expect($service->defaultNameservers($server->refresh(), $primary))->toBe(['9.9.9.9']);
+    $node->update(['nameservers' => ['8.8.8.8']]);
+    expect($service->defaultNameservers($server->refresh(), $primary))->toBe(['8.8.8.8']);
 
-    $pool->update(['nameservers' => ['1.1.1.1', '1.0.0.1']]);
+    $pool->update(['nameservers' => ['8.8.4.4', '1.0.0.1']]);
     expect($service->defaultNameservers($server, new PrimaryAddressesData(ipv4: $address->fresh(), ipv6: null)))
-        ->toBe(['1.1.1.1', '1.0.0.1']);
+        ->toBe(['8.8.4.4', '1.0.0.1']);
+});
+
+it('gives a server nameservers its addresses can reach', function () {
+    [, $node, $server] = createServerModel();
+    $pool = AddressBlockGroup::factory()->create(['nameservers' => ['8.8.8.8']]);
+    $block = AddressBlock::factory()->create(['address_block_group_id' => $pool->id]);
+    $ipv6 = Address::factory()->create(['address_block_id' => $block->id, 'ip' => '2001:db8::5', 'prefix_length' => 64]);
+    $service = app(CloudinitService::class);
+
+    // The pool's are IPv4, which a server with only IPv6 can't reach.
+    expect($service->defaultNameservers($server, new PrimaryAddressesData(ipv4: null, ipv6: $ipv6)))
+        ->toBe(['2606:4700:4700::1111', '2620:fe::fe']);
+
+    $node->update(['nameservers' => ['8.8.8.8', '2001:4860:4860::8888']]);
+    expect($service->defaultNameservers($server->refresh(), new PrimaryAddressesData(ipv4: null, ipv6: $ipv6->fresh())))
+        ->toBe(['2001:4860:4860::8888']);
+});
+
+it('gives a server with IPv4 and IPv6 no more nameservers than its resolver reads', function () {
+    [, , $server] = createServerModel();
+    $block = AddressBlock::factory()->create();
+    $ipv4 = Address::factory()->create(['address_block_id' => $block->id]);
+    $ipv6 = Address::factory()->create(['address_block_id' => $block->id, 'ip' => '2001:db8::5', 'prefix_length' => 64]);
+
+    expect(app(CloudinitService::class)->defaultNameservers($server, new PrimaryAddressesData(ipv4: $ipv4, ipv6: $ipv6)))
+        ->toBe(['1.1.1.1', '9.9.9.9', '2606:4700:4700::1111']);
 });

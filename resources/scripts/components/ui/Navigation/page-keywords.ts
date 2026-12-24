@@ -52,6 +52,7 @@ const keywords: [pattern: string, words: MessageDescriptor][] = [
     ['/admin/audit-log', msg`activity, history, event`],
     ['/admin/settings', msg`configuration, options`],
     ['/admin/settings/bandwidth', msg`traffic, overage, limit, speed`],
+    ['/admin/settings/nameservers', msg`dns, resolver, name server`],
     ['/admin/settings/anchor', msg`relay, console, version`],
     ['/admin/settings/account', msg`password, email, two-factor, 2fa`],
     ['/admin/settings/permissions', msg`subuser, access, invite, permission`],
