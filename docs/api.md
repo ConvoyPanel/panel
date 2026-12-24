@@ -154,8 +154,12 @@ server's addresses, comes whole. What isn't part of the list itself is under `me
 backups take.
 
 - **Filters** are `filter[<name>]=<value>`. The reference lists each endpoint's. `filter[name]` and other text filters
-  find entries that contain the value, while `filter[external_id]` and IDs have to match exactly. `filter[*]` searches
-  several fields at once: for servers, the name, hostname, IP addresses, UUID, VMID and the owner's name and email.
+  find entries that contain the value, while `filter[external_id]`, `filter[email]` and IDs have to match exactly.
+  `filter[*]` searches several fields at once: for servers, the name, hostname, IP addresses, UUID, VMID and the owner's
+  name and email.
+- **Several values** are separated by commas, as in `filter[id]=4,7`, for the panel's IDs, tags and states. In a name, an
+  email address or an external ID, a comma is part of the value. To look up several external IDs at once, repeat
+  `filter[external_id][]=<value>`.
 - **Sorting** is `sort=name`, or `sort=-name` for the reverse. The reference lists each endpoint's.
 
 A filter without a value, a filter or sort the list doesn't have and any other unknown parameter are refused, so a

@@ -17,8 +17,10 @@ use App\Http\Requests\Admin\Servers\Settings\UpdateGeneralInfoRequest;
 use App\Http\Requests\Admin\Servers\StoreServerRequest;
 use App\Http\Requests\Admin\Servers\SuspendServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
+use App\Models\Filters\FiltersExactText;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersServerWildcard;
+use App\Models\Filters\SearchTerm;
 use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
@@ -81,13 +83,13 @@ class ServerController
                     AllowedFilter::custom('*', $search),
                     AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
                     AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
-                    AllowedFilter::exact('external_id'),
+                    AllowedFilter::custom('external_id', new FiltersExactText),
                     'name',
                     'hostname',
                     // Servers carrying every tag given: `filter[tags]=nomail,managed`.
                     AllowedFilter::callback('tags', function (Builder $query, $value): void {
                         foreach ((array) $value as $tag) {
-                            $query->whereJsonContains('tags', Str::lower((string) $tag));
+                            $query->whereJsonContains('tags', Str::lower(SearchTerm::from($tag)));
                         }
                     }),
                     /*

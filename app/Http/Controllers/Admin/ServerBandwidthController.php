@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Data\PaginationMeta;
 use App\Data\Server\Bandwidth\ServerBandwidthData;
 use App\Data\Server\Bandwidth\ServerBandwidthSummaryData;
+use App\Models\Filters\FiltersExactText;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
@@ -31,7 +32,7 @@ class ServerBandwidthController
             ->allowedFilters([
                 AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
                 AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
-                AllowedFilter::exact('external_id'),
+                AllowedFilter::custom('external_id', new FiltersExactText),
             ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());

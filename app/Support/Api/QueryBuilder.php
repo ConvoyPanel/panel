@@ -3,6 +3,8 @@
 namespace App\Support\Api;
 
 use App\Exceptions\Http\Api\UnknownParameterException;
+use App\Http\QueryBuilderRequest;
+use App\Models\Filters\FiltersExactText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -10,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\Filters\FiltersPartial;
 use Spatie\QueryBuilder\QueryBuilder as SpatieQueryBuilder;
 
 /**
@@ -50,6 +53,15 @@ class QueryBuilder extends SpatieQueryBuilder
             throw ValidationException::withMessages([
                 'filter' => __('Name the field to filter by, as in filter[name]=web.'),
             ]);
+        }
+
+        // Before anything reads their values.
+        if ($this->request instanceof QueryBuilderRequest) {
+            $this->request->setTextFilters($this->allowedFilters
+                ->filter(fn (AllowedFilter $filter) => $this->takesText($filter))
+                ->map(fn (AllowedFilter $filter) => $filter->getName())
+                ->values()
+                ->all());
         }
 
         parent::ensureAllFiltersExist();
@@ -95,6 +107,12 @@ class QueryBuilder extends SpatieQueryBuilder
     private function isEmpty(mixed $value): bool
     {
         return array_filter(Arr::flatten([$value]), fn (mixed $item) => $item !== null && $item !== '') === [];
+    }
+
+    /** Whether a value is one text, commas included, and not a list: a part of a name, or a whole external ID. */
+    private function takesText(AllowedFilter $filter): bool
+    {
+        return $filter->getFilterClass() instanceof FiltersPartial || $filter->getFilterClass() instanceof FiltersExactText;
     }
 
     private function isNullable(AllowedFilter $filter): bool

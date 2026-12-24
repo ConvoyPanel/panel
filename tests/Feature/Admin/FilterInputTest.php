@@ -257,6 +257,53 @@ it('finds a user whose name has a comma in it', function () {
         ->assertJsonPath('data.0.id', $user->id);
 });
 
+it('finds what someone chose by all of it, with a comma in it or not', function () {
+    $user = User::factory()->create(['name' => 'Lovelace, Ada', 'email' => '"a,b"@example.com', 'external_id' => 'a,b']);
+    User::factory()->create(['name' => 'Ada Byron', 'email' => 'b@example.com', 'external_id' => 'b']);
+    [, , $server] = createServerModel();
+    $server->update(['external_id' => 'a,b']);
+    [, , $other] = createServerModel();
+    $other->update(['external_id' => 'b']);
+    [, , $first] = createServerModel();
+    $first->update(['external_id' => '1']);
+
+    $found = fn (string $url, string $filter, string $value, string $key = 'id') => $this->actingAs(admin())
+        ->getJson("/api/admin/{$url}?filter[{$filter}]=".urlencode($value))
+        ->assertOk()
+        ->json("data.*.{$key}");
+
+    foreach (['external_id' => 'a,b', 'email' => '"A,B"@example.com', 'name' => 'lovelace, a'] as $filter => $value) {
+        expect($found('users', $filter, $value))->toBe([$user->id], $filter);
+    }
+
+    foreach (['servers' => 'uuid', 'servers/bandwidth' => 'uuid'] as $url => $key) {
+        expect($found($url, 'external_id', 'a,b', $key))->toBe([$server->uuid], $url)
+            ->and($found($url, 'external_id', 'b,c'))->toBe([], $url)
+            // `true` used to be read as a boolean, and found the server with the ID 1.
+            ->and($found($url, 'external_id', 'true'))->toBe([], $url);
+    }
+});
+
+it('takes several external IDs one by one', function () {
+    foreach (['a', 'b', 'a,b'] as $id) {
+        User::factory()->create(['external_id' => $id]);
+    }
+
+    $this->actingAs(admin())
+        ->getJson('/api/admin/users?sort=id&filter[external_id][]=a&filter[external_id][]='.urlencode('a,b'))
+        ->assertOk()
+        ->assertJsonPath('data.*.external_id', ['a', 'a,b']);
+});
+
+it('finds a tag that looks like a boolean', function () {
+    $node = Node::factory()->create(['tags' => ['true']]);
+    Node::factory()->create(['tags' => ['1']]);
+
+    $this->actingAs(admin())->getJson('/api/admin/nodes?filter[tags]=true')
+        ->assertOk()
+        ->assertJsonPath('data.*.id', [$node->id]);
+});
+
 it('searches a pool\'s attached nodes with a comma in the search', function () {
     $group = AddressBlockGroup::factory()->create();
 

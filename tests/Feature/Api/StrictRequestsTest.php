@@ -23,7 +23,7 @@ describe('filters', function () {
     })->with([
         ['users?filter[external_id]=', 'filter.external_id'],
         ['users?filter[external_id]=%20', 'filter.external_id'],
-        ['users?filter[email]=,', 'filter.email'],
+        ['servers?filter[tags]=,', 'filter.tags'],
         ['users?filter[id][]=', 'filter.id'],
         ['servers?filter[external_id]=', 'filter.external_id'],
         ['servers?filter[*]=', 'filter.*'],

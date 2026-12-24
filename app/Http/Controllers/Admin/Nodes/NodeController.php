@@ -15,6 +15,7 @@ use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersNodeUpdates;
 use App\Models\Filters\FiltersNodeWildcard;
+use App\Models\Filters\SearchTerm;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
 use App\Models\Sorts\SortsByExpression;
@@ -44,7 +45,7 @@ class NodeController
                 // Nodes carrying every tag given: `filter[tags]=fra,nvme`.
                 AllowedFilter::callback('tags', function ($query, $value) {
                     foreach ((array) $value as $tag) {
-                        $query->whereJsonContains('tags', Str::lower((string) $tag));
+                        $query->whereJsonContains('tags', Str::lower(SearchTerm::from($tag)));
                     }
                 }),
                 // Nodes with an update for Anchor or Proxmox VE: `filter[updates]=anchor`.

@@ -13,6 +13,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Users\CreateSignInLinkRequest;
 use App\Http\Requests\Admin\Users\StoreUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserRequest;
+use App\Models\Filters\FiltersExactText;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersUserWildcard;
 use App\Models\Server;
@@ -55,12 +56,8 @@ class UserController
                 [
                     AllowedFilter::custom('id', FiltersExactTyped::bigint()),
                     'name',
-                    // Stored lowercase, so matched lowercase.
-                    AllowedFilter::callback('email', fn ($query, $value) => $query->whereIn(
-                        'email',
-                        array_map(fn ($email) => mb_strtolower(trim((string) $email)), (array) $value),
-                    )),
-                    AllowedFilter::exact('external_id'),
+                    AllowedFilter::custom('email', new FiltersExactText(isLowercase: true)),
+                    AllowedFilter::custom('external_id', new FiltersExactText),
                     // Guests are provisioned by a customer sharing a server rather than by the
                     // operator, and conflating the two is exactly what this filter exists to
                     // prevent. `admin_role_id` filters staff the same way.
