@@ -5,6 +5,7 @@ namespace App\Services\Anchor;
 use App\Data\Server\ConsoleSessionData;
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Server\ConsoleType;
+use App\Exceptions\Http\RefusedException;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Models\Server;
@@ -16,7 +17,6 @@ use App\Support\Anchor\AnchorConsoleProtocol;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class AnchorSessionService
 {
@@ -41,7 +41,7 @@ class AnchorSessionService
         $agent = $server->node;
 
         if (! $agent->hasAnchor()) {
-            throw new ConflictHttpException(__("This server's node does not have an Anchor agent installed."));
+            throw RefusedException::conflict('anchor_not_installed', __("This server's node does not have an Anchor agent installed."));
         }
 
         $agent->loadMissing('relay');
@@ -73,7 +73,8 @@ class AnchorSessionService
             // a console that opens and closes without a word.
             if ($ca !== null && $agent->anchorCan(AnchorProtocol::TLS_CAPABILITY)
                 && ! $relay->anchorCan(AnchorProtocol::RELAY_CA_CAPABILITY)) {
-                throw new ConflictHttpException(
+                throw RefusedException::conflict(
+                    'relay_outdated',
                     __("Relay :anchor_name is too old to reach this node's agent. Update Anchor on the relay.", ['anchor_name' => $relay->anchorName()]),
                 );
             }
@@ -152,7 +153,8 @@ class AnchorSessionService
      */
     private function websocketUrl(Node|Relay $anchor): string
     {
-        return $anchor->anchorWebsocketUrl() ?? throw new ConflictHttpException(
+        return $anchor->anchorWebsocketUrl() ?? throw RefusedException::conflict(
+            'anchor_address_missing',
             __('Anchor :anchor_name has no address for the panel to reach it on.', ['anchor_name' => $anchor->anchorName()]),
         );
     }
@@ -172,7 +174,8 @@ class AnchorSessionService
         }
 
         if ($compatibility !== AnchorCompatibility::COMPATIBLE) {
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'anchor_unavailable',
                 __('Anchor :anchor_name is not online with a compatible protocol version.', ['anchor_name' => $anchor->anchorName()]),
             );
         }

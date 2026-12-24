@@ -3,13 +3,13 @@
 namespace App\Http\Middleware\Client\Server;
 
 use App\Enums\Admin\AdminPermission;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Models\Server;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class AuthenticateServerAccess
 {
@@ -38,7 +38,7 @@ class AuthenticateServerAccess
         $server = $request->route()->parameter('server');
 
         if (! $server instanceof Server) {
-            throw new NotFoundHttpException(__('Server not found'));
+            throw RefusedException::notFound('server_not_found', __('Server not found'));
         }
 
         // 404 rather than 403 for all three misses: whether a server exists is itself something
@@ -51,7 +51,7 @@ class AuthenticateServerAccess
         );
 
         if (! $reachable) {
-            throw new NotFoundHttpException(__('Server not found'));
+            throw RefusedException::notFound('server_not_found', __('Server not found'));
         }
 
         // Both axes, spelled out. Suspension used to be a lifecycle value, so `isReady()`

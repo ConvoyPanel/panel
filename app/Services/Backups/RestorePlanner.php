@@ -3,6 +3,7 @@
 namespace App\Services\Backups;
 
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Models\Backup;
 use App\Models\Server;
 use App\Models\ServerDisk;
@@ -12,7 +13,6 @@ use App\Support\Backups\BackupContents;
 use App\Support\Backups\RestorePlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Compares a server's disks with a backup's: which are replaced, which were added since and
@@ -112,7 +112,7 @@ class RestorePlanner
      * Refuses a restore whose disks wouldn't fit, or would land on a storage the panel doesn't
      * have for the node.
      *
-     * @throws ConflictHttpException
+     * @throws RefusedException
      */
     public function assertFits(Server $server, RestorePlan $plan): void
     {
@@ -136,13 +136,15 @@ class RestorePlanner
             $storage = $storages->get($name);
 
             if ($storage === null) {
-                throw new ConflictHttpException(
+                throw RefusedException::conflict(
+                    'backup_storage_missing',
                     __("This backup has a disk on a storage that isn't available on the server's node any more, so it can't be restored. The server wasn't changed."),
                 );
             }
 
             if ($this->capacity->rejects($node, $storage, $needed[$name] - ($held[$storage->id] ?? 0)) !== null) {
-                throw new ConflictHttpException(
+                throw RefusedException::conflict(
+                    'insufficient_storage',
                     __("The server's disks wouldn't fit on its node's storage after this restore, so it wasn't started. The server wasn't changed."),
                 );
             }

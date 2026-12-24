@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Images;
 
 use App\Data\Image\ImageVersionData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Images\ImageVersionRequest;
 use App\Http\Requests\Admin\Images\UpdateImageVersionRequest;
@@ -12,7 +13,6 @@ use App\Models\ImageGroup;
 use App\Models\ImageVersion;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\DataCollection;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ImageVersionController
 {
@@ -81,7 +81,8 @@ class ImageVersionController
         // the only place a server's provenance lives. Retiring hides it from
         // the picker without destroying the history.
         if ($imageVersion->deployments()->exists()) {
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'image_version_in_use',
                 __('Servers were built from this version. Retire it instead of deleting it.'),
             );
         }

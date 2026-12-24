@@ -2,13 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\PersonalAccessToken;
 use App\Support\Api\ScopedTokenAbilities;
 use App\Support\Api\TokenAbilities;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Enforces an API token's scoped abilities against a resource vocabulary. A request needs the
@@ -34,7 +34,7 @@ class EnforceTokenAbilities
             $required = $vocabulary::requiredFor($request);
 
             if ($required !== null && ! $vocabulary::grants($token->abilities ?? [], $required)) {
-                throw new AccessDeniedHttpException(__('This token is missing the required ability: :required.', ['required' => $required]));
+                throw RefusedException::forbidden('token_ability_missing', __('This token is missing the required ability: :required.', ['required' => $required]));
             }
         }
 

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Client\Servers\Settings;
 
 use App\Auth\IdentityConfirmation;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ImageDefinition;
 use App\Models\Server;
@@ -15,7 +16,6 @@ use App\Rules\WindowsPassword;
 use App\Services\Images\OsProfiles;
 use App\Support\Provisioners\ProvisionerFieldRules;
 use Illuminate\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class ReinstallServerRequest extends BaseApiRequest
 {
@@ -42,7 +42,7 @@ class ReinstallServerRequest extends BaseApiRequest
         // DEFERRED_OS_SELECTION has nothing to erase, and gating its first install would
         // stop a brand-new account from reaching a usable server at all.
         if ($server->isReady() && ! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException(__('Your identity must be confirmed to rebuild a server.'));
+            throw RefusedException::forbidden('identity_confirmation_required', __('Your identity must be confirmed to rebuild a server.'));
         }
 
         return $server->isReady() || $server->lifecycle === ServerLifecycle::DEFERRED_OS_SELECTION;

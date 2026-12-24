@@ -6,13 +6,13 @@ use App\Data\Helpers\ChecksumData;
 use App\Data\Image\ImageDiskData;
 use App\Enums\Helpers\ChecksumAlgorithm;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ImageVersion;
 use App\Models\Node;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Gets an image version's disks onto a node, once.
@@ -127,6 +127,6 @@ class ImageResidencyService
      */
     private function storageFor(Node $node)
     {
-        return $node->importStorage() ?? throw new ConflictHttpException($node->importStorageProblem());
+        return $node->importStorage() ?? throw RefusedException::conflict('no_import_storage', $node->importStorageProblem());
     }
 }

@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\Http\RefusedException;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Blocks routes that must never be driven by an Application API token, even
@@ -27,7 +27,7 @@ class DenyApiTokenAccess
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user()?->currentAccessToken() !== null) {
-            throw new AccessDeniedHttpException(__('This endpoint cannot be accessed with an API token.'));
+            throw RefusedException::forbidden('token_not_accepted', __('This endpoint cannot be accessed with an API token.'));
         }
 
         return $next($request);

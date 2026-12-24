@@ -6,6 +6,7 @@ use App\Data\Node\Storage\ISOEloquentData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\ISOs\QueryRemoteFileRequest;
 use App\Http\Requests\Admin\ISOs\StoreISORequest;
@@ -21,7 +22,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The ISO library, which belongs to the panel rather than to a node.
@@ -110,7 +110,8 @@ class ISOController
                 /** @var Builder<Storage> $storages */
                 $storages->stores(StorageContentType::ISO);
             })
-            ->first() ?? throw new ConflictHttpException(
+            ->first() ?? throw RefusedException::conflict(
+                'no_iso_storage',
                 __('No node has ISO storage, so Convoy cannot inspect that link.'),
             );
 

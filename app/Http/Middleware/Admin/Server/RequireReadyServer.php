@@ -2,12 +2,12 @@
 
 namespace App\Http\Middleware\Admin\Server;
 
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Models\Server;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The admin side of the client area's readiness check, for the endpoints that act on a built
@@ -24,7 +24,7 @@ class RequireReadyServer
         $server = $request->route()->parameter('server');
 
         if (! $server instanceof Server) {
-            throw new NotFoundHttpException(__('Server not found'));
+            throw RefusedException::notFound('server_not_found', __('Server not found'));
         }
 
         if (! $server->isReady()) {

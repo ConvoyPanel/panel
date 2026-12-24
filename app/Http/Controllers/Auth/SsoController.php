@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Auth\AccountSuspension;
+use App\Exceptions\Http\RefusedException;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
 class SsoController
 {
@@ -28,17 +28,17 @@ class SsoController
         $nonce = (string) $request->query('nonce');
 
         if ($nonce === '' || ! Cache::add("sso-nonce:{$nonce}", true, now()->addSeconds(config('sso.link_ttl') + 60))) {
-            throw new UnauthorizedHttpException('', __('This single sign-on link has already been used or is invalid.'));
+            throw RefusedException::unauthorized('sso_link_invalid', __('This single sign-on link has already been used or is invalid.'));
         }
 
         $user = Str::isUuid($uuid) ? User::where('uuid', '=', $uuid)->first() : null;
 
         if (! $user instanceof User) {
-            throw new UnauthorizedHttpException('', __('The single sign-on link references an unknown user.'));
+            throw RefusedException::unauthorized('user_not_found', __('The single sign-on link references an unknown user.'));
         }
 
         if ($user->isSuspended()) {
-            throw new UnauthorizedHttpException('', AccountSuspension::message());
+            throw RefusedException::unauthorized('account_suspended', AccountSuspension::message());
         }
 
         // Whoever is signed in on this browser (usually the admin who minted the link) is signed

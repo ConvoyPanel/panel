@@ -6,6 +6,7 @@ use App\Data\Server\ServerAddressData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressVersion;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\Addresses\AddServerAddressesRequest;
 use App\Jobs\Server\SyncNetworkSettingsJob;
@@ -14,7 +15,6 @@ use App\Models\Server;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Collection;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The addresses a server holds, changed after it was created.
@@ -49,7 +49,7 @@ class ServerAddressController
             // another server took since the request was checked is skipped.
             $taken = $server->addresses()->whereIn('id', $ids)->count();
             if ($taken !== count($ids)) {
-                throw new ConflictHttpException(__('Another server took one of those addresses. Choose again.'));
+                throw RefusedException::conflict('address_taken', __('Another server took one of those addresses. Choose again.'));
             }
 
             return Address::query()->whereIn('id', $ids)->pluck('ip')->all();
@@ -111,7 +111,7 @@ class ServerAddressController
         };
 
         if ($refusal !== null) {
-            throw new ConflictHttpException($refusal);
+            throw RefusedException::conflict('server_busy', $refusal);
         }
     }
 

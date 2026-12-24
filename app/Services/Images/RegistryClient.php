@@ -5,12 +5,11 @@ namespace App\Services\Images;
 use App\Data\Image\Registry\RegistryCatalogData;
 use App\Data\Image\Registry\RegistryGroupData;
 use App\Data\Image\Registry\RegistryTemplateData;
+use App\Exceptions\Http\RefusedException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Spatie\LaravelData\DataCollection;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Reads a published image catalog.
@@ -35,8 +34,7 @@ class RegistryClient
     }
 
     /**
-     * @throws ServiceUnavailableHttpException when the catalog cannot be read
-     * @throws UnprocessableEntityHttpException when it is not a catalog this panel understands
+     * @throws RefusedException when the catalog cannot be read, or is not one this panel understands
      */
     public function catalog(bool $refresh = false): RegistryCatalogData
     {
@@ -61,22 +59,25 @@ class RegistryClient
         try {
             $response = Http::timeout(self::TIMEOUT_SECONDS)->get($this->url());
         } catch (ConnectionException $exception) {
-            throw new ServiceUnavailableHttpException(
-                message: __('Could not reach the image catalog at :url.', ['url' => $this->url()]),
-                previous: $exception,
+            throw RefusedException::unavailable(
+                'catalog_unreachable',
+                __('Could not reach the image catalog at :url.', ['url' => $this->url()]),
+                $exception,
             );
         }
 
         if (! $response->successful()) {
-            throw new ServiceUnavailableHttpException(
-                message: __('The image catalog at :url answered :status.', ['url' => $this->url(), 'status' => $response->status()]),
+            throw RefusedException::unavailable(
+                'catalog_unreachable',
+                __('The image catalog at :url answered :status.', ['url' => $this->url(), 'status' => $response->status()]),
             );
         }
 
         $decoded = $response->json();
 
         if (! is_array($decoded)) {
-            throw new UnprocessableEntityHttpException(
+            throw RefusedException::unprocessable(
+                'catalog_invalid',
                 __('The image catalog at :url is not JSON.', ['url' => $this->url()]),
             );
         }
@@ -93,7 +94,7 @@ class RegistryClient
         // vzdump archives, which have no disks to import and would decode into
         // a catalog of empty entries instead of an error anyone can act on.
         if ((string) ($raw['schema_version'] ?? '') !== self::SCHEMA_VERSION) {
-            throw new UnprocessableEntityHttpException(__('The catalog at :url is schema :found. This panel reads schema :supported.', ['url' => $this->url(), 'found' => $raw['schema_version'] ?? __('unknown'), 'supported' => self::SCHEMA_VERSION]));
+            throw RefusedException::unprocessable('catalog_schema_unsupported', __('The catalog at :url is schema :found. This panel reads schema :supported.', ['url' => $this->url(), 'found' => $raw['schema_version'] ?? __('unknown'), 'supported' => self::SCHEMA_VERSION]));
         }
 
         $groups = collect($raw['groups'] ?? [])
