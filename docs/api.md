@@ -636,6 +636,7 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | 429 | `backup_rate_limited` | The server had two backups in the last 10 minutes. See [Rate limits](#rate-limits). |
 | 502 | `node_error` | Proxmox refused what the panel asked for. |
 | 503 | `node_unreachable` | The node didn't answer. Try again later. |
+| 503 | `server_build_not_saved` | The node didn't take the server's new limits, such as a larger disk during a backup. Nothing changed. Try again later. |
 
 Unknown fields and parameters are only refused for requests with a token.
 
