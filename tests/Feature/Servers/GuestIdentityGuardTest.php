@@ -354,7 +354,7 @@ it('fails the way the request itself would when the node doesn\'t answer', funct
     expect(fn () => app(ProxmoxFirewallClient::class)->setServer($this->server)->deleteRule(0))->toThrow(RequestException::class);
 
     $this->actingAs($this->user)
-        ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/hardware/boot-order", ['order' => ['scsi0']])
+        ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/hardware/boot-order", ['boot_order' => ['scsi0']])
         ->assertJsonPath('code', 'node_unreachable');
 
     expect($this->server->fresh()->flagged_at)->toBeNull();
@@ -377,7 +377,7 @@ it('refuses a customer\'s and an administrator\'s change to another VM', functio
         ->and($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::IDENTITY_MISMATCH)
         ->and(Backup::query()->count())->toBe(0);
 })->with(function () {
-    $rule = ['direction' => 'in', 'action' => 'ACCEPT', 'protocol' => 'tcp', 'destination_port' => '22', 'enabled' => true];
+    $rule = ['direction' => 'in', 'action' => 'ACCEPT', 'protocol' => 'tcp', 'destination_port' => '22', 'is_enabled' => true];
     $options = ['inbound_policy' => 'DROP', 'outbound_policy' => 'ACCEPT', 'inbound_log_level' => 'nolog', 'outbound_log_level' => 'nolog'];
 
     foreach (['client/v1' => 'user', 'admin' => 'admin'] as $area => $who) {

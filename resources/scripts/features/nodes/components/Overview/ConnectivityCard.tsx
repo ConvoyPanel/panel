@@ -622,8 +622,8 @@ const AddressDialog = ({
     const name = isAgent ? 'agentPublicUrl' : 'agentPanelUrlOverride'
     const current =
         (isAgent
-            ? connectivity.agentUrlOverride
-            : connectivity.panelUrlOverride) ?? ''
+            ? connectivity.agentPublicUrl
+            : connectivity.agentPanelUrlOverride) ?? ''
 
     const form = useForm<Record<typeof name, string>>({
         resolver: zodResolver(

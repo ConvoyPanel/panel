@@ -69,15 +69,15 @@ describe('policies', function () {
         $everywhere = $class::factory()->create(['applies_to_all_nodes' => true]);
         $class::factory()->create(['applies_to_all_nodes' => false, 'node_tags' => ['ams']]);
 
-        $this->getJson("/api/application/v1/{$list}?filter[node]={$node->id}")
+        $this->getJson("/api/application/v1/{$list}?filter[node_id]={$node->id}")
             ->assertOk()
             ->assertJsonPath('data.*.uuid', [$everywhere->uuid]);
 
         foreach (['abc', 'true', '', "{$node->id},{$node->id}", $node->id + 1, '99999999999999999999'] as $wrong) {
-            $this->getJson("/api/application/v1/{$list}?filter[node]={$wrong}")
+            $this->getJson("/api/application/v1/{$list}?filter[node_id]={$wrong}")
                 ->assertUnprocessable()
                 ->assertJsonPath('code', 'validation_failed')
-                ->assertJsonValidationErrors('filter.node');
+                ->assertJsonValidationErrors('filter.node_id');
         }
 
         foreach (['filter[nod]=1' => 'filter.nod', 'sort=name' => 'sort', 'node=1' => 'node'] as $unknown => $name) {

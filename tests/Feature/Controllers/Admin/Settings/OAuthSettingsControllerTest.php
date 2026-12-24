@@ -34,9 +34,9 @@ it('turns a provider on for sign-in, and never sends its secret back', function 
             'github' => ['enabled' => true, 'client_id' => 'gh-id', 'client_secret' => 'gh-secret'],
         ]))
         ->assertOk()
-        ->assertJsonPath('data.github.enabled', true)
-        ->assertJsonPath('data.github.client_id', 'gh-id')
-        ->assertJsonPath('data.github.client_secret_set', true)
+        ->assertJsonPath('data.providers.github.enabled', true)
+        ->assertJsonPath('data.providers.github.client_id', 'gh-id')
+        ->assertJsonPath('data.providers.github.client_secret_set', true)
         ->assertJsonMissing(['gh-secret']);
 
     expect(app(OAuthSettings::class)->github_client_secret)->toBe('gh-secret')
@@ -65,7 +65,7 @@ it('keeps the stored secret when the form leaves it out', function () {
     $this->actingAs($this->admin)
         ->putJson('/api/admin/settings/oauth', oauthPayload(['google' => ['enabled' => false, 'client_id' => '']]))
         ->assertOk()
-        ->assertJsonPath('data.google.client_secret_set', false);
+        ->assertJsonPath('data.providers.google.client_secret_set', false);
 });
 
 it('needs an issuer or all three endpoints for OpenID Connect', function () {
@@ -76,12 +76,11 @@ it('needs an issuer or all three endpoints for OpenID Connect', function () {
         ->assertJsonValidationErrors(['oidc_base_url' => 'Enter the issuer URL, or all three endpoints.']);
 
     $this->actingAs($this->admin)
-        ->putJson('/api/admin/settings/oauth', oauthPayload($oidc, [
-            'oidc_label' => 'Company SSO',
+        ->putJson('/api/admin/settings/oauth', oauthPayload(['oidc' => [...$oidc['oidc'], 'label' => 'Company SSO']], [
             'oidc_base_url' => 'https://sso.example.com/realms/main',
         ]))
         ->assertOk()
-        ->assertJsonPath('data.oidc.label', 'Company SSO');
+        ->assertJsonPath('data.providers.oidc.label', 'Company SSO');
 
     expect(app(OAuthAuthenticationService::class)->enabledProviders())->toBe(['oidc' => 'Company SSO'])
         ->and(config('services.oidc.base_url'))->toBe('https://sso.example.com/realms/main');
@@ -93,8 +92,8 @@ it('trusts email addresses per provider', function () {
             'gitlab' => ['enabled' => true, 'client_id' => 'gl-id', 'client_secret' => 'gl-secret', 'trust_email' => true],
         ]))
         ->assertOk()
-        ->assertJsonPath('data.gitlab.trust_email', true)
-        ->assertJsonPath('data.google.trust_email', false);
+        ->assertJsonPath('data.providers.gitlab.trust_email', true)
+        ->assertJsonPath('data.providers.google.trust_email', false);
 
     expect(app(OAuthSettings::class)->gitlab_trust_email)->toBeTrue()
         ->and(app(OAuthSettings::class)->google_trust_email)->toBeFalse()

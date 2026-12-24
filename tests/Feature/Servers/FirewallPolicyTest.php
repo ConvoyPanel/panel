@@ -188,7 +188,7 @@ describe('the client ruleset', function () {
 
         $this->actingAs($user)
             ->postJson("/api/client/v1/servers/{$server->uuid}/firewall/rules", [
-                'direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp', 'destination_port' => '443', 'position' => 0,
+                'direction' => 'in', 'action' => 'ACCEPT', 'is_enabled' => true, 'protocol' => 'tcp', 'destination_port' => '443', 'position' => 0,
             ])
             ->assertNoContent();
 
@@ -219,7 +219,7 @@ describe('a rule above a policy', function () {
         [$this->user, , $this->server] = createServerModel();
         $this->policy = FirewallPolicy::factory()->create();
         $this->group = $this->policy->groupName();
-        $this->allow = ['direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp', 'destination_port' => '9999', 'position' => 0];
+        $this->allow = ['direction' => 'in', 'action' => 'ACCEPT', 'is_enabled' => true, 'protocol' => 'tcp', 'destination_port' => '9999', 'position' => 0];
     });
 
     it('goes back under it when another is added', function () {
@@ -442,8 +442,8 @@ describe('the admin API', function () {
 
         // The node's list has it only where one of the node's servers is tagged.
         $empty = Node::factory()->create();
-        $this->getJson("/api/admin/firewall-policies?filter[node]={$server->node_id}")->assertJsonCount(1, 'data');
-        $this->getJson("/api/admin/firewall-policies?filter[node]={$empty->id}")->assertJsonCount(0, 'data');
+        $this->getJson("/api/admin/firewall-policies?filter[node_id]={$server->node_id}")->assertJsonCount(1, 'data');
+        $this->getJson("/api/admin/firewall-policies?filter[node_id]={$empty->id}")->assertJsonCount(0, 'data');
     });
 
     it('takes node tags or server tags, not both or neither', function () {

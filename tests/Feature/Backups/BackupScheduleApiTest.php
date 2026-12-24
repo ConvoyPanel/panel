@@ -305,9 +305,9 @@ describe('admin policies', function () {
             ->assertJsonPath('data.server_count', 1);
         BackupPolicy::factory()->create(['name' => 'Everywhere']);
 
-        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$this->node->id}")
+        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node_id]={$this->node->id}")
             ->assertJsonCount(2, 'data');
-        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$fraOnly->id}")
+        $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node_id]={$fraOnly->id}")
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Everywhere');
     });

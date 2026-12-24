@@ -11,10 +11,7 @@ class OAuthSettingsData extends Data
 {
     public function __construct(
         public bool $registration,
-        public OAuthProviderSettingsData $google,
-        public OAuthProviderSettingsData $github,
-        public OAuthProviderSettingsData $gitlab,
-        public OAuthProviderSettingsData $oidc,
+        public OAuthProvidersSettingsData $providers,
         public string $oidcBaseUrl,
         public string $oidcScopes,
         public string $oidcAuthUrl,
@@ -38,10 +35,12 @@ class OAuthSettingsData extends Data
 
         return new self(
             registration: $settings->registration,
-            google: $provider('google'),
-            github: $provider('github'),
-            gitlab: $provider('gitlab'),
-            oidc: $provider('oidc'),
+            providers: new OAuthProvidersSettingsData(
+                google: $provider('google'),
+                github: $provider('github'),
+                gitlab: $provider('gitlab'),
+                oidc: $provider('oidc'),
+            ),
             oidcBaseUrl: $settings->oidc_base_url,
             oidcScopes: $settings->oidc_scopes,
             oidcAuthUrl: $settings->oidc_auth_url,

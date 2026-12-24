@@ -14,7 +14,6 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
         $rules = [
             'registration' => 'required|boolean',
             'providers' => 'required|array',
-            'oidc_label' => ['nullable', 'string', 'max:40', new NoBidiControls],
             'oidc_base_url' => 'nullable|url|max:255',
             'oidc_scopes' => 'nullable|string|max:255',
             'oidc_auth_url' => 'nullable|url|max:255',
@@ -30,6 +29,8 @@ class UpdateOAuthSettingsRequest extends BaseApiRequest
             // Left out keeps the stored secret; an empty string clears it.
             $rules["providers.{$provider}.client_secret"] = 'sometimes|nullable|string|max:1024';
         }
+
+        $rules['providers.oidc.label'] = ['nullable', 'string', 'max:40', new NoBidiControls];
 
         return $rules;
     }

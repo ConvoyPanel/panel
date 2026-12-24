@@ -41,7 +41,7 @@ class OAuthSettingsController
             }
         }
 
-        $settings->oidc_label = trim((string) $request->input('oidc_label')) ?: 'OpenID Connect';
+        $settings->oidc_label = trim((string) $request->input('providers.oidc.label')) ?: 'OpenID Connect';
 
         foreach (['base_url', 'scopes', 'auth_url', 'token_url', 'userinfo_url'] as $field) {
             $settings->{"oidc_{$field}"} = trim((string) $request->input("oidc_{$field}"));

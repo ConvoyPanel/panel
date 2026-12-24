@@ -10,7 +10,7 @@ class QueryRemoteFileRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'link' => ['bail', 'required', 'string', 'max:2048', 'url:http,https', new PublicUrl],
+            'url' => ['bail', 'required', 'string', 'max:2048', 'url:http,https', new PublicUrl],
         ];
     }
 }

@@ -10,6 +10,7 @@ use App\Http\Requests\Concerns\ValidatesPolicyTarget;
 use App\Models\FirewallPolicy;
 use App\Rules\NoBidiControls;
 use App\Support\FirewallRuleSyntax;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
@@ -32,9 +33,9 @@ class FirewallPolicyRequest extends BaseApiRequest
     /** Protocols an `icmp-type` may accompany, per Proxmox. */
     private const ICMP_PROTOCOLS = ['icmp', 'icmpv6', 'ipv6-icmp'];
 
-    /** The rule fields, as the API and the `rules` column name them. */
+    /** The rule fields, as the API names them. In the `rules` column, `is_enabled` is `enabled`. */
     private const RULE_FIELDS = [
-        'direction', 'action', 'enabled', 'macro', 'protocol', 'source_address', 'destination_address',
+        'direction', 'action', 'is_enabled', 'macro', 'protocol', 'source_address', 'destination_address',
         'source_port', 'destination_port', 'icmp_type', 'log_level', 'comment',
     ];
 
@@ -50,7 +51,7 @@ class FirewallPolicyRequest extends BaseApiRequest
             'rules.*' => ['array:'.implode(',', self::RULE_FIELDS)],
             'rules.*.direction' => ['required', new Enum(RuleDirection::class)],
             'rules.*.action' => ['required', new Enum(RuleAction::class)],
-            'rules.*.enabled' => ['sometimes', 'boolean'],
+            'rules.*.is_enabled' => ['sometimes', 'boolean'],
             'rules.*.macro' => ['nullable', 'string', 'max:128'],
             'rules.*.protocol' => ['nullable', 'string', 'max:32'],
             'rules.*.source_address' => ['nullable', 'string', 'max:512'],
@@ -145,7 +146,7 @@ class FirewallPolicyRequest extends BaseApiRequest
             ...$this->targetAttributes(),
             ...($this->has('rules') ? ['rules' => array_map(
                 fn (array $rule) => array_filter(
-                    ['enabled' => true, ...$rule],
+                    ['enabled' => $rule['is_enabled'] ?? true, ...Arr::except($rule, 'is_enabled')],
                     fn ($value) => $value !== null && $value !== '',
                 ),
                 $this->validated('rules'),

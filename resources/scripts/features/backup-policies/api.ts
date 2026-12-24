@@ -62,7 +62,7 @@ export const policyQueries = {
             queryFn: async (): Promise<BackupPolicy[]> => {
                 const res = await apiFetch<DataResponse<RawPolicy[]>>(
                     indexRoute(),
-                    { params: nodeId ? { 'filter[node]': nodeId } : {} }
+                    { params: nodeId ? { 'filter[node_id]': nodeId } : {} }
                 )
 
                 return res.data.map(toPolicy)

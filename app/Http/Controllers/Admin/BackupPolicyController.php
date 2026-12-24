@@ -26,7 +26,7 @@ class BackupPolicyController
     public function index()
     {
         $policies = QueryBuilder::for(BackupPolicy::query())
-            ->allowedFilters([AllowedFilter::custom('node', new FiltersCoveringNode)])
+            ->allowedFilters([AllowedFilter::custom('node_id', new FiltersCoveringNode)])
             ->orderBy('name')
             ->orderBy('id')
             ->get();

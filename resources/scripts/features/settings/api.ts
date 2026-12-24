@@ -443,6 +443,9 @@ export const updateOAuthSettings = async ({
                             enabled: payload[provider].enabled,
                             client_id: payload[provider].clientId,
                             trust_email: payload[provider].trustEmail,
+                            ...(provider === 'oidc'
+                                ? { label: payload.oidcLabel }
+                                : {}),
                             ...(secretsTouched.includes(provider)
                                 ? {
                                       client_secret:
@@ -452,7 +455,6 @@ export const updateOAuthSettings = async ({
                         },
                     ])
                 ),
-                oidc_label: payload.oidcLabel,
                 oidc_base_url: payload.oidcBaseUrl,
                 oidc_scopes: payload.oidcScopes,
                 oidc_auth_url: payload.oidcAuthUrl,

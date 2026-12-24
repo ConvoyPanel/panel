@@ -559,7 +559,7 @@ describe('connectivity card', function () {
             'agent_public_url' => 'https://agent.example.net',
             'agent_panel_url_override' => 'https://panel.internal',
             'relay_id' => $relay->id,
-        ])->assertOk()->assertJsonPath('data.agent_url_override', 'https://agent.example.net');
+        ])->assertOk()->assertJsonPath('data.agent_public_url', 'https://agent.example.net');
 
         expect($node->refresh())
             ->agent_public_url->toBe('https://agent.example.net')

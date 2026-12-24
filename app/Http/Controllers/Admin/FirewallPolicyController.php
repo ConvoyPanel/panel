@@ -33,7 +33,7 @@ class FirewallPolicyController
     {
         // In the order they are checked: the first rule that matches wins.
         $policies = QueryBuilder::for(FirewallPolicy::query()->narrowestFirst())
-            ->allowedFilters([AllowedFilter::custom('node', new FiltersCoveringNode)])
+            ->allowedFilters([AllowedFilter::custom('node_id', new FiltersCoveringNode)])
             ->get();
 
         return [

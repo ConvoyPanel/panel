@@ -381,6 +381,43 @@ it('names every endpoint, and describes none with a note about the code', functi
     expect($internal)->toBe([]);
 })->with(['default', 'client']);
 
+it('takes a field under the name it answers with', function (string $api) {
+    $document = OpenApiDocument::for($api);
+    $names = function (array $schema, array $seen = []) use (&$names, $document): array {
+        $ref = $schema['$ref'] ?? null;
+
+        if ($ref !== null && in_array($ref, $seen, true)) {
+            return [];
+        }
+
+        $schema = $document->resolve($schema);
+        $inside = [...($schema['properties'] ?? []), ...($schema['anyOf'] ?? []), ...(isset($schema['items']) ? [$schema['items']] : [])];
+
+        return array_unique(array_merge(
+            array_keys($schema['properties'] ?? []),
+            ...array_map(fn (array $part) => $names($part, array_filter([...$seen, $ref])), array_values($inside)),
+        ));
+    };
+    $sent = $answered = [];
+
+    foreach ($document->operations() as $operation) {
+        foreach ($operation['requestBody']['content'] ?? [] as $content) {
+            $sent = [...$sent, ...$names($content['schema'])];
+        }
+
+        foreach ($operation['responses'] as $status => $response) {
+            if ((int) $status < 300 && isset($response['content']['application/json']['schema'])) {
+                $answered = [...$answered, ...$names($response['content']['application/json']['schema'])];
+            }
+        }
+    }
+
+    // Sent alone is fine, such as a password. `enabled` for what is answered as `is_enabled` isn't.
+    $renamed = array_filter(array_diff($sent, $answered), fn (string $name) => array_intersect(["is_{$name}", "has_{$name}", Str::after($name, 'is_')], $answered) !== []);
+
+    expect($sent)->not->toBeEmpty()->and(array_values($renamed))->toBe([]);
+})->with(['default', 'client']);
+
 it('has no text for an endpoint or a field that is gone', function () {
     $documents = [OpenApiDocument::for(), OpenApiDocument::for('client')];
     $endpoints = array_merge(...array_map(fn (OpenApiDocument $document) => array_keys($document->operations()), $documents));

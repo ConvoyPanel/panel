@@ -31,7 +31,7 @@ export const updateBootOrder = async (
     order: string[]
 ): Promise<void> => {
     await apiFetch(SettingsController.updateBootOrder(uuid), {
-        body: { order },
+        body: { boot_order: order },
     })
 }
 

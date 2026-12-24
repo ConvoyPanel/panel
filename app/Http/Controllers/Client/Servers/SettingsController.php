@@ -218,12 +218,12 @@ class SettingsController
 
     public function updateBootOrder(UpdateBootOrderRequest $request, Server $server)
     {
-        $this->allocationService->setBootOrder($server, $request->order);
+        $this->allocationService->setBootOrder($server, $request->validated('boot_order'));
 
         Audit::record(
             AuditEvent::SERVER_BOOT_ORDER_UPDATED,
             subject: $server,
-            properties: ['order' => $request->order],
+            properties: ['order' => $request->validated('boot_order')],
         );
 
         return response()->noContent();

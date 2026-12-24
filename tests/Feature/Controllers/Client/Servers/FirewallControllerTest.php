@@ -117,7 +117,7 @@ function testCreateFirewallRule(
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
-                'enabled' => true,
+                'is_enabled' => true,
                 'protocol' => 'tcp',
                 'destination_port' => '443',
                 'comment' => 'Public web',
@@ -216,7 +216,7 @@ describe('rules', function () {
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
-                'enabled' => true,
+                'is_enabled' => true,
                 'protocol' => 'tcp',
                 'destination_port' => '22',
             ],
@@ -294,7 +294,7 @@ describe('rules', function () {
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
-                'enabled' => true,
+                'is_enabled' => true,
                 'macro' => 'SSH',
                 'protocol' => 'tcp',
             ],
@@ -311,7 +311,7 @@ describe('rules', function () {
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
-                'enabled' => true,
+                'is_enabled' => true,
                 'protocol' => 'tcp',
                 'icmp_type' => 'echo-request',
             ],

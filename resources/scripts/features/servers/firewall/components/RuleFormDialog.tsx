@@ -372,7 +372,7 @@ const RuleFormDialog = ({
 
                                     {isEditing && (
                                         <SwitchForm
-                                            name={'enabled'}
+                                            name={'isEnabled'}
                                             label={t`Rule is on`}
                                             description={t`Turn off to keep the rule without enforcing it.`}
                                         />

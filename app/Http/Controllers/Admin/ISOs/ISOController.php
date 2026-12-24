@@ -132,9 +132,9 @@ class ISOController
         }
 
         try {
-            $link = $redirects->follow($request->string('link')->toString());
+            $link = $redirects->follow($request->string('url')->toString());
         } catch (BadRedirectException|BlockedDestinationException|UnresolvedHostException $e) {
-            throw ValidationException::withMessages(['link' => $e->getMessage()]);
+            throw ValidationException::withMessages(['url' => $e->getMessage()]);
         }
 
         $refusal = null;

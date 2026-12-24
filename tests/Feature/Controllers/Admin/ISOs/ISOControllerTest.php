@@ -172,7 +172,7 @@ it('inspects a link through whichever node can answer', function () {
     ]);
 
     $this->actingAs($this->user)
-        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/virtio-win.iso'])
+        ->postJson('/api/admin/isos/query-remote-file', ['url' => 'https://example.invalid/virtio-win.iso'])
         ->assertOk();
 });
 
@@ -188,7 +188,7 @@ it('asks another node about a link when the first is down', function () {
         return Http::response(['data' => ['filename' => 'os.iso', 'mimetype' => 'application/octet-stream', 'size' => 5]]);
     });
     $ask = fn () => $this->actingAs($this->user)
-        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso']);
+        ->postJson('/api/admin/isos/query-remote-file', ['url' => 'https://example.invalid/os.iso']);
 
     // A 500 before: the form said nothing and the ISO couldn't be added.
     $ask()->assertUnprocessable()->assertJsonPath('code', 'invalid_iso_link');
@@ -209,7 +209,7 @@ it('says so when no node can inspect a link', function () {
     Storage::query()->update(['pve_content' => 'images']);
 
     $this->actingAs($this->user)
-        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/virtio-win.iso'])
+        ->postJson('/api/admin/isos/query-remote-file', ['url' => 'https://example.invalid/virtio-win.iso'])
         ->assertStatus(409);
 });
 
@@ -230,7 +230,7 @@ it('reads a link that answers without a size or type', function () {
     Http::fake(['*/query-url-metadata*' => Http::response(['data' => ['filename' => 'os.iso']])]);
 
     $this->actingAs($this->user)
-        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso'])
+        ->postJson('/api/admin/isos/query-remote-file', ['url' => 'https://example.invalid/os.iso'])
         ->assertOk()
         ->assertJsonPath('data.file_name', 'os.iso')
         ->assertJsonPath('data.size', null);
@@ -244,10 +244,10 @@ it('has a node look at what a link ends at, unless that is private', function ()
         '*/query-url-metadata*' => Http::response(['data' => ['size' => 5]]),
     ]);
     app()->forgetInstance(RedirectFollower::class);
-    $ask = fn (string $link) => $this->actingAs($this->user)->postJson('/api/admin/isos/query-remote-file', ['link' => $link]);
+    $ask = fn (string $link) => $this->actingAs($this->user)->postJson('/api/admin/isos/query-remote-file', ['url' => $link]);
 
     $ask('https://example.invalid/latest')->assertOk()->assertJsonPath('data.file_name', 'debian-13.iso');
-    $ask('https://example.invalid/inside')->assertUnprocessable()->assertJsonValidationErrorFor('link');
+    $ask('https://example.invalid/inside')->assertUnprocessable()->assertJsonValidationErrorFor('url');
 
     Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'url=https://example.invalid/debian-13.iso'));
     expect(Http::recorded(fn (Request $request) => str_contains($request->url(), 'query-url-metadata')))->toHaveCount(1);
@@ -257,7 +257,7 @@ it('needs isos.manage to have a node fetch a link', function () {
     Http::preventStrayRequests();
 
     $this->actingAs(operator([AdminPermission::ISOS_READ]))
-        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso'])
+        ->postJson('/api/admin/isos/query-remote-file', ['url' => 'https://example.invalid/os.iso'])
         ->assertForbidden();
 });
 
@@ -268,8 +268,8 @@ it('refuses a link to a private address', function () {
     $this->actingAs($this->user);
 
     foreach (['http://127.0.0.1:8006/os.iso', 'http://mirror.internal/os.iso'] as $link) {
-        $this->postJson('/api/admin/isos/query-remote-file', ['link' => $link])
-            ->assertJsonValidationErrorFor('link');
+        $this->postJson('/api/admin/isos/query-remote-file', ['url' => $link])
+            ->assertJsonValidationErrorFor('url');
         $this->postJson('/api/admin/isos', [
             'name' => 'OS', 'file_name' => 'os.iso', 'url' => $link, 'is_admin_only' => false,
         ])->assertJsonValidationErrorFor('url');

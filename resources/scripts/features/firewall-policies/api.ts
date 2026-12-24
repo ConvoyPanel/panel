@@ -73,7 +73,7 @@ export const firewallPolicyQueries = {
             ] as const,
             queryFn: async (): Promise<PolicyList> => {
                 const res = await apiFetch<IndexResponse>(indexRoute(), {
-                    params: nodeId ? { 'filter[node]': nodeId } : {},
+                    params: nodeId ? { 'filter[node_id]': nodeId } : {},
                 })
 
                 return {
@@ -171,7 +171,7 @@ const blankToNull = (value: string) =>
 const toRulePayload = (rule: PolicyRuleForm) => ({
     direction: rule.direction,
     action: rule.action,
-    enabled: true,
+    is_enabled: true,
     protocol: blankToNull(rule.protocol),
     destination_port: blankToNull(rule.port),
     [rule.direction === 'in' ? 'source_address' : 'destination_address']:

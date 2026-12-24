@@ -178,7 +178,7 @@ it('lists what Proxmox keeps back until the VM starts again', function () {
         ['key' => 'name', 'value' => 'web'],
     ]])]);
 
-    $this->putJson("{$this->url}/settings/hardware/boot-order", ['order' => ['scsi0']])->assertNoContent();
+    $this->putJson("{$this->url}/settings/hardware/boot-order", ['boot_order' => ['scsi0']])->assertNoContent();
 
     expect(($this->waiting)())->toBe(['memory', 'cpu']);
 });

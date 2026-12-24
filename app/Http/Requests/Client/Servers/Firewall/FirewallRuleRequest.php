@@ -34,7 +34,7 @@ abstract class FirewallRuleRequest extends FormRequest
         return [
             'direction' => ['required', new Enum(RuleDirection::class)],
             'action' => ['required', new Enum(RuleAction::class)],
-            'enabled' => ['required', 'boolean'],
+            'is_enabled' => ['required', 'boolean'],
 
             // A macro already carries a protocol and port, so accepting both
             // would let the UI submit a rule Proxmox then rejects for reasons
@@ -108,7 +108,7 @@ abstract class FirewallRuleRequest extends FormRequest
             position: null,
             direction: RuleDirection::from($this->validated('direction')),
             action: RuleAction::from($this->validated('action')),
-            isEnabled: $this->boolean('enabled'),
+            isEnabled: $this->boolean('is_enabled'),
             macro: $this->validated('macro'),
             protocol: $this->validated('protocol'),
             sourceAddress: $this->validated('source_address'),

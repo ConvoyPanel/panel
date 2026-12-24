@@ -20,7 +20,7 @@ class NodeConnectivityData extends Data
         public ?string $relayName,
         /** Whether that relay is the panel-wide default rather than one set on this node. */
         public bool $relayIsDefault,
-        public ?string $agentUrlOverride,
-        public ?string $panelUrlOverride,
+        public ?string $agentPublicUrl,
+        public ?string $agentPanelUrlOverride,
     ) {}
 }

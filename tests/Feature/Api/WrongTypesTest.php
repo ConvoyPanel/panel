@@ -106,11 +106,11 @@ it('refuses a wrong type on a server\'s own pages', function () {
     $this->actingAs($this->owner)->withSession(confirmedSession());
 
     foreach (['ide9', ',legacy=c', 'scsi31', "scsi0\n;", ['scsi0']] as $device) {
-        $this->putJson("{$url}/settings/hardware/boot-order", ['order' => [$device]])
-            ->assertJsonValidationErrorFor('order.0');
+        $this->putJson("{$url}/settings/hardware/boot-order", ['boot_order' => [$device]])
+            ->assertJsonValidationErrorFor('boot_order.0');
     }
-    $this->putJson("{$url}/settings/hardware/boot-order", ['order' => array_fill(0, 2000, 'scsi0')])
-        ->assertJsonValidationErrorFor('order');
+    $this->putJson("{$url}/settings/hardware/boot-order", ['boot_order' => array_fill(0, 2000, 'scsi0')])
+        ->assertJsonValidationErrorFor('boot_order');
 
     foreach (['image_uuid', 'image_version_uuid'] as $field) {
         $this->postJson("{$url}/settings/reinstall", [$field => 'not-a-uuid'])->assertJsonValidationErrorFor($field);
@@ -119,7 +119,7 @@ it('refuses a wrong type on a server\'s own pages', function () {
     $this->putJson("{$url}/settings/auth", ['type' => 'password', 'password' => ['Secret123!']])
         ->assertJsonValidationErrorFor('password');
 
-    $rule = ['direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true];
+    $rule = ['direction' => 'in', 'action' => 'ACCEPT', 'is_enabled' => true];
     $this->postJson("{$url}/firewall/rules", [...$rule, 'protocol' => ['tcp']])->assertJsonValidationErrorFor('protocol');
     $this->postJson("{$url}/firewall/rules", [...$rule, 'comment' => "a\nb"])->assertJsonValidationErrorFor('comment');
 
@@ -137,7 +137,7 @@ it('puts what Proxmox refuses in a firewall rule on its field', function () {
 
     $this->actingAs($this->owner)
         ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", [
-            'direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp',
+            'direction' => 'in', 'action' => 'ACCEPT', 'is_enabled' => true, 'protocol' => 'tcp',
             'source_address' => 'dc/myalias', 'destination_port' => 'no-service',
         ])
         ->assertJsonValidationErrors([

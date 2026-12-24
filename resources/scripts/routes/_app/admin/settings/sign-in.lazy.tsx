@@ -36,11 +36,11 @@ const formFrom = (settings: OAuthSettings): OAuthSettingsForm => {
 
     return {
         registration: settings.registration,
-        google: provider(settings.google),
-        github: provider(settings.github),
-        gitlab: provider(settings.gitlab),
-        oidc: provider(settings.oidc),
-        oidcLabel: settings.oidc.label,
+        google: provider(settings.providers.google),
+        github: provider(settings.providers.github),
+        gitlab: provider(settings.providers.gitlab),
+        oidc: provider(settings.providers.oidc),
+        oidcLabel: settings.providers.oidc.label,
         oidcBaseUrl: settings.oidcBaseUrl,
         oidcScopes: settings.oidcScopes,
         oidcAuthUrl: settings.oidcAuthUrl,
@@ -215,12 +215,12 @@ const SignInSettingsPage = () => {
             })
         } catch (e) {
             const mapping: Record<string, string> = {
-                oidc_label: 'oidcLabel',
-                oidc_base_url: 'oidcBaseUrl',
-                oidc_scopes: 'oidcScopes',
-                oidc_auth_url: 'oidcAuthUrl',
-                oidc_token_url: 'oidcTokenUrl',
-                oidc_userinfo_url: 'oidcUserinfoUrl',
+                'providers.oidc.label': 'oidcLabel',
+                'oidc_base_url': 'oidcBaseUrl',
+                'oidc_scopes': 'oidcScopes',
+                'oidc_auth_url': 'oidcAuthUrl',
+                'oidc_token_url': 'oidcTokenUrl',
+                'oidc_userinfo_url': 'oidcUserinfoUrl',
             }
             for (const provider of OAUTH_PROVIDERS) {
                 mapping[`providers.${provider}.client_id`] =
@@ -273,7 +273,7 @@ const SignInSettingsPage = () => {
                             <ProviderCard
                                 key={provider}
                                 provider={provider}
-                                data={settings[provider]}
+                                data={settings.providers[provider]}
                             />
                         ))}
 

@@ -179,7 +179,7 @@ const FirewallLedger = ({ uuid, canEdit }: Props) => {
         }) =>
             updateRule(uuid, rule.position!, {
                 ...ruleToFormValues(rule),
-                enabled,
+                isEnabled: enabled,
             }),
         // The switch moves on click rather than a round-trip later. Turning a
         // rule off is a full rule PUT to Proxmox, and rendering the old state

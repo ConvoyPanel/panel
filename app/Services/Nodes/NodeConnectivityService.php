@@ -46,8 +46,8 @@ class NodeConnectivityService
             relayId: $relay?->id,
             relayName: $relay?->name,
             relayIsDefault: $relay !== null && $node->relay_id === null,
-            agentUrlOverride: $node->agent_public_url,
-            panelUrlOverride: $node->agent_panel_url_override,
+            agentPublicUrl: $node->agent_public_url,
+            agentPanelUrlOverride: $node->agent_panel_url_override,
         );
     }
 

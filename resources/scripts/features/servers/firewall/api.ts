@@ -176,7 +176,7 @@ export const ruleFormSchema = z
     .object({
         direction: z.enum(ruleDirections),
         action: z.enum(ruleActions),
-        enabled: z.boolean(),
+        isEnabled: z.boolean(),
         macro: z.string(),
         protocol: z.string(),
         sourceAddress: z.string(),
@@ -212,7 +212,7 @@ export type RuleFormValues = z.infer<typeof ruleFormSchema>
 export const ruleFormDefaults: RuleFormValues = {
     direction: 'in',
     action: 'ACCEPT',
-    enabled: true,
+    isEnabled: true,
     macro: '',
     protocol: '',
     sourceAddress: '',
@@ -230,7 +230,7 @@ export const ruleFormDefaults: RuleFormValues = {
 export const ruleToFormValues = (rule: FirewallRule): RuleFormValues => ({
     direction: rule.direction,
     action: rule.action,
-    enabled: rule.isEnabled,
+    isEnabled: rule.isEnabled,
     /*
      * A rule with no macro but a protocol or port was written by hand, so it
      * reopens as Custom with those fields showing. Mapping every macro-less
@@ -258,7 +258,7 @@ const blankToNull = (value: string): string | null =>
 const toRuleBody = (values: RuleFormValues) => ({
     direction: values.direction,
     action: values.action,
-    enabled: values.enabled,
+    is_enabled: values.isEnabled,
     macro: values.macro === CUSTOM_MACRO ? null : blankToNull(values.macro),
     protocol: blankToNull(values.protocol),
     source_address: blankToNull(values.sourceAddress),
