@@ -94,7 +94,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const buttons = {
         powerState,
         busy,
-        allowed: (action: PowerAction) => allowsPower(server.lifecycle, action),
+        allowed: (action: PowerAction) => allowsPower(server, action),
         onAction,
         isRestartNeeded:
             server.pendingChanges.length > 0 &&

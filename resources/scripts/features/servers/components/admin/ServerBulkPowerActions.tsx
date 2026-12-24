@@ -67,7 +67,7 @@ const skipReason = (
     server: Server,
     state: ServerStateData | undefined
 ): SkipReason | null => {
-    if (!allowsPower(server.lifecycle, action)) return 'lifecycle'
+    if (!allowsPower(server, action)) return 'lifecycle'
     if (!state) return 'unknown'
     // A shutdown that takes long is what Force off is for.
     if (

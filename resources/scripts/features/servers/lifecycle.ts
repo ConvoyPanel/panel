@@ -16,17 +16,25 @@ export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
     lifecycle === 'ready' || lifecycle === 'migration_failed'
 
 /**
- * Whether the API takes a power command at this stage. It refuses what would get
- * in the way of an install, a restore, a move or a deletion.
+ * Whether the API takes a power command for this server. It refuses what would get
+ * in the way of an install, a restore, a move or a deletion, and what would start a
+ * VM that still has the network of the node it was moved from.
  */
 export const allowsPower = (
-    lifecycle: App.Enums.Server.ServerLifecycle,
+    server: {
+        lifecycle: App.Enums.Server.ServerLifecycle
+        isNetworkPending: boolean
+    },
     action: PowerAction | 'reset'
 ) => {
-    switch (lifecycle) {
+    switch (server.lifecycle) {
         case 'ready':
         case 'migration_failed':
-            return true
+            return (
+                !server.isNetworkPending ||
+                action === 'shutdown' ||
+                action === 'kill'
+            )
         case 'install_failed':
             return action === 'shutdown' || action === 'kill'
         case 'restoring_backup':

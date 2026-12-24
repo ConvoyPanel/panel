@@ -118,10 +118,7 @@ const ServerPowerActions = ({ server }: Props) => {
                 <DropdownMenuItem
                     key={action}
                     variant={action === 'kill' ? 'destructive' : 'default'}
-                    disabled={
-                        !enabled[action] ||
-                        !allowsPower(server.lifecycle, action)
-                    }
+                    disabled={!enabled[action] || !allowsPower(server, action)}
                     onClick={() => handlePowerAction(action)}
                 >
                     {i18n._(actions[action].label)}
