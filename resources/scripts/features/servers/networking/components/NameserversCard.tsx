@@ -3,10 +3,11 @@ import {
     updateNameservers,
     useNameservers,
 } from '@/features/servers/networking/api.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
+import { isIpAddress } from '@/utils/validation.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AxiosError } from 'axios'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
@@ -18,14 +19,10 @@ import {
     CardTitle,
 } from '@/components/ui/Card'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import { FieldError } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
-
-const errorMessage = (e: unknown, fallback: string): string =>
-    e instanceof AxiosError && e.response?.data?.message
-        ? e.response.data.message
-        : fallback
 
 /** What the API takes, and as many as a resolver reads. */
 const MAX_NAMESERVERS = 3
@@ -45,6 +42,8 @@ const NameserversCard = ({ uuid }: Props) => {
     } = useNameservers(uuid)
 
     const [values, setValues] = useState<string[]>([])
+    // Marked once saving was tried, not while an address is being typed.
+    const [isChecked, setIsChecked] = useState(false)
 
     useEffect(() => {
         if (nameservers) setValues(nameservers)
@@ -78,7 +77,8 @@ const NameserversCard = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, t`Couldn’t update the nameservers`),
+                title: t`Couldn’t update the nameservers`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })
@@ -99,41 +99,49 @@ const NameserversCard = ({ uuid }: Props) => {
                     <>
                         {values.map((value, index) => {
                             const number = index + 1
+                            const address = value.trim()
+                            const isWrong = isChecked && !isIpAddress(address)
 
                             return (
-                                <div
-                                    key={index}
-                                    className={'flex items-center gap-2'}
-                                >
-                                    <Input
-                                        value={value}
-                                        placeholder={'1.1.1.1'}
-                                        className={'font-mono'}
-                                        onChange={e =>
-                                            setValues(prev =>
-                                                prev.map((v, i) =>
-                                                    i === index
-                                                        ? e.target.value
-                                                        : v
+                                <div key={index} className={'space-y-1'}>
+                                    <div className={'flex items-center gap-2'}>
+                                        <Input
+                                            aria-label={t`Nameserver ${number}`}
+                                            aria-invalid={isWrong}
+                                            value={value}
+                                            placeholder={'1.1.1.1'}
+                                            className={'font-mono'}
+                                            onChange={e =>
+                                                setValues(prev =>
+                                                    prev.map((v, i) =>
+                                                        i === index
+                                                            ? e.target.value
+                                                            : v
+                                                    )
                                                 )
-                                            )
-                                        }
-                                    />
-                                    <Button
-                                        variant={'ghost'}
-                                        size={'icon'}
-                                        aria-label={t`Remove nameserver ${number}`}
-                                        className={'shrink-0'}
-                                        onClick={() =>
-                                            setValues(prev =>
-                                                prev.filter(
-                                                    (_, i) => i !== index
+                                            }
+                                        />
+                                        <Button
+                                            variant={'ghost'}
+                                            size={'icon'}
+                                            aria-label={t`Remove nameserver ${number}`}
+                                            className={'shrink-0'}
+                                            onClick={() =>
+                                                setValues(prev =>
+                                                    prev.filter(
+                                                        (_, i) => i !== index
+                                                    )
                                                 )
-                                            )
-                                        }
-                                    >
-                                        <IconTrash className={'h-4 w-4'} />
-                                    </Button>
+                                            }
+                                        >
+                                            <IconTrash className={'h-4 w-4'} />
+                                        </Button>
+                                    </div>
+                                    {isWrong && (
+                                        <FieldError>
+                                            {t`${address} isn't an IP address.`}
+                                        </FieldError>
+                                    )}
                                 </div>
                             )
                         })}
@@ -182,7 +190,13 @@ const NameserversCard = ({ uuid }: Props) => {
                             <Trans>Reset</Trans>
                         </Button>
                         <Button
-                            onClick={() => save()}
+                            onClick={() => {
+                                const isRight = values.every(value =>
+                                    isIpAddress(value.trim())
+                                )
+                                setIsChecked(!isRight)
+                                if (isRight) save()
+                            }}
                             loading={isPending}
                             disabled={!canSave}
                         >
