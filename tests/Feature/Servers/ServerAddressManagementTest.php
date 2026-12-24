@@ -11,6 +11,7 @@ use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
 use App\Models\NetworkInterface;
 use App\Models\Server;
+use App\Services\Servers\ServerNetworkService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -279,4 +280,19 @@ it('creates a server with the addresses picked for it', function () {
     $created = Server::query()->where('uuid', $uuid)->sole();
     expect($created->addresses()->pluck('ip')->sort()->values()->all())->toBe(['203.0.113.10', '203.0.113.12'])
         ->and($addresses['203.0.113.11']->refresh()->server_id)->toBeNull();
+});
+
+it('tells the customer which address cloud-init sets up', function () {
+    [$server, $addresses] = serverWithPool();
+    $held = [$addresses['203.0.113.12'], $addresses['203.0.113.10']];
+    app(ServerNetworkService::class)->syncAddresses($server, $held);
+    $server->update(['primary_ipv4_address_id' => $addresses['203.0.113.12']->id]);
+
+    $this->actingAs($server->user)
+        ->getJson("/api/client/servers/{$server->uuid}/addresses")
+        ->assertOk()
+        ->assertJsonPath('data.0.ip', '203.0.113.10')
+        ->assertJsonPath('data.0.isPrimary', false)
+        ->assertJsonPath('data.1.ip', '203.0.113.12')
+        ->assertJsonPath('data.1.isPrimary', true);
 });

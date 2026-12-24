@@ -40,6 +40,8 @@ export interface Address {
     macAddress: string | null
     server: Server | null | undefined
     addressBlock?: AddressBlock
+    /** Only on a server's own list. The others are set up in its OS. */
+    isPrimary?: boolean
 }
 
 export type PaginatedAddresses = PaginatedResult<Address>

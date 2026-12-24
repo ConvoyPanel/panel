@@ -12,6 +12,7 @@ use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\LaravelData\Optional;
 
 #[MapInputName(SnakeCaseMapper::class)]
 class IpamAddressData extends Data
@@ -33,6 +34,11 @@ class IpamAddressData extends Data
         public Lazy|ServerData|null $server,
         #[LoadRelation]
         public Lazy|AddressBlockData $addressBlock,
+        /**
+         * Only on a server's own list. Cloud-init sets up the primary address of
+         * each version; the others are set up in the guest.
+         */
+        public Optional|bool $isPrimary = new Optional,
     ) {}
 
     public static function fromModel(Address $address): self

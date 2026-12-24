@@ -5,6 +5,8 @@ import {
     summarizeAddresses,
 } from '@/features/servers/networking/address-labels.ts'
 import AddressList from '@/features/servers/networking/components/AddressList.tsx'
+import ExtraAddressesDialog from '@/features/servers/networking/components/ExtraAddressesDialog.tsx'
+import { extraAddresses } from '@/features/servers/networking/extra-addresses.ts'
 import { AddressVersion } from '@/types/address.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
@@ -42,6 +44,7 @@ const AddressesCard = ({ uuid }: Props) => {
     const [filter, setFilter] = useState<VersionFilter>('all')
 
     const counts = addresses ? countVersions(addresses) : null
+    const extra = extraAddresses(addresses ?? [])
     const isMixed = Boolean(counts && counts.ipv4 > 0 && counts.ipv6 > 0)
 
     return (
@@ -98,7 +101,7 @@ const AddressesCard = ({ uuid }: Props) => {
             ) : (
                 <AddressList addresses={addresses} filter={filter} />
             )}
-            {counts && (counts.ipv4 > 1 || counts.ipv6 > 1) && (
+            {extra.length > 0 && (
                 <CardFooter>
                     <span>
                         <Trans>
@@ -107,6 +110,7 @@ const AddressesCard = ({ uuid }: Props) => {
                             system.
                         </Trans>
                     </span>
+                    <ExtraAddressesDialog addresses={extra} />
                 </CardFooter>
             )}
         </Card>

@@ -11,10 +11,17 @@ class AddressController
 {
     public function __invoke(Server $server)
     {
-        $addresses = $server->addresses()->with('addressBlock')->get();
+        $primaries = [$server->primary_ipv4_address_id, $server->primary_ipv6_address_id];
 
-        // Why staff reserved it, in their words and for them.
-        $addresses->each(fn (Address $address) => $address->note = null);
+        $addresses = $server->addresses()->with('addressBlock')->orderBy('ip')->get()
+            ->map(function (Address $address) use ($primaries) {
+                $data = IpamAddressData::from($address);
+                // Why staff reserved it, in their words and for them.
+                $data->note = null;
+                $data->isPrimary = in_array($address->id, $primaries, true);
+
+                return $data;
+            });
 
         return IpamAddressData::collect($addresses, DataCollection::class);
     }

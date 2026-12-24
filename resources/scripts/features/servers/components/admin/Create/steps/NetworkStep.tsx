@@ -1,5 +1,6 @@
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import AddressChecklist from '@/features/servers/addresses/components/AddressChecklist.tsx'
+import { countVersions } from '@/features/servers/networking/address-labels.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -25,8 +26,24 @@ import VlanPicker from '../pickers/VlanPicker'
 const NetworkStep = () => {
     const { t } = useLingui()
     const { setValue } = useFormContext()
-    const [nodeId, networkInterfaceId, vlanTag, addressMode] = useWatch({
-        name: ['nodeId', 'networkInterfaceId', 'vlanTag', 'addressMode'],
+    const [
+        nodeId,
+        networkInterfaceId,
+        vlanTag,
+        addressMode,
+        addresses,
+        ipv4Count,
+        ipv6Count,
+    ] = useWatch({
+        name: [
+            'nodeId',
+            'networkInterfaceId',
+            'vlanTag',
+            'addressMode',
+            'addresses',
+            'addressesIpv4Count',
+            'addressesIpv6Count',
+        ],
     })
 
     /*
@@ -68,6 +85,11 @@ const NetworkStep = () => {
 
         if (!isDeclared) setValue('vlanTag', '')
     }, [interfaces, selectedInterface, vlanTag, setValue])
+
+    const counts =
+        addressMode === 'manual'
+            ? countVersions(addresses ?? [])
+            : { ipv4: Number(ipv4Count), ipv6: Number(ipv6Count) }
 
     return (
         <Card>
@@ -159,6 +181,15 @@ const NetworkStep = () => {
                             inputMode={'numeric'}
                         />
                     </div>
+                )}
+                {(counts.ipv4 > 1 || counts.ipv6 > 1) && (
+                    <p className={'text-hint text-muted-foreground'}>
+                        <Trans>
+                            Cloud-init sets up one address of each version. The
+                            others have to be set up in the server’s operating
+                            system.
+                        </Trans>
+                    </p>
                 )}
             </CardContent>
         </Card>
