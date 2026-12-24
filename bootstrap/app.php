@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\HasErrorCode;
+use App\Exceptions\ServiceOutage;
 use App\Http\Middleware\AdminAuthenticate;
 use App\Http\Middleware\EnforceAccountSuspension;
 use App\Http\Middleware\EnforceAdminPermissions;
@@ -25,6 +26,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -147,6 +149,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(HandlePrecognitiveRequests::class, SignAnchorResponse::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // A mistyped command or option. Artisan prints what's wrong with it, and in the containers,
+        // which log to the terminal, a report put a stack trace above that.
+        $exceptions->dontReport(ConsoleException::class);
+
+        // The database or Redis is down.
+        $exceptions->map(PDOException::class, fn (PDOException $e) => ServiceOutage::behind($e) ?? $e);
+        $exceptions->map(RedisException::class, fn (RedisException $e) => ServiceOutage::behind($e) ?? $e);
+
         // An API request without a session is a 401 whatever it says it accepts: there is no page
         // to send it to.
         $exceptions->render(function (AuthenticationException $e, Request $request) {
