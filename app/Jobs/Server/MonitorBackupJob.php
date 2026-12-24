@@ -14,6 +14,7 @@ use App\Models\Backup;
 use App\Services\Backups\BackupArchiveService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Support\Backups\AddedSize;
 use App\Support\Backups\BackupLocation;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -112,6 +113,7 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
         $this->backup->update([
             'file_name' => $archive->filename,
             'size' => $archive->size,
+            'added_size' => $archive->isDeduplicated() ? AddedSize::fromLog($logs, $archive->size) : null,
             'completed_at' => Carbon::now(),
         ]);
 
@@ -135,8 +137,8 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * What Proxmox lists for the backup, which is also the only place its size is: a backup
-     * server's log doesn't give it.
+     * What Proxmox lists for the backup, which is also the only place its full size is: a backup
+     * server's log only says how much was added.
      *
      * @throws RequestException
      * @throws ConnectionException

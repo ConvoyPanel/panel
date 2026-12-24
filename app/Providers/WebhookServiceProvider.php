@@ -70,6 +70,7 @@ class WebhookServiceProvider extends ServiceProvider
                         'uuid' => $backup->uuid,
                         'name' => $backup->name,
                         'size' => $backup->size,
+                        'addedSize' => $backup->added_size,
                         'errorCode' => $backup->error_code?->value,
                         'errorMessage' => $backup->error_message,
                     ],

@@ -187,6 +187,35 @@ describe('the archive', function () {
         'a storage plugin' => "INFO: creating Example Vault archive '".PBS_ARCHIVE."'",
     ]);
 
+    it('records what a backup added to a backup server', function () {
+        fakeBackupTask('stopped', [
+            "INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'",
+            'INFO: backup was done incrementally, reused 31.90 GiB (99%)',
+            'INFO: transferred 96.00 MiB in 2 seconds (48.0 MiB/s)',
+        ], archives: [archive(PBS_ARCHIVE)]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())
+            ->size->toBe(32 * 1024 ** 3)
+            ->added_size->toBe((int) ceil(96.005 * 1024 ** 2))
+            ->and($this->backup->server->nonFailedBackupSize())->toBe((int) ceil(96.005 * 1024 ** 2));
+    });
+
+    it('counts the full size when the log does not say what was added, or it is a file', function (string $name) {
+        fakeBackupTask('stopped', [
+            str_contains($name, '/')
+                ? "INFO: creating Proxmox Backup Server archive '{$name}'"
+                : "INFO: creating vzdump archive '/mnt/dump/{$name}'",
+            ...(str_contains($name, '/') ? [] : ['INFO: backup is sparse: 30.00 GiB (93%) total zero data', 'INFO: transferred 32.00 GiB in 40 seconds (819.2 MiB/s)']),
+        ], archives: [archive($name)]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh()->added_size)->toBeNull()
+            ->and($this->backup->server->nonFailedBackupSize())->toBe(32 * 1024 ** 3);
+    })->with([PBS_ARCHIVE, FILE_ARCHIVE]);
+
     it('counts a backup that ended with warnings', function () {
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], 'WARNINGS: 1', [archive(PBS_ARCHIVE)]);
 

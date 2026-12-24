@@ -87,7 +87,13 @@ export interface Backup {
     // internals), so treat it as optional even on a failed backup.
     errorMessage: string | null
     fileName: string
+    /** All of the server's disks, which is what a restore writes. */
     size: number
+    /**
+     * What it added to a Proxmox Backup Server, which counts toward the storage
+     * limit. Null on another storage, or when Proxmox didn't say.
+     */
+    addedSize: number | null
     /** Percent written so far, while it runs. Null before the first report. */
     progress: number | null
     /** Its file was deleted outside Convoy, so it can't be restored. */

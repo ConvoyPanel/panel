@@ -113,6 +113,11 @@ class ScheduledBackupService
             return false;
         }
 
+        // On a backup server newer backups still use most of its data, so it could go for nothing.
+        if ($this->isFull($server, freed: $own->first()->sizeFreedByDeletion())) {
+            return false;
+        }
+
         try {
             $this->deletionService->handle($own->first());
         } catch (Throwable $exception) {
@@ -134,9 +139,9 @@ class ScheduledBackupService
         return ($limit < 0 || $server->backups()->nonFailed()->count() < $limit) && ! $this->isFull($server);
     }
 
-    private function isFull(Server $server): bool
+    private function isFull(Server $server, int $freed = 0): bool
     {
-        return $server->backup_size_limit >= 0 && $server->nonFailedBackupSize() >= $server->backup_size_limit;
+        return $server->backup_size_limit >= 0 && $server->nonFailedBackupSize() - $freed >= $server->backup_size_limit;
     }
 
     private function fail(

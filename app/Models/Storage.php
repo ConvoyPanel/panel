@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Node\Storage\StorageContentType;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -286,17 +288,17 @@ class Storage extends Model
         ));
 
         $query->withSum(['serverDisks as servers_sum_disk' => $onNode('server_disks')], 'size')
-            ->withSum(['backups as backups_sum_size' => $onNode('backups')], 'size');
+            ->withSum(['backups as backups_sum_size' => $onNode('backups')], DB::raw(Backup::COUNTED_SIZE));
     }
 
     /**
      * Helper method to get usage value, checking for pre-loaded sums first.
      *
      * @param  string  $relationshipName  The name of the relationship method (e.g., 'servers').
-     * @param  string  $sumColumn  The column to sum on the related table (e.g., 'disk').
+     * @param  string|Expression<string>  $sumColumn  The column to sum on the related table (e.g., 'disk').
      * @param  string  $preloadedSumAttribute  The expected attribute name if loaded via withSum (e.g., 'servers_sum_disk').
      */
-    private function getUsageAttributeValue(string $relationshipName, string $sumColumn, string $preloadedSumAttribute): int
+    private function getUsageAttributeValue(string $relationshipName, string|Expression $sumColumn, string $preloadedSumAttribute): int
     {
         if (array_key_exists($preloadedSumAttribute, $this->attributes)) {
             // Return the preloaded value, defaulting to 0 if null
@@ -328,7 +330,7 @@ class Storage extends Model
      */
     public function getBackupUsageAttribute(): int
     {
-        return $this->getUsageAttributeValue('backups', 'size', 'backups_sum_size');
+        return $this->getUsageAttributeValue('backups', DB::raw(Backup::COUNTED_SIZE), 'backups_sum_size');
     }
 
     /**

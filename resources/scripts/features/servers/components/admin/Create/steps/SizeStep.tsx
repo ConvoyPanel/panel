@@ -1,3 +1,4 @@
+import BackupStorageLimit from '@/features/servers/components/admin/BackupStorageLimit.tsx'
 import PresetPicker from '@/features/servers/presets/components/PresetPicker.tsx'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -147,13 +148,7 @@ const SizeStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                         offLabel={t`Unlimited`}
                         inputMode={'numeric'}
                     />
-                    <LimitField
-                        name={'backupSize'}
-                        label={t`Backup storage`}
-                        suffix={'GiB'}
-                        offLabel={t`Unlimited`}
-                        inputMode={'decimal'}
-                    />
+                    <BackupStorageLimit name={'backupSize'} />
                 </CardContent>
             </Card>
         </>

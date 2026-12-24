@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -549,10 +550,10 @@ class Server extends Model
         return $this->lifecycle->isReady();
     }
 
-    /** Total bytes consumed by this server's non-failed backups. */
+    /** What this server's non-failed backups count toward its storage limit, in bytes. */
     public function nonFailedBackupSize(): int
     {
-        return (int) $this->backups()->nonFailed()->sum('size');
+        return (int) $this->backups()->nonFailed()->sum(DB::raw(Backup::COUNTED_SIZE));
     }
 
     /**

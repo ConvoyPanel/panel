@@ -45,6 +45,16 @@ it('sums a server that has several disks here rather than listing it twice', fun
         ->and($rows[0]['size'])->toBe(3 * 1024 * 1024 * 1024);
 });
 
+it('gives a backup on a backup server the size it added', function () {
+    $server = Server::factory()->for($this->node)->for($this->admin)->create();
+    Backup::factory()->for($server)->create(['storage_id' => $this->storage->id, 'size' => 40 * 1024 ** 3, 'added_size' => 1024 ** 3]);
+
+    $this->actingAs($this->admin)
+        ->getJson("/api/admin/storages/{$this->storage->id}/consumers")
+        ->assertOk()
+        ->assertJsonPath('data.backups.0.size', 1024 ** 3);
+});
+
 it('marks a locked backup as not deletable', function () {
     $server = Server::factory()->for($this->node)->for($this->admin)->create();
     Backup::factory()->for($server)->create([

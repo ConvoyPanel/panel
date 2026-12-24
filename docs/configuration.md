@@ -180,7 +180,13 @@ Convoy backs up to it, restores and deletes there like on any other storage.
 - **Missing backups.** Once an hour the panel looks whether its backups are still on their storages. One that isn't is
   marked Missing and can't be restored. `php artisan backups:check-archives` looks right away.
 - **Compression** isn't offered, as the backup server always compresses.
-- **Sizes** are those of the whole disks. Proxmox doesn't say how much space a backup takes after deduplication.
+- **Sizes.** Proxmox lists each backup with the size of the whole disks, though data that backups have in common is
+  stored once. Toward a server's backup storage limit, a backup counts only what it added, which the panel reads from
+  the end of the backup's task log. The first backup is large and later ones are small.
+  - A backup whose log doesn't say it counts its full size. So do backups made before this version.
+  - Deleting a backup frees less than its size while newer ones use the same data. What it counted moves to the next
+    backup of the server, up to that one's full size, so the total stays at or above what the server really uses.
+  - The figure is before compression, and per server. What two servers have in common counts for both.
 
 ## Rate limits
 

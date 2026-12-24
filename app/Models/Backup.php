@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\Backup\BackupTrigger;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,7 @@ use Illuminate\Support\Str;
  * @property ?CarbonImmutable $scheduled_for
  * @property ?string $file_name
  * @property ?int $size
+ * @property ?int $added_size Bytes it added to a backup server. Null anywhere else, and when it isn't known.
  * @property ?int $progress
  * @property ?string $task_upid
  * @property ?BackupErrorCode $error_code
@@ -41,6 +43,9 @@ class Backup extends Model
     use HasFactory;
 
     const UPDATED_AT = null;
+
+    /** What {@see self::countedSize()} is in SQL. */
+    public const COUNTED_SIZE = 'coalesce(backups.added_size, backups.size)';
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
@@ -61,6 +66,7 @@ class Backup extends Model
         'scheduled_for' => 'nullable|date',
         'file_name' => 'nullable|string',
         'size' => 'nullable|numeric|min:0',
+        'added_size' => 'nullable|integer|min:0',
         'progress' => 'nullable|integer|min:0|max:100',
         'completed_at' => 'nullable|date',
         'missing_since' => 'nullable|date',
@@ -78,6 +84,7 @@ class Backup extends Model
             'completed_at' => 'datetime',
             'missing_since' => 'immutable_datetime',
             'size' => 'integer',
+            'added_size' => 'integer',
             'progress' => 'integer',
             'error_code' => BackupErrorCode::class,
             'trigger' => BackupTrigger::class,
@@ -151,6 +158,122 @@ class Backup extends Model
             $query->whereNull('completed_at')
                 ->orWhere(fn (Builder $query) => $query->whereNull('error_code')->whereNull('missing_since'));
         });
+    }
+
+    /** What it counts toward the server's storage limit. Its full size, unless less is known. */
+    public function countedSize(): int
+    {
+        return $this->added_size ?? (int) $this->size;
+    }
+
+    /** How much deleting it takes off what the server's backups count. */
+    public function sizeFreedByDeletion(): int
+    {
+        $next = $this->nextOnBackupServer();
+
+        return $this->countedSize() - ($next === null ? 0 : $this->sizeAdoptedBy($next));
+    }
+
+    public function delete(): ?bool
+    {
+        return $this->withServerLocked(function () {
+            $this->fresh()?->handOverData();
+
+            return parent::delete();
+        });
+    }
+
+    /** Records that its archive is gone from its storage. */
+    public function markMissing(): void
+    {
+        $this->withServerLocked(function () {
+            // One that shows up again counts for nothing: the next one still counts its data.
+            $isHandedOver = $this->fresh()?->handOverData() ?? false;
+
+            $this->update([
+                'missing_since' => now(),
+                ...($isHandedOver ? ['added_size' => 0] : []),
+            ]);
+        });
+    }
+
+    /**
+     * Counts its data for the next backup of the same guest, as this one goes.
+     *
+     * A backup server keeps whatever a later backup still uses, and that one counts only what it
+     * added itself. Without this, deleting the first backup would leave the space it takes counted
+     * for nobody.
+     *
+     * @return bool whether there was one to count it for
+     */
+    private function handOverData(): bool
+    {
+        $next = $this->nextOnBackupServer();
+        $size = $next === null ? 0 : $this->sizeAdoptedBy($next);
+
+        if ($size > 0) {
+            $next->update(['added_size' => $next->added_size + $size]);
+        }
+
+        return $next !== null;
+    }
+
+    /**
+     * Two backups that go at once would otherwise each hand their data to a row that is going too.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    private function withServerLocked(Closure $callback): mixed
+    {
+        return $this->getConnection()->transaction(function () use ($callback) {
+            Server::query()->whereKey($this->server_id)->lockForUpdate()->value('id');
+
+            return $callback();
+        });
+    }
+
+    /** A backup never counts for more than its full size, which is all it can use. */
+    private function sizeAdoptedBy(self $next): int
+    {
+        return $next->added_size === null
+            ? 0
+            : max(0, min($this->countedSize(), (int) $next->size - $next->added_size));
+    }
+
+    /**
+     * The backup of the same guest that came after it in the same place on a backup server. Its
+     * data was compared with this one's.
+     */
+    private function nextOnBackupServer(): ?self
+    {
+        // A missing one's data was handed over when it went.
+        if ($this->error_code !== null || $this->completed_at === null || $this->missing_since !== null) {
+            return null;
+        }
+
+        // vm/100/2026-12-24T03:00:05Z
+        if ($this->file_name === null || preg_match('#^\w+/\d+/#', $this->file_name, $matches) !== 1) {
+            return null;
+        }
+
+        $target = $this->storage->pbs_target;
+
+        return self::query()
+            ->where('server_id', $this->server_id)
+            ->where(fn (Builder $query) => $query
+                ->where('storage_id', $this->storage_id)
+                ->when($target, fn (Builder $query) => $query->orWhereHas(
+                    'storage',
+                    fn (Builder $storages) => $storages->where('pbs_target', $target),
+                )))
+            ->successful()
+            ->where('file_name', 'like', "{$matches[0]}%")
+            ->where('file_name', '>', $this->file_name)
+            ->orderBy('file_name')
+            ->first();
     }
 
     /**

@@ -96,7 +96,7 @@ class StorageConsumerController extends Controller
                 routeKey: $backup->uuid,
                 nodeId: $backup->server->node_id,
                 name: $backup->name,
-                size: (int) ($backup->size ?? 0),
+                size: $backup->countedSize(),
                 owner: $backup->server->name,
                 detail: $backup->completed_at?->diffForHumans(),
                 // A locked backup is locked for a reason, and one that runs has no

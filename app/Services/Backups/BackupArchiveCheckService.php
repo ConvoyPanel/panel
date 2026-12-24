@@ -79,7 +79,7 @@ class BackupArchiveCheckService
             && $listings->contains(fn (array $listing) => $this->archives->candidates($backup, $listing['archives'])->isNotEmpty());
 
         if ($isComplete && ! $isOpen && $backup->missing_since === null) {
-            $backup->update(['missing_since' => now()]);
+            $backup->markMissing();
         }
     }
 

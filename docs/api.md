@@ -159,6 +159,8 @@ misspelled filter never returns the whole list.
 - A disk's size is a whole number of GiB.
 - `cpu` is a number of cores, and `speed_limit` is in bytes a second.
 - `-1` is no limit for traffic and backups. `speed_limit` is `null` for no limit.
+- A backup's `size` is that of the server's disks. On a Proxmox Backup Server `addedSize` is what the backup added, which
+  counts toward the limit instead. It's `null` on other storages, and when Proxmox didn't say. Then `size` counts.
 - Times are ISO 8601 in UTC, such as `2026-11-21T12:00:00Z`.
 
 ## Retrying writes safely

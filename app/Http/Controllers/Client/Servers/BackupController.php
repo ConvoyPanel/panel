@@ -45,7 +45,7 @@ class BackupController
                 // A failed or unfinished backup has no file to measure.
                 SortsByExpression::named(
                     'size',
-                    'case when backups.error_code is null and backups.completed_at is not null then backups.size end',
+                    'case when backups.error_code is null and backups.completed_at is not null then '.Backup::COUNTED_SIZE.' end',
                 ),
                 SortsByExpression::named('createdAt', 'backups.created_at'),
             ])

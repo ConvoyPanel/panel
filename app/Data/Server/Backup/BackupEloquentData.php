@@ -30,6 +30,8 @@ class BackupEloquentData extends Data
         public ?string $errorMessage,
         public ?string $fileName,
         public ?int $size,
+        // Bytes it added to a backup server, which the storage limit then counts instead.
+        public ?int $addedSize,
         // Percent written so far, while it runs.
         public ?int $progress,
         // Its archive was deleted outside Convoy, so it can't be restored.
@@ -62,6 +64,7 @@ class BackupEloquentData extends Data
                 : null,
             fileName: $backup->file_name,
             size: $backup->getRawOriginal('size') !== null ? (int) $backup->size : null,
+            addedSize: $backup->added_size,
             progress: $backup->progress,
             isMissing: $backup->missing_since !== null,
             completedAt: $backup->completed_at

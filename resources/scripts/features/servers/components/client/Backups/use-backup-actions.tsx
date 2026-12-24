@@ -229,7 +229,9 @@ const useBackupActions = () => {
                       title: t`Delete ${name}?`,
                       description: backup.isMissing
                           ? t`Its file was already deleted outside Convoy. This takes it off the list.`
-                          : t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
+                          : backup.addedSize === null
+                            ? t`Deleting this backup removes its file from the backup storage. This can't be undone.`
+                            : t`This can't be undone. Data that newer backups still use stays, so it can free less than its size.`,
                       confirmText: t`Delete`,
                       confirmButton: { variant: 'destructive' },
                       action: () => deleteBackup(serverUuid, backup.uuid),
