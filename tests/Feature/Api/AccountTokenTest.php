@@ -55,6 +55,17 @@ it('reaches the owner\'s servers with a bearer token', function () {
         ->assertOk();
 });
 
+it('says that the application API takes another kind of token', function () {
+    $token = mintAccountToken(User::factory()->create());
+
+    $this->withToken($token)->getJson('/api/application/v1/servers')
+        ->assertForbidden()
+        ->assertExactJson([
+            'message' => 'The application API takes an application token, and this is a personal access token.',
+            'code' => 'application_token_required',
+        ]);
+});
+
 it('denies a read-scoped token from a write on servers', function () {
     $user = User::factory()->create();
     $server = Server::factory()->create(['user_id' => $user->id]);

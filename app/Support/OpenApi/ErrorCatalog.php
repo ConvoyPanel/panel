@@ -116,6 +116,7 @@ final class ErrorCatalog
     /** What only the application API answers. */
     public const APPLICATION = [
         // Tokens and roles
+        'application_token_required' => [403, 'The application API takes an application token, not a personal access token.'],
         'token_ip_not_allowed' => [403, "The token can't be used from this address."],
         'token_creator_blocked' => [403, 'The administrator who created the token lost their access.'],
         'permission_missing' => [403, "The administrator's role doesn't allow this."],

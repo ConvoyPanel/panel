@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\SystemActor;
 use App\Models\User;
+use App\Support\Api\TokenRequest;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +39,10 @@ class AdminAuthenticate
         }
 
         if (! $actor || ! $actor->isAdmin()) {
+            if (TokenRequest::is($request)) {
+                throw RefusedException::forbidden('application_token_required', __('The application API takes an application token, and this is a personal access token.'));
+            }
+
             throw new AccessDeniedHttpException;
         }
 
