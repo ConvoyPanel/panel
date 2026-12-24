@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\Webhooks\DeliverWebhookJob;
 use Illuminate\Support\Str;
 
 return [
@@ -85,6 +86,7 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis:webhooks' => 300,
     ],
 
     /*
@@ -178,6 +180,21 @@ return [
             'timeout' => 300,
             'nice' => 0,
         ],
+
+        // Webhook deliveries, which wait up to ten seconds for a receiver. On their own workers, so
+        // one that hangs never holds up an install or a power action.
+        'supervisor-webhooks' => [
+            'connection' => 'redis',
+            'queue' => [DeliverWebhookJob::QUEUE],
+            'balance' => 'auto',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -187,11 +204,19 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-webhooks' => [
+                'maxProcesses' => 3,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
         ],
 
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
+            ],
+            'supervisor-webhooks' => [
+                'maxProcesses' => 1,
             ],
         ],
     ],
