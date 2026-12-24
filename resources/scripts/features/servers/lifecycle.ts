@@ -1,5 +1,11 @@
+import {
+    type Deployment,
+    DeploymentStatus,
+    DeploymentType,
+} from '@/features/servers/types'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { differenceInHours } from 'date-fns'
 
 /**
  * Whether a server can be used. One whose migration failed can: its guest is
@@ -7,6 +13,19 @@ import { msg } from '@lingui/core/macro'
  */
 export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
     lifecycle === 'ready' || lifecycle === 'migration_failed'
+
+/**
+ * Whether the server's last deployment is a rebuild that failed in the last
+ * day. On a server that still runs what it ran before, an older one is no
+ * longer news.
+ */
+export const hasRebuildJustFailed = (
+    deployment: Deployment | null | undefined
+) =>
+    deployment?.type === DeploymentType.Reinstall &&
+    deployment.status === DeploymentStatus.Failed &&
+    deployment.completedAt !== null &&
+    differenceInHours(new Date(), deployment.completedAt) < 24
 
 /** What each lifecycle stage is called in the server lists. */
 export const lifecycleLabels: Record<

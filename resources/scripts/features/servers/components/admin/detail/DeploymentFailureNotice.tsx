@@ -6,6 +6,7 @@ import { useDismissMigrationFailure } from '@/features/servers/admin/migration.t
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { stepFailedLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
+import { hasRebuildJustFailed } from '@/features/servers/lifecycle.ts'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
@@ -36,7 +37,8 @@ const titles: Record<DeploymentType, MessageDescriptor> = {
 
 /**
  * The server's last deployment, when it failed: the step, why, and what the
- * node said. It stays until the next one. A failed migration can also be
+ * node said. It stays until the next one, or a day when the server goes on as
+ * it was. A failed migration can also be
  * dismissed, since the server is still usable and may need nothing else, and a
  * restore whose settings weren't applied can be finished from here. So can a
  * failed deletion, and a failed install on the owner's page.
@@ -55,6 +57,13 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
 
     // Back to choosing a system, so what failed before is over.
     if (server.lifecycle === ServerLifecycle.DeferredOsSelection) return null
+
+    if (
+        deployment.type === DeploymentType.Reinstall &&
+        server.lifecycle === ServerLifecycle.Ready &&
+        !hasRebuildJustFailed(deployment)
+    )
+        return null
 
     const isMigration = deployment.type === DeploymentType.Migrate
 

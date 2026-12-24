@@ -1,3 +1,4 @@
+import { useBackupQuota } from '@/features/servers/backups/api.ts'
 import OSSelectionForm from '@/features/servers/components/client/Rebuild/OSSelectionForm'
 import { useImageGroups } from '@/features/servers/detail/api.ts'
 import type { Deployment } from '@/features/servers/types'
@@ -23,32 +24,33 @@ interface Props {
 
 /**
  * The install form under a failed install, filled in with what that one was
- * started with, and the way to a backup for whoever may restore one. Nothing
- * for someone who can do neither.
+ * started with, and the way to a backup if there is one to restore. Nothing for
+ * someone who can do neither.
  */
 const RetryInstallation = ({ server, deployment }: Props) => {
     const canInstall = server.permissions.includes('settings.reinstall')
     const canRestore =
         server.permissions.includes('backup.read') &&
         server.permissions.includes('backup.restore')
+    const hasBackups = (useBackupQuota()?.count ?? 0) > 0
     const { data: groups, isError } = useImageGroups(
         canInstall ? server.uuid : undefined
     )
 
     if (!canInstall && !canRestore) return null
 
-    const restore = canRestore && (
+    const restore = canRestore && hasBackups && (
         <Button variant={'outline'} size={'sm'} asChild>
             <Link
                 to={'/servers/$serverUuid/backups'}
                 params={{ serverUuid: server.uuid }}
             >
-                <Trans>Restore a backup instead</Trans>
+                <Trans>Restore a backup</Trans>
             </Link>
         </Button>
     )
 
-    if (!canInstall) return <div>{restore}</div>
+    if (!canInstall) return restore ? <div>{restore}</div> : null
 
     const image = deployment?.image
     const settings = deployment?.settings

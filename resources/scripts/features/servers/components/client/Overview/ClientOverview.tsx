@@ -116,7 +116,7 @@ const ClientOverview = () => {
             <Heading />
             <Toolbar />
             <RestoreFailureNotice />
-            <RebuildFailureNotice />
+            <RebuildFailureNotice server={server} />
             <Usage server={server} />
             <div
                 className={
