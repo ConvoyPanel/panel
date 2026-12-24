@@ -131,6 +131,16 @@ it('starts the guest again after a failed migration, once its node answers', fun
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
 });
 
+it('has a server that was suspended during the move start once that is lifted', function () {
+    fakePowerState('stopped');
+    // It was off by then, for the move.
+    $this->server->update(['suspended_at' => now(), 'is_started_on_unsuspend' => false]);
+
+    app()->call([new RestartSourceGuestJob($this->deployment->id, $this->server->node_id), 'handle']);
+
+    expect($this->server->fresh()->is_started_on_unsuspend)->toBeTrue();
+});
+
 it('leaves the guest alone when something happened to the server since', function (Closure $change) {
     fakePowerState('stopped');
     $nodeId = $this->server->node_id;

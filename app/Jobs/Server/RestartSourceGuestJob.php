@@ -92,7 +92,14 @@ class RestartSourceGuestJob implements ShouldQueue
                 $onboot->giveBack($transfer);
             }
 
-            if ($transfer?->was_running === false || $server->isSuspended()) {
+            if ($transfer?->was_running === false) {
+                return;
+            }
+
+            // Suspended during the move, which had stopped it: it stays off until that is lifted.
+            if ($server->isSuspended()) {
+                $server->update(['is_started_on_unsuspend' => true]);
+
                 return;
             }
 
