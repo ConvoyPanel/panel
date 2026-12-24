@@ -62,7 +62,7 @@ const AccountMenu = () => {
                     color as a 20% inner ring, no outline around it. */}
                 <button
                     type='button'
-                    className='focus-visible:shadow-focus rounded-full outline-none'
+                    className='focus-visible:shadow-focus focus-visible:hover:shadow-focus rounded-full transition-shadow outline-none hover:shadow-[0_0_0_3px_var(--hover)]'
                     aria-label={t`Open account menu`}
                 >
                     <UserAvatar
