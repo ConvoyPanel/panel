@@ -363,7 +363,9 @@ const MigrateServerModal = ({ server }: Props) => {
 
                     {plan && plan.candidates.length > 0 && (
                         <RadioGroup
-                            className={'gap-2'}
+                            // The cards' outline is outside their box, and the
+                            // drawer cuts off what is above its first one.
+                            className={'gap-2 pt-px'}
                             value={picked ?? ''}
                             onValueChange={value => setPicked(String(value))}
                         >

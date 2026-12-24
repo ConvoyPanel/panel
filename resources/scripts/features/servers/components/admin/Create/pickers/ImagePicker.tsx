@@ -1,11 +1,13 @@
-import { useImageGroups } from '@/features/images/api.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
-import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
-import type { ImageDefinition, ImageGroup } from '@/types/image.ts'
+import {
+    type ImageCatalogEntry,
+    useImageCatalog,
+} from '@/features/images/use-image-catalog.ts'
+import type { ImageDefinition } from '@/types/image.ts'
 import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
-import { useQueries } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -28,31 +30,6 @@ import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 import { imageNeeds } from '../form'
 import PickerTrigger from './PickerTrigger'
-
-interface Entry {
-    group: ImageGroup
-    images: ImageDefinition[]
-}
-
-/** Every group with its images, the groups' own lists loaded side by side. */
-const useImageCatalog = () => {
-    const { data: groups, isLoading } = useImageGroups({})
-    const lists = useQueries({
-        queries: (groups ?? []).map(group =>
-            imageDefinitionQueries.list(group.uuid, {})
-        ),
-    })
-
-    const entries: Entry[] = (groups ?? []).map((group, i) => ({
-        group,
-        images: lists[i]?.data ?? [],
-    }))
-
-    return {
-        entries,
-        isLoading: isLoading || lists.some(list => list.isLoading),
-    }
-}
 
 const matches = (text: string | null | undefined, query: string) =>
     !!text && text.toLowerCase().includes(query)
@@ -88,7 +65,7 @@ const ImagePicker = () => {
         name: ['imageGroupId', 'imageUuid', 'disk'],
     })
     const size = { disk }
-    const { entries, isLoading } = useImageCatalog()
+    const { entries, isLoading, isDeleted } = useImageCatalog()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
     const [activeUuid, setActiveUuid] = useState<string | null>(null)
@@ -134,14 +111,14 @@ const ImagePicker = () => {
     const active =
         visible.find(entry => entry.group.uuid === activeUuid) ?? visible[0]
 
-    const pick = (entry: Entry, image: ImageDefinition) => {
+    const pick = (entry: ImageCatalogEntry, image: ImageDefinition) => {
         setValue('imageGroupId', entry.group.uuid, { shouldDirty: true })
         setValue('imageUuid', image.uuid, { shouldDirty: true })
         clearErrors('imageUuid')
         setOpen(false)
     }
 
-    const pickGroup = (entry: Entry) => {
+    const pickGroup = (entry: ImageCatalogEntry) => {
         const [only] = entry.images
 
         // One image: nothing to choose between, so the group is the pick.
@@ -305,7 +282,18 @@ const ImagePicker = () => {
                                                 'text-muted-foreground px-2 py-6 text-center'
                                             }
                                         >
-                                            <Trans>No images found</Trans>
+                                            {entries.length > 0 ? (
+                                                <Trans>No images found</Trans>
+                                            ) : (
+                                                <Link
+                                                    to={'/admin/images'}
+                                                    className={
+                                                        'text-foreground underline underline-offset-4'
+                                                    }
+                                                >
+                                                    <Trans>Add an image</Trans>
+                                                </Link>
+                                            )}
                                         </p>
                                     )}
                                 </PopoverBody>
@@ -412,6 +400,16 @@ const ImagePicker = () => {
                     </Popover>
                     {fieldState.error ? (
                         <FormMessage />
+                    ) : isDeleted(imageUuid) ? (
+                        <p
+                            role={'alert'}
+                            className={'text-hint text-danger-text'}
+                        >
+                            <Trans>
+                                The image chosen before was deleted. Choose
+                                another one.
+                            </Trans>
+                        </p>
                     ) : (
                         selectedNeeds && (
                             <p

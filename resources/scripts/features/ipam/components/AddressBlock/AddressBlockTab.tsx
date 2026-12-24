@@ -30,6 +30,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { TabsContent } from '@/components/ui/Tabs'
 
@@ -77,6 +78,13 @@ const AddressBlockTab = () => {
     // not moved or deleted, and the pool takes no other block.
     const { data: group } = useAddressBlockGroup()
     const isLocked = !!group?.natNetwork
+
+    const create = isLocked ? undefined : (
+        <CreateAddressBlockModal
+            addressBlockGroupId={groupId}
+            mutate={mutate}
+        />
+    )
 
     const renderActions = (block: AddressBlock) => (
         <>
@@ -215,13 +223,14 @@ const AddressBlockTab = () => {
                         </div>
                     )
                 }}
-                rightActions={
-                    isLocked ? undefined : (
-                        <CreateAddressBlockModal
-                            addressBlockGroupId={groupId}
-                            mutate={mutate}
-                        />
-                    )
+                rightActions={create}
+                emptyState={
+                    <SimpleEmptyState
+                        illustration={'network'}
+                        title={t`No blocks`}
+                        description={t`Servers get their addresses from this group's blocks.`}
+                        action={create}
+                    />
                 }
                 {...tableProps}
             />

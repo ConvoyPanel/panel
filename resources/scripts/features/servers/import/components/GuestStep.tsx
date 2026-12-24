@@ -1,9 +1,11 @@
+import { useNodeOptions } from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { cn } from '@/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconLock } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
@@ -160,6 +162,7 @@ const GuestStep = ({
     const { t } = useLingui()
     const { data, isPending, isError, refetch, isRefetching } =
         useImportableGuests()
+    const { data: nodes } = useNodeOptions()
     const [query, setQuery] = useState('')
 
     const guests = data?.guests ?? []
@@ -171,6 +174,27 @@ const GuestStep = ({
     const blockReason =
         preview?.blockReason &&
         describeBlockReason(preview.blockReason, preview.blockProperties)
+
+    if (nodes?.pagination.total === 0) {
+        return (
+            <Card>
+                <CardContent>
+                    <SimpleEmptyState
+                        illustration={'node'}
+                        title={t`No nodes`}
+                        description={t`Add the Proxmox host whose VMs you want to import.`}
+                        action={
+                            <Button asChild>
+                                <Link to={'/admin/nodes/create'}>
+                                    <Trans>Add node</Trans>
+                                </Link>
+                            </Button>
+                        }
+                    />
+                </CardContent>
+            </Card>
+        )
+    }
 
     if (data && guests.length === 0 && unreachable.length === 0) {
         return (
