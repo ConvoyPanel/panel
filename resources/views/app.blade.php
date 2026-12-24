@@ -20,6 +20,7 @@
     @vite('resources/scripts/app.tsx')
 </head>
 <body class="font-sans antialiased">
+<noscript>{{ __('Convoy needs JavaScript. Turn it on, or allow it for this page, and reload.') }}</noscript>
 <div id="root"></div>
 </body>
 </html>

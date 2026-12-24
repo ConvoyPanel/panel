@@ -96,7 +96,7 @@ const FormToolbar = ({ title, actions }: Props) => {
             >
                 <h1
                     className={cn(
-                        'text-foreground text-figure sm:text-heading min-w-0 flex-1 truncate font-medium',
+                        'text-foreground text-figure sm:text-heading min-w-0 flex-1 truncate font-medium max-[359px]:text-sm max-[359px]:whitespace-normal',
                         // Down to 14px once stuck. The size itself moves rather
                         // than a scale, so a title cut short on a phone gets
                         // the room back as it shrinks.

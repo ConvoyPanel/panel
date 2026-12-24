@@ -618,7 +618,7 @@ const AddressDialog = ({
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <ResponsiveDialogBody>
                         <InputForm
                             name={name}
@@ -696,7 +696,7 @@ const RelayDialog = ({
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <ResponsiveDialogBody>
                         <SelectForm
                             name={'relayId'}

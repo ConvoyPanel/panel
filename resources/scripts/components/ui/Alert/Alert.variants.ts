@@ -9,7 +9,7 @@ import { cva } from 'class-variance-authority'
 const alertVariants = cva(
     [
         'rounded-card relative grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 px-3 py-2.5 text-sm ring-1 ring-inset',
-        'has-[>[data-slot=alert-action]]:grid-cols-[auto_minmax(0,1fr)_auto]',
+        'sm:has-[>[data-slot=alert-action]]:grid-cols-[auto_minmax(0,1fr)_auto]',
         '[&>svg]:col-start-1 [&>svg]:row-span-2 [&>svg]:row-start-1 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0',
     ],
     {

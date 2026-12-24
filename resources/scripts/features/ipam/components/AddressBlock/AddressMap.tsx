@@ -371,6 +371,7 @@ const AddressMap = ({
         <div className={'flex flex-col gap-3'}>
             <div className={'flex flex-wrap items-center gap-2'}>
                 <form
+                    noValidate
                     className={'flex w-full items-center gap-2 sm:w-auto'}
                     onSubmit={event => {
                         event.preventDefault()

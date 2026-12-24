@@ -828,6 +828,7 @@ const ToolButton = ({
                 <Button
                     size='icon'
                     variant='ghost'
+                    aria-label={label}
                     className={cn(
                         'text-zinc-200 hover:bg-zinc-800 hover:text-white',
                         active && 'bg-zinc-800 text-white'
