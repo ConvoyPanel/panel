@@ -32,6 +32,8 @@ class RefuseWhileNodeChangesPaused
             'POST servers/import/guests/*/*',
             // Takes servers out of the queue to move.
             'DELETE servers/migrations',
+            // Says that a failed move was seen.
+            'DELETE servers/*/migration/failure',
             'PATCH servers/*',
             'POST servers/*/confirm-guest',
             'POST servers/*/settings/unsuspend',
