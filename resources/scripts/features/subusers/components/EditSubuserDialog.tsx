@@ -1,5 +1,6 @@
+import { accessLevelOf } from '@/features/subusers/access-levels.ts'
 import { subuserQueries, updateSubuser } from '@/features/subusers/api.ts'
-import PermissionPicker from '@/features/subusers/components/PermissionPicker.tsx'
+import AccessPicker from '@/features/subusers/components/AccessPicker.tsx'
 import {
     type Subuser,
     type SubuserPermissionsInput,
@@ -35,7 +36,10 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
     const { t } = useLingui()
     const form = useForm<SubuserPermissionsInput>({
         resolver: zodResolver(subuserPermissionsSchema),
-        values: { permissions: subuser?.permissions ?? [] },
+        values: {
+            level: accessLevelOf(subuser?.permissions ?? []),
+            permissions: subuser?.permissions ?? [],
+        },
     })
 
     const { mutateAsync: save } = useMutation({
@@ -53,8 +57,8 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
             toast.add({ title: t`Access updated`, type: 'success' })
             close()
         } catch {
-            // The permission picker has no field error, so this toast is the
-            // only message.
+            // The access picker has no field for what the server refuses, so
+            // this toast is the only message.
             toast.add({ title: t`Couldn't update access`, type: 'error' })
         }
     }
@@ -64,7 +68,7 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
             open={subuser !== null}
             onOpenChange={open => !open && close()}
         >
-            <ResponsiveDialogContent className={'@container sm:max-w-2xl'}>
+            <ResponsiveDialogContent className={'@container sm:max-w-lg'}>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {subuser?.name}
@@ -72,8 +76,8 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
-                        <ResponsiveDialogBody>
-                            <PermissionPicker name={'permissions'} />
+                        <ResponsiveDialogBody className={'flex flex-col gap-5'}>
+                            <AccessPicker />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose

@@ -1,5 +1,5 @@
 import { shareServer, subuserQueries } from '@/features/subusers/api.ts'
-import PermissionPicker from '@/features/subusers/components/PermissionPicker.tsx'
+import AccessPicker from '@/features/subusers/components/AccessPicker.tsx'
 import {
     type ShareServerInput,
     shareServerSchema,
@@ -36,7 +36,8 @@ interface Props {
     server: string
 }
 
-const defaultValues: ShareServerInput = { email: '', permissions: [] }
+// No level: it's for the owner to choose.
+const defaultValues = { email: '', level: undefined, permissions: [] }
 
 const ShareServerDialog = ({ server }: Props) => {
     const { t } = useLingui()
@@ -82,7 +83,7 @@ const ShareServerDialog = ({ server }: Props) => {
             toast.add({ title: t`Server shared`, type: 'success' })
             close()
         } catch (error) {
-            // The permission picker has no field error.
+            // The access picker has no field for what the server refuses.
             setFormError(form, error, t`Couldn't share the server`)
         }
     }
@@ -101,7 +102,7 @@ const ShareServerDialog = ({ server }: Props) => {
                     </Button>
                 }
             />
-            <ResponsiveDialogContent className={'@container sm:max-w-2xl'}>
+            <ResponsiveDialogContent className={'@container sm:max-w-lg'}>
                 {invite ? (
                     <>
                         <ResponsiveDialogHeader>
@@ -162,7 +163,7 @@ const ShareServerDialog = ({ server }: Props) => {
                                         type={'email'}
                                         autoComplete={'off'}
                                     />
-                                    <PermissionPicker name={'permissions'} />
+                                    <AccessPicker />
                                 </ResponsiveDialogBody>
                                 <ResponsiveDialogFooter className={'mt-4'}>
                                     <ResponsiveDialogClose

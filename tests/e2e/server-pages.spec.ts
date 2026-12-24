@@ -280,6 +280,9 @@ test('a permission brings the page it needs', async ({ page }) => {
     await page.getByRole('button', { name: 'Share server' }).first().click()
 
     const dialog = page.getByRole('dialog', { name: 'Share server' })
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await dialog.getByRole('radio', { name: /Custom/ }).click()
+
     const list = dialog.getByRole('checkbox', { name: 'List backups' })
     await dialog.getByRole('checkbox', { name: 'Take backups' }).click()
     await expect(list).toBeChecked()
@@ -367,49 +370,46 @@ test('an install has one progress, and an older one is not taken for it', async 
     await expect(page.getByText('37%', { exact: true })).toBeVisible()
 })
 
-test('what somebody can do fits on one line', async ({ page }) => {
+test('a server is shared at a level, and the list says which', async ({
+    page,
+}) => {
     await mockState(page, () => ({}))
-    await page.route('**/api/client/servers/*/subusers', route =>
-        route.fulfill({
+    const person = (id: number, name: string, permissions: string[]) => ({
+        uuid: `5f4b1c52-7f0e-4c0b-9d0e-00000000000${id}`,
+        name,
+        email: `${name.toLowerCase()}@e2e.test`,
+        avatarUrl: null,
+        isPending: false,
+        permissions,
+        createdAt: '2026-12-20T10:00:00Z',
+    })
+    const view = [
+        'firewall.read',
+        'backup.read',
+        'activity.read',
+        'statistics.read',
+    ]
+    let sent: { email: string; permissions: string[] } | undefined
+    await page.route('**/api/client/servers/*/subusers', route => {
+        if (route.request().method() === 'POST') {
+            sent = route.request().postDataJSON()
+
+            return route.fulfill({ json: { data: person(3, 'Eve', view) } })
+        }
+
+        return route.fulfill({
             json: {
                 data: [
-                    {
-                        uuid: '5f4b1c52-7f0e-4c0b-9d0e-000000000004',
-                        name: 'Ada Lovelace',
-                        email: 'ada@e2e.test',
-                        avatarUrl: null,
-                        isPending: false,
-                        permissions: [
-                            'backup.read',
-                            'backup.create',
-                            'backup.restore',
-                        ],
-                        createdAt: '2026-12-20T10:00:00Z',
-                    },
+                    person(1, 'Ada', view),
+                    person(2, 'Bob', ['backup.read', 'backup.create']),
+                    person(4, 'Cy', []),
                 ],
             },
         })
-    )
+    })
 
     const server = await customerServer(page)
     await page.goto(`/servers/${server.uuidShort}/sharing`)
-
-    const cell = page.getByRole('cell', { name: /^List backups/ })
-    await expect(cell).toContainText('and 1 more')
-    const box = (await cell.boundingBox())!
-    expect(box.width).toBeGreaterThan(200)
-    expect(box.height).toBeLessThan(70)
-})
-
-test('a panel without images says so where the first one is chosen', async ({
-    page,
-}) => {
-    await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
-    await page.route('**/settings/image-groups', route =>
-        route.fulfill({ json: { data: [] } })
-    )
-
-    const server = await customerServer(page)
     await expect(page.getByRole('row', { name: /Ada/ })).toContainText(
         'View only'
     )
@@ -512,6 +512,22 @@ test('behind NAT, Overview lists where the forwards are reached', async ({
     await expect(
         rows.first().getByRole('button', { name: /SSH address/ })
     ).toBeVisible()
+
+    // Without a public address there's nothing to connect to.
+    publicAddress = null
+    await page.reload()
+    await expect(rows).toHaveText(['10.30.10.2Private', '10.30.10.1Gateway'])
+})
+
+test('a panel without images says so where the first one is chosen', async ({
+    page,
+}) => {
+    await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({ json: { data: [] } })
+    )
+
+    const server = await customerServer(page)
     await page.goto(`/servers/${server.uuidShort}`)
 
     await expect(
