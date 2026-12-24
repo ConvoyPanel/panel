@@ -39,26 +39,62 @@ const SECOND = 'w-[25%]'
 const ACTION = 'w-[14%]'
 const muted = 'text-muted-foreground whitespace-nowrap'
 
+/** Which VM the wizard starts with. */
+const ImportLink = ({ nodeId, vmid }: { nodeId: number; vmid: number }) => (
+    <Button size={'sm'} variant={'outline'} asChild>
+        <Link
+            to={'/admin/servers/import'}
+            search={{ guest: `${nodeId}:${vmid}` }}
+        >
+            <Trans>Import</Trans>
+        </Link>
+    </Button>
+)
+
+/** What is known about the VM of a server that isn't at the server's node and VMID. */
+const whereItsVmIs = ({ guestLocation, isReplaced }: ComparedServer) => {
+    if (guestLocation) {
+        const node = isolate(guestLocation.nodeName)
+        const { vmid } = guestLocation
+
+        return (
+            <Trans>
+                Its VM is on {node}, VMID {vmid}
+            </Trans>
+        )
+    }
+
+    return isReplaced && <Trans>Another VM has its VMID</Trans>
+}
+
 const nameColumn: CardTableColumn<ComparedServer> = {
     key: 'name',
     headerClassName: NAME,
     className: NAME,
-    cell: server => (
-        <span className={'flex min-w-0 flex-col items-start'}>
-            <Link
-                to={'/admin/servers/$serverId'}
-                params={{ serverId: String(server.id) }}
-                className={'font-medium hover:underline'}
-            >
-                <bdi>{server.name}</bdi>
-            </Link>
-            {server.isReplaced && (
-                <span className={'text-hint text-muted-foreground font-normal'}>
-                    <Trans>Another VM has its VMID</Trans>
-                </span>
-            )}
-        </span>
-    ),
+    cell: server => {
+        const detail = whereItsVmIs(server)
+
+        return (
+            <span className={'flex min-w-0 flex-col items-start'}>
+                <Link
+                    to={'/admin/servers/$serverId'}
+                    params={{ serverId: String(server.id) }}
+                    className={'font-medium hover:underline'}
+                >
+                    <bdi>{server.name}</bdi>
+                </Link>
+                {detail && (
+                    <span
+                        className={
+                            'text-hint text-muted-foreground font-normal'
+                        }
+                    >
+                        {detail}
+                    </span>
+                )}
+            </span>
+        )
+    },
 }
 
 const placeColumns = <
@@ -144,8 +180,13 @@ const MissingTable = ({
                         align: 'right',
                         headerClassName: ACTION,
                         className: ACTION,
+                        // Deleting it before its VM is imported would leave
+                        // nothing that says whose the VM is.
                         cell: server =>
-                            canManage && (
+                            canManage &&
+                            (server.guestLocation ? (
+                                <ImportLink {...server.guestLocation} />
+                            ) : (
                                 <Button
                                     size={'sm'}
                                     variant={'destructiveOutline'}
@@ -153,7 +194,7 @@ const MissingTable = ({
                                 >
                                     <Trans>Delete</Trans>
                                 </Button>
-                            ),
+                            )),
                     },
                 ]}
             />
@@ -218,19 +259,7 @@ const UnmanagedTable = ({
                         align: 'right',
                         headerClassName: ACTION,
                         className: ACTION,
-                        cell: guest =>
-                            canManage && (
-                                <Button size={'sm'} variant={'outline'} asChild>
-                                    <Link
-                                        to={'/admin/servers/import'}
-                                        search={{
-                                            guest: `${guest.nodeId}:${guest.vmid}`,
-                                        }}
-                                    >
-                                        <Trans>Import</Trans>
-                                    </Link>
-                                </Button>
-                            ),
+                        cell: guest => canManage && <ImportLink {...guest} />,
                     },
                 ]}
             />
@@ -298,19 +327,23 @@ const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
                         className: ACTION,
                         cell: server =>
                             canManage &&
-                            server.change === 'stop' && (
-                                <Button
-                                    size={'sm'}
-                                    variant={'outline'}
-                                    loading={
-                                        suspension.isPending &&
-                                        suspension.variables === server.uuid
-                                    }
-                                    onClick={() => unsuspend(server)}
-                                >
-                                    <Trans>Unsuspend</Trans>
-                                </Button>
-                            ),
+                            (server.guestLocation ? (
+                                <ImportLink {...server.guestLocation} />
+                            ) : (
+                                server.change === 'stop' && (
+                                    <Button
+                                        size={'sm'}
+                                        variant={'outline'}
+                                        loading={
+                                            suspension.isPending &&
+                                            suspension.variables === server.uuid
+                                        }
+                                        onClick={() => unsuspend(server)}
+                                    >
+                                        <Trans>Unsuspend</Trans>
+                                    </Button>
+                                )
+                            )),
                     },
                 ]}
             />

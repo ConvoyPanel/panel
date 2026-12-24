@@ -1,6 +1,7 @@
 import AddressText from '@/features/servers/components/AddressText.tsx'
 import { formatGib } from '@/features/servers/components/admin/Create/form.ts'
 import { useUser } from '@/features/users/api.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
@@ -96,6 +97,27 @@ const groupAddresses = (addresses: ImportAddress[], decisions: Decisions) => {
     }
 
     return { groups: [...groups.entries()], removed }
+}
+
+/** The two often have the same name, so it says where the other one is. */
+const PreviousServer = ({
+    server,
+}: {
+    server: NonNullable<ImportPreview['previousServer']>
+}) => {
+    const name = isolate(server.name)
+    const node = isolate(server.nodeName)
+    const { vmid } = server
+
+    return (
+        <NoticeLine>
+            <Trans>
+                This is the VM of {name}, which Convoy has on {node}, VMID{' '}
+                {vmid}. After the import, delete that server with "Keep the VM
+                on Proxmox" ticked.
+            </Trans>
+        </NoticeLine>
+    )
 }
 
 /** Step 4: everything the import will record, a card per step. */
@@ -202,6 +224,10 @@ const ReviewStep = ({
                     </Trans>
                 </CardDetail>
             </ReviewCard>
+
+            {preview.previousServer && (
+                <PreviousServer server={preview.previousServer} />
+            )}
 
             {preview.hasDormantFirewallRules && (
                 <NoticeLine>

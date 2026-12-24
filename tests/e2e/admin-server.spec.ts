@@ -135,6 +135,140 @@ test('an import without a node leads to adding one', async ({ page }) => {
     )
 })
 
+/** The import page with one VM on it, and what the panel answers when that is read. */
+const openImport = async (
+    page: Page,
+    answer: { status?: number; json: Record<string, unknown> }
+) => {
+    await page.route('**/api/admin/servers/import/guests', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    guests: [
+                        {
+                            nodeId: 1,
+                            nodeName: 'us-west',
+                            vmid: 161,
+                            name: 'shop',
+                            status: 'running',
+                            cpuCount: 2,
+                            memory: 2 * 1024 ** 3,
+                            diskSize: 20 * 1024 ** 3,
+                            uptimeInSeconds: 7200,
+                            blockReason: null,
+                            blockProperties: null,
+                        },
+                    ],
+                    unreachable: [],
+                    containerCount: 0,
+                },
+            },
+        })
+    )
+    await page.route('**/api/admin/servers/import/guests/1/161', route =>
+        route.fulfill(answer)
+    )
+    await page.goto('/admin/servers/import?guest=1:161')
+}
+
+for (const { what, status, code, message, shown } of [
+    {
+        what: 'an error of the panel',
+        status: 500,
+        code: 'server_error',
+        message: 'Server Error',
+        shown: 'Try again. If the problem continues, check your connection.',
+    },
+    {
+        what: 'a node that is away',
+        status: 503,
+        code: 'node_unreachable',
+        message: "Convoy couldn't reach us-west.",
+        shown: "Convoy couldn't reach us-west.",
+    },
+]) {
+    test(`a VM that can't be read for an import: ${what}`, async ({ page }) => {
+        await openImport(page, { status, json: { message, code } })
+
+        const alert = page.getByRole('alert').filter({ hasText: 'shop' })
+        await expect(alert).toContainText("Couldn't read shop")
+        await expect(alert).toContainText(shown)
+        await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
+    })
+}
+
+test('the import says which server to delete after it', async ({ page }) => {
+    await openImport(page, {
+        json: {
+            data: {
+                nodeId: 1,
+                nodeName: 'us-west',
+                vmid: 161,
+                name: 'shop',
+                cpuCount: 2,
+                memory: 2 * 1024 ** 3,
+                digest: 'a',
+                smbiosUuid: '5f4b1c52-7f0e-4c0b-9d0e-000000000161',
+                previousServer: {
+                    id: 9,
+                    name: 'shop',
+                    nodeName: 'us-east',
+                    vmid: 160,
+                },
+                bridge: 'vmbr0',
+                macAddress: 'BC:24:11:00:00:01',
+                vlanTag: null,
+                networkInterfaceId: 1,
+                isInterfaceVlanAware: false,
+                isVlanAwareSetInProxmox: false,
+                pools: [{ id: 1, name: 'NAT' }],
+                disks: [
+                    {
+                        interface: 'scsi0',
+                        size: 20 * 1024 ** 3,
+                        isBoot: true,
+                        storageId: 1,
+                        storageName: 'local-lvm',
+                    },
+                ],
+                addresses: [
+                    {
+                        ip: '10.60.0.3',
+                        prefixLength: 24,
+                        version: 'ipv4',
+                        gateway: '10.60.0.1',
+                        verdict: 'mint',
+                        block: { id: 1, name: '10.60.0.0/24' },
+                        pool: { id: 1, name: 'NAT' },
+                        addressId: null,
+                        holder: null,
+                        candidates: [],
+                    },
+                ],
+                extraInterfaces: [],
+                hasDormantFirewallRules: false,
+                tags: [],
+                blockReason: null,
+                blockProperties: null,
+            },
+        },
+    })
+
+    const next = page.getByRole('button', { name: 'Continue' })
+    await next.click()
+    await page.getByRole('button', { name: 'Owner', exact: true }).click()
+    await page.getByRole('option', { name: /E2E User/ }).click()
+    await next.click()
+    await next.click()
+
+    await expect(
+        page.getByText(
+            /^This is the VM of .*shop.*, which Convoy has on .*us-east.*, VMID 160\. After the import, delete that server/
+        )
+    ).toBeVisible()
+    await expect(page.getByText('10.60.0.0/24')).toBeVisible()
+})
+
 /** The server's page, after its last migration failed at one of its last steps. */
 const openFailedMigration = async (
     page: Page,
@@ -235,6 +369,7 @@ test('a migration that failed on the new node can go on, also once dismissed', a
 
     await retry.click()
     await expect.poll(() => calls).toEqual(['resume', 'dismiss', 'resume'])
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('a migration that failed at its end says what is missing', async ({
@@ -269,65 +404,3 @@ test('a migration that failed at its end says what is missing', async ({
             .getByText(/also deletes its VM on the node it was being moved to/)
     ).toBeVisible()
 })
-
-/** The import page with one VM on it, and what the panel answers when that is read. */
-const openImport = async (
-    page: Page,
-    answer: { status?: number; json: Record<string, unknown> }
-) => {
-    await page.route('**/api/admin/servers/import/guests', route =>
-        route.fulfill({
-            json: {
-                data: {
-                    guests: [
-                        {
-                            nodeId: 1,
-                            nodeName: 'us-west',
-                            vmid: 161,
-                            name: 'shop',
-                            status: 'running',
-                            cpuCount: 2,
-                            memory: 2 * 1024 ** 3,
-                            diskSize: 20 * 1024 ** 3,
-                            uptimeInSeconds: 7200,
-                            blockReason: null,
-                            blockProperties: null,
-                        },
-                    ],
-                    unreachable: [],
-                    containerCount: 0,
-                },
-            },
-        })
-    )
-    await page.route('**/api/admin/servers/import/guests/1/161', route =>
-        route.fulfill(answer)
-    )
-    await page.goto('/admin/servers/import?guest=1:161')
-}
-
-for (const { what, status, code, message, shown } of [
-    {
-        what: 'an error of the panel',
-        status: 500,
-        code: 'server_error',
-        message: 'Server Error',
-        shown: 'Try again. If the problem continues, check your connection.',
-    },
-    {
-        what: 'a node that is away',
-        status: 503,
-        code: 'node_unreachable',
-        message: "Convoy couldn't reach us-west.",
-        shown: "Convoy couldn't reach us-west.",
-    },
-]) {
-    test(`a VM that can't be read for an import: ${what}`, async ({ page }) => {
-        await openImport(page, { status, json: { message, code } })
-
-        const alert = page.getByRole('alert').filter({ hasText: 'shop' })
-        await expect(alert).toContainText("Couldn't read shop")
-        await expect(alert).toContainText(shown)
-        await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
-    })
-}

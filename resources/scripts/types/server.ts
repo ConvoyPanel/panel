@@ -105,6 +105,8 @@ export interface Server {
     isSwitchPending: boolean
     /** The node it goes to when its turn comes. Null for non-admin viewers too. */
     waitsToMoveTo: string | null
+    /** Where Convoy found its VM when its own node doesn't have it. Only on an admin's view of one server. */
+    guestLocation: App.Data.Server.GuestLocationData | null
     /** The guest's live power state per the last poll, or null for "we cannot say". */
     powerState: App.Enums.Server.PowerState | null
     cpu: number

@@ -43,6 +43,23 @@ const pretendRestored = async (page: Page) => {
                             vmid: 104,
                             isReplaced: false,
                             change: null,
+                            guestLocation: null,
+                        },
+                        {
+                            id: 5,
+                            uuid: 'e',
+                            name: 'moved',
+                            ownerName: 'Ada',
+                            nodeId: 1,
+                            nodeName: 'pve-01',
+                            vmid: 105,
+                            isReplaced: true,
+                            change: null,
+                            guestLocation: {
+                                nodeId: 3,
+                                nodeName: 'pve-03',
+                                vmid: 205,
+                            },
                         },
                     ],
                     unmanaged: [
@@ -57,7 +74,18 @@ const pretendRestored = async (page: Page) => {
                     changing: [
                         { id: 2, name: 'mail', change: 'finish_migration' },
                         { id: 3, name: 'shop', change: 'finish_restore' },
+                        {
+                            id: 4,
+                            name: 'interrupted',
+                            change: 'undo_migration',
+                            guestLocation: {
+                                nodeId: 3,
+                                nodeName: 'pve-03',
+                                vmid: 114,
+                            },
+                        },
                     ].map(server => ({
+                        guestLocation: null,
                         ...server,
                         uuid: server.name,
                         ownerName: 'Ada',
@@ -85,12 +113,13 @@ test.describe('as an admin', () => {
         await expect(notice).toBeVisible()
         await page.getByRole('link', { name: 'Compare servers' }).click()
 
+        const missing = page.getByRole('table', {
+            name: 'Servers in Convoy whose VM is gone',
+        })
         await expect(
-            page
-                .getByRole('table', {
-                    name: 'Servers in Convoy whose VM is gone',
-                })
+            missing
                 .getByRole('row', { name: /web-01/ })
+                .getByRole('button', { name: 'Delete' })
         ).toBeVisible()
         await expect(
             page.getByText(/^Not answering, so not compared: .*pve-02/)
@@ -111,9 +140,29 @@ test.describe('as an admin', () => {
             'Its restore is finished'
         )
 
+        // Convoy knows where the VMs of these two are.
+        for (const [row, place, guest] of [
+            [
+                missing.getByRole('row', { name: /moved/ }),
+                /Its VM is on .*pve-03.*, VMID 205/,
+                /guest=3(:|%3A)205/,
+            ],
+            [
+                changing.getByRole('row', { name: /interrupted/ }),
+                /Its VM is on .*pve-03.*, VMID 114/,
+                /guest=3(:|%3A)114/,
+            ],
+        ] as const) {
+            await expect(row).toContainText(place)
+            await expect(
+                row.getByRole('link', { name: 'Import' })
+            ).toHaveAttribute('href', guest)
+            await expect(row.getByRole('button')).toHaveCount(0)
+        }
+
         await page.getByRole('button', { name: 'Continue' }).click()
         const question = page.getByRole('alertdialog')
-        await expect(question).toContainText('2 differences are still open.')
+        await expect(question).toContainText('4 differences are still open.')
         await question.getByRole('button', { name: 'Continue' }).click()
 
         await expect(page).toHaveURL(/\/admin\/servers$/)

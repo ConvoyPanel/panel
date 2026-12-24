@@ -245,6 +245,28 @@ it('calls a block without a name by its network', function () {
     expect($preview()->json('data.addresses.0.candidates.*.name'))->toEqualCanonicalizing(['1.1.1.0/24', '1.1.0.0/16']);
 });
 
+it('says which server lost the guest, and imports it', function () {
+    // The UUID in the fixture's config.
+    fakeImportReads([importGuest(101, 'pve1')]);
+    $uuid = $this->service->preview($this->node, 101)->smbiosUuid;
+    $lost = Server::factory()->create([
+        'node_id' => Node::factory()->create()->id, 'storage_id' => $this->storage->id, 'vmid' => 101, 'name' => 'shop', 'smbios_uuid' => $uuid,
+    ]);
+
+    // It still has its VM, so this one is a copy.
+    expect($this->service->preview($this->node, 101)->previousServer)->toBeNull();
+
+    $lost->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+
+    expect($this->service->preview($this->node, 101)->previousServer->toArray())->toBe([
+        'id' => $lost->id, 'name' => 'shop', 'node_name' => $lost->node->display_name, 'vmid' => 101,
+    ]);
+
+    $imported = $this->action->execute($this->node, 101, ($this->input)())['server'];
+
+    expect($imported->vmid)->toBe(101)->and($lost->fresh()->flag_reason)->toBe(ServerFlagReason::GUEST_MISSING);
+});
+
 it('will not import a guest whose addresses Convoy cannot see', function (string $ipconfig) {
     fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => $ipconfig]);
 

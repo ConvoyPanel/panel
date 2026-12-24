@@ -13,6 +13,7 @@ use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Models\UnmanagedGuest;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\GuestIdentityService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
@@ -23,14 +24,18 @@ use Illuminate\Support\Str;
  * they use.
  *
  * A panel restored from a backup doesn't know the servers created since, and
- * would give their addresses to new ones.
+ * would give their addresses to new ones. One of them can also be the VM of a
+ * server that lost its own ({@see LostGuestService}).
  */
 class UnmanagedGuestService
 {
     /** An address changed in Proxmox is noticed after this long. */
     private const RESCAN_MINUTES = 15;
 
-    public function __construct(private ProxmoxConfigClient $config) {}
+    public function __construct(
+        private ProxmoxConfigClient $config,
+        private NodeChangePause $pause,
+    ) {}
 
     /**
      * Record which VMs on the node have no server.
@@ -46,8 +51,9 @@ class UnmanagedGuestService
                 fn (Builder $query) => $query->where('node_id', $node->id),
             )
             ->pluck('vmid')
-            // The copy a move is making belongs to its server already.
-            ->merge(ServerMigrationTransfer::query()->unfinished()->where('destination_node_id', $node->id)->pluck('destination_vmid'))
+            // The copy a move is making belongs to its server already. While changes are paused nothing
+            // moves, and it can be the only VM the server has.
+            ->merge($this->pause->isActive() ? [] : ServerMigrationTransfer::query()->unfinished()->where('destination_node_id', $node->id)->pluck('destination_vmid'))
             ->flip();
 
         $unmanaged = $guests
@@ -79,7 +85,7 @@ class UnmanagedGuestService
     }
 
     /**
-     * Read the addresses from their settings, one request per VM.
+     * Read the UUID and the addresses from their settings, one request per VM.
      *
      * @throws ConnectionException
      */
@@ -91,7 +97,9 @@ class UnmanagedGuestService
             $stub->setRelation('node', $node);
 
             try {
-                $guest->addresses = $this->addressesIn($this->config->setNode($node)->setServer($stub)->getRawConfig());
+                $config = $this->config->setNode($node)->setServer($stub)->getRawConfig();
+                $guest->smbios_uuid = GuestIdentityService::uuidIn($config);
+                $guest->addresses = $this->addressesIn($config);
             } catch (ConvoyRequestException) {
                 // Deleted since, most likely. The next poll drops it, and until
                 // then the addresses read before stay taken.

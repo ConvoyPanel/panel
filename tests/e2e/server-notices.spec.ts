@@ -330,6 +330,44 @@ test.describe('as an admin', () => {
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 
+    test('a missing VM that is on another node is imported, not replaced', async ({
+        page,
+    }) => {
+        let isFound = true
+        await openServer(page, () => ({
+            isNodeUnreachable: false,
+            isGuestMissing: true,
+            flagReason: 'guest_missing',
+            flagProperties: { vmid: 161, node: 'us-east' },
+            vmid: 161,
+            node: { id: 1, displayName: 'us-east' },
+            guestLocation: isFound
+                ? { nodeId: 2, nodeName: 'us-west', vmid: 162 }
+                : null,
+        }))
+
+        const notice = page.getByRole('alert').filter({ hasText: 'VM' })
+        await expect(notice).toContainText(
+            /This server's VM is on .*us-west.*, VMID 162/
+        )
+        await expect(
+            notice.getByRole('link', { name: 'Import' })
+        ).toHaveAttribute('href', /guest=2(:|%3A)162/)
+        await expect(
+            notice.getByRole('link', { name: 'Restore a backup' })
+        ).toHaveCount(0)
+        await expect(notice.getByRole('button')).toHaveCount(0)
+
+        isFound = false
+        await page.reload()
+
+        await expect(notice).toContainText("This server's VM is gone")
+        await expect(
+            notice.getByRole('link', { name: 'Restore a backup' })
+        ).toBeVisible()
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+
     for (const [what, code, flag] of [
         ['is gone', 'guest_missing', { isGuestMissing: true }],
         ['was replaced', 'guest_not_recognized', { isGuestUnrecognized: true }],
