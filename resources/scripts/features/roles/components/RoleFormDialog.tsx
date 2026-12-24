@@ -240,7 +240,12 @@ const RoleFormDialog = ({ target, close }: Props) => {
             open={target !== null}
             onOpenChange={open => !open && close()}
         >
-            <ResponsiveDialogContent className={'@container sm:max-w-2xl'}>
+            <ResponsiveDialogContent
+                // The permissions scroll between the title and the buttons.
+                className={
+                    '@container sm:max-w-2xl md:flex md:flex-col md:overflow-hidden'
+                }
+            >
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {editing ? (
@@ -257,7 +262,13 @@ const RoleFormDialog = ({ target, close }: Props) => {
                         onSubmit={form.handleSubmit(submit)}
                         className={'contents'}
                     >
-                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
+                        <ResponsiveDialogBody
+                            // 4px of room for the fields' focus ring, which the
+                            // scroll box would cut off.
+                            className={
+                                'relative flex flex-col gap-4 md:-m-1 md:min-h-0 md:overflow-y-auto md:p-1'
+                            }
+                        >
                             <InputForm
                                 name={'name'}
                                 label={t`Name`}

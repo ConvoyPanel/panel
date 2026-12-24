@@ -18,6 +18,7 @@ import {
 } from '@/features/servers/detail/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server, ServerLifecycle } from '@/types/server'
+import { cn } from '@/utils'
 import { handleFormErrors } from '@/utils/http'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -193,7 +194,12 @@ const RebuildForm = ({ server }: Props) => {
         <Form {...form}>
             <form
                 onSubmit={form.handleSubmit(confirm)}
-                className={'grid grid-cols-1 gap-2 @md:gap-4'}
+                // The other cards come with the list. How many rows of systems
+                // there are isn't known before, so they would move.
+                className={cn(
+                    'grid grid-cols-1 gap-2 @md:gap-4',
+                    !imageGroups && !imageGroupsFailed && '*:not-first:hidden'
+                )}
             >
                 <Card>
                     <CardHeader>

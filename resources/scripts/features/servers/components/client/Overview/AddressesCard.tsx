@@ -75,7 +75,9 @@ const AddressesCard = ({ addresses }: Props) => {
             </CardHeader>
             <CardContent variant={'rows'}>
                 {rows === undefined ? (
-                    [0, 1].map(index => (
+                    // As many as a server with IPv4, IPv6 and their gateways,
+                    // so the rows start at the height they end up with.
+                    [0, 1, 2, 3].map(index => (
                         <CardRow key={index}>
                             <Skeleton className={'h-4 w-32'} />
                         </CardRow>

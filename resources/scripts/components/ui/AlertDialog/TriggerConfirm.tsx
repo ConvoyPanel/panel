@@ -11,6 +11,10 @@ import {
 import { createPortal } from 'react-dom'
 
 import { Button } from '@/components/ui/Button'
+import {
+    OverlayPresence,
+    RootOpenProvider,
+} from '@/components/ui/Dialog/held-content.tsx'
 import { useTriggerMorph } from '@/components/ui/Dialog/trigger-morph.ts'
 
 import type { ConfirmDialogButtonProps } from './ConfirmDialog.types.ts'
@@ -145,7 +149,8 @@ const TriggerConfirm = ({
     } = confirmButton ?? {}
 
     return createPortal(
-        <>
+        <RootOpenProvider value={open}>
+            <OverlayPresence />
             <div
                 aria-hidden={'true'}
                 data-slot={'trigger-confirm-scrim'}
@@ -220,7 +225,7 @@ const TriggerConfirm = ({
                     </Button>
                 </div>
             </div>
-        </>,
+        </RootOpenProvider>,
         document.body
     )
 }

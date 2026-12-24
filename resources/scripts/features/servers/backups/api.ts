@@ -118,19 +118,26 @@ export const useBackupListParams = (): BackupListParams => {
  * the same query key as the list, so it is a cache read rather than a second
  * request.
  */
-export const useBackupQuota = (): BackupQuota | undefined => {
+export const useBackupQuota = (): BackupQuota | undefined =>
+    useBackupQuotaQuery().quota
+
+/** The same, for a place that holds room for it until it is known not to come. */
+export const useBackupQuotaQuery = (): {
+    quota: BackupQuota | undefined
+    isError: boolean
+} => {
     const { serverUuid } = useParams({ strict: false }) as {
         serverUuid: string
     }
     const params = useBackupListParams()
     const { data: server } = useServer()
-    const { data } = useQuery(backupQueries.list(serverUuid, params))
+    const { data, isError } = useQuery(backupQueries.list(serverUuid, params))
 
-    if (!server || !data) return undefined
+    if (!server || !data) return { quota: undefined, isError }
 
     const { countLimit, sizeLimit } = server.backup
 
-    return {
+    const quota = {
         count: data.backupCount,
         size: data.backupSize,
         countLimit,
@@ -145,6 +152,8 @@ export const useBackupQuota = (): BackupQuota | undefined => {
         hasNoStorage: !server.backup.hasStorage,
         isUnavailable: countLimit === 0,
     }
+
+    return { quota, isError }
 }
 
 /**

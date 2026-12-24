@@ -17,7 +17,10 @@ import {
 } from 'react'
 
 import { DialogOverlay, DialogPortal } from '@/components/ui/Dialog'
-import { HoldWhileClosing } from '@/components/ui/Dialog/held-content.tsx'
+import {
+    HoldWhileClosing,
+    OverlayPresence,
+} from '@/components/ui/Dialog/held-content.tsx'
 import { pressedTrigger } from '@/components/ui/Dialog/pressed-trigger.ts'
 import { useTriggerMorph } from '@/components/ui/Dialog/trigger-morph.ts'
 
@@ -93,7 +96,7 @@ const TRIGGER_WIDTH = 400
  * faint scrim of `TriggerConfirm`, on the morph's timing.
  */
 const triggerBackdrop =
-    'bg-black/6 dark:bg-black/30 duration-[340ms] data-ending-style:duration-[220ms] motion-reduce:duration-150'
+    'bg-black/6 dark:bg-black/30 duration-[340ms] data-ending-style:duration-[220ms] data-ending-style:ease-out motion-reduce:duration-150'
 
 const surfaces = {
     // Dialogs are solid (handoff section 6): white, radius 18, the ring and
@@ -200,6 +203,7 @@ const DialogContent = ({
                 backdropClassName={backdropClassName}
                 {...props}
             >
+                <OverlayPresence />
                 <DialogStackContext.Provider value={reportDescendantHeight}>
                     <HoldWhileClosing>{children}</HoldWhileClosing>
                 </DialogStackContext.Provider>

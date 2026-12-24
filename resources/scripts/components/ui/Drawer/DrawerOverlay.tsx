@@ -14,6 +14,7 @@ const DrawerOverlay = ({
             // fades with the drag instead of only on open/close.
             'ease-drawer opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-[340ms] data-ending-style:duration-[220ms]',
             'data-ending-style:opacity-0 data-starting-style:opacity-0',
+            'motion-reduce:duration-150 motion-reduce:data-ending-style:duration-150',
             className
         )}
         {...props}

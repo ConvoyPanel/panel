@@ -27,7 +27,8 @@ import {
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Switch } from '@/components/ui/Switch'
 
-const PAGE_SIZE = 50
+/** Entries a page. The first page is asked for by the page around the card. */
+export const PAGE_SIZE = 50
 
 const actionStyles = {
     ACCEPT: 'text-success',
@@ -186,7 +187,7 @@ const FirewallLogCard = ({ uuid, canEdit }: Props) => {
         ? t`Nothing is being logged`
         : options && isLoggingUnmatched
           ? describeLoggedDirections(options)
-          : options && !isError
+          : options && !isError && !isLoading
             ? t`Logged by individual rules`
             : null
 

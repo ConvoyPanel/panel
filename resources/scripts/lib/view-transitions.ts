@@ -1,6 +1,8 @@
 import { QueryClient } from '@tanstack/react-query'
 import { AnyRouter } from '@tanstack/react-router'
 
+import { overlayState } from '@/lib/overlays.ts'
+
 /*
  * View transitions (the CSS half is at the end of app.css).
  *
@@ -25,6 +27,11 @@ import { AnyRouter } from '@tanstack/react-router'
  * other page in (see `installRouteTransitions`).
  *
  * `rows` and `theme` are started by `startViewTransition` below.
+ *
+ * Neither rows nor a page moves while a dialog, sheet, drawer or menu is on
+ * screen, its closing included: the named elements are painted above the
+ * snapshot that holds the popup, so they would cover it. A page then just
+ * replaces the other one, and rows wait for the popup (`use-row-transition`).
  */
 
 export type RouteTransition =
@@ -121,9 +128,34 @@ export const startViewTransition = (
     cleanup?: () => void
 ) => {
     if (!canStartViewTransition()) return null
+    // A theme change names nothing, so the menu it was picked in is part of it.
+    if (kind === 'rows' && overlayState() !== 'none') return null
 
     return run(kind, update, cleanup)
 }
+
+/*
+ * The last history entry change was a back or forward swipe that the browser
+ * animated itself. iOS slides a screenshot of the other page in under the
+ * finger and only fires popstate once it is let go. A transition started then
+ * would snapshot the page that was just swiped away, put it back on screen and
+ * animate out of it a second time.
+ *
+ * `hasUAVisualTransition` says whether the browser animated. On a touch screen
+ * it is not asked: back and forward there are usually a swipe, and not every
+ * browser that animates one reports it.
+ *
+ * Added as this file loads, before the router exists: listeners on the window
+ * run in the order they were added, capture or not, and the router starts the
+ * navigation in its own.
+ */
+let swiped = false
+
+window.addEventListener('popstate', event => {
+    swiped =
+        touchScreen.matches ||
+        ('hasUAVisualTransition' in event && event.hasUAVisualTransition)
+})
 
 const isVisible = (element: Element) => element.getClientRects().length > 0
 
@@ -288,30 +320,6 @@ export const installRouteTransitions = (
 ) => {
     let clicked: RowClick | null = null
 
-    /*
-     * The last history entry change was a back or forward swipe that the
-     * browser animated itself. iOS slides a screenshot of the other page in
-     * under the finger and only fires popstate once it is let go. A transition
-     * started then would snapshot the page that was just swiped away, put it
-     * back on screen and animate out of it a second time.
-     *
-     * `hasUAVisualTransition` says whether the browser animated. On a touch
-     * screen it is not asked: back and forward there are usually a swipe, and
-     * not every browser that animates one reports it. Capture, so this is set
-     * before the router's own popstate listener starts the navigation.
-     */
-    let swiped = false
-
-    window.addEventListener(
-        'popstate',
-        event => {
-            swiped =
-                touchScreen.matches ||
-                ('hasUAVisualTransition' in event &&
-                    event.hasUAVisualTransition)
-        },
-        true
-    )
     router.history.subscribe(({ action }: { action: { type: string } }) => {
         if (action.type === 'PUSH' || action.type === 'REPLACE') swiped = false
     })
@@ -363,6 +371,12 @@ export const installRouteTransitions = (
             isLive(from) ||
             isLive(to)
         ) {
+            void commit()
+            return
+        }
+
+        if (overlayState() !== 'none') {
+            finishActive()
             void commit()
             return
         }

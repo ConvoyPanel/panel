@@ -9,13 +9,29 @@ import {
 import type { ComponentProps } from 'react'
 
 import {
+    OverlayPresence,
+    RootOpenProvider,
+    useTrackedOpen,
+} from '@/components/ui/Dialog/held-content.tsx'
+import {
     fieldFocus,
     fieldInvalid,
     fieldSurface,
     fieldTransition,
 } from '@/components/ui/Field/field-styles.ts'
 
-const Select = SelectPrimitive.Root
+const Select = <Value, Multiple extends boolean | undefined = false>({
+    onOpenChange,
+    ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) => {
+    const [open, track] = useTrackedOpen(props, onOpenChange)
+
+    return (
+        <RootOpenProvider value={open}>
+            <SelectPrimitive.Root {...props} onOpenChange={track} />
+        </RootOpenProvider>
+    )
+}
 
 const SelectGroup = ({ className, ...props }: SelectPrimitive.Group.Props) => (
     <SelectPrimitive.Group
@@ -111,13 +127,16 @@ const SelectContent = ({
                 data-slot='select-content'
                 data-align-trigger={alignItemWithTrigger}
                 // Glass, like every menu and popover (Frost board): radius
-                // 12, 4px around 32px rows.
+                // 12, 4px around 32px rows. Over its trigger it only fades:
+                // Base UI measures the popup to line its item up with the
+                // trigger, and a scale would throw that off.
                 className={cn(
-                    'glass text-popover-foreground rounded-tray data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 pointer-events-auto relative isolate z-[60] max-h-[var(--available-height)] w-[var(--anchor-width)] min-w-36 origin-[var(--transform-origin)] overflow-x-hidden overflow-y-auto duration-100 data-[align-trigger=true]:animate-none motion-reduce:animate-none',
+                    'glass text-popover-foreground rounded-tray data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 pointer-events-auto relative isolate z-[60] max-h-[var(--available-height)] w-[var(--anchor-width)] min-w-36 origin-[var(--transform-origin)] overflow-x-hidden overflow-y-auto duration-100 data-[align-trigger=true]:[--tw-enter-scale:1]! data-[align-trigger=true]:[--tw-exit-scale:1]! motion-reduce:animate-none',
                     className
                 )}
                 {...props}
             >
+                <OverlayPresence />
                 <SelectScrollUpButton />
                 {/* Upstream leaves List unpadded and gets the inset from
                     SelectGroup's `p-1`, but every consumer here puts SelectItems

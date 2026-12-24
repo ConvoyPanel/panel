@@ -104,6 +104,7 @@ const DataTable = <TData,>({
     searchPlaceholder,
     query: _query,
     setQuery: _setQuery,
+    isSearchPending = false,
     paginated,
     page: _page,
     setPage: _setPage,
@@ -158,6 +159,13 @@ const DataTable = <TData,>({
         defaultProp: '',
         onChange: _setQuery,
     })
+
+    // The search the rows on screen answer. Rows kept from before are no sign
+    // of a search by themselves: sorting and paging keep them too.
+    const [answeredQuery, setAnsweredQuery] = useState(query)
+    const isAnswered =
+        !!incomingData && !incomingIsPlaceholderData && !isSearchPending
+    if (isAnswered && answeredQuery !== query) setAnsweredQuery(query)
 
     const [page, setPage] = useControllableState({
         prop: _page,
@@ -405,6 +413,7 @@ const DataTable = <TData,>({
                     filterFields={filterFields}
                     searchable={searchable}
                     searchPlaceholder={searchPlaceholder}
+                    isSearching={!isAnswered && answeredQuery !== query}
                     rightActions={rightActions}
                     mobileAction={mobileAction}
                     table={table}

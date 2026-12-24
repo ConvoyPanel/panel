@@ -58,6 +58,8 @@ export interface DataTableProps<TData> extends Omit<
     searchPlaceholder?: string
     query?: string
     setQuery?: (query: string) => void
+    /** The search box has text that hasn't been asked for yet (`useDataTable`). */
+    isSearchPending?: boolean
     paginated?: boolean
     page?: number
     setPage?: (page: number) => void

@@ -1,4 +1,5 @@
 import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
+import { redirectPath } from '@/features/auth/redirect.ts'
 import { serverQueries } from '@/features/servers/api.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 
@@ -13,7 +14,7 @@ import { queryClient } from '@/lib/query-client.ts'
  * sends back.
  */
 export const landingPath = async (redirectTo?: string) => {
-    if (redirectTo) return `/${redirectTo.slice(1)}`
+    if (redirectTo) return redirectPath(redirectTo)
 
     try {
         await cacheUser()

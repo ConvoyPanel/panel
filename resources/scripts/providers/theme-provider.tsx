@@ -33,26 +33,29 @@ export function ThemeProvider({
         () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
     )
 
-    // A layout effect, so the class is on <html> by the time the render that
+    // The head of app.blade.php sets the class for the first paint, the same
+    // way. A layout effect, so the class is on <html> by the time the render that
     // changed the theme returns: the theme switch below snapshots the page
     // right after it.
     useLayoutEffect(() => {
         const root = window.document.documentElement
+        const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 
-        root.classList.remove('light', 'dark')
+        const apply = () => {
+            const dark =
+                theme === 'system' ? systemDark.matches : theme === 'dark'
 
-        if (theme === 'system') {
-            const systemTheme = window.matchMedia(
-                '(prefers-color-scheme: dark)'
-            ).matches
-                ? 'dark'
-                : 'light'
-
-            root.classList.add(systemTheme)
-            return
+            root.classList.toggle('dark', dark)
+            root.classList.toggle('light', !dark)
         }
 
-        root.classList.add(theme)
+        apply()
+
+        if (theme !== 'system') return
+
+        systemDark.addEventListener('change', apply)
+
+        return () => systemDark.removeEventListener('change', apply)
     }, [theme])
 
     const value = {

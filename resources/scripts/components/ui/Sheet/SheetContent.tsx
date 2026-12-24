@@ -4,7 +4,10 @@ import { Trans } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import type { VariantProps } from 'class-variance-authority'
 
-import { HoldWhileClosing } from '@/components/ui/Dialog/held-content.tsx'
+import {
+    HoldWhileClosing,
+    OverlayPresence,
+} from '@/components/ui/Dialog/held-content.tsx'
 import { SheetPortal } from '@/components/ui/Sheet'
 import sheetVariants from '@/components/ui/Sheet/Sheet.variants.ts'
 import SheetOverlay from '@/components/ui/Sheet/SheetOverlay.tsx'
@@ -29,6 +32,7 @@ const SheetContent = ({
             className={cn(sheetVariants({ side }), className)}
             {...props}
         >
+            <OverlayPresence />
             <HoldWhileClosing>{children}</HoldWhileClosing>
             <SheetPrimitive.Close
                 className={

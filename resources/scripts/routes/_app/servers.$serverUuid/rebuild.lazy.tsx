@@ -35,12 +35,8 @@ const RebuildServerPage = () => {
             {server ? (
                 <RebuildForm server={server} />
             ) : (
-                // One skeleton per card, at roughly the height each settles at.
-                <div className={'grid grid-cols-1 gap-2 @md:gap-4'}>
-                    <Skeleton className={'h-64'} />
-                    <Skeleton className={'h-44'} />
-                    <Skeleton className={'h-72'} />
-                </div>
+                // As tall as the card the form starts with.
+                <Skeleton className={'h-57'} />
             )}
         </div>
     )

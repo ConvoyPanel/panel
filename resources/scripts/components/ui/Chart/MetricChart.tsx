@@ -50,6 +50,8 @@ export interface MetricChartProps {
     size?: 'default' | 'lg'
     /** History still loading: the frame holds its height with a placeholder. */
     loading?: boolean
+    /** The samples are another range's, kept until the new ones are here. */
+    stale?: boolean
     /** Shown in place of the plot when there is nothing to draw. */
     message?: ReactNode
     /** Ease a new set of samples into place. Off for a scrolling window. */
@@ -189,6 +191,7 @@ const MetricChart = ({
     formatStamp = formatTime,
     size = 'default',
     loading = false,
+    stale = false,
     message,
     animate = true,
     className,
@@ -381,9 +384,10 @@ const MetricChart = ({
                 </div>
             ) : (
                 <div
-                    className={
-                        'mt-[13px] grid grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 pr-2'
-                    }
+                    className={cn(
+                        'mt-[13px] grid grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 pr-2 transition-opacity duration-150 motion-reduce:transition-none',
+                        stale && 'opacity-50'
+                    )}
                 >
                     <div
                         data-chart-plot={''}

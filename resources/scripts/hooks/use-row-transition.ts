@@ -1,6 +1,13 @@
-import { RefObject, useLayoutEffect, useReducer, useRef } from 'react'
+import {
+    RefObject,
+    useEffect,
+    useLayoutEffect,
+    useReducer,
+    useRef,
+} from 'react'
 import { flushSync } from 'react-dom'
 
+import { overlayState, overlaysClosed } from '@/lib/overlays.ts'
 import {
     canStartViewTransition,
     startViewTransition,
@@ -38,6 +45,10 @@ const rowsMoved = (
  * the transition, and lets the new one through inside it. `scope` is the
  * element whose rows are named for the transition (`data-vt-rows`).
  *
+ * A form that adds or removes a row is usually still closing when the new list
+ * arrives. The rows then wait until it is gone. When something stays open,
+ * such as a filter menu, they change without moving.
+ *
  * Pass `ids` in display order, or null while there is no data.
  */
 const useRowTransition = <T>(
@@ -46,34 +57,68 @@ const useRowTransition = <T>(
     scope: RefObject<HTMLElement | null>
 ): T => {
     const shown = useRef<Shown<T>>({ value, ids })
+    const latest = useRef<Shown<T>>(shown.current)
+    // The wait for a popup to close, if there is one. Replaced or cleared to
+    // cancel it.
+    const wait = useRef<symbol | null>(null)
     const [, rerender] = useReducer((count: number) => count + 1, 0)
 
     const moved = rowsMoved(shown.current.ids, ids)
     const signature = ids?.join('\n') ?? null
 
     useLayoutEffect(() => {
-        const next = { value, ids }
+        latest.current = { value, ids }
 
         if (!moved) {
-            shown.current = next
+            wait.current = null
+            shown.current = latest.current
             return
         }
 
-        const element = scope.current
         const apply = () => {
-            shown.current = next
+            shown.current = latest.current
             rerender()
         }
-        const release = () => element?.removeAttribute('data-vt-rows')
 
-        element?.setAttribute('data-vt-rows', '')
+        const move = () => {
+            const element = scope.current
+            const release = () => element?.removeAttribute('data-vt-rows')
 
-        if (!startViewTransition('rows', () => flushSync(apply), release)) {
-            release()
-            apply()
+            element?.setAttribute('data-vt-rows', '')
+
+            if (!startViewTransition('rows', () => flushSync(apply), release)) {
+                release()
+                apply()
+            }
         }
+
+        if (overlayState() === 'none') {
+            wait.current = null
+            move()
+            return
+        }
+
+        if (wait.current) return
+
+        const waiting = Symbol('wait')
+        wait.current = waiting
+
+        void overlaysClosed().then(clear => {
+            if (wait.current !== waiting) return
+            wait.current = null
+
+            if (clear) move()
+            else apply()
+        })
         // `ids` is rebuilt on every render. `signature` is what changes.
     }, [value, signature])
+
+    useEffect(
+        () => () => {
+            wait.current = null
+        },
+        []
+    )
 
     return moved ? shown.current.value : value
 }

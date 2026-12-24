@@ -1,4 +1,4 @@
-import { useBackupQuota } from '@/features/servers/backups/api.ts'
+import { useBackupQuotaQuery } from '@/features/servers/backups/api.ts'
 import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
@@ -17,6 +17,8 @@ import {
 import type { Server } from '@/types/server'
 import { t } from '@lingui/core/macro'
 import { format } from 'date-fns'
+
+import Skeleton from '@/components/ui/Skeleton.tsx'
 
 /**
  * The live state is polled every 50ms, so it is read in the parts that show
@@ -66,7 +68,7 @@ export const backupCount = (count: number, limit: number) =>
  * half its height at most and leaves the rest of that card blank.
  */
 const Specifications = ({ server }: { server: Server | undefined }) => {
-    const quota = useBackupQuota()
+    const { quota, isError } = useBackupQuotaQuery()
 
     const rows: Specification[] | undefined = server && [
         { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
@@ -84,12 +86,17 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
         ...(server.image
             ? [{ id: 'image', label: t`Image`, value: server.image.name }]
             : []),
-        ...(quota && !quota.isUnavailable
+        // The row is there before its count, so the ones around it stay put.
+        ...(server.backup.countLimit !== 0 && (quota || !isError)
             ? [
                   {
                       id: 'backups',
                       label: t`Backups`,
-                      value: backupCount(quota.count, quota.countLimit),
+                      value: quota ? (
+                          backupCount(quota.count, quota.countLimit)
+                      ) : (
+                          <Skeleton className={'h-4 w-16'} />
+                      ),
                   },
               ]
             : []),

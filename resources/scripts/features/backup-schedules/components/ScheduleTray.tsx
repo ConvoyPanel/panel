@@ -9,7 +9,14 @@ import { useState } from 'react'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Badge, Tag } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardRow } from '@/components/ui/Card'
+import {
+    Card,
+    CardContent,
+    CardFooter,
+    CardHeader,
+    CardRow,
+    CardTitle,
+} from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import {
     DropdownMenuItem,
@@ -83,6 +90,31 @@ const LockMark = () => (
 interface Props {
     serverUuid: string
 }
+
+/** The tray while it loads, with everything around its rows already in place. */
+export const ScheduleTraySkeleton = () => (
+    <Card>
+        <CardHeader>
+            <CardTitle>
+                <Trans>Schedules</Trans>
+            </CardTitle>
+        </CardHeader>
+        <CardContent variant='rows'>
+            {[0, 1, 2].map(index => (
+                <CardRow key={index} className='min-h-12'>
+                    <Skeleton className='h-4 w-48' />
+                    <Skeleton className='h-4 w-24' />
+                </CardRow>
+            ))}
+        </CardContent>
+        <CardFooter>
+            <p>
+                <Trans>Times in UTC</Trans>
+            </p>
+            <Skeleton className='h-7 w-28' />
+        </CardFooter>
+    </Card>
+)
 
 /**
  * The server's schedules above its backups: the administrator's policies
@@ -280,17 +312,7 @@ const ScheduleTray = ({ serverUuid }: Props) => {
         )
     }
 
-    if (isLoading || !data) {
-        return (
-            <Card>
-                <CardContent variant='rows'>
-                    <CardRow className='min-h-12'>
-                        <Skeleton className='h-5 w-full' />
-                    </CardRow>
-                </CardContent>
-            </Card>
-        )
-    }
+    if (isLoading || !data) return <ScheduleTraySkeleton />
 
     return (
         <>

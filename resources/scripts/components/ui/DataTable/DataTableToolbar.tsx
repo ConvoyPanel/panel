@@ -19,6 +19,7 @@ interface DataTableToolbarProps<TData> {
     filterFields?: DataTableFilterField<TData>[]
     searchable?: boolean
     searchPlaceholder?: string
+    isSearching?: boolean
     rightActions?: ReactNode
     mobileAction?: ReactNode
 }
@@ -82,6 +83,7 @@ const DataTableToolbar = <TData,>({
     filterFields = [],
     searchable,
     searchPlaceholder,
+    isSearching,
     rightActions,
     mobileAction,
 }: DataTableToolbarProps<TData>) => {
@@ -114,6 +116,7 @@ const DataTableToolbar = <TData,>({
                                 table.setGlobalFilter(e.target.value)
                             }
                             placeholder={searchPlaceholder}
+                            loading={isSearching}
                             className='w-full sm:w-[260px]'
                         />
                         {mobileAction && (

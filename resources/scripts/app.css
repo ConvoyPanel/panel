@@ -35,6 +35,8 @@
  */
 @layer base {
     :root {
+        color-scheme: light;
+
         /* Neutrals */
         --ink: #1c2024;
         --faint: #8b8d98;
@@ -140,6 +142,9 @@
         --elevation-focus: 0 0 0 1px var(--focus), 0 0 0 4px var(--focus-halo);
         --glass: rgba(255, 255, 255, 0.64);
 
+        /* The fill of a field (`fieldSurface` in Field/field-styles.ts). */
+        --field: var(--background);
+
         /* Radii: inner radius = outer radius minus the gap. */
         --radius: 0.625rem;
         --radius-dialog: 18px;
@@ -206,6 +211,9 @@
      * when on, and grey with a dimmed thumb when off.
      */
     .dark {
+        /* Native parts too: scrollbars, date fields, the browser's autofill. */
+        color-scheme: dark;
+
         --ink: #edeef0;
         --faint: #a6aab3;
         --placeholder: #9a9ea7;
@@ -270,6 +278,7 @@
             0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.6),
             0 4px 12px rgba(0, 0, 0, 0.3);
         --glass: rgba(44, 46, 52, 0.72);
+        --field: color-mix(in srgb, var(--input) 30%, transparent);
 
         --chart-1: oklch(0.809 0.105 251.813);
         --chart-2: oklch(0.623 0.214 259.815);
@@ -301,6 +310,14 @@
            reveals the html element's background, which otherwise falls back to
            the browser default (black) and flashes behind sheets/dialogs. */
         @apply bg-background h-full w-full;
+
+        /* What scrolls into view stops 8px short of the window's edge, or of
+           the top bar, which is pinned below sm. */
+        scroll-padding-top: calc(--spacing(14) + 8px);
+
+        @media (width >= 40rem) {
+            scroll-padding-top: 8px;
+        }
     }
 
     /*
@@ -316,6 +333,36 @@
 
     #root {
         @apply isolate h-full w-full;
+    }
+
+    /* The panel's focus ring on every link, not only on those that ask for it. */
+    a:focus-visible {
+        border-radius: var(--radius-tile);
+        box-shadow: var(--elevation-focus);
+        outline: none;
+    }
+
+    /* Focused when the page changes (lib/page-focus.ts), not by Tab. */
+    :is(h1, h2, main)[tabindex='-1'] {
+        outline: none;
+    }
+
+    /*
+     * A field the browser filled in keeps the field's own color. Browsers paint
+     * their fill with !important, so it is clipped to the text, where the text
+     * covers it, and the field's fill goes on top as an inset shadow. That
+     * goes through Tailwind's shadow variable, so the ring stays. Without
+     * `transition: none` the browser's color fades out on every sign-in page.
+     */
+    input:autofill {
+        background-clip: text;
+        caret-color: var(--ink);
+        transition: none !important;
+        -webkit-text-fill-color: var(--ink);
+    }
+
+    [data-slot='input']:autofill {
+        --tw-inset-shadow: inset 0 0 0 100px var(--field);
     }
 
     [data-base-ui-inert] {

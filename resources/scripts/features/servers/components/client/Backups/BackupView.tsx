@@ -1,4 +1,7 @@
-import ScheduleTray from '@/features/backup-schedules/components/ScheduleTray.tsx'
+import { scheduleQueries } from '@/features/backup-schedules/api.ts'
+import ScheduleTray, {
+    ScheduleTraySkeleton,
+} from '@/features/backup-schedules/components/ScheduleTray.tsx'
 import {
     backupQueries,
     quotaBlockedReason,
@@ -21,6 +24,7 @@ import { useParams } from '@tanstack/react-router'
 import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 /**
@@ -43,6 +47,15 @@ const BackupView = () => {
         backupQueries.list(serverUuid, params).queryKey
     )
     const quota = useBackupQuota()
+    // The quota comes with the list. When that failed, the table says so and
+    // nothing else is on its way.
+    const isLoading = !quota && !isError
+    // How many schedules there are decides where the backups start, so they
+    // come after them.
+    const { isPending: isLoadingSchedules } = useQuery(
+        scheduleQueries.list(serverUuid)
+    )
+    const hasSchedules = !!quota && !quota.isUnavailable
     const renderActions = useBackupActions()
 
     const create = (
@@ -85,38 +98,47 @@ const BackupView = () => {
             <Heading>
                 <Trans>Backups</Trans>
             </Heading>
-            <PageToolbar actions={quota && !quota.isUnavailable && create}>
-                <BackupQuota />
+            <PageToolbar
+                actions={
+                    isLoading ? (
+                        <Skeleton className={'h-[34px] w-32'} />
+                    ) : (
+                        quota && !quota.isUnavailable && create
+                    )
+                }
+            >
+                <BackupQuota isLoading={isLoading} />
             </PageToolbar>
             <RestoreFailureNotice />
-            {quota && !quota.isUnavailable && (
-                <ScheduleTray serverUuid={serverUuid} />
+            {isLoading && <ScheduleTraySkeleton />}
+            {hasSchedules && <ScheduleTray serverUuid={serverUuid} />}
+            {!isLoading && !(hasSchedules && isLoadingSchedules) && (
+                <BackupTable
+                    data={data}
+                    page={page}
+                    onPageChange={setPage}
+                    sorting={sorting}
+                    onSortingChange={next => {
+                        setSorting(next)
+                        void setPage(1)
+                    }}
+                    isPlaceholderData={isPlaceholderData}
+                    isError={isError}
+                    onRetry={refetch}
+                    renderActions={renderActions}
+                    emptyState={
+                        <Card>
+                            <CardContent>
+                                <SimpleEmptyState
+                                    illustration={'backup'}
+                                    title={t`No backups`}
+                                    description={t`Create one now, or add a schedule to make them automatically.`}
+                                />
+                            </CardContent>
+                        </Card>
+                    }
+                />
             )}
-            <BackupTable
-                data={data}
-                page={page}
-                onPageChange={setPage}
-                sorting={sorting}
-                onSortingChange={next => {
-                    setSorting(next)
-                    void setPage(1)
-                }}
-                isPlaceholderData={isPlaceholderData}
-                isError={isError}
-                onRetry={refetch}
-                renderActions={renderActions}
-                emptyState={
-                    <Card>
-                        <CardContent>
-                            <SimpleEmptyState
-                                illustration={'backup'}
-                                title={t`No backups`}
-                                description={t`Create one now, or add a schedule to make them automatically.`}
-                            />
-                        </CardContent>
-                    </Card>
-                }
-            />
         </>
     )
 }

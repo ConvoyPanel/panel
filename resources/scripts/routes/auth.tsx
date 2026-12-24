@@ -1,10 +1,12 @@
 import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
+import { redirectPath } from '@/features/auth/redirect.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCompassOff } from '@tabler/icons-react'
 import { Link, Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import { ReactNode } from 'react'
+import { z } from 'zod'
 
 import { queryClient } from '@/lib/query-client.ts'
 
@@ -77,7 +79,9 @@ const NotFound = () => {
 }
 
 export const Route = createFileRoute('/auth')({
-    beforeLoad: async () => {
+    // The page that asked to sign in, carried along by every page here.
+    validateSearch: z.object({ redirect: z.string().optional() }),
+    beforeLoad: async ({ search }) => {
         await cacheUser().catch(_ => {})
 
         const user = queryClient.getQueryData<AuthenticatedUser>(
@@ -85,7 +89,7 @@ export const Route = createFileRoute('/auth')({
         )
 
         if (user !== undefined) {
-            throw redirect({ to: '/' })
+            throw redirect({ to: redirectPath(search.redirect) })
         }
     },
     component: AuthLayout,

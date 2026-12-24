@@ -1,5 +1,6 @@
 import { serverQueries } from '@/features/servers/admin/api.ts'
 import { serverErrors } from '@/features/servers/components/admin/Create/form.ts'
+import StepFocus from '@/features/servers/components/admin/Create/steps/StepFocus.tsx'
 import StepFooter from '@/features/servers/components/admin/Create/steps/StepFooter.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
@@ -403,6 +404,7 @@ const ImportServerPage = () => {
                                     onEdit={goTo}
                                 />
                             )}
+                            <StepFocus step={step} />
 
                             <StepFooter
                                 back={

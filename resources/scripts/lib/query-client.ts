@@ -37,6 +37,17 @@ const isRetryable = (error: unknown): boolean => {
 }
 
 /**
+ * A panel that is restarting, or a lost connection, is often back within
+ * seconds. A 500 rarely fixes itself, so one more try is enough before the
+ * page says what's wrong.
+ */
+const maxRetries = (error: unknown): number => {
+    const status = (error as AxiosError)?.response?.status
+
+    return status && status >= 500 && ![502, 503, 504].includes(status) ? 1 : 3
+}
+
+/**
  * A `refetchInterval` that stops after a 404: the record is gone, and asking
  * again gets the same answer. Use it for any query that polls a single record.
  *
@@ -54,7 +65,7 @@ export const queryClient = new QueryClient({
             staleTime: 30_000,
             refetchOnWindowFocus: false,
             retry: (failureCount, error) =>
-                isRetryable(error) && failureCount < 3,
+                isRetryable(error) && failureCount < maxRetries(error),
         },
     },
 })

@@ -8,10 +8,13 @@ import {
     InputGroupAddon,
     InputGroupInput,
 } from '@/components/ui/InputGroup'
+import Spinner from '@/components/ui/Spinner.tsx'
 
 interface SearchInputProps extends Omit<ComponentProps<'input'>, 'type'> {
     /** Width and placement; the height is fixed at the toolbar's 34px. */
     className?: string
+    /** Turns the search icon into a spinner while results are on their way. */
+    loading?: boolean
 }
 
 /**
@@ -23,6 +26,7 @@ interface SearchInputProps extends Omit<ComponentProps<'input'>, 'type'> {
 const SearchInput = ({
     className,
     placeholder,
+    loading,
     ...props
 }: SearchInputProps) => {
     const { t } = useLingui()
@@ -31,7 +35,11 @@ const SearchInput = ({
     return (
         <InputGroup className={cn('h-[34px]', className)}>
             <InputGroupAddon>
-                <IconSearch aria-hidden />
+                {loading ? (
+                    <Spinner className={'size-[15px]'} />
+                ) : (
+                    <IconSearch aria-hidden />
+                )}
             </InputGroupAddon>
             <InputGroupInput
                 type={'search'}
