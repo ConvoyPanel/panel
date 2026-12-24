@@ -40,7 +40,7 @@ stub ln 'exit 1'
 stub dpkg 'printf "%s" "${STUB_AUDIT:-}"'
 stub getent 'exit 2'
 stub sleep ''
-# With STUB_TREE the installer's downloads come from this checkout. The first
+# With STUB_TREE the installer's downloads come from that checkout. The first
 # https://DOMAIN/up that works is the STUB_CERTIFICATE'th.
 # shellcheck disable=SC2016
 stub curl '
@@ -49,7 +49,8 @@ case "$*" in
     *"/up") echo >> "$STUB_TREE_CALLS"; (( $(wc -l < "$STUB_TREE_CALLS") >= ${STUB_CERTIFICATE:-1} )); exit ;;
     *" -o /dev/null "*) exit 0 ;;
 esac
-[[ -n "${STUB_TREE:-}" && "$3" == -o ]] && cp "$STUB_TREE/${2#*/main/}" "$4"'
+[[ "$2" =~ /(main|v6[^/]+)/(.+)$ ]] || exit 1
+[[ -n "${STUB_TREE:-}" && "$3" == -o ]] && cp "$STUB_TREE/${BASH_REMATCH[2]}" "$4" 2>/dev/null'
 # STUB_DOCKER is what `docker --version` says, STUB_COMPOSE whether the plugin
 # is there, STUB_VOLUMES the volumes of an earlier install and STUB_DIR the
 # directory its containers came from.
@@ -143,6 +144,8 @@ STUB_VOLUMES="convoy_postgres convoy_storage" \
 mkdir -p "$work/other" && : > "$work/other/.env"
 STUB_DIR="$work/other" \
     stops "so does an install elsewhere" "already installed in $work/other" "${ok[@]}"
+STUB_DIR="$work/other" \
+    stops "with a command that finds that one" "CONVOY_DIR=$work/other convoy upgrade" "${ok[@]}"
 STUB_STOPPED=1 stops "and Docker that isn't running" "isn't running" "${ok[@]}"
 STUB_NO_COMPOSE=1 STUB_AUDIT="The following packages are only half configured: docker-ce" \
     stops "a Docker install that was cut off is named" "dpkg --configure -a" "${ok[@]}"
@@ -179,7 +182,7 @@ install_in() {
     shift
     : > "$work/certificate-calls"
     out="$(PATH="$work/bin:$PATH" CONVOY_DIR="$dir" CONVOY_ALLOW_LOW_MEMORY=1 SUDO_USER=eric \
-        STUB_TREE="$here/../.." STUB_TREE_CALLS="$work/certificate-calls" STUB_ADMINS="$work/admins" \
+        STUB_TREE="${tree:-$here/../..}" STUB_TREE_CALLS="$work/certificate-calls" STUB_ADMINS="$work/admins" \
         bash "$installer" --version main "$@" 2>&1 < /dev/null)"
     status=$?
 }
@@ -195,14 +198,38 @@ expect "an install finishes" "0" "$status"
 expect "and waits for the certificate" "https://panel.example.com is ready" "$out"
 password="$(tail -n 1 "$work/admins")"
 expect "the password comes before that wait" "Password   $password" "${out%%waiting for the certificate*}"
-expect "with commands that work for whoever ran sudo" "sudo convoy ps " "$out"
+expect "with commands that work for whoever ran sudo" "sudo CONVOY_DIR=$work/one convoy ps " "$out"
 expect "nothing of it stays on disk" "gone" "$([[ -e "$work/one/.installing" ]] || echo gone)"
 expect "the release is noted for convoy up" "sha256:panel" "$(cat "$work/one/.convoy-release")"
 install_in one "${ok[@]}"
-expect "a second run leaves a finished install alone" "already exists" "$out"
+expect "a second run leaves a finished install alone" "already exists at $work/one. Use 'sudo CONVOY_DIR=$work/one convoy upgrade'" "$out"
 
 STUB_CERTIFICATE=99 install_in slow "${ok[@]}"
 expect "a certificate that doesn't come is said after the password" "no certificate has been issued" "${out#*Password}"
+
+# People get the installer from main, so the release it installs can have an
+# older command, such as this one with what 6.0.0-alpha.8 had.
+tree="$work/older-release"
+mkdir -p "$tree/docker"
+cp "$here/../../compose.yml" "$here/../../.env.docker.example" "$tree"
+printf '  convoy %s \n' up down restart ps logs upgrade backup artisan shell horizon panel-key \
+    enrollment-command support version > "$tree/docker/convoy"
+# Checks that the last install printed only commands which are in FILE's help.
+knows_commands() {
+    local name="$1" file="$2" command missing=""
+    while read -r command; do
+        [[ "$command" == help ]] || grep -q "^  convoy $command " "$file" || missing+=" $command"
+    done < <(sed -nE 's/.*sudo (CONVOY_DIR=[^ ]+ )?convoy ([a-z-]+).*/\2/p' <<<"$out" | sort -u)
+    if [[ "$out" == *" convoy backup"* && -z "$missing" ]]; then pass "$name"; else fail "$name, but it has no:$missing"; fi
+}
+knows_commands "every command it names is there" "$here/../../docker/convoy"
+expect "also the one for a new password" " convoy reset-access you@example.com' makes a new one" "$out"
+STUB_CERTIFICATE=99 install_in older "${ok[@]}" --version 6.0.0-alpha.8
+expect "an older release is installed too" "0" "$status"
+knows_commands "with the commands it has" "$tree/docker/convoy"
+install_in address --yes --email you@example.com --domain 203.0.113.7 --version 6.0.0-alpha.8
+expect "and links to its docs" "/blob/v6.0.0-alpha.8/docs/deployment.md#tls" "$out"
+tree=""
 
 STUB_NO_PULL=1 install_in two "${ok[@]}"
 expect "an install that stops halfway fails" "1" "$status"

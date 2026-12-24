@@ -8,6 +8,10 @@
 # Installs Docker if it is missing, writes /opt/convoy, starts the stack and
 # creates the first administrator. The buyer never has to know that any of this
 # is Docker underneath -- which is the point.
+#
+# People get this file from the main branch, and with it the newest release,
+# which is older than this file until the next one is out. So whatever it does
+# or prints has to be true for that release's compose.yml, image and command.
 
 set -euo pipefail
 
@@ -78,13 +82,23 @@ done
 ##########################################################################
 [[ "$(id -u)" -eq 0 ]] || die "run this as root (prefix the command with sudo)."
 
+# How to call the convoy command for the install in a directory. By itself it
+# looks in /opt/convoy, and the user sudo ran this for can't read .env.
+convoy_for() {
+    local command=convoy
+    [[ "$1" == /opt/convoy ]] || command="CONVOY_DIR=$(printf '%q' "$1") convoy"
+    [[ -z "${SUDO_USER:-}" ]] || command="sudo $command"
+    printf '%s' "$command"
+}
+convoy="$(convoy_for "$CONVOY_DIR")"
+
 # The settings of an install that hasn't finished, so running the installer
 # again after a dropped connection finishes it. It holds the administrator's
 # password until that has been printed, and is deleted then.
 UNFINISHED="$CONVOY_DIR/.installing"
 RESUMING=0
 if [[ -e "$CONVOY_DIR/.env" ]]; then
-    [[ -e "$UNFINISHED" ]] || die "a Convoy install already exists at $CONVOY_DIR. Use 'sudo convoy upgrade' to update it."
+    [[ -e "$UNFINISHED" ]] || die "a Convoy install already exists at $CONVOY_DIR. Use '$convoy upgrade' to update it."
     RESUMING=1
 fi
 
@@ -138,7 +152,7 @@ refuse_leftovers() {
     local project="label=com.docker.compose.project=convoy" dir containers volumes
     while read -r dir; do
         [[ -n "$dir" && -e "$dir/.env" ]] || continue
-        die "Convoy is already installed in $dir, and a machine can run only one install. Update it with 'convoy upgrade'. A v4 install moves to 5.x first."
+        die "Convoy is already installed in $dir, and a machine can run only one install. Update it with '$(convoy_for "$dir") upgrade'. A v4 install moves to 5.x first."
     done < <(docker ps -a --filter "$project" --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null || true)
     containers="$(docker ps -aq --filter "$project" 2>/dev/null || true)"
     volumes="$(docker volume ls -q --filter "$project" 2>/dev/null || true)"
@@ -268,6 +282,8 @@ fi
 [[ -n "$ref" ]] || die "couldn't find a published Convoy $version release. Pass --version with an exact release (for example --version 6.0.1)."
 curl -fsSL -o /dev/null "$CONVOY_REPO/$ref/compose.yml" 2>/dev/null \
     || die "there's no Convoy release $version. See https://github.com/$CONVOY_GITHUB_REPO/releases for the versions there are."
+# What the release being installed can do, which main's docs may be ahead of.
+docs="https://github.com/$CONVOY_GITHUB_REPO/blob/$ref/docs/deployment.md"
 
 is_ipv6() {
     local colons="${1//[^:]/}"
@@ -358,7 +374,7 @@ if (( BEHIND_PROXY )); then
     AUTO_HTTPS=off
 elif [[ "$DOMAIN" =~ ^[0-9.]+$ || "$DOMAIN" == *:* ]]; then
     AUTO_HTTPS=off
-    warn "$DOMAIN is an IP address. Certificate authorities do not issue for bare IPs, so Convoy will serve a self-signed certificate and browsers will show a warning. To move to a domain later, see https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#tls"
+    warn "$DOMAIN is an IP address. Certificate authorities do not issue for bare IPs, so Convoy will serve a self-signed certificate and browsers will show a warning. To move to a domain later, see $docs#tls"
 fi
 
 ##########################################################################
@@ -511,6 +527,9 @@ else
     curl -fsSL "$CONVOY_REPO/$ref/docker/convoy" -o "$cli_tmp" || die "could not download the convoy command for $ref."
 fi
 install -m 755 "$cli_tmp" /usr/local/bin/convoy
+# Releases up to 6.0.0-alpha.8 don't have this one.
+has_reset_access=0
+! grep -q '^  convoy reset-access ' "$cli_tmp" || has_reset_access=1
 # On AlmaLinux and Rocky Linux neither sudo nor root's login shell looks in
 # /usr/local/bin. A link, so there is one file for `convoy upgrade` to replace.
 if [[ -L /usr/bin/convoy || ! -e /usr/bin/convoy ]]; then
@@ -562,7 +581,7 @@ if ! admin_output="$(docker compose exec -T web php artisan users:create \
     --admin true </dev/null 2>&1)" \
     && ! { (( RESUMING )) && [[ "$admin_output" == *"already been taken"* ]]; }; then
     printf '%s\n' "$admin_output" | tail -n 20 >&2
-    die "couldn't create the administrator, for the reason above. The panel is running, so create one with 'sudo convoy artisan users:create'."
+    die "couldn't create the administrator, for the reason above. The panel is running, so create one with '$convoy artisan users:create'."
 fi
 
 # What every enrollment command pins. Printed here, over SSH, so it can be
@@ -577,11 +596,11 @@ certificate_ready() {
         --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/up" 2>/dev/null
 }
 
-# The user sudo ran this for can't read .env, so their commands need sudo too.
-convoy=convoy
-[[ -z "${SUDO_USER:-}" ]] || convoy="sudo convoy"
 # A release from before the key prints that there's no such command.
 [[ "$panel_key" == sha256:* && "$panel_key" != *$'\n'* ]] || panel_key="run '$convoy panel-key' to see it"
+
+lost_password=""
+(( ! has_reset_access )) || lost_password=$'\n'"  '$convoy reset-access $ADMIN_EMAIL' makes a new one."
 
 # Before the wait for the certificate, which is when people press Ctrl-C: this
 # is the only time the password is shown.
@@ -594,8 +613,7 @@ ${GREEN}${BOLD}Convoy is installed.${RESET}
   Password   ${BOLD}$admin_password${RESET}
   Panel key  $panel_key
 
-  ${DIM}Change this password after signing in. It is not stored anywhere else.
-  '$convoy reset-access $ADMIN_EMAIL' makes a new one.${RESET}
+  ${DIM}Change this password after signing in. It is not stored anywhere else.$lost_password${RESET}
 
 Manage the install with ${BOLD}$convoy${RESET}:
 
@@ -623,7 +641,7 @@ else
             addresses="$(getent ahosts "$DOMAIN" 2>/dev/null | awk '!seen[$1]++ { printf "%s%s", sep, $1; sep = ", " }' || true)"
             resolves="doesn't resolve to an address"
             [[ -z "$addresses" ]] || resolves="resolves to $addresses"
-            warn "no certificate has been issued for $DOMAIN, so browsers can't open the panel yet. $DOMAIN $resolves. Point it at this machine and open ports 80 and 443 to the internet. The panel keeps asking for the certificate, and '$convoy up' shows why it was refused."
+            warn "no certificate has been issued for $DOMAIN, so browsers can't open the panel yet. $DOMAIN $resolves. Point it at this machine and open ports 80 and 443 to the internet. The panel keeps asking for the certificate, and '$convoy logs web' shows why it was refused."
             exit 0
         fi
         sleep 5
