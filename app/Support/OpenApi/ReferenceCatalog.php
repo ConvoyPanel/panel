@@ -112,6 +112,7 @@ final class ReferenceCatalog
 
         // Addresses.
         'GET /address-block-groups/summary' => ['Get the address usage of all pools'],
+        'GET /address-block-groups/addresses' => ['Search the addresses of all pools'],
         'GET /address-block-groups/{addressBlockGroup}/compatible-servers' => ['List the servers a pool\'s addresses can be given to'],
         'GET /address-block-groups/{addressBlockGroup}/nodes' => ['List the bridges a pool is attached to'],
         'POST /address-block-groups/{addressBlockGroup}/nodes' => ['Attach a pool to a bridge'],
@@ -353,7 +354,8 @@ final class ReferenceCatalog
         'network_interface_id' => 'Only from pools attached to this bridge.',
         'vlan_tag' => 'With `network_interface_id`: only from pools that serve this VLAN.',
         'usable' => '`true` is keys that still work, `false` those that don\'t.',
-        'GET /servers *' => 'Searches the name, hostname and UUID.',
+        'GET /address-block-groups/addresses ip' => 'An address, the start of one, or a network such as `203.0.113.0/28`.',
+        'GET /servers *' => 'Searches the name, hostname, IP addresses and UUID. The application API also searches the VMID and the owner\'s name and email. `match` says what a server was found by.',
         'GET /servers status' => '`failed`, `flagged` or `suspended`. Separate several with commas.',
         'GET /users *' => 'Searches the name and email address.',
         'GET /users type' => '`standard` or `guest`.',

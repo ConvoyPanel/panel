@@ -127,6 +127,8 @@ class ServerData extends Data
          * deployment history this was first copied from.
          */
         public Lazy|ServerImageData|null $image = null,
+        /** What a search found it by, when that isn't its name. */
+        public Optional|ServerMatchData $match = new Optional,
     ) {}
 
     public static function fromModel(Server $server): self

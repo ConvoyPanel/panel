@@ -408,6 +408,7 @@ Route::prefix('/servers')->group(function () {
 Route::prefix('/address-block-groups')->group(function () {
     Route::get('/', [Admin\AddressBlockGroupController::class, 'index']);
     Route::get('/summary', [Admin\AddressBlockGroupController::class, 'summary']);
+    Route::get('/addresses', [Admin\AddressController::class, 'search']);
     Route::post('/', [Admin\AddressBlockGroupController::class, 'store']);
 
     Route::prefix('/{address_block_group}')->group(function () {
