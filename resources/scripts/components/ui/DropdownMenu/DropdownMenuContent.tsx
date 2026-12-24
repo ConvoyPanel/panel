@@ -2,6 +2,8 @@ import { cn } from '@/utils'
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { forwardRef } from 'react'
 
+import { OverlayPresence } from '@/components/ui/Dialog/held-content.tsx'
+
 import { menuPopupClassName } from './menu-classes'
 
 const DropdownMenuContent = forwardRef<
@@ -19,6 +21,7 @@ const DropdownMenuContent = forwardRef<
             side = 'bottom',
             sideOffset = 4,
             className,
+            children,
             ...props
         },
         ref
@@ -48,7 +51,10 @@ const DropdownMenuContent = forwardRef<
                         className
                     )}
                     {...props}
-                />
+                >
+                    <OverlayPresence />
+                    {children}
+                </MenuPrimitive.Popup>
             </MenuPrimitive.Positioner>
         </MenuPrimitive.Portal>
     )

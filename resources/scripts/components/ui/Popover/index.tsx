@@ -1,6 +1,11 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { forwardRef, isValidElement } from 'react'
 
+import {
+    RootOpenProvider,
+    useTrackedOpen,
+} from '@/components/ui/Dialog/held-content.tsx'
+
 import PopoverContent from './PopoverContent'
 import {
     PopoverBody,
@@ -9,7 +14,15 @@ import {
     popoverItemClassName,
 } from './PopoverParts'
 
-const Popover = PopoverPrimitive.Root
+const Popover = ({ onOpenChange, ...props }: PopoverPrimitive.Root.Props) => {
+    const [open, track] = useTrackedOpen(props, onOpenChange)
+
+    return (
+        <RootOpenProvider value={open}>
+            <PopoverPrimitive.Root {...props} onOpenChange={track} />
+        </RootOpenProvider>
+    )
+}
 
 /*
  * A picker (Pickers board) is a glass popover with a search row, a scrolling

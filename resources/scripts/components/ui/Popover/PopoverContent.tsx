@@ -2,6 +2,8 @@ import { cn } from '@/utils'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { forwardRef } from 'react'
 
+import { OverlayPresence } from '@/components/ui/Dialog/held-content.tsx'
+
 /**
  * Glass, like every layer that floats over the page (the Frost board), radius
  * 12 as on the Pickers board. Free content gets a 12px inset; a popover that
@@ -20,6 +22,7 @@ const PopoverContent = forwardRef<
     (
         {
             className,
+            children,
             align = 'center',
             alignOffset = 0,
             side = 'bottom',
@@ -47,7 +50,10 @@ const PopoverContent = forwardRef<
                         className
                     )}
                     {...props}
-                />
+                >
+                    <OverlayPresence />
+                    {children}
+                </PopoverPrimitive.Popup>
             </PopoverPrimitive.Positioner>
         </PopoverPrimitive.Portal>
     )

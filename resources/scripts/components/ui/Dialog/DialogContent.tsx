@@ -17,7 +17,10 @@ import {
 } from 'react'
 
 import { DialogOverlay, DialogPortal } from '@/components/ui/Dialog'
-import { HoldWhileClosing } from '@/components/ui/Dialog/held-content.tsx'
+import {
+    HoldWhileClosing,
+    OverlayPresence,
+} from '@/components/ui/Dialog/held-content.tsx'
 import { pressedTrigger } from '@/components/ui/Dialog/pressed-trigger.ts'
 import { useTriggerMorph } from '@/components/ui/Dialog/trigger-morph.ts'
 
@@ -200,6 +203,7 @@ const DialogContent = ({
                 backdropClassName={backdropClassName}
                 {...props}
             >
+                <OverlayPresence />
                 <DialogStackContext.Provider value={reportDescendantHeight}>
                     <HoldWhileClosing>{children}</HoldWhileClosing>
                 </DialogStackContext.Provider>

@@ -1,7 +1,10 @@
 import { cn } from '@/utils'
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer'
 
-import { HoldWhileClosing } from '@/components/ui/Dialog/held-content.tsx'
+import {
+    HoldWhileClosing,
+    OverlayPresence,
+} from '@/components/ui/Dialog/held-content.tsx'
 import { DrawerOverlay, DrawerPortal } from '@/components/ui/Drawer'
 
 /**
@@ -77,6 +80,7 @@ const DrawerContent = ({
                 <DrawerPrimitive.SwipeArea>
                     <div className='bg-edge mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full transition-opacity duration-200 group-data-nested-drawer-open/drawer:opacity-0' />
                 </DrawerPrimitive.SwipeArea>
+                <OverlayPresence />
                 <HoldWhileClosing>{children}</HoldWhileClosing>
             </DrawerPrimitive.Popup>
         </DrawerPrimitive.Viewport>
