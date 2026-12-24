@@ -146,6 +146,8 @@ jobs:
           sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
           sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=YzLa2BCBwDGWVkpG/' .env
           sed -i 's/^REDIS_HOST=.*/REDIS_HOST=127.0.0.1/' .env
+          # Without a mail server, as the specs expect.
+          sed -i 's/^MAIL_MAILER=.*/MAIL_MAILER=log/' .env
           sed -i "s#^APP_URL=.*#APP_URL=$E2E_BASE_URL#" .env
           echo 'IMAGE_REGISTRY_URL=http://127.0.0.1:4174/registry.json' >> .env
 
