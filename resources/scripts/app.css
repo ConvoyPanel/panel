@@ -329,6 +329,13 @@
         @apply isolate h-full w-full;
     }
 
+    /* The panel's focus ring on every link, not only on those that ask for it. */
+    a:focus-visible {
+        border-radius: var(--radius-tile);
+        box-shadow: var(--elevation-focus);
+        outline: none;
+    }
+
     /* Focused when the page changes (lib/page-focus.ts), not by Tab. */
     :is(h1, h2, main)[tabindex='-1'] {
         outline: none;
