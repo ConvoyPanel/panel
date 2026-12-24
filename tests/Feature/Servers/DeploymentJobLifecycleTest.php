@@ -7,6 +7,7 @@ use App\Enums\Server\DeploymentType;
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
@@ -51,6 +52,7 @@ function makeStepFor(string $name): array
     $definitionId = null;
     $versionId = null;
     if ($name === 'import') {
+        $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
         $group = ImageGroup::create(['uuid' => (string) Str::uuid(), 'name' => 'grp']);
         $definition = ImageDefinition::create([
             'image_group_id' => $group->id,
