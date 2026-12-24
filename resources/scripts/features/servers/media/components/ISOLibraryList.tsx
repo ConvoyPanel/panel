@@ -45,15 +45,30 @@ const MountStatus = ({ iso }: { iso: ServerMedia }) => {
 }
 
 /** What became of a mount that has to wait for the server's node. */
-const CopyStatus = ({ iso }: { iso: ServerMedia }) => {
+const CopyStatus = ({
+    iso,
+    opensConsole,
+}: {
+    iso: ServerMedia
+    opensConsole: boolean
+}) => {
+    const restart = opensConsole ? (
+        <Trans>
+            Copying to the server's node. The server restarts from it when
+            that's done. Stay on this page and the console opens then.
+        </Trans>
+    ) : (
+        <Trans>
+            Copying to the server's node. The server restarts from it when
+            that's done.
+        </Trans>
+    )
+
     if (iso.state === 'copying') {
         return (
             <span className={'text-hint text-muted-foreground'}>
                 {iso.isRestartPending ? (
-                    <Trans>
-                        Copying to the server's node. The server restarts from
-                        it when that's done.
-                    </Trans>
+                    restart
                 ) : (
                     <Trans>
                         Copying to the server's node. It's mounted when that's
@@ -80,7 +95,7 @@ const CopyStatus = ({ iso }: { iso: ServerMedia }) => {
 const ISOLibraryList = ({ uuid }: Props) => {
     const { t } = useLingui()
     const { data: media, isError, error, refetch } = useMedia(uuid)
-    const { mount, eject, ejecting } = useMediaActions(uuid)
+    const { mount, eject, ejecting, opensConsoleFor } = useMediaActions(uuid)
     const [search, setSearch] = useState('')
 
     const query = search.trim().toLowerCase()
@@ -119,7 +134,10 @@ const ISOLibraryList = ({ uuid }: Props) => {
                     >
                         {formatBytes(iso.size)}
                     </span>
-                    <CopyStatus iso={iso} />
+                    <CopyStatus
+                        iso={iso}
+                        opensConsole={opensConsoleFor === iso.uuid}
+                    />
                 </span>
             ),
         },
