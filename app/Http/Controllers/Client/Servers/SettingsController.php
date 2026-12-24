@@ -44,6 +44,7 @@ use App\Services\Servers\ServerNetworkService;
 use App\Support\Api\QueryBuilder;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Spatie\LaravelData\DataCollection;
 
 class SettingsController
@@ -124,6 +125,14 @@ class SettingsController
 
         // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
         $sshKeys = $request->validated('ssh_keys');
+
+        if (blank($request->validated('account_password')) && ($sshKeys ?? $kept->sshKeyLines()) === []) {
+            throw ValidationException::withMessages([
+                'account_password' => $sshKeys === null
+                    ? __('Set a password or add SSH keys. The server has no keys to keep.')
+                    : __('Set a password or add SSH keys.'),
+            ]);
+        }
 
         $this->connection->transaction(function () use ($server, $request, $kept, $sshKeys) {
             // Somebody else the server is shared with may have been faster.

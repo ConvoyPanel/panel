@@ -81,6 +81,33 @@ it('clears the SSH keys when it is sent an empty list', function () {
     expect(chainedJobs()->contains(fn (object $job) => $job instanceof UpdateSshKeysJob))->toBeFalse();
 });
 
+it('needs no password while there are keys to keep', function () {
+    rebuild($this->user, $this->server->uuid, ['account_password' => null]);
+
+    expect(chainedJobs()->firstWhere(fn (object $job) => $job instanceof UpdateSshKeysJob)?->keys)->toBe(KEPT_KEY);
+});
+
+it('refuses to install a server nobody could sign in to', function (string $guestKeys, array $body, bool $isWindows) {
+    Http::swap(new Factory);
+    fakeProxmox(['*/config' => Http::response(serverConfigFixture(['sshkeys' => rawurlencode($guestKeys)]))]);
+    $image = installableImage();
+    $image->update(['ostype' => $isWindows ? 'win11' : 'l26']);
+
+    $this->actingAs($this->user)->withSession(confirmedSession())
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall", [
+            'image_uuid' => $image->uuid, 'should_start_on_completion' => true, ...$body,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('account_password');
+
+    expect($this->server->deployments()->count())->toBe(0)
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+})->with([
+    'no keys to keep' => ['', [], false],
+    'keys cleared' => [KEPT_KEY, ['ssh_keys' => []], false],
+    'Windows, which the keys do not open' => [KEPT_KEY, [], true],
+]);
+
 it('has nothing to keep on a server that was never installed', function () {
     $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
 

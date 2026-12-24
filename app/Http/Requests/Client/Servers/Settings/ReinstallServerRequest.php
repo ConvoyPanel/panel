@@ -70,10 +70,11 @@ class ReinstallServerRequest extends BaseApiRequest
             // Left out, the server gets the newest build. Picking an older
             // one is an advanced option on the rebuild form.
             'image_version_uuid' => ['sometimes', 'nullable', 'uuid'],
-            // Either a password or SSH keys gets the rebuilt server a way in.
+            // It takes a password or SSH keys to get in. The server can have keys to keep, which the
+            // controller knows, but those were for signing in to Linux.
             'account_password' => [
-                'required_without:ssh_keys', 'nullable', ...Password::rules(),
-                ...($this->installsWindows() ? [new WindowsPassword] : []),
+                'nullable', ...Password::rules(),
+                ...($this->installsWindows() ? ['required_without:ssh_keys', new WindowsPassword] : []),
             ],
             'should_start_on_completion' => 'present|boolean',
             ...ProvisionerFieldRules::for($this->imageDefinition()),
