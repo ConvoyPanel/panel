@@ -13,8 +13,12 @@ export const mapConnectionErrorType = (
     switch (errorCode) {
         case 'tls_error':
             return ConnectionErrorType.TlsError
+        case 'certificate_expired':
+            return ConnectionErrorType.CertificateExpired
         case 'connection_refused':
             return ConnectionErrorType.ConnectionRefused
+        case 'no_ipv6':
+            return ConnectionErrorType.NoIpv6
         case 'timeout':
             return ConnectionErrorType.Timeout
         case 'dns_error':
@@ -27,6 +31,8 @@ export const mapConnectionErrorType = (
             return ConnectionErrorType.TokenMissingPermissions
         case 'agent_unavailable':
             return ConnectionErrorType.AgentUnavailable
+        case 'clock_skew':
+            return ConnectionErrorType.ClockSkew
         case 'proxmox_unreachable':
             return ConnectionErrorType.ProxmoxUnreachable
         default:

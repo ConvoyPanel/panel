@@ -4,7 +4,9 @@ namespace App\Data\Admin\Overview;
 
 use App\Enums\Anchor\PanelKeyStatus;
 use App\Enums\Anchor\PanelTlsMode;
+use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
+use Carbon\CarbonInterface;
 use Spatie\LaravelData\Data;
 
 /** Per-node row of the overview: identity, server count, and memory allocation. */
@@ -17,6 +19,10 @@ class NodeSummaryData extends Data
         public string $fqdn,
         public int $servers,
         public NodeStatus $status,
+        /** Why it is unreachable. Null while it isn't. */
+        public ?ConnectionErrorCode $statusCode,
+        /** The last time it answered. */
+        public ?CarbonInterface $lastSeenAt,
         public ResourceAllocationData $memory,
         public ?NodeResourceSnapshotData $resources,
         /** Whether Proxmox enforces guest firewalls on this node. Null until checked. */

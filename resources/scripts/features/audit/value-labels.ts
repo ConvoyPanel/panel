@@ -37,7 +37,7 @@ const fieldLabels: Record<string, MessageDescriptor | undefined> = {
 
     // Nodes and relays
     display_name: msg`display name`,
-    fqdn: msg`FQDN`,
+    fqdn: msg`address`,
     should_verify_tls: msg`TLS verification`,
     tls_ca: msg`TLS CA`,
     socket_count: msg`socket count`,

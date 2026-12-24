@@ -42,6 +42,8 @@ return [
     'App\\Jobs\\Node\\CheckInAnchorJob' => [
         ['name' => 'installation', 'type' => 'App\\Models\\Node|App\\Models\\Relay', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Maintenance\\RecordWorkerRunJob' => [
+    ],
     'App\\Jobs\\Node\\CloseConsolesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'selector', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],

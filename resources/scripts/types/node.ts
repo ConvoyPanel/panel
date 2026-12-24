@@ -35,7 +35,7 @@ export interface Node {
     pveVersion: string | null
     /** The newer Proxmox VE, kernel or QEMU the node's own repositories offer. */
     pveUpdate: App.Data.Node.Updates.PveUpdateData | null
-    /** Where the panel reaches the agent instead of the FQDN on port 2115, if set. */
+    /** Where the panel reaches the agent instead of the node's address on port 2115, if set. */
     agentPublicUrl: string | null
     agentEnrolledAt: string | null
     agentCapabilities: string[]
@@ -81,6 +81,10 @@ export interface Node {
     status: App.Enums.Node.NodeStatus
     /** Why it is unreachable. Only sent alongside an `unreachable` status. */
     statusCode: App.Enums.Node.ConnectionErrorCode | null
+    /** The error behind `statusCode` as it came, in English. */
+    statusMessage: string | null
+    /** The IP address in use because the node's name doesn't resolve in the panel. */
+    addressInUse: string | null
     /** ISO-8601. Last *successful* contact, so the UI can say how stale this is. */
     lastSeenAt: string | null
     statusCheckedAt: string | null
@@ -94,13 +98,16 @@ export type PaginatedNodes = PaginatedResult<Node>
 
 export enum ConnectionErrorType {
     TlsError = 'TLS_ERROR',
+    CertificateExpired = 'CERTIFICATE_EXPIRED',
     ConnectionRefused = 'CONNECTION_REFUSED',
+    NoIpv6 = 'NO_IPV6',
     Timeout = 'TIMEOUT',
     DnsError = 'DNS_ERROR',
     TokenInvalid = 'INVALID_TOKEN',
     AnchorTokenRejected = 'ANCHOR_TOKEN_REJECTED',
     TokenMissingPermissions = 'TOKEN_MISSING_PERMISSIONS',
     AgentUnavailable = 'AGENT_UNAVAILABLE',
+    ClockSkew = 'CLOCK_SKEW',
     ProxmoxUnreachable = 'PROXMOX_UNREACHABLE',
     Other = 'OTHER',
 }

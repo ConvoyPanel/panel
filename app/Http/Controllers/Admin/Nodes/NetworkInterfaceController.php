@@ -18,7 +18,6 @@ use App\Services\Nodes\BridgeSyncService;
 use App\Services\Nodes\NatNetworkService;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use Illuminate\Http\Response;
-use Illuminate\Support\Collection;
 use Spatie\LaravelData\DataCollection;
 
 class NetworkInterfaceController
@@ -38,10 +37,9 @@ class NetworkInterfaceController
             ->orderBy('id')
             ->get();
 
-        return NetworkInterfaceData::collect(
-            $this->withVlanUsage($interfaces),
-            DataCollection::class,
-        );
+        NetworkInterface::loadVlanUsage($interfaces);
+
+        return NetworkInterfaceData::collect($interfaces, DataCollection::class);
     }
 
     /**
@@ -56,23 +54,6 @@ class NetworkInterfaceController
             $this->bridges->sync($node),
             DataCollection::class,
         );
-    }
-
-    /**
-     * Resolve VLAN usage for the whole list in one query. Without this each
-     * interface would ask for its own counts while the data object is being
-     * built — the list is short, but the query count would track it.
-     *
-     * @param  Collection<int, NetworkInterface>  $interfaces
-     * @return Collection<int, NetworkInterface>
-     */
-    private function withVlanUsage(Collection $interfaces): Collection
-    {
-        $usage = NetworkInterface::vlanUsageFor($interfaces);
-
-        return $interfaces->each(function (NetworkInterface $interface) use ($usage) {
-            $interface->resolvedVlanUsage = $usage->get($interface->id) ?? collect();
-        });
     }
 
     public function store(NetworkInterfaceRequest $request, Node $node)

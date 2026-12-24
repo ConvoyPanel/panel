@@ -15,6 +15,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
+import { isAxiosError } from 'axios'
 import { format } from 'date-fns'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -127,6 +128,8 @@ const EnrollNodePage = () => {
     const [issuedAt] = useState(() => new Date().toISOString())
     const [keyId, setKeyId] = useState<number | null>(null)
     const savedTags = useRef<string[]>([])
+    // What the panel refused, which isn't sent again until it is edited.
+    const refusedTags = useRef<string[] | null>(null)
 
     const { data: suggestions } = useNodeTags()
     const form = useForm<z.infer<typeof tagsFormSchema>>({
@@ -149,13 +152,22 @@ const EnrollNodePage = () => {
         onSuccess: key => {
             savedTags.current = key.tags
         },
+        onError: (_, next) => {
+            refusedTags.current = next
+        },
     })
+    // 400 once it is used, revoked or expired, and 404 when it's gone as well.
+    const keyStatus = isAxiosError(saveTags.error)
+        ? saveTags.error.response?.status
+        : undefined
+    const isKeyEnded = keyStatus === 400 || keyStatus === 404
 
     // Tags typed before the key exists go out with it; later edits are saved
     // onto it one at a time.
     useEffect(() => {
         if (keyId === null || node || saveTags.isPending) return
         if (sameTags(tags, savedTags.current)) return
+        if (refusedTags.current && sameTags(tags, refusedTags.current)) return
         if (!tagsFormSchema.safeParse({ tags }).success) return
 
         saveTags.mutate(tags)
@@ -165,7 +177,7 @@ const EnrollNodePage = () => {
         <div className={'mx-auto flex w-full max-w-180 flex-col gap-5'}>
             <div className={'flex flex-col gap-1'}>
                 <Heading>
-                    <Trans>Enroll a node</Trans>
+                    <Trans>Add node</Trans>
                 </Heading>
                 <p className={'text-muted-foreground text-sm'}>
                     <Trans>Run both as root on the Proxmox host.</Trans>
@@ -177,12 +189,14 @@ const EnrollNodePage = () => {
             <Card>
                 <CardHeader>
                     <CardTitle>
-                        <Trans>Enroll the node</Trans>
+                        <Trans>Add the node</Trans>
                     </CardTitle>
                 </CardHeader>
                 <EnrollmentPanel
                     subject={issuedAt}
                     done={node !== undefined}
+                    waiting={<Trans>Waiting for the node</Trans>}
+                    ended={isKeyEnded}
                     issueToken={async () => {
                         // Saved with the key, so not in the admin's own date format.
                         const time = format(new Date(), 'yyyy-MM-dd HH:mm')
@@ -195,6 +209,8 @@ const EnrollNodePage = () => {
                         })
 
                         savedTags.current = key.tags
+                        refusedTags.current = null
+                        saveTags.reset()
                         setKeyId(key.id)
 
                         // The panel wants the command and a countdown; a key
@@ -212,6 +228,13 @@ const EnrollNodePage = () => {
                     }
                 />
             </Card>
+            <p className={'text-hint text-muted-foreground -mt-2 px-4'}>
+                <Trans>
+                    If Convoy reaches the node over a VPN such as Tailscale, add{' '}
+                    <code className={'font-mono'}>--bind-address</code> and the
+                    node’s VPN address to the command.
+                </Trans>
+            </p>
 
             <Card>
                 <CardHeader>
@@ -227,11 +250,19 @@ const EnrollNodePage = () => {
                         <TagsForm
                             name={'tags'}
                             aria-label={t`Tags`}
+                            savesAsYouGo
                             placeholder={'fra, nvme'}
                             suggestions={suggestions}
                             disabled={node !== undefined}
                             description={
-                                saveTags.isError ? (
+                                isKeyEnded ? (
+                                    <span className={'text-danger-text'}>
+                                        <Trans>
+                                            Couldn’t save the tags, because the
+                                            command has ended. Create a new one.
+                                        </Trans>
+                                    </span>
+                                ) : saveTags.isError ? (
                                     <span className={'text-danger-text'}>
                                         {getApiErrorMessage(
                                             saveTags.error,

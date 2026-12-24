@@ -115,7 +115,7 @@ class NodeData extends Data
         public ?string $agentPanelKeyCommand,
         /** Proxmox VE on this host, such as `9.2.2`. Null until Convoy has checked. */
         public ?string $pveVersion,
-        /** What this host's repositories offer of Proxmox VE, its kernel and QEMU. Null when nothing newer. */
+        /** What there is to do about this host's Proxmox VE, kernel and QEMU. Null when nothing. */
         public ?PveUpdateData $pveUpdate,
         public int $serversCount,
         /**
@@ -126,6 +126,13 @@ class NodeData extends Data
         public NodeStatus $status = NodeStatus::UNKNOWN,
         /** Why it is unreachable, in the connection test's vocabulary. */
         public ?ConnectionErrorCode $statusCode = null,
+        /** The error behind {@see $statusCode} as it came, in English. */
+        public ?string $statusMessage = null,
+        /**
+         * The IP address in use because the node's name doesn't resolve in the
+         * panel. Only for one node, not in a list.
+         */
+        public ?string $addressInUse = null,
         /** Last *successful* contact, so the UI can say how stale this is. */
         public ?string $lastSeenAt = null,
         public ?string $statusCheckedAt = null,
@@ -195,6 +202,7 @@ class NodeData extends Data
             statusCode: $node->currentStatus() === NodeStatus::UNREACHABLE
                 ? $node->status_code
                 : null,
+            statusMessage: $node->currentStatus() === NodeStatus::UNREACHABLE ? $node->status_message : null,
             lastSeenAt: $node->last_seen_at?->toIso8601String(),
             statusCheckedAt: $node->status_checked_at?->toIso8601String(),
             overagePenalty: $node->overage_penalty,

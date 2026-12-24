@@ -14,6 +14,7 @@ use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\VmidAllocator;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -304,4 +305,14 @@ it('counts the VMID of a migration under way as taken, until it ends', function 
     $deployment->forceFill(['status' => DeploymentStatus::FAILED])->save();
 
     expect(vmids()->claim($node, 126))->toBe(126);
+});
+
+it('says which node is not answering instead of naming the VMID', function () {
+    $node = Node::factory()->create();
+    Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect'));
+
+    expect(fn () => vmids()->allocate($node))->toThrow(function (NextVMIDRetrievalException $e) use ($node) {
+        expect($e->getMessage())->toBe("{$node->display_name} isn't answering. Choose another node, or try again later.")
+            ->and($e->errorCode())->toBe('node_unreachable');
+    });
 });

@@ -8,8 +8,6 @@ enum UpdateNoticeKind: string
     case PANEL = 'panel';
     case ANCHOR = 'anchor';
 
-    /** Nodes on an Anchor that doesn't check the panel's replies. */
-    case ANCHOR_SECURITY = 'anchor_security';
-
+    /** One for each major version. */
     case PROXMOX = 'proxmox';
 }

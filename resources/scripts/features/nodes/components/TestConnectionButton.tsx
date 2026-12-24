@@ -2,11 +2,13 @@ import {
     type ConnectionTestForm,
     testConnection,
 } from '@/features/nodes/api.ts'
+import TechnicalDetails from '@/features/nodes/components/TechnicalDetails.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { ConnectionResult } from '@/types/node.ts'
+import { handleFormErrors } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconChevronRight, IconPlugConnected } from '@tabler/icons-react'
+import { IconPlugConnected } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
@@ -61,6 +63,9 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
                 )
             }
         } catch (e) {
+            // An address it can't use is said at the field, as saving does.
+            if (handleFormErrors(e, form.setError)) return
+
             toast.add({
                 title: t`Couldn’t test the connection.`,
                 type: 'error',
@@ -116,27 +121,11 @@ const TestConnectionButton = ({ nodeId }: { nodeId: number }) => {
                         </ResponsiveDialogDescription>
                     </ResponsiveDialogHeader>
                     <ResponsiveDialogBody>
-                        <details className={'group/details'}>
-                            <summary
-                                className={
-                                    'text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1 text-sm [&::-webkit-details-marker]:hidden'
-                                }
-                            >
-                                <IconChevronRight
-                                    className={
-                                        'size-3.5 transition-transform group-open/details:rotate-90'
-                                    }
-                                />
-                                <Trans>Technical details</Trans>
-                            </summary>
-                            <p
-                                className={
-                                    'text-muted-foreground mt-2 font-mono text-xs leading-relaxed break-words'
-                                }
-                            >
-                                {result?.errorMessage}
-                            </p>
-                        </details>
+                        {result?.errorMessage && (
+                            <TechnicalDetails>
+                                {result.errorMessage}
+                            </TechnicalDetails>
+                        )}
                     </ResponsiveDialogBody>
                     <ResponsiveDialogFooter>
                         <ResponsiveDialogClose

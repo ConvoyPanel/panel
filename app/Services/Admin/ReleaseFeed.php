@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Exceptions\Http\Admin\UpdateCheckFailedException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -109,11 +110,12 @@ class ReleaseFeed
      * Tags are cut as `v4.6.1` but the embedded version is written without the
      * prefix, so both sides are stripped before `version_compare` sees them.
      * It already orders `4.6.1-rc.1` below `4.6.1`, which is what an install
-     * running a release candidate should be told.
+     * running a release candidate should be told. What follows a `+` names a
+     * build of the same version, and `version_compare` would call it older.
      */
     public static function normalize(string $version): string
     {
-        return ltrim(trim($version), 'vV');
+        return ltrim(Str::before(trim($version), '+'), 'vV');
     }
 
     private static function url(string $repository): string

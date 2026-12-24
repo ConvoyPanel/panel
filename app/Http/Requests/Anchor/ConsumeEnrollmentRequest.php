@@ -38,6 +38,8 @@ class ConsumeEnrollmentRequest extends FormRequest
              */
             'report' => ['sometimes', 'array'],
             'report.hostname' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // `hostname -f`, from a host that has a domain.
+            'report.fqdn' => ['sometimes', 'nullable', 'string', 'max:255'],
             'report.pve_node_name' => ['sometimes', 'nullable', 'string', 'max:191'],
             'report.pve_version' => ['sometimes', 'nullable', 'string', 'max:64'],
             'report.cluster_name' => ['sometimes', 'nullable', 'string', 'max:191'],

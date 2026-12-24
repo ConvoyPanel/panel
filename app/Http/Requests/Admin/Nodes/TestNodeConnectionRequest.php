@@ -4,6 +4,8 @@ namespace App\Http\Requests\Admin\Nodes;
 
 use App\Http\Requests\BaseApiRequest;
 use App\Models\Node;
+use App\Rules\Fqdn;
+use App\Support\NodeAddress;
 
 class TestNodeConnectionRequest extends BaseApiRequest
 {
@@ -12,7 +14,16 @@ class TestNodeConnectionRequest extends BaseApiRequest
         return [
             'name' => Node::$validationRules['name'],
             'should_verify_tls' => 'required|boolean',
-            'fqdn' => 'required|string',
+            'fqdn' => [
+                ...explode('|', Node::$validationRules['fqdn']),
+                // The saved address is tested as it is. That it doesn't resolve is a result then.
+                ...$this->input('fqdn') === $this->parameter('node', Node::class)->fqdn ? [] : [Fqdn::make()],
+            ],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['fqdn' => NodeAddress::normalize($this->input('fqdn'))]);
     }
 }

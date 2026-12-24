@@ -31,32 +31,32 @@ beforeEach(function () {
     $this->node->storages()->attach($this->storage);
 });
 
-/** Fake the PVE per-node storage listing endpoint with one live entry. */
-function fakeLiveStorage(
-    string $name,
-    int $total,
-    int $used,
-    int $avail,
-    string $content = 'images,rootdir',
-): void {
+/** What Proxmox says about one storage, to the poll, which records it, and to the panel's own question. */
+function fakeStorage(string $name, int $total, int $used, string $content = 'images,rootdir', string $status = 'available'): void
+{
     Http::fake([
-        '*/storage' => Http::response([
-            'data' => [[
+        '*/cluster/resources*' => Http::response([
+            'data' => Node::query()->pluck('name')->map(fn (string $node) => [
+                'type' => 'storage',
+                'node' => $node,
                 'storage' => $name,
-                'total' => $total,
-                'used' => $used,
-                'avail' => $avail,
-                'enabled' => 1,
-                'active' => 1,
+                'maxdisk' => $total,
+                'disk' => $used,
+                'status' => $status,
+                'plugintype' => 'dir',
                 'shared' => 0,
                 'content' => $content,
-            ]],
-        ], 200),
+            ])->all(),
+        ]),
     ]);
+
+    StorageToNode::query()
+        ->whereRelation('storage', 'name', $name)
+        ->update(['discovered_total' => $total, 'discovered_used' => $used, 'discovered_at' => now()]);
 }
 
-it('merges live Proxmox figures and derives untracked + free-for-convoy', function () {
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000, avail: 400_000_000);
+it('draws the figures the poll recorded and derives untracked + free-for-convoy', function () {
+    fakeStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000);
 
     $response = $this->actingAs($this->user)->getJson(
         "/api/admin/nodes/{$this->node->id}/storages",
@@ -110,7 +110,7 @@ it('shows the last recorded capacity when the node is unreachable', function () 
     $this->node->storages()->updateExistingPivot($this->storage->id, [
         'discovered_total' => 1_000_000_000,
         'discovered_used' => 600_000_000,
-        'discovered_at' => now()->subMinutes(3),
+        'discovered_at' => now()->subMinutes(6),
     ]);
 
     Http::fake(fn () => throw new ConnectionException('node down'));
@@ -128,24 +128,32 @@ it('shows the last recorded capacity when the node is unreachable', function () 
         ->and($row['untracked'])->toBe(600_000_000)
         ->and($row['freeForConvoy'])->toBe(400_000_000 - 100 * 1048576)
         ->and($row['observedAt'])->not->toBeNull();
+
+    // Asking the node here would make the page wait for a storage that hangs.
+    Http::assertNothingSent();
 });
 
-it('prefers a live figure over the recorded one', function () {
-    $this->node->storages()->updateExistingPivot($this->storage->id, [
-        'discovered_total' => 1,
-        'discovered_used' => 1,
-        'discovered_at' => now()->subDay(),
-    ]);
+it('lists what the node has without waiting for the storages themselves', function () {
+    fakeStorage('hanging', total: 0, used: 0, status: 'unknown');
 
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000, avail: 400_000_000);
-
-    $row = $this->actingAs($this->user)
-        ->getJson("/api/admin/nodes/{$this->node->id}/storages")
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/storages/proxmox")
         ->assertOk()
-        ->json('data.0');
+        ->assertJsonPath('data.0.name', 'hanging')
+        ->assertJsonPath('data.0.online', false)
+        ->assertJsonPath('data.0.storesKvm', true);
 
-    expect($row['capacitySource'])->toBe('live')
-        ->and($row['physicalTotal'])->toBe(1_000_000_000);
+    // `/nodes/{node}/storage` reads every storage, and one that hangs keeps a pvedaemon worker.
+    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/storage'));
+});
+
+it('says that the node is unreachable instead of failing', function () {
+    Http::fake(fn () => throw new ConnectionException('cURL error 28: Connection timed out'));
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/storages/proxmox")
+        ->assertServiceUnavailable()
+        ->assertJsonPath('code', 'node_unreachable');
 });
 
 it('does not report untracked space on a thin backend', function () {
@@ -155,7 +163,7 @@ it('does not report untracked space on a thin backend', function () {
     // artifact of arithmetic that does not apply here.
     $this->storage->forceFill(['pve_type' => 'lvmthin'])->save();
 
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000, avail: 400_000_000);
+    fakeStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000);
 
     $row = $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages")
@@ -174,7 +182,7 @@ it('treats a Proxmox Backup Server datastore as thin', function () {
     // and no PBS-specific handling anywhere to arrange it.
     $this->storage->forceFill(['pve_type' => 'pbs'])->save();
 
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000, avail: 400_000_000);
+    fakeStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000);
 
     $row = $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages")
@@ -188,7 +196,7 @@ it('treats a Proxmox Backup Server datastore as thin', function () {
 it('still reports untracked space on a thick backend', function () {
     $this->storage->forceFill(['pve_type' => 'dir'])->save();
 
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000, avail: 400_000_000);
+    fakeStorage($this->storage->name, total: 1_000_000_000, used: 600_000_000);
 
     $row = $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages")
@@ -318,7 +326,7 @@ it('orders backups per node rather than across all of them', function () {
 it('names the other nodes a shared storage reaches', function () {
     $peer = Node::factory()->create(['display_name' => 'pve-2']);
     $peer->storages()->attach($this->storage);
-    fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
+    fakeStorage($this->storage->name, total: 100, used: 20);
 
     $row = $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages")
@@ -330,7 +338,7 @@ it('names the other nodes a shared storage reaches', function () {
 });
 
 it('reports no other nodes for a storage only this one reaches', function () {
-    fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
+    fakeStorage($this->storage->name, total: 100, used: 20);
 
     $row = $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages")
@@ -344,7 +352,7 @@ it('creates a storage without a display name', function () {
     // `display_name` used to be required when the operator ticked "shareable".
     // That flag is gone -- whether a storage is shared is Proxmox's answer, and
     // it is not known at registration because nothing has polled yet.
-    fakeLiveStorage('new-pool', total: 100, used: 20, avail: 80);
+    fakeStorage('new-pool', total: 100, used: 20);
 
     $this->actingAs($this->user)
         ->postJson("/api/admin/nodes/{$this->node->id}/storages", [
@@ -359,7 +367,7 @@ it('creates a storage without a display name', function () {
 });
 
 it('still bounds the display name it is given', function () {
-    fakeLiveStorage('new-pool', total: 100, used: 20, avail: 80);
+    fakeStorage('new-pool', total: 100, used: 20);
 
     $this->actingAs($this->user)
         ->postJson("/api/admin/nodes/{$this->node->id}/storages", [
@@ -375,7 +383,7 @@ it('takes the content types from Proxmox, not from the request', function () {
     // The request used to carry six booleans. Nothing stops a caller sending
     // them still, and the one thing that must not happen is Convoy believing a
     // storage holds backups when PVE will refuse the write.
-    fakeLiveStorage('new-pool', total: 100, used: 20, avail: 80, content: 'images,vztmpl');
+    fakeStorage('new-pool', total: 100, used: 20, content: 'images,vztmpl');
 
     $this->actingAs($this->user)
         ->postJson("/api/admin/nodes/{$this->node->id}/storages", [
@@ -396,7 +404,7 @@ it('takes the content types from Proxmox, not from the request', function () {
 });
 
 it('will not let an update rewrite the content types', function () {
-    fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
+    fakeStorage($this->storage->name, total: 100, used: 20);
     $this->storage->update(['pve_content' => 'images']);
 
     $this->actingAs($this->user)
@@ -416,7 +424,7 @@ it('will not let an update rewrite the content types', function () {
 });
 
 it('records only the fields a storage update changed', function () {
-    fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
+    fakeStorage($this->storage->name, total: 100, used: 20);
     $this->storage->update(['description' => null]);
 
     $this->travel(5)->seconds();
@@ -436,7 +444,7 @@ it('records only the fields a storage update changed', function () {
 });
 
 it('sets a storage overallocation and keeps it out of automatic placement', function () {
-    fakeLiveStorage($this->storage->name, total: 100, used: 20, avail: 80);
+    fakeStorage($this->storage->name, total: 100, used: 20);
 
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}", [
@@ -455,7 +463,7 @@ it('sets the limits of a local storage for the node they are edited on', functio
     $peer = Node::factory()->create(['cluster_id' => $this->node->cluster_id]);
     $peer->storages()->attach($this->storage);
     $this->storage->update(['is_pve_shared' => false]);
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 0, avail: 1_000_000_000);
+    fakeStorage($this->storage->name, total: 1_000_000_000, used: 0);
 
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}", [
@@ -479,7 +487,7 @@ it('sets the limits of a local storage for the node they are edited on', functio
 it('keeps the limits given when a second node adds a local storage the first already has', function () {
     $this->storage->update(['is_pve_shared' => false, 'cluster_id' => $this->node->cluster_id]);
     $peer = Node::factory()->create(['cluster_id' => $this->node->cluster_id]);
-    fakeLiveStorage($this->storage->name, total: 1_000_000_000, used: 0, avail: 1_000_000_000);
+    fakeStorage($this->storage->name, total: 1_000_000_000, used: 0);
 
     $this->actingAs($this->user)
         ->postJson("/api/admin/nodes/{$peer->id}/storages", ['name' => $this->storage->name, 'size' => 1_000_000_000, 'reserved_bytes' => 7])

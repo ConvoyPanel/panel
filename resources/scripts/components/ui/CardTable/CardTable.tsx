@@ -417,7 +417,8 @@ const CardTable = <T,>({
                         </RowNameProvider>
                     ))}
                     {/* The spare height past the rows' cap: the card goes on
-                        under the last row, its edge and corners drawn here. */}
+                        under the last row, its edge and corners drawn here.
+                        Firefox gives it to the header unless this row asks. */}
                     {capped && (
                         <tr aria-hidden data-slot={'table-filler'}>
                             <td

@@ -56,7 +56,7 @@ it('reads recorded capacity without calling Proxmox', function () {
     expect($row['capacitySource'])->toBe('recorded')
         ->and($row['physicalTotal'])->toBe(1_000)
         ->and($row['physicalUsed'])->toBe(400)
-        ->and($row['online'])->toBeFalse();
+        ->and($row['online'])->toBeTrue();
 });
 
 it('omits a storage no node reaches', function () {

@@ -1,9 +1,10 @@
+import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import {
     type UpdateNotice,
     useDismissUpdateNotice,
     useUpdateNotices,
 } from '@/features/updates/api.ts'
-import { cn } from '@/utils'
+import useRowTransition from '@/hooks/use-row-transition.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
@@ -14,24 +15,25 @@ import {
     IconArrowUp,
     IconCertificate,
     IconCheck,
+    IconClockPause,
     IconDatabase,
     IconDatabaseOff,
     IconDisc,
     IconKey,
     IconLockOpen,
     IconNetwork,
+    IconPlugConnectedX,
     IconRouteOff,
     IconServer2,
     IconShieldOff,
     IconUserPlus,
     IconWebhook,
-    IconX,
 } from '@tabler/icons-react'
-import { Link, type LinkProps } from '@tanstack/react-router'
+import type { LinkProps } from '@tanstack/react-router'
 import { differenceInCalendarDays, isPast } from 'date-fns'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
-import { TablerIcon } from '@/lib/tabler.ts'
+import { formatSince } from '@/lib/dates.ts'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -49,110 +51,67 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 
+import AttentionRow, { type AttentionItem } from './AttentionRow'
 import { bytes, num } from './overview-helpers'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
+type ServerReference = App.Data.Admin.Overview.ServerReferenceData
 
 /** Rows shown in the card; the rest open in a sheet, so the card never grows. */
 const MAX_VISIBLE = 4
 
-/** The icon tile's tint: a failure, a capacity warning, or news. */
-type ItemTone = 'danger' | 'warning' | 'info'
+/** Nodes a notice names. */
+const MAX_NAMES = 3
 
-interface AttentionItem {
-    id: string
-    tone: ItemTone
-    icon: TablerIcon
-    /** A name in it goes through `isolate()`. */
-    title: string
-    /** One line of fact under the title. */
-    detail?: string
-    /** A page of the panel, or the docs when it's fixed outside of it. */
-    action: { label: string; link: LinkProps } | { label: string; href: string }
-    /** An update can be put off. A problem stays until it is fixed. */
-    onDismiss?: () => void
-}
+/** Nodes that are down get a row each, up to this many. */
+const MAX_OUTAGES = 3
 
-const toneClass: Record<ItemTone, string> = {
-    danger: 'bg-danger-tint text-danger-text',
-    warning: 'bg-warning-tint text-warning-text',
-    info: 'bg-info-tint text-info-text',
-}
+type Action = NonNullable<AttentionItem['action']>
 
-/**
- * A tinted icon tile, the title and one line, and a 28px outline action
- * (Dashboard board): 10px round the row, 12px on the left so the tile lines
- * up with the tray's title.
- */
-const AttentionRow = ({ item }: { item: AttentionItem }) => {
-    const Icon = item.icon
-    const { title } = item
+/** The one server a notice is about, or the list of them. */
+const openServers = (
+    status: 'failed' | 'flagged',
+    only: ServerReference | null
+): Action => ({
+    label: t`Review`,
+    permission: 'servers.read',
+    link: only
+        ? {
+              to: '/admin/servers/$serverId',
+              params: { serverId: String(only.id) },
+          }
+        : ({ to: '/admin/servers', search: { status } } as LinkProps),
+})
 
-    return (
-        <li className={'flex min-w-0 items-center gap-3 py-2.5 pr-2.5 pl-3'}>
-            <span
-                aria-hidden
-                className={cn(
-                    'grid size-7 shrink-0 place-items-center rounded-[7px]',
-                    toneClass[item.tone]
-                )}
-            >
-                <Icon className={'size-[15px]'} stroke={2} />
-            </span>
-            <span className={'flex min-w-0 flex-1 flex-col'}>
-                <span className={'text-foreground font-medium sm:truncate'}>
-                    {title}
-                </span>
-                {item.detail && (
-                    <span
-                        className={
-                            'text-hint text-muted-foreground sm:truncate'
-                        }
-                    >
-                        {item.detail}
-                    </span>
-                )}
-            </span>
-            <span className={'flex shrink-0 items-center gap-1'}>
-                <Button asChild variant={'outline'} size={'sm'}>
-                    {'href' in item.action ? (
-                        <a
-                            href={item.action.href}
-                            target={'_blank'}
-                            rel={'noreferrer'}
-                        >
-                            {item.action.label}
-                        </a>
-                    ) : (
-                        <Link {...item.action.link}>{item.action.label}</Link>
-                    )}
-                </Button>
-                {item.onDismiss && (
-                    <Button
-                        variant={'ghost'}
-                        size={'icon-sm'}
-                        className={'-mr-1'}
-                        aria-label={t`Dismiss: ${title}`}
-                        title={t`Dismiss`}
-                        onClick={item.onDismiss}
-                    >
-                        <IconX />
-                    </Button>
-                )}
-            </span>
-        </li>
+const nodeLink = (id: number): LinkProps => ({
+    to: '/admin/nodes/$nodeId',
+    params: { nodeId: String(id) },
+})
+
+const openNode = (id: number, label: string): Action => ({
+    label,
+    permission: 'nodes.read',
+    link: nodeLink(id),
+})
+
+/** "eu-central-1, us-east-2, us-west-1, and 4 more", in the reader's language. */
+const listNodes = (nodes: { displayName: string }[]) => {
+    const names = nodes
+        .slice(0, MAX_NAMES)
+        .map(node => isolate(node.displayName))
+    const rest = nodes.length - names.length
+
+    return new Intl.ListFormat(i18n.locale).format(
+        rest > 0
+            ? [...names, plural(rest, { one: '# more', other: '# more' })]
+            : names
     )
 }
 
-const serversWith = (status: 'failed' | 'flagged') =>
-    ({ to: '/admin/servers', search: { status } }) as LinkProps
-
-const nodeLink = (id: number) =>
-    ({
-        to: '/admin/nodes/$nodeId',
-        params: { nodeId: String(id) },
-    }) as LinkProps
+const serverCount = (count: number) =>
+    plural(count, { one: '# server', other: '# servers' })
 
 /** Names the nodes and the relays, leaving out whichever is none. */
 const retiredKeyTitle = (nodes: number, relays: number): string => {
@@ -211,7 +170,7 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
             node: true,
             tlsMode: node.panelTlsMode,
             keyStatus: node.panelKeyStatus,
-            link: nodeLink(node.id),
+            action: openNode(node.id, t`Review`),
         })),
         ...relays.map(relay => ({
             id: `relay-${relay.id}`,
@@ -219,7 +178,11 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
             node: false,
             tlsMode: relay.panelTlsMode,
             keyStatus: relay.panelKeyStatus,
-            link: { to: '/admin/relays' } as LinkProps,
+            action: {
+                label: t`Review`,
+                permission: 'anchors.read',
+                link: { to: '/admin/relays' },
+            } satisfies Action,
         })),
     ]
 
@@ -238,6 +201,7 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
             detail: t`Anchor refuses the panel’s replies until the new key is pinned.`,
             action: {
                 label: t`Review`,
+                permission: 'settings.read',
                 link: { to: '/admin/settings/anchor' },
             },
         })
@@ -257,7 +221,7 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
                         ? t`Anchor on ${name} doesn’t verify the panel’s certificate`
                         : t`Anchor on ${name} connects to the panel over HTTP`,
                 detail: t`Its enrollment token and secret can be read on the network.`,
-                action: { label: t`Review`, link: item.link },
+                action: item.action,
             })
         })
 
@@ -271,10 +235,79 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
             detail: unverifiedDetail(...count(pinned)),
             action: {
                 label: t`Review`,
+                permission: 'settings.read',
                 link: { to: '/admin/settings/anchor' },
             },
         })
     }
+
+    return items
+}
+
+/** What has stopped: the panel's own jobs, then nodes that don't answer. */
+const outageItems = ({
+    backgroundJobs,
+    nodes,
+}: OverviewData): AttentionItem[] => {
+    const items: AttentionItem[] = []
+
+    if (backgroundJobs) {
+        const since = formatSince(new Date(backgroundJobs.since))
+
+        items.push({
+            id: 'background-jobs',
+            tone: 'danger',
+            icon: IconClockPause,
+            title: t`Background jobs haven’t run since ${since}`,
+            detail: backgroundJobs.schedulerStopped
+                ? t`The scheduler has stopped, so statuses are out of date. Run “convoy restart scheduler” on the panel’s server.`
+                : t`The worker has stopped or can’t keep up, so builds and power actions wait. Run “convoy restart worker” on the panel’s server.`,
+        })
+    }
+
+    const down = nodes.filter(node => node.status === 'unreachable')
+
+    if (down.length > MAX_OUTAGES) {
+        const names = listNodes(down)
+        const servers = serverCount(
+            down.reduce((total, node) => total + node.servers, 0)
+        )
+
+        items.push({
+            id: 'unreachable-nodes',
+            tone: 'danger',
+            icon: IconPlugConnectedX,
+            title: plural(down.length, {
+                one: '# node is unreachable',
+                other: '# nodes are unreachable',
+            }),
+            detail: t`${servers} on ${names}.`,
+            action: {
+                label: t`Review`,
+                permission: 'nodes.read',
+                link: { to: '/admin/nodes' },
+            },
+        })
+
+        return items
+    }
+
+    down.forEach(node => {
+        const name = isolate(node.displayName)
+        const servers = serverCount(node.servers)
+        const since = node.lastSeenAt
+            ? formatSince(new Date(node.lastSeenAt))
+            : null
+
+        items.push({
+            id: `node-unreachable-${node.id}`,
+            tone: 'danger',
+            icon: IconPlugConnectedX,
+            title: t`${name} is unreachable`,
+            detail: since ? t`${servers}. Last seen ${since}.` : servers,
+            action: openNode(node.id, t`Review`),
+        })
+    })
 
     return items
 }
@@ -349,29 +382,48 @@ const panelItems = ({
     return items
 }
 
+/** The one server that failed, by what failed on it. */
+const failedTitle = ({ name: server, lifecycle }: ServerReference) => {
+    const name = isolate(server)
+
+    switch (lifecycle) {
+        case 'migration_failed':
+            return t`Moving ${name} failed`
+        case 'deletion_failed':
+            return t`Deleting ${name} failed`
+        default:
+            return t`Installing ${name} failed`
+    }
+}
+
 /** Real problems worth surfacing, most severe first. Empty when all is well. */
 const deriveAttention = (
     data: OverviewData,
-    updates: UpdateItems
+    updates: AttentionItem[]
 ): AttentionItem[] => {
     const { summary, servers, backups, nodes } = data
     const { failedServers, flaggedClusters } = summary
     const flaggedServers = servers.flagged
     const missingGuests = servers.missingGuests
     const failedBackups = backups.failed
-    const items: AttentionItem[] = []
+    const items = outageItems(data)
+    const { onlyFailed, onlyFlagged } = servers
 
     if (failedServers > 0) {
         items.push({
             id: 'failed-servers',
             tone: 'danger',
             icon: IconAlertTriangle,
-            title: plural(failedServers, {
-                one: '# server with a failed operation',
-                other: '# servers with a failed operation',
-            }),
-            detail: t`An install, migration or deletion that didn't finish.`,
-            action: { label: t`Review`, link: serversWith('failed') },
+            title: onlyFailed
+                ? failedTitle(onlyFailed)
+                : plural(failedServers, {
+                      one: '# server with a failed operation',
+                      other: '# servers with a failed operation',
+                  }),
+            detail: onlyFailed
+                ? undefined
+                : t`An install, migration or deletion that didn't finish.`,
+            action: openServers('failed', onlyFailed),
         })
     }
 
@@ -386,7 +438,7 @@ const deriveAttention = (
                 icon: IconNetwork,
                 title: t`No quorum on ${name}`,
                 detail: t`Proxmox can't start or change servers there.`,
-                action: { label: t`Review`, link: nodeLink(node.id) },
+                action: openNode(node.id, t`Review`),
             })
         })
 
@@ -400,26 +452,39 @@ const deriveAttention = (
                 other: '# cluster identities flagged',
             }),
             detail: t`Members don't match the ones Convoy recorded.`,
-            action: { label: t`Review`, link: { to: '/admin/nodes' } },
+            action: {
+                label: t`Review`,
+                permission: 'nodes.read',
+                link: { to: '/admin/nodes' },
+            },
         })
     }
 
     if (flaggedServers > 0) {
+        const name = isolate(onlyFlagged?.name ?? '')
+
         items.push({
             id: 'flagged-servers',
             tone: 'danger',
             icon: IconAlertTriangle,
-            title: plural(flaggedServers, {
-                one: '# server flagged',
-                other: '# servers flagged',
-            }),
-            detail: missingGuests
-                ? plural(missingGuests, {
-                      one: "# has no VM on its node. The server's page says what to do.",
-                      other: "# have no VM on their node. The server's page says what to do.",
-                  })
-                : t`Placement couldn't be reconciled automatically.`,
-            action: { label: t`Review`, link: serversWith('flagged') },
+            title: onlyFlagged
+                ? t`${name} is flagged`
+                : plural(flaggedServers, {
+                      one: '# server flagged',
+                      other: '# servers flagged',
+                  }),
+            detail: onlyFlagged?.flagReason
+                ? describeServerFlag(
+                      onlyFlagged.flagReason,
+                      onlyFlagged.flagProperties
+                  )
+                : missingGuests > 0
+                  ? plural(missingGuests, {
+                        one: "# has no VM on its node. The server's page says what to do.",
+                        other: "# have no VM on their node. The server's page says what to do.",
+                    })
+                  : t`What Proxmox has doesn’t match what Convoy recorded.`,
+            action: openServers('flagged', onlyFlagged),
         })
     }
 
@@ -443,6 +508,7 @@ const deriveAttention = (
                     : undefined,
             action: {
                 label: t`View`,
+                permission: 'nodes.read',
                 link: {
                     to: '/admin/storage/$storageId',
                     params: { storageId: String(storage.id) },
@@ -461,7 +527,11 @@ const deriveAttention = (
                 other: '# backups failed',
             }),
             detail: t`Backups that didn't complete.`,
-            action: { label: t`View`, link: { to: '/admin/policies/backups' } },
+            action: {
+                label: t`View`,
+                permission: 'servers.read',
+                link: { to: '/admin/policies/backups' },
+            },
         })
     }
 
@@ -477,13 +547,17 @@ const deriveAttention = (
                 other: '# webhooks failing',
             }),
             detail: t`Every delivery has failed lately.`,
-            action: { label: t`Review`, link: { to: '/admin/webhooks' } },
+            action: {
+                label: t`Review`,
+                permission: 'settings.read',
+                link: { to: '/admin/webhooks' },
+            },
         })
     }
 
     items.push(...panelLinkItems(data))
 
-    if (updates.anchor_security) items.push(updates.anchor_security)
+    items.push(...updates.filter(item => item.tone === 'warning'))
 
     data.unappliedPolicies.forEach(policy => {
         const name = isolate(policy.name)
@@ -505,6 +579,7 @@ const deriveAttention = (
                 }),
             action: {
                 label: t`Review`,
+                permission: 'servers.read',
                 link: { to: '/admin/policies/firewall' },
             },
         })
@@ -521,13 +596,7 @@ const deriveAttention = (
                 icon: IconShieldOff,
                 title: t`Firewall not enforced on ${name}`,
                 detail: t`Server firewall rules don't apply until you turn it on.`,
-                action: {
-                    label: t`Review`,
-                    link: {
-                        to: '/admin/nodes/$nodeId',
-                        params: { nodeId: String(node.id) },
-                    } as LinkProps,
-                },
+                action: openNode(node.id, t`Review`),
             })
         })
 
@@ -544,39 +613,24 @@ const deriveAttention = (
                 icon: IconServer2,
                 title: t`${name} near memory capacity`,
                 detail: t`Allocated ${percent}% of ${total}.`,
-                action: {
-                    label: t`View`,
-                    link: {
-                        to: '/admin/nodes/$nodeId',
-                        params: { nodeId: String(node.id) },
-                    } as LinkProps,
-                },
+                action: openNode(node.id, t`View`),
             })
         })
 
     // Last: a release behind is worth knowing about, but nothing is broken.
     // These rows are the dashboard's only update notices; there is no banner.
-    items.push(
-        ...[updates.anchor, updates.proxmox, updates.panel].filter(
-            item => item !== undefined
-        )
-    )
+    items.push(...updates.filter(item => item.tone === 'info'))
 
     // Suspension is deliberate, not a fault, so it stays out of this list.
     // The lifecycle card counts it.
     return items
 }
 
-type UpdateItems = Partial<Record<UpdateNotice['kind'], AttentionItem>>
-
-const nodesWithUpdate = (kind: App.Enums.Node.NodeUpdateKind) =>
-    ({ to: '/admin/nodes', search: { updates: kind } }) as LinkProps
-
-/** "eu-central-1 and us-east-2", in the reader's language. */
-const listNodes = ({ nodes }: UpdateNotice) =>
-    new Intl.ListFormat(i18n.locale).format(
-        nodes.map(node => isolate(node.displayName))
-    )
+const openNodesWithUpdate = (kind: App.Enums.Node.NodeUpdateKind): Action => ({
+    label: t`View`,
+    permission: 'nodes.read',
+    link: { to: '/admin/nodes', search: { updates: kind } } as LinkProps,
+})
 
 const updateItem = (
     notice: UpdateNotice
@@ -584,49 +638,47 @@ const updateItem = (
     const { kind, version, nodes } = notice
     const only = nodes.length === 1 ? nodes[0]! : null
     const name = isolate(only?.displayName ?? '')
+    const runs = only?.version ?? ''
 
     switch (kind) {
-        case 'anchor_security': {
-            const agentVersion = only?.version ?? ''
-
-            return {
-                tone: 'warning',
-                icon: IconAlertTriangle,
-                title: only
-                    ? t`Security update for Anchor on ${name}`
-                    : plural(nodes.length, {
-                          one: 'Security update for Anchor on # node',
-                          other: 'Security update for Anchor on # nodes',
-                      }),
-                detail: only
-                    ? t`${agentVersion} can’t verify the panel’s replies.`
-                    : t`Their version can’t verify the panel’s replies.`,
-                action: { label: t`View`, link: nodesWithUpdate('anchor') },
-            }
-        }
         case 'anchor':
-            return {
-                tone: 'info',
-                icon: IconArrowUp,
-                title: t`Anchor ${version} is available`,
-                detail: plural(nodes.length, {
-                    one: '# node runs an older version.',
-                    other: '# nodes run an older version.',
-                }),
-                action: { label: t`View`, link: nodesWithUpdate('anchor') },
-            }
+            return notice.isSecurityUpdate
+                ? {
+                      tone: 'warning',
+                      icon: IconAlertTriangle,
+                      title: only
+                          ? t`Security update for Anchor on ${name}`
+                          : plural(nodes.length, {
+                                one: 'Security update for Anchor on # node',
+                                other: 'Security update for Anchor on # nodes',
+                            }),
+                      detail: only
+                          ? t`${runs} can’t verify the panel’s replies.`
+                          : t`Their version can’t verify the panel’s replies.`,
+                      action: openNodesWithUpdate('anchor_security'),
+                  }
+                : {
+                      tone: 'info',
+                      icon: IconArrowUp,
+                      title: t`Anchor ${version} is available`,
+                      detail: plural(nodes.length, {
+                          one: '# node runs an older version.',
+                          other: '# nodes run an older version.',
+                      }),
+                      action: openNodesWithUpdate('anchor'),
+                  }
         case 'proxmox':
             return {
                 tone: 'info',
                 icon: IconArrowUp,
                 title: only
-                    ? t`Proxmox VE update on ${name}`
+                    ? t`Proxmox VE ${version} for ${name}`
                     : plural(nodes.length, {
-                          one: 'Proxmox VE update on # node',
-                          other: 'Proxmox VE updates on # nodes',
+                          one: `Proxmox VE ${version} for # node`,
+                          other: `Proxmox VE ${version} for # nodes`,
                       }),
-                detail: only ? t`${version} is available.` : listNodes(notice),
-                action: { label: t`View`, link: nodesWithUpdate('proxmox') },
+                detail: only ? t`It runs ${runs}.` : listNodes(nodes),
+                action: openNodesWithUpdate('proxmox'),
             }
         case 'panel': {
             const latestVersion = version
@@ -639,6 +691,7 @@ const updateItem = (
                 detail: t`This panel is running ${currentVersion}.`,
                 action: {
                     label: t`View`,
+                    permission: 'settings.read',
                     link: { to: '/admin/settings/updates' },
                 },
             }
@@ -649,11 +702,12 @@ const updateItem = (
 /** What a fresh install (no servers yet) still has to set up. */
 const deriveSetup = (
     data: OverviewData,
-    updates: UpdateItems
+    updates: AttentionItem[]
 ): AttentionItem[] => {
     const { nodes } = data.summary
 
     return [
+        ...outageItems(data),
         ...(data.panel ? panelItems(data.panel) : []),
         {
             id: 'setup-node',
@@ -664,7 +718,11 @@ const deriveSetup = (
                 one: '# node enrolled.',
                 other: '# nodes enrolled.',
             }),
-            action: { label: t`Add node`, link: { to: '/admin/nodes/create' } },
+            action: {
+                label: t`Add node`,
+                permission: 'nodes.manage',
+                link: { to: '/admin/nodes/create' },
+            },
         },
         ...(data.addresses.pools === 0
             ? [
@@ -673,7 +731,11 @@ const deriveSetup = (
                       tone: 'info',
                       icon: IconNetwork,
                       title: t`Create an IP pool`,
-                      action: { label: t`View`, link: { to: '/admin/ipam' } },
+                      action: {
+                          label: t`View`,
+                          permission: 'address-block-groups.read',
+                          link: { to: '/admin/ipam' },
+                      },
                   } satisfies AttentionItem,
               ]
             : []),
@@ -684,7 +746,11 @@ const deriveSetup = (
                       tone: 'info',
                       icon: IconDisc,
                       title: t`Upload an ISO`,
-                      action: { label: t`View`, link: { to: '/admin/isos' } },
+                      action: {
+                          label: t`View`,
+                          permission: 'isos.read',
+                          link: { to: '/admin/isos' },
+                      },
                   } satisfies AttentionItem,
               ]
             : []),
@@ -693,9 +759,13 @@ const deriveSetup = (
             tone: 'info',
             icon: IconUserPlus,
             title: t`Invite your team`,
-            action: { label: t`View`, link: { to: '/admin/users' } },
+            action: {
+                label: t`View`,
+                permission: 'users.read',
+                link: { to: '/admin/users' },
+            },
         },
-        ...(updates.panel ? [updates.panel] : []),
+        ...updates.filter(item => item.id === 'update-panel'),
     ]
 }
 
@@ -706,30 +776,49 @@ interface Props {
 }
 
 const NeedsAttentionCard = ({ data, isFresh }: Props) => {
-    const { data: notices } = useUpdateNotices()
+    const notices = useUpdateNotices()
     const { mutate: dismiss } = useDismissUpdateNotice()
     const [showAll, setShowAll] = useState(false)
+    const list = useRef<HTMLDivElement>(null)
 
-    const updates: UpdateItems = Object.fromEntries(
-        (notices ?? []).map(notice => [
-            notice.kind,
-            {
-                ...updateItem(notice),
-                id: `update-${notice.kind}`,
-                onDismiss: () => dismiss(notice),
+    const updates: AttentionItem[] = (notices.data ?? []).map(notice => ({
+        ...updateItem(notice),
+        id:
+            notice.kind === 'proxmox'
+                ? `update-proxmox-${parseInt(notice.version)}`
+                : `update-${notice.kind}`,
+        onDismiss: () => dismiss(notice),
+    }))
+
+    // Without an answer there may be updates, which "All clear" would deny.
+    if (notices.isLoadingError) {
+        updates.push({
+            id: 'updates-unknown',
+            tone: 'info',
+            icon: IconAlertTriangle,
+            title: t`Couldn’t check for updates`,
+            action: {
+                label: t`Try again`,
+                onClick: () => void notices.refetch(),
             },
-        ])
-    )
-    const items = isFresh
+        })
+    }
+
+    const current = isFresh
         ? deriveSetup(data, updates)
         : deriveAttention(data, updates)
+    const items = useRowTransition(
+        current,
+        current.map(item => item.id),
+        list
+    )
     const title = isFresh ? t`Finish setup` : t`Needs attention`
     const visible = items.slice(0, MAX_VISIBLE)
     const shown = num(MAX_VISIBLE)
     const total = num(items.length)
 
     return (
-        <Card>
+        <Card ref={list} tabIndex={-1} className={'outline-none'}>
             <CardHeader>
                 <CardTitle>{title}</CardTitle>
                 {items.length > 0 && (
@@ -738,14 +827,18 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
             </CardHeader>
             {items.length === 0 ? (
                 <CardContent className={'flex flex-col justify-center'}>
-                    <SimpleEmptyState
-                        illustration={'none'}
-                        icon={IconCheck}
-                        title={t`All clear`}
-                    />
+                    {notices.isPending ? (
+                        <Skeleton className={'h-24'} />
+                    ) : (
+                        <SimpleEmptyState
+                            illustration={'none'}
+                            icon={IconCheck}
+                            title={t`All clear`}
+                        />
+                    )}
                 </CardContent>
             ) : (
-                <CardContent variant={'rows'} as={'ul'}>
+                <CardContent variant={'rows'} as={'ul'} role={'list'}>
                     {visible.map(item => (
                         <AttentionRow key={item.id} item={item} />
                     ))}
@@ -780,7 +873,7 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
                             'min-h-0 flex-1 overflow-y-auto overscroll-contain'
                         }
                     >
-                        <Card>
+                        <Card tabIndex={-1} className={'outline-none'}>
                             <CardContent variant={'rows'} as={'ul'}>
                                 {items.map(item => (
                                     <AttentionRow key={item.id} item={item} />

@@ -6,6 +6,7 @@ use App\Enums\Anchor\AnchorMode;
 use App\Enums\Anchor\EnrollmentKeyStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
@@ -33,6 +34,10 @@ use Illuminate\Support\Carbon;
 class AnchorEnrollmentKey extends Model
 {
     use HasFactory;
+    use Prunable;
+
+    /** How long a key that let nothing in stays on the roster after it ended. */
+    private const UNUSED_RETENTION_DAYS = 1;
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
@@ -123,6 +128,23 @@ class AnchorEnrollmentKey extends Model
             ->where(fn (Builder $query) => $query
                 ->whereNull('max_uses')
                 ->orWhereColumn('uses', '<', 'max_uses'));
+    }
+
+    /**
+     * Keys that ended without letting anything in. One that did is the record
+     * of which nodes and relays it admitted, and stays.
+     *
+     * @return Builder<static>
+     */
+    public function prunable(): Builder
+    {
+        $ended = now()->subDays(self::UNUSED_RETENTION_DAYS);
+
+        return static::query()
+            ->where('uses', 0)
+            ->where(fn (Builder $query) => $query
+                ->where('expires_at', '<=', $ended)
+                ->orWhere('revoked_at', '<=', $ended));
     }
 
     public function getRouteKeyName(): string

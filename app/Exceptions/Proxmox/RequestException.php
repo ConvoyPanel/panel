@@ -3,6 +3,7 @@
 namespace App\Exceptions\Proxmox;
 
 use App\Enums\Server\FailureCause;
+use App\Exceptions\Http\Node\UnreachableNodeResponse;
 use App\Exceptions\Http\Server\GuestMissingException;
 use App\Models\Server;
 use GuzzleHttp\Psr7\Message;
@@ -31,6 +32,9 @@ class RequestException extends \Exception
      */
     private const UNANSWERED = [502, 503, 504, 595, 596, 599];
 
+    /** Less than this is not what makes a token that is good for two minutes invalid. */
+    private const CLOCK_TOLERANCE_SECONDS = 45;
+
     public function __construct(public Response $response)
     {
         parent::__construct($this->prepareMessage($response), $response->status());
@@ -51,6 +55,15 @@ class RequestException extends \Exception
         $cause = FailureCause::classify($this->getMessage());
         $server = $request->route('server');
 
+        $isUnreachable = $this->isAgentFailure()
+            || $cause === FailureCause::NodeUnreachable
+            || in_array($this->response->status(), self::UNANSWERED, true);
+
+        // The same answer as for a connection that failed, when the request is about a node.
+        if ($isUnreachable && ($response = UnreachableNodeResponse::for($request)) !== null) {
+            return $response;
+        }
+
         [$status, $code, $message] = match (true) {
             $cause === FailureCause::GuestLocked => [
                 JsonResponse::HTTP_CONFLICT,
@@ -64,12 +77,10 @@ class RequestException extends \Exception
                     ? (new GuestMissingException)->getMessage()
                     : __("The server has no virtual machine on its node. If it's still installing, try again when that finishes."),
             ],
-            $cause === FailureCause::NodeUnreachable || in_array($this->response->status(), self::UNANSWERED, true) => [
+            $isUnreachable => [
                 JsonResponse::HTTP_SERVICE_UNAVAILABLE,
                 'node_unreachable',
-                $server instanceof Server
-                    ? __("Convoy couldn't reach the server's node.")
-                    : __("Convoy couldn't reach the node."),
+                __("Convoy couldn't reach the node."),
             ],
             default => [
                 JsonResponse::HTTP_BAD_GATEWAY,
@@ -110,9 +121,49 @@ class RequestException extends \Exception
         return is_array($errors) ? array_map(fn ($error) => trim((string) $error), array_filter($errors, is_string(...))) : [];
     }
 
+    /**
+     * Whether the call got no further than the node's agent, which refused the
+     * panel's token or couldn't reach Proxmox. For anyone waiting on the call
+     * that is a node that can't be reached.
+     */
+    public function isAgentFailure(): bool
+    {
+        return str_starts_with($this->response->reason(), self::AGENT_PREFIX)
+            && ($this->response->status() === 401 || $this->response->status() >= 500);
+    }
+
+    /**
+     * How many seconds the node's clock is ahead of the panel's, when that is
+     * why the agent refused the panel's token. Null for any other failure.
+     */
+    public function clockDifference(): ?int
+    {
+        if ($this->response->status() !== 401 || ! str_starts_with($this->response->reason(), self::AGENT_PREFIX)) {
+            return null;
+        }
+
+        $date = strtotime($this->response->header('Date'));
+        $difference = $date === false ? 0 : $date - now()->getTimestamp();
+
+        return abs($difference) < self::CLOCK_TOLERANCE_SECONDS ? null : $difference;
+    }
+
     protected function prepareMessage(Response $response): string
     {
         $reason = $response->reason();
+        $difference = $this->clockDifference();
+
+        if ($difference !== null) {
+            $minutes = max(1, (int) round(abs($difference) / 60));
+
+            return sprintf(
+                "The node's clock is %d %s %s. Anchor refused the call: %s",
+                $minutes,
+                $minutes === 1 ? 'minute' : 'minutes',
+                $difference > 0 ? 'ahead' : 'behind',
+                substr($reason, strlen(self::AGENT_PREFIX)),
+            );
+        }
 
         if (str_starts_with($reason, self::AGENT_PREFIX)) {
             return $reason;

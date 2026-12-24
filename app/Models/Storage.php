@@ -169,6 +169,12 @@ class Storage extends Model
         ];
     }
 
+    /** Whether a reading is from one of the last polls, and so still says how full the storage is. */
+    public static function isCurrent(?CarbonImmutable $observedAt): bool
+    {
+        return $observedAt !== null && $observedAt->gt(now()->subMinutes(Node::STATUS_TTL_MINUTES));
+    }
+
     /**
      * The limits and placement setting that apply to this storage on a node:
      * the node's own when it has them, the storage's otherwise.

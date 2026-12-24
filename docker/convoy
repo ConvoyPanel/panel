@@ -1260,7 +1260,9 @@ queue_empty_or_die() {
     err "$old_name still has $QUEUE_LEFT queued $jobs after $(( UPGRADE_QUEUE_TIMEOUT / 60 )) minutes${names:+ ($names)}, which $new_name can't run, so the upgrade stopped with the panel still on $old_name."
     say "  A running backup or server build keeps its job queued until it's done. Run 'convoy upgrade' again once they've finished."
     say "  A job for a node that's gone never finishes. To delete everything that's queued, run"
-    say "  'convoy artisan horizon:clear --queue=default --force'. A build or backup it was following then stays unfinished in the panel."
+    # Each queue config/horizon.php has a supervisor for. Clearing one an older release doesn't have does nothing.
+    say "  'for queue in default sync webhooks; do convoy artisan horizon:clear --queue=\$queue --force; done'."
+    say "  A build or backup it was following then stays unfinished in the panel."
     exit 1
 }
 

@@ -9,7 +9,7 @@ import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconChevronDown, IconPlus } from '@tabler/icons-react'
 import { AxiosError } from 'axios'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { CheckboxMark } from '@/components/ui/Checkbox'
@@ -47,6 +47,7 @@ const ServerBulkTags = ({ servers, onDone }: Props) => {
     const { mutateAsync: update, isPending } = useUpdateServerTags()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
+    const listRef = useRef<HTMLDivElement>(null)
     /** What was clicked: true puts the tag on all of them, false takes it off. */
     const [picked, setPicked] = useState<Record<string, boolean>>({})
 
@@ -71,9 +72,22 @@ const ServerBulkTags = ({ servers, onDone }: Props) => {
     const add = tags.filter(tag => picked[tag] && countOf(tag) < total)
     const remove = tags.filter(tag => picked[tag] === false && countOf(tag) > 0)
 
+    /** On all of them, on none, and for a tag some have, back to those. */
     const toggle = (tag: string) => {
-        setPicked({ ...picked, [tag]: countAfter(tag) < total })
-        if (tag === draft) setQuery('')
+        const { [tag]: before, ...rest } = picked
+        const isOnSome = countOf(tag) > 0 && countOf(tag) < total
+
+        if (before === false && isOnSome) setPicked(rest)
+        else setPicked({ ...picked, [tag]: countAfter(tag) < total })
+
+        if (tag !== draft) return
+        setQuery('')
+        // The list starts at its top again, and the new tag can be anywhere in it.
+        requestAnimationFrame(() =>
+            listRef.current
+                ?.querySelector(`[data-tag="${tag}"]`)
+                ?.scrollIntoView({ block: 'nearest' })
+        )
     }
 
     const onOpenChange = (next: boolean) => {
@@ -128,6 +142,7 @@ const ServerBulkTags = ({ servers, onDone }: Props) => {
                 side='top'
                 sideOffset={8}
                 className='w-72'
+                aria-label={t`Tags`}
             >
                 <Command shouldFilter={false}>
                     <CommandInput
@@ -136,7 +151,7 @@ const ServerBulkTags = ({ servers, onDone }: Props) => {
                         placeholder={t`Find or add a tag`}
                         aria-label={t`Find or add a tag`}
                     />
-                    <CommandList className='max-h-60'>
+                    <CommandList ref={listRef} className='max-h-60'>
                         <CommandEmpty>{problem ?? t`No tags`}</CommandEmpty>
                         {/* First, so Enter adds what was typed and not a
                             longer tag that contains it. */}
@@ -167,6 +182,7 @@ const ServerBulkTags = ({ servers, onDone }: Props) => {
                                 <CommandItem
                                     key={tag}
                                     value={tag}
+                                    data-tag={tag}
                                     aria-checked={state}
                                     onSelect={() => toggle(tag)}
                                 >

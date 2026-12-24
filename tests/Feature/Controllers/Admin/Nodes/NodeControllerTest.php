@@ -6,6 +6,7 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\OveragePenaltyAction;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -19,6 +20,7 @@ use App\Support\HostnameResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     $this->user = User::factory()->create([
@@ -538,4 +540,36 @@ it('sets the nameservers servers built on the node get', function () {
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['nameservers' => null]))
         ->assertOk()
         ->assertJsonPath('data.nameservers', null);
+});
+
+it('takes an address the way it is copied, and says at the field when it is no use', function () {
+    $this->node->update(['agent_public_url' => null]);
+    Http::fake(['*' => Http::response(['data' => liveNodeStatusPayload()], 200)]);
+    $test = fn (string $address) => $this->actingAs($this->user)->postJson(
+        "/api/admin/nodes/{$this->node->id}/test-connection",
+        ['name' => 'pve', 'fqdn' => $address, 'should_verify_tls' => false],
+    );
+
+    $test('https://edited.example.test:2115/')->assertJsonPath('data.success', true);
+    Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://edited.example.test:2115/api/v1/'));
+
+    $test('nowhere.example.test')->assertJsonValidationErrorFor('fqdn');
+    $test('')->assertJsonValidationErrorFor('fqdn');
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['fqdn' => 'https://saved.example.test/']))
+        ->assertOk()
+        ->assertJsonPath('data.fqdn', 'saved.example.test');
+});
+
+it('checks a node again right after its address changed', function () {
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['display_name' => 'Renamed', 'fqdn' => $this->node->fqdn, 'name' => $this->node->name, 'should_verify_tls' => $this->node->should_verify_tls]))
+        ->assertOk();
+    Queue::assertNotPushed(PollNodeStatusJob::class);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['fqdn' => 'moved.example.test']))
+        ->assertOk();
+    Queue::assertPushed(PollNodeStatusJob::class);
 });

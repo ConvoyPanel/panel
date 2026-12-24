@@ -7,6 +7,7 @@ use App\Exceptions\Proxmox\NodeDownException;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Node;
+use App\Support\Anchor\AnchorProtocol;
 use Closure;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Promise\Create;
@@ -107,7 +108,7 @@ class NodeReachability
     public function middleware(Node $node): Closure
     {
         return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
-            $refusal = $this->refusal($node);
+            $refusal = $this->refusal($node, $request);
 
             if ($refusal !== null) {
                 return Create::rejectionFor($refusal);
@@ -206,7 +207,7 @@ class NodeReachability
         }
     }
 
-    private function refusal(Node $node): ?NodeDownException
+    private function refusal(Node $node, RequestInterface $request): ?NodeDownException
     {
         if (! $this->failsFast || $this->probes > 0) {
             return null;
@@ -218,6 +219,11 @@ class NodeReachability
             return null;
         }
 
+        // Anchor still answers for itself when it's Proxmox that doesn't.
+        if ($state['held'] && ! str_contains($request->getUri()->getPath(), AnchorProtocol::PVE_PROXY_PATH)) {
+            return null;
+        }
+
         // The first caller in each interval finds out whether the node is back.
         $retries = $this->cache(fn () => Cache::add($this->key($node, 'retry'), true, self::RETRY_SECONDS)) ?? true;
 
@@ -226,7 +232,7 @@ class NodeReachability
 
     private function putDown(Node $node, ConnectionErrorCode $error, string $reason, bool $held = false): void
     {
-        if ($node->id === null) {
+        if (! $node->exists) {
             return;
         }
 
@@ -244,7 +250,7 @@ class NodeReachability
     /** @return array{error: ConnectionErrorCode, reason: string, held: bool}|null */
     private function state(Node $node): ?array
     {
-        if ($node->id === null) {
+        if (! $node->exists) {
             return null;
         }
 

@@ -15,6 +15,7 @@ import NodeConnectionTestController from '@/wayfinder/actions/App/Http/Controlle
 import NodeController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeController'
 import NodeStatusController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeStatusController'
 import { t } from '@lingui/core/macro'
+import { useDebouncedValue } from '@mantine/hooks'
 import {
     keepPreviousData,
     queryOptions,
@@ -51,13 +52,45 @@ export const tagsSchema = z
         error: () => t`Tags can only use lowercase letters, digits and hyphens`,
     })
 
+/**
+ * An address without what comes along when it's copied from a browser or a
+ * config file: scheme, path, IPv6 brackets and Anchor's port. As the panel
+ * stores it.
+ */
+const bareAddress = (address: string) =>
+    address
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/[/?#].*$/s, '')
+        .replace(/^(\[[^\]]*\]|[^:]*):2115$/, '$1')
+        .replace(/^\[(.*)\]$/, '$1')
+
+const nodeAddress = z
+    .string()
+    .transform(bareAddress)
+    .pipe(
+        z
+            .string()
+            .min(1, { error: () => t`Address is required` })
+            .max(191)
+            .refine(
+                address =>
+                    z.ipv6().safeParse(address).success ||
+                    hostname().safeParse(address).success,
+                {
+                    error: () =>
+                        t`Enter an IP address or a name, without a port.`,
+                }
+            )
+    )
+
 export const nodeSchema = z.object({
     displayName: z
         .string()
         .min(1, { error: () => t`Display name is required` })
         .max(191, { error: () => t`Display name can't exceed 191 characters` }),
     tags: tagsSchema,
-    fqdn: hostname().min(1).max(191),
+    fqdn: nodeAddress,
     name: z.string().min(1).max(191),
     shouldVerifyTls: z.boolean(),
     socketCount: z.coerce
@@ -138,9 +171,14 @@ export const deleteNode = async (
 const getNode = async (id: number): Promise<Node> =>
     (await apiFetch<DataResponse<Node>>(showRoute(id))).data
 
-const getNodeStatus = async (id: number): Promise<NodeStatus> =>
+/** `check` asks a node that is known to be down too, which can take seconds. */
+const getNodeStatus = async (id: number, check = false): Promise<NodeStatus> =>
     rawDataToNodeStatus(
-        (await apiFetch<DataResponse<unknown>>(statusRoute(id))).data
+        (
+            await apiFetch<DataResponse<unknown>>(statusRoute(id), {
+                params: check ? { check: 1 } : undefined,
+            })
+        ).data
     )
 
 export const nodeQueries = {
@@ -211,15 +249,41 @@ export const useNodeUpdateCounts = () => useQuery(nodeUpdateCountsQuery)
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))
 
+/**
+ * How many nodes have every one of the tags, or undefined until that is known.
+ * The API counts them, since there can be more nodes than a page holds.
+ */
+export const useTaggedNodeCount = (tags: string[]): number | undefined => {
+    const [asked] = useDebouncedValue(tags, 300)
+    const { data } = useQuery({
+        ...nodeQueries.list({ page: 1, perPage: 1, filters: { tags: asked } }),
+        enabled: asked.length > 0,
+    })
+
+    return data?.pagination.total
+}
+
 /** Loads the node before its page renders, so a 404 can become the not-found page. */
 export const preloadNode = (id: number) =>
     queryClient.ensureQueryData(nodeQueries.detail(id))
 
-export const useNode = (id?: number | null) => {
+/**
+ * `live` keeps asking for the recorded status while the page is open, more
+ * often while the node is down, so a page left open shows an outage and its
+ * end. One caller per page sets it.
+ */
+export const useNode = (id?: number | null, { live = false } = {}) => {
     const params = useParams({ strict: false }) as { nodeId?: number }
     const nodeId = id ?? params.nodeId
 
-    return useQuery(nodeQueries.detail(nodeId))
+    return useQuery({
+        ...nodeQueries.detail(nodeId),
+        refetchInterval: query =>
+            live &&
+            pollUntilNotFound(
+                query.state.data?.status === 'online' ? 30_000 : 10_000
+            )(query),
+    })
 }
 
 export const useNodeStatus = (id?: number | null, enabled = true) => {
@@ -228,6 +292,30 @@ export const useNodeStatus = (id?: number | null, enabled = true) => {
 
     return useQuery(nodeQueries.status(nodeId, enabled))
 }
+
+/** Asks the node now, for an admin who has just fixed it. */
+export const useCheckNode = (id: number) =>
+    useMutation({
+        mutationFn: () => getNodeStatus(id, true),
+        onSuccess: status => {
+            queryClient.setQueryData(nodeQueries.status(id).queryKey, status)
+            // What the next poll records. It was queued with the answer.
+            queryClient.setQueryData(nodeQueries.detail(id).queryKey, node =>
+                node && node.status !== 'online'
+                    ? {
+                          ...node,
+                          status: 'online' as const,
+                          statusCode: null,
+                          statusMessage: null,
+                      }
+                    : node
+            )
+        },
+        onSettled: () =>
+            queryClient.invalidateQueries({
+                queryKey: ['admin', 'nodes', 'connectivity', id],
+            }),
+    })
 
 export const updateNode = async (
     id: number,

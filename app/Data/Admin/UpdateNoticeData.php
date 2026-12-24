@@ -14,7 +14,9 @@ class UpdateNoticeData extends Data
         public string $version,
         /** What the panel runs, for its own notice. Null on the others. */
         public ?string $currentVersion,
-        /** @var list<OutdatedNodeData> the nodes with this update, by name */
+        /** Set on Anchor's while nodes run a version that doesn't check the panel's replies. */
+        public bool $isSecurityUpdate,
+        /** @var list<OutdatedNodeData> the nodes it is for, by name. Of a security update, those that need it for that. */
         public array $nodes,
     ) {}
 }

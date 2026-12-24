@@ -46,14 +46,18 @@ final readonly class AgentAddressCheck
         }
 
         foreach ($this->attempts as $attempt) {
+            if ($attempt->code === ConnectionErrorCode::CERTIFICATE_EXPIRED) {
+                return "Renew the node's certificate with `pvecm updatecerts --force`, then restart pveproxy.";
+            }
+
             if ($attempt->code === ConnectionErrorCode::TLS_ERROR) {
-                return "Check the certificate Proxmox serves on port 8006, or set FQDN on the node's Settings page in Convoy to another of its addresses.";
+                return "Check the certificate Proxmox serves on port 8006, or set Address on the node's Settings page in Convoy to another of its addresses.";
             }
         }
 
-        // FQDN and not the Connectivity card's agent address, which is for a
+        // Address and not the Connectivity card's agent address, which is for a
         // proxy: it drops the cluster CA the agent's certificate is checked with.
-        return 'Allow port '.Node::AGENT_PORT." from Convoy to this node. If Convoy reaches this node over a VPN such as Tailscale, set FQDN on the node's Settings page in Convoy to its VPN address. Use the IP address if Convoy's host can't resolve the VPN name.";
+        return 'Allow port '.Node::AGENT_PORT." from Convoy to this node. If Convoy reaches this node over a VPN such as Tailscale, set Address on the node's Settings page in Convoy to its VPN address. Use the IP address if Convoy's host can't resolve the VPN name.";
     }
 
     /**

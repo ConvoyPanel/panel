@@ -652,7 +652,7 @@ const AddressDialog = ({
                 </ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
                     {isAgent
-                        ? t`Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings.`
+                        ? t`Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s address on port 2115. To reach the node over a VPN, change the address in the node’s settings.`
                         : t`Where this node’s agent reaches the panel. Leave blank to use the panel URL from Anchor settings.`}
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>

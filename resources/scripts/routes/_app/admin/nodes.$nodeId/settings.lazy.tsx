@@ -91,15 +91,19 @@ const NodeSettings = () => {
         resolver: zodResolver(nodeUpdateSchema),
     })
 
+    const { isDirty } = form.formState
+
+    // The node is read again while the page is open. What someone is typing stays.
     useEffect(() => {
-        if (node) form.reset(defaultsFromNode(node))
-    }, [form, node])
+        if (node && !isDirty) form.reset(defaultsFromNode(node))
+    }, [form, node, isDirty])
 
     const { mutateAsync: save } = useMutation({
         mutationFn: (payload: z.infer<typeof nodeUpdateSchema>) =>
             updateNode(numericNodeId, payload),
         onSuccess: async updatedNode => {
             await mutateNode(() => updatedNode)
+            form.reset(defaultsFromNode(updatedNode))
             await mutateNodeLists()
             toast.add({ title: t`Node saved`, type: 'success' })
         },
@@ -134,8 +138,6 @@ const NodeSettings = () => {
             </div>
         )
     }
-
-    const { isDirty } = form.formState
 
     return (
         <Form {...form}>

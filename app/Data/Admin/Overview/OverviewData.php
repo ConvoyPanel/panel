@@ -38,5 +38,7 @@ class OverviewData extends Data
         public OverviewTrendsData $trends,
         /** Checked for each request, unlike the rest, which is cached. */
         public ?PanelHealthData $panel = null,
+        /** Set while the scheduler or the queue worker isn't running. */
+        public ?BackgroundJobsData $backgroundJobs = null,
     ) {}
 }

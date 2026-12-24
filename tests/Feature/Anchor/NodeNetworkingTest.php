@@ -91,7 +91,7 @@ describe('TLS to the node', function () {
         $options = ProxmoxClient::tlsOptions($node);
 
         expect($options['verify'])->toBeString()->toEndWith('.pem')
-            ->and($options['curl'])->toBe([CURLOPT_SSL_VERIFYHOST => 0]);
+            ->and($options['curl'][CURLOPT_SSL_VERIFYHOST])->toBe(0);
     });
 
     it('keeps the hostname check for a public certificate', function () {
@@ -158,12 +158,29 @@ describe('heartbeat reply', function () {
     });
 
     it('records the revision the agent applied', function () {
-        $node = remoteConfigAgent();
+        $node = remoteConfigAgent(capabilities: [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
 
         heartbeat($node, ['config' => ['revision' => $node->anchorSettingsRevision()]])->assertOk();
 
         expect($node->refresh()->anchorSettingsApplied())->toBeTrue()
             ->and($node->anchorConfigError())->toBeNull();
+    });
+
+    it('sends the settings again to an agent whose config file was edited by hand', function () {
+        $node = remoteConfigAgent(['agent_capabilities' => [AnchorProtocol::REMOTE_CONFIG_CAPABILITY]]);
+        $applied = $node->anchorSettingsRevision();
+
+        // It has the revision, and serves plain HTTP all the same.
+        $offered = heartbeat($node, ['config' => ['revision' => $applied]])->assertOk()->json('config.revision');
+
+        expect($offered)->not->toBe($applied)
+            ->and($node->refresh()->anchorSettingsApplied())->toBeFalse();
+
+        // Still no HTTPS after it applied them: asked again in an hour, not every minute.
+        expect(heartbeat($node, ['config' => ['revision' => $offered]])->json('config.revision'))->toBe($offered);
+
+        $this->travel(61)->minutes();
+        expect(heartbeat($node, ['config' => ['revision' => $offered]])->json('config.revision'))->not->toBe($offered);
     });
 
     it('records settings the agent refused', function () {

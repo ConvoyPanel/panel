@@ -16,14 +16,12 @@ export type StorageSegmentId =
  * One reading of a storage's capacity, shared by the list row and the detail
  * modal so the two cannot disagree about the same storage.
  *
- * The figures come from the API, which already resolves live → recorded →
- * unknown and withholds `untracked` where the subtraction is not valid. Nothing
+ * The figures come from the API, which already withholds `untracked` where the subtraction is not valid. Nothing
  * here recomputes that; this only decides how to draw it.
  */
 export interface StorageCapacityView {
     /** Whether there are physical figures to show at all. */
     known: boolean
-    source: Storage['capacitySource']
     total: number
     used: number
     percent: number
@@ -73,7 +71,6 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
         freeForConvoy !== null ? Math.max(0, free - freeForConvoy) : 0
 
     const base = {
-        source: storage.capacitySource,
         total,
         used,
         percent: pct(used, total),

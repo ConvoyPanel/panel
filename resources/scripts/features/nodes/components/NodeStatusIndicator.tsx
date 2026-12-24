@@ -1,9 +1,11 @@
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import { Node } from '@/types/node.ts'
+import { cn } from '@/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 
+import { formatSince } from '@/lib/dates.ts'
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
 import { StatusDot, type StatusTone } from '@/components/ui/Status'
@@ -13,6 +15,10 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
+
+type Subject = Pick<Node, 'status' | 'statusCheckedAt'> & {
+    statusCode: string | null
+}
 
 /**
  * A node's reachability, as of the last time `nodes:poll` checked: live
@@ -39,21 +45,32 @@ const LABEL: Record<Node['status'], MessageDescriptor> = {
  * which on a healthy install means the scheduler or the queue worker has
  * stopped. Saying so beats implying the node is at fault.
  */
-const reasonFor = (node: Node): string => {
+const reasonFor = (node: Subject): string => {
     if (node.status === 'online') {
         return t`Convoy reached this node’s API on its last check.`
     }
 
     if (node.status === 'unknown') {
-        return t`Convoy has not checked this node recently. Its scheduled status poll may not be running.`
+        return t`Convoy checks every node each minute, but hasn’t checked this one lately. Its background jobs may have stopped.`
     }
 
     return connectionErrorCopy(mapConnectionErrorType(node.statusCode ?? ''))
         .title
 }
 
-const NodeStatusIndicator = ({ node }: { node: Node }) => {
-    const { i18n } = useLingui()
+interface Props {
+    node: Subject
+    /** The time under the status, for a column of a table. */
+    stacked?: boolean
+}
+
+const NodeStatusIndicator = ({ node, stacked = false }: Props) => {
+    const { i18n, t } = useLingui()
+    // How old the last answer is, once it no longer counts.
+    const checked =
+        node.status === 'unknown' && node.statusCheckedAt
+            ? formatSince(new Date(node.statusCheckedAt))
+            : null
 
     // Provider lives here rather than at the app root, matching StorageUsageCard:
     // there is no global one to rely on.
@@ -61,12 +78,29 @@ const NodeStatusIndicator = ({ node }: { node: Node }) => {
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger className='flex cursor-default items-center'>
-                    <StatusDot
-                        tone={TONE[node.status]}
-                        strong={node.status === 'unreachable'}
+                    <span
+                        className={cn(
+                            'inline-flex',
+                            stacked ? 'flex-col' : 'items-center gap-1.5'
+                        )}
                     >
-                        {i18n._(LABEL[node.status])}
-                    </StatusDot>
+                        <StatusDot
+                            tone={TONE[node.status]}
+                            strong={node.status === 'unreachable'}
+                        >
+                            {i18n._(LABEL[node.status])}
+                        </StatusDot>
+                        {checked && (
+                            <span
+                                className={cn(
+                                    'text-hint text-faint whitespace-nowrap',
+                                    stacked && 'pl-3.5'
+                                )}
+                            >
+                                {t`since ${checked}`}
+                            </span>
+                        )}
+                    </span>
                 </TooltipTrigger>
                 <TooltipContent className='max-w-64'>
                     {reasonFor(node)}

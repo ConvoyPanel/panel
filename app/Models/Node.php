@@ -10,11 +10,14 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Nodes\NodeAddressMemory;
+use App\Services\Nodes\NodeCertificateTrust;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use App\Support\NodeTags;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -83,6 +86,11 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property string|null $pve_kernel_update_version The newer kernel they offer.
  * @property string|null $pve_qemu_update_version The newer QEMU they offer.
  * @property int|null $pve_updates_count Packages its repositories have updates for.
+ * @property string|null $pve_kernel_version The kernel it runs, such as `7.0.14-34`.
+ * @property string|null $pve_kernel_pending_version A newer one that is installed and waits for a restart.
+ * @property string|null $pve_qemu_version
+ * @property bool|null $pve_has_repository Whether it has a repository that gives it Proxmox updates.
+ * @property Carbon|null $pve_checked_at When all of this was read.
  * @property string|null $agent_panel_key The id of the panel key the agent has pinned.
  * @property PanelTlsMode|null $agent_panel_tls_mode
  * @property string|null $agent_panel_certificate_sha256
@@ -188,6 +196,8 @@ class Node extends Model
             'agent_settings_resent' => 'integer',
             'has_quorum' => 'boolean',
             'pve_updates_count' => 'integer',
+            'pve_has_repository' => 'boolean',
+            'pve_checked_at' => 'datetime',
             'pending_tls_ca_at' => 'datetime',
         ];
     }
@@ -379,9 +389,9 @@ class Node extends Model
     /**
      * Guzzle options for requests to this node's agent.
      *
-     * At the derived address the agent serves the Proxmox certificate, so it is
-     * verified exactly like the Proxmox API. An override points at whatever the
-     * operator put in front of it, which is verified the ordinary way.
+     * At the derived address the agent serves the Proxmox certificate. An
+     * override points at whatever the operator put in front of it, which is
+     * always verified, against the public CAs first.
      *
      * @return array<string, mixed>
      */
@@ -400,12 +410,14 @@ class Node extends Model
     {
         return Http::withOptions($this->anchorHttpOptions())
             ->connectTimeout(config('convoy.guzzle.connect_timeout'))
-            ->withMiddleware(app(NodeReachability::class)->middleware($this));
+            ->withMiddleware(app(NodeReachability::class)->middleware($this))
+            ->withMiddleware(app(NodeAddressMemory::class)->middleware($this))
+            ->withMiddleware(app(NodeCertificateTrust::class)->middleware($this));
     }
 
     /**
      * The cluster CA a relay or another node should trust when it connects to
-     * this agent, or null when ordinary verification applies.
+     * this agent, or null when it serves a public certificate.
      *
      * Sent whether or not the panel verifies this node itself. A relay or a
      * migration destination has no way to skip verification, and without the
@@ -415,11 +427,7 @@ class Node extends Model
      */
     public function agentTrustedCa(): ?string
     {
-        if (! $this->agentUrlIsDerived() || blank($this->tls_ca)) {
-            return null;
-        }
-
-        return $this->tls_ca;
+        return app(NodeCertificateTrust::class)->of($this) === NodeCertificateTrust::CLUSTER ? $this->tls_ca : null;
     }
 
     /**
@@ -469,6 +477,17 @@ class Node extends Model
     protected function anchorSettingsResent(): int
     {
         return $this->agent_settings_resent;
+    }
+
+    /**
+     * Whether the agent says it applied the settings it has, and isn't serving
+     * HTTPS as they ask. Its config file was edited by hand after that.
+     */
+    public function anchorSettingsDrifted(): bool
+    {
+        return isset($this->anchorDeliveredSettings()['tls'])
+            && $this->anchorSettingsApplied() === true
+            && ! $this->anchorCan(AnchorProtocol::TLS_CAPABILITY);
     }
 
     /** `fqdn` as it goes in a URL: an IPv6 literal needs its brackets. */
@@ -634,6 +653,20 @@ class Node extends Model
         return $this->cpu_overallocate === null
             ? null
             : (int) floor($this->cpu_count * (1 + $this->cpu_overallocate / 100));
+    }
+
+    /**
+     * What a list of nodes shows of each. The sums are taken here because the
+     * accessors below load every server of every node to add them up.
+     *
+     * @param  Builder<Node>  $query
+     */
+    public function scopeForList(Builder $query): void
+    {
+        $query->with('cluster')
+            ->withCount('servers')
+            ->withSum('servers as servers_sum_memory', 'memory')
+            ->withSum('servers as servers_sum_cpu', 'cpu');
     }
 
     /**

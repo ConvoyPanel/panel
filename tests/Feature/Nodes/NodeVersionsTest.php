@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\Node\Updates\PveUpdateData;
 use App\Enums\Node\NodeStatus;
 use App\Jobs\Node\PollNodeStatusJob;
 use App\Jobs\Node\RefreshNodeVersionJob;
@@ -9,6 +10,7 @@ use App\Services\Anchor\AnchorReleaseService;
 use App\Services\Nodes\NodeStatusPollService;
 use App\Services\Nodes\NodeVersionService;
 use App\Services\Nodes\UnmanagedGuestService;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -34,12 +36,42 @@ function anchorReleases(string ...$versions): void
     ], $versions));
 }
 
-function fakeNodeVersion(string $version, mixed $updates): void
+function fakeNodeVersion(string $version, mixed $updates, mixed $installed = null, mixed $repositories = null, string $subscription = 'notfound'): void
 {
     Http::fake([
         '*/nodes/*/version' => Http::response(['data' => ['version' => $version, 'release' => '9.2']]),
         '*/nodes/*/apt/update' => $updates,
+        '*/nodes/*/apt/versions' => $installed ?? Http::response(['data' => []]),
+        '*/nodes/*/apt/repositories' => $repositories ?? aptRepositories(['pve-no-subscription' => true]),
+        '*/nodes/*/subscription' => Http::response(['data' => ['status' => $subscription]]),
     ]);
+}
+
+/** @param  array<string, bool>  $components  each in a file of its own, and whether it is enabled */
+function aptRepositories(array $components): PromiseInterface
+{
+    return Http::response(['data' => ['files' => [
+        ['path' => '/etc/apt/sources.list.d/debian.sources', 'repositories' => [
+            ['Types' => ['deb'], 'URIs' => ['http://deb.debian.org/debian'], 'Suites' => ['trixie'], 'Components' => ['main'], 'Enabled' => 1],
+            ['Types' => ['deb'], 'URIs' => ['http://example.com/flat'], 'Suites' => ['./'], 'Enabled' => 1],
+        ]],
+        ...collect($components)->map(fn (bool $enabled, string $component) => [
+            'path' => "/etc/apt/sources.list.d/{$component}.sources",
+            'repositories' => [['Types' => ['deb'], 'URIs' => ['http://download.proxmox.com/debian/pve'], 'Suites' => ['trixie'], 'Components' => [$component], 'Enabled' => (int) $enabled]],
+        ])->values(),
+    ]]]);
+}
+
+/** @param  array<string, string>  $packages  installed version by name */
+function installedPackages(string $runningKernel, array $packages): PromiseInterface
+{
+    return Http::response(['data' => [
+        ['Package' => 'proxmox-ve', 'OldVersion' => '9.2.0', 'Version' => '9.2.0', 'CurrentState' => 'Installed', 'RunningKernel' => $runningKernel],
+        ['Package' => 'proxmox-kernel-9.9.9-1-pve-signed', 'Version' => '9.9.9-1', 'CurrentState' => 'NotInstalled'],
+        ...collect($packages)->map(fn (string $version, string $name) => [
+            'Package' => $name, 'OldVersion' => $version, 'Version' => '99', 'CurrentState' => 'Installed',
+        ])->values(),
+    ]]);
 }
 
 describe('recording a node', function () {
@@ -135,6 +167,72 @@ describe('recording a node', function () {
             ->pve_update_version->toBe('9.2.4');
     });
 
+    it('notices a kernel that is installed and not running', function (string $running, array $packages, ?string $current, ?string $pending) {
+        $this->freezeSecond();
+        $node = Node::factory()->create();
+        fakeNodeVersion('9.2.4', Http::response(['data' => []]), installedPackages($running, $packages));
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_kernel_version->toBe($current)
+            ->pve_kernel_pending_version->toBe($pending)
+            ->pve_qemu_version->toBe('11.1.3-4')
+            ->pve_checked_at->toEqual(now());
+    })->with([
+        'after an update' => ['7.0.14-34-pve', [
+            'pve-qemu-kvm' => '11.1.3-4',
+            'proxmox-kernel-helper' => '9.2.4',
+            'proxmox-kernel-7.0' => '7.0.14-36',
+            'proxmox-kernel-7.0.14-9-pve-signed' => '7.0.14-9',
+            'proxmox-kernel-7.0.14-36-pve-signed' => '7.0.14-36',
+            'proxmox-kernel-7.0.14-34-pve-signed' => '7.0.14-34',
+        ], '7.0.14-34', '7.0.14-36'],
+        'after the restart' => ['7.0.14-36-pve', [
+            'pve-qemu-kvm' => '11.1.3-4',
+            'proxmox-kernel-7.0.14-36-pve-signed' => '7.0.14-36',
+            'proxmox-kernel-7.0.14-34-pve-signed' => '7.0.14-34',
+        ], '7.0.14-36', null],
+        'on Proxmox VE 7' => ['5.15.107-2-pve', [
+            'pve-qemu-kvm' => '11.1.3-4',
+            'pve-kernel-5.15' => '7.4-15',
+            'pve-kernel-5.15.158-2-pve' => '5.15.158-2',
+        ], '5.15.107-2', '5.15.158-2'],
+        'on a kernel of its own' => ['6.12.0-custom', [
+            'pve-qemu-kvm' => '11.1.3-4',
+            'proxmox-kernel-7.0.14-36-pve-signed' => '7.0.14-36',
+        ], null, null],
+    ]);
+
+    it('notices a node that gets no Proxmox updates', function (array $components, string $subscription, bool $has) {
+        $node = Node::factory()->create();
+        fakeNodeVersion('9.2.4', Http::response(['data' => []]), repositories: aptRepositories($components), subscription: $subscription);
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh()->pve_has_repository)->toBe($has)
+            ->and(PveUpdateData::fromNode($node)?->hasRepository)->toBe($has ? null : false);
+    })->with([
+        'none' => [[], 'notfound', false],
+        'a fresh install' => [['pve-enterprise' => true], 'notfound', false],
+        'with a subscription' => [['pve-enterprise' => true], 'active', true],
+        'without a subscription' => [['pve-enterprise' => true, 'pve-no-subscription' => true], 'notfound', true],
+        'one turned off' => [['pve-no-subscription' => false], 'notfound', false],
+    ]);
+
+    it('keeps the rest when the node refuses one of the questions', function () {
+        $node = Node::factory()->create(['pve_has_repository' => false]);
+        fakeNodeVersion('9.2.4', Http::response(['data' => null], 403), Http::response(['data' => null], 501), Http::response(['data' => null], 403));
+
+        app(NodeVersionService::class)->refresh($node);
+
+        expect($node->refresh())
+            ->pve_version->toBe('9.2.4')
+            ->pve_has_repository->toBeFalse()
+            ->pve_kernel_version->toBeNull()
+            ->pve_checked_at->not->toBeNull();
+    });
+
     it('asks only the nodes the status poll reaches', function () {
         Queue::fake();
         Node::factory()->create(['status' => NodeStatus::ONLINE]);
@@ -170,6 +268,8 @@ describe('the Anchor update', function () {
         'a stable release' => ['1.0.1', '1.0.2'],
         'the newest stable release' => ['1.0.2', null],
         'a build that is not a release' => ['canary', null],
+        'a build of the newest release' => ['1.1.0-beta.10+abc123', null],
+        'a build of an older one' => ['1.1.0-beta.9+abc123', '1.1.0-beta.10'],
     ]);
 
     it('is for security below the release that checks the panel', function () {
@@ -198,6 +298,8 @@ describe('the nodes list', function () {
         Node::factory()->create(['display_name' => 'old-proxmox', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.2', 'pve_update_version' => '9.2.4', 'pve_updates_count' => 23]);
         Node::factory()->create(['display_name' => 'old-kernel', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4', 'pve_kernel_update_version' => '7.0.14-36', 'pve_updates_count' => 11]);
         Node::factory()->create(['display_name' => 'other-packages', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4', 'pve_updates_count' => 4]);
+        Node::factory()->create(['display_name' => 'insecure-anchor', 'agent_version' => '0.1.0-alpha.3', 'pve_version' => '9.2.4']);
+        Node::factory()->create(['display_name' => 'waits-for-restart', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4', 'pve_kernel_version' => '7.0.14-34', 'pve_kernel_pending_version' => '7.0.14-36']);
         Node::factory()->withoutAgent()->create(['display_name' => 'no-anchor']);
     });
 
@@ -207,9 +309,10 @@ describe('the nodes list', function () {
         $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('items'))->keyBy('displayName');
 
         expect($nodes['current'])->pveVersion->toBe('9.2.4')->pveUpdate->toBeNull()->agentUpdate->toBeNull()
-            ->and($nodes['old-proxmox']['pveUpdate'])->toBe(['version' => '9.2.4', 'kernelVersion' => null, 'qemuVersion' => null, 'packagesCount' => 23])
-            ->and($nodes['old-kernel']['pveUpdate'])->toBe(['version' => null, 'kernelVersion' => '7.0.14-36', 'qemuVersion' => null, 'packagesCount' => 11])
+            ->and($nodes['old-proxmox']['pveUpdate'])->toMatchArray(['version' => '9.2.4', 'kernelVersion' => null, 'qemuVersion' => null, 'packagesCount' => 23, 'hasRepository' => true])
+            ->and($nodes['old-kernel']['pveUpdate'])->toMatchArray(['version' => null, 'kernelVersion' => '7.0.14-36', 'qemuVersion' => null, 'packagesCount' => 11])
             ->and($nodes['other-packages']['pveUpdate'])->toBeNull()
+            ->and($nodes['waits-for-restart']['pveUpdate'])->toMatchArray(['kernelVersion' => null, 'currentKernelVersion' => '7.0.14-34', 'restartKernelVersion' => '7.0.14-36'])
             ->and($nodes['old-anchor']['agentUpdate'])->toBe([
                 'version' => '0.1.0-alpha.10',
                 'releaseUrl' => 'https://github.com/ConvoyPanel/anchor/releases/tag/v0.1.0-alpha.10',
@@ -226,17 +329,18 @@ describe('the nodes list', function () {
 
         expect(collect($response->json('items'))->pluck('displayName')->sort()->values()->all())->toBe($names);
     })->with([
-        'anchor' => ['anchor', ['old-anchor']],
+        'anchor' => ['anchor', ['insecure-anchor', 'old-anchor']],
+        'anchor for security' => ['anchor_security', ['insecure-anchor']],
         'proxmox' => ['proxmox', ['old-proxmox']],
-        'kernel' => ['kernel', ['old-kernel']],
+        'kernel' => ['kernel', ['old-kernel', 'waits-for-restart']],
         'qemu' => ['qemu', []],
-        'any of several' => ['anchor,proxmox,kernel', ['old-anchor', 'old-kernel', 'old-proxmox']],
+        'any of several' => ['anchor,proxmox,kernel', ['insecure-anchor', 'old-anchor', 'old-kernel', 'old-proxmox', 'waits-for-restart']],
         'neither' => ['firmware', []],
     ]);
 
     it('counts them for the filter', function () {
         $this->actingAs($this->admin)->getJson('/api/admin/nodes/updates')
             ->assertOk()
-            ->assertExactJson(['data' => ['anchor' => 1, 'proxmox' => 1, 'kernel' => 1, 'qemu' => 0]]);
+            ->assertExactJson(['data' => ['anchor' => 2, 'anchor_security' => 1, 'proxmox' => 1, 'kernel' => 2, 'qemu' => 0]]);
     });
 });

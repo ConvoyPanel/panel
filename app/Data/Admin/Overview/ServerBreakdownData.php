@@ -22,8 +22,11 @@ class ServerBreakdownData extends Data
     public function __construct(
         public int $total,
         public int $ready,
+        /** Created without an OS, which the owner still has to choose. */
+        public int $waiting,
         public int $installing,
         public int $restoring,
+        public int $migrating,
         public int $deleting,
         public int $failed,
         public int $suspended,
@@ -33,6 +36,9 @@ class ServerBreakdownData extends Data
          * not a lifecycle slice.
          */
         public int $flagged,
+        /** The one server behind `$failed` or `$flagged`. Null when it's none or several. */
+        public ?ServerReferenceData $onlyFailed,
+        public ?ServerReferenceData $onlyFlagged,
         /** How many of the flagged ones have no VM on their node anymore. */
         public int $missingGuests,
         #[WithTransformer(JsonObjectTransformer::class)]

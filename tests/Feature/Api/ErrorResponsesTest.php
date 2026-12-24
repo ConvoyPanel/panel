@@ -98,7 +98,7 @@ describe('a node that refuses', function () {
             409, 'guest_missing',
         ],
         'a locked guest' => [fn () => Http::response(['data' => null, 'message' => 'VM is locked (backup)'], 500), 409, 'server_locked'],
-        'an Anchor that refuses the panel' => [fn () => Http::response(['error' => 'unknown token'], 401), 502, 'node_error'],
+        'an Anchor that refuses the panel' => [fn () => Http::response(['error' => 'unknown token'], 401), 503, 'node_unreachable'],
         'a Proxmox that is down' => [fn () => Http::response('', 595), 503, 'node_unreachable'],
         'no answer' => [fn () => throw new ConnectionException('cURL error 7: 10.1.2.3'), 503, 'node_unreachable'],
     ]);

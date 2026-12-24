@@ -10,6 +10,7 @@ import {
     NodeUpdateButton,
     NodeUpdatesDialog,
     NodeVersions,
+    versionsAsOf,
 } from '@/features/nodes/components/NodeVersions.tsx'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
@@ -19,6 +20,7 @@ import { Node } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useMediaQuery } from '@mantine/hooks'
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-react'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -161,6 +163,11 @@ const NodesIndex = () => {
         options: [
             { label: 'Anchor', value: 'anchor', count: updateCounts?.anchor },
             {
+                label: t`Anchor security`,
+                value: 'anchor_security',
+                count: updateCounts?.anchor_security,
+            },
+            {
                 label: 'Proxmox VE',
                 value: 'proxmox',
                 count: updateCounts?.proxmox,
@@ -174,6 +181,14 @@ const NodesIndex = () => {
     const isFilteredByUpdates = tableProps.columnFilters.some(
         filter => filter.id === updateFilter.id
     )
+
+    // On a tablet the status and the versions matter more than what these say.
+    const isWide = useMediaQuery('(min-width: 1200px)', true, {
+        getInitialValueInEffect: false,
+    })
+    const isMedium = useMediaQuery('(min-width: 1000px)', true, {
+        getInitialValueInEffect: false,
+    })
 
     const renderActions = (node: Node) => (
         <>
@@ -210,7 +225,8 @@ const NodesIndex = () => {
                 skeletonWidth: '5rem',
             },
             cell: ({ row }) => (
-                <span className='flex min-w-0 items-center gap-2.5'>
+                // Cut, so a long name doesn't push the versions' marks out of view.
+                <span className='flex max-w-24 min-w-0 items-center gap-2.5 min-[820px]:max-w-32 min-[900px]:max-w-52 min-[1000px]:max-w-40 min-[1200px]:max-w-64'>
                     <NodeMark size='md' />
                     <NodeName node={row.original} />
                 </span>
@@ -219,7 +235,7 @@ const NodesIndex = () => {
         {
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title='FQDN' />
+                <DataTableColumnHeader column={column} title={t`Address`} />
             ),
             accessorKey: 'fqdn',
             meta: {
@@ -255,7 +271,7 @@ const NodesIndex = () => {
             },
             cell: ({ row }) => (
                 <span className='text-muted-foreground'>
-                    <NodeStatusIndicator node={row.original} />
+                    <NodeStatusIndicator node={row.original} stacked />
                 </span>
             ),
         },
@@ -368,6 +384,9 @@ const NodesIndex = () => {
                                     .filter(Boolean)
                                     .join(' · ')}
                             </div>
+                            <div className='text-faint empty:hidden'>
+                                {versionsAsOf(node)}
+                            </div>
                         </div>
                     )
                 }}
@@ -382,6 +401,12 @@ const NodesIndex = () => {
                     </Link>
                 }
                 {...tableProps}
+                columnVisibility={{
+                    ...tableProps.columnVisibility,
+                    fqdn: isWide,
+                    tags: isWide,
+                    memory: isMedium,
+                }}
             />
             <NodeUpdatesDialog
                 node={updating}

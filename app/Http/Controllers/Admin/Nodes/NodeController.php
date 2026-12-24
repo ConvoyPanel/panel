@@ -9,6 +9,7 @@ use App\Enums\Node\NodeStatus;
 use App\Enums\Node\NodeUpdateKind;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersNodeUpdates;
 use App\Models\Filters\FiltersNodeWildcard;
@@ -17,6 +18,7 @@ use App\Models\Node;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
+use App\Services\Nodes\NodeAddressMemory;
 use App\Services\Nodes\NodeDeletionService;
 use App\Services\Servers\FirewallPolicyService;
 use App\Support\Api\QueryBuilder;
@@ -30,11 +32,7 @@ class NodeController
 {
     public function index(Request $request)
     {
-        $nodes = QueryBuilder::for(Node::query()->with('cluster'))
-            ->withCount(['servers'])
-            // Summed here rather than by the accessors, which would load every node's servers.
-            ->withSum('servers as servers_sum_memory', 'memory')
-            ->withSum('servers as servers_sum_cpu', 'cpu')
+        $nodes = QueryBuilder::for(Node::query()->forList())
             ->allowedFilters([
                 AllowedFilter::custom('*', new FiltersNodeWildcard),
                 AllowedFilter::custom('id', FiltersExactTyped::bigint()),
@@ -122,12 +120,15 @@ class NodeController
         ];
     }
 
-    public function show(Node $node)
+    public function show(Node $node, NodeAddressMemory $addresses)
     {
         $node->append(['memory_allocated', 'cpu_allocated'])
             ->loadCount('servers');
 
-        return NodeData::from($node);
+        $data = NodeData::from($node);
+        $data->addressInUse = $addresses->inUse($node);
+
+        return $data;
     }
 
     public function update(UpdateNodeRequest $request, Node $node, FirewallPolicyService $policies)
@@ -138,6 +139,11 @@ class NodeController
         // Tags decide which firewall policies reach the node's servers.
         if ($node->wasChanged('tags') && FirewallPolicy::query()->exists()) {
             $policies->queueServers($node->servers()->whereNotNull('vmid')->pluck('id'));
+        }
+
+        // The last check was about the old address, or the old way of checking it.
+        if ($node->wasChanged(['fqdn', 'name', 'should_verify_tls'])) {
+            PollNodeStatusJob::dispatch($node->id);
         }
 
         // Record which fields moved, never their values.
@@ -176,12 +182,12 @@ class NodeController
      * Trusts the cluster CA held for this node: one its agent reported that
      * the panel couldn't verify over a connection its saved CA checks.
      */
-    public function approveClusterCa(Node $node, ClusterCaService $clusterCa)
+    public function approveClusterCa(Node $node, ClusterCaService $clusterCa, NodeAddressMemory $addresses)
     {
         $clusterCa->approve($node);
 
         // 200, not the 201 a POST gets by default: nothing was created.
-        return response()->json(['data' => $this->show($node)]);
+        return response()->json(['data' => $this->show($node, $addresses)]);
     }
 
     /**

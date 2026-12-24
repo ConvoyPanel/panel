@@ -145,6 +145,6 @@ UPGRADE_QUEUE_TIMEOUT=2
 out="$( ( queue_empty_or_die "Convoy 5.0.2" "Convoy 6.0.0" ) 2>&1 )"
 expect_part "while it waits" "Still queued: 2 MonitorBackupJob and 1 BuildServerJob" "$out"
 expect_part "and when it gives up" "still has 3 queued jobs after 0 minutes (2 MonitorBackupJob and 1 BuildServerJob)" "$out"
-expect_part "with the command that clears them" "convoy artisan horizon:clear --queue=default --force" "$out"
+expect_part "with the command that clears them" "for queue in default sync webhooks; do convoy artisan horizon:clear --queue=\$queue --force; done" "$out"
 
 finish

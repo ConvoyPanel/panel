@@ -11,6 +11,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\StoreAnchorEnrollmentKeyRequest;
 use App\Http\Requests\Admin\UpdateAnchorEnrollmentKeyRequest;
 use App\Models\AnchorEnrollmentKey;
+use App\Models\User;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
@@ -53,7 +54,8 @@ class AnchorEnrollmentKeyController
             mode: $request->mode(),
             maxUses: $request->maxUses(),
             expiresInMinutes: $request->expiresInMinutes(),
-            actor: $request->user(),
+            // An application token acts for the panel, not for a user.
+            actor: $request->user() instanceof User ? $request->user() : null,
             tags: $request->tags(),
         );
 

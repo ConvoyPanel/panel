@@ -2,7 +2,6 @@
 
 namespace App\Data\Storage;
 
-use App\Data\Node\Storage\StorageData;
 use App\Models\Node;
 use App\Models\Storage;
 use App\Support\StorageBackends;
@@ -77,16 +76,12 @@ class StorageEloquentData extends Data
         public int $isoUsage,
         // Sum of the three above — "Allocated by Convoy".
         public int $committedByConvoy,
-        // Whether the figures below came from a live call this request.
+        // Whether the figures below are current: a node reported them to one of the last polls.
         public bool $online,
         /**
-         * Where the physical figures came from: `live` this request, `recorded`
-         * by the last poll, or `unknown` if no node has ever reported it.
-         *
-         * The page used to go blank the moment a node was unreachable, because
-         * live was the only source. The poll now writes the same figures, so a
-         * brief outage costs freshness rather than the whole panel — but only if
-         * the UI can say which it is showing.
+         * Where the physical figures came from: `recorded` by a poll, or
+         * `unknown` if no node has ever reported it. Never asked for here: a
+         * storage that hangs would hold the page, and a worker on the node.
          */
         public string $capacitySource,
         /** When the physical figures were observed. Null when never. */
@@ -110,7 +105,6 @@ class StorageEloquentData extends Data
 
     public static function fromModel(
         Storage $storage,
-        ?StorageData $live = null,
         ?Node $viewedFrom = null,
     ): self {
         $serverUsage = (int) ($storage->server_usage ?? 0);
@@ -121,26 +115,16 @@ class StorageEloquentData extends Data
         $reserved = (int) $settings['reserved_bytes'];
         $isThin = StorageBackends::isThin($storage->pve_type);
 
-        // Live if we have it, otherwise whatever the poll last wrote -- the
-        // viewing node's own reading when one is in scope, and the definition's
-        // resolved figure (freshest for shared, summed for local) when not.
+        // Whatever the poll last wrote -- the viewing node's own reading when
+        // one is in scope, and the definition's resolved figure (freshest for
+        // shared, summed for local) when not.
         // `free` is derived rather than stored: PVE gives used and total on the
         // cluster rows, and total − used is the same number it would have
         // reported.
         $recorded = $storage->recordedCapacity($viewedFrom);
 
-        [$source, $observedAt, $total, $used] = match (true) {
-            $live !== null => ['live', CarbonImmutable::now(), $live->total, $live->used],
-            $recorded['at'] !== null => ['recorded', $recorded['at'], $recorded['total'], $recorded['used']],
-            default => ['unknown', null, null, null],
-        };
-
-        $free = $total !== null ? max(0, $total - $used) : null;
-
-        // Live reports free directly; a recorded figure derives it. Prefer the
-        // reported one, which accounts for filesystem overhead the subtraction
-        // cannot see.
-        $physicalFree = $live->free ?? $free;
+        ['at' => $observedAt, 'total' => $total, 'used' => $used] = $recorded;
+        $physicalFree = $total !== null ? max(0, $total - $used) : null;
 
         return new self(
             id: $storage->id,
@@ -191,8 +175,8 @@ class StorageEloquentData extends Data
             backupUsage: $backupUsage,
             isoUsage: $isoUsage,
             committedByConvoy: $committed,
-            online: $live !== null,
-            capacitySource: $source,
+            online: Storage::isCurrent($observedAt),
+            capacitySource: $observedAt === null ? 'unknown' : 'recorded',
             observedAt: $observedAt,
             physicalTotal: $total,
             physicalUsed: $used,

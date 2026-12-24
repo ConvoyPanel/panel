@@ -29,10 +29,7 @@ class NodeConnectivityService
 {
     private const PROBE_TIMEOUT_SECONDS = 5;
 
-    public function __construct(
-        private AnchorSessionService $sessions,
-        private NodeReachability $reachability,
-    ) {}
+    public function __construct(private AnchorSessionService $sessions) {}
 
     public function describe(Node $node): NodeConnectivityData
     {
@@ -269,12 +266,11 @@ class NodeConnectivityService
     private function probe(Node $node, string $address): ?string
     {
         try {
-            $response = $this->reachability->probe(
-                fn () => $node->anchorHttp()
-                    ->timeout(self::PROBE_TIMEOUT_SECONDS)
-                    ->connectTimeout(self::PROBE_TIMEOUT_SECONDS)
-                    ->get(rtrim($address, '/').'/api/v1/info'),
-            );
+            // A node the poll knows is down answers from what the poll was told.
+            $response = $node->anchorHttp()
+                ->timeout(self::PROBE_TIMEOUT_SECONDS)
+                ->connectTimeout(self::PROBE_TIMEOUT_SECONDS)
+                ->get(rtrim($address, '/').'/api/v1/info');
         } catch (Throwable $exception) {
             // cURL's own sentence names the cause (refused, timed out,
             // certificate), and the prefix around it adds nothing.

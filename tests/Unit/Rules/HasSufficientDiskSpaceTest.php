@@ -113,3 +113,21 @@ it('fails open when the node is offline', function () {
 
     expect(runRule($data))->toBeEmpty();
 });
+
+it('goes by what the poll recorded, without asking the node', function () {
+    $this->node->storages()->updateExistingPivot($this->storageB->id, [
+        'discovered_total' => 1000,
+        'discovered_used' => 400,
+        'discovered_at' => now()->subMinute(),
+    ]);
+    $base = ['node_id' => $this->node->id, 'storage_id' => $this->storageB->id];
+
+    expect(runRule($base + ['limits' => ['disk' => 601]]))->not->toBeEmpty()
+        ->and(runRule($base + ['limits' => ['disk' => 600]]))->toBeEmpty();
+
+    // Hours old, it says nothing about now.
+    $this->travel(2)->hours();
+    expect(runRule($base + ['limits' => ['disk' => 601]]))->toBeEmpty();
+
+    Http::assertNothingSent();
+});

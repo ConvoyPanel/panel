@@ -42,7 +42,13 @@ class ServerController
 
         $servers = QueryBuilder::for(Server::query()->ownedBy($request->user()))
             // The list shows each server's OS logo, the address it answers on, and what its node can do.
-            ->with(['node', 'imageDefinition.group', 'addresses', 'networkInterface', 'portForwards'])
+            ->with([
+                'node' => fn ($query) => $query->forList(),
+                'imageDefinition.group',
+                'addresses',
+                'networkInterface',
+                'portForwards',
+            ])
             ->allowedFilters(['name', AllowedFilter::custom('*', $search)])
             ->defaultSort('id')
             ->allowedSorts([

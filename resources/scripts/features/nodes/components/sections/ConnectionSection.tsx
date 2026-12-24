@@ -40,7 +40,7 @@ const ConnectionSection = ({
     agentUrlOverride,
 }: {
     nodeId: number
-    /** Set on the Connectivity card, and used instead of the FQDN. */
+    /** Set on the Connectivity card, and used instead of the address. */
     agentUrlOverride: string | null
 }) => {
     const { t } = useLingui()
@@ -58,7 +58,7 @@ const ConnectionSection = ({
                         <InputForm
                             name={'fqdn'}
                             technical
-                            label={'FQDN'}
+                            label={t`Address`}
                             placeholder={'pve.example.com'}
                             description={
                                 agentUrlOverride

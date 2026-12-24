@@ -2,8 +2,11 @@
 
 use App\Data\Cluster\NodeResourceData;
 use App\Data\Cluster\StorageResourceData;
+use App\Enums\Node\ConnectionErrorCode;
+use App\Enums\Node\NodeStatus;
 use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Maintenance\RecordWorkerRunJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\Backup;
@@ -12,9 +15,13 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Admin\BackgroundJobs;
+use App\Services\Admin\OverviewService;
 use App\Services\Admin\PanelHealthService;
 use App\Services\Nodes\NodeResourceSnapshotCache;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     // The metrics are cached; keep each case isolated from the others.
@@ -258,4 +265,138 @@ it('counts a shared pool once however many nodes mount it', function () {
     $this->actingAs($admin)->getJson('/api/admin/overview')
         ->assertOk()
         ->assertJsonPath('data.storage.total', 200 * 1024 * 1024 * 1024);
+});
+
+it('counts the storages on one disk of a node once', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $gib = 1024 ** 3;
+
+    $observe = function (Node $node, int $total, int $used) use ($gib) {
+        $node->storages()->attach(Storage::factory()->create(['size' => $gib, 'pve_content' => 'images']), [
+            'discovered_total' => $total * $gib,
+            'discovered_used' => $used,
+            'discovered_at' => now(),
+        ]);
+    };
+
+    $first = Node::factory()->create();
+    $observe($first, 100, 40 * $gib);
+    // The same file system, read a moment later.
+    $observe($first, 100, 40 * $gib + 4096);
+    $observe($first, 500, 40 * $gib);
+    // Another node's disk of the same size is another disk, and so are two empty ones.
+    $second = Node::factory()->create();
+    $observe($second, 100, 40 * $gib);
+    $observe($second, 200, 0);
+    $observe($second, 200, 0);
+
+    $this->actingAs($admin)->getJson('/api/admin/overview')
+        ->assertOk()
+        ->assertJsonPath('data.storage.total', 1100 * $gib);
+});
+
+it('names the server when only one failed', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $failed = Server::factory()->for($admin)->create(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+    Server::factory()->for($admin)->create(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+
+    $overview = fn () => $this->actingAs($admin)->getJson('/api/admin/overview')->assertOk();
+
+    $overview()
+        ->assertJsonPath('data.servers.waiting', 1)
+        ->assertJsonPath('data.servers.failed', 1)
+        ->assertJsonPath('data.servers.onlyFailed.id', $failed->id)
+        ->assertJsonPath('data.servers.onlyFailed.lifecycle', 'install_failed')
+        ->assertJsonPath('data.servers.onlyFlagged', null);
+
+    Server::factory()->for($admin)->create(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+    Cache::flush();
+
+    $overview()
+        ->assertJsonPath('data.servers.failed', 2)
+        ->assertJsonPath('data.servers.onlyFailed', null);
+});
+
+it('says since when a node has been unreachable', function () {
+    $this->freezeSecond();
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    Node::factory()->create([
+        'status' => NodeStatus::UNREACHABLE,
+        'status_code' => ConnectionErrorCode::CONNECTION_REFUSED,
+        'status_checked_at' => now(),
+        'last_seen_at' => now()->subHour(),
+    ]);
+
+    $this->actingAs($admin)->getJson('/api/admin/overview')
+        ->assertOk()
+        ->assertJsonPath('data.nodes.0.statusCode', 'connection_refused')
+        ->assertJsonPath('data.nodes.0.lastSeenAt', now()->subHour()->toIso8601String());
+});
+
+describe('background jobs', function () {
+    beforeEach(function () {
+        $this->freezeSecond();
+        $this->admin = User::factory()->create(['is_root_admin' => true]);
+        $this->stopped = fn () => $this->actingAs($this->admin)
+            ->getJson('/api/admin/overview')
+            ->assertOk()
+            ->json('data.backgroundJobs');
+        // What the schedule runs every minute. The queue is faked, so the worker's part is up to the test.
+        $this->minutePasses = function (bool $worker) {
+            $this->travel(1)->minutes();
+            app(BackgroundJobs::class)->schedulerRan();
+
+            if ($worker) {
+                (new RecordWorkerRunJob)->handle(app(BackgroundJobs::class));
+            }
+        };
+    });
+
+    it('says nothing while they run', function () {
+        foreach (range(1, 10) as $ignored) {
+            ($this->minutePasses)(worker: true);
+            expect(($this->stopped)())->toBeNull();
+        }
+    });
+
+    it('notices a scheduler that stopped, at once and not with the cached figures', function () {
+        ($this->minutePasses)(worker: true);
+        $since = now()->toIso8601String();
+        expect(($this->stopped)())->toBeNull();
+
+        $this->travel(3)->minutes();
+        // The figures were cached a moment before.
+        app(OverviewService::class)->metrics();
+
+        expect(($this->stopped)())->toBe(['since' => $since, 'schedulerStopped' => true]);
+    });
+
+    it('notices a worker that stopped while the scheduler runs', function () {
+        ($this->minutePasses)(worker: true);
+        $since = now()->toIso8601String();
+
+        foreach (range(1, 3) as $ignored) {
+            ($this->minutePasses)(worker: false);
+        }
+
+        expect(($this->stopped)())->toBe(['since' => $since, 'schedulerStopped' => false]);
+    });
+
+    it('waits after the cache was emptied before it says anything', function () {
+        expect(($this->stopped)())->toBeNull();
+
+        $since = now()->toIso8601String();
+        $this->travel(3)->minutes();
+
+        expect(($this->stopped)())->toBe(['since' => $since, 'schedulerStopped' => true]);
+    });
+
+    it('is recorded every minute', function () {
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => $event->description === 'background-jobs:record');
+
+        expect($event?->expression)->toBe('* * * * *');
+
+        $event->run(app());
+        Queue::assertPushedOn(null, RecordWorkerRunJob::class);
+    });
 });

@@ -1,4 +1,5 @@
 import { useUser } from '@/features/auth/api.ts'
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import {
     getAllServers,
@@ -61,8 +62,26 @@ const STATUS_OPTIONS = [
     { label: msg`Suspended`, value: 'suspended' },
 ] as const
 
+/**
+ * The stages a server is in for a while. The dashboard links to them, and the
+ * one the list is filtered to gets a segment as well.
+ */
+const STAGE_OPTIONS = [
+    { label: msg`Ready`, value: 'ready' },
+    { label: msg`Waiting for the owner`, value: 'waiting' },
+    { label: msg`Installing`, value: 'installing' },
+    { label: msg`Restoring`, value: 'restoring' },
+    { label: msg`Migrating`, value: 'migrating' },
+    { label: msg`Deleting`, value: 'deleting' },
+] as const
+
 type StatusCounts = Partial<
-    Record<'all' | (typeof STATUS_OPTIONS)[number]['value'], number>
+    Record<
+        | 'all'
+        | (typeof STATUS_OPTIONS)[number]['value']
+        | (typeof STAGE_OPTIONS)[number]['value'],
+        number
+    >
 >
 
 /**
@@ -87,15 +106,29 @@ const useStatusCounts = (refetchInterval: number): StatusCounts => {
         failed: data.servers.failed,
         flagged: data.servers.flagged,
         suspended: data.servers.suspended,
+        ready: data.servers.ready,
+        waiting: data.servers.waiting,
+        installing: data.servers.installing,
+        restoring: data.servers.restoring,
+        migrating: data.servers.migrating,
+        deleting: data.servers.deleting,
     }
 }
 
-const statusFilter = (counts: StatusCounts): DataTableFilterField<Server> => ({
+const statusFilter = (
+    counts: StatusCounts,
+    selected: unknown
+): DataTableFilterField<Server> => ({
     id: 'status',
     label: t`Status`,
     variant: 'segmented',
     count: counts.all,
-    options: STATUS_OPTIONS.map(option => ({
+    options: [
+        ...STATUS_OPTIONS,
+        ...STAGE_OPTIONS.filter(
+            ({ value }) => Array.isArray(selected) && selected.includes(value)
+        ),
+    ].map(option => ({
         label: i18n._(option.label),
         value: option.value,
         count: counts[option.value],
@@ -295,6 +328,9 @@ const ServersIndex = () => {
         counts.all = data.pagination.total
     const { data: tags } = useServerTags()
     const { requestDelete, dialog } = useServerDeletion()
+    // Checkboxes only for a role that can do something with a selection.
+    const canPower = useAdminPermission('servers.power')
+    const canManage = useAdminPermission('servers.manage')
 
     const renderActions = useCallback(
         (server: Server) => (
@@ -351,7 +387,12 @@ const ServersIndex = () => {
                 searchPlaceholder={t`Search servers`}
                 toolbar
                 filterFields={[
-                    statusFilter(counts),
+                    statusFilter(
+                        counts,
+                        tableProps.columnFilters.find(
+                            ({ id }) => id === 'status'
+                        )?.value
+                    ),
                     {
                         id: 'tags',
                         label: t`Tags`,
@@ -362,7 +403,7 @@ const ServersIndex = () => {
                         })),
                     },
                 ]}
-                enableRowSelection
+                enableRowSelection={canPower || canManage}
                 data={data}
                 columns={tableColumns}
                 isPlaceholderData={isPlaceholderData}
@@ -371,11 +412,15 @@ const ServersIndex = () => {
                 loadAllRows={() => getAllServers(queryParams)}
                 bulkActions={(servers, clear) => (
                     <div className='flex items-center gap-1.5'>
-                        <ServerBulkPowerActions
-                            servers={servers}
-                            onDone={clear}
-                        />
-                        <ServerBulkTags servers={servers} onDone={clear} />
+                        {canPower && (
+                            <ServerBulkPowerActions
+                                servers={servers}
+                                onDone={clear}
+                            />
+                        )}
+                        {canManage && (
+                            <ServerBulkTags servers={servers} onDone={clear} />
+                        )}
                     </div>
                 )}
                 rightActions={
@@ -396,13 +441,15 @@ const ServersIndex = () => {
                             {/* The desktop table selects via its own checkbox
                                 column, which mobile does not render, so the
                                 bulk actions stay reachable through this one. */}
-                            <Checkbox
-                                checked={row.getIsSelected()}
-                                onCheckedChange={value =>
-                                    row.toggleSelected(!!value)
-                                }
-                                aria-label={t`Select ${name}`}
-                            />
+                            {(canPower || canManage) && (
+                                <Checkbox
+                                    checked={row.getIsSelected()}
+                                    onCheckedChange={value =>
+                                        row.toggleSelected(!!value)
+                                    }
+                                    aria-label={t`Select ${name}`}
+                                />
+                            )}
                             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                                 <ServerName server={server} />
                                 <span className='text-hint text-muted-foreground truncate'>

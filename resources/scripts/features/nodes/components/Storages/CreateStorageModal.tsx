@@ -73,11 +73,17 @@ const StorageChoice = ({ storage }: { storage: StorageProxmox }) => {
     return (
         <FieldLabel htmlFor={id}>
             <Field orientation={'horizontal'}>
-                <RadioGroupItem id={id} value={storage.name} />
+                <RadioGroupItem
+                    id={id}
+                    value={storage.name}
+                    disabled={!storage.online}
+                />
                 <FieldContent>
                     <FieldTitle>{storage.name}</FieldTitle>
                     <FieldDescription>
-                        {fmt(storage.total)}
+                        {storage.online
+                            ? fmt(storage.total)
+                            : t`Proxmox can’t read it`}
                         {contentSummary(storage) &&
                             ` · ${contentSummary(storage)}`}
                     </FieldDescription>

@@ -387,8 +387,12 @@ The panel stays online during the first wait, so customers can still queue work.
 Pick a quiet time. While it waits, and when it stops, `convoy upgrade` lists the
 jobs that are left. A job for a node that's gone never finishes. To delete
 everything that's queued, run
-`convoy artisan horizon:clear --queue=default --force`. A build or backup one of
-those jobs was following then stays unfinished in the panel.
+
+```bash
+for queue in default sync webhooks; do convoy artisan horizon:clear --queue=$queue --force; done
+```
+
+A build or backup one of those jobs was following then stays unfinished in the panel.
 
 After an upgrade that stopped this way, the `convoy` command is already the new
 release's, and it works with the old panel. To go back to the old one, set
@@ -591,7 +595,7 @@ the drop.
 
 #### Nodes on a VPN
 
-To reach a node over a VPN such as Tailscale, set FQDN on its Settings page to the
+To reach a node over a VPN such as Tailscale, set Address on its Settings page to the
 node's **IP address** on the VPN, not to a name such as a MagicDNS one. A name can work
 and then stop at the next reboot: Docker gives a container the DNS servers the
 machine has when the container starts, and if that's before the VPN is up, the

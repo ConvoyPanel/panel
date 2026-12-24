@@ -56,9 +56,20 @@ const Badge = ({ className, variant, ...props }: BadgeProps) => (
     />
 )
 
-/** A tag: `<Badge variant='outline'>`. */
-const Tag = ({ className, ...props }: Omit<BadgeProps, 'variant'>) => (
-    <Badge variant={'outline'} className={className} {...props} />
+/** A tag: `<Badge variant='outline'>`, cut where a long one would fill its row. */
+const Tag = ({
+    className,
+    children,
+    ...props
+}: Omit<BadgeProps, 'variant'>) => (
+    <Badge
+        variant={'outline'}
+        className={cn('max-w-48', className)}
+        title={typeof children === 'string' ? children : undefined}
+        {...props}
+    >
+        <span className={'truncate'}>{children}</span>
+    </Badge>
 )
 
 export { Badge, Tag, badgeVariants }

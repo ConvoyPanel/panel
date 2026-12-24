@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Data\Admin\UpdateStatusData;
 use App\Exceptions\Http\Admin\UpdateCheckFailedException;
 use App\Services\Admin\UpdateCheckService;
+use App\Services\Anchor\AnchorReleaseService;
 
 class VersionController
 {
@@ -18,15 +19,18 @@ class VersionController
     }
 
     /**
-     * Checks now, on an admin's explicit request, rather than waiting for the
+     * Checks for a newer panel and a newer Anchor now, on an admin's explicit request, rather than waiting for the
      * next scheduled pass. This is the one path that fetches during a request;
      * it is rate limited on the route because the ceiling that matters is
      * GitHub's, not ours.
      *
      * @throws UpdateCheckFailedException
      */
-    public function check(UpdateCheckService $updates): UpdateStatusData
+    public function check(UpdateCheckService $updates, AnchorReleaseService $anchorReleases): UpdateStatusData
     {
-        return $updates->check();
+        $status = $updates->check();
+        $anchorReleases->check();
+
+        return $status;
     }
 }

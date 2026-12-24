@@ -46,13 +46,13 @@ export interface Storage {
     /** Which backups Proxmox keeps there by its own rule. */
     retention: string | null
     // Whether the physical figures below came from a live call this request.
+    // Whether the physical figures below are current, from one of the last polls.
     online: boolean
     /**
-     * Where the physical figures came from. `recorded` means the node was
-     * unreachable and these are the last ones the poll wrote, which is why
-     * `online` being false no longer implies they are missing.
+     * `recorded` once a poll has written them, so `online` being false doesn't
+     * imply that they are missing.
      */
-    capacitySource: 'live' | 'recorded' | 'unknown'
+    capacitySource: 'recorded' | 'unknown'
     // When the physical figures were observed. Null when never.
     observedAt: string | null
     physicalTotal: number | null

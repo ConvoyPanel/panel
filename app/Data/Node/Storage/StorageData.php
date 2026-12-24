@@ -2,8 +2,11 @@
 
 namespace App\Data\Node\Storage;
 
+use App\Data\Cluster\StorageResourceData;
 use App\Enums\Node\Storage\StorageContentType;
 use Spatie\LaravelData\Data;
+
+use function max;
 
 class StorageData extends Data
 {
@@ -27,6 +30,21 @@ class StorageData extends Data
         /** The plugin behind it: `lvmthin`, `zfspool`, `pbs`. */
         public ?string $type = null,
     ) {}
+
+    /** A row of `/cluster/resources`, which lists only the enabled storages. */
+    public static function fromResource(StorageResourceData $storage): self
+    {
+        return self::fromRaw([
+            'storage' => $storage->name,
+            'used' => $storage->used,
+            'avail' => max(0, $storage->total - $storage->used),
+            'total' => $storage->total,
+            'enabled' => true,
+            'active' => $storage->status === 'available',
+            'shared' => $storage->shared,
+            'content' => $storage->content,
+        ]);
+    }
 
     public static function fromRaw(array $raw): self
     {
