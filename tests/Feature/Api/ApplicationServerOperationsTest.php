@@ -101,7 +101,7 @@ it('checks the password against Windows rules when rebuilding onto Windows', fun
     $this->withToken(serverOpsToken())
         ->postJson("/api/application/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => $image->uuid,
-            'account_password' => 'administrator9',
+            'account_password' => 'Administrator-9',
             'should_start_on_completion' => true,
         ])
         ->assertUnprocessable()

@@ -1,4 +1,5 @@
 import type { PortForwardSettings } from '@/features/servers/port-forwards/api.ts'
+import { serverPassword } from '@/utils/validation.ts'
 import HostKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/HostKeyController'
 import SettingsController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/SettingsController'
 import { t } from '@lingui/core/macro'
@@ -40,34 +41,9 @@ export const updateServerSSHKeys = async (
     return data.isRemovedFromGuest
 }
 
-/**
- * Mirrors UpdateAuthSettingsRequest's `password` rules — length, then App\Rules\Password
- * (composition) and App\Rules\USKeyboardCharacters (printable ASCII). Only the length half
- * was mirrored before, so every rejection the composition rule made came back from the
- * server as the raw `validation.password.default` key.
- *
- * Deliberately unlike the account password (utils/password.ts), which follows NIST and
- * imposes no composition rules: this one is handed to the guest OS via cloud-init, whose
- * own policy is what these rules exist to satisfy.
- */
 export const passwordSchema = z
     .object({
-        password: z
-            .string()
-            .min(8, { error: () => t`Password must be at least 8 characters` })
-            .max(191, {
-                error: () => t`Password must be at most 191 characters`,
-            })
-            .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])/, {
-                error: () =>
-                    t`Password must contain 1 uppercase, 1 lowercase, 1 number and 1 special character`,
-            })
-            // The guest gets this password through cloud-init and types it at a console,
-            // so it has to stay on the keys a US layout actually has.
-            .regex(/^[\x20-\x7E]*$/, {
-                error: () =>
-                    t`Password must only contain characters from the US keyboard`,
-            }),
+        password: serverPassword(),
         passwordConfirmation: z
             .string()
             .min(1, { error: () => t`Confirm the password` }),

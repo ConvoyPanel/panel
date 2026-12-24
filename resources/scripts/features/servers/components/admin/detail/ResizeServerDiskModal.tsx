@@ -30,7 +30,7 @@ const BYTES_PER_GIB = 1024 * 1024 * 1024
 const resizeDiskSchema = z.object({
     // GiB — grow only. The exact "larger than current" check is enforced by the
     // backend (`cannot_shrink_disk`); here we just require a positive integer.
-    size: z.coerce.number().min(1),
+    size: z.coerce.number().int().min(1),
 })
 
 type ResizeDiskSchema = z.infer<typeof resizeDiskSchema>

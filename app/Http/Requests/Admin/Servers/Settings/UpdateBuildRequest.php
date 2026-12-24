@@ -10,6 +10,7 @@ use App\Models\Server;
 use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Rules\VlanIsDeclaredOnInterface;
+use App\Rules\WholeGibibytes;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Nodes\StorageCapacityService;
 use App\Support\NameList;
@@ -159,6 +160,9 @@ class UpdateBuildRequest extends BaseApiRequest
                 $disk = intval($this->input('disk'));
                 if ($disk < $server->disk) {
                     $validator->errors()->add('disk', __("A disk can't be shrunk."));
+                } elseif ($disk > $server->disk && ! WholeGibibytes::matches($disk)) {
+                    // An imported disk can have any size, and keeps it until it grows.
+                    $validator->errors()->add('disk', WholeGibibytes::message());
                 } elseif ($disk > $server->disk && $server->isMovingDisk()) {
                     $validator->errors()->add('disk', __('Wait for the disk to finish moving before resizing it.'));
                 } elseif ($disk > $server->disk) {

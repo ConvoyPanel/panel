@@ -8,7 +8,6 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\Server;
 use App\Rules\Password;
 use App\Rules\SshPublicKey;
-use App\Rules\USKeyboardCharacters;
 use App\Rules\WindowsPassword;
 use App\Services\Servers\ServerOsResolver;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
@@ -40,7 +39,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
             'type' => [new Enum(AuthenticationType::class), 'required'],
             'ssh_keys' => ['nullable', 'string', 'max:65536', 'exclude_unless:type,ssh_keys'],
             'password' => [
-                'string', 'min:8', 'max:191', new Password, new USKeyboardCharacters,
+                ...Password::rules(),
                 ...($this->setsWindowsPassword() ? [new WindowsPassword] : []),
                 'exclude_unless:type,password',
             ],

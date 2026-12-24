@@ -16,6 +16,7 @@ import {
     isConflictError,
     isNotFoundError,
 } from '@/utils/http.ts'
+import { serverPassword } from '@/utils/validation.ts'
 import AddressController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ResourceController'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
@@ -58,9 +59,7 @@ export interface ReinstallServerRequest {
 /**
  * `imageGroupUuid` is not sent — the API only takes the image — but it
  * lives in the form so the group choice is validated and can drive which
- * versions are offered. Length bounds mirror ReinstallServerRequest
- * (`min:8`, `max:191`); there are deliberately no composition rules, for the
- * reasons in `utils/password.ts`.
+ * versions are offered.
  */
 export const reinstallServerSchema = z
     .object({
@@ -70,12 +69,7 @@ export const reinstallServerSchema = z
         imageUuid: z.string().min(1, { error: () => t`Select a version` }),
         /** A build uuid, or NEWEST_BUILD (see BuildField). */
         imageVersionUuid: z.string(),
-        accountPassword: z
-            .string()
-            .min(8, { error: () => t`Password must be at least 8 characters` })
-            .max(191, {
-                error: () => t`Password must be at most 191 characters`,
-            }),
+        accountPassword: serverPassword(),
         accountPasswordConfirmation: z
             .string()
             .min(1, { error: () => t`Confirm the password` }),

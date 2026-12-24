@@ -8,6 +8,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Rules\StorageAllows;
 use App\Rules\StorageBelongsToNode;
+use App\Rules\WholeGibibytes;
 use App\Services\Nodes\StorageCapacityService;
 use Closure;
 
@@ -26,10 +27,11 @@ class AddServerDiskRequest extends BaseApiRequest
                 new StorageAllows(StorageContentType::KVM),
                 new StorageBelongsToNode($server->node_id),
             ],
+            // Bytes, in whole GiB.
             'size' => [
+                'bail',
                 'required',
-                'numeric',
-                'min:1',
+                new WholeGibibytes,
                 // Reject a disk that won't fit the target storage: its free space less the
                 // reserve, and its overallocation if it has one. See StorageCapacityService.
                 function (string $attribute, mixed $value, Closure $fail) use ($server) {

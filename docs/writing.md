@@ -21,7 +21,7 @@ These rules cover every string a person reads in Convoy: page and card text, dia
 | Delete dialogs | Title `Delete <name>?`. The body starts with "Deleting this \<thing\>" and states the consequence: `Deleting this template only removes it from Convoy and keeps it on the Proxmox node, but servers can no longer be built or reinstalled from it.` End with `This can't be undone.` when that's true and not obvious. | `Are you sure you want to delete this?`, `This action is irreversible.` |
 | Create flows | The button and its dialog title use the same words: `Add storage` opens `Add storage`. | `New pool` opening `Create a pool` |
 | Toasts | Say what happened: `Restoring from <name>`, `Power action sent.` | `Successfully sent power action. It may take a moment to process.` |
-| Form errors | `Required`, `Must be at most 191 characters`, `Must be at least 8 characters, with an uppercase letter, a lowercase letter, a number and one of !@#$%^&*` | `String must contain at least 1 character(s)`, `Please limit up to 40 characters` |
+| Form errors | `Required`, `Must be at most 191 characters`, `Must be at least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol` | `String must contain at least 1 character(s)`, `Please limit up to 40 characters` |
 
 ## Command-line output
 

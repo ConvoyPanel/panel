@@ -9,6 +9,7 @@ use App\Models\ImageDefinition;
 use App\Models\Server;
 use App\Rules\ImageFitsStorage;
 use App\Rules\ImageIsAvailable;
+use App\Rules\Password;
 use App\Rules\ProvisionersCanRunOn;
 use App\Rules\SshPublicKey;
 use App\Rules\WindowsPassword;
@@ -69,7 +70,7 @@ class ReinstallServerRequest extends BaseApiRequest
             'image_version_uuid' => ['sometimes', 'nullable', 'uuid'],
             // Either a password or SSH keys gets the rebuilt server a way in.
             'account_password' => [
-                'required_without:ssh_keys', 'nullable', 'string', 'min:8', 'max:191',
+                'required_without:ssh_keys', 'nullable', ...Password::rules(),
                 ...($this->installsWindows() ? [new WindowsPassword] : []),
             ],
             'should_start_on_completion' => 'present|boolean',

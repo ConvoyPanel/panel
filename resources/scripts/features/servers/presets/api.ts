@@ -71,17 +71,13 @@ export const presetEditorSchema = z
             value => value >= 0.125,
             () => t`Must be at least 128 MiB`
         ),
-        disk: blankOr(
-            value => value >= 1,
-            () => t`Must be at least 1 GiB`
-        ),
+        disk: wholeFrom(1),
         disks: z.array(
             z.object({
                 storageId: z.string().min(1, { error: () => t`Required` }),
-                size: blankOr(
-                    value => value >= 1,
-                    () => t`Must be at least 1 GiB`
-                ).refine(value => value !== '', { error: () => t`Required` }),
+                size: wholeFrom(1).refine(value => value !== '', {
+                    error: () => t`Required`,
+                }),
             })
         ),
         bandwidth: limit,

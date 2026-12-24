@@ -111,7 +111,7 @@ return [
     'password' => [
         // Describes App\Rules\Password, which checks composition and a floor of 8
         // characters — there is no 50-character ceiling anywhere behind it.
-        'default' => 'The :attribute must contain at least 8 characters, 1 uppercase, 1 lowercase, 1 number and 1 special character.',
+        'default' => 'The :attribute must be at least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.',
         'letters' => 'The :attribute must contain at least one letter.',
         'mixed' => 'The :attribute must contain at least one uppercase and one lowercase letter.',
         'numbers' => 'The :attribute must contain at least one number.',
