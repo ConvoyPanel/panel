@@ -33,16 +33,6 @@ const nav: SidebarNav = {
         {
             items: [
                 {
-                    icon: IconGauge,
-                    label: msg`Bandwidth`,
-                    path: '/admin/settings/bandwidth',
-                },
-                {
-                    icon: IconAnchor,
-                    label: msg`Anchor`,
-                    path: '/admin/settings/anchor',
-                },
-                {
                     icon: IconUserCog,
                     label: msg`Accounts`,
                     path: '/admin/settings/account',
@@ -61,6 +51,16 @@ const nav: SidebarNav = {
                     icon: IconMail,
                     label: msg`Mail`,
                     path: '/admin/settings/mail',
+                },
+                {
+                    icon: IconAnchor,
+                    label: msg`Anchor`,
+                    path: '/admin/settings/anchor',
+                },
+                {
+                    icon: IconGauge,
+                    label: msg`Bandwidth`,
+                    path: '/admin/settings/bandwidth',
                 },
                 {
                     icon: IconRefresh,

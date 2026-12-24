@@ -3,6 +3,9 @@ import { Trans } from '@lingui/react/macro'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 
+const RESTORE_DOCS_URL =
+    'https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#restoring-a-backup'
+
 type PanelTlsMode = App.Enums.Anchor.PanelTlsMode
 type PanelKeyStatus = App.Enums.Anchor.PanelKeyStatus
 
@@ -194,6 +197,20 @@ const PanelLinkNotices = ({
                         )}
                     </p>
                     <CommandBlock command={pinCommand} />
+                    <p>
+                        <Trans>
+                            If this panel was restored from a backup, put its
+                            key file back instead. See{' '}
+                            <a
+                                href={RESTORE_DOCS_URL}
+                                target={'_blank'}
+                                rel={'noreferrer'}
+                            >
+                                Restoring a backup
+                            </a>
+                            .
+                        </Trans>
+                    </p>
                 </AlertDescription>
             </Alert>
         )}
