@@ -8,6 +8,7 @@ import SpecificationsCard, {
 import Toolbar from '@/features/servers/components/client/Overview/Toolbar.tsx'
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
 import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
+import RebuildFailureNotice from '@/features/servers/components/client/Rebuild/RebuildFailureNotice.tsx'
 import {
     useAddresses,
     useServer,
@@ -116,6 +117,7 @@ const ClientOverview = () => {
             <Heading />
             <Toolbar />
             <RestoreFailureNotice />
+            <RebuildFailureNotice />
             <Usage server={server} />
             <div
                 className={

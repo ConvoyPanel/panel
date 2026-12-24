@@ -217,7 +217,7 @@ const RebuildForm = ({ server }: Props) => {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className={'flex flex-col gap-4'}>
-                        <ImageField group={selectedGroup} />
+                        <ImageField group={selectedGroup} disk={server.disk} />
                         <BuildField image={selectedImageDefinition} />
                     </CardContent>
                 </Card>

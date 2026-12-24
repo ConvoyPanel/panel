@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\OveragePenaltyCast;
 use App\Data\Server\OveragePenaltyData;
 use App\Enums\Network\AddressState;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Node\SyncPortForwardsJob;
@@ -462,6 +463,35 @@ class Server extends Model
     public function hasGuest(): bool
     {
         return $this->isInstalled() && $this->lifecycle !== ServerLifecycle::INSTALL_FAILED;
+    }
+
+    /**
+     * Whether something of this server's may be on its node: a guest, or what a failed install
+     * left of one. False for a server whose first install never got to creating it.
+     */
+    public function mayHaveGuest(): bool
+    {
+        return match ($this->lifecycle) {
+            // A UUID is recorded right before the first create is sent.
+            ServerLifecycle::DEFERRED_OS_SELECTION,
+            ServerLifecycle::INSTALLING,
+            ServerLifecycle::INSTALL_FAILED => $this->smbios_uuid !== null
+                || $this->deployments()
+                    ->where(fn (Builder $query) => $query
+                        ->where('type', DeploymentType::IMPORT)
+                        ->orWhereHas('steps', fn (Builder $steps) => $steps
+                            ->where('name', '!=', 'fetch-image')
+                            ->whereNotNull('started_at')))
+                    ->exists(),
+            // Decided when the deletion was first asked for.
+            ServerLifecycle::DELETING,
+            ServerLifecycle::DELETION_FAILED => $this->deployments()
+                ->where('type', DeploymentType::DELETE)
+                ->latest('id')
+                ->first()
+                ?->steps()->where('name', 'delete-vm')->exists() ?? true,
+            default => true,
+        };
     }
 
     /**

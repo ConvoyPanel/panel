@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Client\Servers;
 
 use App\Actions\Server\RebuildServerAction;
 use App\Data\Image\ImageGroupData;
+use App\Data\Server\Deployments\InstallSettingsData;
 use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\RenamedServerData;
 use App\Data\Server\ServerNetworkSettingsData;
@@ -94,7 +95,10 @@ class SettingsController
                         ->orderByDesc('version_patch'),
                     'provisioners',
                 ]);
-        }])->get();
+        }])->get()
+            // A group none of whose images can be installed is a dead end.
+            ->filter(fn (ImageGroup $group) => $group->definitions->isNotEmpty())
+            ->values();
 
         return ImageGroupData::collect($groups, DataCollection::class)
             ->include('definitions');
@@ -102,24 +106,29 @@ class SettingsController
 
     public function reinstall(ReinstallServerRequest $request, Server $server)
     {
-        $this->rebuildServerAction->assertPossible($server);
+        $kept = $this->rebuildServerAction->prepare($server);
 
-        $this->connection->transaction(function () use ($server, $request) {
+        $this->connection->transaction(function () use ($server, $request, $kept) {
+            // Somebody else the server is shared with may have been faster.
+            $server = Server::query()->lockForUpdate()->findOrFail($server->id);
+            $this->rebuildServerAction->assertAvailable($server);
+
             $image = ImageDefinition::where('uuid', '=', $request->image_uuid)->firstOrFail();
             $version = $image->offeredVersion($request->input('image_version_uuid'));
-
-            $server->update([
-                'image_definition_id' => $image->id,
-                'image_version_id' => $version?->id,
-            ]);
 
             $deployment = $server->deployments()->create([
                 'image_definition_id' => $image->id,
                 'image_version_id' => $version?->id,
-                'type' => DeploymentType::REINSTALL,
+                // The only thing that goes by it is what the panel and webhooks call it.
+                'type' => $server->isReady() ? DeploymentType::REINSTALL : DeploymentType::INSTALL,
                 'status' => DeploymentStatus::PENDING,
                 'should_start_on_completion' => $request->boolean('should_start_on_completion'),
                 'requested_at' => now(),
+                'context' => (new InstallSettingsData(
+                    imageVersionUuid: $request->input('image_version_uuid'),
+                    sshKeys: $request->validated('ssh_keys') ?? [],
+                    provisionerFields: $request->validated('provisioner_fields') ?? [],
+                ))->toContext(),
             ]);
 
             // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
@@ -130,6 +139,7 @@ class SettingsController
                 $request->account_password,
                 $request->validated('provisioner_fields') ?? [],
                 $sshKeys === null ? null : implode("\n", $sshKeys),
+                $kept,
             );
 
             // Inside the transaction: a reinstall that rolls back must not leave a record

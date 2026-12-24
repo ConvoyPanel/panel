@@ -3,6 +3,7 @@
 namespace App\Http\Middleware\Client\Server;
 
 use App\Enums\Admin\AdminPermission;
+use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Models\Server;
@@ -27,6 +28,12 @@ class AuthenticateServerAccess
         'client.servers.show.retry-installation',
         'client.servers.image-groups.index',
         'client.servers.show.reinstall',
+    ];
+
+    /** Open after a failed install too: a backup can be the way back to a working server. */
+    public const EXCEPT_INSTALL_FAILED = [
+        'client.servers.show.backups',
+        'client.servers.show.backups.restore',
     ];
 
     /**
@@ -57,10 +64,17 @@ class AuthenticateServerAccess
         // Both axes, spelled out. Suspension used to be a lifecycle value, so `isReady()`
         // alone happened to cover it; now that they are separate columns, dropping either
         // check silently opens the API up to one of the two conditions.
-        if (($server->isSuspended() || ! $server->isReady()) && ! $request->routeIs(self::EXCEPT)) {
+        if (($server->isSuspended() || ! $server->isReady())
+            && ! $request->routeIs(self::EXCEPT)
+            && ! ($this->canRestore($server) && $request->routeIs(self::EXCEPT_INSTALL_FAILED))) {
             throw new ServerUnavailableException($server);
         }
 
         return $next($request);
+    }
+
+    private function canRestore(Server $server): bool
+    {
+        return $server->lifecycle === ServerLifecycle::INSTALL_FAILED && ! $server->isSuspended();
     }
 }

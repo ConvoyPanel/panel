@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Client\Servers\Settings;
 
 use App\Auth\IdentityConfirmation;
-use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\RefusedException;
+use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\ImageDefinition;
 use App\Models\Server;
@@ -33,19 +33,21 @@ class ReinstallServerRequest extends BaseApiRequest
         // This route is exempt from AuthenticateServerAccess (a server awaiting OS selection
         // has to reach it), so the suspension check has to happen here or not at all.
         if ($server->isSuspended()) {
-            return false;
+            throw new ServerUnavailableException($server);
         }
 
         // Rebuilding a live server destroys its disk, so it gets the same identity gate as
         // the other irreversible acts (setting a guest's password, minting a token) rather than
-        // trusting a live cookie alone. The gate is on the rebuild branch only: a server in
-        // DEFERRED_OS_SELECTION has nothing to erase, and gating its first install would
-        // stop a brand-new account from reaching a usable server at all.
+        // trusting a live cookie alone. The gate is on the rebuild branch only: a server that
+        // waits for its operating system, or whose install failed, has nothing to erase, and
+        // gating its first install would stop a brand-new account from reaching a usable server
+        // at all.
         if ($server->isReady() && ! IdentityConfirmation::satisfiedBy($this)) {
             throw RefusedException::forbidden('identity_confirmation_required', __('Your identity must be confirmed to rebuild a server.'));
         }
 
-        return $server->isReady() || $server->lifecycle === ServerLifecycle::DEFERRED_OS_SELECTION;
+        // Whether anything else keeps it from being installed is for RebuildServerAction to say.
+        return true;
     }
 
     /**

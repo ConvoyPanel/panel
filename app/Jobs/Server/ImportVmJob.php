@@ -47,9 +47,6 @@ class ImportVmJob implements ShouldQueue
     /** How many VMIDs one run tries before leaving the rest to the job's retries. */
     private const VMID_ATTEMPTS = 3;
 
-    /** Errors in a row Proxmox gets to answer with before the build fails. */
-    public int $maxExceptions = 5;
-
     public int $backoff = 10;
 
     public function retryUntil(): Carbon

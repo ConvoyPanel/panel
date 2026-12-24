@@ -74,7 +74,8 @@ it('blocks reinstalling a suspended server', function () {
     // Exempt from the access middleware, so its own authorize() carries the check.
     $this->actingAs($owner)
         ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [])
-        ->assertForbidden();
+        ->assertConflict()
+        ->assertJsonPath('code', 'server_suspended');
 });
 
 it('blocks retrying installation on a suspended server', function () {

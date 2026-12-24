@@ -4,10 +4,14 @@ namespace App\Models;
 
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerLifecycle;
+use App\Services\Nodes\GuestStateCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -122,6 +126,81 @@ class Deployment extends Model
         }
 
         return $this->steps()->createMany($rows);
+    }
+
+    public function begin(): void
+    {
+        $this->update([
+            'status' => DeploymentStatus::RUNNING,
+            'started_at' => now(),
+        ]);
+    }
+
+    /** Finished, and the server is ready. */
+    public function complete(): void
+    {
+        $this->end(DeploymentStatus::COMPLETED, ServerLifecycle::READY);
+
+        // An install's last step started the guest, or left it off. Without this a list says
+        // "Unknown", or what the old guest was, until the node is polled again.
+        if (in_array($this->type, [DeploymentType::INSTALL, DeploymentType::REINSTALL], true)) {
+            app(GuestStateCache::class)->observe(
+                $this->server,
+                $this->should_start_on_completion && ! $this->server->isSuspended() ? PowerState::RUNNING : PowerState::STOPPED,
+            );
+        }
+    }
+
+    /** Failed. Without a lifecycle, the server gets the one that follows from how far it got. */
+    public function fail(?ServerLifecycle $lifecycle = null): void
+    {
+        $this->end(DeploymentStatus::FAILED, $lifecycle ?? $this->lifecycleOnFailure());
+    }
+
+    /**
+     * What the server is once this deployment has failed. A rebuild downloads the image before it
+     * touches the guest, so until it starts deleting that, the server is what it was before.
+     */
+    public function lifecycleOnFailure(): ServerLifecycle
+    {
+        return match ($this->type) {
+            DeploymentType::DELETE => ServerLifecycle::DELETION_FAILED,
+            DeploymentType::MIGRATE => ServerLifecycle::MIGRATION_FAILED,
+            DeploymentType::RESTORE => ($this->context['after_failed_install'] ?? false)
+                ? ServerLifecycle::INSTALL_FAILED
+                : ServerLifecycle::READY,
+            DeploymentType::REINSTALL => $this->hasStartedDeletingGuest()
+                ? ServerLifecycle::INSTALL_FAILED
+                : ServerLifecycle::READY,
+            DeploymentType::INSTALL, DeploymentType::IMPORT => ServerLifecycle::INSTALL_FAILED,
+        };
+    }
+
+    private function hasStartedDeletingGuest(): bool
+    {
+        // Queued before rebuilds downloaded the image first, a rebuild has the steps in the old
+        // order, and the same holds for it.
+        return $this->steps()
+            ->where('name', 'delete-vm')
+            ->where('status', '!=', DeploymentStatus::PENDING)
+            ->exists();
+    }
+
+    /**
+     * The status and the server lifecycle it implies are one fact in two rows, so they are
+     * committed together. The server goes first: what listens for the deployment, such as a
+     * webhook, reports the server too.
+     */
+    private function end(DeploymentStatus $status, ServerLifecycle $lifecycle): void
+    {
+        DB::transaction(function () use ($status, $lifecycle) {
+            $this->server->update(['lifecycle' => $lifecycle]);
+
+            $this->update([
+                'status' => $status,
+                'completed_at' => now(),
+            ]);
+        });
     }
 
     public function scopeNonCompleted(Builder $query): void

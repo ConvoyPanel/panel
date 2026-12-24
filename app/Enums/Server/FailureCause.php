@@ -2,8 +2,10 @@
 
 namespace App\Enums\Server;
 
+use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Support\FailureReason;
+use Illuminate\Http\Client\ConnectionException;
 use Throwable;
 
 /**
@@ -24,6 +26,7 @@ enum FailureCause: string
     case IdentityMismatch = 'identity_mismatch';
     case GuestNotRecognized = 'guest_not_recognized';
     case NodeUnreachable = 'node_unreachable';
+    case NoQuorum = 'no_quorum';
     case Timeout = 'timeout';
     case Other = 'other';
 
@@ -40,7 +43,8 @@ enum FailureCause: string
         // Ahead of the unreachable node: here it was the image's server that refused or timed out.
         "/couldn't download the image/i" => self::ImageDownload,
         "/is locked|can't lock file|cannot lock/i" => self::GuestLocked,
-        "/could not resolve host|connection refused|failed to connect|no route to host|network is unreachable|connection timed out|not reachable|anchor isn't installed|can't carry proxmox api calls/i" => self::NodeUnreachable,
+        '/no quorum/i' => self::NoQuorum,
+        "/could not resolve host|connection refused|failed to connect|no route to host|network is unreachable|connection timed out|not reachable|anchor isn't installed|can't carry proxmox api calls|cURL error (?:6|7|28|35|52|56)\b/i" => self::NodeUnreachable,
         '/timed out|timeout|did not complete in time|attempted too many times/i' => self::Timeout,
     ];
 
@@ -65,9 +69,12 @@ enum FailureCause: string
      */
     public static function of(?Throwable $exception, ?string $message): self
     {
-        return $exception instanceof GuestIdentityException && $exception->owner !== VmidOwner::NO_GUEST
-            ? self::GuestNotRecognized
-            : self::classify($message);
+        return match (true) {
+            $exception instanceof GuestIdentityException && $exception->owner !== VmidOwner::NO_GUEST => self::GuestNotRecognized,
+            $exception instanceof NoQuorumException => self::NoQuorum,
+            $exception instanceof ConnectionException => self::NodeUnreachable,
+            default => self::classify($message),
+        };
     }
 
     /**
@@ -91,6 +98,7 @@ enum FailureCause: string
             self::IdentityMismatch => __('The backup was taken from a different virtual machine.'),
             self::GuestNotRecognized => __("Convoy didn't recognize the virtual machine on the node as this server's, so it left it alone."),
             self::NodeUnreachable => __("Convoy couldn't reach the server's node."),
+            self::NoQuorum => __("The node can't change servers right now, because too many other nodes of its cluster are offline."),
             self::Timeout => __("The node didn't finish in time."),
             self::Other => __('The node reported an error.'),
         };

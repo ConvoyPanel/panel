@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\VmidOwner;
@@ -11,6 +12,7 @@ use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
+use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -57,8 +59,9 @@ class StopVmJob implements ShouldQueue
 
     public function retryUntil(): Carbon
     {
-        // The two minutes a KILL has always had, after the shutdown's own wait.
-        return now()->addSeconds(($this->graceful ? self::SHUTDOWN_TIMEOUT : 0) + 120);
+        // Longer than the ten minutes a node that doesn't answer gets, after the shutdown's own
+        // wait.
+        return now()->addSeconds(($this->graceful ? self::SHUTDOWN_TIMEOUT : 0) + 900);
     }
 
     public function middleware(): array
@@ -83,16 +86,23 @@ class StopVmJob implements ShouldQueue
         ProxmoxServerClient $client,
         ProxmoxActivityClient $activity,
         GuestIdentityService $identity,
+        NodeQuorumService $quorum,
     ): void {
         $server = $this->step->deployment->server;
 
         try {
-            $this->step->kickOnce(function () use ($power, $identity, $server) {
+            $this->step->kickOnce(function () use ($power, $identity, $quorum, $server) {
                 if ($this->graceful) {
                     return $power->setServer($server)->shutDownOrKill(self::SHUTDOWN_TIMEOUT);
                 }
 
                 $identity->assertOwn($server);
+
+                // The image can take a while to download, so what was checked when the rebuild
+                // started may not hold anymore. After this step there is no way back.
+                if ($this->step->deployment->type === DeploymentType::REINSTALL) {
+                    $quorum->assertPresent($server->node);
+                }
 
                 return $power->setServer($server)->send(PowerCommand::KILL);
             });

@@ -1,20 +1,20 @@
 <?php
 
-use App\Actions\Server\BuildServerAction;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\SendPowerCommandJob;
 use App\Models\Deployment;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use Illuminate\Queue\QueueServiceProvider;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 
 it('flips the server to ready once the chain finishes', function () {
+    fakeProxmox();
     app()->register(QueueServiceProvider::class, true);
     Queue::clearResolvedInstance('queue');
     config()->set('queue.default', 'sync');
@@ -41,28 +41,14 @@ it('flips the server to ready once the chain finishes', function () {
         'progress_mode' => ProgressMode::INDETERMINATE,
     ]])[0];
 
-    $action = app(BuildServerAction::class);
-    $call = function (string $method, ...$args) use ($action) {
-        $r = new ReflectionMethod($action, $method);
-
-        return $r->invoke($action, ...$args);
-    };
-
-    $jobs = Arr::flatten([
-        $call('onStart', $deployment),
-        [new SendPowerCommandJob($step, PowerCommand::START)],
-        $call('onComplete', $deployment),
-    ]);
-
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
-    Bus::chain($jobs)->catch($call('onFail', $deployment))->dispatch();
+    Bus::chain([
+        new SendPowerCommandJob($step, PowerCommand::START),
+        new CompleteDeploymentJob($deployment),
+    ])->dispatch();
 
-    dump([
-        'lifecycle' => $server->fresh()->lifecycle->value,
-        'deployment' => $deployment->fresh()->status->value,
-        'step' => $step->fresh()->status->value,
-    ]);
-
-    expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+        ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });

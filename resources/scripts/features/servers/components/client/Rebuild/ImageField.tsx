@@ -13,9 +13,11 @@ import { RadioGroup } from '@/components/ui/RadioGroup'
 
 interface Props {
     group?: ImageGroup
+    /** The server's disk, in bytes. An image that needs more can't be picked. */
+    disk: number
 }
 
-const ImageField = ({ group }: Props) => {
+const ImageField = ({ group, disk }: Props) => {
     const definitions = group?.definitions ?? []
 
     if (!group || definitions.length === 0) {
@@ -50,7 +52,11 @@ const ImageField = ({ group }: Props) => {
                             }
                         >
                             {definitions.map(image => (
-                                <ImageCard key={image.uuid} image={image} />
+                                <ImageCard
+                                    key={image.uuid}
+                                    image={image}
+                                    disk={disk}
+                                />
                             ))}
                         </RadioGroup>
                     </FormControl>

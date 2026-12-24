@@ -7,6 +7,7 @@ use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\DeploymentStep;
 use App\Services\Servers\VmSyncService;
 use App\Traits\Jobs\FailsWithStep;
+use App\Traits\Jobs\WaitsOutNodeFailures;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -18,9 +19,7 @@ use Illuminate\Queue\SerializesModels;
 
 class ConfigureVmJob implements ShouldQueue
 {
-    use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $tries = 3;
+    use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels, WaitsOutNodeFailures;
 
     /**
      * A configure pass is a handful of Proxmox writes, but two of them wait for
@@ -57,6 +56,7 @@ class ConfigureVmJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            $this->waitsOutNodeFailures(),
             new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout),
         ];
     }

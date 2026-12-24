@@ -107,7 +107,7 @@ class PruneDeploymentsCommand extends Command
         if ($count > 0) {
             $this->info("Marking {$count} stuck deployments as failed.");
 
-            $stuckDeploymentsQuery->chunk(100, function ($deployments) {
+            $stuckDeploymentsQuery->with('server')->chunkById(100, function ($deployments) {
                 $deploymentIds = $deployments->pluck('id')->toArray();
                 $serverIds = $deployments->pluck('server_id')->unique()->toArray();
 
@@ -122,20 +122,22 @@ class PruneDeploymentsCommand extends Command
                         'error_message' => 'Deployment timed out.',
                     ]);
 
-                // Mark deployments as failed
+                // An install or a deletion takes its server along.
+                $deployments
+                    ->filter(fn (Deployment $deployment) => in_array(
+                        $deployment->server->lifecycle,
+                        [ServerLifecycle::INSTALLING, ServerLifecycle::DELETING],
+                        true,
+                    ))
+                    ->each(fn (Deployment $deployment) => $deployment->fail());
+
+                // Mark the other deployments as failed
                 Deployment::query()
                     ->whereIn('id', $deploymentIds)
+                    ->where('status', DeploymentStatus::RUNNING)
                     ->update([
                         'status' => DeploymentStatus::FAILED,
                         'completed_at' => now(),
-                    ]);
-
-                // Mark servers that are stuck in installing as install_failed
-                Server::query()
-                    ->whereIn('id', $serverIds)
-                    ->where('lifecycle', ServerLifecycle::INSTALLING)
-                    ->update([
-                        'lifecycle' => ServerLifecycle::INSTALL_FAILED,
                     ]);
 
                 // One whose backup was restored but whose settings weren't

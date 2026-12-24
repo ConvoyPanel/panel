@@ -9,6 +9,7 @@ use App\Models\DeploymentStep;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
+use App\Traits\Jobs\WaitsOutNodeFailures;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,9 +22,7 @@ use Illuminate\Queue\SerializesModels;
 
 class SendPowerCommandJob implements ShouldQueue
 {
-    use Batchable, Dispatchable, FailsWithStep, HandlesProxmoxErrors, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $tries = 3;
+    use Batchable, Dispatchable, FailsWithStep, HandlesProxmoxErrors, InteractsWithQueue, Queueable, SerializesModels, WaitsOutNodeFailures;
 
     public int $timeout = 30;
 
@@ -37,6 +36,7 @@ class SendPowerCommandJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            $this->waitsOutNodeFailures(),
             new ExpiringWithoutOverlapping((string) $this->step->deployment->server->id, $this->timeout),
         ];
     }

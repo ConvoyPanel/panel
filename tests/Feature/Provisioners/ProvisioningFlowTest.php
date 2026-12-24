@@ -8,6 +8,7 @@ use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Provisioner\ProvisioningException;
 use App\Jobs\Provisioner\CleanUpProvisioningRunJob;
 use App\Jobs\Server\PrepareProvisionersJob;
+use App\Jobs\Server\ReplaceImageJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -460,6 +461,9 @@ it('asks for the image\'s fields on reinstall and passes them to the build', fun
 
 it('records the reinstalled image on the server', function () {
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertNoContent();
+
+    // Once the old system is gone.
+    app()->call([new ReplaceImageJob($this->server->deployments()->latest('id')->first()), 'handle']);
 
     expect($this->server->fresh()->image_definition_id)->toBe($this->image->id);
 });

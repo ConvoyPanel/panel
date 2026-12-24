@@ -54,6 +54,8 @@ export interface Deployment {
     completedAt: Date | null
     image?: ImageDefinition
     steps: DeploymentStep[]
+    /** What a failed install was started with, for someone who may start it again. */
+    settings: App.Data.Server.Deployments.InstallSettingsData | null
 }
 
 export interface Backup {

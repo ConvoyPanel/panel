@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Image\ImageDownloadFailedException;
+use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Services\Images\ImageResidencyService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
@@ -42,12 +43,6 @@ class FetchImageJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
 
-    /**
-     * Errors in a row the node gets to answer with before the build fails. Without a cap, one
-     * that refuses the download outright is asked again until {@see retryUntil()}.
-     */
-    public int $maxExceptions = 5;
-
     public int $backoff = 10;
 
     /**
@@ -67,7 +62,7 @@ class FetchImageJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

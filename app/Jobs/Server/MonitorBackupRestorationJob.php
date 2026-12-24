@@ -103,6 +103,9 @@ class MonitorBackupRestorationJob implements ShouldQueue
 
         $context = $step?->deployment->context['restore'] ?? null;
         $plan = is_array($context) ? RestorePlan::fromArray($context) : null;
+        $lifecycle = $failure !== null && ($step?->deployment->context['after_failed_install'] ?? false)
+            ? ServerLifecycle::INSTALL_FAILED
+            : ServerLifecycle::READY;
 
         // Proxmox is done, and the guest now has the backup's plan and network.
         // The server isn't ready until it has its own again.
@@ -129,7 +132,7 @@ class MonitorBackupRestorationJob implements ShouldQueue
             $this->skipSettings($step);
         }
 
-        DB::transaction(function () use ($step, $failure) {
+        DB::transaction(function () use ($step, $failure, $lifecycle) {
             if ($step !== null) {
                 $failure === null ? $step->markCompleted() : $step->markFailed($failure);
 
@@ -139,7 +142,7 @@ class MonitorBackupRestorationJob implements ShouldQueue
                 ]);
             }
 
-            $this->server->update(['lifecycle' => ServerLifecycle::READY]);
+            $this->server->update(['lifecycle' => $lifecycle]);
         });
 
         if ($failure !== null) {

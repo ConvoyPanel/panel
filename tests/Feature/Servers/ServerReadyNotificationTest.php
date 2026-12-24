@@ -1,9 +1,9 @@
 <?php
 
-use App\Actions\Server\BuildServerAction;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\CompleteDeploymentJob;
 use App\Models\Deployment;
 use App\Notifications\ServerReady;
 use App\Settings\AccountSettings;
@@ -20,15 +20,10 @@ beforeEach(function () {
     [$this->owner, , $this->server] = createServerModel();
 });
 
-/**
- * Run the closure a build chain ends with, the way the queue would once every job before it has
- * finished. The jobs themselves need a node, and none of them decide whether this email goes out.
- */
+/** The last job of a new server's build. */
 function completeDeployment(Deployment $deployment): void
 {
-    $action = app(BuildServerAction::class);
-
-    (new ReflectionMethod($action, 'onComplete'))->invoke($action, $deployment)();
+    app()->call([new CompleteDeploymentJob($deployment, notifiesOwner: true), 'handle']);
 }
 
 function deploymentOf(DeploymentType $type): Deployment
@@ -61,6 +56,21 @@ it('stays quiet for a reinstall or a migration', function (DeploymentType $type)
     'reinstall' => DeploymentType::REINSTALL,
     'migration' => DeploymentType::MIGRATE,
 ]);
+
+it('stays quiet when the owner chose the operating system themselves', function () {
+    app()->call([new CompleteDeploymentJob(deploymentOf(DeploymentType::INSTALL)), 'handle']);
+
+    Notification::assertNothingSent();
+});
+
+it('emails once when the last job runs twice', function () {
+    $deployment = deploymentOf(DeploymentType::INSTALL);
+
+    completeDeployment($deployment);
+    completeDeployment($deployment->fresh());
+
+    Notification::assertSentTimes(ServerReady::class, 1);
+});
 
 it('stays quiet when an admin has turned it off', function () {
     $settings = app(AccountSettings::class);

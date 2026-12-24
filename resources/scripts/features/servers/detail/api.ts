@@ -186,6 +186,7 @@ export const rawDataToDeployment = (
         completedAt: data.completedAt ? new Date(data.completedAt) : null,
         image: imageData ? (imageData as ImageDefinition) : undefined,
         steps,
+        settings: data.settings ?? null,
     }
 }
 

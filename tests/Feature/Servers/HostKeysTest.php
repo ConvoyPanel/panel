@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\Server\ReplaceImageJob;
 use App\Models\Backup;
 use App\Models\Server;
 use Illuminate\Http\Client\Request;
@@ -182,6 +183,9 @@ it('forgets the keys when the server is rebuilt', function () {
             'should_start_on_completion' => true,
         ])
         ->assertSuccessful();
+
+    // Once the old system is gone.
+    app()->call([new ReplaceImageJob($server->deployments()->sole()), 'handle']);
 
     $server->refresh();
     expect($server->host_keys)->toBeNull()

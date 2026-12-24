@@ -19,7 +19,8 @@ class DeleteServerAction
 {
     use ManagesDeploymentLifecycle;
 
-    public function execute(Deployment $deployment): void
+    /** @param  bool  $hasGuest  False for a server that was never installed: nothing to stop or delete. */
+    public function execute(Deployment $deployment, bool $hasGuest = true): void
     {
         $step = $deployment->addSteps([
             [
@@ -47,18 +48,18 @@ class DeleteServerAction
                 ->catch(function (Batch $_, Throwable $e) use ($step) {
                     $step->markFailed($e);
                 }),
-            $this->getJobs($deployment),
+            $hasGuest ? $this->getJobs($deployment) : [],
             function () use ($deployment) {
                 $deployment->server->delete();
             },
         ]);
 
         $deployment->server->update(['lifecycle' => ServerLifecycle::DELETING]);
+        $deployment->begin();
 
         Bus::chain($jobs)
-            ->catch($this->onFail($deployment, ServerLifecycle::DELETION_FAILED))
+            ->catch($this->onFail($deployment))
             ->dispatch();
-
     }
 
     public function getJobs(Deployment $deployment): array

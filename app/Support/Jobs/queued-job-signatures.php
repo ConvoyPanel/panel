@@ -83,6 +83,10 @@ return [
         ['name' => 'destinationVmid', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
         ['name' => 'destinationStorageId', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\CompleteDeploymentJob' => [
+        ['name' => 'deployment', 'type' => 'App\\Models\\Deployment', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'notifiesOwner', 'type' => 'bool', 'optional' => true, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\ConfigureVmJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'nameservers', 'type' => 'array', 'optional' => true, 'promoted' => false, 'variadic' => false],
@@ -147,6 +151,9 @@ return [
     ],
     'App\\Jobs\\Server\\PurgeBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\ReplaceImageJob' => [
+        ['name' => 'deployment', 'type' => 'App\\Models\\Deployment', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\RestartSourceGuestJob' => [
         ['name' => 'deploymentId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],

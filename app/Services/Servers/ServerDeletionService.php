@@ -13,7 +13,8 @@ class ServerDeletionService
 {
     public function __construct(private DeleteServerAction $deleteServerAction) {}
 
-    public function handle(Server $server, bool $noPurge = false): void
+    /** @param  bool  $hasGuest  What {@see Server::mayHaveGuest()} said before the deletion. */
+    public function handle(Server $server, bool $noPurge = false, bool $hasGuest = true): void
     {
         // A backup still being written only matters when the backups are purged: the purge
         // would miss it. Without a purge the panel leaves every file on the node anyway, and
@@ -33,7 +34,7 @@ class ServerDeletionService
             'requested_at' => now(),
         ]);
 
-        $this->deleteServerAction->execute($deployment);
+        $this->deleteServerAction->execute($deployment, $hasGuest);
     }
 
     public function validateStatus(Server $server, bool $verifyStatusOnly = false): void

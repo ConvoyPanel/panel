@@ -9,7 +9,9 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\RefusedException;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
@@ -59,11 +61,15 @@ class RestoreFromBackupService
             throw $this->backupElsewhere();
         }
 
-        // The restore replaces the VM's disks.
-        $this->identity->assertOwn($server);
+        // A failed install may have left no guest, and then the backup makes a new one.
+        $hasFailedInstall = $server->lifecycle === ServerLifecycle::INSTALL_FAILED;
+        $hasGuest = $this->identity->assertReplaceable($server);
 
-        $stateData = $this->serverClient->setServer($server)->getState();
-        if ($stateData->powerState !== PowerState::STOPPED) {
+        if (! $hasGuest && ! $hasFailedInstall) {
+            throw new GuestIdentityException(VmidOwner::NO_GUEST, $server->vmid);
+        }
+
+        if ($hasGuest && $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED) {
             throw RefusedException::badRequest(
                 'server_not_stopped',
                 __('Shut the server down before restoring a backup.'),
@@ -76,15 +82,16 @@ class RestoreFromBackupService
             $server,
             $backup,
             $contents,
-            $this->configClient->setServer($server)->getRawConfig(),
+            $hasGuest ? $this->configClient->setServer($server)->getRawConfig() : [],
             $unfinished,
         );
         $this->planner->assertFits($server, $plan);
         // After an unfinished restore the guest can have a backup's firewall, so the one saved
-        // before it is the server's.
-        $plan = $plan->withFirewall($unfinished->firewall ?? $this->firewall->capture($server));
+        // before it is the server's. A failed install has none, and the backup's stays.
+        $firewall = $unfinished->firewall ?? ($hasFailedInstall ? null : $this->firewall->capture($server));
+        $plan = $firewall === null ? $plan : $plan->withFirewall($firewall);
 
-        $this->connection->transaction(function () use ($server, $backup, $plan) {
+        $this->connection->transaction(function () use ($server, $backup, $plan, $hasFailedInstall) {
             // Two requests can both have come this far.
             $this->assertRestorable(Server::query()->lockForUpdate()->findOrFail($server->id));
 
@@ -101,7 +108,7 @@ class RestoreFromBackupService
                 'type' => DeploymentType::RESTORE,
                 'status' => DeploymentStatus::RUNNING,
                 'should_start_on_completion' => false,
-                'context' => ['restore' => $plan->toArray()],
+                'context' => ['restore' => $plan->toArray(), 'after_failed_install' => $hasFailedInstall],
                 'requested_at' => now(),
                 'started_at' => now(),
             ]);
@@ -157,7 +164,9 @@ class RestoreFromBackupService
 
     private function assertRestorable(Server $server): void
     {
-        if ($server->isSuspended() || ! $server->lifecycle->isReady()) {
+        $isRestorable = $server->lifecycle->isReady() || $server->lifecycle === ServerLifecycle::INSTALL_FAILED;
+
+        if ($server->isSuspended() || ! $isRestorable) {
             throw RefusedException::badRequest(
                 'server_busy',
                 __("This server is busy or suspended, so a backup can't be restored right now."),

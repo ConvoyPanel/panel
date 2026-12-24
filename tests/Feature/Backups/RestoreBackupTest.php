@@ -269,3 +269,48 @@ describe('when the restore task ends', function () {
             ->and($deployment->fresh()->status)->toBe(DeploymentStatus::RUNNING);
     });
 });
+
+describe('after a failed install', function () {
+    beforeEach(function () {
+        Queue::fake();
+        [$this->user, $this->server, $this->backup] = restoreRequest();
+        $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+        $this->restore = fn () => $this->actingAs($this->user)
+            ->postJson("/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore");
+    });
+
+    /** The node has no VM with the server's VMID any more. */
+    function fakeNodeWithoutGuest(): void
+    {
+        $gone = fn () => Http::response(['message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist\n"], 500);
+
+        fakeRestoreNode(['*/config' => $gone, '*/status/current' => $gone, '*/firewall/*' => $gone]);
+    }
+
+    it('brings the server back from a backup', function () {
+        fakeNodeWithoutGuest();
+
+        $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")->assertOk();
+        ($this->restore)()->assertNoContent();
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu'));
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
+    });
+
+    it('is a failed install again when the restore fails', function () {
+        [$server, $deployment, $job] = restoringServer();
+        $deployment->update(['context' => ['after_failed_install' => true]]);
+        fakeRestoreTask('no space left on device');
+
+        app()->call([$job, 'handle']);
+
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALL_FAILED);
+    });
+
+    it('stays closed while the server is suspended', function () {
+        $this->server->update(['suspended_at' => now()]);
+
+        ($this->restore)()->assertConflict();
+        $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")->assertConflict();
+    });
+});

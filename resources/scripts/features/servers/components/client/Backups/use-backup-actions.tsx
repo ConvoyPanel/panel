@@ -116,7 +116,10 @@ const useBackupActions = () => {
         const state = await queryClient
             .fetchQuery(serverQueries.state(serverUuid))
             .catch(() => undefined)
-        const stopped = state?.powerState === 'stopped'
+        // A failed install has nothing running, and its state can't be read.
+        const stopped =
+            state?.powerState === 'stopped' ||
+            server.lifecycle === 'install_failed'
         const serverName = isolate(server.name)
         const backupName = isolate(backup.name)
         const createdAt = format(backup.createdAt, 'PPp')

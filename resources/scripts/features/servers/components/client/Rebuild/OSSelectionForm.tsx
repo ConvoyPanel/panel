@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 
 import { Field, FieldGroup, FieldTitle } from '@/components/ui/Field'
@@ -30,6 +30,8 @@ import { toast } from '@/components/ui/Toast'
 
 interface OSSelectionFormProps {
     server: Server
+    /** What a failed install was started with. The password isn't kept. */
+    initial?: Partial<ReinstallServerInput>
 }
 
 const defaultValues: ReinstallServerInput = {
@@ -48,7 +50,7 @@ const defaultValues: ReinstallServerInput = {
  * hence no destructive framing and no type-the-name confirmation. Rebuilding a
  * live server goes through <RebuildForm /> instead.
  */
-const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
+const OSSelectionForm = ({ server, initial }: OSSelectionFormProps) => {
     const { t } = useLingui()
     const navigate = useNavigate()
     const mutateServer = useQueryMutator<Server>(
@@ -62,7 +64,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
 
     const form = useForm<ReinstallServerInput>({
         resolver: zodResolver(reinstallServerSchema),
-        defaultValues,
+        defaultValues: { ...defaultValues, ...initial },
     })
 
     const imageGroupUuid = form.watch('imageGroupUuid')
@@ -73,13 +75,23 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
         [imageGroups, imageGroupUuid]
     )
 
+    // Choosing something else resets what depended on it. The first values,
+    // which can come from a failed install, stay.
+    const previous = useRef({ imageGroupUuid, imageUuid })
+
     useEffect(() => {
+        if (previous.current.imageGroupUuid === imageGroupUuid) return
+
+        previous.current.imageGroupUuid = imageGroupUuid
         form.setValue('imageUuid', '')
     }, [imageGroupUuid, form])
 
     // A key one image asks for must not be sent with another, and nor must a
     // build of it.
     useEffect(() => {
+        if (previous.current.imageUuid === imageUuid) return
+
+        previous.current.imageUuid = imageUuid
         form.setValue('provisionerFields', {})
         form.setValue('imageVersionUuid', NEWEST_BUILD)
     }, [imageUuid, form])
@@ -162,7 +174,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         <FieldTitle>
                             <Trans>Version</Trans>
                         </FieldTitle>
-                        <ImageField group={selectedGroup} />
+                        <ImageField group={selectedGroup} disk={server.disk} />
                         <BuildField image={selectedImage} />
                     </Field>
 

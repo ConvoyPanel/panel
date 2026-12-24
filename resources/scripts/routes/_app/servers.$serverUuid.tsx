@@ -6,6 +6,7 @@ import {
     useAddresses,
     useServer,
 } from '@/features/servers/detail/api.ts'
+import { isUsable } from '@/features/servers/lifecycle.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { AddressVersion } from '@/types/address.ts'
 import { isNotFoundError, processAxiosError } from '@/utils/http.ts'
@@ -227,15 +228,17 @@ const ServerLayout = () => {
         ].filter(group => group.items.length > 0),
     }
 
-    // Every stage with a progress or failure screen in place of the pages. A
-    // failed migration isn't one: the server still runs where it was.
-    const isInstalling =
-        server?.lifecycle === 'installing' ||
-        server?.lifecycle === 'install_failed' ||
-        server?.lifecycle === 'restoring_backup' ||
-        server?.lifecycle === 'migrating' ||
-        server?.lifecycle === 'deleting'
+    // Every other stage in which the server can't be used has a screen in place
+    // of the pages, since the API refuses what they ask for. After a failed
+    // install it does list and restore backups.
     const isDeferred = server?.lifecycle === 'deferred_os_selection'
+    const isDeletionFailed = server?.lifecycle === 'deletion_failed'
+    const isInstalling =
+        server !== undefined &&
+        !isUsable(server.lifecycle) &&
+        !isDeferred &&
+        !isDeletionFailed &&
+        !(server.lifecycle === 'install_failed' && page === 'backups')
     // Its own axis, read from its own field -- a suspended server also has a
     // lifecycle, and the two can be true at once.
     const isSuspended = server?.suspendedAt != null
@@ -281,6 +284,13 @@ const ServerLayout = () => {
                     <SuspendedServer />
                 ) : isDeferred ? (
                     <DeferredOSSelection server={server} />
+                ) : isDeletionFailed ? (
+                    <SimpleEmptyState
+                        page
+                        illustration={'server'}
+                        title={t`This server is being deleted`}
+                        description={t`Contact your provider if you didn't expect that.`}
+                    />
                 ) : isInstalling ? (
                     <InstallingServer server={server} />
                 ) : isDenied ? (

@@ -8,6 +8,7 @@ use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\VmidOwner;
+use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\DeleteVmJob;
@@ -19,6 +20,7 @@ use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\Server;
 use App\Services\Images\ImageResidencyService;
+use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -162,6 +164,19 @@ function ownGuest(VmidOwner $owner = VmidOwner::THIS_SERVER): GuestIdentityServi
     return $identity;
 }
 
+/** A node whose cluster has quorum, or lost it. */
+function quorum(bool $isPresent = true): NodeQuorumService
+{
+    $quorum = Mockery::mock(NodeQuorumService::class);
+    $check = $quorum->shouldReceive('assertPresent');
+
+    if (! $isPresent) {
+        $check->andThrow(new NoQuorumException);
+    }
+
+    return $quorum;
+}
+
 /** Proxmox's task, still running, or ended the way given. */
 function deleteTask(?string $exitStatus = null): ProxmoxTaskWatcher
 {
@@ -186,11 +201,11 @@ it('kills the guest once, then completes when it reports stopped', function () {
 
     $job = (new StopVmJob($step))->setJob(fakeQueueJob());
 
-    $job->handle($power, $client, $activity, ownGuest()); // kill + still running → released
+    $job->handle($power, $client, $activity, ownGuest(), quorum()); // kill + still running → released
     expect($step->fresh()->task_upid)->toBe('UPID:stop')
         ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($power, $client, $activity, ownGuest()); // stopped → completed
+    $job->handle($power, $client, $activity, ownGuest(), quorum()); // stopped → completed
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
@@ -207,11 +222,11 @@ it('shuts a graceful stop\'s guest down once, with Proxmox killing it only after
 
     $job = (new StopVmJob($step, graceful: true))->setJob(fakeQueueJob());
 
-    $job->handle($power, $client, $activity, ownGuest()); // shutting down → released
+    $job->handle($power, $client, $activity, ownGuest(), quorum()); // shutting down → released
     expect($step->fresh()->task_upid)->toBe('UPID:shutdown')
         ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($power, $client, $activity, ownGuest()); // stopped → completed
+    $job->handle($power, $client, $activity, ownGuest(), quorum()); // stopped → completed
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
@@ -253,7 +268,7 @@ it('fails the step with Proxmox\'s reason when the stop task fails', function ()
     $queueJob->shouldNotReceive('release');
 
     (new StopVmJob($step, graceful: true))->setJob($queueJob)
-        ->handle($power, $client, stopTask('VM is locked (backup)'), ownGuest());
+        ->handle($power, $client, stopTask('VM is locked (backup)'), ownGuest(), quorum());
 });
 
 it('treats an already-gone guest as already stopped', function () {
@@ -264,7 +279,7 @@ it('treats an already-gone guest as already stopped', function () {
     $power->shouldReceive('send')->andThrow(nonexistentVmError());
 
     $job = (new StopVmJob($step))->setJob(fakeQueueJob());
-    $job->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest());
+    $job->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest(), quorum());
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
@@ -279,7 +294,7 @@ it('leaves a guest that is not the server\'s alone', function (string $name, Vmi
 
     $run = $name === 'stop-vm'
         ? fn () => (new StopVmJob($step))->setJob(fakeQueueJob())
-            ->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest($owner))
+            ->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest($owner), quorum())
         : fn () => (new DeleteVmJob($step))->setJob(fakeQueueJob())->handle($service, deleteTask(), ownGuest($owner));
 
     // A server whose number another guest has now is deleted without it. When Convoy can't
@@ -292,6 +307,22 @@ it('leaves a guest that is not the server\'s alone', function (string $name, Vmi
     'no guest' => [VmidOwner::NO_GUEST, true],
     'cannot tell' => [VmidOwner::UNKNOWN, false],
 ]);
+
+it('does not stop the guest of a rebuild once its cluster has lost quorum', function () {
+    [$step] = makeStepFor('stop-vm');
+    $step->deployment->update(['type' => DeploymentType::REINSTALL]);
+
+    $power = Mockery::mock(ProxmoxPowerClient::class);
+    $power->shouldNotReceive('send');
+    $job = (new StopVmJob($step))->setJob(fakeQueueJob());
+
+    expect(fn () => $job->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest(), quorum(false)))
+        ->toThrow(NoQuorumException::class);
+
+    $job->failed(new NoQuorumException);
+
+    expect($step->fresh()->error_code)->toBe(FailureCause::NoQuorum->value);
+});
 
 it('says why a guest was not recognized without the queue\'s message', function () {
     [$step] = makeStepFor('delete-vm');

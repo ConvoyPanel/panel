@@ -6,6 +6,7 @@ use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\DeploymentStep;
 use App\Services\Provisioners\ProvisioningService;
 use App\Traits\Jobs\FailsWithStep;
+use App\Traits\Jobs\WaitsOutNodeFailures;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -24,9 +25,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class PrepareProvisionersJob implements ShouldBeEncrypted, ShouldQueue
 {
-    use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $tries = 3;
+    use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels, WaitsOutNodeFailures;
 
     public int $timeout = 60;
 
@@ -43,6 +42,7 @@ class PrepareProvisionersJob implements ShouldBeEncrypted, ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            $this->waitsOutNodeFailures(),
             new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout),
         ];
     }

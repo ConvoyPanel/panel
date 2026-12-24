@@ -174,6 +174,7 @@ Route::prefix('/servers/{server}')->middleware(
 
     Route::prefix('/backups')->group(function () {
         Route::get('/', [Client\Servers\BackupController::class, 'index'])
+            ->name('servers.show.backups')
             ->middleware('can:viewBackups,server');
         Route::post(
             '/',
@@ -182,7 +183,7 @@ Route::prefix('/servers/{server}')->middleware(
         Route::post(
             '/{backup}/restore',
             [Client\Servers\BackupController::class, 'restore'],
-        );
+        )->name('servers.show.backups.restore');
         Route::patch(
             '/{backup}',
             [Client\Servers\BackupController::class, 'update'],

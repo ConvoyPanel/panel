@@ -7,6 +7,7 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\ConfigureVmJob;
 use App\Jobs\Server\FetchImageJob;
 use App\Jobs\Server\ImportVmJob;
@@ -19,7 +20,6 @@ use App\Models\Deployment;
 use App\Services\Images\OsProfiles;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 
 class BuildServerAction
@@ -39,13 +39,13 @@ class BuildServerAction
         array $provisionerFields = [],
         ?string $sshKeys = null,
     ): void {
-        $jobs = Arr::flatten([
-            $this->onStart($deployment),
-            $this->getJobs($deployment, $accountPassword, $provisionerFields, $sshKeys),
-            $this->onComplete($deployment),
-        ]);
+        $jobs = [
+            ...$this->getJobs($deployment, $accountPassword, $provisionerFields, $sshKeys),
+            new CompleteDeploymentJob($deployment, notifiesOwner: true),
+        ];
 
         $deployment->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
+        $deployment->begin();
 
         Bus::chain($jobs)
             ->catch($this->onFail($deployment))
@@ -67,13 +67,54 @@ class BuildServerAction
         ?string $sshKeys = null,
         array $nameservers = [],
     ): array {
+        return [
+            ...$this->getFetchJobs($deployment),
+            ...$this->getInstallJobs($deployment, $accountPassword, $provisionerFields, $sshKeys, $nameservers),
+        ];
+    }
+
+    /**
+     * Puts the image on the node. Nothing here touches the server's guest, so a rebuild does it
+     * before it deletes the old one.
+     *
+     * @return list<object>
+     */
+    public function getFetchJobs(Deployment $deployment): array
+    {
+        $step = $deployment->addSteps([
+            [
+                'name' => 'fetch-image',
+                'status' => DeploymentStatus::PENDING,
+                'progress_mode' => ProgressMode::DETERMINATE,
+                'progress_total' => (int) $deployment->imageVersion->size,
+            ],
+        ])[0];
+
+        return [new FetchImageJob($step)];
+    }
+
+    /**
+     * Makes the guest from the image that {@see getFetchJobs()} put on the node.
+     *
+     * @param  array<string, string|null>  $provisionerFields  by field key
+     * @param  ?string  $sshKeys  Newline-separated public keys, the shape cloud-init's `sshkeys` takes.
+     * @param  list<string>  $nameservers  The guest's own, or none for its pool's or node's.
+     * @return list<object>
+     */
+    public function getInstallJobs(
+        Deployment $deployment,
+        ?string $accountPassword,
+        array $provisionerFields = [],
+        ?string $sshKeys = null,
+        array $nameservers = [],
+    ): array {
         $jobs = $this->createInstallStepsAndJobs($deployment, $nameservers);
 
         return $this->appendOptionalJobs($deployment, $accountPassword, $sshKeys, $jobs, $provisionerFields);
     }
 
     /**
-     * Both sizes come out of the panel's own records.
+     * Its size, like the download's, comes out of the panel's own records.
      *
      * This used to open a connection to the node and read the template's config
      * just to size a progress bar. There is no template to read any more, and
@@ -85,20 +126,12 @@ class BuildServerAction
      */
     private function createInstallStepsAndJobs(Deployment $deployment, array $nameservers): array
     {
-        $version = $deployment->imageVersion;
-
         $steps = $deployment->addSteps([
-            [
-                'name' => 'fetch-image',
-                'status' => DeploymentStatus::PENDING,
-                'progress_mode' => ProgressMode::DETERMINATE,
-                'progress_total' => (int) $version->size,
-            ],
             [
                 'name' => 'import',
                 'status' => DeploymentStatus::PENDING,
                 'progress_mode' => ProgressMode::DETERMINATE,
-                'progress_total' => $version->minimumDiskSize(),
+                'progress_total' => $deployment->imageVersion->minimumDiskSize(),
             ],
             [
                 'name' => 'configure',
@@ -108,9 +141,8 @@ class BuildServerAction
         ]);
 
         return [
-            new FetchImageJob($steps[0]),
-            new ImportVmJob($steps[1]),
-            new ConfigureVmJob($steps[2], $nameservers),
+            new ImportVmJob($steps[0]),
+            new ConfigureVmJob($steps[1], $nameservers),
         ];
     }
 

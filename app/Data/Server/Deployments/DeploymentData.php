@@ -6,7 +6,10 @@ use App\Data\Image\ImageDefinitionData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Models\Deployment;
+use App\Models\SystemActor;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -32,6 +35,8 @@ class DeploymentData extends Data
         #[LoadRelation]
         /** @var Lazy|DataCollection<int, DeploymentStepData> */
         public Lazy|DataCollection $steps,
+        /** What a failed install was started with, for someone who may start it again. */
+        public ?InstallSettingsData $settings = null,
     ) {}
 
     public static function fromModel(Deployment $deployment): self
@@ -63,6 +68,17 @@ class DeploymentData extends Data
                     DataCollection::class,
                 ),
             ),
+            settings: $deployment->status === DeploymentStatus::FAILED && self::viewerCanInstall($deployment)
+                ? InstallSettingsData::fromDeployment($deployment)
+                : null,
         );
+    }
+
+    private static function viewerCanInstall(Deployment $deployment): bool
+    {
+        /** @var User|SystemActor|null $viewer */
+        $viewer = Auth::user();
+
+        return $viewer instanceof User && $viewer->can('reinstall', $deployment->server);
     }
 }

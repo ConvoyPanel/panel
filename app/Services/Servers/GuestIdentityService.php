@@ -97,20 +97,26 @@ class GuestIdentityService
     }
 
     /**
-     * Before a rebuild, which replaces the guest: the server's own, or none at all.
+     * Before something that replaces the guest, such as a rebuild: the server's own, or none.
+     *
+     * @return bool Whether there is one.
      *
      * @throws GuestIdentityException when there is a guest that isn't the server's
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function assertReplaceable(Server $server): void
+    public function assertReplaceable(Server $server): bool
     {
         try {
             $this->assertOwn($server);
+
+            return true;
         } catch (GuestIdentityException $e) {
             if ($e->owner !== VmidOwner::NO_GUEST) {
                 throw $e;
             }
+
+            return false;
         }
     }
 

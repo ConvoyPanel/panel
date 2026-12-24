@@ -1,6 +1,5 @@
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import {
-    retryInstallation,
     serverQueries,
     useImageGroups,
     useServer,
@@ -10,6 +9,7 @@ import {
     Deployment,
     DeploymentStatus,
     DeploymentStep,
+    DeploymentType,
     ProgressMode,
 } from '@/features/servers/types'
 import { Server } from '@/types/server'
@@ -26,18 +26,15 @@ import { pollUntilNotFound } from '@/lib/query-client.ts'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardAction,
     CardContent,
-    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton'
-import { toast } from '@/components/ui/Toast'
 
 import DeploymentStepRow, {
     formatStepDuration,
@@ -45,6 +42,7 @@ import DeploymentStepRow, {
     stepIsBytes,
     stepLabel,
 } from './DeploymentStepRow.tsx'
+import RetryInstallation from './RetryInstallation.tsx'
 import StepFailure from './StepFailure.tsx'
 
 interface InstallingServerProps {
@@ -164,6 +162,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     }, [!runningStep])
 
     const isFailed = server?.lifecycle === 'install_failed'
+    const canInstall = server?.permissions.includes('settings.reinstall')
     const isMigrating = server?.lifecycle === 'migrating'
     const isDeleting = server?.lifecycle === 'deleting'
     const isRestoring = server?.lifecycle === 'restoring_backup'
@@ -183,6 +182,8 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         if (isDeleting) return t`Deleting server`
         if (isRestoring) return t`Restoring backup`
         if (isMigrating) return t`Moving server to another node`
+        if (isFailed && deployment?.type === DeploymentType.Restore)
+            return t`Restore failed`
         if (isFailed)
             return imageLabel
                 ? t`Could not install ${imageLabel}`
@@ -278,19 +279,6 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         ? steps.length - steps.indexOf(headlineStep) - 1
         : 0
 
-    const handleRetry = async () => {
-        if (!server?.uuid) return
-        try {
-            await retryInstallation(server.uuid)
-            refetchServer()
-        } catch (error) {
-            toast.add({
-                title: t`Couldn't retry the installation`,
-                type: 'error',
-            })
-        }
-    }
-
     const stepCount = steps.length
 
     return (
@@ -329,10 +317,16 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                             </AlertTitle>
                             <AlertDescription>
                                 <StepFailure step={failedStep}>
-                                    <Trans>
-                                        Retry, and contact your provider if it
-                                        fails again.
-                                    </Trans>
+                                    {canInstall ? (
+                                        <Trans>
+                                            Try again below. If it fails again,
+                                            contact your provider.
+                                        </Trans>
+                                    ) : (
+                                        <Trans>
+                                            The server's owner can try again.
+                                        </Trans>
+                                    )}
                                 </StepFailure>
                             </AlertDescription>
                         </Alert>
@@ -509,18 +503,11 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                         </div>
                     )}
                 </CardContent>
-
-                {isFailed && (
-                    <CardFooter>
-                        <Button
-                            onClick={handleRetry}
-                            variant={'destructiveOutline'}
-                        >
-                            <Trans>Retry installation</Trans>
-                        </Button>
-                    </CardFooter>
-                )}
             </Card>
+
+            {isFailed && server && (
+                <RetryInstallation server={server} deployment={deployment} />
+            )}
         </>
     )
 }

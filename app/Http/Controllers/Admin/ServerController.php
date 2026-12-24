@@ -149,7 +149,8 @@ class ServerController
     public function update(UpdateGeneralInfoRequest $request, Server $server)
     {
         $this->connection->transaction(function () use ($request, $server) {
-            if ($request->hostname !== $server->hostname && ! empty($request->hostname)) {
+            // Without a guest there is nowhere to write it. The install does.
+            if ($request->hostname !== $server->hostname && ! empty($request->hostname) && $server->hasGuest()) {
                 try {
                     $this->cloudinitService->setHostname($server, $request->hostname);
                 } catch (RequestException) {
@@ -236,7 +237,7 @@ class ServerController
     public function getState(Server $server)
     {
         $state = $this->serverClient->setServer($server)->getState();
-        $state->pendingPowerAction = $this->powerLock->resolve($server);
+        $state->pendingPowerAction = $this->powerLock->resolve($server, $state);
         $state->lastPowerAction = $this->powerLock->result($server);
 
         return $state;
@@ -265,7 +266,7 @@ class ServerController
     public function confirmGuest(Server $server)
     {
         if ($server->flag_reason !== ServerFlagReason::IDENTITY_MISMATCH) {
-            throw new ConflictHttpException(__("Convoy already recognizes this server's VM."));
+            throw RefusedException::conflict('guest_already_recognized', __("Convoy already recognizes this server's VM."));
         }
 
         $this->identity->accept($server);
@@ -294,6 +295,8 @@ class ServerController
             // guest behind on one node or both.
             $this->refuseWhileMigrating($locked, __('This server is being migrated. Wait for the migration to finish before deleting it.'));
 
+            $hasGuest = $locked->mayHaveGuest();
+
             $server->update(['lifecycle' => ServerLifecycle::DELETING->value]);
 
             $properties = [
@@ -302,7 +305,7 @@ class ServerController
                 'no_purge' => (bool) $request->input('no_purge', false),
             ];
 
-            $this->deletionService->handle($server, $request->input('no_purge', false));
+            $this->deletionService->handle($server, (bool) $request->input('no_purge', false), $hasGuest);
 
             // Retained forever: "who deleted this server" is one of the questions an audit log
             // exists to answer, and the subject morph will not resolve once the row is gone.
