@@ -136,6 +136,20 @@ const BackupStatus = ({
         )
     }
 
+    if (backup.isUnrecognized) {
+        return (
+            <StatusDot
+                tone='warning'
+                className='text-muted-foreground min-w-0'
+                title={t`It isn't of the VM this server has now. An administrator can check it and restore it.`}
+            >
+                <span className='truncate'>
+                    <Trans>Not recognized</Trans>
+                </span>
+            </StatusDot>
+        )
+    }
+
     return (
         <StatusDot tone='success' className='text-muted-foreground'>
             <Trans>Ready</Trans>

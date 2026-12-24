@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
  * @property int $server_id
  * @property int $storage_id
  * @property ?int $node_id The node it was made on
+ * @property ?string $guest_uuid SMBIOS UUID of the VM in it. Null when it isn't known.
  * @property bool $is_locked
  * @property string $name
  * @property BackupTrigger $trigger
@@ -60,6 +61,7 @@ class Backup extends Model
         'uuid' => 'required|uuid',
         'server_id' => 'required|integer|exists:servers,id',
         'storage_id' => 'required|integer|exists:storages,id',
+        'guest_uuid' => 'nullable|uuid',
         'is_locked' => 'sometimes|boolean',
         'name' => 'required|string|min:1|max:40',
         'trigger' => 'sometimes|string|in:manual,schedule,policy',
@@ -192,6 +194,14 @@ class Backup extends Model
     public function leftOnNode(): ?Node
     {
         return $this->isReadableOn($this->server->node) ? null : $this->node ?? $this->storage->nodes->first();
+    }
+
+    /** Whether the VM in it isn't known to be the server's, so only an administrator can restore it. */
+    public function isOfUnknownGuest(): bool
+    {
+        return $this->guest_uuid !== null
+            && $this->server->smbios_uuid !== null
+            && ! $this->server->hasHadGuest($this->guest_uuid);
     }
 
     /** What it counts toward the server's storage limit. Its full size, unless less is known. */

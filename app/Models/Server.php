@@ -32,6 +32,7 @@ use Illuminate\Support\Str;
  * @property string $uuid
  * @property string $uuid_short
  * @property ?string $smbios_uuid
+ * @property ?list<string> $former_smbios_uuids UUIDs its VM had before, by which its older backups are recognized
  * @property string $hostname
  * @property string $name
  * @property ?string $description
@@ -129,6 +130,7 @@ class Server extends Model
     {
         return [
             'hardware_overrides' => 'array',
+            'former_smbios_uuids' => 'array',
             'lifecycle' => ServerLifecycle::class,
             'owner_changed_at' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
@@ -328,6 +330,14 @@ class Server extends Model
      */
     protected static function booted(): void
     {
+        static::updating(function (self $server) {
+            $former = $server->getOriginal('smbios_uuid');
+
+            if ($server->isDirty('smbios_uuid') && $former !== null) {
+                $server->rememberFormerGuest($former);
+            }
+        });
+
         static::deleting(function (self $server) {
             $server->addresses()->update([
                 'server_id' => null,
@@ -515,6 +525,18 @@ class Server extends Model
         );
 
         return implode(',', ["uuid={$this->smbios_uuid}", ...$fields]);
+    }
+
+    /** Whether the server's VM has this UUID, or had it before. */
+    public function hasHadGuest(string $uuid): bool
+    {
+        return in_array(Str::lower($uuid), [Str::lower((string) $this->smbios_uuid), ...($this->former_smbios_uuids ?? [])], true);
+    }
+
+    /** Takes a UUID as one the server's VM had before. Doesn't save it. */
+    public function rememberFormerGuest(string $uuid): void
+    {
+        $this->former_smbios_uuids = array_values(array_unique([...($this->former_smbios_uuids ?? []), Str::lower($uuid)]));
     }
 
     /** Whether one of the server's disks is being copied to another storage. */

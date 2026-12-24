@@ -288,7 +288,7 @@ function fakeRestorePreflight(): array
 
     return [
         '*/content?content=backup*' => backupListing(),
-        '*/vzdump/extractconfig*' => fn () => Http::response(['data' => "boot: order=scsi0\nscsi0: {$disk()}\n"]),
+        '*/vzdump/extractconfig*' => fn () => Http::response(['data' => "boot: order=scsi0\nscsi0: {$disk()}\nsmbios1: uuid=".FIXTURE_GUEST_UUID."\n"]),
         '*/config' => fn () => Http::response(['data' => ['boot' => 'order=scsi0', 'scsi0' => $disk(), 'digest' => 'abc', 'smbios1' => 'uuid='.FIXTURE_GUEST_UUID]]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
         '*/firewall/rules' => Http::response(['data' => []]),

@@ -55,9 +55,7 @@ class RequestException extends \Exception
         $cause = FailureCause::classify($this->getMessage());
         $server = $request->route('server');
 
-        $isUnreachable = $this->isAgentFailure()
-            || $cause === FailureCause::NodeUnreachable
-            || in_array($this->response->status(), self::UNANSWERED, true);
+        $isUnreachable = $this->isUnanswered();
 
         // The same answer as for a connection that failed, when the request is about a node.
         if ($isUnreachable && ($response = UnreachableNodeResponse::for($request)) !== null) {
@@ -130,6 +128,14 @@ class RequestException extends \Exception
     {
         return str_starts_with($this->response->reason(), self::AGENT_PREFIX)
             && ($this->response->status() === 401 || $this->response->status() >= 500);
+    }
+
+    /** Whether the node or its Proxmox couldn't be reached, so this says nothing about what was asked. */
+    public function isUnanswered(): bool
+    {
+        return $this->isAgentFailure()
+            || FailureCause::classify($this->getMessage()) === FailureCause::NodeUnreachable
+            || in_array($this->response->status(), self::UNANSWERED, true);
     }
 
     /**

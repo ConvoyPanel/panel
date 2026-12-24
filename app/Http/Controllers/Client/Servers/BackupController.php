@@ -98,12 +98,18 @@ class BackupController
 
     public function restore(RestoreBackupRequest $request, Server $server, Backup $backup)
     {
-        $this->restoreFromBackupService->handle($server, $backup);
+        $isConfirmed = $request->canConfirmGuest() && $request->boolean('confirm_guest');
+
+        $this->restoreFromBackupService->handle($server, $backup, $request->canConfirmGuest(), $isConfirmed);
 
         Audit::record(
             AuditEvent::SERVER_BACKUP_RESTORED,
             subject: $server,
-            properties: ['backup' => $backup->name, 'backup_uuid' => $backup->uuid],
+            properties: [
+                'backup' => $backup->name,
+                'backup_uuid' => $backup->uuid,
+                ...($isConfirmed ? ['confirmed_guest' => $backup->guest_uuid] : []),
+            ],
         );
 
         return response()->noContent();

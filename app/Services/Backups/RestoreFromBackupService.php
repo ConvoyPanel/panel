@@ -47,9 +47,15 @@ class RestoreFromBackupService
         private RestoredGuestService $guest,
         private FirewallSnapshotService $firewall,
         private GuestIdentityService $identity,
+        private BackupIdentityService $backupIdentity,
     ) {}
 
-    public function handle(Server $server, Backup $backup): void
+    /**
+     * @param  bool  $canConfirm  whether an administrator asks, who may restore a backup Convoy
+     *                            doesn't recognize as the server's
+     * @param  bool  $isConfirmed  whether they confirmed that it is
+     */
+    public function handle(Server $server, Backup $backup, bool $canConfirm = false, bool $isConfirmed = false): void
     {
         $this->assertRestorable($server);
 
@@ -62,11 +68,16 @@ class RestoreFromBackupService
 
         // Before the server has to be shut down, in case the archive is gone or its key is missing.
         $archive = $this->archive($server, $backup);
-        $contents = $this->contents($server, $archive);
+        $config = $this->archivedConfig($server, $archive, $canConfirm);
+        $contents = $this->contents($config);
 
         // The server's own guest, or none: it was deleted in Proxmox, the node was reinstalled, or
         // the install failed before it made one. The backup then makes a new one.
         $hasGuest = $this->identity->assertReplaceable($server);
+
+        // After that, which records the UUID of a server that has none yet.
+        $values = BackupContents::valuesOf($config);
+        $this->backupIdentity->assertOwn($server, $backup, $values, $canConfirm, $isConfirmed);
 
         if ($hasGuest && $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED) {
             throw RefusedException::badRequest(
@@ -94,6 +105,11 @@ class RestoreFromBackupService
 
             // Two requests can both have come this far.
             $this->assertRestorable(Server::query()->lockForUpdate()->findOrFail($server->id));
+
+            // An administrator confirmed it, which holds for the other backups of that VM too.
+            if ($backup->guest_uuid !== null && ! $server->hasHadGuest($backup->guest_uuid)) {
+                $server->rememberFormerGuest($backup->guest_uuid);
+            }
 
             // The restored disk has the host keys it had when the backup was taken.
             $server->update([
@@ -194,13 +210,15 @@ class RestoreFromBackupService
     }
 
     /**
+     * The VM's config in the archive. Without it nobody can tell whose VM would be restored.
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function contents(Server $server, BackupData $archive): BackupContents
+    private function archivedConfig(Server $server, BackupData $archive, bool $canSeeReason): string
     {
         try {
-            $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($archive->volumeId));
+            $config = $this->proxmoxClient->setServer($server)->getArchivedConfig($archive->volumeId);
         } catch (RequestException $e) {
             // missing key - manifest was created with key e3:34:f9:28:d2:b0:5f:bb
             if (preg_match($archive->encrypted === null ? '/missing key/i' : '/\bkey\b/i', $e->getMessage()) === 1) {
@@ -212,8 +230,31 @@ class RestoreFromBackupService
                 throw BackupArchiveMissingException::gone();
             }
 
-            throw $e;
+            // The node or its Proxmox doesn't answer, which says nothing about the backup.
+            if ($e->isUnanswered()) {
+                throw $e;
+            }
+
+            throw $this->unreadable($canSeeReason ? $e->getMessage() : null, $e);
         }
+
+        return trim($config) === '' ? throw $this->unreadable($canSeeReason ? __('it has no VM configuration') : null) : $config;
+    }
+
+    private function unreadable(?string $reason, ?Throwable $previous = null): RefusedException
+    {
+        return RefusedException::conflict(
+            'backup_unreadable',
+            $reason === null
+                ? __("Convoy couldn't read which VM this backup is of, so it wasn't restored. An administrator can see why when they restore it.")
+                : __("Convoy couldn't read which VM this backup is of, so it wasn't restored: :reason", ['reason' => $reason]),
+            $previous,
+        );
+    }
+
+    private function contents(string $config): BackupContents
+    {
+        $contents = BackupContents::fromConfig($config);
 
         if ($contents->disks === [] || $contents->bootSlot === null) {
             throw RefusedException::conflict('backup_has_no_disks', __("This backup has no disks to restore. The server wasn't changed."));

@@ -38,6 +38,8 @@ class BackupEloquentData extends Data
         public bool $isMissing,
         // The node it stayed on when the server moved. It can't be restored from there, only deleted.
         public ?string $leftOnNode,
+        // Convoy doesn't know the VM in it as the server's, so only an administrator can restore it.
+        public bool $isUnrecognized,
         public ?CarbonImmutable $completedAt,
         public CarbonImmutable $createdAt,
     ) {}
@@ -70,6 +72,7 @@ class BackupEloquentData extends Data
             progress: $backup->progress,
             isMissing: $backup->missing_since !== null,
             leftOnNode: $backup->leftOnNode()?->display_name,
+            isUnrecognized: $backup->isOfUnknownGuest(),
             completedAt: $backup->completed_at
                 ? CarbonImmutable::parse($backup->completed_at)
                 : null,

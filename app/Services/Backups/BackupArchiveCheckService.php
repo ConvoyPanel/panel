@@ -20,10 +20,20 @@ use Illuminate\Support\Collection;
  */
 class BackupArchiveCheckService
 {
-    public function __construct(private BackupArchiveService $archives) {}
+    /** Archives of one storage whose config is read per check, for backups from before Convoy did. */
+    private const IDENTITIES_PER_CHECK = 50;
+
+    private int $identitiesLeft = 0;
+
+    public function __construct(
+        private BackupArchiveService $archives,
+        private BackupIdentityService $identity,
+    ) {}
 
     public function check(Storage $storage): void
     {
+        $this->identitiesLeft = self::IDENTITIES_PER_CHECK;
+
         $listings = $this->listings($storage);
         $isComplete = ! $listings->contains(null);
         $listings = $listings->filter();
@@ -68,6 +78,8 @@ class BackupArchiveCheckService
                 ...($backup->storage->is_pve_shared === false ? ['node_id' => $location->node->id] : []),
             ]);
 
+            $this->recordIdentity($backup, $location);
+
             // Locked before the panel protected archives, or while Proxmox didn't answer.
             if ($backup->is_locked) {
                 rescue(fn () => $this->archives->setProtected($location, true));
@@ -82,6 +94,25 @@ class BackupArchiveCheckService
 
         if ($isComplete && ! $isOpen && $backup->missing_since === null) {
             $backup->markMissing();
+        }
+    }
+
+    private function recordIdentity(Backup $backup, BackupLocation $location): void
+    {
+        if ($backup->guest_uuid !== null || $this->identitiesLeft <= 0) {
+            return;
+        }
+
+        try {
+            if ($this->identity->record($backup, $location)) {
+                $this->identitiesLeft--;
+            }
+        } catch (RequestException) {
+            // Its key is missing for example. A restore says what is wrong.
+            $this->identitiesLeft--;
+        } catch (ConnectionException) {
+            // The others would wait out the same timeout.
+            $this->identitiesLeft = 0;
         }
     }
 

@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     backupQueries,
     deleteBackup,
@@ -75,6 +76,7 @@ const useBackupActions = () => {
         serverUuid: string
     }
     const { data: server } = useServer()
+    const canConfirmGuest = useAdminPermission('servers.manage')
 
     const refresh = () =>
         queryClient.invalidateQueries({
@@ -129,8 +131,25 @@ const useBackupActions = () => {
         const backupName = isolate(backup.name)
         const createdAt = format(backup.createdAt, 'PPp')
 
+        // Why the API doesn't recognize the VM in it as the server's, which an
+        // administrator can settle.
+        const doubt: { reason?: string } = {}
+
         const restore = {
-            action: () => restoreBackup(serverUuid, backup.uuid),
+            action: async () => {
+                try {
+                    await restoreBackup(serverUuid, backup.uuid)
+                } catch (e) {
+                    if (
+                        !canConfirmGuest ||
+                        getApiErrorCode(e) !== 'backup_not_recognized'
+                    ) {
+                        throw e
+                    }
+
+                    doubt.reason = getApiErrorReason(e)
+                }
+            },
             actionError: t`Couldn't restore the backup`,
         }
 
@@ -203,6 +222,24 @@ const useBackupActions = () => {
             }
         }
 
+        if (
+            doubt.reason &&
+            !(await confirm({
+                title: t`Was this ${serverName}'s VM?`,
+                description: doubt.reason,
+                confirmText: t`Restore`,
+                confirmButton: { variant: 'destructive' },
+                placement: 'center',
+                action: () =>
+                    restoreBackup(serverUuid, backup.uuid, {
+                        confirmGuest: true,
+                    }),
+                actionError: restore.actionError,
+            }))
+        ) {
+            return
+        }
+
         toast.add({ title: t`Restoring from ${backupName}`, type: 'success' })
         // The server is now restoring, which the layout shows in place of its
         // tabs.
@@ -253,7 +290,10 @@ const useBackupActions = () => {
                     // A failed or missing backup has nothing to restore, one
                     // still being written isn't whole yet, and one that stayed
                     // on another node can't be read from here.
-                    disabled={!isRestorable(backup)}
+                    disabled={
+                        !isRestorable(backup) ||
+                        (backup.isUnrecognized && !canConfirmGuest)
+                    }
                     onClick={() => confirmRestore(backup)}
                 >
                     <Trans>Restore</Trans>

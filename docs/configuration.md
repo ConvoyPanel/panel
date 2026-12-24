@@ -188,6 +188,17 @@ Convoy backs up to it, restores and deletes there like on any other storage.
     backup of the server, up to that one's full size, so the total stays at or above what the server really uses.
   - The figure is before compression, and per server. What two servers have in common counts for both.
 
+## Whose VM a backup is of
+
+Proxmox backs up whatever VM has the server's VMID, and a restore gives its disks to the server's owner. So before a
+restore the panel reads the VM's UUID from the archive. If it isn't the server's, or can't be read, nothing is restored
+and the backup says "Not recognized" in the list.
+
+The backup can still be the server's own. Proxmox gives every new VM its own UUID, and older versions of Convoy didn't
+keep it, so backups from before a rebuild back then have one that Convoy doesn't know. An administrator who restores
+such a backup is told the name, addresses and UUID of the VM in it, and can confirm that it was the server's. This holds
+for all of the server's backups with that UUID, so the owner can restore them too from then on.
+
 ## Rate limits
 
 | Variable | Default | Notes |

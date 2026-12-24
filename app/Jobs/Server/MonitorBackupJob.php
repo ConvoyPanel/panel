@@ -12,6 +12,7 @@ use App\Jobs\Backup\PruneScheduledBackupsJob;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\Backup;
 use App\Services\Backups\BackupArchiveService;
+use App\Services\Backups\BackupIdentityService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Support\Backups\AddedSize;
@@ -67,7 +68,7 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
         return [new ExpiringWithoutOverlapping((string) $this->backup->id, $this->timeout)];
     }
 
-    public function handle(ProxmoxActivityClient $client, ProxmoxTaskWatcher $tasks, BackupArchiveService $archives): void
+    public function handle(ProxmoxActivityClient $client, ProxmoxTaskWatcher $tasks, BackupArchiveService $archives, BackupIdentityService $identity): void
     {
         $task = $client->setServer($this->backup->server)->getStatus($this->upid);
 
@@ -117,9 +118,12 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
             'completed_at' => Carbon::now(),
         ]);
 
+        // The hourly check tries both of these again.
+        $location = new BackupLocation($this->backup->server->node, $archive);
+        rescue(fn () => $identity->record($this->backup, $location));
+
         if ($this->backup->is_locked) {
-            // The hourly check tries again.
-            rescue(fn () => $archives->setProtected(new BackupLocation($this->backup->server->node, $archive), true));
+            rescue(fn () => $archives->setProtected($location, true));
         }
 
         if ($this->backup->trigger !== BackupTrigger::MANUAL) {

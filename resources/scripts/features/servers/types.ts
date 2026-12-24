@@ -103,6 +103,8 @@ export interface Backup {
      * there, only deleted.
      */
     leftOnNode: string | null
+    /** Of a VM Convoy doesn't know as the server's. Only an administrator can restore it. */
+    isUnrecognized: boolean
     completedAt: Date | null
     createdAt: Date
 }
