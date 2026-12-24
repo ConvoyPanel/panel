@@ -26,7 +26,7 @@ class UpdateNodeRequest extends BaseApiRequest
         $rules['display_name'][] = new NoBidiControls;
 
         // Saving another setting still works while DNS is down.
-        if ($this->input('fqdn') !== $node->fqdn) {
+        if ($this->input('fqdn', $node->fqdn) !== $node->fqdn) {
             $rules['fqdn'][] = Fqdn::make();
         }
 
@@ -48,10 +48,14 @@ class UpdateNodeRequest extends BaseApiRequest
     {
         return [
             function (Validator $validator) {
+                if (! $this->hasAny(['memory', 'memory_overallocate'])) {
+                    return;
+                }
+
                 $node = $this->parameter('node', Node::class);
                 // multiply memory by memory_overallocate (which indicates how much you can go over) percentage
-                $memory = intval($this->input('memory')) * ((intval(
-                    $this->input('memory_overallocate'),
+                $memory = intval($this->input('memory', $node->memory)) * ((intval(
+                    $this->input('memory_overallocate', $node->memory_overallocate),
                 ) / 100) + 1);
 
                 if ($memory < $node->memory_allocated) {

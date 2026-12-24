@@ -129,6 +129,7 @@ final class ReferenceCatalog
         // Nodes.
         'GET /nodes/tags' => ['List the node tags in use'],
         'GET /nodes/updates' => ['Count the nodes with an update', 'By what the update is for.'],
+        'PATCH /nodes/{node}' => ['Change some of a node\'s settings', 'Fields that are left out stay as they are. `is_accepting_servers` set to `false` keeps new servers off the node.'],
         'DELETE /nodes/{node}' => ['Delete a node', 'With `force`, its servers are deleted from Convoy too. The virtual machines stay in Proxmox.'],
         'POST /nodes/{node}/agent/enrollment' => ['Create an install command for a node\'s agent'],
         'POST /nodes/{node}/cluster-ca/approve' => ['Trust a node\'s new cluster certificate'],

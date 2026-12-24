@@ -87,6 +87,7 @@ Route::prefix('/nodes')->group(function () {
         Route::put('/vmids', [Admin\Nodes\NodeVmidController::class, 'update']);
         Route::post('/test-connection', Admin\Nodes\NodeConnectionTestController::class);
         Route::put('/', [Admin\Nodes\NodeController::class, 'update']);
+        Route::patch('/', [Admin\Nodes\NodeController::class, 'patch']);
         Route::delete('/', [Admin\Nodes\NodeController::class, 'destroy']);
         // Re-keys the agent on this host. The node is the installation, so this
         // hangs off the node rather than off a record of its own.

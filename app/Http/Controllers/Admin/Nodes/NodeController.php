@@ -8,6 +8,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\NodeUpdateKind;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Nodes\PatchNodeRequest;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
 use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Filters\FiltersExactTyped;
@@ -132,6 +133,17 @@ class NodeController
     }
 
     public function update(UpdateNodeRequest $request, Node $node, FirewallPolicyService $policies)
+    {
+        return $this->save($request, $node, $policies);
+    }
+
+    /** Changes the fields that are given, such as whether the node takes new servers. */
+    public function patch(PatchNodeRequest $request, Node $node, FirewallPolicyService $policies)
+    {
+        return $this->save($request, $node, $policies);
+    }
+
+    private function save(UpdateNodeRequest $request, Node $node, FirewallPolicyService $policies): NodeData
     {
         $node->fill($request->validated());
         $node->save();
