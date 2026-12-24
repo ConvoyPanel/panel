@@ -1,6 +1,6 @@
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { cn } from '@/utils'
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { IconX } from '@tabler/icons-react'
 import { Column, Table } from '@tanstack/react-table'
 import { ReactNode } from 'react'
@@ -88,6 +88,7 @@ const DataTableToolbar = <TData,>({
     rightActions,
     mobileAction,
 }: DataTableToolbarProps<TData>) => {
+    const { t } = useLingui()
     const reset = () => {
         table.resetColumnFilters()
         table.setGlobalFilter('')
@@ -105,6 +106,45 @@ const DataTableToolbar = <TData,>({
                         ?.variant !== 'segmented'
             )
 
+    // Its place is kept while there is nothing to reset, right after the last
+    // filter: one that came with the first letter of a search could wrap the
+    // row and push the table down.
+    const resetButton = (className: string | false) => (
+        <Button
+            variant='ghost'
+            size='icon'
+            title={t`Reset`}
+            aria-label={t`Reset`}
+            className={cn('text-muted-foreground shrink-0', className)}
+            onClick={reset}
+        >
+            <IconX />
+        </Button>
+    )
+
+    const filters = filterFields.flatMap(field => {
+        const column = table.getColumn(field.id)
+        if (!column) return []
+
+        return field.variant === 'segmented' ? (
+            <SegmentedFilter key={field.id} column={column} field={field} />
+        ) : field.search ? (
+            <DataTableSearchFilter
+                key={field.id}
+                column={column}
+                title={field.label}
+                search={field.search}
+            />
+        ) : (
+            <DataTableFacetedFilter
+                key={field.id}
+                column={column}
+                title={field.label}
+                options={field.options ?? []}
+            />
+        )
+    })
+
     return (
         <div className='flex flex-wrap items-center gap-3'>
             {/* PageToolbar's filter group: a row of its own on a phone. */}
@@ -120,43 +160,32 @@ const DataTableToolbar = <TData,>({
                             loading={isSearching}
                             className='w-full sm:w-auto sm:max-w-[260px] sm:shrink-0 sm:grow sm:basis-[200px]'
                         />
+                        {filters.length === 0 &&
+                            isFiltered &&
+                            resetButton('sm:hidden')}
                         {mobileAction && (
                             <div className='sm:hidden'>{mobileAction}</div>
                         )}
                     </div>
                 )}
-                {filterFields.map(field => {
-                    const column = table.getColumn(field.id)
-                    if (!column) return null
-
-                    return field.variant === 'segmented' ? (
-                        <SegmentedFilter
-                            key={field.id}
-                            column={column}
-                            field={field}
-                        />
-                    ) : field.search ? (
-                        <DataTableSearchFilter
-                            key={field.id}
-                            column={column}
-                            title={field.label}
-                            search={field.search}
-                        />
+                {filters.map((filter, index) =>
+                    index === filters.length - 1 ? (
+                        <div
+                            key='last'
+                            className='flex max-w-full min-w-0 items-center gap-1'
+                        >
+                            {filter}
+                            {resetButton(!isFiltered && 'invisible')}
+                        </div>
                     ) : (
-                        <DataTableFacetedFilter
-                            key={field.id}
-                            column={column}
-                            title={field.label}
-                            options={field.options ?? []}
-                        />
+                        filter
                     )
-                })}
-                {isFiltered && (
-                    <Button variant='ghost' onClick={reset}>
-                        <Trans>Reset</Trans>
-                        <IconX className={'size-4'} />
-                    </Button>
                 )}
+                {filters.length === 0 &&
+                    searchable &&
+                    resetButton(
+                        cn('max-sm:hidden', !isFiltered && 'invisible')
+                    )}
             </div>
             {rightActions && (
                 <div
