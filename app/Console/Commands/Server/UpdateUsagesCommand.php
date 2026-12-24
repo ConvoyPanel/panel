@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands\Server;
 
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Node\SyncServerUsagesJob;
 use App\Models\Node;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Console\Command;
 use Illuminate\Console\View\Components\Task;
 
@@ -26,11 +28,11 @@ class UpdateUsagesCommand extends Command
     {
         $this->info('Queuing usage sync.');
 
-        $nodes = Node::all();
+        $nodes = Node::all()->reject(SkipIfNodeIsDown::isDown(...));
 
         $nodes->each(function (Node $node) {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
-                SyncServerUsagesJob::dispatch($node->id);
+                SyncServerUsagesJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
 
                 return true;
             });

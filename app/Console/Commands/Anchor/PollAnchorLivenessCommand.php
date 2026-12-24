@@ -2,12 +2,12 @@
 
 namespace App\Console\Commands\Anchor;
 
+use App\Jobs\Node\RefreshAnchorLivenessJob;
 use App\Models\Node;
 use App\Models\Relay;
-use App\Services\Anchor\AnchorLivenessService;
 use App\Support\Anchor\AnchorProtocol;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Console\Command;
-use Illuminate\Console\View\Components\Task;
 
 class PollAnchorLivenessCommand extends Command
 {
@@ -21,7 +21,7 @@ class PollAnchorLivenessCommand extends Command
      */
     protected $signature = 'anchors:poll';
 
-    public function handle(AnchorLivenessService $liveness): int
+    public function handle(): int
     {
         $cutoff = now()->subMinutes(AnchorProtocol::STATUS_TTL_MINUTES);
 
@@ -51,14 +51,9 @@ class PollAnchorLivenessCommand extends Command
             return Command::SUCCESS;
         }
 
-        $this->info('Probing Anchors with a stale heartbeat.');
+        $this->info("Queuing a probe for {$stale->count()} Anchors with a stale heartbeat.");
 
-        $stale->each(function (Node|Relay $installation) use ($liveness) {
-            (new Task($this->output))->render(
-                "Anchor {$installation->anchorName()}",
-                fn () => $liveness->refresh($installation),
-            );
-        });
+        $stale->each(fn (Node|Relay $installation) => RefreshAnchorLivenessJob::dispatch($installation)->onQueue(JobQueue::SYNC));
 
         return Command::SUCCESS;
     }

@@ -1,6 +1,12 @@
 <?php
 
+use App\Support\Jobs\JobQueue;
+use App\Support\Jobs\WorkerProcesses;
 use Illuminate\Support\Str;
+
+// Workers of all queues together. A quarter is for the scheduled syncs.
+$processes = (int) env('HORIZON_MAX_PROCESSES', 0) ?: WorkerProcesses::limit();
+$syncProcesses = max(1, intdiv($processes, 4));
 
 return [
 
@@ -85,6 +91,7 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis:'.JobQueue::SYNC => 600,
     ],
 
     /*
@@ -178,12 +185,31 @@ return [
             'timeout' => 300,
             'nice' => 0,
         ],
+
+        // Scheduled syncs. On their own workers, so what people wait for never waits for them.
+        'supervisor-sync' => [
+            'connection' => 'redis',
+            'queue' => [JobQueue::SYNC],
+            'balance' => 'auto',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 300,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 60,
+                'maxProcesses' => max(1, $processes - $syncProcesses),
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
+            'supervisor-sync' => [
+                'maxProcesses' => $syncProcesses,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
@@ -192,6 +218,9 @@ return [
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
+            ],
+            'supervisor-sync' => [
+                'maxProcesses' => 1,
             ],
         ],
     ],

@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands\Node;
 
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Models\Node;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Console\Command;
 
 class SyncPortForwardsCommand extends Command
@@ -20,7 +22,9 @@ class SyncPortForwardsCommand extends Command
 
     public function handle(): int
     {
-        Node::query()->each(fn (Node $node) => SyncPortForwardsJob::dispatch($node->id));
+        Node::query()->get()
+            ->reject(SkipIfNodeIsDown::isDown(...))
+            ->each(fn (Node $node) => SyncPortForwardsJob::dispatch($node->id)->onQueue(JobQueue::SYNC));
 
         return Command::SUCCESS;
     }

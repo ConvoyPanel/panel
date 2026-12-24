@@ -51,6 +51,8 @@ return [
     ],
     'App\\Jobs\\Node\\ReconcileFirewallPoliciesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    'App\\Jobs\\Node\\RefreshAnchorLivenessJob' => [
+        ['name' => 'installation', 'type' => 'App\\Models\\Node|App\\Models\\Relay', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Node\\RefreshClusterFirewallJob' => [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
