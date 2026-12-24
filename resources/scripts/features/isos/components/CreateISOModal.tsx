@@ -8,7 +8,6 @@ import {
     queryRemoteFile,
 } from '@/features/isos/api'
 import { formatBytes } from '@/features/servers/storage/api.ts'
-import useAfterClose from '@/hooks/use-after-close.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -19,6 +18,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
+import { DiscardGuard } from '@/components/ui/Dialog/dismissal.ts'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import { Label } from '@/components/ui/Label'
@@ -101,7 +101,7 @@ const CreateISOModal = () => {
         [setValue, suggestName]
     )
 
-    // Here rather than in the field, so closing the dialog doesn't lose it.
+    // Here rather than in the field, which goes once there is a file.
     const upload = useChunkedUpload({ kind: 'iso', onComplete: adopt })
 
     const removeUpload = () => {
@@ -159,8 +159,6 @@ const CreateISOModal = () => {
             : t`Your nodes must be able to reach it.`,
     }
 
-    const [afterClose, onOpenChangeComplete] = useAfterClose()
-
     const submit = async (data: z.output<typeof isoSchema>) => {
         if (checked?.state === 'page') {
             setError('url', { message: webPage })
@@ -171,7 +169,6 @@ const CreateISOModal = () => {
             await createISO(data)
             await queryClient.invalidateQueries({ queryKey: isoQueries.all() })
 
-            afterClose(reset)
             setOpen(false)
             toast.add({ title: t`ISO added`, type: 'success' })
         } catch (e) {
@@ -180,11 +177,7 @@ const CreateISOModal = () => {
     }
 
     return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={setOpen}
-            onOpenChangeComplete={onOpenChangeComplete}
-        >
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
                     <Button>
@@ -198,6 +191,11 @@ const CreateISOModal = () => {
                         <Trans>Add ISO</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
+                {/* A file is no less work than what was typed. */}
+                <DiscardGuard
+                    isDirty={upload.isBusy || path !== null}
+                    reset={reset}
+                />
                 <Form {...form}>
                     <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
@@ -289,11 +287,7 @@ const CreateISOModal = () => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button
-                                        variant={'ghost'}
-                                        type={'button'}
-                                        onClick={() => afterClose(reset)}
-                                    >
+                                    <Button variant={'ghost'} type={'button'}>
                                         <Trans>Cancel</Trans>
                                     </Button>
                                 }

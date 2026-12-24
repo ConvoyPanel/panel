@@ -8,9 +8,11 @@ import {
     HoldWhileClosing,
     OverlayPresence,
 } from '@/components/ui/Dialog/held-content.tsx'
+import DiscardQuestion from '@/components/ui/ResponsiveDialog/DiscardQuestion.tsx'
 import { SheetPortal } from '@/components/ui/Sheet'
 import sheetVariants from '@/components/ui/Sheet/Sheet.variants.ts'
 import SheetOverlay from '@/components/ui/Sheet/SheetOverlay.tsx'
+import { OverSheetContext } from '@/components/ui/Sheet/over-sheet.ts'
 
 export interface SheetContentProps
     extends
@@ -33,7 +35,12 @@ const SheetContent = ({
             {...props}
         >
             <OverlayPresence />
-            <HoldWhileClosing>{children}</HoldWhileClosing>
+            <OverSheetContext.Provider value={true}>
+                <HoldWhileClosing>
+                    {children}
+                    <DiscardQuestion />
+                </HoldWhileClosing>
+            </OverSheetContext.Provider>
             <SheetPrimitive.Close
                 className={
                     // Centerd on the title's 24px line, as in a dialog.

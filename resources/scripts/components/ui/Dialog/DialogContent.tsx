@@ -24,14 +24,31 @@ import {
 import { usePinnedTop } from '@/components/ui/Dialog/pinned-top.ts'
 import { pressedTrigger } from '@/components/ui/Dialog/pressed-trigger.ts'
 import { useTriggerMorph } from '@/components/ui/Dialog/trigger-morph.ts'
+import {
+    OverSheetContext,
+    useOverSheet,
+} from '@/components/ui/Sheet/over-sheet.ts'
 
 type DialogPopupProps = ComponentProps<typeof DialogPrimitive.Popup>
-type ReportDialogBottom = (id: string, bottom: number | null) => void
 
-const DialogStackContext = createContext<ReportDialogBottom | null>(null)
+/** Where a dialog's edges are, in CSS. */
+interface Edges {
+    top: string
+    bottom: string
+}
+
+/** What a dialog tells the ones stacked on it, and hears from them. */
+interface DialogStack {
+    /** Its bottom edge once it has stepped back for one of them. */
+    bottom: string
+    report: (id: string, edges: Edges | null) => void
+}
+
+const DialogStackContext = createContext<DialogStack | null>(null)
 
 type DialogStackStyle = CSSProperties & {
     '--frontmost-dialog-bottom': string
+    '--nested-dialog-top': string
 }
 
 /*
@@ -41,6 +58,10 @@ type DialogStackStyle = CSSProperties & {
  * fade shorter than the scale so the popup is solid well before it settles.
  * `top` is in the list for the nested-dialog stack (app.css, `.dialog-popup`).
  * Under reduced motion only the fade is left.
+ *
+ * A nested dialog lands on its parent's own fields and buttons, so it is
+ * see-through for a few frames only, and not before `.dialog-popup` has
+ * cleared that part of the parent.
  *
  * `placement='trigger'` grows the dialog out of the button that opened it
  * instead (see `TriggerPopup` below). A quick yes or no from a button is
@@ -52,6 +73,10 @@ const motion = [
     '[transition:opacity_200ms_ease-out,scale_340ms_var(--ease-drawer),top_340ms_var(--ease-drawer)]',
     'data-ending-style:[transition:opacity_150ms_ease-in,scale_220ms_var(--ease-drawer),top_220ms_var(--ease-drawer)]',
     'motion-reduce:[transition:opacity_150ms_ease-out]',
+    'data-nested:[transition:opacity_80ms_ease-out_60ms,scale_340ms_var(--ease-drawer),top_340ms_var(--ease-drawer)]',
+    'data-nested:data-ending-style:[transition:opacity_80ms_linear,scale_220ms_var(--ease-drawer),top_220ms_var(--ease-drawer)]',
+    'motion-reduce:data-nested:[transition:opacity_80ms_ease-out_60ms]',
+    'motion-reduce:data-nested:data-ending-style:[transition:opacity_80ms_linear]',
 ]
 
 const placements = {
@@ -75,10 +100,11 @@ const placements = {
 
 /*
  * A nested dialog has no backdrop of its own, so tint the measured and offset
- * parent to make the stack legible.
+ * parent to make the stack legible. Darker in both themes: a lighter card
+ * would look like the one in front.
  */
 const nestedTint =
-    'after:bg-foreground/5 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity after:duration-200 data-nested-dialog-open:after:opacity-100'
+    'after:bg-(--stack-tint) after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity after:duration-200 data-nested-dialog-open:after:opacity-100'
 
 /** A footer with its own way out (Cancel, Close) drops the corner close. */
 const footerHidesCornerClose =
@@ -137,42 +163,57 @@ const DialogContent = ({
     backdropClassName,
     ...props
 }: DialogContentProps) => {
-    const parentReporter = useContext(DialogStackContext)
+    const parent = useContext(DialogStackContext)
+    const reportToParent = parent?.report
     const dialogId = useId()
     const [popup, setPopup] = useState<HTMLDivElement | null>(null)
-    const pinned = usePinnedTop(popup)
-    const [descendantBottom, setDescendantBottom] = useState<number | null>(
-        null
-    )
-    const descendantBottoms = useMemo(() => new Map<string, number>(), [])
+    const pinned = usePinnedTop(popup, parent?.bottom)
+    const [nested, setNested] = useState<Edges | null>(null)
+    const [nestedDialogs] = useState(() => new Map<string, Edges>())
     const mergedRef = useMergedRefs(ref, setPopup)
 
-    const reportDescendantBottom = useCallback(
-        (id: string, bottom: number | null) => {
-            if (bottom === null) descendantBottoms.delete(id)
-            else descendantBottoms.set(id, bottom)
+    const report = useCallback(
+        (id: string, edges: Edges | null) => {
+            if (edges === null) nestedDialogs.delete(id)
+            else nestedDialogs.set(id, edges)
 
-            const bottoms = Array.from(descendantBottoms.values())
-
-            setDescendantBottom(bottoms[bottoms.length - 1] ?? null)
+            setNested(Array.from(nestedDialogs.values()).pop() ?? null)
         },
-        [descendantBottoms]
+        [nestedDialogs]
     )
 
-    const frontmostBottom =
-        pinned.height === 0 ? null : (descendantBottom ?? pinned.bottom())
+    const isMeasured = pinned.height > 0
+    const { top } = pinned
+    const bottom = nested?.bottom ?? pinned.bottom
 
     useLayoutEffect(() => {
-        if (!parentReporter || frontmostBottom === null) return
+        if (!reportToParent || !isMeasured) return
 
-        parentReporter(dialogId, frontmostBottom)
+        reportToParent(dialogId, { top, bottom })
 
-        return () => parentReporter(dialogId, null)
-    }, [dialogId, frontmostBottom, parentReporter])
+        return () => reportToParent(dialogId, null)
+    }, [dialogId, isMeasured, top, bottom, reportToParent])
+
+    // A dialog taller than the window scrolls, and what `.dialog-popup` paints
+    // over it has to scroll along. It holds still under a nested one.
+    useLayoutEffect(() => {
+        popup?.style.setProperty('--dialog-scrolled', `${popup.scrollTop}px`)
+    }, [popup, nested])
+
+    const isPlaced = placement === 'center'
+    const stack = useMemo(
+        () => ({
+            // Scaled to 95% about its middle.
+            bottom: isPlaced ? `${top} + ${pinned.height * 0.975}px` : '0px',
+            report,
+        }),
+        [isPlaced, top, pinned.height, report]
+    )
 
     const stackStyle = {
         ...pinned.style,
-        '--frontmost-dialog-bottom': `${frontmostBottom ?? 0}px`,
+        '--frontmost-dialog-bottom': nested?.bottom ?? '0px',
+        '--nested-dialog-top': nested?.top ?? '0px',
         ...style,
     } as DialogStackStyle
 
@@ -188,9 +229,11 @@ const DialogContent = ({
                 {...props}
             >
                 <OverlayPresence />
-                <DialogStackContext.Provider value={reportDescendantBottom}>
-                    <HoldWhileClosing>{children}</HoldWhileClosing>
-                </DialogStackContext.Provider>
+                <OverSheetContext.Provider value={false}>
+                    <DialogStackContext.Provider value={stack}>
+                        <HoldWhileClosing>{children}</HoldWhileClosing>
+                    </DialogStackContext.Provider>
+                </OverSheetContext.Provider>
                 {showCloseButton && (
                     <DialogPrimitive.Close
                         data-slot={'dialog-corner-close'}
@@ -230,11 +273,13 @@ const DialogLayer = ({
     const [trigger] = useState(() =>
         placement === 'trigger' && surface === 'solid' ? pressedTrigger() : null
     )
+    const overSheet = useOverSheet()
 
     if (trigger) {
         return (
             <>
                 <DialogOverlay
+                    forceRender={overSheet}
                     className={cn(triggerBackdrop, backdropClassName)}
                 />
                 <DialogPrimitive.Popup
@@ -258,7 +303,10 @@ const DialogLayer = ({
 
     return (
         <>
-            <DialogOverlay className={backdropClassName} />
+            <DialogOverlay
+                forceRender={overSheet}
+                className={backdropClassName}
+            />
             <DialogPrimitive.Popup
                 data-slot={'dialog-content'}
                 finalFocus={finalFocus}

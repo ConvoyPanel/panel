@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router'
 import { KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     FormControl,
     FormField,
@@ -26,7 +27,6 @@ import {
     PopoverTrigger,
     popoverItemClassName,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 import { imageNeeds } from '../form'
 import PickerTrigger from './PickerTrigger'

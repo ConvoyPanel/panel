@@ -127,6 +127,7 @@ const ImageVersionsSheet = ({
     const disks = form.watch('disks') as DiskDraft[]
     const setDisks = (update: (current: DiskDraft[]) => DiskDraft[]) =>
         form.setValue('disks', update(form.getValues('disks') as DiskDraft[]), {
+            shouldDirty: true,
             // Only once it was submitted: nobody wants errors on fields they
             // are still filling in.
             shouldValidate: form.formState.isSubmitted,

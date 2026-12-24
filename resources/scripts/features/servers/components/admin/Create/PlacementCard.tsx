@@ -8,6 +8,7 @@ import { useFormContext, useWatch } from 'react-hook-form'
 
 import { Badge } from '@/components/ui/Badge.tsx'
 import { CommandItem } from '@/components/ui/Command'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     fieldInvalidWithin,
     fieldSurface,
@@ -26,7 +27,6 @@ import {
     PopoverTrigger,
 } from '@/components/ui/Popover'
 import { LinearProgressBar } from '@/components/ui/Progress'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 import { formatGib, pickNode } from './form'
 import {

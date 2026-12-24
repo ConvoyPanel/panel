@@ -361,6 +361,39 @@ A few deliberate choices that are easy to mistake for drift:
 - `SelectContent` keeps `alignItemWithTrigger`; pass `false` only when the popup must
   behave as a menu below the trigger.
 
+## Closing a form with something typed in it
+
+A click outside, Escape, a swipe or Back asks "Discard your changes?" when something was
+entered. Cancel and the X close at once. Either way the form is clean the next time it opens.
+
+- `Form` does this by itself for the dialog, drawer or sheet around it, from react-hook-form's
+  `isDirty`. Once the dialog has closed, it resets the form to its default values, so there is
+  nothing to reset by hand. A dialog that edits a record gives the form its values when it
+  opens.
+- A dialog that holds something else, such as a file being uploaded or a text field without a
+  form, puts `<DiscardGuard isDirty={…} reset={…} />` (`components/ui/Dialog/dismissal.ts`)
+  inside its content. Several in one dialog are fine.
+- A field set in code only counts with `setValue(…, { shouldDirty: true })`.
+- `AuthDialog` uses `FormProvider`: a typed password is nothing to lose.
+- The question is stacked on the dialog. What it covers of the form is cleared first
+  (`.dialog-popup::before` in `app.css`), so the two sets of buttons are never both on screen
+  and its edge cuts through no text. On a sheet it has a scrim of its own.
+
+## Touch screens
+
+- Whatever can be tapped takes taps in 44px, and most of it is drawn smaller. One rule in
+  `app.css` widens every link and button with an invisible `::after` under
+  `pointer: coarse`. Buttons side by side share the space between them. A control with an
+  `::after` of its own sets its own area; a link whose `::after` covers a card has to be
+  `static`.
+- Rows that touch each other can't be widened, so they are drawn 44px there: menu, picker and
+  sidebar rows, and the buttons under a drawer.
+- A row of buttons that scrolls sideways needs `overflow-y-hidden`, or it scrolls up and down
+  by a pixel too.
+- Anything pinned to an edge of the window stays clear of the phone's own bar and camera with
+  `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left`, which are 0 everywhere
+  else: `bottom-[max(1rem,var(--safe-bottom))]`.
+
 ## Dialogs: centered or from the trigger
 
 A dialog either opens where it rests, in the middle of the screen, or grows out of the

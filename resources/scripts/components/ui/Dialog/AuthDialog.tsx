@@ -16,12 +16,13 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconFingerprint } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { FormProvider, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { useShallow } from 'zustand/react/shallow'
 
 import { Button } from '@/components/ui/Button'
-import { Form, FormButton } from '@/components/ui/Form'
+import { DiscardGuard, useDismissal } from '@/components/ui/Dialog/dismissal.ts'
+import { FormButton } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
@@ -69,6 +70,8 @@ const AuthDialog = ({ onCancel }: Props) => {
     const { data: user } = useUser()
     const email = user?.email ?? ''
     const { confirm: confirmWithPasskey } = usePasskeyConfirmation()
+    // The guarded dialog's: leaving here closes that one too.
+    const guarded = useDismissal()
     const queryClient = useQueryClient()
     // The gate belongs open precisely while identity is unconfirmed; confirming
     // flips this false and reveals the parent underneath. No imperative close.
@@ -178,7 +181,9 @@ const AuthDialog = ({ onCancel }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
 
-                <Form {...form}>
+                <DiscardGuard isDirty={guarded?.isDirty() ?? false} />
+                {/* Not `Form`: nobody minds typing their password again. */}
+                <FormProvider {...form}>
                     {/* The gate renders in a portal inside the dialog it
                         guards, but React still bubbles its submit to any form
                         around that dialog, such as the profile form around
@@ -282,7 +287,7 @@ const AuthDialog = ({ onCancel }: Props) => {
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
-                </Form>
+                </FormProvider>
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     )

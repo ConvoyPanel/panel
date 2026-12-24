@@ -1,12 +1,8 @@
 import { cn } from '@/utils'
 import {
     type ComponentProps,
-    type MutableRefObject,
     type ReactElement,
     type ReactNode,
-    createContext,
-    useContext,
-    useEffect,
     useLayoutEffect,
     useReducer,
     useRef,
@@ -34,6 +30,7 @@ import {
 } from '@/components/ui/Drawer'
 import FormErrors from '@/components/ui/Form/FormErrors.tsx'
 
+import DiscardQuestion from './DiscardQuestion'
 import {
     ResponsiveDialogProvider,
     useIsDesktopDialog,
@@ -70,49 +67,12 @@ interface ResponsiveDialogProps {
     children?: ReactNode
 }
 
-/**
- * How many popovers opened from inside this dialog are currently showing.
- *
- * A popover portals out of the dialog's DOM, so the press that dismisses it reads to the dialog as
- * a press outside itself and closes both at once — pick a server in a combobox, click away to
- * shut the list, and the whole form goes with it. While the count is above zero the dialog ignores
- * outside presses; the innermost layer owns that gesture, which is what a person expects. Escape
- * already behaves, so it is left alone.
- */
-const DismissGuardContext = createContext<MutableRefObject<number> | null>(null)
-
-/**
- * Hold the enclosing dialog open while `active` — for anything that layers over it and takes its
- * own outside-press to close. A no-op outside a dialog.
- */
-export const useHoldDialogDismiss = (active: boolean) => {
-    const guard = useContext(DismissGuardContext)
-
-    useEffect(() => {
-        if (!guard || !active) return
-
-        guard.current += 1
-
-        return () => {
-            guard.current = Math.max(guard.current - 1, 0)
-        }
-    }, [guard, active])
-}
-
 /** Dialog on desktop, Drawer on mobile. Both Base UI, so props line up. */
-const ResponsiveDialog = ({ children, ...props }: ResponsiveDialogProps) => {
-    const guard = useRef(0)
-
-    return (
-        <DismissGuardContext.Provider value={guard}>
-            <ResponsiveDialogProvider>
-                <ResponsiveDialogRoot {...props}>
-                    {children}
-                </ResponsiveDialogRoot>
-            </ResponsiveDialogProvider>
-        </DismissGuardContext.Provider>
-    )
-}
+const ResponsiveDialog = ({ children, ...props }: ResponsiveDialogProps) => (
+    <ResponsiveDialogProvider>
+        <ResponsiveDialogRoot {...props}>{children}</ResponsiveDialogRoot>
+    </ResponsiveDialogProvider>
+)
 
 const isEmpty = (node: ReactNode): boolean =>
     Array.isArray(node)
@@ -150,26 +110,10 @@ const ResponsiveDialogRoot = ({
     const isDesktop = useIsDesktopDialog()
     const [content, forgetContent] = useKeptChildren(children)
     const Root = isDesktop ? Dialog : Drawer
-    const guard = useContext(DismissGuardContext)
 
     return (
         <Root
-            onOpenChange={(
-                open: boolean,
-                details?: { reason?: string; cancel?: () => void }
-            ) => {
-                if (
-                    !open &&
-                    details?.reason === 'outside-press' &&
-                    (guard?.current ?? 0) > 0
-                ) {
-                    details.cancel?.()
-
-                    return
-                }
-
-                onOpenChange?.(open)
-            }}
+            onOpenChange={(open: boolean) => onOpenChange?.(open)}
             onOpenChangeComplete={(open: boolean) => {
                 if (!open) forgetContent()
 
@@ -206,6 +150,7 @@ const ResponsiveDialogClose = (
 const ResponsiveDialogContent = ({
     showCloseButton,
     placement,
+    children,
     ...props
 }: SharedProps<
     Omit<
@@ -223,7 +168,10 @@ const ResponsiveDialogContent = ({
         <Content
             {...props}
             {...(isDesktop ? { showCloseButton, placement } : {})}
-        />
+        >
+            {children}
+            <DiscardQuestion />
+        </Content>
     )
 }
 

@@ -16,12 +16,12 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/Command'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 import Spinner from '@/components/ui/Spinner.tsx'
 
 import type { FirewallPolicyForm, FirewallPolicyServer } from '../api.ts'

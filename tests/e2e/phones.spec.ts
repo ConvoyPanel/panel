@@ -45,6 +45,38 @@ test('Back closes a sheet and stays on the page', async ({ page }) => {
     await expect(page).toHaveURL(/\/admin\/roles/)
 })
 
+test('Back asks before it closes a form with something typed in it', async ({
+    page,
+}) => {
+    await page.goto('/admin/roles')
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const sheet = page.getByRole('dialog', {
+        name: 'Add user',
+        includeHidden: true,
+    })
+    const question = page.getByRole('dialog', {
+        name: 'Discard your changes?',
+    })
+    await sheet.getByLabel('Name').fill('Marta Nowak')
+
+    // Once to be asked, and once to keep the form.
+    await page.goBack()
+    await expect(question).toBeVisible()
+    await page.goBack()
+    await expect(question).toBeHidden()
+    await expect(sheet.getByLabel('Name')).toHaveValue('Marta Nowak')
+    await expect(page).toHaveURL(/\/admin\/users/)
+
+    await page.goBack()
+    await question.getByRole('button', { name: 'Discard', exact: true }).tap()
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/\/admin\/users/)
+    await expect
+        .poll(() => page.evaluate(() => history.state?.__overlayDepth ?? 0))
+        .toBe(0)
+})
+
 test('a tap anywhere on a row opens the record', async ({ page }) => {
     await page.goto('/admin/servers')
     const row = page.getByRole('listitem').filter({ hasText: LIMITS_SERVER })

@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { DiscardGuard } from '@/components/ui/Dialog/dismissal.ts'
 import { FieldError } from '@/components/ui/Field'
 import { Label } from '@/components/ui/Label'
 import {
@@ -41,17 +42,15 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
     }
 
     return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            onOpenChangeComplete={open => {
-                if (open) return
-
-                setValue('')
-                setProblem(null)
-            }}
-        >
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
+                <DiscardGuard
+                    isDirty={value.trim() !== ''}
+                    reset={() => {
+                        setValue('')
+                        setProblem(null)
+                    }}
+                />
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         <Trans>Paste a one-off key</Trans>

@@ -205,3 +205,106 @@ test('a graph says its lowest and highest value', async ({ page }) => {
         page.getByText(/^CPU from .+: lowest 0(\.0)?%, highest 59(\.0)?%$/)
     ).toBeAttached()
 })
+
+test.describe('a form with something typed in it', () => {
+    const open = async (page: Page) => {
+        await page.getByRole('button', { name: 'Add user' }).click()
+        const form = page.getByRole('dialog', {
+            name: 'Add user',
+            includeHidden: true,
+        })
+        await expect(form).toBeVisible()
+
+        return form
+    }
+    const question = (page: Page) =>
+        page.getByRole('dialog', { name: 'Discard your changes?' })
+
+    test.beforeEach(({ page }) => page.goto('/admin/users'))
+
+    test('asks before a click outside or Escape closes it', async ({
+        page,
+    }) => {
+        const form = await open(page)
+        const name = form.getByLabel('Name')
+        await name.fill('Marta Nowak')
+
+        await page.mouse.click(20, 400)
+        await expect(question(page)).toBeVisible()
+        const keep = question(page).getByRole('button', {
+            name: 'Keep editing',
+        })
+        await expect(keep).toBeFocused()
+        await keep.click()
+        await expect(question(page)).toBeHidden()
+        await expect(name).toHaveValue('Marta Nowak')
+        await expect(name).toBeFocused()
+
+        // Escape in the question answers it with no.
+        await page.keyboard.press('Escape')
+        await expect(question(page)).toBeVisible()
+        await expect(keep).toBeFocused()
+        await page.keyboard.press('Escape')
+        await expect(question(page)).toBeHidden()
+        await expect(form).toBeVisible()
+
+        await page.keyboard.press('Escape')
+        await question(page)
+            .getByRole('button', { name: 'Discard', exact: true })
+            .click()
+        await expect(form).toHaveCount(0)
+
+        await open(page)
+        await expect(name).toHaveValue('')
+    })
+
+    test('closes at once with Cancel, and opens clean', async ({ page }) => {
+        const form = await open(page)
+        await form.getByLabel('Name').fill('Marta Nowak')
+        await form.getByRole('button', { name: 'Cancel' }).click()
+        await expect(form).toHaveCount(0)
+        await expect(question(page)).toHaveCount(0)
+
+        await open(page)
+        await expect(form.getByLabel('Name')).toHaveValue('')
+        await page.keyboard.press('Escape')
+        await expect(form).toHaveCount(0)
+    })
+
+    test('is hidden where the question lies on it', async ({ page }) => {
+        const form = await open(page)
+        await form.getByLabel('Name').fill('Marta Nowak')
+        const save = form.getByRole('button', {
+            name: 'Add user',
+            includeHidden: true,
+        })
+        await page.keyboard.press('Escape')
+        await expect(question(page)).toBeVisible()
+
+        // Up to the question's top edge, a layer lies over the form's own
+        // buttons, or both pairs would show.
+        const clearedTop = async () => {
+            const { y, height } = (await form.boundingBox())!
+            const cleared = await form.evaluate(popup => {
+                const layer = getComputedStyle(popup, '::before')
+
+                return layer.opacity === '1'
+                    ? parseFloat(layer.getPropertyValue('--cleared'))
+                    : 0
+            })
+
+            // The form is drawn at 95% behind the question.
+            return y + height - cleared * 0.95
+        }
+        await expect
+            .poll(async () => {
+                const { y } = (await question(page).boundingBox())!
+
+                return Math.abs((await clearedTop()) - y)
+            })
+            .toBeLessThan(4)
+        expect((await save.boundingBox())!.y).toBeGreaterThan(
+            await clearedTop()
+        )
+    })
+})

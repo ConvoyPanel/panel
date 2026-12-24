@@ -3,7 +3,6 @@ import PoolVlanPicker from '@/features/ipam/components/AddressBlock/PoolVlanPick
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import NetworkInterfacePicker from '@/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx'
 import NodePicker from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
-import useAfterClose from '@/hooks/use-after-close.ts'
 import { Route } from '@/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId.tsx'
 import { PaginatedNetworkInterfaces } from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
@@ -69,8 +68,6 @@ const AttachNodeModal = ({ mutate }: Props) => {
         form.setValue('vlanTag', '')
     }, [form, networkInterfaceId])
 
-    const [afterClose, onOpenChangeComplete] = useAfterClose()
-
     const submit = async (data: z.infer<typeof schema>) => {
         try {
             await attachNode(
@@ -81,7 +78,6 @@ const AttachNodeModal = ({ mutate }: Props) => {
                     : null
             )
             await mutate()
-            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: t`Node attached`, type: 'success' })
         } catch (e) {
@@ -90,11 +86,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={setOpen}
-            onOpenChangeComplete={onOpenChangeComplete}
-        >
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
                     <Button>
