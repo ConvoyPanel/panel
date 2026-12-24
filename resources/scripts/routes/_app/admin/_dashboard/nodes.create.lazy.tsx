@@ -15,6 +15,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
+import { format } from 'date-fns'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -172,7 +173,8 @@ const EnrollNodePage = () => {
                     subject={issuedAt}
                     done={node !== undefined}
                     issueToken={async () => {
-                        const time = new Date().toLocaleString()
+                        // Saved with the key, so not in the admin's own date format.
+                        const time = format(new Date(), 'yyyy-MM-dd HH:mm')
                         const key = await createEnrollmentKey({
                             name: t`Node enrollment ${time}`,
                             mode: 'agent',

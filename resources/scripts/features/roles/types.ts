@@ -42,10 +42,15 @@ export const adminPermissionLabels: Record<AdminPermission, MessageDescriptor> =
 export const adminPermissionDescriptions: Partial<
     Record<AdminPermission, MessageDescriptor>
 > = {
+    'servers.read': msg`Includes presets, and backup and firewall policies.`,
     'servers.power': msg`Without being able to change or delete them.`,
+    'servers.manage': msg`Includes presets, and backup and firewall policies.`,
+    'image-groups.read': msg`Includes provisioners.`,
+    'image-groups.manage': msg`Includes provisioners.`,
     'users.impersonate': msg`Opens the panel as that customer.`,
     'tokens.manage': msg`A panel token can do everything this panel can.`,
-    'settings.manage': msg`Includes mail, accounts and guest access.`,
+    'settings.read': msg`Includes webhooks.`,
+    'settings.manage': msg`Includes mail, accounts, guest access and webhooks.`,
 }
 
 export interface AdminPermissionGroup {

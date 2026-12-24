@@ -1,4 +1,4 @@
-import { getCompatibleServers } from '@/features/ipam/api.ts'
+import { getCompatibleServers, useAttachedNodes } from '@/features/ipam/api.ts'
 import { useServer } from '@/features/servers/admin/api.ts'
 import { Server } from '@/types/server.ts'
 import { cn } from '@/utils'
@@ -23,6 +23,8 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
     const { data: selectedServer, isLoading: isLoadingSelection } = useServer(
         field.value ? Number(field.value) : null
     )
+
+    const { data: nodes } = useAttachedNodes(addressBlockGroupId, {})
 
     return (
         <ResourceComboboxForm<Server>
@@ -77,6 +79,12 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
             )}
             label={t`Server`}
             searchPlaceholder={t`Search servers`}
+            // Only servers on nodes that use the pool are listed.
+            nothingFoundMessage={
+                nodes?.pagination.total === 0
+                    ? t`No node uses this pool. Attach one on the pool's Nodes page first.`
+                    : t`No servers found on the nodes that use this pool`
+            }
         />
     )
 }

@@ -80,11 +80,11 @@ const ServerLayout = () => {
             ...(server
                 ? [
                       {
-                          label: msg`Client`,
+                          label: msg`Customer`,
                           items: [
                               {
                                   icon: IconArrowUpRight,
-                                  label: msg`Client dashboard`,
+                                  label: msg`Customer view`,
                                   path: `/servers/${server.uuid}`,
                               },
                           ],

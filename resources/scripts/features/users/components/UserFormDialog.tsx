@@ -4,7 +4,9 @@ import {
     type AdminRole,
     adminPermissionLabels,
 } from '@/features/roles/types.ts'
-import MailNotConfiguredAlert from '@/features/settings/components/MailNotConfiguredAlert.tsx'
+import MailNotConfiguredAlert, {
+    useMailConfigured,
+} from '@/features/settings/components/MailNotConfiguredAlert.tsx'
 import {
     type UserInvite,
     createUser,
@@ -96,6 +98,7 @@ const UserFormDialog = ({
     const currentName = current?.name
     const { data: roles } = useAdminRoles()
     const { data: me } = useCurrentUser()
+    const isMailConfigured = useMailConfigured()
 
     // Mirrors the server's guard in Admin\UserController::update. Enforced there because it has
     // to be; shown here because a control that will be rejected should not look available.
@@ -277,7 +280,9 @@ const UserFormDialog = ({
                                         ? cannotChangeOwnRole
                                             ? t`Leave blank to keep the current password.`
                                             : t`Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys.`
-                                        : t`Leave blank to send an invite instead.`
+                                        : isMailConfigured === false
+                                          ? t`Leave blank to get an invite link that you send yourself.`
+                                          : t`Leave blank to send an invite instead.`
                                 }
                             />
                             {/* Only once there is something to grade: on an edit
