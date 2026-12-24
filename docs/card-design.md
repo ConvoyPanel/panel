@@ -415,10 +415,12 @@ which arrives after the test rather than on the press; and the wide
 
 `useConfirmationStore().confirm()` picks between the trigger card and the centered
 dialog on its own. The trigger card (`TriggerConfirm`) grows into a 256px card, centered
-on the button and 14px higher, holding the title, at most one short line and the
-confirming action: a full-width gray button, with a red label when the action is
-destructive. There is no Cancel. The scrim, Escape, scrolling the button away and
-resizing the window answer "no", and the card shrinks back into the button.
+on the button and 14px higher, holding the title, at most one short line, and Cancel
+beside the confirming action: a gray button, with a red label when the action is
+destructive. The two take half of the card each; a label that needs more room goes on
+a line of its own, above Cancel. The scrim, Escape, scrolling the button away and
+resizing the window answer "no" as Cancel does, and the card shrinks back into the
+button.
 
 `confirm()` takes the trigger card on the same press rule as `placement='trigger'`
 above, and only when the call has no `customActions`. Otherwise it takes the centered
@@ -432,7 +434,7 @@ with a disabled confirming button (a user who still owns servers) passes
 
 - It is a `role='alertdialog'` labeled by its title and described by its line. Focus
   goes to the card itself, not the confirming button, so Enter can't confirm by
-  accident; Tab reaches the button.
+  accident; Tab reaches Cancel, then the button, and goes round the two.
 - Callers `await confirm()` and then start their work, so on confirm the card shrinks
   back into the button, which then shows its own pending label (Restart, then
   Restarting).
