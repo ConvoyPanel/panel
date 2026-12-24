@@ -645,6 +645,7 @@
     "VLAN :value has not been declared on :interface. Declare it on the node's Network page first.": "VLAN :value 尚未在 :interface 上宣告。請先在節點的「網路」頁面宣告。",
     "VMID :vmid is taken.": "VMID :vmid 已使用。",
     "VMID :vmid on :node has a VM that Convoy can't tell apart from someone else's.": "Convoy 無法判斷 :node 上 VMID 為 :vmid 的 VM 是否屬於他人。",
+    "VMID :vmid on :node is running, so Convoy didn't delete it. A migration of this server left it there. Import it if it's in use, or stop it in Proxmox. Then delete the server again.": ":node 上 VMID 為 :vmid 的 VM 正在執行，因此 Convoy 沒有刪除它。它是此伺服器的一次遷移留下的。如果仍在使用，請將其匯入，否則請在 Proxmox 中將其停止。然後再次刪除伺服器。",
     "Wait for the disk to finish moving before resizing it.": "請等磁碟移動完成後再調整大小。",
     "Wait for the disk to finish moving before you change this server's disks.": "請等待磁碟移動完成後再變更此伺服器的磁碟。",
     "Wait for the operation in progress to finish before moving a disk.": "請等進行中的操作完成後再移動磁碟。",

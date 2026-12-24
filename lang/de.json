@@ -645,6 +645,7 @@
     "VLAN :value has not been declared on :interface. Declare it on the node's Network page first.": "VLAN :value ist auf :interface nicht deklariert. Deklarieren Sie es zuerst auf der Netzwerkseite des Nodes.",
     "VMID :vmid is taken.": "VMID :vmid ist vergeben.",
     "VMID :vmid on :node has a VM that Convoy can't tell apart from someone else's.": "Auf :node gibt es unter der VMID :vmid eine VM, bei der Convoy nicht erkennen kann, ob sie jemand anderem gehört.",
+    "VMID :vmid on :node is running, so Convoy didn't delete it. A migration of this server left it there. Import it if it's in use, or stop it in Proxmox. Then delete the server again.": "Die VM mit der VMID :vmid auf :node läuft, daher hat Convoy sie nicht gelöscht. Eine Migration dieses Servers hat sie dort zurückgelassen. Importieren Sie sie, falls sie verwendet wird, oder stoppen Sie sie in Proxmox. Löschen Sie danach den Server erneut.",
     "Wait for the disk to finish moving before resizing it.": "Warten Sie, bis die Festplatte verschoben ist, bevor Sie ihre Größe ändern.",
     "Wait for the disk to finish moving before you change this server's disks.": "Warten Sie, bis die Festplatte verschoben ist, bevor Sie die Festplatten dieses Servers ändern.",
     "Wait for the operation in progress to finish before moving a disk.": "Warten Sie, bis der laufende Vorgang abgeschlossen ist, bevor Sie eine Festplatte verschieben.",
