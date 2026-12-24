@@ -9,6 +9,7 @@ use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
@@ -23,7 +24,7 @@ beforeEach(function () {
     // never reach Proxmox, so a bare mock is enough to construct the service.
     // Task-status polling is covered end-to-end in the feature test.
     $this->activity = Mockery::mock(ProxmoxActivityClient::class);
-    $this->lock = new ServerPowerLockService($this->activity);
+    $this->lock = new ServerPowerLockService($this->activity, Mockery::mock(ProxmoxServerClient::class));
 });
 
 it('records the pending action when the lock is acquired', function () {

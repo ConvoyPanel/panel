@@ -18,6 +18,7 @@ use App\Models\AuditLog;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
@@ -32,8 +33,9 @@ use Illuminate\Support\Facades\Cache;
  *
  * Handing the command to Proxmox does not end the action, so the lock is not
  * released there — Proxmox hands back a task UPID and keeps working. The record
- * carries that UPID; resolve(), which the state endpoints call, asks Proxmox
- * whether the task has finished and releases the lock the moment it has. The TTL
+ * carries that UPID; resolve(), which the state endpoints and the next command
+ * call, asks Proxmox whether the task has finished and releases the lock the
+ * moment it has. The TTL
  * is only a backstop: for a command that returned no UPID, or a task Proxmox can
  * no longer report on, the lock still self-clears after the window.
  *
@@ -69,7 +71,7 @@ class ServerPowerLockService
     /** How long a guest that shut down for a restart has to come back. */
     private const START_AGAIN_SECONDS = 30;
 
-    public function __construct(private ProxmoxActivityClient $activity) {}
+    public function __construct(private ProxmoxActivityClient $activity, private ProxmoxServerClient $servers) {}
 
     public function key(Server $server): string
     {
@@ -88,30 +90,51 @@ class ServerPowerLockService
 
     /**
      * Atomically claim the lock for $command. Throws if another power action is
-     * already in flight for this server.
+     * still in flight for this server.
      *
      * The task UPID isn't known yet — Proxmox only returns it once the command
      * is sent — so it is attached afterwards by attachTask(). The claim has to
      * happen first, before touching Proxmox, or two requests could both send.
      *
      * @throws PowerActionInProgressException
+     * @throws RequestException
+     * @throws ConnectionException
      */
     public function acquire(Server $server, PowerCommand $command): PendingPowerActionData
     {
         $pending = new PendingPowerActionData($command, now()->toIso8601String());
 
-        $acquired = Cache::add($this->key($server), [
-            'action' => $pending->toArray(),
-            'upid' => null,
-        ], $this->ttl($command));
-
-        if (! $acquired) {
+        // The one before may have ended without anybody looking, as for a script that sends one
+        // command after another and never reads the state.
+        if (! $this->claim($server, $pending) && ($this->isInFlight($server) || ! $this->claim($server, $pending))) {
             throw new PowerActionInProgressException;
         }
 
         $this->supersede($server, $pending);
 
         return $pending;
+    }
+
+    /** @phpstan-impure */
+    private function claim(Server $server, PendingPowerActionData $pending): bool
+    {
+        return Cache::add($this->key($server), [
+            'action' => $pending->toArray(),
+            'upid' => null,
+        ], $this->ttl($pending->command));
+    }
+
+    /**
+     * Whether the action that holds the lock is still going on. Releases the lock if it isn't.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function isInFlight(Server $server): bool
+    {
+        $isRestart = $this->pending($server)?->command === PowerCommand::RESTART || $this->isStartedAfter($server);
+
+        return $this->resolve($server, $isRestart ? $this->servers->setServer($server)->getState() : null) !== null;
     }
 
     /**

@@ -294,13 +294,20 @@ A suspended server keeps its `lifecycle` and has `suspendedAt` set.
   }
   ```
 
+  The old system keeps running until the node has the image. Until then `isCancelable` is `true` in
+  `GET /servers/{server}/deployment`, and `DELETE` on the same path cancels the rebuild. The server is `ready` again and
+  keeps its old system. The rebuild ends as `failed`, with `canceled` as the `errorCode` of its step.
+
 ## Power commands
 
 `POST /servers/{server}/power` answers once Proxmox has taken the command. `GET /servers/{server}/state` follows it:
 `pendingPowerAction` while it runs, with its `waitedSeconds`, then `lastPowerAction` for 30 seconds.
 
-`shutdown` and `restart` ask the operating system and give it five minutes. Meanwhile every other command is refused with
-`power_action_in_progress`, except the two that cut the power: `kill` turns the server off, and `reset` turns it off and
+The next command is accepted once the one before has ended. Until then it's refused with `power_action_in_progress`, so
+send it again after a second.
+
+`shutdown` and `restart` ask the operating system and give it five minutes. Meanwhile every other command is refused,
+except the two that cut the power: `kill` turns the server off, and `reset` turns it off and
 starts it again. Changes to the virtual machine, such as its boot order, are refused with `server_locked`.
 
 After five minutes `lastPowerAction` has `ok: false` and `timedOut: true`, and the server may still be running. Nothing
