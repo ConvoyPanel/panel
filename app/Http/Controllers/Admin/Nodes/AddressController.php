@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin\Nodes;
 
 use App\Data\Ipam\IpamAddressData;
 use App\Data\PaginationMeta;
+use App\Enums\Network\AddressState;
 use App\Http\Requests\Admin\Nodes\ResolveAddressRequest;
 use App\Models\Filters\FiltersAddressWildcard;
 use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\FiltersVlanTag;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Services\Addresses\TypedAddressService;
@@ -47,8 +49,8 @@ class AddressController
                 // its NIC can only reach those.
                 AllowedFilter::custom('network_interface_id', FiltersExactTyped::bigint(), 'network_interfaces.id'),
                 // Read with network_interface_id above.
-                AllowedFilter::callback('vlan_tag', fn () => null),
-                AllowedFilter::exact('state', 'addresses.state'),
+                AllowedFilter::custom('vlan_tag', new FiltersVlanTag),
+                AllowedFilter::custom('state', FiltersExactTyped::enum(AddressState::class), 'addresses.state'),
             ])
             ->paginate(PerPage::from($request))->appends(
                 $request->query(),

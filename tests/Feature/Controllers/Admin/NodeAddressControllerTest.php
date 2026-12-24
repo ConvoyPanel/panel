@@ -86,6 +86,5 @@ it('filters a node\'s addresses by server, or to the unassigned ones', function 
     // Postgres refused this as a bigint.
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[server_id]=abc")
-        ->assertOk()
-        ->assertJsonCount(0, 'data');
+        ->assertJsonValidationErrorFor('filter.server_id');
 });

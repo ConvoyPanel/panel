@@ -5,6 +5,7 @@ namespace App\Support\Api;
 use App\Exceptions\Http\Api\UnknownParameterException;
 use App\Http\Middleware\RefuseIgnoredListParameters;
 use App\Http\QueryBuilderRequest;
+use App\Models\Filters\ChecksValue;
 use App\Models\Filters\FiltersExactText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -77,6 +78,17 @@ class QueryBuilder extends SpatieQueryBuilder
             throw ValidationException::withMessages($empty->mapWithKeys(fn (AllowedFilter $filter) => [
                 "filter.{$filter->getName()}" => __('This filter is empty. Leave it out to list everything.'),
             ])->all());
+        }
+
+        $problems = $this->allowedFilters
+            ->filter(fn (AllowedFilter $filter) => $this->isFilterRequested($filter) && $filter->getFilterClass() instanceof ChecksValue)
+            ->mapWithKeys(fn (AllowedFilter $filter) => [
+                "filter.{$filter->getName()}" => $filter->getFilterClass()->problemWith($this->request->filters()->get($filter->getName())),
+            ])
+            ->filter();
+
+        if ($problems->isNotEmpty()) {
+            throw ValidationException::withMessages($problems->all());
         }
     }
 

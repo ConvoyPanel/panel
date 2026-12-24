@@ -2,8 +2,11 @@
 
 namespace App\Support\OpenApi;
 
+use App\Models\Filters\FiltersAuditActor;
 use App\Models\Filters\FiltersCoveringNode;
 use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\FiltersFlag;
+use App\Models\Filters\FiltersVlanTag;
 use App\Models\Sorts\SortsByExpression;
 use App\Support\Api\Area;
 use App\Support\PerPage;
@@ -143,11 +146,14 @@ class ListParameters extends OperationExtension
 
     private function typeOf(?Node $filter): Type
     {
+        $class = $filter instanceof New_ && $filter->class instanceof Name ? $filter->class->toString() : null;
+
         return match (true) {
             $this->isCall($filter, FiltersExactTyped::class, 'bigint'),
             $this->isCall($filter, FiltersExactTyped::class, 'integer'),
-            $filter instanceof New_ && $filter->class instanceof Name && $filter->class->toString() === FiltersCoveringNode::class => new IntegerType,
-            $this->isCall($filter, FiltersExactTyped::class, 'boolean') => new BooleanType,
+            in_array($class, [FiltersCoveringNode::class, FiltersAuditActor::class, FiltersVlanTag::class], true) => new IntegerType,
+            $this->isCall($filter, FiltersExactTyped::class, 'boolean'),
+            $class === FiltersFlag::class => new BooleanType,
             $this->isCall($filter, FiltersExactTyped::class, 'uuid') => (new StringType)->format('uuid'),
             default => new StringType,
         };

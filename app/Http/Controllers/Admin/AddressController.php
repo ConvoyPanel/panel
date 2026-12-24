@@ -23,7 +23,8 @@ use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
-use App\Models\Filters\AddressSearch;
+use App\Models\Filters\FiltersAddressState;
+use App\Models\Filters\FiltersAddressTerm;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\SearchTerm;
 use App\Models\Server;
@@ -61,13 +62,7 @@ class AddressController
             ->defaultSort('ip')
             ->allowedSorts(['id', 'ip'])
             ->allowedFilters([
-                AllowedFilter::callback('ip', function (Builder $query, $value): void {
-                    $term = trim(SearchTerm::from($value));
-
-                    AddressSearch::isFor($term)
-                        ? AddressSearch::apply($query, $term)
-                        : $query->whereRaw('false');
-                }),
+                AllowedFilter::custom('ip', new FiltersAddressTerm),
                 AllowedFilter::custom('server_id', FiltersExactTyped::bigint())->nullable(),
             ])
             ->paginate(PerPage::from($request))
@@ -112,44 +107,7 @@ class AddressController
                     $query->whereRaw('host(ip) LIKE ?', ['%'.$value.'%']);
                 }),
                 AllowedFilter::custom('server_id', FiltersExactTyped::bigint())->nullable(),
-                /*
-                 * The four states an operator sees, not the three the column stores: a system
-                 * reservation is a reserved row the panel made and no one can release, so it
-                 * filters as its own thing. Split exactly the way CountsAddressStates counts them,
-                 * so a facet's count and the rows it returns can never disagree.
-                 */
-                AllowedFilter::callback('state', function (Builder $query, $value): void {
-                    $tokens = array_filter(
-                        (array) $value,
-                        fn ($token) => $token !== null && $token !== '',
-                    );
-
-                    if ($tokens === []) {
-                        return;
-                    }
-
-                    $query->where(function (Builder $outer) use ($tokens): void {
-                        foreach ($tokens as $token) {
-                            $outer->orWhere(function (Builder $inner) use ($token): void {
-                                match ($token) {
-                                    'assigned' => $inner->where('state', AddressState::Assigned),
-                                    'available' => $inner->where('state', AddressState::Available),
-                                    'system' => $inner
-                                        ->where('state', AddressState::Reserved)
-                                        ->where('state_reason', AddressStateReason::System),
-                                    'reserved' => $inner
-                                        ->where('state', AddressState::Reserved)
-                                        ->where(fn (Builder $reason) => $reason
-                                            ->whereNull('state_reason')
-                                            ->orWhere('state_reason', '!=', AddressStateReason::System)),
-                                    // An unrecognized token matches nothing. A filter that silently
-                                    // widens the result set is worse than one that returns none.
-                                    default => $inner->whereRaw('1 = 0'),
-                                };
-                            });
-                        }
-                    });
-                }),
+                AllowedFilter::custom('state', new FiltersAddressState),
             )
             ->paginate(PerPage::from($request))->appends(
                 $request->query(),

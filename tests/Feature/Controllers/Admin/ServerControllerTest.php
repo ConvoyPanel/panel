@@ -410,8 +410,7 @@ it('filters the admin server list by status', function () {
         ->and($ids('filter[status]=waiting'))->toBe([$waiting->id])
         ->and($ids('filter[status]=restoring'))->toBe([$restoring->id])
         ->and($ids('filter[status]=deleting'))->toBe([$deleting->id])
-        ->and($ids('filter[status]=installing'))->toBe([])
-        ->and($ids('filter[status]=nonsense'))->toBe([]);
+        ->and($ids('filter[status]=installing'))->toBe([]);
 });
 
 describe('deleting a server', function () {

@@ -6,11 +6,13 @@ use App\Data\PaginationMeta;
 use App\Data\Webhook\WebhookDeliveryData;
 use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Jobs\Webhooks\DeliverWebhookJob;
+use App\Models\Filters\FiltersExactTyped;
 use App\Models\Sorts\SortsByExpression;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
+use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 
@@ -20,8 +22,11 @@ class WebhookDeliveryController
     {
         $deliveries = QueryBuilder::for($webhook->deliveries())
             ->allowedFilters([
-                AllowedFilter::exact('status'),
-                AllowedFilter::exact('event'),
+                AllowedFilter::custom('status', FiltersExactTyped::enum(WebhookDeliveryStatus::class)),
+                AllowedFilter::custom('event', FiltersExactTyped::text(
+                    [...WebhookEvents::all(), WebhookEvents::PING],
+                    __('This filter takes the name of an event, such as server.ready.'),
+                )),
             ])
             ->defaultSort('-id')
             ->allowedSorts([

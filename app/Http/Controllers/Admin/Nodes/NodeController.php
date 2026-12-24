@@ -13,6 +13,7 @@ use App\Http\Requests\Admin\Nodes\PatchNodeRequest;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
 use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\FiltersFlag;
 use App\Models\Filters\FiltersNodeUpdates;
 use App\Models\Filters\FiltersNodeWildcard;
 use App\Models\Filters\SearchTerm;
@@ -56,12 +57,9 @@ class NodeController
                 AllowedFilter::custom('agent_enrollment_key_id', FiltersExactTyped::bigint()),
                 // Nodes with no agent installed -- the v4 shape, and the thing
                 // the nodes list nudges an operator to finish.
-                AllowedFilter::callback(
-                    'unlinked',
-                    fn ($query, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
-                        ? $query->whereNull('agent_uuid')
-                        : $query->whereNotNull('agent_uuid'),
-                ),
+                AllowedFilter::custom('unlinked', new FiltersFlag(
+                    fn ($query, bool $isUnlinked) => $query->whereNull('agent_uuid', not: ! $isUnlinked),
+                )),
             ])
             ->defaultSort('id')
             ->allowedSorts([

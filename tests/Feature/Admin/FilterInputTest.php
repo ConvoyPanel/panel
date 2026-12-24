@@ -11,12 +11,14 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Models\User;
+use App\Models\Webhook;
 use Illuminate\Support\Str;
 
 /*
  * Postgres refuses to compare a bigint, boolean, uuid, inet or timestamp column
  * with text it can't convert, so these filters failed the request with a 500
- * when given one. A value the column can't hold matches nothing.
+ * when given one. A value the column can't hold is refused: an empty list would
+ * read as "there are none".
  */
 
 /** Text that no typed column can hold, as `filter[...]=` sends it. */
@@ -28,7 +30,7 @@ dataset('junk', [
     'a list with junk' => '1x,2y',
 ]);
 
-it('answers junk in an ID filter with nothing', function (string $url, string $filter, string $junk) {
+it('refuses junk in an ID filter', function (string $url, string $filter, string $junk) {
     [, $node] = createServerModel();
     $group = AddressBlockGroup::factory()->create();
     $group->networkInterfaces()->attach(NetworkInterface::factory()->for($node)->create());
@@ -43,8 +45,9 @@ it('answers junk in an ID filter with nothing', function (string $url, string $f
 
     $this->actingAs(admin())
         ->getJson("{$url}?filter[{$filter}]=".urlencode($junk))
-        ->assertOk()
-        ->assertJsonCount(0, 'data');
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrorFor("filter.{$filter}");
 })->with([
     'audit actor' => ['/api/admin/audit-logs', 'actor_id'],
     'audit subject' => ['/api/admin/audit-logs', 'subject_id'],
@@ -71,26 +74,78 @@ it('answers junk in an ID filter with nothing', function (string $url, string $f
     'block address server' => ['/api/admin/address-block-groups/{group}/address-blocks/{block}/addresses', 'server_id'],
 ])->with('junk');
 
-it('answers an int column filter past its range with nothing', function () {
+it('refuses an int column filter past its range', function () {
     $group = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($group)->create(['prefix_length_from' => 24]);
 
     // Fits a bigint, not the integer column.
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[prefix_length_from]=3000000000")
-        ->assertOk()
-        ->assertJsonCount(0, 'data');
+        ->assertJsonValidationErrorFor('filter.prefix_length_from');
 });
 
-it('still matches the IDs among a list with junk in it', function () {
+it('refuses a list with junk in it, and takes an ID nothing has', function () {
     [$owner] = createServerModel();
-    createServerModel();
 
     $this->actingAs(admin())
         ->getJson("/api/admin/servers?filter[user_id]={$owner->id},abc")
+        ->assertJsonValidationErrors(['filter.user_id' => 'This filter takes a number.']);
+    $this->getJson("/api/admin/servers?filter[user_id]={$owner->id},999999")->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/admin/servers?filter[user_id]=999999')->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('says which values a filter takes', function (string $url, string $filter, string $value, string $message) {
+    $group = AddressBlockGroup::factory()->create();
+    $block = AddressBlock::factory()->for($group)->create();
+    $webhook = Webhook::create(['url' => 'https://hooks.example.com', 'secret' => 'whsec_test', 'events' => ['server.ready']]);
+    $url = strtr($url, [
+        '{node}' => Node::factory()->create()->id, '{group}' => $group->id, '{block}' => $block->id, '{webhook}' => $webhook->uuid,
+    ]);
+
+    $this->actingAs(admin())
+        ->getJson("/api/admin/{$url}?filter[{$filter}]={$value}")
+        ->assertJsonValidationErrors(["filter.{$filter}" => $message]);
+})->with([
+    ['servers', 'status', 'nope', 'This filter takes ready, waiting, installing, migrating, restoring, deleting, failed, flagged, suspended.'],
+    ['servers', 'status', 'ready,nope', 'This filter takes ready'],
+    ['users', 'type', 'nope', 'This filter takes standard, guest.'],
+    ['nodes', 'updates', 'nope', 'This filter takes anchor'],
+    ['nodes', 'unlinked', 'maybe', 'This filter takes true, false.'],
+    ['nodes/{node}/addresses', 'state', 'nope', 'This filter takes available, assigned, reserved.'],
+    ['nodes/{node}/addresses', 'vlan_tag', '4095', 'This filter takes a VLAN tag from 1 to 4094.'],
+    ['address-block-groups/addresses', 'ip', 'web', 'This filter takes an IP address, the start of one, or a network'],
+    ['address-block-groups/{group}/address-blocks', 'version', '4', 'This filter takes ipv4, ipv6.'],
+    ['address-block-groups/{group}/address-blocks/{block}/addresses', 'state', 'nope', 'This filter takes available, assigned, reserved, system.'],
+    ['anchors/enrollment-keys', 'mode', 'nope', 'This filter takes agent, relay.'],
+    ['anchors/enrollment-keys', 'usable', 'maybe', 'This filter takes true, false.'],
+    ['audit-logs', 'subject_type', 'servers', "This filter takes a kind of record as an entry's subject names it, such as server or user."],
+    ['audit-logs', 'since', 'yesterdayish', 'This filter takes a time in ISO 8601, such as 2026-12-01T10:00:00Z.'],
+    ['webhooks/{webhook}/deliveries', 'status', 'nope', 'This filter takes pending, succeeded, failed.'],
+    ['webhooks/{webhook}/deliveries', 'event', 'server.nope', 'This filter takes the name of an event, such as server.ready.'],
+]);
+
+it('filters the audit log by the kind of record, as its entries name it', function () {
+    [, $node, $server] = createServerModel();
+    $entry = Audit::record(AuditEvent::ADMIN_SERVER_UPDATED, subject: $server, actor: admin());
+    Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: $node, actor: admin());
+
+    $type = collect($this->actingAs(admin())->getJson('/api/admin/audit-logs')->json('data'))->firstWhere('id', $entry->id)['subject']['type'];
+
+    $this->getJson("/api/admin/audit-logs?filter[subject_type]={$type}")
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.user_id', $owner->id);
+        ->assertJsonPath('data.0.id', $entry->id);
+    $this->getJson('/api/admin/audit-logs?filter[subject_type]=server,node')->assertJsonCount(2, 'data');
+    // Of a record this version of the panel has no model for.
+    $this->getJson('/api/admin/audit-logs?filter[subject_type]=location')->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('takes a time as the answers write it, with the plus not encoded', function () {
+    Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: Node::factory()->create(), actor: admin());
+    $at = $this->actingAs(admin())->getJson('/api/admin/audit-logs')->json('data.0.created_at');
+
+    expect($at)->toEndWith('+00:00');
+    $this->getJson("/api/admin/audit-logs?filter[since]={$at}&filter[until]={$at}")->assertOk()->assertJsonCount(1, 'data');
 });
 
 it('filters the audit log by actor, subject and batch', function () {
@@ -124,8 +179,7 @@ it('filters a server\'s audit log by batch', function () {
 
     $this->actingAs($user)
         ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs?filter[batch]=abc")
-        ->assertOk()
-        ->assertJsonCount(0, 'data');
+        ->assertJsonValidationErrors(['filter.batch' => 'This filter takes a UUID.']);
 });
 
 it('bounds the audit log by time, reading an offset into the app\'s timezone', function () {
@@ -162,10 +216,14 @@ it('filters image groups by visibility in any of the ways a boolean is written',
     'false' => ['false', 1],
     '1' => ['1', 1],
     'no' => ['no', 1],
-    'maybe' => ['maybe', 0],
-    'a number' => ['2', 0],
-    'a list with junk' => ['true,maybe', 1],
+    'both' => ['true,false', 2],
 ]);
+
+it('refuses what is not a boolean', function (string $value) {
+    $this->actingAs(admin())
+        ->getJson('/api/admin/image-groups?filter[is_admin_only]='.urlencode($value))
+        ->assertJsonValidationErrors(['filter.is_admin_only' => 'This filter takes true, false.']);
+})->with(['maybe', '2', 'true,maybe']);
 
 it('filters pools by a node one of its interfaces is on', function () {
     $node = Node::factory()->create();

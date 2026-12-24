@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Data\Audit\AuditLogData;
 use App\Data\PaginationMeta;
 use App\Models\AuditLog;
+use App\Models\Filters\FiltersAuditActor;
+use App\Models\Filters\FiltersAuditSubjectType;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersTimestampBound;
 use App\Models\Filters\SearchTerm;
@@ -31,19 +33,12 @@ class AuditLogController
             ->allowedFilters([
                 'event',
                 AllowedFilter::custom('batch', FiltersExactTyped::uuid()),
-                // What this person did, and what staff did in their account.
-                AllowedFilter::callback('actor_id', function (Builder $query, $value): void {
-                    $is = FiltersExactTyped::bigint();
-
-                    $query->where(fn (Builder $either) => $either
-                        ->where(fn (Builder $actor) => $is($actor, $value, 'actor_id'))
-                        ->orWhere(fn (Builder $actedAs) => $is($actedAs, $value, 'acted_as_id')));
-                }),
+                AllowedFilter::custom('actor_id', new FiltersAuditActor),
                 // Everything one token did, while it still exists. After it is revoked its
                 // entries keep the name but lose the id, so they are found by actor and time.
                 AllowedFilter::custom('api_token_id', FiltersExactTyped::bigint()),
                 AllowedFilter::custom('subject_id', FiltersExactTyped::bigint()),
-                AllowedFilter::exact('subject_type'),
+                AllowedFilter::custom('subject_type', new FiltersAuditSubjectType),
                 // Prefix match on the dotted event key, so "filter[area]=admin.node" pulls back
                 // every node event without the caller naming each one.
                 AllowedFilter::callback('area', fn ($query, $value) => $query->where(

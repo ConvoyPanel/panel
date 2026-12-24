@@ -62,7 +62,7 @@ class UserController
                     // Guests are provisioned by a customer sharing a server rather than by the
                     // operator, and conflating the two is exactly what this filter exists to
                     // prevent. `admin_role_id` filters staff the same way.
-                    AllowedFilter::exact('type'),
+                    AllowedFilter::custom('type', FiltersExactTyped::enum(UserType::class)),
                     AllowedFilter::custom('admin_role_id', FiltersExactTyped::bigint()),
                     AllowedFilter::custom('*', new FiltersUserWildcard),
                 ],

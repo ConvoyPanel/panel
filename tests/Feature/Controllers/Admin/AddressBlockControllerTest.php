@@ -151,7 +151,7 @@ it('searches blocks by name, MAC or address', function (string $search) {
         ->assertJsonCount(1, 'data');
 })->with(['publ', 'bc:24:11:87:bf:59', '192.0.2.1']);
 
-it('filters blocks by base IP or gateway, and finds nothing for text that isn\'t an IP', function (string $filter, string $value, int $count) {
+it('filters blocks by base IP or gateway', function (string $filter, string $value) {
     $group = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($group)->create([
         'base_ip' => '192.0.2.0',
@@ -163,12 +163,13 @@ it('filters blocks by base IP or gateway, and finds nothing for text that isn\'t
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[{$filter}]=".urlencode($value))
         ->assertOk()
-        ->assertJsonCount($count, 'data');
+        ->assertJsonCount(1, 'data');
+    $this->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[{$filter}]=192.0.2.9")->assertJsonCount(0, 'data');
+    $this->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[{$filter}]=notip")
+        ->assertJsonValidationErrors(["filter.{$filter}" => 'This filter takes an IP address.']);
 })->with([
-    'base IP' => ['base_ip', '192.0.2.0', 1],
-    'gateway' => ['gateway', '192.0.2.1', 1],
-    'base IP, not an IP' => ['base_ip', 'notip', 0],
-    'gateway, not an IP' => ['gateway', 'notip', 0],
+    'base IP' => ['base_ip', '192.0.2.0'],
+    'gateway' => ['gateway', '192.0.2.1'],
 ]);
 
 /** 2001:db8::/120 handed out as /128s, holding 2001:db8::10, given to a server when ASSIGNED. */

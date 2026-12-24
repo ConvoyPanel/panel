@@ -23,6 +23,21 @@ class AuditSubjectData extends Data
         public ?string $label,
     ) {}
 
+    /** The model a type stands for, as the audit log stores it. Null when nothing has that type. */
+    public static function classOf(string $type): ?string
+    {
+        static $classes = null;
+
+        $classes ??= collect(glob(app_path('Models/*.php')) ?: [])
+            ->map(fn (string $path) => basename($path, '.php'))
+            // Records the panel no longer has, whose entries are still there.
+            ->push('Location', 'Template', 'TemplateGroup')
+            ->mapWithKeys(fn (string $name) => [Str::lower($name) => "App\\Models\\{$name}"])
+            ->all();
+
+        return $classes[$type] ?? null;
+    }
+
     public static function fromModel(AuditLog $log): ?self
     {
         if ($log->subject_type === null) {

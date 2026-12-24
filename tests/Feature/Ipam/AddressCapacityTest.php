@@ -184,13 +184,10 @@ it('accepts several states at once, the way a faceted filter sends them', functi
     expect($items)->toHaveCount(9);
 });
 
-it('matches nothing for a state token it does not know', function () {
-    $items = $this->actingAs($this->admin)
+it('refuses a state it does not know', function () {
+    $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[state]=bogus')
-        ->assertSuccessful()
-        ->json('data');
-
-    expect($items)->toBeEmpty();
+        ->assertJsonValidationErrors(['filter.state' => 'This filter takes available, assigned, reserved, system.']);
 });
 
 it('searches addresses by a partial ip, not just an exact one', function () {

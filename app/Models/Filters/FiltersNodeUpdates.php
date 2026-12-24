@@ -6,30 +6,21 @@ use App\Enums\Node\NodeUpdateKind;
 use App\Models\Node;
 use App\Services\Anchor\AnchorReleaseService;
 use Illuminate\Database\Eloquent\Builder;
-use Spatie\QueryBuilder\Filters\Filter;
 
 /**
  * Nodes with an update: `filter[updates]=anchor`, `anchor_security`, `proxmox`,
  * `kernel` or `qemu`, or several for nodes with any of them.
  *
- * @implements Filter<Node>
+ * @extends FiltersOneOf<Node>
  */
-class FiltersNodeUpdates implements Filter
+class FiltersNodeUpdates extends FiltersOneOf
 {
-    public function __invoke(Builder $query, mixed $value, string $property): void
+    public function __construct()
     {
-        $kinds = collect((array) $value)
-            ->map(fn (mixed $kind) => NodeUpdateKind::tryFrom((string) $kind))
-            ->filter();
-
-        // A kind that doesn't exist matches no node, rather than all of them.
-        $query->where(function (Builder $query) use ($kinds) {
-            $query->whereRaw('false');
-
-            foreach ($kinds as $kind) {
-                $query->orWhere(fn (Builder $query) => self::whereOutdated($query, $kind));
-            }
-        });
+        parent::__construct(
+            array_column(NodeUpdateKind::cases(), 'value'),
+            fn (Builder $query, string $kind) => self::whereOutdated($query, NodeUpdateKind::from($kind)),
+        );
     }
 
     /** @param  Builder<Node>  $query */

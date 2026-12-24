@@ -335,7 +335,6 @@ describe('the nodes list', function () {
         'kernel' => ['kernel', ['old-kernel', 'waits-for-restart']],
         'qemu' => ['qemu', []],
         'any of several' => ['anchor,proxmox,kernel', ['insecure-anchor', 'old-anchor', 'old-kernel', 'old-proxmox', 'waits-for-restart']],
-        'neither' => ['firmware', []],
     ]);
 
     it('counts them for the filter', function () {

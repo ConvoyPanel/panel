@@ -95,8 +95,8 @@ it('finds an address in any pool, with its block and its server', function () {
     expect($find('203.0.113.5')->json('data.*.ip'))->toBe(['203.0.113.5'])
         ->and($find('203.0.113.')->json('data.*.ip'))->toBe(['203.0.113.5', '203.0.113.50'])
         ->and($find('203.0.113.50')->json('data.0.server.name'))->toBe('web-1')
-        ->and($find('203.0.113.50')->json('data.0.address_block.address_block_group_id'))->toBeInt()
-        ->and($find('web')->json('data'))->toBe([]);
+        ->and($find('203.0.113.50')->json('data.0.address_block.address_block_group_id'))->toBeInt();
+    $this->getJson('/api/admin/address-block-groups/addresses?filter[ip]=web')->assertJsonValidationErrorFor('filter.ip');
 
     $this->actingAs(operator([AdminPermission::SERVERS_READ]))
         ->getJson('/api/admin/address-block-groups/addresses')

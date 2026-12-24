@@ -6,6 +6,7 @@ use App\Actions\Ipam\GenerateAddressesAction;
 use App\Data\Ipam\AddressBlockData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Network\AddressVersion;
 use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\AddressBlocks\MoveAddressBlockRequest;
@@ -53,7 +54,7 @@ class AddressBlockController
                 AllowedFilter::custom('*', new FiltersAddressBlockWildcard),
                 'name',
                 'description',
-                AllowedFilter::exact('version'),
+                AllowedFilter::custom('version', FiltersExactTyped::enum(AddressVersion::class)),
                 AllowedFilter::custom('base_ip', FiltersExactTyped::inet()),
                 AllowedFilter::custom('gateway', FiltersExactTyped::inet()),
                 AllowedFilter::custom('mac_address', FiltersExactTyped::macaddr()),
@@ -136,9 +137,9 @@ class AddressBlockController
             ],
         );
 
-        return AddressBlockData::from($addressBlock);
         $addressBlock->loadCount(AddressBlock::addressStateCounts());
 
+        return AddressBlockData::from($addressBlock);
     }
 
     /**

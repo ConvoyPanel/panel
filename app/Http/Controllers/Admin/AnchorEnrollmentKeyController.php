@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Data\Anchor\AnchorEnrollmentKeyData;
 use App\Data\PaginationMeta;
+use App\Enums\Anchor\AnchorMode;
 use App\Enums\Anchor\EnrollmentKeyStatus;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\RefusedException;
@@ -11,6 +12,8 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\StoreAnchorEnrollmentKeyRequest;
 use App\Http\Requests\Admin\UpdateAnchorEnrollmentKeyRequest;
 use App\Models\AnchorEnrollmentKey;
+use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\FiltersFlag;
 use App\Models\User;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Support\Api\QueryBuilder;
@@ -31,15 +34,12 @@ class AnchorEnrollmentKeyController
             ->defaultSort('-id')
             ->allowedFilters([
                 'name',
-                AllowedFilter::exact('mode'),
+                AllowedFilter::custom('mode', FiltersExactTyped::enum(AnchorMode::class)),
                 // Status is derived from three columns and the clock, so it
                 // cannot be an exact filter on one of them.
-                AllowedFilter::callback(
-                    'usable',
-                    fn ($query, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
-                        ? $query->usable()
-                        : $query->whereNot(fn ($query) => $query->usable()),
-                ),
+                AllowedFilter::custom('usable', new FiltersFlag(fn ($query, bool $isUsable) => $isUsable
+                    ? $query->usable()
+                    : $query->whereNot(fn ($query) => $query->usable()))),
             ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());

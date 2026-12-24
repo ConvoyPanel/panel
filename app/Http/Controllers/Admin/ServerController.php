@@ -19,6 +19,7 @@ use App\Http\Requests\Admin\Servers\SuspendServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
 use App\Models\Filters\FiltersExactText;
 use App\Models\Filters\FiltersExactTyped;
+use App\Models\Filters\FiltersServerStatus;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Filters\SearchTerm;
 use App\Models\Server;
@@ -97,35 +98,7 @@ class ServerController
                      * here. Each token matches the query that dashboard count uses, and
                      * several tokens OR together like any other faceted filter.
                      */
-                    AllowedFilter::callback('status', function (Builder $query, $value): void {
-                        $tokens = array_filter(
-                            (array) $value,
-                            fn ($token) => $token !== null && $token !== '',
-                        );
-
-                        if ($tokens === []) {
-                            return;
-                        }
-
-                        $query->where(function (Builder $outer) use ($tokens): void {
-                            foreach ($tokens as $token) {
-                                $outer->orWhere(function (Builder $inner) use ($token): void {
-                                    match ($token) {
-                                        'failed' => $inner->whereIn('lifecycle', ServerLifecycle::failed()),
-                                        'flagged' => $inner->whereNotNull('flagged_at'),
-                                        'suspended' => $inner->whereNotNull('suspended_at'),
-                                        'ready' => $inner->where('lifecycle', ServerLifecycle::READY)->whereNull('suspended_at'),
-                                        'waiting' => $inner->where('lifecycle', ServerLifecycle::DEFERRED_OS_SELECTION),
-                                        'restoring' => $inner->where('lifecycle', ServerLifecycle::RESTORING_BACKUP),
-                                        'installing', 'deleting' => $inner->where('lifecycle', $token),
-                                        'migrating' => $inner->where('lifecycle', $token)->orWhereHas('queuedMigration'),
-                                        // An unknown token matches nothing rather than widening the list.
-                                        default => $inner->whereRaw('1 = 0'),
-                                    };
-                                });
-                            }
-                        });
-                    }),
+                    AllowedFilter::custom('status', new FiltersServerStatus),
                 ],
             )
             ->paginate(PerPage::from($request))->appends(
