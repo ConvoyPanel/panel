@@ -204,7 +204,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                                     : t`CPU type and agent changes take effect when the server next starts from off.`}
                             </span>
                             <FormButton disabled={!isDirty}>
-                                <Trans>Save</Trans>
+                                <Trans>Save changes</Trans>
                             </FormButton>
                         </CardContent>
                     </form>
