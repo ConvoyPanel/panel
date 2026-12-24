@@ -348,6 +348,27 @@ it('refuses to stack a migration on a server that is already busy', function () 
         ->assertStatus(409);
 });
 
+it('refuses a server that got busy while the nodes were asked', function () {
+    preservingDestination($this->target, $this->pool);
+    Http::fake([
+        '*/qemu/*/migrate*' => function () {
+            $this->server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+
+            return Http::response(migratePreconditions());
+        },
+        ...answeringNode(),
+        '*' => Http::response(['data' => 'dummy-upid']),
+    ]);
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'server_busy');
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+        ->and($this->server->deployments()->count())->toBe(0);
+});
+
 it('refuses to migrate a server whose placement is flagged', function () {
     // Every Proxmox URL a migration builds comes from `node_id`, and a flag is
     // the panel saying it is not sure that column is true.

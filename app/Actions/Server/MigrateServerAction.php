@@ -217,6 +217,10 @@ class MigrateServerAction
             $anchor,
             $placement,
         ) {
+            // Asking both nodes took a while, and somebody may have started a
+            // restore or a rebuild since.
+            $this->migration->assertMovable(Server::query()->lockForUpdate()->findOrFail($server->id));
+
             if ($placement !== null) {
                 $this->claimVmid($target, $placement[0]);
             }
