@@ -401,8 +401,8 @@ the virtual machine, such as its boot order, are refused with `server_locked`.
 
 `suspend` pauses the server and keeps its memory, and `resume` lets it go on. `GET /servers/{server}/state` says `paused`
 in between. It also does when Proxmox paused the server itself, because a storage its disks are on is full. Free some
-space there before you send `resume`. `shutdown` and `restart` are refused with `server_paused` while a server is
-paused, and `kill` turns it off.
+space there before you send `resume`, which answers `server_paused` when the server pauses again at once.
+`shutdown` and `restart` are refused with that code while a server is paused, and `kill` turns it off.
 
 If a command fails, `last_power_action` has `ok: false`, and its `error_reason` says why.
 

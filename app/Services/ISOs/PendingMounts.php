@@ -32,9 +32,10 @@ class PendingMounts
         return $mount !== null && $mount['error'] === null;
     }
 
-    public function fail(Server $server, ISO $iso, string $error): void
+    /** @param  ?string  $customerError  what a customer reads, where the error isn't about the node or the link */
+    public function fail(Server $server, ISO $iso, string $error, ?string $customerError = null): void
     {
-        Cache::put($this->key($server, $iso), ['error' => $error], now()->addMinutes(self::FAILED_MINUTES));
+        Cache::put($this->key($server, $iso), ['error' => $error, 'customer_error' => $customerError], now()->addMinutes(self::FAILED_MINUTES));
     }
 
     public function forget(Server $server, ISO $iso): void
@@ -42,7 +43,7 @@ class PendingMounts
         Cache::forget($this->key($server, $iso));
     }
 
-    /** @return ?array{error: ?string, restarts?: bool} null when nothing waits, `error` when it won't come any more */
+    /** @return ?array{error: ?string, customer_error?: ?string, restarts?: bool} null when nothing waits, `error` when it won't come any more */
     public function find(Server $server, ISO $iso): ?array
     {
         return Cache::get($this->key($server, $iso));

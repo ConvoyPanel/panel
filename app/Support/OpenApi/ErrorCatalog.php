@@ -52,7 +52,7 @@ final class ErrorCatalog
         'server_not_found' => [404, "There's no such server, or the account has no access to it."],
         'server_busy' => [409, 'The server is being installed, restored, moved or deleted. Try again when that has finished. Also after an installation or a deletion that failed, which its `lifecycle` says.'],
         'server_locked' => [409, 'Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes.'],
-        'server_paused' => [409, "The server is paused, so its operating system can't be asked to shut down or restart. Send `resume` or `kill`."],
+        'server_paused' => [409, "The server is paused, so its operating system can't be asked to shut down or restart. Send `resume` or `kill`. After a `resume`: it paused again at once, as when its storage is still full."],
         'server_suspended' => [409, 'The server is suspended.'],
         'server_flagged' => [409, 'The server has a problem an administrator has to resolve first.'],
         'guest_missing' => [409, "The server has no virtual machine: no image was chosen for it, it isn't created yet, or it was deleted in Proxmox."],

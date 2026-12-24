@@ -529,6 +529,16 @@ describe('a running server', function () {
         expect(($this->powerCalls)())->toBe([]);
     });
 
+    it('is not shut down while it is paused, and stays as it is', function () {
+        $this->guest->isPaused = true;
+
+        requestRestore(['shut_down' => true])->assertConflict()->assertJsonPath('code', 'server_paused');
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->server->deployments()->count())->toBe(0)
+            ->and(($this->powerCalls)())->toBe([]);
+    });
+
     it('shuts down, is restored and starts again', function () {
         $this->guest->shutsDown = false;
 

@@ -28,7 +28,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
 {
     $node = (object) [
         'rows' => $rows, 'files' => $files, 'size' => $size, 'task' => $task, 'writes' => [],
-        'power' => 'running', 'commands' => [], 'log' => [],
+        'power' => 'running', 'qemu' => null, 'commands' => [], 'log' => [],
     ];
 
     Http::fake([
@@ -61,7 +61,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
         '*/storage/*/content*' => fn ($request) => Http::response(['data' => $request->method() === 'DELETE' ? null
             : array_map(fn (string $file) => ['volid' => "local:iso/$file", 'size' => $node->size], $node->files)]),
         '*/status/current' => fn () => Http::response(['data' => [
-            'status' => $node->power, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0, 'uptime' => 60,
+            'status' => $node->power, 'qmpstatus' => $node->qemu ?? $node->power, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0, 'uptime' => 60,
         ]]),
         '*/status/*' => function ($request) use ($node) {
             if ($request->method() !== 'POST') {
@@ -215,6 +215,27 @@ describe('mount and restart', function () {
         ($this->mount)()->assertConflict();
 
         expect($node->writes)->toBe([]);
+    });
+
+    it('changes nothing for a paused server, and says so', function () {
+        $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']], files: [], task: null);
+        $node->qemu = 'io-error';
+        ($this->mount)()->assertAccepted();
+
+        // Once the node has downloaded the ISO.
+        $node->files = ['debian-13.iso'];
+        $node->task = 'OK';
+        ($this->runCopyJob)();
+
+        foreach ([admin(), $this->owner] as $viewer) {
+            $this->actingAs($viewer)->getJson("{$this->base}/isos")
+                ->assertJsonPath('data.0.state', 'failed')
+                ->assertJsonPath('data.0.error', 'The server is paused. Resume it, or force it off.');
+        }
+
+        ($this->mount)()->assertConflict()->assertJsonPath('code', 'server_paused');
+
+        expect($node->writes)->toBe([])->and($node->commands)->toBe([]);
     });
 
     it('takes the permission to restart and to start', function (array $permissions, int $status) {

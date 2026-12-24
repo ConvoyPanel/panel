@@ -282,7 +282,7 @@ class SettingsController
                     $pending['error'] === null => MediaMountState::COPYING,
                     default => MediaMountState::FAILED,
                 },
-                $isAdmin ? $pending['error'] ?? null : null,
+                $pending[$isAdmin ? 'error' : 'customer_error'] ?? null,
                 isRestartPending: $pending !== null && $pending['error'] === null && ($pending['restarts'] ?? false),
             );
         });

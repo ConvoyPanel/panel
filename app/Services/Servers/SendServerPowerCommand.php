@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Node\NoQuorumException;
@@ -26,6 +27,7 @@ use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
@@ -60,12 +62,18 @@ class SendServerPowerCommand
      */
     private const COMMANDS_PAST_BACKUP_LOCK = [PowerCommand::SUSPEND, PowerCommand::RESUME];
 
+    /** The commands that ask the guest's operating system, which can't answer while it's paused. */
+    private const COMMANDS_FOR_GUEST = [PowerCommand::SHUTDOWN, PowerCommand::RESTART];
+
     /**
      * Seconds to watch the task for a refusal. Proxmox accepts a command for a locked guest and
      * then fails its task at once, so without this the panel reports it as sent and nothing
      * happens.
      */
     private const REFUSAL_WAIT_SECONDS = 1;
+
+    /** How soon after its task a resumed guest has written to its disk, about. */
+    private const RESUMED_AFTER_US = 500_000;
 
     /** How long a guest whose power was cut takes to be off, about. */
     private const STOP_SECONDS = 3;
@@ -84,7 +92,7 @@ class SendServerPowerCommand
      * @throws NetworkPendingException if the guest would start with the network of the node it left
      * @throws NoQuorumException if Proxmox couldn't start the guest
      * @throws PowerActionRefusedException if Proxmox's task fails right away, or a backup has the guest
-     * @throws RefusedException if it's paused, so its operating system can't be asked to shut down
+     * @throws RefusedException if it's paused, so its operating system can't be asked to shut down, or paused again after `resume`
      * @throws ServerSuspendedException
      * @throws ServerUnavailableException while something else is done to the server
      * @throws RequestException
@@ -114,6 +122,10 @@ class SendServerPowerCommand
                 $this->assertNotLocked($server);
             }
 
+            if (in_array($command, self::COMMANDS_FOR_GUEST, true)) {
+                $this->assertNotPaused($server);
+            }
+
             if ($isStartedAfter || in_array($command, self::QUORUM_COMMANDS, true)) {
                 $this->quorum->assertPresent($server->node);
             }
@@ -129,7 +141,7 @@ class SendServerPowerCommand
             $replaced !== null ? $this->lock->restore($server, $replaced) : $this->lock->release($server);
 
             throw $e instanceof RequestException && str_contains($e->getMessage(), 'VM is paused')
-                ? RefusedException::conflict('server_paused', __('The server is paused. Resume it, or force it off.'))
+                ? $this->paused()
                 : $e;
         }
 
@@ -137,11 +149,15 @@ class SendServerPowerCommand
             $this->lock->keepRestart($server, $pending);
         }
 
-        $this->watch($server, $upid, $isStartedAfter);
+        $hasEnded = $this->watch($server, $upid, $isStartedAfter);
+
+        if ($hasEnded && $command === PowerCommand::RESUME) {
+            $this->assertResumed($server);
+        }
 
         if ($isStartedAfter) {
             FinishPowerActionJob::dispatch($server->id, $pending->requestedAt)->delay(self::STOP_SECONDS);
-        } elseif (in_array($command, [PowerCommand::SHUTDOWN, PowerCommand::RESTART], true)) {
+        } elseif (in_array($command, self::COMMANDS_FOR_GUEST, true)) {
             FinishPowerActionJob::dispatch($server->id, $pending->requestedAt)
                 ->delay(ProxmoxPowerClient::SHUTDOWN_TIMEOUT + self::STOP_SECONDS);
         }
@@ -263,13 +279,65 @@ class SendServerPowerCommand
     }
 
     /**
+     * Before a shutdown or a restart. Proxmox doesn't refuse one for a guest that is paused because
+     * its storage is full: the task runs into its timeout, and the guest still gets the request
+     * when it's resumed, and goes off then.
+     *
+     * @throws RefusedException
+     * @throws ConnectionException
+     */
+    public function assertNotPaused(Server $server): void
+    {
+        try {
+            $state = $this->serverClient->setServer($server)->getState();
+        } catch (RequestException) {
+            // Such as a missing guest, which Proxmox's answer to the command says better.
+            return;
+        }
+
+        if ($state->powerState === PowerState::PAUSED) {
+            throw $this->paused();
+        }
+    }
+
+    /**
+     * Proxmox resumes a guest whose storage is still full, and pauses it again as soon as the guest
+     * writes.
+     *
+     * @throws RefusedException
+     */
+    private function assertResumed(Server $server): void
+    {
+        Sleep::usleep(self::RESUMED_AFTER_US);
+
+        // The guest was resumed, so a node that doesn't say how it is now doesn't make this fail.
+        $state = rescue(fn () => $this->serverClient->setServer($server)->getState(), report: false);
+
+        if ($state?->powerState !== PowerState::PAUSED) {
+            return;
+        }
+
+        $this->lock->release($server);
+
+        throw RefusedException::conflict('server_paused', __('The server paused again right after it was resumed. Its storage is probably full.'))
+            ->forCustomers(__("The server couldn't be resumed. Contact your provider."));
+    }
+
+    private function paused(): RefusedException
+    {
+        return RefusedException::conflict('server_paused', __('The server is paused. Resume it, or force it off.'));
+    }
+
+    /**
      * Record the task the command spawned so the lock clears when Proxmox reports it finished,
      * rather than only when the TTL fires.
+     *
+     * @return bool whether the task has ended already
      *
      * @throws GuestMissingException
      * @throws PowerActionRefusedException
      */
-    private function watch(Server $server, ?string $upid, bool $isStartedAfter): void
+    private function watch(Server $server, ?string $upid, bool $isStartedAfter): bool
     {
         $this->lock->attachTask($server, $upid, $isStartedAfter);
 
@@ -284,6 +352,8 @@ class SendServerPowerCommand
                 ? new GuestMissingException($server)
                 : new PowerActionRefusedException($reason);
         }
+
+        return $task !== null;
     }
 
     private function startProvisioningClock(Server $server, PowerCommand $command): void

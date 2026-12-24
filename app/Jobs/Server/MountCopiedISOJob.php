@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
@@ -118,6 +119,11 @@ class MountCopiedISOJob implements ShouldQueue
             // By somebody else, meanwhile.
         } catch (PowerActionInProgressException) {
             $this->release(self::POLL_SECONDS);
+
+            return;
+        } catch (RefusedException $e) {
+            // Such as for a paused server, which only somebody can resume.
+            $pending->fail($this->server, $this->iso, $e->getMessage(), $e->customerMessage());
 
             return;
         }

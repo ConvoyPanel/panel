@@ -520,7 +520,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   `suspend` was accepted during a backup and left the server paused after it. It's refused with `server_locked` then.
 - **A paused server said Running.** Proxmox pauses a VM when its storage is full, and the API does with `suspend`. The
   server's page now says Paused and has Resume, and `GET /servers/{server}/state` returns `paused`. `shutdown` and
-  `restart` are refused with `server_paused` until it's resumed. Lists can still say Running.
+  `restart` are refused with `server_paused` until it's resumed. Resume says so when the server pauses again because
+  the storage is still full. Lists can still say Running.
 - **A rebuild over the API needed a password or SSH keys.** Without either, it keeps the keys the server has.
 - **Build & limits accepted values the server can't start with**: more vCPUs than the node has, or less than 128 MiB of
   memory. A new speed limit or bandwidth quota took up to 10 minutes to apply.

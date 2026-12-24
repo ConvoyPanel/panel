@@ -9,6 +9,7 @@ use App\Enums\Server\Disk\DiskMediaType;
 use App\Enums\Server\MediaMountState;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
@@ -122,10 +123,14 @@ class ServerMediaService
      * @throws ConnectionException
      * @throws NoAvailableDiskInterfaceException
      * @throws PowerActionInProgressException
+     * @throws RefusedException if it's paused
      * @throws RequestException
      */
     public function restartFrom(Server $server, ISO $iso): MediaMountState
     {
+        // Before anything is changed for a restart that is refused.
+        $this->power->assertNotPaused($server);
+
         try {
             $this->insert($server, $iso);
         } catch (ISOAlreadyMountedException) {
