@@ -77,6 +77,27 @@ export const findUser = async (
     return user
 }
 
+/** Looks a server up by its exact name through the admin list. */
+export const findServer = async (
+    page: Page,
+    name: string
+): Promise<{ id: number; uuid: string }> => {
+    const url = `/api/admin/servers?filter[name]=${encodeURIComponent(name)}`
+    const response = await api(page).get(url)
+
+    if (!response.ok()) {
+        throw new Error(
+            `GET ${url} answered ${response.status()}: ${await response.text()}`
+        )
+    }
+
+    const [server] = (await response.json()).items
+
+    if (!server) throw new Error(`No ${name} server; did the E2eSeeder run?`)
+
+    return server
+}
+
 /**
  * Sets an account's admin role (`null` takes it away), the way the user form does.
  *

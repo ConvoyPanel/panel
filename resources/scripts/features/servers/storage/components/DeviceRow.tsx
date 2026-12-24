@@ -10,10 +10,19 @@ import { cn } from '@/utils'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconGripVertical } from '@tabler/icons-react'
+import { IconDots, IconGripVertical } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
+import { dragGrip } from '@/lib/drag-grip.ts'
+
 import { Badge } from '@/components/ui/Badge.tsx'
+import { Button } from '@/components/ui/Button'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/DropdownMenu'
 import { Switch } from '@/components/ui/Switch'
 import { TableCell, TableRow } from '@/components/ui/Table'
 
@@ -23,6 +32,9 @@ interface CellProps {
     rank: number | null
     isMutating: boolean
     onToggleBoot: (boots: boolean) => void
+    /** One place up or down the boot order; absent at that end of it. */
+    onMoveUp?: () => void
+    onMoveDown?: () => void
     /** The grip, wired for the row in the table and inert for the floating copy. */
     handle: ReactNode
 }
@@ -32,6 +44,8 @@ const DeviceCells = ({
     rank,
     isMutating,
     onToggleBoot,
+    onMoveUp,
+    onMoveDown,
     handle,
 }: CellProps) => {
     const { t, i18n } = useLingui()
@@ -109,12 +123,39 @@ const DeviceCells = ({
             >
                 {options.join(' · ')}
             </TableCell>
+
+            <TableCell className={'w-12 pr-2 text-right'}>
+                {(onMoveUp || onMoveDown) && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant={'ghost'}
+                                size={'icon'}
+                                aria-label={t`Actions for ${name}`}
+                            >
+                                <IconDots className={'size-4'} />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align={'end'}>
+                            <DropdownMenuItem
+                                disabled={!onMoveUp || isMutating}
+                                onClick={onMoveUp}
+                            >
+                                <Trans>Move up</Trans>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                disabled={!onMoveDown || isMutating}
+                                onClick={onMoveDown}
+                            >
+                                <Trans>Move down</Trans>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+            </TableCell>
         </>
     )
 }
-
-const gripClasses =
-    'text-muted-foreground/50 hover:text-muted-foreground focus-visible:outline-ring cursor-grab focus-visible:outline-2'
 
 /** Lets the card find the row it is about to lift a copy out of, to measure it. */
 export const deviceRowId = (interfaceName: string) =>
@@ -182,7 +223,7 @@ const DeviceRow = ({ device, rank, ...cells }: Props) => {
                     rank !== null && (
                         <button
                             type={'button'}
-                            className={gripClasses}
+                            className={dragGrip}
                             aria-label={t`Reorder ${name}`}
                             {...attributes}
                             {...listeners}
@@ -215,7 +256,7 @@ export const DeviceRowOverlay = ({ device, rank, ...cells }: Props) => (
             rank={rank}
             {...cells}
             handle={
-                <span className={cn(gripClasses, 'cursor-grabbing')}>
+                <span className={cn(dragGrip, 'cursor-grabbing')}>
                     <IconGripVertical className={'size-4'} />
                 </span>
             }

@@ -12,6 +12,8 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDots, IconGripVertical, IconLock } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
+import { dragGrip } from '@/lib/drag-grip.ts'
+
 import { Button } from '@/components/ui/Button'
 import {
     DropdownMenu,
@@ -65,6 +67,9 @@ interface CellProps {
     onEdit: () => void
     onDelete: () => void
     onToggle: (enabled: boolean) => void
+    /** One place toward the start or the end of the chain; absent at that end. */
+    onMoveUp?: () => void
+    onMoveDown?: () => void
     isMutating: boolean
     /** The grip, wired for the row in the table and inert for the floating copy. */
     handle: ReactNode
@@ -82,6 +87,8 @@ const RuleCells = ({
     onEdit,
     onDelete,
     onToggle,
+    onMoveUp,
+    onMoveDown,
     isMutating,
     handle,
 }: CellProps) => {
@@ -165,6 +172,18 @@ const RuleCells = ({
                                 <Trans>Edit</Trans>
                             </DropdownMenuItem>
                             <DropdownMenuItem
+                                disabled={!onMoveUp || isMutating}
+                                onClick={onMoveUp}
+                            >
+                                <Trans>Move up</Trans>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                disabled={!onMoveDown || isMutating}
+                                onClick={onMoveDown}
+                            >
+                                <Trans>Move down</Trans>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
                                 variant={'destructive'}
                                 onClick={onDelete}
                             >
@@ -177,9 +196,6 @@ const RuleCells = ({
         </>
     )
 }
-
-const gripClasses =
-    'text-muted-foreground/50 hover:text-muted-foreground focus-visible:outline-ring cursor-grab focus-visible:outline-2'
 
 /** One rule in its chain, in the order the packets meet it. */
 const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
@@ -235,7 +251,7 @@ const LedgerRuleRow = ({ rule, ordinal, ...cells }: Props) => {
                         // and the menu unclickable.
                         <button
                             type={'button'}
-                            className={gripClasses}
+                            className={dragGrip}
                             aria-label={t`Reorder rule ${ordinal}`}
                             {...attributes}
                             {...listeners}
@@ -271,7 +287,7 @@ export const LedgerRuleRowOverlay = ({ rule, ordinal, ...cells }: Props) => (
             ordinal={ordinal}
             {...cells}
             handle={
-                <span className={cn(gripClasses, 'cursor-grabbing')}>
+                <span className={cn(dragGrip, 'cursor-grabbing')}>
                     <IconGripVertical className={'size-4'} />
                 </span>
             }
