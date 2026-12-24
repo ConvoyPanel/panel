@@ -32,10 +32,17 @@ interface LoginResponse {
     twoFactor: boolean
 }
 
-export interface SecondFactorMethods {
+interface RawSecondFactorMethods {
     authenticator: boolean
     passkey: boolean
     recovery: boolean
+    old_passkey_address: string | null
+}
+
+export interface SecondFactorMethods extends Omit<
+    RawSecondFactorMethods,
+    'old_passkey_address'
+> {
     /** Set when every passkey was made at an address the panel no longer has. */
     oldPasskeyAddress: string | null
 }
@@ -111,10 +118,14 @@ export const secondFactorQueries = {
     methods: () =>
         queryOptions({
             queryKey: [...secondFactorQueries.all(), 'methods'] as const,
-            queryFn: () =>
-                apiFetch<SecondFactorMethods>(
-                    SecondFactorChallengeController.show()
-                ),
+            queryFn: async (): Promise<SecondFactorMethods> => {
+                const { old_passkey_address, ...methods } =
+                    await apiFetch<RawSecondFactorMethods>(
+                        SecondFactorChallengeController.show()
+                    )
+
+                return { ...methods, oldPasskeyAddress: old_passkey_address }
+            },
             retry: false,
         }),
 }

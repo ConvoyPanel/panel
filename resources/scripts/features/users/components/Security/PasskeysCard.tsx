@@ -60,7 +60,7 @@ const PasskeysCard = ({ userId }: Props) => {
                 },
                 ({ lastUsedAt, formerAddress }) => {
                     if (formerAddress) {
-                        return t`Works only on ${formerAddress}, the panel's old address`
+                        return t`Works only on ${formerAddress}`
                     }
                     if (!lastUsedAt) return t`Never used`
 
