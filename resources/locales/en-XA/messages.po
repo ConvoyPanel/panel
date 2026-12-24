@@ -1707,10 +1707,6 @@ msgstr ""
 msgid "{name} is running out of addresses"
 msgstr ""
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "{name} is starting"
-msgstr ""
-
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{name} is unreachable"
 msgstr ""
@@ -5057,6 +5053,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 msgid "Copying to the server's node. The server restarts from it when that's done."
+msgstr ""
+
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Copying to the server's node. The server restarts from it when that's done. Stay on this page and the console opens then."
 msgstr ""
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
@@ -15558,6 +15558,11 @@ msgstr ""
 msgid "This server isn't available"
 msgstr ""
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "This server isn't available. Contact your provider."
+msgstr ""
+
 #: resources/scripts/features/bandwidth/monthly-bandwidth.ts
 msgid "This server used its {total}. It runs at {rate} until {date}."
 msgstr ""
@@ -15898,6 +15903,7 @@ msgid "UEFI varstore"
 msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
+#: resources/scripts/features/servers/components/ServerStatus.tsx
 msgid "Unavailable"
 msgstr ""
 
@@ -16636,6 +16642,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "Waiting for the owner to choose an operating system"
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Waiting for the server to start"
 msgstr ""
 
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx

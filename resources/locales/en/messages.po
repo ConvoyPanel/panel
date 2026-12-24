@@ -1707,10 +1707,6 @@ msgstr "{name} is out of addresses"
 msgid "{name} is running out of addresses"
 msgstr "{name} is running out of addresses"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "{name} is starting"
-msgstr "{name} is starting"
-
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{name} is unreachable"
 msgstr "{name} is unreachable"
@@ -5058,6 +5054,10 @@ msgstr "Copying to the server's node. It's mounted when that's done."
 #: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 msgid "Copying to the server's node. The server restarts from it when that's done."
 msgstr "Copying to the server's node. The server restarts from it when that's done."
+
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Copying to the server's node. The server restarts from it when that's done. Stay on this page and the console opens then."
+msgstr "Copying to the server's node. The server restarts from it when that's done. Stay on this page and the console opens then."
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Copying VM to the new node"
@@ -15558,6 +15558,11 @@ msgstr "This server is suspended"
 msgid "This server isn't available"
 msgstr "This server isn't available"
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "This server isn't available. Contact your provider."
+msgstr "This server isn't available. Contact your provider."
+
 #: resources/scripts/features/bandwidth/monthly-bandwidth.ts
 msgid "This server used its {total}. It runs at {rate} until {date}."
 msgstr "This server used its {total}. It runs at {rate} until {date}."
@@ -15898,6 +15903,7 @@ msgid "UEFI varstore"
 msgstr "UEFI varstore"
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
+#: resources/scripts/features/servers/components/ServerStatus.tsx
 msgid "Unavailable"
 msgstr "Unavailable"
 
@@ -16637,6 +16643,10 @@ msgstr "Waiting for the owner"
 #: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "Waiting for the owner to choose an operating system"
 msgstr "Waiting for the owner to choose an operating system"
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Waiting for the server to start"
+msgstr "Waiting for the server to start"
 
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Waiting for your passkey"

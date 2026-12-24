@@ -1707,10 +1707,6 @@ msgstr "{name} 的地址已用完"
 msgid "{name} is running out of addresses"
 msgstr "{name} 的地址即将用完"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "{name} is starting"
-msgstr "{name} 正在开机"
-
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{name} is unreachable"
 msgstr "{name} 无法连接"
@@ -5058,6 +5054,10 @@ msgstr "正在复制到服务器所在的节点。完成后会挂载。"
 #: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 msgid "Copying to the server's node. The server restarts from it when that's done."
 msgstr "正在复制到服务器所在的节点。完成后，服务器会重启并从此 ISO 启动。"
+
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Copying to the server's node. The server restarts from it when that's done. Stay on this page and the console opens then."
+msgstr "正在复制到服务器所在的节点。完成后，服务器会重启并从此 ISO 启动。请留在此页面，届时控制台会自动打开。"
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Copying VM to the new node"
@@ -15558,6 +15558,11 @@ msgstr "此服务器已暂停"
 msgid "This server isn't available"
 msgstr "此服务器不可用"
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "This server isn't available. Contact your provider."
+msgstr "此服务器不可用。请联系服务商。"
+
 #: resources/scripts/features/bandwidth/monthly-bandwidth.ts
 msgid "This server used its {total}. It runs at {rate} until {date}."
 msgstr "此服务器已用完 {total} 流量。在 {date} 之前，速率限制为 {rate}。"
@@ -15898,6 +15903,7 @@ msgid "UEFI varstore"
 msgstr "UEFI 变量存储"
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
+#: resources/scripts/features/servers/components/ServerStatus.tsx
 msgid "Unavailable"
 msgstr "不可用"
 
@@ -16637,6 +16643,10 @@ msgstr "等待所有者"
 #: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "Waiting for the owner to choose an operating system"
 msgstr "等待所有者选择操作系统"
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Waiting for the server to start"
+msgstr "正在等待服务器启动"
 
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Waiting for your passkey"
