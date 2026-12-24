@@ -36,7 +36,7 @@ const CommandInput = forwardRef<
             ref={ref}
             data-slot={'command-input'}
             className={cn(
-                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-base outline-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-base outline-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pointer-coarse:text-base',
                 className
             )}
             {...props}

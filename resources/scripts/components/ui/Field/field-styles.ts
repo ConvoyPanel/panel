@@ -48,11 +48,11 @@ export const fieldTransition =
 
 /**
  * Text inside a field: 14/20, tabular figures (fields hold IPs, sizes and IDs),
- * faint placeholder. 16px below `md` so iOS does not zoom into the page when a
- * field takes focus.
+ * faint placeholder. 16px below `md`, and wherever fingers do the tapping, so
+ * iOS does not zoom into the page when a field takes focus.
  */
 export const fieldText =
-    'text-base text-foreground tabular-nums placeholder:text-faint md:text-sm'
+    'text-base text-foreground tabular-nums placeholder:text-faint md:text-sm pointer-coarse:text-base'
 
 /**
  * A yes-or-no choice drawn as a card (the boxed CheckboxForm, and a radio card

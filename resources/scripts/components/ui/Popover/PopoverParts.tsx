@@ -23,7 +23,7 @@ const PopoverSearch = ({
             type={'search'}
             autoComplete={'off'}
             className={cn(
-                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden',
+                'text-foreground placeholder:text-faint h-full min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm pointer-coarse:text-base [&::-webkit-search-cancel-button]:hidden',
                 className
             )}
             {...props}
