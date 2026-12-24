@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Jobs\Server\ReadGuestStateJob;
 use App\Jobs\Server\StartQueuedMigrationsJob;
 use App\Services\Nodes\GuestStateCache;
@@ -164,6 +166,12 @@ class Deployment extends Model
         if ($this->type === DeploymentType::MIGRATE
             || ($this->type === DeploymentType::RESTORE && $state !== PowerState::RUNNING)) {
             ReadGuestStateJob::afterCommand($this->server, null);
+        }
+
+        // Its VM was gone, and now it has one again. Only the poll says so, and Proxmox lists a new
+        // VM a few seconds late.
+        if ($this->server->flag_reason === ServerFlagReason::GUEST_MISSING) {
+            PollNodeStatusJob::dispatch($this->server->node_id)->delay(now()->addSeconds(10));
         }
     }
 

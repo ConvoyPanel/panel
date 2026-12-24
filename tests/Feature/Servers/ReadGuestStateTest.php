@@ -5,7 +5,9 @@ use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\SuspensionAction;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Jobs\Server\ReadGuestStateJob;
 use App\Jobs\Server\SendPowerCommandJob;
 use App\Jobs\Server\StartMigratedGuestJob;
@@ -152,3 +154,19 @@ it('says that a moved server runs once it does', function () {
 
     Queue::assertPushed(ReadGuestStateJob::class);
 });
+
+it('has the node polled once a server whose VM was gone has one again', function (DeploymentType $type) {
+    Queue::fake();
+    [$deployment] = ($this->starting)($type, starts: false);
+    $deployment->complete();
+
+    Queue::assertNotPushed(PollNodeStatusJob::class);
+
+    $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+    [$deployment] = ($this->starting)($type, starts: false);
+    $deployment->complete();
+
+    // The poll compares the VM before it lifts the flag.
+    Queue::assertPushedTimes(PollNodeStatusJob::class, 1);
+    expect($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::GUEST_MISSING);
+})->with([DeploymentType::REINSTALL, DeploymentType::RESTORE]);
