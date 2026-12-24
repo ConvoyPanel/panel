@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/ToggleGroup'
 
 import DataTableFacetedFilter from './DataTableFacetedFilter.tsx'
+import DataTableSearchFilter from './DataTableSearchFilter.tsx'
 
 interface DataTableToolbarProps<TData> {
     table: Table<TData>
@@ -133,6 +134,13 @@ const DataTableToolbar = <TData,>({
                             key={field.id}
                             column={column}
                             field={field}
+                        />
+                    ) : field.search ? (
+                        <DataTableSearchFilter
+                            key={field.id}
+                            column={column}
+                            title={field.label}
+                            search={field.search}
                         />
                     ) : (
                         <DataTableFacetedFilter

@@ -9,9 +9,12 @@ import {
     useMigrationPlan,
     useMigrationPreview,
 } from '@/features/servers/admin/migration.ts'
-import { describeMigrationBlock } from '@/features/servers/flag-copy.ts'
+import {
+    isTooBusyToMigrate,
+    migrationBlock,
+} from '@/features/servers/components/admin/detail/migration-refusal.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
-import { type Server, ServerLifecycle } from '@/types/server.ts'
+import type { Server } from '@/types/server.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
@@ -60,6 +63,9 @@ import {
 
 interface Props {
     server: Server
+    /** Opened by something else, such as a row's menu, instead of its own button. */
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
 }
 
 /** The verdict as a chip: the same three words every row uses. */
@@ -187,23 +193,17 @@ const NodeChoice = ({
  * and a reallocation is shown as the concrete addresses the server would lose
  * and gain rather than as a warning to interpret.
  */
-const MigrateServerModal = ({ server }: Props) => {
-    const [open, setOpen] = useState(false)
+const MigrateServerModal = ({
+    server,
+    open: controlledOpen,
+    onOpenChange,
+}: Props) => {
+    const [ownOpen, setOwnOpen] = useState(false)
+    const open = controlledOpen ?? ownOpen
+    const setOpen = onOpenChange ?? setOwnOpen
     const [picked, setPicked] = useState<string | null>(null)
-    // An install, a restore or another migration owns the guest's config while
-    // it runs; the API refuses anyway, and a button that always errors is worse
-    // than one that is plainly unavailable. Before the first install there is no
-    // guest to move.
-    const busy =
-        server.lifecycle === ServerLifecycle.DeferredOsSelection ||
-        server.lifecycle === ServerLifecycle.InstallFailed ||
-        server.lifecycle === ServerLifecycle.Installing ||
-        server.lifecycle === ServerLifecycle.RestoringBackup ||
-        server.lifecycle === ServerLifecycle.Migrating ||
-        server.lifecycle === ServerLifecycle.Deleting
-    const blockedReason = server.isNodeUnreachable
-        ? t`The server's node can't be reached, so nothing can be moved off it.`
-        : describeMigrationBlock(server.flagReason)
+    const busy = isTooBusyToMigrate(server)
+    const blockedReason = migrationBlock(server)
     const [acknowledged, setAcknowledged] = useState(false)
     const acknowledgeId = useId()
 
@@ -284,7 +284,7 @@ const MigrateServerModal = ({ server }: Props) => {
         }
     })
 
-    if (blockedReason && !open) {
+    if (blockedReason && !open && !onOpenChange) {
         return (
             <Tooltip>
                 <TooltipTrigger asChild>
@@ -315,14 +315,16 @@ const MigrateServerModal = ({ server }: Props) => {
                 if (!next) setPicked(null)
             }}
         >
-            <ResponsiveDialogTrigger
-                render={
-                    <Button variant={'outline'} disabled={busy}>
-                        <IconArrowRight className={'size-4'} />
-                        <Trans>Migrate</Trans>
-                    </Button>
-                }
-            />
+            {!onOpenChange && (
+                <ResponsiveDialogTrigger
+                    render={
+                        <Button variant={'outline'} disabled={busy}>
+                            <IconArrowRight className={'size-4'} />
+                            <Trans>Migrate</Trans>
+                        </Button>
+                    }
+                />
+            )}
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

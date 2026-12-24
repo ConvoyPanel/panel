@@ -1,3 +1,4 @@
+import { listServerNames } from '@/features/servers/server-names.ts'
 import {
     type PowerAction,
     type ServerStateData,
@@ -305,8 +306,15 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
                 ? {
                       title: confirmTitle(action, targets),
                       description:
-                          warning || skipSentences.length ? (
+                          targets.length > 1 ||
+                          warning ||
+                          skipSentences.length ? (
                               <>
+                                  {targets.length > 1 && (
+                                      <p className='text-foreground'>
+                                          {listServerNames(targets)}
+                                      </p>
+                                  )}
                                   {warning && <p>{i18n._(warning)}</p>}
                                   {skipSentences}
                               </>

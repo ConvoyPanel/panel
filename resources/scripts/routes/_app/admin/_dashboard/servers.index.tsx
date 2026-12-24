@@ -16,5 +16,8 @@ export const Route = createFileRoute('/_app/admin/_dashboard/servers/')({
         status: z.string().optional(),
         // A tag can be all digits, which the router reads as a number.
         tags: z.coerce.string().optional(),
+        // Ids. The router reads a single one as a number.
+        node: z.coerce.string().optional(),
+        owner: z.coerce.string().optional(),
     }),
 })

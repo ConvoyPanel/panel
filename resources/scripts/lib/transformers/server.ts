@@ -20,6 +20,7 @@ export const rawDataToServer = (data: any): Server => ({
     vmid: data.vmid,
     hostname: data.hostname,
     address: data.address ?? null,
+    addresses: data.addresses ?? [],
     name: data.name,
     description: data.description,
     lifecycle: data.lifecycle,

@@ -39,6 +39,8 @@ export interface ServerImage {
     isWindows: boolean
 }
 
+export type ConnectAddress = App.Data.Server.ConnectAddressData
+
 export interface Server {
     id: number
     /** Whether the signed-in account owns this server, rather than having had it shared with them. */
@@ -69,8 +71,10 @@ export interface Server {
     image?: ServerImage | null
     vmid: number
     hostname: string
-    /** Where people reach it. Only a list of servers has it. */
+    /** Where people reach it, or null without an address. */
     address: string | null
+    /** Every address and port forward, `address` first. Staff only. */
+    addresses: ConnectAddress[]
     name: string
     description: string | null
     /** Convoy's provisioning stage. Says nothing about suspension or power. */
