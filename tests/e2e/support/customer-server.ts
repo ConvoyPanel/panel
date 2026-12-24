@@ -19,7 +19,11 @@ export const customerServer = async (
 interface State {
     powerState?: 'running' | 'stopped'
     uptime?: number
-    pendingPowerAction?: { command: string; requestedAt: string } | null
+    pendingPowerAction?: {
+        command: string
+        requestedAt: string
+        waitedSeconds?: number
+    } | null
     lastPowerAction?: {
         command: string
         requestedAt: string
@@ -27,6 +31,21 @@ interface State {
         exitStatus: string | null
     } | null
 }
+
+/** What the state says while a command is in flight. */
+export const pendingAction = (command: string, waitedSeconds = 1) => ({
+    command,
+    requestedAt: new Date(Date.now() - waitedSeconds * 1000).toISOString(),
+    waitedSeconds,
+})
+
+/** What it says for a while after the command has worked. */
+export const finishedAction = (command: string) => ({
+    command,
+    requestedAt: new Date().toISOString(),
+    ok: true,
+    exitStatus: 'OK',
+})
 
 /** Its node isn't a real one, so its live state is answered here. */
 export const mockState = async (page: Page, state: () => State) => {

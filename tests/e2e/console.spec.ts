@@ -9,8 +9,10 @@ import {
 } from './support/console'
 import {
     customerServer,
+    finishedAction,
     mockState,
     patchServer,
+    pendingAction,
 } from './support/customer-server'
 import { storageState } from './support/users'
 
@@ -142,6 +144,113 @@ test('a console of a server that is off offers to start it and opens by itself',
     expect(command).toBe('start')
     expect(sessions.count).toBeGreaterThan(before)
     expect(hasShown).toBe(true)
+})
+
+const WAITING = 'Waiting for the server to start'
+
+test('a console opened during a restart waits for the server', async ({
+    page,
+}) => {
+    let step: 'stopping' | 'off' | 'started' = 'stopping'
+    await mockState(page, () => ({
+        powerState: step === 'off' ? 'stopped' : 'running',
+        pendingPowerAction:
+            step === 'started' ? null : pendingAction('restart'),
+        lastPowerAction: step === 'started' ? finishedAction('restart') : null,
+    }))
+    const sessions = await mockSessions(page, 'novnc')
+    const servers = await serveDisplay(page)
+    const server = await customerServer(page)
+
+    // From inside the panel, so the state is known when the console opens.
+    await page.goto(`/servers/${server.uuidShort}`)
+    await expect(page.getByRole('button', { name: 'Restarting' })).toBeVisible()
+    await page.getByRole('button', { name: 'Open console' }).click()
+    await page.getByRole('link', { name: /^Display/ }).click()
+
+    await expect(page.getByText(WAITING)).toBeVisible()
+    step = 'off'
+    await page.waitForTimeout(2_500)
+    await expect(page.getByText(WAITING)).toBeVisible()
+    expect(sessions.count).toBe(0)
+
+    step = 'started'
+    await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
+    await expect(page.getByText(WAITING)).toBeHidden()
+    expect(servers).toHaveLength(1)
+})
+
+test('a console that was opened too early waits as well', async ({ page }) => {
+    let isRestarting = false
+    let isUp = false
+    await mockState(page, () => ({
+        powerState: isRestarting && !isUp ? 'stopped' : 'running',
+        pendingPowerAction:
+            isRestarting && !isUp ? pendingAction('restart') : null,
+    }))
+    await mockSessions(page, 'novnc')
+    await routeDisplay(page, socket => {
+        // The page still has the reading from before the restart.
+        if (!isUp) {
+            isRestarting = true
+
+            return socket.close({
+                code: 1011,
+                reason: 'console process failed: VM 163 not running',
+            })
+        }
+
+        return new VncServer(socket, 640, 400)
+    })
+    const texts: string[] = []
+    await page.exposeFunction('note', (text: string) => texts.push(text))
+    await page.addInitScript(() => {
+        new MutationObserver(() => {
+            const text = document.querySelector('main [role=status]')
+            if (text) (window as any).note(text.textContent)
+        }).observe(document, { subtree: true, childList: true })
+    })
+    await openConsole(page, 'novnc')
+
+    await expect(page.getByText(WAITING)).toBeVisible()
+    isUp = true
+    await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
+    expect(texts.join()).not.toContain("Couldn't open the console")
+})
+
+test('a console opens again when the restart was over before anybody asked', async ({
+    page,
+}) => {
+    let tries = 0
+    await mockState(page, () => ({
+        lastPowerAction: tries > 0 ? finishedAction('restart') : null,
+    }))
+    await mockSessions(page, 'novnc')
+    await routeDisplay(page, socket => {
+        tries += 1
+        if (tries === 1) {
+            return socket.close({ code: 1011, reason: 'VM 163 not running' })
+        }
+
+        return new VncServer(socket, 640, 400)
+    })
+    await openConsole(page, 'novnc')
+
+    await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
+    expect(tries).toBe(2)
+})
+
+test('a server that takes long to shut down can be looked at', async ({
+    page,
+}) => {
+    await mockState(page, () => ({
+        pendingPowerAction: pendingAction('restart', 45),
+    }))
+    await mockSessions(page, 'novnc')
+    await serveDisplay(page)
+    await openConsole(page, 'novnc')
+
+    await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
 })
 
 test('a console says when the node is away', async ({ page }) => {

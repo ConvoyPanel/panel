@@ -65,6 +65,19 @@ export const isLongWait = (reading: PowerReading | undefined) =>
     (reading.pendingPowerAction?.waitedSeconds ?? 0) >= LONG_WAIT_SECONDS
 
 /**
+ * Whether the guest is on its way up: started, or shutting down for a restart.
+ * Not anymore once the shutdown takes long. The guest still runs then, and its
+ * screen may say what it waits for.
+ */
+export const isStarting = (reading: PowerReading) =>
+    starts.has(reading.pendingPowerAction?.command ?? '') &&
+    !isLongWait(reading)
+
+/** Whether the panel has started it within the last 30 seconds or so. */
+export const hasJustStarted = (reading: PowerReading) =>
+    !!reading.lastPowerAction?.ok && starts.has(reading.lastPowerAction.command)
+
+/**
  * Whether there is still a shutdown to force. A server that has restarted by
  * the time someone confirms Force restart isn't restarted once more. One that
  * ran out of its five minutes may still be shutting down, long after the
