@@ -1,5 +1,6 @@
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import { useDismissAddressChange } from '@/features/servers/detail/api.ts'
+import { mustStayOff } from '@/features/servers/lifecycle.ts'
 import type { Server } from '@/types/server.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -20,7 +21,8 @@ const AddressChangeNotice = ({ server }: { server: Server }) => {
     const dismiss = useDismissAddressChange(server.uuid)
     const change = server.addressChange
 
-    if (!change) return null
+    // Until then the VM still has the old ones.
+    if (!change || mustStayOff(server)) return null
 
     const date = formatDay(new Date(change.changedAt))
 

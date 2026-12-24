@@ -1,5 +1,5 @@
 import { monthlyBandwidth } from '@/features/bandwidth/monthly-bandwidth.ts'
-import { isUsable } from '@/features/servers/lifecycle.ts'
+import { isUsable, mustStayOff } from '@/features/servers/lifecycle.ts'
 import { describePendingChanges } from '@/features/servers/pending-changes.ts'
 import type { Server } from '@/types/server.ts'
 import { Trans } from '@lingui/react/macro'
@@ -33,13 +33,13 @@ const ServerNoticeLines = ({
 }: Props) => {
     const isInUse = isUsable(server.lifecycle) && !server.suspendedAt
     const isUnavailable = server.isGuestUnrecognized && !isAdmin
+    const hasItsVm =
+        isInUse && !server.isGuestMissing && !server.isGuestUnrecognized
+    const isKeptOff = hasItsVm && mustStayOff(server)
     const bandwidth = isInUse ? monthlyBandwidth(server).notice : null
-    // A restart is refused while its VM is gone or may be another one's.
+    // Not while a restart is refused.
     const changes =
-        isInUse &&
-        !server.isGuestMissing &&
-        !server.isGuestUnrecognized &&
-        server.pendingChanges.length > 0
+        hasItsVm && !isKeptOff && server.pendingChanges.length > 0
             ? describePendingChanges(server)
             : null
 
@@ -50,6 +50,15 @@ const ServerNoticeLines = ({
                 <NoticeLine>
                     <Trans>
                         This server isn't available. Contact your provider.
+                    </Trans>
+                </NoticeLine>
+            )}
+            {/* And here how to finish the move. */}
+            {isKeptOff && !isAdmin && (
+                <NoticeLine>
+                    <Trans>
+                        This server can't be started right now. Contact your
+                        provider.
                     </Trans>
                 </NoticeLine>
             )}

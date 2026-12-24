@@ -5,6 +5,7 @@ import {
     customerServer,
     finishedAction,
     mockState,
+    patchServer,
     pendingAction,
 } from './support/customer-server'
 import { storageState } from './support/users'
@@ -134,6 +135,18 @@ test('the console opens once a copied ISO is there, for who stays on the page', 
     expect(sessions.count).toBe(0)
     world.restart = 'done'
     await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
+})
+
+test('an ISO is only mounted while the server must stay off', async ({
+    page,
+}) => {
+    await patchServer(page, () => ({ isNetworkPending: true }))
+    const { world } = await openLibrary(page, 'mounted')
+    await page.getByRole('button', { name: 'Mount', exact: true }).click()
+
+    await expect(page.getByText('ISO mounted')).toBeVisible()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(world.sentRestart).toBe(false)
 })
 
 test('the ISO library shows a restart that somebody else waits for', async ({

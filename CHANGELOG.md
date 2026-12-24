@@ -472,8 +472,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   `is_resumable` on a deployment. The same goes for a migration inside a cluster.
 - **A server could start with the network of the node it was migrated from** when a migration stopped before its new
   bridge and addresses were written. It now stays off until they are, also after Dismiss or when its node restarts.
-  Start and Unsuspend say so. The API returns `is_network_pending` on a server, and refuses what would start it with
-  `network_pending`.
+  Start and Unsuspend say so, and the customer's page says to contact the provider. The API returns `is_network_pending`
+  on a server, and refuses what would start it with `network_pending`.
 - **A backup could be restored while a server's VM was on another node than the server**, after a migration that
   couldn't switch it over. That made a second VM on the old node and forgot the one with the data. It's refused now, and
   so is Dismiss, until the migration is finished. In the API: `is_switch_pending` on a server, and

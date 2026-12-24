@@ -264,6 +264,71 @@ test.describe('as a customer', () => {
         ).toBeDisabled()
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
+
+    for (const pending of ['isNetworkPending', 'isSwitchPending']) {
+        test(`a server that must stay off can't be started, and says who to contact: ${pending}`, async ({
+            page,
+        }) => {
+            const server = await customerServer(page)
+            const path = `/servers/${server.uuidShort}`
+            let powerState: 'running' | 'stopped' = 'stopped'
+            let isPending = true
+            await mockState(page, () => ({ powerState }))
+            await patchServer(page, () => ({
+                isNodeUnreachable: false,
+                lifecycle: 'migration_failed',
+                [pending]: isPending,
+                pendingChanges: [
+                    { change: 'memory', changedAt: '2026-12-24T09:00:00Z' },
+                ],
+                addressChange: {
+                    changedAt: '2026-12-24T09:00:00Z',
+                    addresses: [{ from: '10.0.0.4', to: '10.0.1.4' }],
+                    ports: [],
+                },
+            }))
+            const button = (name: string) =>
+                page.getByRole('button', { name, exact: true })
+            const line = page.getByText(
+                "This server can't be started right now. Contact your provider."
+            )
+            const others = page.getByText(
+                /addresses changed on|^Restart to apply/
+            )
+
+            await page.goto(path)
+            await expect(line).toBeVisible()
+            await expect(button('Start')).toBeDisabled()
+            await expect(others).toHaveCount(0)
+
+            const viewport = page.viewportSize()!
+            await page.setViewportSize({ width: 390, height: 844 })
+            await expect(button('Start')).toBeDisabled()
+            await page.setViewportSize(viewport)
+
+            await page.goto(`${path}/networking`)
+            await expect(line).toBeVisible()
+            await expect(others).toHaveCount(0)
+
+            await page.goto(`${path}/console?type=novnc`)
+            await expect(line).toBeVisible()
+            await expect(button('Start')).toHaveCount(0)
+
+            // One that still runs can be shut down, but not restarted.
+            powerState = 'running'
+            await page.goto(path)
+            await expect(button('Shut down')).toBeEnabled()
+            await expect(button('Restart')).toBeDisabled()
+
+            powerState = 'stopped'
+            isPending = false
+            await page.reload()
+            await expect(button('Start')).toBeEnabled()
+            await expect(others).toHaveCount(2)
+            await expect(line).toHaveCount(0)
+            await page.unrouteAll({ behavior: 'ignoreErrors' })
+        })
+    }
 })
 
 test.describe('as an admin', () => {

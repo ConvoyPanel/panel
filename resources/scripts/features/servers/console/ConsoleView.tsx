@@ -3,6 +3,7 @@ import {
     sendPowerCommand,
     useServer,
 } from '@/features/servers/detail/api.ts'
+import { mustStayOff } from '@/features/servers/lifecycle.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
@@ -497,7 +498,12 @@ const Notice = ({
     isBesideOutput: boolean
     onRetry: () => void
 }) => {
-    const { data: server } = useServer(serverUuid)
+    const { data: server } = useServer(serverUuid, {
+        // Nothing else on this page says when it can be started again.
+        refetchInterval: ({ state }) =>
+            state.data && mustStayOff(state.data) ? 10_000 : false,
+    })
+    const isKeptOff = !!server && mustStayOff(server)
     const name = server ? isolate(server.name) : t`The server`
     // Said until the console is there, a moment after the server runs.
     const [hasWaited, setHasWaited] = useState(false)
@@ -554,17 +560,21 @@ const Notice = ({
         if (readiness === 'off') {
             return {
                 title: t`${name} is off`,
-                action: server?.permissions.includes('power.start') && (
-                    <Button
-                        variant='outline'
-                        className={stageButton}
-                        loading={isSending}
-                        icon={<IconPlayerPlay />}
-                        onClick={() => send('start')}
-                    >
-                        <Trans>Start</Trans>
-                    </Button>
-                ),
+                text:
+                    isKeptOff &&
+                    t`This server can't be started right now. Contact your provider.`,
+                action: !isKeptOff &&
+                    server?.permissions.includes('power.start') && (
+                        <Button
+                            variant='outline'
+                            className={stageButton}
+                            loading={isSending}
+                            icon={<IconPlayerPlay />}
+                            onClick={() => send('start')}
+                        >
+                            <Trans>Start</Trans>
+                        </Button>
+                    ),
             }
         }
         const refused =

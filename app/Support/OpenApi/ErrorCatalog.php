@@ -61,7 +61,7 @@ final class ErrorCatalog
         'power_action_in_progress' => [409, 'The last power command is still running.'],
         'power_action_refused' => [409, "Proxmox didn't run the last power command."],
         'restore_incomplete' => [409, "The settings weren't applied after the last restore, so the server can't start."],
-        'network_pending' => [409, "The server's last migration failed before its new network settings were written, so it can't start or move again. `POST /servers/{server}/migration/resume` tries the steps that are left again."],
+        'network_pending' => [409, "The server's last migration failed before its new network settings were written, so it can't start or move again. In the application API, `POST /servers/{server}/migration/resume` tries the steps that are left again."],
         'config_modified' => [409, "The server's configuration changed in Proxmox at the same time. Try again."],
         'no_running_rebuild' => [409, 'No rebuild is running.'],
         'rebuild_past_cancel' => [409, 'The rebuild is too far along to cancel.'],

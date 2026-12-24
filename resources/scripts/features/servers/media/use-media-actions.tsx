@@ -4,6 +4,7 @@ import {
     refreshServer,
     useServer,
 } from '@/features/servers/detail/api.ts'
+import { mustStayOff } from '@/features/servers/lifecycle.ts'
 import {
     type ServerMedia,
     ejectMedia,
@@ -157,7 +158,11 @@ const useMediaActions = (uuid: string) => {
             }
         }
 
-        if (can('power.restart') && can('power.start')) {
+        if (
+            can('power.restart') &&
+            can('power.start') &&
+            !(server && mustStayOff(server))
+        ) {
             // Also ends a power action the panel still waits for, which would
             // refuse the restart.
             const state = await readServerState(uuid).catch(() => undefined)

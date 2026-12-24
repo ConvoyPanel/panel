@@ -1,3 +1,4 @@
+import { mustStayOff } from '@/features/servers/lifecycle.ts'
 import type { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { joinList } from '@/utils/list.ts'
@@ -124,7 +125,7 @@ export const describeMigrationBlock = (
         return t`Resolve the flag on this server first.`
     }
 
-    return server.isNetworkPending || server.isSwitchPending
+    return mustStayOff(server)
         ? t`This server's last migration isn't finished. Try its remaining steps again first.`
         : null
 }

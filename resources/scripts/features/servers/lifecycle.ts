@@ -16,9 +16,18 @@ export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
     lifecycle === 'ready' || lifecycle === 'migration_failed'
 
 /**
+ * Whether its VM still has the network of the node it was moved from, so that
+ * nothing starts it until an administrator has finished the move.
+ */
+export const mustStayOff = (server: {
+    isNetworkPending: boolean
+    isSwitchPending: boolean
+}) => server.isNetworkPending || server.isSwitchPending
+
+/**
  * Whether the API takes a power command for this server. It refuses what would get
  * in the way of an install, a restore, a move or a deletion, and what would start a
- * VM that still has the network of the node it was moved from.
+ * VM that must stay off.
  */
 export const allowsPower = (
     server: {
@@ -32,7 +41,7 @@ export const allowsPower = (
         case 'ready':
         case 'migration_failed':
             return (
-                !(server.isNetworkPending || server.isSwitchPending) ||
+                !mustStayOff(server) ||
                 action === 'shutdown' ||
                 action === 'kill'
             )

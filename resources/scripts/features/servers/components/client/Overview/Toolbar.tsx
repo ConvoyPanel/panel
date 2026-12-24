@@ -23,6 +23,7 @@ import {
     useServer,
     useServerState,
 } from '@/features/servers/detail/api.ts'
+import { mustStayOff } from '@/features/servers/lifecycle.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconDots,
@@ -94,15 +95,23 @@ const Toolbar = () => {
         isUnknown || isUnavailable ? undefined : state?.powerState
     const isOff = powerState === 'stopped'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
+    const isKeptOff = !!server && mustStayOff(server)
     const isRestartNeeded =
-        (server?.pendingChanges.length ?? 0) > 0 && !isUnavailable
+        (server?.pendingChanges.length ?? 0) > 0 && !isUnavailable && !isKeptOff
     const canConsole = can('console.session') && !!server
     const isConsoleDown =
         isUnavailable || (isUnknown && !!server?.isNodeUnreachable)
     const canKill = allowed('kill')
     const canRename = can('settings.rename') && !!server
     const hasMenu = canRename || canConsole || canKill
-    const power = { powerState, busy, allowed, onAction, isRestartNeeded }
+    const power = {
+        powerState,
+        busy,
+        allowed,
+        mustStayOff: isKeptOff,
+        onAction,
+        isRestartNeeded,
+    }
     const powerButtons = <PowerButtons {...power} />
 
     const consoleAction: PhoneAction = {

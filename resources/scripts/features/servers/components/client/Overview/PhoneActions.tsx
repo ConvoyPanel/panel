@@ -33,6 +33,7 @@ export const powerPhoneActions = ({
     powerState,
     busy,
     allowed,
+    mustStayOff = false,
     onAction,
     isRestartNeeded = false,
 }: PowerButtonsProps): PhoneAction[] => {
@@ -67,7 +68,9 @@ export const powerPhoneActions = ({
                 busy === action.id ||
                 (action.id === 'restart' && busy === 'reset'),
             disabled:
-                (action.id !== 'start' && powerState !== 'running') || !!busy,
+                (action.id !== 'start' && powerState !== 'running') ||
+                (action.id !== 'shutdown' && mustStayOff) ||
+                !!busy,
             onClick: () => onAction(action.id),
         }))
 }

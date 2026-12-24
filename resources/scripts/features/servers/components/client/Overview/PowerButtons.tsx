@@ -57,6 +57,8 @@ export interface PowerButtonsProps {
     /** The action in flight, from the live state or a request being sent. */
     busy: string | undefined
     allowed: (action: PowerAction) => boolean
+    /** The server can't be started for now, so Start and Restart are off. */
+    mustStayOff?: boolean
     onAction: (action: PowerAction) => void
     /** Something waits for a restart: Restart has the notice's dot. */
     isRestartNeeded?: boolean
@@ -74,6 +76,7 @@ const PowerButtons = ({
     powerState,
     busy,
     allowed,
+    mustStayOff = false,
     onAction,
     isRestartNeeded = false,
 }: PowerButtonsProps) => {
@@ -84,7 +87,7 @@ const PowerButtons = ({
                 holdWidth={false}
                 loading={busy === 'start'}
                 pendingLabel={t`Starting`}
-                disabled={!!busy}
+                disabled={!!busy || mustStayOff}
                 onClick={() => onAction('start')}
             >
                 <Trans>Start</Trans>
@@ -103,7 +106,7 @@ const PowerButtons = ({
                     holdWidth={false}
                     loading={busy === 'restart' || busy === 'reset'}
                     pendingLabel={t`Restarting`}
-                    disabled={disabled}
+                    disabled={disabled || mustStayOff}
                     onClick={() => onAction('restart')}
                 >
                     {isRestartNeeded && <NoticeDot />}

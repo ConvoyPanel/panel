@@ -137,7 +137,10 @@ it('only stops a server that has the network of the node it was moved from', fun
             } else {
                 expect($response->status())->toBe(409, $is)
                     ->and($response->json('code'))->toBe('network_pending', $is)
-                    ->and($response->json('message'))->toContain("so it can't be started");
+                    // A customer has no page to finish the move on.
+                    ->and($response->json('message'))->toBe(in_array($sender, ['customer', 'account token'], true)
+                        ? "This server can't be started right now. Contact your provider."
+                        : "Convoy couldn't write this server's network settings after it was moved, so it can't be started. An administrator can try again on the server's page.", $is);
             }
 
             app(ServerPowerLockService::class)->release($this->server);
