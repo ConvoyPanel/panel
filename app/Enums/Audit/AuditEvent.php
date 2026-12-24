@@ -66,6 +66,9 @@ enum AuditEvent: string
     // catalog change every time PowerCommand grows. The frontend renders this one key through an
     // exhaustive map over PowerCommand, which is itself a generated TS union.
     case SERVER_POWER_SENT = 'server.power.sent';
+    // Recorded by the node's poll: the server ran before its node restarted, and Proxmox didn't
+    // start it again. Properties carry the cause, a MissedStartCause. Actor is the SystemActor.
+    case SERVER_START_MISSED = 'server.power.start-missed';
     case SERVER_REINSTALLED = 'server.reinstalled';
     case SERVER_INSTALLATION_RETRIED = 'server.installation.retried';
     case SERVER_RENAMED = 'server.renamed';

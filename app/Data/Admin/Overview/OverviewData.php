@@ -40,5 +40,12 @@ class OverviewData extends Data
         public ?PanelHealthData $panel = null,
         /** Set while the scheduler or the queue worker isn't running. */
         public ?BackgroundJobsData $backgroundJobs = null,
+        /**
+         * Servers that ran before their node restarted and are off now, by node. Not cached.
+         *
+         * @var DataCollection<int, NodeMissedStartsData> $missedStarts
+         */
+        #[Unwrapped]
+        public ?DataCollection $missedStarts = null,
     ) {}
 }

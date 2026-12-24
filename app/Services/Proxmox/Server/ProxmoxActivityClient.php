@@ -6,6 +6,7 @@ use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Data\Server\Proxmox\Activity\TaskLogData;
 use App\Exceptions\Proxmox\RequestException;
 use App\Services\Proxmox\ProxmoxClient;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 
@@ -30,6 +31,30 @@ class ProxmoxActivityClient extends ProxmoxClient
                     'source' => $source,
                 ]
             )
+            ->json();
+
+        return collect($this->getData($response))->map(
+            fn (array $task) => TaskData::fromRaw($task)
+        );
+    }
+
+    /**
+     * The node's own tasks of one type that began since then, running ones included.
+     *
+     * @return Collection<int, TaskData>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getNodeTasks(string $type, CarbonImmutable $since): Collection
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/tasks', [
+                'typefilter' => $type,
+                'since' => $since->getTimestamp(),
+                'source' => 'all',
+                'limit' => 1000,
+            ])
             ->json();
 
         return collect($this->getData($response))->map(
