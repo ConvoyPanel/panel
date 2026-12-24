@@ -113,6 +113,7 @@ class NetworkInterfaceController
                 'port_forward_limit',
                 'public_address',
             ]),
+            $request->boolean('is_isolated', true),
         );
 
         Audit::record(
@@ -140,6 +141,13 @@ class NetworkInterfaceController
             } else {
                 $data['vlan_tag'] = null;
             }
+        }
+
+        // First, because Proxmox can refuse it.
+        $isIsolated = $request->boolean('is_isolated', $networkInterface->is_isolated);
+        $changesIsolation = $networkInterface->isManagedNat() && $isIsolated !== $networkInterface->is_isolated;
+        if ($changesIsolation) {
+            $this->natNetworks->setIsolation($networkInterface, $isIsolated);
         }
 
         $networkInterface->update($data);
@@ -181,7 +189,10 @@ class NetworkInterfaceController
             subject: $node,
             properties: [
                 'name' => $networkInterface->name,
-                'changed' => $networkInterface->getChangedAttributeNames(),
+                'changed' => array_values(array_unique([
+                    ...$networkInterface->getChangedAttributeNames(),
+                    ...($changesIsolation ? ['is_isolated'] : []),
+                ])),
             ],
         );
 

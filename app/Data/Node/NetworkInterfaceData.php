@@ -34,6 +34,8 @@ class NetworkInterfaceData extends Data
         public bool $isManagedNat,
         /** A NAT network Proxmox no longer lists, so no server can use it. */
         public bool $isMissing,
+        /** On a NAT network Convoy made: its servers can't reach each other on it. */
+        public bool $isIsolated,
         /** Whether automatic placement may pick it. */
         public bool $isPlacementTarget,
         public ?int $portForwardStart,
@@ -85,6 +87,7 @@ class NetworkInterfaceData extends Data
             allowedVlanTags: $interface->allowedVlanTags()?->toString(),
             isManagedNat: $interface->isManagedNat(),
             isMissing: $interface->is_missing ?? false,
+            isIsolated: $interface->is_isolated ?? false,
             isPlacementTarget: $interface->is_placement_target ?? true,
             portForwardStart: $interface->port_forward_start,
             portForwardEnd: $interface->port_forward_end,

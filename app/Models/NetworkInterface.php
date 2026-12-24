@@ -22,6 +22,7 @@ use Illuminate\Support\Collection;
  * @property ?string $sdn_zone
  * @property bool $is_placement_target Whether automatic placement may pick it.
  * @property bool $is_missing A NAT network Convoy made that Proxmox no longer has.
+ * @property bool $is_isolated On a NAT network Convoy made: its servers can't reach each other on it.
  * @property bool $is_node_blocked The node's Anchor keeps the servers on it off the node's own ports and its tailnet.
  * @property bool $is_node_block_waiting It will, once no server on it uses the node for DNS.
  * @property array<int, int>|null $node_block_waits Those servers: id => when it was last seen to, as a Unix time.
@@ -64,6 +65,7 @@ class NetworkInterface extends Model
         'is_vlan_aware' => false,
         'is_placement_target' => true,
         'is_missing' => false,
+        'is_isolated' => false,
         'is_node_blocked' => false,
         'is_node_block_waiting' => false,
     ];
@@ -80,6 +82,8 @@ class NetworkInterface extends Model
         'public_address' => 'nullable|string|max:255',
         // Off, automatic placement doesn't pick the bridge. It can still be chosen by hand.
         'is_placement_target' => 'sometimes|boolean',
+        // Only on a NAT network Convoy made.
+        'is_isolated' => 'sometimes|boolean',
     ];
 
     /**
@@ -104,6 +108,7 @@ class NetworkInterface extends Model
             'is_vlan_aware' => 'boolean',
             'is_placement_target' => 'boolean',
             'is_missing' => 'boolean',
+            'is_isolated' => 'boolean',
             'is_node_blocked' => 'boolean',
             'is_node_block_waiting' => 'boolean',
             'node_block_waits' => 'array',

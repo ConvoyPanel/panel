@@ -45,6 +45,10 @@ class NetworkInterfaceRequest extends BaseApiRequest
                     }
                 }
 
+                if (! $isManagedNat && ! $this instanceof NatNetworkRequest && $this->boolean('is_isolated')) {
+                    $validator->errors()->add('is_isolated', __('Only servers on a NAT network made in Convoy can be separated.'));
+                }
+
                 // Proxmox decides for a bridge it lists. Asking for the other
                 // setting is refused, so the admin knows where to change it.
                 $bridge = ($this->has('is_vlan_aware') || $this->filled('vlan_tag')) ? $this->bridge() : null;
@@ -101,7 +105,8 @@ class NetworkInterfaceRequest extends BaseApiRequest
      */
     public function interfaceAttributes(): array
     {
-        $data = $this->validated();
+        // Changed through Proxmox, not with the other fields.
+        $data = Arr::except($this->validated(), 'is_isolated');
         $bridge = $this->bridge();
 
         if ($bridge !== null) {

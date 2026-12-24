@@ -43,12 +43,24 @@ class ProxmoxSdnClient extends ProxmoxClient
         ]);
     }
 
-    public function createVnet(string $vnet, string $zone): void
+    /**
+     * With `isolated`, guests on the vnet reach its gateway and not each other. Proxmox sets that
+     * up when a guest starts. It came with Proxmox VE 8.3, and older ones refuse the option.
+     */
+    public function createVnet(string $vnet, string $zone, bool $isolated = false): void
     {
         $this->getHttpClient()->post('/api2/json/cluster/sdn/vnets', [
             'vnet' => $vnet,
             'zone' => $zone,
+            ...($isolated ? ['isolate-ports' => 1] : []),
         ]);
+    }
+
+    public function setVnetIsolation(string $vnet, bool $isolated): void
+    {
+        $this->getHttpClient()
+            ->withUrlParameters(['vnet' => $vnet])
+            ->put('/api2/json/cluster/sdn/vnets/{vnet}', ['isolate-ports' => $isolated ? 1 : 0]);
     }
 
     /**
