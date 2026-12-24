@@ -1,3 +1,5 @@
+import useVlansModalStore from '@/features/nodes/hooks/use-vlans-modal-store.ts'
+import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import { NetworkInterface } from '@/types/network-interface.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -33,6 +35,7 @@ const PoolVlanPicker = ({
 }) => {
     const { t } = useLingui()
     const { control } = useFormContext()
+    const openModal = useOpenModal(useVlansModalStore)
     const vlans = networkInterface.vlans.filter(
         vlan => vlan.id !== null && vlan.isAllowed
     )
@@ -52,7 +55,23 @@ const PoolVlanPicker = ({
             name={'vlanTag'}
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>VLAN</FormLabel>
+                    <div className={'flex items-center justify-between gap-2'}>
+                        <FormLabel>VLAN</FormLabel>
+                        <button
+                            type={'button'}
+                            className={
+                                'text-hint text-muted-foreground hover:text-foreground cursor-pointer underline-offset-4 hover:underline'
+                            }
+                            onClick={() =>
+                                openModal('create', {
+                                    networkInterface,
+                                    vlan: null,
+                                })
+                            }
+                        >
+                            <Trans>Declare VLAN</Trans>
+                        </button>
+                    </div>
                     <Select
                         items={items}
                         value={field.value ? String(field.value) : ANY}

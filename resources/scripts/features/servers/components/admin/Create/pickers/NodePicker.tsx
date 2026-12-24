@@ -277,7 +277,12 @@ export const useChangeNode = () => {
 }
 
 /** The node as a field, on the stepped page. */
-const NodePicker = () => {
+const NodePicker = ({
+    showTags = true,
+}: {
+    /** Off where the field is too narrow for its tags. */
+    showTags?: boolean
+}) => {
     const { t } = useLingui()
     const nodeId = useWatch({ name: 'nodeId' })
     const { data, isLoading } = useNodeOptions()
@@ -318,10 +323,12 @@ const NodePicker = () => {
                                                     >
                                                         {selected.displayName}
                                                     </span>
-                                                    <NodeTags
-                                                        tags={selected.tags}
-                                                        max={2}
-                                                    />
+                                                    {showTags && (
+                                                        <NodeTags
+                                                            tags={selected.tags}
+                                                            max={2}
+                                                        />
+                                                    )}
                                                 </span>
                                             ) : undefined
                                         }

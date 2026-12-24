@@ -1,7 +1,10 @@
-import {
-    addressBlockGroupSchema,
-    createAddressBlockGroup,
-} from '@/features/ipam/api.ts'
+import { createAddressBlockGroup, newPoolSchema } from '@/features/ipam/api.ts'
+import NetworkFields from '@/features/ipam/components/AddressBlock/NetworkFields.tsx'
+import PoolNodeFields, {
+    PoolVlanDialog,
+} from '@/features/ipam/components/AddressBlock/PoolNodeFields.tsx'
+import { ONE_ADDRESS } from '@/features/ipam/network.ts'
+import { useNodeOptions } from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
@@ -17,7 +20,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
-import { InputForm, TextareaForm } from '@/components/ui/Forms'
+import { InputForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -34,23 +37,35 @@ interface Props {
     mutate: Mutator<PaginatedAddressBlockGroups>
 }
 
+/**
+ * The pool, its first network and the bridge that uses it. More blocks and
+ * nodes, nameservers and a description are added on the pool's own page.
+ */
 const CreateBlockGroupModal = ({ mutate }: Props) => {
     const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const navigate = useNavigate()
+    // Without a node there is nothing to attach the pool to yet.
+    const { data: nodes } = useNodeOptions()
+    const hasNodes = nodes === undefined || nodes.items.length > 0
+    const schema = newPoolSchema(hasNodes)
 
     const form = useForm({
-        resolver: zodResolver(addressBlockGroupSchema),
+        resolver: zodResolver(schema),
         defaultValues: {
             name: '',
-            description: '',
-            nameservers: '',
+            network: '',
+            gateway: '',
+            eachServerGets: ONE_ADDRESS,
+            nodeId: '',
+            networkInterfaceId: '',
+            vlanTag: '',
         },
     })
 
     const [afterClose, onOpenChangeComplete] = useAfterClose()
 
-    const submit = async (data: z.infer<typeof addressBlockGroupSchema>) => {
+    const submit = async (data: z.infer<typeof schema>) => {
         try {
             const blockGroup = await createAddressBlockGroup(data)
 
@@ -66,13 +81,15 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
             afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: t`Pool added`, type: 'success' })
-            // Its blocks and nodes come next, and are added on its own page.
             await navigate({
                 to: '/admin/ipam/$addressBlockGroupId',
                 params: { addressBlockGroupId: String(blockGroup.id) },
             })
         } catch (e) {
-            setFormError(form, e, t`Couldn't add the pool`)
+            setFormError(form, e, t`Couldn't add the pool`, {
+                cidr: 'network',
+                prefix_length_to: 'eachServerGets',
+            })
         }
     }
 
@@ -97,25 +114,12 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form
-                        noValidate
-                        onSubmit={form.handleSubmit(submit as any)}
-                    >
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
-                                <TextareaForm
-                                    name={'description'}
-                                    label={t`Description`}
-                                />
-                                <InputForm
-                                    name={'nameservers'}
-                                    technical
-                                    label={t`Nameservers`}
-                                    placeholder={'1.1.1.1 1.0.0.1'}
-                                    className={'font-mono'}
-                                    description={t`For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank uses the node’s, or the ones in Settings.`}
-                                />
+                                <NetworkFields />
+                                {hasNodes && <PoolNodeFields />}
                             </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
@@ -131,6 +135,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>
+                    <PoolVlanDialog />
                 </Form>
             </ResponsiveDialogContent>
         </ResponsiveDialog>

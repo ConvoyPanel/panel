@@ -118,8 +118,16 @@ test('adding a block to a pool updates its count', async ({ page }) => {
 
         await page.getByRole('button', { name: 'Add block' }).click()
         const dialog = page.getByRole('dialog', { name: 'Add block' })
-        await dialog.getByLabel('Base IP').fill('198.51.100.0')
+        await dialog
+            .getByLabel('Network', { exact: true })
+            .fill('198.51.100.0/24')
+        await expect(
+            dialog.getByText('256 addresses, 254 usable')
+        ).toBeVisible()
         await dialog.getByLabel('Gateway').fill('198.51.100.1')
+        await expect(
+            dialog.getByText('256 addresses, 253 usable')
+        ).toBeVisible()
         await dialog.getByRole('button', { name: 'Add block' }).click()
         await expect(dialog).toBeHidden()
 
