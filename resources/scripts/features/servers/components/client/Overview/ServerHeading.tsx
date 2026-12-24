@@ -1,21 +1,15 @@
-import type { PendingPowerAction } from '@/types/server'
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
+import {
+    type HeadingState,
+    describeLiveState,
+} from '@/features/servers/components/live-state.ts'
+import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { formatDistanceStrict, subSeconds } from 'date-fns'
-import { Fragment, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { StatusDot } from '@/components/ui/Status'
 import { Heading } from '@/components/ui/Typography'
-
-/** What the live state endpoint says, the parts the heading reads. */
-export interface HeadingState {
-    powerState: string
-    /** Seconds. */
-    uptime: number
-    pendingPowerAction?: Pick<PendingPowerAction, 'command'> | null
-}
 
 interface Props {
     name: string | undefined
@@ -28,16 +22,11 @@ interface Props {
     hideState?: boolean
     /** Condition pills (Installing, Suspended, Failed), after the state. */
     conditions?: ReactNode
-}
-
-const transitions: Record<PendingPowerAction['command'], MessageDescriptor> = {
-    start: msg`Starting`,
-    restart: msg`Restarting`,
-    shutdown: msg`Shutting down`,
-    kill: msg`Stopping`,
-    reset: msg`Restarting`,
-    resume: msg`Starting`,
-    suspend: msg`Suspending`,
+    /**
+     * On a phone, a line under the state in place of the hostname: the address
+     * (`PhoneAddress`), and for staff the owner and the node.
+     */
+    phoneDetails?: ReactNode[]
 }
 
 const LiveState = ({
@@ -59,26 +48,54 @@ const LiveState = ({
 
     if (!state) return <Skeleton className={'h-4 w-16'} />
 
-    const pending = state.pendingPowerAction?.command
+    const { tone, label } = describeLiveState(state)
 
-    if (pending) {
-        return (
-            <StatusDot tone={'warning'} strong>
-                {i18n._(transitions[pending])}
-            </StatusDot>
-        )
-    }
-
-    return state.powerState === 'running' ? (
-        <StatusDot tone={'success'} strong>
-            <Trans>Running</Trans>
-        </StatusDot>
-    ) : (
-        <StatusDot tone={'neutral'} strong>
-            <Trans>Stopped</Trans>
+    return (
+        <StatusDot tone={tone} strong>
+            {i18n._(label)}
         </StatusDot>
     )
 }
+
+/**
+ * Items on one line with a dot between them. Each brings the dot before it,
+ * and the clip hides the one of whichever item starts a line, so a line that
+ * wraps has no dot at either end. It stops 3px short of the text, for the
+ * focus ring.
+ */
+const DotLine = ({
+    className,
+    children,
+}: {
+    className?: string
+    children: ReactNode
+}) => (
+    <div
+        className={cn(
+            'text-muted-foreground -ml-[27px] flex min-h-5 min-w-0 flex-wrap items-center gap-y-1 tabular-nums [clip-path:inset(-4px_-4px_-4px_24px)]',
+            className
+        )}
+    >
+        {children}
+    </div>
+)
+
+const DotItem = ({
+    className,
+    children,
+}: {
+    className?: string
+    children: ReactNode
+}) => (
+    <div
+        className={cn(
+            'before:bg-placeholder relative flex max-w-full min-w-0 items-center pl-[27px] before:absolute before:left-3 before:size-[3px] before:rounded-full',
+            className
+        )}
+    >
+        {children}
+    </div>
+)
 
 /**
  * A server's name at the resource size and its identity line under it: the
@@ -93,6 +110,7 @@ const ServerHeading = ({
     unknown,
     hideState = false,
     conditions,
+    phoneDetails,
 }: Props) => {
     const isUp =
         !unknown &&
@@ -118,13 +136,7 @@ const ServerHeading = ({
                 <Trans>Uptime: {uptime}</Trans>
             </span>
         ),
-        hostname && (
-            <span key={'hostname'} className={'min-w-0 truncate'}>
-                <bdi>{hostname}</bdi>
-            </span>
-        ),
     ].filter(Boolean)
-
     return (
         <div className={'flex min-w-0 flex-col gap-1.5'}>
             {name ? (
@@ -134,25 +146,23 @@ const ServerHeading = ({
             ) : (
                 <Skeleton className={'my-1 h-8 w-56'} />
             )}
-            <div
-                className={
-                    'text-muted-foreground flex min-h-5 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 tabular-nums'
-                }
-            >
+            <DotLine>
                 {items.map((item, index) => (
-                    <Fragment key={index}>
-                        {index > 0 && (
-                            <span
-                                aria-hidden
-                                className={
-                                    'bg-placeholder size-[3px] shrink-0 rounded-full'
-                                }
-                            />
-                        )}
-                        {item}
-                    </Fragment>
+                    <DotItem key={index}>{item}</DotItem>
                 ))}
-            </div>
+                {hostname && (
+                    <DotItem className={cn(phoneDetails && 'max-sm:hidden')}>
+                        <bdi className={'min-w-0 truncate'}>{hostname}</bdi>
+                    </DotItem>
+                )}
+            </DotLine>
+            {phoneDetails && (
+                <DotLine className={'sm:hidden'}>
+                    {phoneDetails.map((item, index) => (
+                        <DotItem key={index}>{item}</DotItem>
+                    ))}
+                </DotLine>
+            )}
         </div>
     )
 }

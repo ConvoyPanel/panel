@@ -8,6 +8,7 @@ import GuestMissingNotice from '@/features/servers/components/admin/detail/Guest
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
 import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
+import PhoneAddress from '@/features/servers/components/client/Overview/PhoneAddress.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
     type Specification,
@@ -85,6 +86,30 @@ const Owner = ({ userId }: { userId: number }) => {
         </Link>
     )
 }
+
+/** What the Details card says further down, where a phone has it at once. */
+const phoneDetails = (server: Server) =>
+    [
+        server.address && (
+            <PhoneAddress key={'address'} address={server.address} short />
+        ),
+        <Link
+            key={'owner'}
+            to={'/admin/users/$userId'}
+            params={{ userId: String(server.userId) }}
+            className={'min-w-0 truncate'}
+        >
+            <bdi>{server.owner?.name ?? t`User ${server.userId}`}</bdi>
+        </Link>,
+        <Link
+            key={'node'}
+            to={'/admin/nodes/$nodeId'}
+            params={{ nodeId: String(server.nodeId) }}
+            className={'min-w-0 truncate'}
+        >
+            <bdi>{server.node?.displayName ?? t`Node ${server.nodeId}`}</bdi>
+        </Link>,
+    ].filter(Boolean)
 
 /* The allocations. Node sits with Details (where it runs, who owns it) so the
    two trays side by side hold five rows each and keep their 44px rows. */
@@ -167,6 +192,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 unknown={state.isError && !state.data}
                 hideState={!!server && !isReady}
                 conditions={conditions || undefined}
+                phoneDetails={server && phoneDetails(server)}
             />
 
             {server && (

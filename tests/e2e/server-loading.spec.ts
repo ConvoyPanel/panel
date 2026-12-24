@@ -143,14 +143,18 @@ for (const [name, path, title] of [
         page,
     }) => {
         await openSlowly(page, path)
-        await expect(page.getByText(title).first()).toBeVisible()
+        await expect(
+            page.getByText(title).filter({ visible: true }).first()
+        ).toBeVisible()
         await expectNothingMoved(page)
     })
 
     test(`${name} keeps its cards in place on a phone`, async ({ page }) => {
         await page.setViewportSize(phone)
         await openSlowly(page, path)
-        await expect(page.getByText(title).first()).toBeVisible()
+        await expect(
+            page.getByText(title).filter({ visible: true }).first()
+        ).toBeVisible()
         await expectNothingMoved(page)
     })
 }

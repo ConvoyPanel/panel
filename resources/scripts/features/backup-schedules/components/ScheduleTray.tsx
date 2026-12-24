@@ -310,9 +310,33 @@ const ScheduleTray = ({ serverUuid }: Props) => {
 
     if (isLoading || !data) return <ScheduleTraySkeleton />
 
+    const isEmpty = data.rows.length === 0
+
     return (
         <>
-            <Card>
+            {/* On a phone the backups come first when there is nothing here,
+                and this is one line under them. */}
+            {isEmpty && (
+                <Card className={'order-last sm:hidden'}>
+                    <CardContent variant='rows'>
+                        <CardRow>
+                            <span className='text-muted-foreground'>
+                                <Trans>No schedules</Trans>
+                            </span>
+                            {canManage && (
+                                <Button
+                                    variant='outline'
+                                    size='sm'
+                                    onClick={() => setTarget({ mode: 'new' })}
+                                >
+                                    <Trans>New schedule</Trans>
+                                </Button>
+                            )}
+                        </CardRow>
+                    </CardContent>
+                </Card>
+            )}
+            <Card className={cn(isEmpty && 'max-sm:hidden')}>
                 <CardTable
                     stackOnPhone
                     title={t`Schedules`}
