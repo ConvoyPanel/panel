@@ -8,7 +8,10 @@ import type { AuthenticatedUser, BaseUser } from '@/types/user.ts'
  */
 
 /** `manage` covers `read` on the same resource, as AdminPermission::satisfies() does. */
-const holds = (held: AdminPermission[], permission: AdminPermission) =>
+export const holdsPermission = (
+    held: AdminPermission[],
+    permission: AdminPermission
+) =>
     held.includes(permission) ||
     (permission.endsWith('.read') &&
         held.includes(
@@ -23,7 +26,7 @@ export const canAssignRole = (
     (me.isRootAdmin ||
         (!role.isSuperadmin &&
             role.permissions.every(permission =>
-                holds(me.adminPermissions, permission)
+                holdsPermission(me.adminPermissions, permission)
             )))
 
 export const canManageUser = (

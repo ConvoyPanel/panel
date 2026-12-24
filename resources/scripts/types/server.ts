@@ -64,6 +64,8 @@ export interface Server {
      * The image it was last installed from, on the server lists. Null when nothing is on
      * record; absent where the endpoint did not load it.
      */
+    /** What a search found it by, when that isn't its name. */
+    match: App.Data.Server.ServerMatchData | null
     image?: ServerImage | null
     vmid: number
     hostname: string

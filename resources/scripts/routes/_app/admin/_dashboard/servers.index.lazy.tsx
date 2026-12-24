@@ -3,6 +3,7 @@ import { overviewQueries } from '@/features/overview/api.ts'
 import { useServerTags, useServers } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
+import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerBulkTags from '@/features/servers/components/admin/ServerBulkTags.tsx'
@@ -138,6 +139,9 @@ const ServerName = ({ server }: { server: Server }) => (
             >
                 <bdi>{server.name}</bdi>
             </Link>
+            {server.match?.field !== 'hostname' && (
+                <ServerMatch match={server.match} />
+            )}
             {server.flagReason && (
                 <TooltipProvider>
                     <Tooltip>

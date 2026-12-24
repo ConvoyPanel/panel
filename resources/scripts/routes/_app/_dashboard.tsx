@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_app/_dashboard')({
         useTitle()
 
         return (
-            <AppLayout routes={nav}>
+            <AppLayout routes={clientNav}>
                 <Outlet />
             </AppLayout>
         )
@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_app/_dashboard')({
     },
 })
 
-const nav: SidebarNav = {
+export const clientNav: SidebarNav = {
     key: 'client',
     groups: [
         {

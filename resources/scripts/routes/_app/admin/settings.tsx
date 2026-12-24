@@ -21,7 +21,7 @@ import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 // One route per section, drilled in from the admin console. Only add an item
 // here once its route file exists — a nav that points at nothing is how the
 // client server tabs ended up declared-but-missing.
-const nav: SidebarNav = {
+export const settingsNav: SidebarNav = {
     key: 'admin-settings',
     back: { label: msg`Admin`, to: '/admin' },
     context: {
@@ -82,7 +82,7 @@ const SettingsLayout = () => {
     useTitle(t`Settings`)
 
     return (
-        <AppLayout routes={nav}>
+        <AppLayout routes={settingsNav}>
             <Outlet />
         </AppLayout>
     )

@@ -1,12 +1,10 @@
-import { logout } from '@/features/auth/api.ts'
-import { currentUserQueries, useUser } from '@/features/auth/api.ts'
-import { identityQueries } from '@/features/auth/identity/api.ts'
+import { useUser } from '@/features/auth/api.ts'
+import useSignOut from '@/features/auth/use-sign-out.ts'
 import { useTheme } from '@/providers/theme-provider.tsx'
 import { cn } from '@/utils'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation, useRouter } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 
 import {
     DropdownMenu,
@@ -40,20 +38,9 @@ const AccountMenu = () => {
     const { t, i18n } = useLingui()
     const { theme, setTheme } = useTheme()
     const { data: user } = useUser()
-    const queryClient = useQueryClient()
-
-    const { navigate } = useRouter()
+    const signOut = useSignOut()
     const pathname = useLocation({ select: location => location.pathname })
     const isAdminArea = pathname.startsWith('/admin')
-
-    const signout = async () => {
-        await logout()
-        // Identity confirmation lives in the session the logout just destroyed;
-        // drop the cached answer with the rest of the session's state.
-        queryClient.removeQueries({ queryKey: identityQueries.all() })
-        queryClient.removeQueries({ queryKey: currentUserQueries.all() })
-        await navigate({ to: '/auth/login' })
-    }
 
     return (
         <DropdownMenu>
@@ -175,7 +162,7 @@ const AccountMenu = () => {
                     </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={signout}>
+                <DropdownMenuItem onClick={signOut}>
                     <Trans>Sign out</Trans>
                 </DropdownMenuItem>
             </DropdownMenuContent>
