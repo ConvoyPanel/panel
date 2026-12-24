@@ -59,8 +59,8 @@ class StepWaitData extends Data
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $step->deployment_id);
 
         return collect([$transfer?->sourceNode, $transfer?->destinationNode, $server->node])
-            // A deletion also needs the nodes that a migration left something on.
-            ->merge($step->deployment->type === DeploymentType::DELETE ? app(MigrationLeftoverService::class)->nodes($server) : [])
+            // A deletion also needs the node that has the VM of a server that couldn't be switched over.
+            ->merge($step->deployment->type === DeploymentType::DELETE ? app(MigrationLeftoverService::class)->neededNodes($server) : [])
             ->filter()
             ->first(fn (Node $node) => SkipIfNodeIsDown::isDown($node));
     }

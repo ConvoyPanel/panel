@@ -226,8 +226,6 @@ it('knows every place that sends something to a VM that may not be the server\'s
 
     // A new one here needs a reason why the VM can't be compared with the server first.
     expect($uses)->toBe([
-        // A copy whose UUID was compared by the job.
-        'Jobs/Server/RemoveMigrationCopyJob.php' => ['MIGRATION_COPY'],
         // The traffic of all servers, every five minutes.
         'Services/Nodes/ServerUsagesSyncService.php' => ['COMPARED_REGULARLY'],
         // Restores a server whose VM is gone.
@@ -236,7 +234,7 @@ it('knows every place that sends something to a VM that may not be the server\'s
         // An administrator confirmed or imported the VM, and the comparison itself.
         'Services/Servers/GuestIdentityService.php' => ['GETS_ITS_UUID', 'GETS_ITS_UUID', 'COMPARED_BY_CALLER'],
         // What a migration left on another node, compared right before.
-        'Services/Servers/MigrationLeftoverService.php' => ['MIGRATION_COPY'],
+        'Services/Servers/LeftoverGuestService.php' => ['MIGRATION_COPY'],
         // A copy that VerifyMigratedGuestJob compared.
         'Services/Servers/MigrationOnbootService.php' => ['MIGRATION_COPY'],
         // Whether a create whose answer was lost made the VM.
