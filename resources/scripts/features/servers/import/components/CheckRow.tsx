@@ -76,7 +76,7 @@ const CheckRow = ({ settled, label, children, detail, actions }: Props) => (
                 <span
                     className={cn(
                         'text-hint text-muted-foreground pl-6.5',
-                        label && 'sm:pl-[146px]'
+                        label && '@md:pl-[146px]'
                     )}
                 >
                     {detail}

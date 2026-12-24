@@ -108,9 +108,15 @@ const UserPicker = ({ label }: { label?: string }) => {
     const eligible = users.filter(user => user.type !== 'guest')
     const term = query.trim()
     const isSettled = debouncedQuery === query && !!data && !isPlaceholderData
+    const isTaken = users.some(
+        ({ email }) => email.toLowerCase() === term.toLowerCase()
+    )
     // Under a search, or once the whole list is on screen.
     const showCreate =
-        canCreate && isSettled && (term !== '' || hasNextPage === false)
+        canCreate &&
+        isSettled &&
+        !isTaken &&
+        (term !== '' || hasNextPage === false)
 
     const rows = [
         ...eligible.map(user => String(user.id)),

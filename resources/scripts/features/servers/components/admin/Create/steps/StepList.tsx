@@ -56,7 +56,7 @@ const StepList = ({ steps, summary, current, done, onSelect }: Props) => {
         <>
             <nav
                 aria-label={t`Steps`}
-                className={'hidden flex-col gap-0.5 md:flex'}
+                className={'hidden flex-col gap-0.5 @3xl:flex'}
             >
                 {steps.map((step, index) => {
                     const state = stateOf(index)
@@ -104,7 +104,7 @@ const StepList = ({ steps, summary, current, done, onSelect }: Props) => {
                 })}
             </nav>
             {/* Narrow: the current step only, with where it sits. */}
-            <div className={'flex items-center gap-2.5 md:hidden'}>
+            <div className={'flex items-center gap-2.5 @3xl:hidden'}>
                 <Marker state={'current'} number={position} />
                 <span className={'text-foreground font-medium'}>
                     {active && i18n._(active)}

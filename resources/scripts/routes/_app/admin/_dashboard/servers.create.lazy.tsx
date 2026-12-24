@@ -3,6 +3,7 @@ import {
     serverQueries,
     serverSchema,
 } from '@/features/servers/admin/api.ts'
+import CreateError from '@/features/servers/components/admin/Create/CreateError.tsx'
 import {
     type ServerFormInput,
     type ServerFormValues,
@@ -22,10 +23,12 @@ import OperatingSystemStep from '@/features/servers/components/admin/Create/step
 import OwnerStep from '@/features/servers/components/admin/Create/steps/OwnerStep.tsx'
 import ReviewStep from '@/features/servers/components/admin/Create/steps/ReviewStep.tsx'
 import SizeStep from '@/features/servers/components/admin/Create/steps/SizeStep.tsx'
+import StepFooter from '@/features/servers/components/admin/Create/steps/StepFooter.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
 import { useStepSummary } from '@/features/servers/components/admin/Create/steps/use-step-summary.ts'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
 import SavePresetDialog from '@/features/servers/presets/components/SavePresetDialog.tsx'
+import useUnsavedChanges from '@/hooks/use-unsaved-changes.ts'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -64,17 +67,25 @@ const placementFields: [Field, number][] = [
 const CreateServerPage = () => {
     const { t } = useLingui()
     const navigate = useNavigate()
-    const [step, setStep] = useState(0)
+    const search = Route.useSearch()
     const [done, setDone] = useState<Set<number>>(() => new Set())
+    // What the quick dialog held when "More options" was pressed.
+    const [draft] = useState(peekServerDraft)
 
     const form = useForm<ServerFormInput, unknown, ServerFormValues>({
         resolver: zodResolver(serverSchema),
-        // What the quick dialog held when "More options" was pressed.
-        defaultValues: { ...serverFormDefaults, ...peekServerDraft() },
+        defaultValues: { ...serverFormDefaults, ...draft },
     })
+
+    // No further than the first step that hasn't passed its Continue: a
+    // reload or a link opens the address with an empty form.
+    const asked = steps.findIndex(({ id }) => id === search.step)
+    const open = steps.findIndex((_, index) => !done.has(index))
+    const step = Math.max(0, Math.min(asked, open === -1 ? REVIEW : open))
 
     useEffect(() => clearServerDraft(), [])
     useHostnameFromName(form)
+    useUnsavedChanges(form.formState.isDirty || draft !== null)
 
     // A field Continue flagged is checked again as it changes, so its error
     // clears once it's answered. Steps aren't submits, so the form's own
@@ -126,8 +137,13 @@ const CreateServerPage = () => {
 
     const goTo = (index: number) => {
         if (index === REVIEW) reviewShownAt.current = Date.now()
-        setStep(index)
-        window.scrollTo({ top: 0 })
+        form.clearErrors('root')
+        if (index === step) return
+
+        void navigate({
+            to: '/admin/servers/create',
+            search: { step: steps[index]!.id },
+        })
     }
 
     const advance = async () => {
@@ -158,21 +174,24 @@ const CreateServerPage = () => {
         try {
             await createServer(toCreateValues(data))
             toast.add({ title: t`Server created`, type: 'success' })
-            await queryClient.invalidateQueries({
+            // Not waited for: the list loads behind the page it opens on.
+            void queryClient.invalidateQueries({
                 queryKey: serverQueries.lists(),
             })
-            navigate({ to: '/admin/servers', replace: true })
+            await navigate({
+                to: '/admin/servers',
+                replace: true,
+                ignoreBlocker: true,
+            })
         } catch (e) {
             const keys = Object.keys(serverErrors(e))
 
             if (keys.length === 0) {
                 // Refusals that aren't about a field, such as no VMID left in
                 // the node's range, still say why.
-                const reason = getApiErrorMessage(e, '')
-                toast.add({
-                    title: t`Couldn't create the server`,
-                    description: reason || undefined,
-                    type: 'error',
+                form.setError('root', {
+                    type: 'server',
+                    message: getApiErrorMessage(e, ''),
                 })
                 console.error(e)
 
@@ -228,7 +247,7 @@ const CreateServerPage = () => {
                     </Heading>
                     <div
                         className={
-                            'grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8'
+                            'grid grid-cols-1 items-start gap-5 @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-8'
                         }
                     >
                         <CreateStepList
@@ -236,20 +255,25 @@ const CreateServerPage = () => {
                             done={done}
                             onSelect={select}
                         />
-                        <div className={'flex min-w-0 flex-col gap-5'}>
+                        {/* A container, so the steps lay their fields out by
+                            the width that's left beside the list. */}
+                        <div
+                            className={'@container flex min-w-0 flex-col gap-5'}
+                        >
                             {step === 0 && <OwnerStep />}
                             {step === 1 && <SizeStep onEdit={goTo} />}
                             {step === 2 && <NetworkStep />}
                             {step === 3 && <OperatingSystemStep />}
                             {step === REVIEW && <ReviewStep onEdit={goTo} />}
 
-                            <div
-                                className={
-                                    'flex items-center justify-between gap-2'
-                                }
-                            >
-                                <div className={'flex gap-2'}>
-                                    {step > 0 && (
+                            {form.formState.errors.root && (
+                                <CreateError
+                                    reason={form.formState.errors.root.message}
+                                />
+                            )}
+                            <StepFooter
+                                back={
+                                    step > 0 && (
                                         <Button
                                             type={'button'}
                                             variant={'outline'}
@@ -257,10 +281,12 @@ const CreateServerPage = () => {
                                         >
                                             <Trans>Back</Trans>
                                         </Button>
-                                    )}
-                                    {/* On every step: a preset is a partial
-                                        answer, so it can be saved as soon as
-                                        the build it should repeat is filled in. */}
+                                    )
+                                }
+                                // On every step: a preset is a partial answer,
+                                // so it can be saved as soon as the build it
+                                // should repeat is filled in.
+                                extra={
                                     <SavePresetDialog
                                         trigger={
                                             <Button
@@ -271,8 +297,8 @@ const CreateServerPage = () => {
                                             </Button>
                                         }
                                     />
-                                </div>
-                                <div className={'flex gap-2'}>
+                                }
+                                cancel={
                                     <Link
                                         to={'/admin/servers'}
                                         className={buttonVariants({
@@ -281,20 +307,21 @@ const CreateServerPage = () => {
                                     >
                                         <Trans>Cancel</Trans>
                                     </Link>
-                                    {step === REVIEW ? (
-                                        <FormButton pendingLabel={t`Creating`}>
-                                            <Trans>Create server</Trans>
-                                        </FormButton>
-                                    ) : (
-                                        <Button type={'submit'}>
-                                            <Trans>Continue</Trans>
-                                            <IconArrowRight
-                                                className={'size-[15px]'}
-                                            />
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
+                                }
+                            >
+                                {step === REVIEW ? (
+                                    <FormButton pendingLabel={t`Creating`}>
+                                        <Trans>Create server</Trans>
+                                    </FormButton>
+                                ) : (
+                                    <Button type={'submit'}>
+                                        <Trans>Continue</Trans>
+                                        <IconArrowRight
+                                            className={'size-[15px]'}
+                                        />
+                                    </Button>
+                                )}
+                            </StepFooter>
                         </div>
                     </div>
                 </div>

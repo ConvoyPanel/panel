@@ -24,7 +24,7 @@ const OwnerStep = () => {
                     </CardTitle>
                 </CardHeader>
                 <CardContent className={'flex flex-col gap-4'}>
-                    <div className={'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+                    <div className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}>
                         <UserPicker />
                         <InputForm
                             name={'name'}
@@ -32,7 +32,7 @@ const OwnerStep = () => {
                             autoComplete={'off'}
                         />
                     </div>
-                    <div className={'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+                    <div className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}>
                         <InputForm
                             name={'hostname'}
                             label={t`Hostname`}
@@ -56,7 +56,7 @@ const OwnerStep = () => {
                 </CardHeader>
                 <CardContent
                     className={
-                        'grid grid-cols-1 items-start gap-4 sm:grid-cols-2'
+                        'grid grid-cols-1 items-start gap-4 @md:grid-cols-2'
                     }
                 >
                     <NodePicker />

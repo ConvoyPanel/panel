@@ -1,9 +1,16 @@
 import { useNodes } from '@/features/nodes/api.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { Node } from '@/types/node.ts'
+import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
-import { ReactNode, useCallback, useState } from 'react'
+import {
+    ReactNode,
+    useCallback,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
 import { Tag } from '@/components/ui/Badge.tsx'
@@ -35,30 +42,91 @@ import PickerTrigger from './PickerTrigger'
 /** Every node the picker can offer. The list endpoint caps a page at 100. */
 export const useNodeOptions = () => useNodes({ perPage: 100 })
 
-/** A node's tags as outlined pills, beside its name. */
+/** Room kept for "+2" while some tags are left out. */
+const MORE_WIDTH = 24
+const GAP = 4
+
+/**
+ * A node's tags as outlined pills, in whatever width its name leaves: the ones
+ * that don't fit become "+2". Nodes in one region differ in their names, not
+ * their tags, so the name is never cut to make room for these.
+ *
+ * It grows to fill the row, so it is also the space between the name and what
+ * sits at the row's end.
+ */
 export const NodeTags = ({
     tags,
     max = 3,
 }: {
     tags: string[]
     max?: number
-}) =>
-    tags.length > 0 ? (
+}) => {
+    const ref = useRef<HTMLSpanElement>(null)
+    const [count, setCount] = useState(max)
+
+    useLayoutEffect(() => {
+        const row = ref.current
+        if (!row) return
+
+        const measure = () => {
+            const pills = [
+                ...row.querySelectorAll<HTMLElement>('[data-node-tag]'),
+            ]
+            let used = 0
+            let fits = 0
+
+            for (const [index, pill] of pills.entries()) {
+                used += pill.offsetWidth + (index > 0 ? GAP : 0)
+                const isLast = index === tags.length - 1
+
+                if (used + (isLast ? 0 : GAP + MORE_WIDTH) > row.clientWidth)
+                    break
+                fits = index + 1
+            }
+
+            setCount(fits)
+        }
+
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(row)
+
+        return () => observer.disconnect()
+    }, [tags, max])
+
+    const left = tags.length - Math.min(count, max)
+
+    return (
         <span
-            className={'flex min-w-0 shrink items-center gap-1 overflow-hidden'}
+            ref={ref}
+            className={
+                'relative flex min-w-0 grow basis-0 items-center gap-1 overflow-hidden'
+            }
         >
-            {tags.slice(0, max).map(tag => (
-                <Tag key={tag} className={'text-muted-foreground'}>
+            {tags.slice(0, max).map((tag, index) => (
+                <Tag
+                    key={tag}
+                    data-node-tag={''}
+                    className={cn(
+                        'text-muted-foreground shrink-0',
+                        // Kept in place so it can still be measured.
+                        index >= count && 'invisible absolute'
+                    )}
+                >
                     {tag}
                 </Tag>
             ))}
-            {tags.length > max && (
-                <span className={'text-meta text-faint'}>
-                    +{tags.length - max}
+            {left > 0 && (
+                <span
+                    className={'text-meta text-faint shrink-0'}
+                    title={tags.slice(-left).join(', ')}
+                >
+                    +{left}
                 </span>
             )}
         </span>
-    ) : null
+    )
+}
 
 /** Memory already allocated on the node, as a share of what it can hand out. */
 export const allocatedPercent = (node: Node, adding = 0) => {
@@ -114,11 +182,16 @@ export const NodeList = ({
                             onSelect={() => onPick(node)}
                         >
                             <NodeMark />
-                            <span className={'truncate font-medium'}>
+                            {/* Two lines rather than an ellipsis: nodes in
+                                one region often differ only at the end. */}
+                            <span
+                                className={
+                                    'line-clamp-2 min-w-0 font-medium wrap-break-word'
+                                }
+                            >
                                 {node.displayName}
                             </span>
                             <NodeTags tags={node.tags} max={2} />
-                            <span className={'flex-1'} />
                             {node.status === 'unreachable' ? (
                                 <StatusDot
                                     tone={'danger'}
@@ -246,7 +319,9 @@ const NodePicker = () => {
                         </FormControl>
                         <PopoverContent
                             align={'start'}
-                            className={'w-(--anchor-width) min-w-80'}
+                            className={
+                                'w-(--anchor-width) min-w-[min(26rem,calc(100vw-2rem))]'
+                            }
                         >
                             <NodeList
                                 nodes={nodes}

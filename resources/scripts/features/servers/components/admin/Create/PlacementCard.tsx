@@ -164,7 +164,7 @@ const PlacementCard = () => {
                                             ) : (
                                                 <span
                                                     className={
-                                                        'text-faint truncate'
+                                                        'text-faint flex-1 truncate'
                                                     }
                                                 >
                                                     {isLoading
@@ -174,7 +174,6 @@ const PlacementCard = () => {
                                                           : t`Select a node`}
                                                 </span>
                                             )}
-                                            <span className={'flex-1'} />
                                             {node && nodeAuto !== false && (
                                                 <Badge variant={'neutral'}>
                                                     <Trans>Auto</Trans>
@@ -193,7 +192,9 @@ const PlacementCard = () => {
                             </FormControl>
                             <PopoverContent
                                 align={'start'}
-                                className={'w-(--anchor-width) min-w-80'}
+                                className={
+                                    'w-(--anchor-width) min-w-[min(26rem,calc(100vw-2rem))]'
+                                }
                             >
                                 <NodeList
                                     nodes={nodes}
@@ -219,7 +220,6 @@ const PlacementCard = () => {
                                                 tags={nodeTags ?? []}
                                                 max={2}
                                             />
-                                            <span className={'flex-1'} />
                                             {autoPick && (
                                                 <span
                                                     className={
