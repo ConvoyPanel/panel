@@ -2,8 +2,11 @@
 
 use App\Jobs\Server\MonitorBackupJob;
 use App\Models\Backup;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 /** @param  list<string>  $lines */
 function fakeBackupTask(string $status, array $lines, string $exitStatus = 'OK'): void
@@ -81,4 +84,25 @@ it('finds the error line past the first hundred lines of a long log', function (
     expect($this->backup->fresh())
         ->error_message->toBe('job failed with err -28 - No space left on device')
         ->completed_at->not->toBeNull();
+});
+
+it('follows a backup again once its job is gone, and only then', function () {
+    Queue::fake();
+    $this->backup->forceFill(['task_upid' => 'dummy-upid', 'created_at' => now()->subMinutes(10)])->save();
+
+    // It still has its job, which holds the lock.
+    MonitorBackupJob::dispatch($this->backup, 'dummy-upid');
+    $this->artisan('maintenance:resume-lost-backups');
+    Queue::assertPushedTimes(MonitorBackupJob::class, 1);
+
+    // Redis lost its data, and the lock with it.
+    $loseLock = fn () => (new UniqueLock(Cache::store()))->release(new MonitorBackupJob($this->backup, 'dummy-upid'));
+    $loseLock();
+    $this->artisan('maintenance:resume-lost-backups');
+    Queue::assertPushedTimes(MonitorBackupJob::class, 2);
+
+    $this->backup->update(['completed_at' => now()]);
+    $loseLock();
+    $this->artisan('maintenance:resume-lost-backups');
+    Queue::assertPushedTimes(MonitorBackupJob::class, 2);
 });

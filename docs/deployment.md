@@ -619,8 +619,8 @@ is down. `convoy horizon` tells you; `convoy logs worker` tells you why.
 **A server stays busy although nothing happens on its node.** Its background job
 was lost, such as when Redis lost its data or the panel was restored from a
 backup. A migration is undone after about 15 minutes, or at once with **Cancel
-migration** on the server's page. For any other operation, give up on what has
-been running for more than an hour:
+migration** on the server's page. A backup is followed again within 5 minutes.
+For any other operation, give up on what has been running for more than an hour:
 
 ```bash
 convoy artisan maintenance:prune-deployments --stuck-age=60

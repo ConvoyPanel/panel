@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Console\Commands\Maintenance\ResumeLostBackupsCommand;
 use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
@@ -13,6 +14,7 @@ use App\Models\Backup;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxBackupClient;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Attributes\WithoutRelations;
@@ -20,11 +22,14 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 
-class MonitorBackupJob implements ShouldQueue
+class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 60;
+
+    /** As long as it may run. {@see ResumeLostBackupsCommand} queues it again once its lock is gone. */
+    public int $uniqueFor = 86400;
 
     /**
      * The backup goes with its server, so a server deleted without a purge mid-backup leaves
@@ -44,6 +49,11 @@ class MonitorBackupJob implements ShouldQueue
         public Backup $backup,
         public string $upid
     ) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->backup->id;
+    }
 
     public function middleware(): array
     {

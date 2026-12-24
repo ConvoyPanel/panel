@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $file_name
  * @property ?int $size
  * @property ?int $progress
+ * @property ?string $task_upid
  * @property ?BackupErrorCode $error_code
  * @property ?string $error_message
  * @property ?CarbonImmutable $completed_at
