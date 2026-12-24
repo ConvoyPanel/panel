@@ -23,7 +23,7 @@ const DeferredOSSelection = ({ server }: DeferredOSSelectionProps) => {
                 hideState
                 conditions={
                     <Badge variant={'neutral'}>
-                        <Trans>Awaiting OS selection</Trans>
+                        <Trans>Waiting for an OS</Trans>
                     </Badge>
                 }
             />

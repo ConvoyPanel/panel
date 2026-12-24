@@ -78,23 +78,22 @@ class SettingsController
             $groups->where('is_admin_only', false);
         }
 
-        $groups = $groups->with(['definitions' => function ($query) use ($isAdmin) {
-            if (! $isAdmin) {
-                $query->where('is_admin_only', false);
-            }
+        // An image with no published version cannot be installed, so
+        // offering it would only produce a validation error later.
+        $installable = fn ($query) => $query
+            ->when(! $isAdmin, fn ($images) => $images->where('is_admin_only', false))
+            ->whereHas('versions', fn ($versions) => $versions->where('is_active', true));
 
-            // An image with no published version cannot be installed, so
-            // offering it would only produce a validation error later.
+        $groups = $groups
+            ->whereHas('definitions', $installable)
             // Only the builds a customer may pick: retired ones stay hidden.
-            $query->whereHas('versions', fn ($versions) => $versions->where('is_active', true))
-                ->with([
-                    'versions' => fn ($versions) => $versions->where('is_active', true)
-                        ->orderByDesc('version_major')
-                        ->orderByDesc('version_minor')
-                        ->orderByDesc('version_patch'),
-                    'provisioners',
-                ]);
-        }])->get();
+            ->with(['definitions' => fn ($query) => $installable($query)->with([
+                'versions' => fn ($versions) => $versions->where('is_active', true)
+                    ->orderByDesc('version_major')
+                    ->orderByDesc('version_minor')
+                    ->orderByDesc('version_patch'),
+                'provisioners',
+            ])])->get();
 
         return ImageGroupData::collect($groups, DataCollection::class)
             ->include('definitions');

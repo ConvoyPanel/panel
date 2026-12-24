@@ -1,4 +1,6 @@
+import { useSSHKeys } from '@/features/account/ssh-keys/api.ts'
 import AccountPasswordField from '@/features/images/components/AccountPasswordField.tsx'
+import { imageLoginAccount } from '@/features/images/login-account.ts'
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
 import BuildField, {
@@ -6,6 +8,7 @@ import BuildField, {
 } from '@/features/servers/components/client/Rebuild/BuildField'
 import ImageField from '@/features/servers/components/client/Rebuild/ImageField'
 import ImageGroupField from '@/features/servers/components/client/Rebuild/ImageGroupField'
+import SSHKeysField from '@/features/servers/components/client/Rebuild/SSHKeysField.tsx'
 import {
     type ReinstallServerInput,
     reinstallServer,
@@ -38,6 +41,7 @@ const defaultValues: ReinstallServerInput = {
     imageVersionUuid: NEWEST_BUILD,
     accountPassword: '',
     accountPasswordConfirmation: '',
+    sshKeys: [],
     shouldStartOnCompletion: true,
     provisionerFields: {},
 }
@@ -88,6 +92,11 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
         image => image.uuid === imageUuid
     )
     const provisionerFields = selectedImage?.provisionerFields ?? []
+    // Windows signs in with a password.
+    const { data: accountKeys = [] } = useSSHKeys()
+    const takesKeys =
+        accountKeys.length > 0 &&
+        (!selectedImage || imageLoginAccount(selectedImage) !== 'Administrator')
 
     const { mutateAsync: trigger } = useMutation({
         mutationFn: (data: ReinstallServerInput) =>
@@ -98,6 +107,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         ? null
                         : data.imageVersionUuid,
                 accountPassword: data.accountPassword,
+                sshKeys: takesKeys ? data.sshKeys : undefined,
                 shouldStartOnCompletion: data.shouldStartOnCompletion,
                 provisionerFields: data.provisionerFields,
             }),
@@ -127,7 +137,16 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
         },
         onError: e => {
             const mapping = provisionerFieldErrorMapping(e)
-            if (handleFormErrors(e, form.setError, mapping)) return
+            if (handleFormErrors(e, form.setError, mapping)) {
+                // The list on screen is older than the refusal: read it again,
+                // so an image that is gone can't be picked twice.
+                if (form.getFieldState('imageUuid').error) {
+                    form.setValue('imageUuid', '')
+                    void refetchImageGroups()
+                }
+
+                return
+            }
 
             toast.add({
                 title: t`Couldn't start the installation.`,
@@ -178,6 +197,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         </Field>
                     )}
 
+                    {takesKeys && <SSHKeysField keys={accountKeys} />}
                     <AccountPasswordField image={selectedImage} />
                     <InputForm
                         name={'accountPasswordConfirmation'}

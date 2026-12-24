@@ -87,6 +87,8 @@ class ReinstallServerRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
+            // Deleted while the form was open.
+            'image_uuid.exists' => __("This image isn't available any more. Choose another."),
             'provisioner_fields.*.regex' => __('The :attribute field cannot contain line breaks.'),
         ];
     }

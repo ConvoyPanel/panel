@@ -1,3 +1,4 @@
+import { imageLabel as labelImage } from '@/features/images/label.ts'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import {
     retryInstallation,
@@ -104,35 +105,41 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     }
 
     /**
-     * `getDeployment` is scoped to `nonCompleted()`, so the instant the last
-     * step lands the endpoint 204s and the query goes null — while this screen
-     * is still up, because the server record it leaves on has not been polled
-     * yet. Letting that null through emptied the card of everything it had
-     * just been showing: the finish, the one moment worth watching, was the
-     * one moment with nothing on screen.
-     *
-     * So the last deployment we were given is kept. It is not stale data being
-     * passed off as live — the deployment and the server's `lifecycle` are
-     * written in one transaction (ManagesDeploymentLifecycle::onComplete), so
-     * a null here means those steps are final, and this screen is about to be
-     * replaced anyway.
+     * The endpoint answers with the server's last deployment, and so does the
+     * cache, which can still be the one before this: a second rebuild opened on
+     * the first one's "All steps finished". A finished deployment is only this
+     * screen's own when it was seen running here. The finish itself is worth
+     * showing, for the moment until the server's record has moved on.
      */
-    const lastDeployment = useRef<Deployment | null>(null)
-    if (fetchedDeployment) lastDeployment.current = fetchedDeployment
-    const deployment = fetchedDeployment ?? lastDeployment.current
+    const isFailed = server?.lifecycle === 'install_failed'
+    const seen = useRef<Deployment | null>(null)
+    const isUnderWay =
+        fetchedDeployment?.status === DeploymentStatus.Pending ||
+        fetchedDeployment?.status === DeploymentStatus.Running
+    if (
+        fetchedDeployment &&
+        (isUnderWay || isFailed || seen.current?.id === fetchedDeployment.id)
+    ) {
+        seen.current = fetchedDeployment
+    }
+    const deployment = seen.current
 
     /**
-     * And because those two rows commit together, the deployment turning null
-     * *is* word that the lifecycle has moved — so ask for the record straight
-     * away rather than waiting out the poll above. The poll stays as the
-     * backstop; this only shortens the wait to a single round trip.
+     * The deployment and the server's `lifecycle` are written in one
+     * transaction, so a finished deployment is word that the lifecycle has
+     * moved. What the overview opens with is loaded first, so that it doesn't
+     * follow the finished screen with a flash of placeholders.
      */
-    const wasFetched = useRef(false)
+    const isFinished =
+        deployment !== null && (!fetchedDeployment || !isUnderWay)
     useEffect(() => {
-        if (wasFetched.current && fetchedDeployment === null) refetchServer()
+        if (!isFinished || !server?.uuid) return
 
-        wasFetched.current = fetchedDeployment != null
-    }, [fetchedDeployment])
+        void Promise.allSettled([
+            queryClient.prefetchQuery(serverQueries.state(server.uuid)),
+            queryClient.prefetchQuery(serverQueries.addresses(server.uuid)),
+        ]).then(refetchServer)
+    }, [isFinished])
 
     // Only ticks while a step is running, and only to age the "for 4.2s" line —
     // the steps themselves are repainted by the 250ms deployment poll.
@@ -164,7 +171,6 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         return () => clearInterval(interval)
     }, [!runningStep])
 
-    const isFailed = server?.lifecycle === 'install_failed'
     const isMigrating = server?.lifecycle === 'migrating'
     const isDeleting = server?.lifecycle === 'deleting'
     const isRestoring = server?.lifecycle === 'restoring_backup'
@@ -174,10 +180,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         group.definitions?.some(image => image.uuid === deployment?.image?.uuid)
     )?.name
     const imageLabel = imageName
-        ? [imageFamily, imageName]
-              .filter((part): part is string => Boolean(part))
-              .map(isolate)
-              .join(' ')
+        ? isolate(labelImage(imageFamily, imageName))
         : null
 
     const title = () => {
@@ -221,7 +224,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
             : 0
 
     const overallPercent = steps.length
-        ? Math.round(
+        ? Math.floor(
               ((completedCount + stepFraction(runningStep)) / steps.length) *
                   100
           )
@@ -236,18 +239,9 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         runningStep ??
         failedStep ??
         steps.find(step => step.status === DeploymentStatus.Pending)
-    const headlinePercent = () => {
-        if (isFailed) return t`Failed`
-        if (allComplete) return '100%'
-        if (
-            runningStep &&
-            runningStep.progressMode === ProgressMode.Determinate &&
-            runningStep.progressTotal > 0
-        ) {
-            return `${Math.round(stepFraction(runningStep) * 100)}%`
-        }
-        return `${overallPercent}%`
-    }
+    // One number for the whole run. The running step's own is in the list, and
+    // its bytes are under this: switching between the two made it jump back.
+    const headlinePercent = isFailed ? t`Failed` : `${overallPercent}%`
 
     const headlineDetail = () => {
         if (isFailed) return t`Nothing after this step ran`
@@ -363,7 +357,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                                 : 'text-foreground'
                                         )}
                                     >
-                                        {headlinePercent()}
+                                        {headlinePercent}
                                     </span>
                                 </div>
 

@@ -1,5 +1,6 @@
 import { useUser } from '@/features/auth/api.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
+import InstallingServer from '@/features/servers/components/client/Status/InstallingServer.tsx'
 import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import {
     preloadServer,
@@ -46,10 +47,6 @@ import {
 } from '@/components/ui/Navigation/Navigation.types.ts'
 import Spinner from '@/components/ui/Spinner.tsx'
 
-const InstallingServer = lazy(
-    () =>
-        import('@/features/servers/components/client/Status/InstallingServer.tsx')
-)
 const SuspendedServer = lazy(
     () =>
         import('@/features/servers/components/client/Status/SuspendedServer.tsx')
@@ -282,7 +279,10 @@ const ServerLayout = () => {
                 ) : isDeferred ? (
                     <DeferredOSSelection server={server} />
                 ) : isInstalling ? (
-                    <InstallingServer server={server} />
+                    <>
+                        {server?.isNodeUnreachable && <NodeUnreachableNotice />}
+                        <InstallingServer server={server} />
+                    </>
                 ) : isDenied ? (
                     <SimpleEmptyState
                         page

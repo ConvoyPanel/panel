@@ -1,5 +1,6 @@
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import AccountPasswordField from '@/features/images/components/AccountPasswordField.tsx'
+import { imageLabel } from '@/features/images/label.ts'
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
 import BuildField, {
@@ -50,6 +51,7 @@ const defaultValues: ReinstallServerInput = {
     imageVersionUuid: NEWEST_BUILD,
     accountPassword: '',
     accountPasswordConfirmation: '',
+    sshKeys: [],
     shouldStartOnCompletion: true,
     provisionerFields: {},
 }
@@ -147,7 +149,16 @@ const RebuildForm = ({ server }: Props) => {
             setConfirming(false)
 
             const mapping = provisionerFieldErrorMapping(e)
-            if (handleFormErrors(e, form.setError, mapping)) return
+            if (handleFormErrors(e, form.setError, mapping)) {
+                // The list on screen is older than the refusal: read it again,
+                // so an image that is gone can't be picked twice.
+                if (form.getFieldState('imageUuid').error) {
+                    form.setValue('imageUuid', '')
+                    void refetchImageGroups()
+                }
+
+                return
+            }
 
             toast.add({
                 title: t`Couldn't start the installation.`,
@@ -268,9 +279,9 @@ const RebuildForm = ({ server }: Props) => {
                         <span>
                             <Trans>
                                 Erases the {diskSize} disk and the firewall’s
-                                rules and policies. Backups, ISOs, network
-                                settings and the SSH keys set in the panel are
-                                kept.
+                                rules and policies, and ejects a mounted ISO.
+                                Backups, the ISO library, network settings and
+                                the SSH keys set in the panel are kept.
                             </Trans>
                         </span>
                         <FormButton variant={'destructiveOutline'}>
@@ -286,8 +297,10 @@ const RebuildForm = ({ server }: Props) => {
                 serverName={server.name}
                 disk={server.disk}
                 imageLabel={[
-                    selectedGroup?.name,
-                    selectedImageDefinition?.name,
+                    imageLabel(
+                        selectedGroup?.name,
+                        selectedImageDefinition?.name
+                    ),
                     pickedBuild && `(${buildLabel(pickedBuild)})`,
                 ]
                     .filter(Boolean)
