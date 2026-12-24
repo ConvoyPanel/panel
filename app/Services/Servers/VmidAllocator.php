@@ -243,7 +243,7 @@ class VmidAllocator
         try {
             return $this->resources->setNode($node)->getGuestIds();
         } catch (Throwable $e) {
-            throw new NextVMIDRetrievalException($e);
+            throw new NextVMIDRetrievalException($e, $node);
         }
     }
 

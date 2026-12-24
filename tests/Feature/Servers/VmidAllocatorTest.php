@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\Proxmox\NextVMIDRetrievalException;
 use App\Exceptions\Service\Server\Allocation\NoUniqueVmidException;
 use App\Models\Cluster;
 use App\Models\Node;
@@ -9,6 +10,7 @@ use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\VmidAllocator;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -253,4 +255,14 @@ it('finds a guest in the cluster by VMID, with its lock', function () {
     expect($client->getGuestIds())->toBe([100, 101])
         ->and($client->getGuest(101))->toMatchArray(['name' => 'ct', 'lock' => 'create'])
         ->and($client->getGuest(102))->toBeNull();
+});
+
+it('says which node is not answering instead of naming the VMID', function () {
+    $node = Node::factory()->create();
+    Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect'));
+
+    expect(fn () => vmids()->allocate($node))->toThrow(function (NextVMIDRetrievalException $e) use ($node) {
+        expect($e->getMessage())->toBe("{$node->display_name} isn't answering. Choose another node, or try again later.")
+            ->and($e->errorCode())->toBe('node_unreachable');
+    });
 });

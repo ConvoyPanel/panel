@@ -4,6 +4,7 @@ import {
     serverSchema,
 } from '@/features/servers/admin/api.ts'
 import PresetPicker from '@/features/servers/presets/components/PresetPicker.tsx'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -145,6 +146,7 @@ const QuickForm = ({ onDone }: Props) => {
             if (errors.length === 0) {
                 toast.add({
                     title: t`Couldn't create the server`,
+                    description: getApiErrorMessage(e, '') || undefined,
                     type: 'error',
                 })
                 console.error(e)

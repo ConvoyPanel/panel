@@ -23,7 +23,7 @@ class ProxmoxAllocationClient extends ProxmoxClient
 
             return (int) $this->getData($response);
         } catch (Exception $e) {
-            throw new NextVMIDRetrievalException;
+            throw new NextVMIDRetrievalException($e, $this->node);
         }
     }
 
@@ -45,9 +45,9 @@ class ProxmoxAllocationClient extends ProxmoxClient
                 return false;
             }
 
-            throw new NextVMIDRetrievalException(previous: $e);
+            throw new NextVMIDRetrievalException($e, $this->node);
         } catch (Exception $e) {
-            throw new NextVMIDRetrievalException(previous: $e);
+            throw new NextVMIDRetrievalException($e, $this->node);
         }
     }
 }
