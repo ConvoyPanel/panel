@@ -54,7 +54,18 @@ const pretendRestored = async (page: Page) => {
                             state: 'running',
                         },
                     ],
-                    changing: [],
+                    changing: [
+                        { id: 2, name: 'mail', change: 'finish_migration' },
+                        { id: 3, name: 'shop', change: 'finish_restore' },
+                    ].map(server => ({
+                        ...server,
+                        uuid: server.name,
+                        ownerName: 'Ada',
+                        nodeId: 1,
+                        nodeName: 'pve-01',
+                        vmid: 110 + server.id,
+                        isReplaced: false,
+                    })),
                 },
             },
         })
@@ -89,6 +100,16 @@ test.describe('as an admin', () => {
                 .getByRole('row', { name: /api-gateway/ })
                 .getByRole('link', { name: 'Import' })
         ).toHaveAttribute('href', /guest=1(:|%3A)131/)
+
+        const changing = page.getByRole('table', {
+            name: 'Servers that Convoy changes when you continue',
+        })
+        await expect(changing.getByRole('row', { name: /mail/ })).toContainText(
+            'Its migration is finished'
+        )
+        await expect(changing.getByRole('row', { name: /shop/ })).toContainText(
+            'Its restore is finished'
+        )
 
         await page.getByRole('button', { name: 'Continue' }).click()
         const question = page.getByRole('alertdialog')

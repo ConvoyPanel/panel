@@ -32,9 +32,6 @@ class ShutDownForRestoreJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    /** Far longer than a shutdown can take, and a job that was lost to be queued again. */
-    private const STALE_HOURS = 1;
-
     private const POLL_SECONDS = 3;
 
     /** A node that doesn't answer for a moment is asked again. */
@@ -87,9 +84,7 @@ class ShutDownForRestoreJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        // Such as when a backup of the panel was restored. The server has been used since, and
-        // going on would overwrite that.
-        if (now()->subHours(self::STALE_HOURS)->isAfter($deployment->requested_at)) {
+        if ($restore->isTooLate($deployment)) {
             $restore->abandon($deployment, new RuntimeException('The restore timed out before it began.'));
 
             return;

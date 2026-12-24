@@ -47,12 +47,8 @@ class LostMigrationService
     {
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment?->id);
 
-        // Without a disposition, an older version of the panel started it and
-        // didn't write down what finishing it takes.
-        if ($transfer?->disposition !== null
-            && $transfer->isPastPointOfNoReturn()
-            && ! $deployment->status->isTerminal()) {
-            if (! DeploymentPulse::isBeating($deployment->id)) {
+        if ($transfer?->mustBeFinished()) {
+            if (! DeploymentPulse::isBeating($transfer->deployment_id)) {
                 FinishMigrationJob::dispatch($transfer->id);
             }
 

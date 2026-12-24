@@ -8,13 +8,17 @@ use App\Data\Admin\NodeChanges\NodeComparisonData;
 use App\Data\Admin\NodeChanges\UncheckedNodeData;
 use App\Enums\Node\NodeChangeKind;
 use App\Enums\Node\NodeStatus;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Node\CompareNodeGuestsJob;
+use App\Models\Deployment;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\UnmanagedGuest;
+use App\Services\Backups\RestoreFromBackupService;
 use App\Support\Jobs\JobQueue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +41,7 @@ class NodeComparisonService
     public function __construct(
         private NodeChangePause $pause,
         private GuestStateCache $guestStates,
+        private RestoreFromBackupService $restores,
     ) {}
 
     /** After a poll the node answered: compare its VMs, unless that's been done since the restore. */
@@ -141,9 +146,23 @@ class NodeComparisonService
             ->where('lifecycle', ServerLifecycle::MIGRATING)
             ->with(['node', 'user'])
             ->get()
-            ->map(fn (Server $server) => $this->describe($server, NodeChangeKind::UNDO_MIGRATION));
+            ->map(fn (Server $server) => $this->describe(
+                $server,
+                ServerMigrationTransfer::query()->whereBelongsTo($server)->latest('id')->first()?->mustBeFinished()
+                    ? NodeChangeKind::FINISH_MIGRATION
+                    : NodeChangeKind::UNDO_MIGRATION,
+            ));
 
-        return $suspended->concat($migrating)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+        $restoring = Deployment::query()
+            ->nonCompleted()
+            ->where('type', DeploymentType::RESTORE)
+            ->whereRelation('server', 'lifecycle', ServerLifecycle::RESTORING_BACKUP)
+            ->with(['server.node', 'server.user'])
+            ->get()
+            ->reject($this->restores->isTooLate(...))
+            ->map(fn (Deployment $deployment) => $this->describe($deployment->server, NodeChangeKind::FINISH_RESTORE));
+
+        return $suspended->concat($migrating)->concat($restoring)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }
 
     private function describe(Server $server, ?NodeChangeKind $change = null): ComparedServerData

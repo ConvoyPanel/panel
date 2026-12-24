@@ -13,6 +13,8 @@ import {
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, Navigate, createLazyFileRoute } from '@tanstack/react-router'
 
@@ -105,7 +107,7 @@ const MissingTable = ({
             title: t`Delete ${name}?`,
             description: server.isReplaced
                 ? t`VM ${vmid} on ${node} is another VM now. The server is removed from Convoy, and that VM is left alone.`
-                : t`Its VM isn't on ${node} anymore. The server is removed from Convoy. Its backups stay on their storage.`,
+                : t`Its VM isn't on ${node} anymore. The server is removed from Convoy, and its backups stay on their storage.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
             action: () =>
@@ -236,9 +238,16 @@ const UnmanagedTable = ({
     )
 }
 
+const whatHappens: Record<App.Enums.Node.NodeChangeKind, MessageDescriptor> = {
+    stop: msg`Stopped, because it's suspended`,
+    undo_migration: msg`Its migration is undone`,
+    finish_migration: msg`Its migration is finished`,
+    finish_restore: msg`Its restore is finished`,
+}
+
 /** What the panel would do to servers by itself after Continue. */
 const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
-    const { t } = useLingui()
+    const { t, i18n } = useLingui()
     const canManage = useAdminPermission('servers.manage')
     const suspension = useUnsuspendServer()
 
@@ -269,7 +278,7 @@ const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
                 title={t`Changes when you continue`}
                 caption={t`Servers that Convoy changes when you continue`}
                 rows={servers}
-                rowKey={server => server.uuid}
+                rowKey={server => `${server.uuid}:${server.change}`}
                 stackOnPhone
                 columns={[
                     nameColumn,
@@ -279,11 +288,7 @@ const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
                         headerClassName: SECOND,
                         className: `${SECOND} text-muted-foreground`,
                         cell: server =>
-                            server.change === 'stop' ? (
-                                <Trans>Stopped, because it's suspended</Trans>
-                            ) : (
-                                <Trans>Its migration is undone</Trans>
-                            ),
+                            server.change && i18n._(whatHappens[server.change]),
                     },
                     ...placeColumns<ComparedServer>(),
                     {

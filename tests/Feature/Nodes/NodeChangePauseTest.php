@@ -5,6 +5,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
@@ -29,6 +30,7 @@ use App\Models\Deployment;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\UnmanagedGuest;
 use App\Services\Anchor\GuestNetworkSettings;
 use App\Services\Nodes\GuestStateCache;
@@ -361,6 +363,29 @@ it('lists the servers without a VM, the VMs without a server, and what changes a
     foreach ([301 => 'new', 203 => 'imported since the poll'] as $vmid => $name) {
         UnmanagedGuest::query()->create(['node_id' => $this->node->id, 'vmid' => $vmid, 'name' => $name, 'addresses' => []]);
     }
+    // Its VM on the old node may be gone, so this one isn't undone.
+    $moved = $serverOn(['name' => 'moved', 'vmid' => 206, 'lifecycle' => ServerLifecycle::MIGRATING]);
+    ServerMigrationTransfer::create([
+        'deployment_id' => $moved->deployments()->create([
+            'type' => DeploymentType::MIGRATE, 'status' => DeploymentStatus::RUNNING, 'should_start_on_completion' => true, 'requested_at' => now(),
+        ])->id,
+        'server_id' => $moved->id,
+        'source_node_id' => $this->node->id,
+        'destination_node_id' => $this->node->id,
+        'source_vmid' => 206,
+        'destination_vmid' => 900,
+        'destination_storage' => 'local-lvm',
+        'disposition' => MigrationDisposition::Preserve,
+        'was_running' => true,
+        'source_destroy_requested_at' => now(),
+    ]);
+    // One that Proxmox was asked for goes on. The other is given up, since that was a day ago.
+    foreach (['restored' => ['restore_requested_at' => now()->subDay()->getTimestamp()], 'not begun' => []] as $name => $context) {
+        $serverOn(['name' => $name, 'vmid' => 207 + count($context), 'lifecycle' => ServerLifecycle::RESTORING_BACKUP])->deployments()->create([
+            'type' => DeploymentType::RESTORE, 'status' => DeploymentStatus::RUNNING, 'should_start_on_completion' => true,
+            'context' => $context, 'requested_at' => now()->subDay(),
+        ]);
+    }
     $away = Node::factory()->create(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()]);
     app(NodeComparisonService::class)->markCompared($this->node);
 
@@ -373,7 +398,9 @@ it('lists the servers without a VM, the VMs without a server, and what changes a
         ->and($response->json('data.missing.1'))->toMatchArray(['name' => 'replaced', 'is_replaced' => true])
         ->and($response->json('data.unmanaged'))->toHaveCount(1)
         ->and($response->json('data.unmanaged.0'))->toMatchArray(['vmid' => 301, 'name' => 'new', 'state' => 'running'])
-        ->and(collect($response->json('data.changing'))->pluck('change', 'name')->all())->toBe(['moving' => 'undo_migration', 'unpaid' => 'stop'])
+        ->and(collect($response->json('data.changing'))->pluck('change', 'name')->all())->toBe([
+            'moved' => 'finish_migration', 'moving' => 'undo_migration', 'restored' => 'finish_restore', 'unpaid' => 'stop',
+        ])
         ->and($response->json('data.unchecked_nodes'))->toBe([
             ['id' => $away->id, 'display_name' => $away->display_name, 'is_unreachable' => true],
         ]);

@@ -57,6 +57,9 @@ class RestoreFromBackupService
     /** How long Proxmox may take to start a restore. After that one it doesn't list never began. */
     private const START_SECONDS = 120;
 
+    /** Far longer than a shutdown can take, and a job that was lost to be queued again. */
+    private const STALE_HOURS = 1;
+
     /** How far a node's clock may be from the panel's when a restore is matched by its time. */
     private const CLOCK_TOLERANCE_SECONDS = 120;
 
@@ -208,6 +211,15 @@ class RestoreFromBackupService
     {
         return isset($deployment->context['restore_requested_at'])
             || $deployment->steps()->where('name', 'restore-backup')->whereNotNull('task_upid')->exists();
+    }
+
+    /**
+     * Whether it was asked for so long ago that it isn't begun anymore. A backup of the panel can
+     * bring one back that waited for its server to shut down, and the server has been used since.
+     */
+    public function isTooLate(Deployment $deployment): bool
+    {
+        return now()->subHours(self::STALE_HOURS)->isAfter($deployment->requested_at) && ! $this->isRequested($deployment);
     }
 
     /**
