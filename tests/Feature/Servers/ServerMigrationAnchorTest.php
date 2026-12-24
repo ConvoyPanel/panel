@@ -2230,6 +2230,33 @@ describe('a move that the version before queued', function () {
             ->and(anchorCallSequence())->toContain('start');
     })->with(['anchor', 'cluster']);
 
+    it('only has to be started when its network was written in another way', function (string $kind) {
+        fakeAnchorMigration();
+        Queue::fake([FinishMigrationJob::class]);
+        $kind === 'cluster'
+            ? ($this->queued)('cluster', ['stop-vm', 'migrate-vm', 'rebind-network', 'start-vm'])
+            : ($this->queuedCopy)();
+        ServerMigrationTransfer::query()->update(['verified_at' => now(), 'source_destroy_requested_at' => now(), 'source_destroyed_at' => now()]);
+        $this->deployment->steps()->whereNotIn('name', ['rebind-network', 'start-vm'])->update(['status' => DeploymentStatus::COMPLETED]);
+        $this->deployment->fail();
+        $this->server->update([
+            'node_id' => $this->target->id, 'vmid' => 900, 'network_interface_id' => $this->targetBridge->id,
+            'lifecycle' => ServerLifecycle::MIGRATION_FAILED,
+            'pending_network' => ['deployment_id' => $this->deployment->id, 'changes_addresses' => false, 'starts_on_boot' => false],
+        ]);
+
+        $this->actingAs(admin())->postJson("/api/admin/servers/{$this->server->uuid}/migration/resume")->assertCreated();
+        // Such as by a change of its addresses.
+        $this->server->update(['pending_network' => null]);
+        app()->call([new FinishMigrationJob($this->deployment->id), 'handle']);
+
+        expect($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and(anchorCallSequence())->toContain('start');
+    })->with(['anchor', 'cluster']);
+
     it('has its server started again when it was undone', function () {
         fakeAnchorMigration();
         $job = ($this->queued)('restart', ['stop-vm']);
