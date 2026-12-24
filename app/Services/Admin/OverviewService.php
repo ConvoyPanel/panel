@@ -13,6 +13,8 @@ use App\Data\Admin\Overview\OverviewTrendsData;
 use App\Data\Admin\Overview\RelaySummaryData;
 use App\Data\Admin\Overview\ResourceAllocationData;
 use App\Data\Admin\Overview\ServerBreakdownData;
+use App\Data\Admin\Overview\ServerReferenceData;
+use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\User\UserType;
@@ -28,7 +30,9 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Metrics\VictoriaMetrics;
 use App\Services\Nodes\NodeResourceSnapshotCache;
+use App\Support\SharedDisks;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Spatie\LaravelData\DataCollection;
@@ -37,7 +41,7 @@ class OverviewService
 {
     // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
     // copy that lacks a property.
-    private const CACHE_KEY = 'admin:overview:2';
+    private const CACHE_KEY = 'admin:overview:3';
 
     private const CACHE_SECONDS = 15;
 
@@ -167,7 +171,7 @@ class OverviewService
     {
         return Node::query()
             ->select([
-                'id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at', 'cluster_id',
+                'id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at', 'status_code', 'last_seen_at', 'cluster_id',
                 'agent_uuid', 'agent_enrolled_at', 'agent_panel_key', 'agent_panel_tls_mode',
             ])
             ->with('cluster:id,firewall_enforced')
@@ -238,14 +242,30 @@ class OverviewService
                 ->where('lifecycle', '=', ServerLifecycle::READY)
                 ->whereNull('suspended_at')
                 ->count(),
+            waiting: (int) ($lifecycles[ServerLifecycle::DEFERRED_OS_SELECTION->value] ?? 0),
             installing: (int) ($lifecycles[ServerLifecycle::INSTALLING->value] ?? 0),
             restoring: (int) ($lifecycles[ServerLifecycle::RESTORING_BACKUP->value] ?? 0),
+            migrating: (int) ($lifecycles[ServerLifecycle::MIGRATING->value] ?? 0),
             deleting: (int) ($lifecycles[ServerLifecycle::DELETING->value] ?? 0),
             failed: $this->failedServers($lifecycles),
             suspended: $suspended,
             flagged: Server::query()->whereNotNull('flagged_at')->count(),
+            onlyFailed: $this->only(Server::query()->whereIn('lifecycle', ServerLifecycle::failed())),
+            onlyFlagged: $this->only(Server::query()->whereNotNull('flagged_at')),
             lifecycles: $lifecycles->all(),
         );
+    }
+
+    /**
+     * The server a count of one is about, so the notice can name it and link to it.
+     *
+     * @param  Builder<Server>  $query
+     */
+    private function only(Builder $query): ?ServerReferenceData
+    {
+        $servers = $query->limit(2)->get(['id', 'uuid', 'name', 'lifecycle', 'flag_reason', 'flag_properties']);
+
+        return $servers->count() === 1 ? ServerReferenceData::fromModel($servers->first()) : null;
     }
 
     private function failedServers(Collection $lifecycles): int
@@ -270,7 +290,7 @@ class OverviewService
          * Total VM-disk capacity: distinct storages that back VM disks and are
          * attached to a node (storage no node reaches is not usable fleet
          * capacity). Distinct by row, so a shared pool counts once however many
-         * nodes mount it.
+         * nodes mount it, and storages on one disk of a node count once too.
          *
          * Prefers what the poll observed over what the operator typed. `size` is
          * a hand-entered figure that nothing checks and everything else on the
@@ -279,14 +299,23 @@ class OverviewService
          * beneath it. It remains the fallback for a storage no node has reported
          * yet, which is the only case where it is the best answer available.
          */
-        $total = (int) Storage::query()
+        [$local, $whole] = Storage::query()
             ->stores(StorageContentType::KVM)
             ->whereHas('nodes')
             ->with('nodes')
             ->get()
-            ->sum(fn (Storage $storage) => $storage->recordedCapacity()['total'] ?? $storage->size);
+            ->partition(fn (Storage $storage) => ! $storage->is_pve_shared && $storage->recordedCapacity()['at'] !== null);
 
-        return $this->allocation($allocated, $total);
+        $total = $whole->sum(fn (Storage $storage) => $storage->recordedCapacity()['total'] ?? $storage->size)
+            + $local->flatMap(fn (Storage $storage) => $storage->nodes)
+                ->filter(fn (Node $node) => $node->pivot->discovered_at !== null)
+                ->groupBy('id')
+                ->sum(fn (Collection $links) => SharedDisks::once($links->map(fn (Node $node) => [
+                    'total' => (int) $node->pivot->discovered_total,
+                    'used' => (int) $node->pivot->discovered_used,
+                ]))->sum('total'));
+
+        return $this->allocation($allocated, (int) $total);
     }
 
     private function addresses(): AddressUsageData
@@ -339,6 +368,8 @@ class OverviewService
             fqdn: $node->fqdn,
             servers: (int) $node->servers_count,
             status: $node->currentStatus(),
+            statusCode: $node->currentStatus() === NodeStatus::UNREACHABLE ? $node->status_code : null,
+            lastSeenAt: $node->last_seen_at,
             memory: $this->allocation($allocated, (int) $node->memory),
             resources: $this->resourceSnapshots->for($node),
             firewallEnforced: $node->cluster?->firewall_enforced,

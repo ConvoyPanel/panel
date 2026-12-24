@@ -428,6 +428,9 @@ it('filters the admin server list by status', function () {
     ]);
 
     $healthy = $makeServer();
+    $waiting = $makeServer(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+    $restoring = $makeServer(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+    $deleting = $makeServer(['lifecycle' => ServerLifecycle::DELETING]);
     $suspended = $makeServer(['suspended_at' => now()]);
     $flagged = $makeServer(['flagged_at' => now(), 'flag_reason' => ServerFlagReason::UNREGISTERED_NODE]);
 
@@ -440,6 +443,12 @@ it('filters the admin server list by status', function () {
         ->and($ids('filter[status]=suspended'))->toBe([$suspended->id])
         ->and($ids('filter[status]=flagged'))->toBe([$flagged->id])
         ->and($ids('filter[status]=suspended,flagged'))->toBe(collect([$suspended->id, $flagged->id])->sort()->values()->all())
+        // The stages the dashboard counts. A suspended server isn't ready.
+        ->and($ids('filter[status]=ready'))->toBe([$healthy->id, $flagged->id])
+        ->and($ids('filter[status]=waiting'))->toBe([$waiting->id])
+        ->and($ids('filter[status]=restoring'))->toBe([$restoring->id])
+        ->and($ids('filter[status]=deleting'))->toBe([$deleting->id])
+        ->and($ids('filter[status]=installing'))->toBe([])
         ->and($ids('filter[status]=nonsense'))->toBe([]);
 });
 

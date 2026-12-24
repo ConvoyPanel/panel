@@ -31,6 +31,8 @@ return [
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Maintenance\\RecordWorkerRunJob' => [
+    ],
     'App\\Jobs\\Node\\CloseConsolesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'selector', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],

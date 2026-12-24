@@ -9,6 +9,7 @@ use App\Data\Admin\Overview\ResourceUsageData;
 use App\Data\Cluster\NodeResourceData;
 use App\Data\Cluster\StorageResourceData;
 use App\Models\Node;
+use App\Support\SharedDisks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -74,14 +75,18 @@ class NodeResourceSnapshotCache
      *
      * A sum of raw bytes, not a mean of percentages: averaging the percentages
      * would let a full 10 GiB scratch store weigh as heavily as a half-empty
-     * 20 TiB array, which is exactly backwards.
+     * 20 TiB array, which is exactly backwards. Storages on one disk count once.
      *
      * @param  Collection<int, NodeDatastoreUsageData>  $readable
      */
     private function aggregate(Collection $readable): ResourceUsageData
     {
-        $used = (int) $readable->sum(fn (NodeDatastoreUsageData $datastore) => $datastore->usage->used);
-        $total = (int) $readable->sum(fn (NodeDatastoreUsageData $datastore) => $datastore->usage->total);
+        $disks = SharedDisks::once($readable->map(fn (NodeDatastoreUsageData $datastore) => [
+            'total' => $datastore->usage->total,
+            'used' => $datastore->usage->used,
+        ]));
+        $used = (int) $disks->sum('used');
+        $total = (int) $disks->sum('total');
 
         return new ResourceUsageData(
             used: $used,

@@ -85,9 +85,9 @@ class ServerController
                         }
                     }),
                     /*
-                     * The admin dashboard's "Needs attention" links land here. Each token
-                     * matches the query that dashboard count uses, and several tokens OR
-                     * together like any other faceted filter.
+                     * The admin dashboard's numbers and its "Needs attention" links land
+                     * here. Each token matches the query that dashboard count uses, and
+                     * several tokens OR together like any other faceted filter.
                      */
                     AllowedFilter::callback('status', function (Builder $query, $value): void {
                         $tokens = array_filter(
@@ -106,6 +106,10 @@ class ServerController
                                         'failed' => $inner->whereIn('lifecycle', ServerLifecycle::failed()),
                                         'flagged' => $inner->whereNotNull('flagged_at'),
                                         'suspended' => $inner->whereNotNull('suspended_at'),
+                                        'ready' => $inner->where('lifecycle', ServerLifecycle::READY)->whereNull('suspended_at'),
+                                        'waiting' => $inner->where('lifecycle', ServerLifecycle::DEFERRED_OS_SELECTION),
+                                        'restoring' => $inner->where('lifecycle', ServerLifecycle::RESTORING_BACKUP),
+                                        'installing', 'migrating', 'deleting' => $inner->where('lifecycle', $token),
                                         // An unknown token matches nothing rather than widening the list.
                                         default => $inner->whereRaw('1 = 0'),
                                     };

@@ -25,5 +25,7 @@ class OverviewData extends Data
         public DataCollection $relays,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,
+        /** Set while the scheduler or the queue worker isn't running. */
+        public ?BackgroundJobsData $backgroundJobs = null,
     ) {}
 }

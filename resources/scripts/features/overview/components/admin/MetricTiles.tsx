@@ -1,8 +1,11 @@
+import type { AdminPermission } from '@/features/roles/types.ts'
 import { useLingui } from '@lingui/react/macro'
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react'
+import type { LinkProps } from '@tanstack/react-router'
 
 import { Card, CardContent } from '@/components/ui/Card'
 
+import OverviewLink from './OverviewLink'
 import Sparkline from './Sparkline'
 import { num } from './overview-helpers'
 
@@ -44,14 +47,29 @@ const MetricTile = ({
     label,
     value,
     trend,
+    link,
+    permission,
 }: {
     label: string
     value: number
     trend: MetricTrend
+    /** The list the figure counts. */
+    link: LinkProps
+    permission: AdminPermission
 }) => (
-    <div className={'flex min-w-0 items-end justify-between gap-3 px-4 py-3.5'}>
+    <div
+        className={
+            'relative flex min-w-0 items-end justify-between gap-3 px-4 py-3.5'
+        }
+    >
         <div className={'flex min-w-0 flex-col gap-0.5'}>
-            <span className={'text-hint text-muted-foreground'}>{label}</span>
+            <OverviewLink
+                link={link}
+                permission={permission}
+                className={'text-hint text-muted-foreground'}
+            >
+                {label}
+            </OverviewLink>
             <span className={'flex items-baseline gap-2'}>
                 <span className={'text-heading text-foreground tabular-nums'}>
                     {num(value)}
@@ -95,21 +113,29 @@ const MetricTiles = ({
                     label={t`Servers`}
                     value={data.summary.servers}
                     trend={data.trends.servers}
+                    link={{ to: '/admin/servers' }}
+                    permission={'servers.read'}
                 />
                 <MetricTile
                     label={t`Nodes`}
                     value={data.summary.nodes}
                     trend={data.trends.nodes}
+                    link={{ to: '/admin/nodes' }}
+                    permission={'nodes.read'}
                 />
                 <MetricTile
                     label={t`Users`}
                     value={data.summary.users}
                     trend={data.trends.users}
+                    link={{ to: '/admin/users' }}
+                    permission={'users.read'}
                 />
                 <MetricTile
                     label={t`Backups`}
                     value={data.backups.total}
                     trend={data.trends.backups}
+                    link={{ to: '/admin/policies/backups' }}
+                    permission={'servers.read'}
                 />
             </CardContent>
         </Card>

@@ -1,4 +1,5 @@
 import { overviewQueries } from '@/features/overview/api'
+import { useUpdateNotices } from '@/features/updates/api.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 
@@ -49,13 +50,20 @@ const OverviewContainer = () => {
     const { data, isPending, isError, refetch } = useQuery(
         overviewQueries.metrics()
     )
+    // Both at once, or updates push their rows in after the page has settled.
+    // Only for the first try, so a refused one doesn't hold the figures back.
+    const notices = useUpdateNotices()
+    const isFirstTry =
+        notices.isPending &&
+        notices.failureCount === 0 &&
+        notices.errorUpdateCount === 0
 
     return (
         <>
             <Heading>
                 <Trans>Dashboard</Trans>
             </Heading>
-            {isPending ? (
+            {isPending || (isFirstTry && !isError) ? (
                 <>
                     <Skeleton className={'rounded-tray h-[90px]'} />
                     <Skeleton className={'rounded-tray h-60'} />

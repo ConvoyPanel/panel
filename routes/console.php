@@ -16,14 +16,22 @@ use App\Console\Commands\Server\ResetUsagesCommand;
 use App\Console\Commands\Server\SweepProvisioningRunsCommand;
 use App\Console\Commands\Server\UpdateRateLimitsCommand;
 use App\Console\Commands\Server\UpdateUsagesCommand;
+use App\Jobs\Maintenance\RecordWorkerRunJob;
 use App\Jobs\Telemetry\SendTelemetryReportJob;
 use App\Models\AnchorEnrollmentKey;
 use App\Models\SessionRecord;
 use App\Models\WebhookDelivery;
+use App\Services\Admin\BackgroundJobs;
 use App\Services\Telemetry\TelemetryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Support\Facades\Schedule;
+
+// What the dashboard goes by to say that background jobs have stopped.
+Schedule::call(function (BackgroundJobs $jobs) {
+    $jobs->schedulerRan();
+    RecordWorkerRunJob::dispatch();
+})->name('background-jobs:record')->everyMinute();
 
 // A batch with a job that failed never counts as finished, so those go by age.
 Schedule::command('queue:prune-batches', ['--unfinished' => 72, '--cancelled' => 72])->daily();

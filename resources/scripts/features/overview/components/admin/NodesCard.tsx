@@ -112,8 +112,8 @@ const columns: CardTableColumn<NodeSummary>[] = [
                     >
                         {node.displayName}
                     </Link>
-                    {/* Only a node in trouble carries a marker. One that hasn't
-                    been checked yet shows "Metrics unavailable" instead. */}
+                    {/* Only a node in trouble carries a marker. One that
+                    hasn't been checked lately has no figures either. */}
                     {node.status === 'unreachable' && (
                         <StatusDot
                             tone={'danger'}
@@ -136,7 +136,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
     },
     {
         key: 'memory',
-        header: <Trans>Memory</Trans>,
+        header: <Trans>Memory in use</Trans>,
         className: 'w-[27.6%]',
         headerClassName: 'w-[27.6%]',
         cell: node => {
@@ -164,7 +164,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
     },
     {
         key: 'storage',
-        header: <Trans>Storage</Trans>,
+        header: <Trans>Storage in use</Trans>,
         className: 'w-auto',
         headerClassName: 'w-auto',
         cell: node => {
@@ -204,11 +204,11 @@ const NodesCard = ({ nodes }: { nodes: NodeSummary[] }) => (
                     illustration={'none'}
                     icon={IconServer2}
                     title={t`No nodes`}
-                    description={t`Enroll a node to start creating servers.`}
+                    description={t`Add a node to start creating servers.`}
                     action={
                         <Button asChild>
                             <Link to={'/admin/nodes/create'}>
-                                <Trans>Enroll a node</Trans>
+                                <Trans>Add node</Trans>
                             </Link>
                         </Button>
                     }

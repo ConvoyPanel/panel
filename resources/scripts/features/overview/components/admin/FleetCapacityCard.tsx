@@ -1,10 +1,13 @@
+import type { AdminPermission } from '@/features/roles/types.ts'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
+import type { LinkProps } from '@tanstack/react-router'
 import { ReactNode } from 'react'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { LinearProgressBar } from '@/components/ui/Progress'
 
+import OverviewLink from './OverviewLink'
 import { bytes, meterFill, num } from './overview-helpers'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
@@ -31,6 +34,8 @@ const CapacityRow = ({
     percent,
     series,
     detail,
+    link,
+    permission,
 }: {
     label: string
     /** Omitted when there is no total to measure against. */
@@ -38,10 +43,22 @@ const CapacityRow = ({
     percent: number
     series: string
     detail?: ReactNode
+    link: LinkProps
+    permission: AdminPermission
 }) => (
-    <div className={'flex flex-col justify-center gap-2 px-4 pt-3 pb-3.5'}>
+    <div
+        className={
+            'relative flex flex-col justify-center gap-2 px-4 pt-3 pb-3.5'
+        }
+    >
         <div className={'flex items-baseline justify-between gap-3'}>
-            <span className={'text-muted-foreground'}>{label}</span>
+            <OverviewLink
+                link={link}
+                permission={permission}
+                className={'text-muted-foreground'}
+            >
+                {label}
+            </OverviewLink>
             {figures === undefined ? (
                 <span className={'text-muted-foreground'}>
                     <Trans>None</Trans>
@@ -85,6 +102,8 @@ const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
             <CardContent variant={'rows'}>
                 <CapacityRow
                     label={t`Memory allocated`}
+                    link={{ to: '/admin/nodes' }}
+                    permission={'nodes.read'}
                     series={'bg-chart-memory'}
                     figures={
                         memory.total > 0 ? (
@@ -98,6 +117,8 @@ const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
                 />
                 <CapacityRow
                     label={t`Storage allocated`}
+                    link={{ to: '/admin/storage' }}
+                    permission={'nodes.read'}
                     series={'bg-chart-disk'}
                     figures={
                         storage.total > 0 ? (
@@ -111,6 +132,8 @@ const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
                 />
                 <CapacityRow
                     label={t`IP addresses`}
+                    link={{ to: '/admin/ipam' }}
+                    permission={'address-block-groups.read'}
                     series={'bg-chart-cpu'}
                     figures={
                         addresses.total > 0 ? (

@@ -360,12 +360,13 @@ const CardTable = <T,>({
                         </TableRow>
                     ))}
                     {/* The spare height past the rows' cap: the card goes on
-                        under the last row, its edge and corners drawn here. */}
+                        under the last row, its edge and corners drawn here.
+                        Firefox gives it to the header unless this row asks. */}
                     {capped && (
                         <tr aria-hidden data-slot={'table-filler'}>
                             <td
                                 colSpan={columns.length + (fill < 0 ? 1 : 0)}
-                                className={'pointer-events-none p-0'}
+                                className={'pointer-events-none h-full p-0'}
                             />
                         </tr>
                     )}
