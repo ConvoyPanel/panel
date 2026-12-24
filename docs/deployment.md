@@ -562,6 +562,10 @@ discovery keep working, and so does the guests' internet access.
 - **A bridge the node is managed through.** Anchor keeps the address the panel connects
   from open, and refuses to block the bridge that has the node's default route. Enter
   any other address you manage the node from in the dialog.
+- **A bridge the cluster uses.** The cluster's other nodes keep their access. If the
+  cluster uses the bridge for migrations, replication, Ceph or a storage this node
+  serves, Anchor refuses the block unless it knows every other node's address there. It
+  also refuses while it can't read the cluster's configuration in `/etc/pve`.
 
 Guests on a network from Create NAT network can't reach each other either, unless you
 tick Servers can reach each other. Proxmox keeps them apart on the bridge (Proxmox VE
